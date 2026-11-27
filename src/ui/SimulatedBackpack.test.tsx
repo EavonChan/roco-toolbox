@@ -80,6 +80,24 @@ describe('SimulatedBackpackView（仿真背包）', () => {
     expect(statOrder[2]).toContain('sim-card-db');
   });
 
+  test('没有奖牌时声音贴着性格：卡片带 sim-card-no-medal，有奖牌的不带', () => {
+    renderBag([
+      pet({ name: '无牌精灵', account: '账号甲', voiceDb: 10, medalBody: '', slotOrder: 1 }),
+      pet({
+        name: '双牌精灵',
+        account: '账号甲',
+        voiceDb: 100,
+        medalBody: '大块头',
+        weightPercent: 100,
+        slotOrder: 2,
+      }),
+    ]);
+
+    const [noMedal, withMedal] = screen.getAllByTestId('sim-backpack-pet');
+    expect(noMedal.className).toContain('sim-card-no-medal');
+    expect(withMedal.className).not.toContain('sim-card-no-medal');
+  });
+
   test('盒子按真实序号分页，上一页 / 下一页 / 页签都能翻', () => {
     renderBag(
       [
