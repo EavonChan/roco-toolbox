@@ -413,10 +413,12 @@ function SimBackpackCard({
       : pet.gender === '公'
         ? 'sim-card-male'
         : 'sim-card-unknown';
+  /** 没有奖牌时 CSS 把声音上移贴着性格（2026-11-27 用户口径）。 */
+  const hasMedal = Boolean(bodyIcon || voiceIcon);
 
   return (
     <article
-      className={`sim-card ${genderTone}`}
+      className={`sim-card ${genderTone}${hasMedal ? '' : ' sim-card-no-medal'}`}
       data-testid="sim-backpack-pet"
       data-slot={slot}
       data-account={pet.account}
