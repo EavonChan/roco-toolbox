@@ -1,0 +1,519 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>UX1 · 「我的」页一列卡片 + 合并采集卡（战斗 / 跑图）+ 说明收进「?」（2026-11-28 第三版）</title>
+<style>
+  /* 全部数值取自 src/ui/kit/tokens.css（375 竖屏根字号 16px 的等效值）：
+     caption 10 / meta 11 / body 13 / title 15 / hero 18；radius chip 6 / tile 8 / card 12；
+     touch 32；shadow-card 0 1px 2px rgb(15 23 42 / .06)。 */
+  :root{
+    --ink:#1e293b; --ink-strong:#0f172a; --ink-soft:#475569; --ink-muted:#64748b; --ink-faint:#94a3b8;
+    --surface:#fff; --sunken:#f8fafc; --raised:#f1f5f9;
+    --line:#e2e8f0; --line-strong:#cbd5e1;
+    --accent:#059669; --accent-strong:#047857; --accent-soft:#ecfdf5; --accent-line:#a7f3d0;
+    --warn:#b45309; --warn-soft:#fffbeb; --warn-line:#fde68a;
+    --danger:#be123c; --danger-strong:#e11d48; --danger-soft:#fff1f2; --danger-line:#fecdd3;
+    --fs-caption:10px; --fs-meta:11px; --fs-body:13px; --fs-title:15px; --fs-hero:18px;
+    --r-chip:6px; --r-tile:8px; --r-card:12px; --touch:32px;
+    --shadow:0 1px 2px 0 rgba(15,23,42,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px 24px 60px;background:#eef2f7;color:var(--ink-soft);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;font-size:var(--fs-body)}
+  h1{font-size:17px;margin:0 0 6px;color:var(--ink-strong)}
+  h2{font-size:13px;margin:26px 0 8px;color:var(--ink-strong)}
+  .lead{font-size:12px;line-height:1.75;color:var(--ink-muted);margin:0 0 6px;max-width:1180px}
+  .lead b{color:var(--ink)}
+  .rowwrap{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap;margin:10px 0 18px}
+  .device{flex:none;display:flex;flex-direction:column;gap:6px}
+  .cap{font-size:11.5px;color:var(--ink-muted);line-height:1.55;max-width:400px}
+  .cap b{color:var(--ink-strong)}
+  .phone{position:relative;background:#fff;border:1px solid var(--line-strong);border-radius:20px;overflow:hidden;
+    box-shadow:0 10px 26px rgba(15,23,42,.10)}
+  .phone[data-w="375"]{width:375px}
+  .phone[data-w="390"]{width:390px}
+
+  /* ---------- app shell（现状：标题 47 + 页签 41 = 88px） ---------- */
+  .app-head{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-bottom:1px solid var(--raised);flex:none}
+  .app-head h1{font-size:16px;font-weight:600;margin:0;color:var(--ink-strong)}
+  .app-head .tools{display:flex;gap:6px}
+  .app-head .tools span{min-height:30px;display:inline-flex;align-items:center;padding:0 10px;font-size:12px;color:var(--ink-muted);
+    background:#fff;border:1px solid var(--line);border-radius:var(--r-tile)}
+  .app-tabs{display:flex;padding:0 8px;border-bottom:1px solid var(--raised);flex:none}
+  .app-tabs div{flex:1;text-align:center;min-height:40px;display:flex;align-items:center;justify-content:center;
+    font-size:14px;font-weight:500;color:var(--ink-muted);border-bottom:2px solid transparent}
+  .app-tabs div.on{color:var(--accent-strong);border-bottom-color:var(--accent)}
+  .screen{display:flex;flex-direction:column;background:#fff}
+  .page{flex:1;min-height:0;overflow:hidden;padding:12px 16px 0;display:flex;flex-direction:column;gap:12px;position:relative}
+  .page > *{flex:0 0 auto}
+  .fade{position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff);pointer-events:none}
+
+  /* ---------- kit 原语（Card / Row / Chip / Section / SegmentedControl） ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px;box-shadow:var(--shadow)}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .card-head h3{font-size:var(--fs-title);font-weight:600;color:var(--ink-strong);margin:0;line-height:1.35}
+  .card-head .r{display:flex;align-items:center;gap:6px;flex:none}
+  .chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:var(--touch);padding:0 8px;
+    font-size:var(--fs-meta);border-radius:var(--r-chip);border:1px solid var(--line);background:var(--surface);color:var(--ink-soft)}
+  .chip.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-strong);font-weight:500}
+  .chip .dot{width:5px;height:5px;border-radius:99px;background:currentColor}
+  .chip.warn{border-color:var(--warn-line);background:var(--warn-soft);color:var(--warn);font-weight:500}
+  .chip.off{border-color:var(--line);background:var(--surface);color:var(--ink-faint)}
+  .row{display:flex;align-items:center;gap:8px;min-height:40px;padding:0;text-align:left;background:none;border:0;
+    border-top:1px solid var(--line);width:100%;font:inherit;color:var(--ink)}
+  .row .main{min-width:0;flex:1;padding:6px 0}
+  .row .p{display:block;font-size:var(--fs-body);color:var(--ink);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .s{display:block;font-size:var(--fs-meta);color:var(--ink-muted);line-height:1.3;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .v{flex:none;font-size:var(--fs-meta);color:var(--ink-muted);white-space:nowrap}
+  .row .arrow{flex:none;color:var(--ink-faint);font-size:14px;line-height:1}
+  .help{width:28px;height:28px;min-height:28px;padding:0;border-radius:var(--r-tile);border:1px solid var(--line);
+    background:var(--surface);color:var(--ink-muted);font-size:var(--fs-body);font-weight:600;display:inline-flex;
+    align-items:center;justify-content:center;flex:none;position:relative}
+  .help::after{content:"";position:absolute;inset:-8px} /* 视觉 28，热区 44 */
+  .btn{min-height:var(--touch);padding:0 12px;border-radius:var(--r-tile);border:1px solid var(--line);background:#fff;
+    color:var(--ink-soft);font-size:var(--fs-meta);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+  .btn.primary{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+  .btn.danger{background:var(--danger-strong);border-color:var(--danger-strong);color:#fff}
+  .btn.block{width:100%}
+  /* 分段（SegmentedControl）：单选，28~30px，13px 字 */
+  .seg{display:inline-flex;gap:2px;padding:2px;background:var(--raised);border-radius:var(--r-tile)}
+  .seg span{min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;border-radius:var(--r-chip);
+    font-size:var(--fs-body);color:var(--ink-muted)}
+  .seg span.on{background:#fff;color:var(--accent-strong);font-weight:600;box-shadow:var(--shadow)}
+  .seg.tight span{min-height:26px;padding:0 9px;font-size:var(--fs-meta)}
+
+  /* ---------- 身份卡（ProfileHeader 现状，不改） ---------- */
+  .ident{display:flex;align-items:center;gap:12px;padding:16px}
+  .avatar{width:44px;height:44px;border-radius:99px;background:var(--accent-soft);color:var(--accent-strong);
+    display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;flex:none}
+  .ident .nm{display:flex;align-items:center;gap:6px;font-size:var(--fs-title);font-weight:600;color:var(--ink-strong);margin:0}
+  .ident .nm i{width:7px;height:7px;border-radius:99px;background:var(--accent);display:inline-block}
+  .ident .st{margin:2px 0 0;font-size:var(--fs-meta);color:var(--ink-muted)}
+  .ident .login{min-height:32px;padding:0 10px;border-radius:var(--r-tile);border:1px solid var(--accent-line);
+    background:#fff;color:var(--accent-strong);font-size:var(--fs-body);font-weight:500;flex:none}
+
+  /* ---------- 合并采集卡（① 大世界采集 + ② 本机采集） ---------- */
+  /* 状态区不铺浅绿：浅绿 + 描边在本项目里是「选中态」（RUI-04），这里只做中性分组 */
+  .hunt .zone1{display:flex;align-items:center;gap:8px;width:100%;margin:8px 0 0;padding:8px 10px;
+    border:1px solid var(--line);background:var(--sunken);border-radius:var(--r-tile);text-align:left;font:inherit}
+  .hunt .zone1.live{border-color:var(--danger-line);background:var(--danger-soft)}
+  .zone1 .nums{min-width:0;flex:1}
+  .zone1 .big{display:flex;align-items:baseline;gap:4px;font-size:var(--fs-hero);font-weight:600;color:var(--ink-strong);line-height:1.1}
+  .zone1 .big em{font-style:normal;font-size:var(--fs-body);font-weight:500;color:var(--ink-soft)}
+  .zone1 .meta{margin:3px 0 0;font-size:var(--fs-meta);color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .zone1 .cta{flex:none;min-height:var(--touch);padding:0 12px;border-radius:var(--r-tile);background:var(--accent-strong);
+    color:#fff;font-size:var(--fs-meta);font-weight:600;display:inline-flex;align-items:center;gap:4px}
+  .zone1 .cta.danger{background:var(--danger-strong)}
+  .zone1 .cta.ghost{background:#fff;border:1px solid var(--line);color:var(--ink-soft)}
+  .swrow{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .swrow .lb{font-size:var(--fs-meta);color:var(--ink-muted);flex:none}
+  .swrow .seg{flex:1}
+  .swrow .seg span{flex:1}
+  .donebar{display:flex;align-items:center;gap:6px;margin-top:10px;padding:8px 10px;border-radius:var(--r-tile);
+    border:1px solid var(--accent-line);background:var(--accent-soft);font-size:var(--fs-meta);color:var(--accent-strong)}
+  .donebar .ic{flex:none;font-weight:700}
+  .donebar .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+  .donebar .lnk{flex:none;font:inherit;font-weight:600;color:var(--accent-strong);background:none;border:0;padding:0 2px;text-decoration:underline}
+  .donebar .x{flex:none;font:inherit;color:var(--ink-muted);background:none;border:0;padding:0 2px;font-size:14px;line-height:1}
+  .linkrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding-top:2px;min-height:36px;
+    border:0;border-top:1px solid var(--line);background:none;font:inherit;text-align:left}
+  .linkrow .p{font-size:var(--fs-body);color:var(--ink);flex:none}
+  .linkrow .p.em{color:var(--accent-strong);font-weight:500}
+  .linkrow .s{font-size:var(--fs-meta);color:var(--ink-faint);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .linkrow .arrow{color:var(--ink-faint);flex:none}
+  .note-line{margin:6px 0 0;font-size:var(--fs-meta);color:var(--ink-muted)}
+  /* 两个启动入口：一行两列卡片（各是独立可点目标：一个只看、一个入库） */
+  .tiles2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+  .tile2{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;padding:8px 10px;
+    border-radius:var(--r-tile);border:1px solid var(--line);background:var(--surface);font:inherit;text-align:left}
+  .tile2 .tl{font-size:var(--fs-body);font-weight:600;color:var(--ink-strong);line-height:1.3}
+  .tile2 .ts{font-size:var(--fs-meta);color:var(--ink-muted);line-height:1.3}
+  .tile2.primary{background:var(--accent-strong);border-color:var(--accent-strong)}
+  .tile2.primary .tl{color:#fff}
+  .tile2.primary .ts{color:#d1fae5}
+  /* 采集中只剩一个：整行（停止是安全动作，不受并排约束） */
+  .actions{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .action{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 12px;border-radius:var(--r-tile);
+    border:1px solid var(--line);background:var(--surface);font:inherit;text-align:left}
+  .action .lbl{font-size:var(--fs-body);font-weight:600;color:var(--ink-strong);flex:none}
+  .action .desc{font-size:var(--fs-meta);color:var(--ink-muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .action .arrow{color:var(--ink-faint);flex:none;font-size:14px;line-height:1}
+  .action.danger{background:var(--danger-strong);border-color:var(--danger-strong)}
+  .action.danger .lbl{color:#fff}
+  .action.danger .desc,.action.danger .arrow{color:#ffe4e6}
+  .helptext{margin:10px 0 0;padding:10px;border-radius:var(--r-tile);background:var(--sunken);
+    font-size:var(--fs-meta);line-height:1.65;color:var(--ink-soft);display:flex;flex-direction:column;gap:6px}
+  .helptext b{color:var(--ink);font-weight:600}
+  .helptext .h{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-meta);color:var(--ink-muted)}
+
+  /* ---------- 两张小卡（蛋仓 / 小组） ---------- */
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mini{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px;min-height:62px;
+    background:#fff;border:1px solid var(--line);border-radius:var(--r-tile);box-shadow:var(--shadow);text-align:left;font:inherit}
+  .mini .t{font-size:var(--fs-body);font-weight:600;color:var(--ink-strong);line-height:1.2}
+  .mini .s{font-size:var(--fs-meta);color:var(--ink-muted);line-height:1.2;display:flex;align-items:center;gap:4px}
+  .mini .s.warn{color:var(--warn);font-weight:500}
+  .mini .s .n{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;
+    border-radius:99px;background:var(--warn-soft);color:var(--warn);font-size:var(--fs-caption);font-weight:700}
+
+  /* ---------- 设置（行列表，不是卡） ---------- */
+  .setlist{border:1px solid var(--line);border-radius:var(--r-card);background:#fff;overflow:hidden;box-shadow:var(--shadow)}
+  .setlist .t{font-size:var(--fs-caption);font-weight:600;letter-spacing:.04em;color:var(--ink-muted);padding:10px 16px 4px}
+  .setrow{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-top:1px solid var(--line);font-size:var(--fs-body);color:var(--ink)}
+  .setrow .v{font-size:var(--fs-meta);color:var(--ink-muted);margin-left:auto}
+  .ver{text-align:center;font-size:var(--fs-caption);color:var(--ink-faint);padding:2px 0 8px}
+
+  /* ---------- 详情面板 ---------- */
+  .back{display:flex;align-items:center;gap:4px;min-height:40px;font-size:var(--fs-body);font-weight:500;color:var(--accent-strong)}
+  .petrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+  .petrow .av{width:28px;height:28px;border-radius:var(--r-chip);background:var(--raised);color:var(--ink-faint);
+    display:flex;align-items:center;justify-content:center;font-size:var(--fs-caption);font-weight:700;flex:none}
+  .petrow .body{min-width:0;flex:1}
+  .petrow .n{display:block;font-size:var(--fs-body);color:var(--ink);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .petrow .d{display:block;font-size:var(--fs-meta);color:var(--ink-muted);line-height:1.3;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .togglebtn{min-height:28px;height:28px;align-self:center;padding:0 8px;border-radius:var(--r-chip);border:1px solid var(--accent-line);background:var(--accent-soft);
+    color:var(--accent-strong);font-size:var(--fs-meta);font-weight:600;flex:none}
+  .hint{font-size:var(--fs-meta);color:var(--ink-muted);line-height:1.6;margin:8px 0 0}
+  .encounter{margin-top:6px;padding:10px;border-radius:var(--r-tile);background:var(--warn-soft);border:1px solid var(--warn-line)}
+  .encounter .t{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .encounter .nm{font-size:var(--fs-body);font-weight:600;color:var(--warn)}
+  .encounter .d{margin:4px 0 0;font-size:var(--fs-meta);color:var(--warn);line-height:1.5}
+
+  .note{font-size:11.5px;line-height:1.7;color:var(--ink-muted);max-width:1180px;margin:0 0 8px}
+  .note b{color:var(--ink)}
+</style>
+</head>
+<body>
+<h1>UX1 · 「我的」页一列卡片 + <b>合并采集卡</b>（战斗 / 跑图）+ 说明收进「?」</h1>
+<p class="lead">
+  第三版：<b>大世界采集 + 本机采集合并成一张卡</b>——它们本来就是同一场采集（原生一次只有一路 VPN、一个会话），
+  拆两张只会出现两个「开始」和两个状态。合并后卡内顺序：<b>结果状态 → 开始采集 → 采集目标（战斗 / 跑图）→ 采集文件 → 详情</b>，
+  所有说明文字收进右上角 <code>?</code>。
+</p>
+<p class="note">
+  口径（已核对）：一次抓包一次解码，同时产出 <code>nearby[]</code>（地图精灵）与 <code>encounter</code>（战斗守卫）；
+  「战斗 / 跑图」只是<b>看哪一类</b>，不换采集方式。只有一个「开始采集」：在卡片上开始 = 走满自动停止并导入（<code>origin=profile</code>）；
+  只想边玩边看、不导入，从详情页开始（<code>origin=nearby</code>，永不自动停）。
+</p>
+
+<div id="stage"></div>
+
+<script>
+const W = { 375: 812, 390: 844 };
+
+const header = `
+  <div class="app-head"><h1>小布助手</h1><div class="tools"><span>刷新</span><span>教程</span></div></div>
+  <div class="app-tabs"><div>看板</div><div>家园</div><div>收集</div><div>换蛋</div><div class="on">我的</div></div>`;
+
+/* ---------------- 身份卡（现状不变） ---------------- */
+const ident = (logged) => `
+  <section class="card ident" data-k="Card">
+    <div class="avatar" style="width:56px;height:56px;font-size:20px">${logged ? '洛' : '本'}</div>
+    <div style="min-width:0;flex:1">
+      <p class="nm"><span>${logged ? '洛小可' : '本机模式 · 未登录'}</span>${logged ? '<i></i>' : ''}</p>
+      <p class="st">${logged ? '2 个角色 · 上次采集 11/28 09:12' : '还没采集过数据 · 去采集或登录同步'}</p>
+    </div>
+    ${logged ? '' : '<button class="login">登录</button>'}
+  </section>`;
+
+/* ---------------- 合并采集卡（两个启动入口都在卡上） ---------------- */
+function huntCard(st){
+  const live = st.live;
+  // 采集是同一场：谁发起谁给「停止并保存」，别处发起的只显示状态（captureOriginStore）。
+  const mine = live && st.origin === 'profile';
+  const nearbyOwned = live && st.origin === 'nearby';
+
+  const battleView = st.target === 'battle';
+  const big = battleView
+    ? (st.enc ? `${st.encCount}<em>场</em>` : `0<em>场</em>`)
+    : (st.count == null ? '—' : `${st.count}<em>只</em>`);
+  const meta = battleView
+    ? (st.enc
+        ? `最近 · ${st.enc.guard} L${st.enc.level} · ${st.enc.hit ? '目标命中' : '未命中'} · 更新于 ${st.time}`
+        : `本场还没遇到奇遇战${st.count == null ? '' : ` · 更新于 ${st.time}`}`)
+    : (st.count == null
+        ? '还没采过：点「开始采集」，进野外后自动刷新'
+        : `稀有 ${st.rare} 只 · 蹲守 ${st.targets} · 更新于 ${st.time}`);
+
+  /* 两个启动入口：能用时都出现；采集中只剩「停止并保存」（或别人发起时只读） */
+  const actions = live
+    ? (mine
+        ? `<button class="action danger" data-testid="stop-capture">
+             <span class="lbl">停止并保存</span><span class="desc">${st.packets} 包 · 3.2 MiB</span><span class="arrow">›</span>
+           </button>`
+        : `<button class="action" data-testid="view-list">
+             <span class="lbl">查看列表</span><span class="desc">本次由详情页发起，不自动停止、不自动导入</span><span class="arrow">›</span>
+           </button>`)
+    : `<div class="tiles2">
+         <button class="tile2" data-testid="start-watch">
+           <span class="tl">开始采集</span><span class="ts">只看附近，不导入</span>
+         </button>
+         <button class="tile2 primary" data-testid="start-import">
+           <span class="tl">采集并导入</span><span class="ts">走满自动停止并导入</span>
+         </button>
+       </div>`;
+
+  return `
+  <section class="card hunt" data-k="Card" data-testid="profile-hunt-card">
+    <div class="card-head">
+      <h3>采集</h3>
+      <div class="r">
+        ${live
+          ? `<span class="chip warn" data-k="Chip"><span class="dot"></span>采集中${st.packets ? ` · ${st.packets} 包` : ''}</span>`
+          : (st.done
+              ? `<span class="chip on" data-k="Chip">已导入</span>`
+              : `<span class="chip" data-k="Chip">已停止</span>`)}
+        <button class="help" aria-expanded="${st.help ? 'true' : 'false'}" aria-controls="hunt-help" data-testid="hunt-help">?</button>
+      </div>
+    </div>
+
+    ${st.done ? `
+    <div class="donebar" role="status" data-testid="capture-done">
+      <span class="ic">✓</span>
+      <span class="tx">已采集并导入 · ${st.done.at} · ${st.done.roles} 个角色</span>
+      <button class="lnk" data-testid="capture-done-board">看看板</button>
+      <button class="x" aria-label="关闭提示">×</button>
+    </div>` : ''}
+
+    <div class="zone1 ${mine ? 'live' : ''}" data-k="zone-结果">
+      <span class="nums">
+        <span class="big">${big}</span>
+        <span class="meta">${meta}</span>
+      </span>
+    </div>
+
+    <div class="swrow" data-k="zone-目标">
+      <span class="lb">采集目标</span>
+      <span class="seg" role="group" aria-label="采集目标">
+        <span class="${battleView ? 'on' : ''}" role="radio" aria-checked="${battleView}" data-testid="target-battle">战斗</span>
+        <span class="${battleView ? '' : 'on'}" role="radio" aria-checked="${!battleView}" data-testid="target-nearby">跑图</span>
+      </span>
+    </div>
+
+    <div class="actions" data-k="zone-启动">${actions}</div>
+
+    ${st.help ? `
+    <div class="helptext" id="hunt-help" data-testid="hunt-help-text">
+      <div class="h"><span>两个「开始」有什么区别</span><span>点「?」收起</span></div>
+      <p style="margin:0"><b>开始采集</b>：只看。只有地图 / 战斗列表会刷新，<b>不自动停止、不导入</b>；适合边玩边看，文件按原生滚动裁剪（只留最近 4MiB）。</p>
+      <p style="margin:0"><b>采集并导入</b>：入库。数据走满后<b>自动停止并导入</b>，拿的是完整数据；顺带也能看列表。</p>
+      <p style="margin:0"><b>战斗 / 跑图</b>不是两种采集：一次抓包两类数据都有，这个分段只决定<b>这次看哪一类</b>。</p>
+      <p style="margin:0"><b>都在本机</b>：抓包与解析只在本机，不上传；最多保留 10 个原包、每次上限 128 MiB。</p>
+      <p style="margin:0"><b>持续获取</b>：开了就不自动停，边玩边更新；想结束时点「停止并保存」。</p>
+    </div>` : ''}
+
+    <button class="linkrow" data-k="zone-文件">
+      <span class="p">采集文件 2 个 · 1 个已导入</span>
+      <span class="s"></span>
+      <span class="arrow">›</span>
+    </button>
+
+    <button class="linkrow" data-k="zone-详情">
+      <span class="p em">${battleView ? '完整战斗与强提醒' : '完整附近与强提醒'}</span>
+      <span class="s">${battleView ? '守卫数据 · 命中目标' : '列表 · 地图 · 提醒条件'}</span>
+      <span class="arrow">›</span>
+    </button>
+  </section>`;
+}
+const minis = (claims, confirm) => `
+  <div class="grid2" data-k="两张小卡">
+    <button class="mini"><span class="t">我的蛋仓</span>
+      <span class="s ${claims ? 'warn' : ''}">${claims ? `待认领<span class="n">${claims}</span>` : '换蛋 · 蛋仓'}</span></button>
+    <button class="mini"><span class="t">我的小组</span>
+      <span class="s ${confirm ? 'warn' : ''}">${confirm ? `待确认<span class="n">${confirm}</span>` : '换蛋与共享'}</span></button>
+  </div>`;
+
+const settings = `
+  <div class="setlist" data-k="Section">
+    <div class="t">设置与帮助</div>
+    <div class="setrow">我的身份<span class="v">洛小可</span></div>
+    <div class="setrow">新手引导<span class="v">重看一遍</span></div>
+    <div class="setrow">导出 / 数据来源<span class="v">设置</span></div>
+    <div class="setrow">使用统计<span class="v">已开启</span></div>
+    <div class="setrow">清空本机数据<span class="v">不可撤销</span></div>
+  </div>`;
+
+const ver = `<p class="ver">版本 2026-11-28 09:12 <span style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:99px;background:#fff7ed;color:#c2410c;font-size:9px;font-weight:600">内测</span></p>`;
+
+const page = (st) => `<div class="page">${ident(true)}${huntCard(st)}${minis(st.claims, st.confirm)}${settings}${ver}<div class="fade"></div></div>`;
+const pageNoSettings = (st) => `<div class="page">${ident(true)}${huntCard(st)}${minis(st.claims, st.confirm)}<div class="fade"></div></div>`;
+
+/* ---------------- 详情面板：跑图 ---------------- */
+const detailNearby = () => `
+  <div class="page" style="padding-top:4px;gap:10px">
+    <div class="back">‹ 返回我的</div>
+
+    <section class="card" style="padding:10px 12px">
+      <div class="card-head">
+        <h3 style="font-size:13px">大世界 · 跑图</h3>
+        <span class="chip warn"><span class="dot"></span>采集中</span>
+      </div>
+      <p style="margin:6px 0 0;font-size:12px;color:var(--ink-soft)">附近 7 只 · 稀有 2 只 · 更新于 12:31</p>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn danger" style="min-height:30px">停止并保存</button>
+        <button class="btn" style="min-height:30px">地图</button>
+        <button class="btn" style="min-height:30px">全屏</button>
+      </div>
+      <p class="hint" style="margin-top:6px">这里开始 = 只看，不自动停止、不自动导入</p>
+    </section>
+
+    <section class="card" data-k="Card" data-testid="hunt-alert-nearby">
+      <div class="card-head"><h3>强提醒</h3><span class="chip on" style="min-height:24px;font-size:10px">1 项已开</span></div>
+
+      <div class="row" style="margin-top:6px">
+        <span class="main"><span class="p">附近稀有提醒</span><span class="s">±100dB / 体重牌 + 声音牌，弹系统通知</span></span>
+        <button class="togglebtn" role="switch" aria-checked="true">已开启</button>
+      </div>
+      <div class="row">
+        <span class="main"><span class="p">蹲守名单</span><span class="s">只提醒点名的精灵，其它不打扰</span></span>
+        <span class="v">2 只</span><span class="arrow">›</span>
+      </div>
+      <div class="row">
+        <span class="main"><span class="p">悬浮球显示</span><span class="s">两个开关互不排斥</span></span>
+        <span style="display:flex;gap:4px;flex:none">
+          <span class="chip off" style="min-height:28px;padding:0 8px">战斗命中</span>
+          <span class="chip on" style="min-height:28px;padding:0 8px">附近面板</span>
+        </span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h3 style="font-size:13px">完整附近</h3>
+        <span class="seg tight"><span class="on">全部</span><span>稀有</span><span>目标·2</span></span>
+      </div>
+      <div class="petrow" style="margin-top:6px">
+        <span class="av">图</span>
+        <span class="body"><span class="n">千代喵 <span style="color:var(--ink-muted);font-size:11px">L12 · 图鉴 0108</span></span>
+          <span class="d">东南 42m · 大块头 · +100dB</span></span>
+        <span class="chip warn" style="min-height:24px;font-size:10px">稀有</span>
+      </div>
+      <div class="petrow">
+        <span class="av">图</span>
+        <span class="body"><span class="n">云梦豚 <span style="color:var(--ink-muted);font-size:11px">L20 · 图鉴 0421</span></span>
+          <span class="d">正北 118m · 稀有 · 婉转声</span></span>
+        <span class="chip on" style="min-height:24px;font-size:10px">蹲守</span>
+      </div>
+      <div class="petrow">
+        <span class="av">图</span>
+        <span class="body"><span class="n">小翼龙 <span style="color:var(--ink-muted);font-size:11px">L9 · 图鉴 0333</span></span>
+          <span class="d">西南 76m · 小不点</span></span>
+      </div>
+      <p class="hint">离开视野后保留 10 分钟；地图与列表同一份口径。</p>
+    </section>
+    <div class="fade"></div>
+  </div>`;
+
+/* ---------------- 详情面板：战斗 ---------------- */
+const detailBattle = () => `
+  <div class="page" style="padding-top:4px;gap:10px">
+    <div class="back">‹ 返回我的</div>
+
+    <section class="card" style="padding:10px 12px">
+      <div class="card-head">
+        <h3 style="font-size:13px">大世界 · 战斗</h3>
+        <span class="chip warn"><span class="dot"></span>采集中</span>
+      </div>
+      <p style="margin:6px 0 0;font-size:12px;color:var(--ink-soft)">本场 1 场奇遇 · 更新于 12:31</p>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn danger" style="min-height:30px">停止并保存</button>
+        <button class="btn" style="min-height:30px">全屏</button>
+      </div>
+      <p class="hint" style="margin-top:6px">这里开始 = 只看，不自动停止、不自动导入</p>
+    </section>
+
+    <section class="card" data-k="Card" data-testid="hunt-alert-battle">
+      <div class="card-head"><h3>强提醒</h3><span class="chip on" style="min-height:24px;font-size:10px">1 项已开</span></div>
+
+      <div class="row" style="margin-top:6px">
+        <span class="main"><span class="p">命中目标</span><span class="s">性格 2 · 声音 1 · 公母不限 · 满足其一</span></span>
+        <button class="togglebtn" role="switch" aria-checked="true">已开启</button>
+      </div>
+      <div class="row">
+        <span class="main"><span class="p">命中后</span><span class="s">悬浮球变色 + 卡上标「命中」，不弹通知</span></span>
+      </div>
+      <div class="row">
+        <span class="main"><span class="p">悬浮球显示</span><span class="s">两个开关互不排斥</span></span>
+        <span style="display:flex;gap:4px;flex:none">
+          <span class="chip on" style="min-height:28px;padding:0 8px">战斗命中</span>
+          <span class="chip off" style="min-height:28px;padding:0 8px">附近面板</span>
+        </span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h3 style="font-size:13px">本场奇遇</h3>
+        <span class="chip" style="min-height:24px;font-size:10px">只有最近一场</span>
+      </div>
+      <div class="encounter" style="margin-top:8px" data-testid="encounter-card">
+        <div class="t">
+          <span class="nm">蛋包蛋 <span style="font-weight:500;font-size:11px">（守卫 龙棋士）</span></span>
+          <span class="chip warn" style="min-height:22px;font-size:10px">命中</span>
+        </div>
+        <p class="d">L30 · 公 · 勇敢 · 身高 1.62m（88%）</p>
+        <p class="d">体重 31.20kg（98% 大块头）· 声音 +100dB</p>
+        <p class="d" style="opacity:.8">性格在战斗帧里就是真实值，不用等捕获</p>
+      </div>
+      <p class="hint">奇遇战只在战斗帧（4886 / 4890）里出现，快照只留最近一场；打下一场会覆盖这一条。</p>
+    </section>
+    <div class="fade"></div>
+  </div>`;
+
+/* ---------------- 组装 ---------------- */
+const ENC = { guard: '龙棋士', reward: '蛋包蛋', level: 30, nature: '勇敢', hit: true };
+const BASE = { target: 'nearby', count: 7, rare: 2, time: '12:31', targets: 2, enc: ENC, encCount: 1,
+  claims: 3, confirm: 1, live: false, origin: 'profile', packets: 12, help: false };
+
+const phone = (id, w, inner) => `
+  <div class="phone" id="${id}" data-w="${w}">
+    <div class="screen" style="height:${W[w]}px">${header}${inner}</div>
+  </div>`;
+
+document.getElementById('stage').innerHTML = `
+  <h2>① 「我的」页：一列卡片（身份 → 采集 → 蛋仓 / 小组 → 设置）</h2>
+  <p class="note">合并后只有一张采集卡，首屏能同时看到采集状态、蛋仓与小组；设置从第二屏开始（§0.4 设置不进首屏）。</p>
+  <div class="rowwrap">
+    <div class="device"><div class="cap"><b>375 · 首屏</b>（跑图 · 已停止）</div>${phone('p1-375', 375, page(BASE))}</div>
+    <div class="device"><div class="cap"><b>390 · 首屏</b>（跑图 · 已停止）</div>${phone('p1-390', 390, page(BASE))}</div>
+  </div>
+
+  <h2>② 同卡另一态：跑图采集中 / 战斗采集中（状态行与详情入口跟着换）</h2>
+  <div class="rowwrap">
+    <div class="device"><div class="cap"><b>375 · 跑图（采集中，本卡发起）</b> · 状态区转红、CTA 变「停止并保存」；头部 chip 带包数</div>${phone('live-375', 375, page({...BASE, live: true, origin: 'profile'}))}</div>
+    <div class="device"><div class="cap"><b>390 · 战斗（采集中）</b> · 大字变「1 场」、meta 变守卫与命中，详情入口写「完整战斗」</div>${phone('live-390', 390, page({...BASE, target: 'battle', live: true, origin: 'profile'}))}</div>
+  </div>
+
+  <h2>③ 说明收进「?」· 收起 / 展开（同一张卡）</h2>
+  <div class="rowwrap">
+    <div class="device"><div class="cap"><b>375 · 收起</b>（默认）· 卡里只剩：状态 + 一个动作 + 目标分段 + 两行入口</div>${phone('collect-375', 375, page(BASE))}</div>
+    <div class="device"><div class="cap"><b>390 · 收起</b></div>${phone('collect-390', 390, page(BASE))}</div>
+  </div>
+  <div class="rowwrap">
+    <div class="device"><div class="cap"><b>375 · 展开</b> · 「?」aria-expanded=true，卡片原位长出说明区（5 条，覆盖原来两张卡的全部说明）</div>${phone('help-375', 375, page({...BASE, help: true}))}</div>
+    <div class="device"><div class="cap"><b>390 · 展开</b></div>${phone('help-390', 390, page({...BASE, help: true}))}</div>
+  </div>
+
+  <h2>④ 详情面板（从卡片最下面那行进）：跑图 / 战斗 两套</h2>
+  <div class="rowwrap">
+    <div class="device"><div class="cap"><b>375 · 详情（跑图）</b></div>${phone('detail-375', 375, detailNearby())}</div>
+    <div class="device"><div class="cap"><b>390 · 详情（跑图）</b></div>${phone('detail-390', 390, detailNearby())}</div>
+  </div>
+  <div class="rowwrap">
+    <div class="device"><div class="cap"><b>375 · 详情（战斗）</b> · 列表换成本场奇遇的守卫个体数据</div>${phone('battle-375', 375, detailBattle())}</div>
+    <div class="device"><div class="cap"><b>390 · 详情（战斗）</b></div>${phone('battle-390', 390, detailBattle())}</div>
+  </div>
+
+  <h2>⑤ 「采集并导入」自动跑完之后的完成态（一次性，不悄悄回到「已停止」）</h2>
+  <p class="note">走满自动停止 + 自动导入，用户很可能看不到停止按钮；所以卡上要留一条<b>可关闭的成功条</b>：卡头 chip 变「已导入」，条里写清「已采集并导入 · 时间 · N 个角色」，下一步给「看看板」。</p>
+  <div class="rowwrap">
+    <div class="device"><div class="cap"><b>375 · 完成态</b> · 下次开始采集 / 点 × / 离开再回来，都不再出现</div>${phone('done-375', 375, page({...BASE, done: {at: '10:31', roles: 2}}))}</div>
+    <div class="device"><div class="cap"><b>390 · 完成态</b></div>${phone('done-390', 390, page({...BASE, done: {at: '10:31', roles: 2}}))}</div>
+  </div>
+`;
+</script>
+</body>
+</html>
