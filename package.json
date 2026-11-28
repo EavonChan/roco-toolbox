@@ -20,6 +20,8 @@
     "e2e": "playwright test",
     "test:mother-groups:api": "node tools/test/run-mother-groups-local.mjs",
     "test:mother-groups:live": "node tools/test/run-mother-groups-local.mjs --live",
+    "test:reconcile": "node --test scripts/reconcile-account-resources.test.mjs",
+    "reconcile:account-resources": "node scripts/reconcile-account-resources.mjs",
     "trim:catalog": "node tools/data-pipeline/trim-catalog.mjs",
     "verify": "tsc -b && vitest run && vitest run --config vitest.functions.config.ts && node tools/lint-copy.mjs",
     "deploy:test": "npm run verify && npm run build && node scripts/deploy-web.mjs --branch test",

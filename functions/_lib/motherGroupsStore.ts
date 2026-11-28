@@ -22,6 +22,7 @@ import {
   type SharedMotherAccount,
   type SharedProductionLine,
 } from '../../src/shared/motherGroups';
+import { mirrorAccountResources } from './accountResourcesStore';
 
 export type MotherStoreErrorCode =
   | 'GROUP_NOT_FOUND'
@@ -486,6 +487,20 @@ export async function publishMemberResource(
   const writeToken = crypto.randomUUID();
   const published = resource.accounts.length > 0;
 
+  /**
+   * 2026-11-28 影子写（Step 0）用：发布**之前**这个组里本成员已有的号。
+   *
+   * 必须在 batch 之前读——batch 会先把它们删掉。这些号里「本次没带上」的部分
+   * 如果连别的组也没有了，就要从新表里一起校准掉（见 accountResourcesStore）。
+   */
+  const previousShare = await db
+    .prepare(
+      'SELECT game_account_key FROM mother_group_accounts WHERE group_id = ? AND member_account_id = ?',
+    )
+    .bind(groupId, accountId)
+    .all<{ game_account_key: string }>();
+  const previousKeys = (previousShare.results ?? []).map((row) => row.game_account_key);
+
   const statements = [
     db
       .prepare(
@@ -565,6 +580,19 @@ export async function publishMemberResource(
     }
     throw error;
   }
+
+  // 2026-11-28 影子写（Step 0）：旧表已经写成功，再把「账号级投影」镜像进新表。
+  // 只加写、不改读；镜像失败不影响本次发布（函数内部吞掉异常并打日志）。
+  await mirrorAccountResources(db, {
+    groupId,
+    accountId,
+    publishedAt: published ? now : null,
+    criteriaId: resource.criteriaId,
+    catalogVersion: resource.catalogVersion,
+    previousKeys,
+    incomingKeys: resource.accounts.map((account) => account.accountKey),
+    updatedAt: now,
+  });
 
   return { ok: true, resourceRevision: baseRevision + 1, publishedAt: published ? now : null };
 }

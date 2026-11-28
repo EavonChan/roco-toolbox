@@ -97,6 +97,15 @@ const MIGRATIONS = [
     end: '-- <<< egg-matching (2026-11-16)',
     tables: ['egg_matching_groups', 'egg_matching_locks', 'egg_matching_parent_reservations', 'egg_matching_legacy_revisions'],
   },
+  {
+    // 资源归账号 Step 0（2026-11-28）：只建表 + 投影视图，旧表零改动。
+    // 视图用 DROP + CREATE（SQLite 的 CREATE VIEW 不支持 IF NOT EXISTS），所以这里默认重复执行两次。
+    label: 'account-resources',
+    file: path.join(root, 'functions/migrations/2026-11-28-account-resources.sql'),
+    start: '-- >>> account-resources (2026-11-28)',
+    end: '-- <<< account-resources (2026-11-28)',
+    tables: ['account_resources', 'account_resource_state', 'resource_migration_drops'],
+  },
 
 ];
 const NEW_TABLES = MIGRATIONS.flatMap((item) => item.tables ?? []);
