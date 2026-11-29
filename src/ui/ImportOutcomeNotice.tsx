@@ -91,8 +91,9 @@ export function ImportOutcomeNotice({
             text: `导入失败${outcome.message ? ` · ${outcome.message}` : ''}`,
           }
         : {
+            // 成功态只报事实（2026-11-29 用户要求）：不再拼文件名或解析过程说明。
             tone: 'success',
-            text: `已保存到本机${outcome.message ? ` · ${outcome.message}` : ''}`,
+            text: '已保存到本机',
           };
   const cloud = {
     'not-enabled': { tone: 'info' as NoticeTone, text: '未开启私有同步', action: '去开启' },

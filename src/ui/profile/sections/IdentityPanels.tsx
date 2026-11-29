@@ -4,7 +4,7 @@ import { applySnapshot, downloadSnapshot, syncNow, uploadSnapshot } from '../../
 import { useBattleTarget } from '../../../collector/battleTargetStore';
 import { accountKeyOf, type AccountSnapshot } from '../../../domain/parseBackup';
 import { useNearbyFilter } from '../../../nearby/nearbyFilterStore';
-import { removeSnapshot } from '../../../storage/snapshots';
+import { removeSnapshot, saveSnapshot } from '../../../storage/snapshots';
 import { refreshSnapshots } from '../../../storage/snapshotStore';
 import type { ProfilePageContext } from '../types';
 import {
@@ -20,7 +20,7 @@ import { setRoleNote, useRoleNotes } from '../roleNotesStore';
  * 逐字段照抄 `docs/preview/我的页-仿真v2-可标注-2026-11-29.html` 的 FORMS：
  *   login / register / guide / sync（四行清单）/ switch（账号列表）/ roles（我的角色）。
  * 数据全部来自现有能力：登录注册走 session、同步走 syncNow、退出走 logoutAccount、
- * 角色列表就是本机快照；没有的能力（按 UID 查角色名）如实降级，不编造。
+ * 角色列表就是本机快照；站内没有按 UID 查角色名的接口，所以只保留手动添加。
  */
 
 const TITLE = 'text-body font-semibold text-ink-strong';
@@ -344,7 +344,7 @@ export function RolesPanel({ ctx, onNotice }: PanelProps) {
   const [draft, setDraft] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
   const [uid, setUid] = useState('');
-  const [lookup, setLookup] = useState<{ ok: boolean; text: string } | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -369,16 +369,45 @@ export function RolesPanel({ ctx, onNotice }: PanelProps) {
     }
   };
 
-  const lookupName = () => {
+  /**
+   * 手动添加角色（2026-11-29 用户确认保留）：
+   * 站内没有按 UID 查角色名的接口，昵称统一用「角色 N」，不伪造等级；
+   * 备注只写本机 localStorage（与「备注 / 改备注」同一份）。
+   */
+  const addRole = async () => {
+    if (busy) return;
     const value = uid.trim();
     if (!/^\d{9}$/.test(value)) {
-      setLookup({ ok: false, text: '先填一个 9 位 UID' });
+      setError('UID 要填 9 位数字');
       return;
     }
-    setLookup({
-      ok: false,
-      text: '当前版本不能按 UID 查角色名：登录对应账号采集一次，角色会自动出现。',
-    });
+    const gameId = Number(value);
+    if (ctx.snapshots.some((role) => role.gameId === gameId)) {
+      setError('这个 UID 已经在角色列表里了');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const now = new Date().toISOString();
+      await saveSnapshot({
+        accountName: `角色 ${ctx.snapshots.length + 1}`,
+        gameId,
+        exportedAt: now,
+        importedAt: now,
+        pets: [],
+        eggs: [],
+      });
+      if (noteDraft.trim()) setRoleNote(gameId, noteDraft);
+      await refreshSnapshots();
+      setUid('');
+      setNoteDraft('');
+      onNotice(`已添加角色 UID ${value}`);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -475,33 +504,23 @@ export function RolesPanel({ ctx, onNotice }: PanelProps) {
           <label className={FIELD_LABEL} htmlFor="profile-role-uid">
             UID
           </label>
-          <div className="flex gap-s1">
-            <input
-              id="profile-role-uid"
-              value={uid}
-              inputMode="numeric"
-              onChange={(event) => setUid(event.target.value)}
-              placeholder="9 位数字"
-              className={INPUT}
-            />
-            <button
-              type="button"
-              onClick={lookupName}
-              className="inline-flex min-h-[34px] shrink-0 items-center rounded-tile border border-accent-line bg-surface px-2 text-caption font-semibold text-accent-strong"
-            >
-              查角色名
-            </button>
-          </div>
+          <input
+            id="profile-role-uid"
+            value={uid}
+            inputMode="numeric"
+            onChange={(event) => setUid(event.target.value)}
+            placeholder="9 位数字"
+            className={INPUT}
+          />
         </div>
-        <p className="mt-s1 text-caption leading-relaxed text-ink-muted" data-testid="profile-role-lookup">
-          {lookup ? lookup.text : '填 UID 后点「查角色名」，站内会带出游戏角色名。'}
-        </p>
         <div className="mt-s2">
           <label className={FIELD_LABEL} htmlFor="profile-role-note">
             备注名（可选）
           </label>
           <input
             id="profile-role-note"
+            value={noteDraft}
+            onChange={(event) => setNoteDraft(event.target.value)}
             placeholder="方便自己认，例如「大号」"
             className={INPUT}
           />
@@ -510,10 +529,9 @@ export function RolesPanel({ ctx, onNotice }: PanelProps) {
         <div className={ACTIONS}>
           <button
             type="button"
-            onClick={() =>
-              onNotice('先点「查角色名」带出角色，才能添加；当前版本请用采集/同步添加角色。')
-            }
-            className={BTN_PRIMARY}
+            disabled={busy}
+            onClick={() => void addRole()}
+            className={`${BTN_PRIMARY} disabled:opacity-60`}
           >
             添加角色
           </button>

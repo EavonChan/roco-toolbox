@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { IdentitySection } from './IdentitySection';
 import { makeCtx } from '../testContext';
 import { resetMeCacheForTest } from '../../accountMe';
 import { resetProfilePanelsForTest } from '../profilePanelStore';
 import { resetRoleNotesForTest } from '../roleNotesStore';
+import { listSnapshots } from '../../../storage/snapshots';
 
 /** 展开同步面板会读 /api/me：单测不许真的打线上。 */
 const stubFetch = (): void => {
@@ -133,6 +134,36 @@ describe('身份区块', () => {
     fireEvent.click(screen.getByTestId('profile-header-switch'));
     expect(screen.getAllByTestId('profile-identity-panel')).toHaveLength(1);
     expect(screen.getByTestId('profile-identity-panel')).toHaveTextContent('切换账号');
+  });
+
+  test('添加角色：只填 UID 就能加（默认昵称「角色 N」，不查角色名、不编造等级）', async () => {
+    render(<IdentitySection ctx={makeCtx({ snapshots: roles() })} />);
+    fireEvent.click(screen.getAllByTestId('profile-role-chip')[0]!);
+    const panel = screen.getByTestId('profile-identity-panel');
+    expect(panel).not.toHaveTextContent('查角色名');
+
+    fireEvent.change(within(panel).getByLabelText('UID'), { target: { value: '900000001' } });
+    fireEvent.click(within(panel).getByRole('button', { name: '添加角色' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('profile-identity-notice')).toHaveTextContent(
+        '已添加角色 UID 900000001',
+      ),
+    );
+    const saved = (await listSnapshots()).find((role) => role.gameId === 900000001);
+    expect(saved?.accountName).toBe('角色 4');
+  });
+
+  test('添加角色：UID 不是 9 位数字时给提示，不写库', async () => {
+    render(<IdentitySection ctx={makeCtx({ snapshots: roles() })} />);
+    fireEvent.click(screen.getAllByTestId('profile-role-chip')[0]!);
+    const panel = screen.getByTestId('profile-identity-panel');
+
+    fireEvent.change(within(panel).getByLabelText('UID'), { target: { value: '123' } });
+    fireEvent.click(within(panel).getByRole('button', { name: '添加角色' }));
+
+    expect(panel).toHaveTextContent('UID 要填 9 位数字');
+    expect((await listSnapshots()).some((role) => role.gameId === 123)).toBe(false);
   });
 
   test('断数据不炸：0 个角色也能渲染，点头像交给上层', () => {
