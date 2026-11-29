@@ -14,24 +14,21 @@ afterEach(() => {
 });
 
 describe('更多与设置区块', () => {
-  test('一行一个目的地：我的身份 / 新手引导（附近已上首屏卡，不在设置里重复）', () => {
-    const onGoIdentity = vi.fn();
+  test('设置行收敛成 4 条：新手引导 / 导出·数据来源 / 使用统计 / 清空本机数据', () => {
     const onStartTour = vi.fn();
-    render(<SettingsSection ctx={makeCtx({ onGoIdentity, onStartTour })} />);
+    render(<SettingsSection ctx={makeCtx({ onStartTour })} />);
 
-    fireEvent.click(screen.getByTestId('profile-section-identity'));
     fireEvent.click(screen.getByTestId('profile-guide'));
-
-    expect(onGoIdentity).toHaveBeenCalledTimes(1);
     expect(onStartTour).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('data-view-nearby')).toBeNull();
-    // 身份行沿用用户名口径（RUI P1-02）
-    expect(screen.getByTestId('profile-section-identity')).toHaveTextContent('训练家小明');
+    expect(screen.getByTestId('profile-settings-more')).toHaveTextContent('导出 / 数据来源');
+    expect(screen.getByTestId('settings-analytics')).toHaveTextContent('使用统计');
+    expect(screen.getByTestId('profile-settings-clear')).toHaveTextContent('清空本机数据');
   });
 
-  test('断数据不炸：未登录时身份行写「未登录」', () => {
-    render(<SettingsSection ctx={makeCtx({ accountId: null, accountName: null })} />);
-    expect(screen.getByTestId('profile-section-identity')).toHaveTextContent('未登录');
+  test('「我的身份」「附近精灵」两行已从设置里删掉（入口在卡片 / 身份卡上）', () => {
+    render(<SettingsSection ctx={makeCtx()} />);
+    expect(screen.queryByTestId('profile-section-identity')).toBeNull();
+    expect(screen.queryByTestId('data-view-nearby')).toBeNull();
   });
 
   test('使用统计在设置分组里可直接关闭（隐私开关不藏进弹层）', () => {

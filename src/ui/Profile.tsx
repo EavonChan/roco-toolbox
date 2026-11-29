@@ -43,8 +43,9 @@ const TAP_WINDOW_MS = 2000;
  *
  * 2026-11-28 重排（RUI-01/03/04/05）：首页不再是一个大组件，而是由
  * `src/ui/profile/recipes.ts` 的配方决定放哪些区块；二级分区（小组 / 身份 / 游戏数据）
- * 仍是本文件里的子视图。首屏只回答「我现在什么状态」：身份 → 三个数字 → 三个入口；
- * 采集/导入与更多设置排在它们后面。
+ * 仍是本文件里的子视图。
+ * 2026-11-29 我的页 Phase 1：首屏换成卡片版（身份 → 蛋仓/小组 → 采集/附近 → 设置），
+ * 采集历史与附近筛选摘要在卡片下展开；本机采集与私有同步留在首屏外。
  */
 export function Profile({
   section,
@@ -83,7 +84,7 @@ export function Profile({
   const [serverSwitching, setServerSwitching] = useState(false);
   const [serverNotice, setServerNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const versionTaps = useRef<number[]>([]);
-  /** 「采集数据」入口：滚到采集/导入区块（区块自带 scroll-mt，让开 sticky 头）。 */
+  /** 采集入口（卡片上的「单次采集」/ 历史的「重新导入」占位）：滚到采集区块（自带 scroll-mt，让开 sticky 头）。 */
   const scrollToCollect = () => {
     document
       .querySelector('[data-testid="profile-collect"]')
@@ -165,7 +166,10 @@ export function Profile({
     onOpenGroups: () => onNavigate({ type: 'open-groups' }),
     onGoIdentity: () => goSection('identity'),
     onGoNearby: () => onNavigate({ type: 'tab', page: 'nearby' }),
+    // 采集历史（2026-11-29 我的页 Phase 1）：看看板真跳；重新导入先占位——
+    // 滚到首屏外的「本机采集」文件列表，由用户选原包导入，不自动重放
     onGoDashboard: () => onNavigate({ type: 'tab', page: 'dashboard' }),
+    onReimportCapture: scrollToCollect,
     onStartTour,
     autoConflict,
     onAutoConflictHandled: () => setSyncConflict(null),

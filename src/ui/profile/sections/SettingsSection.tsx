@@ -7,10 +7,13 @@ import { ModalSurface } from '../../primitives/ModalSurface';
 import type { SectionProps } from '../types';
 
 /**
- * 更多与设置（2026-11-28 重排）：这里只放**导航、帮助与隐私**，不放业务数字。
+ * 更多与设置（2026-11-28 重排；2026-11-29 我的页 Phase 1 收敛）：只放**导航、帮助与隐私**，不放业务数字。
  *
  * 设置类内容（导出 / 数据来源 / 匿名统计）按规范 §0.4 不进首屏：
  * 导出与来源收在同一行的弹层里；「使用统计」是隐私开关，直接放进设置分组，不再藏进弹层。
+ *
+ * Phase 1 删掉「我的身份」与「附近精灵」两行：身份在首屏身份卡、附近在采集/附近卡片上，
+ * 设置里不再重复占位。
  */
 function SettingsList({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -70,25 +73,12 @@ export function SettingsSection({ ctx }: SectionProps) {
   return (
     <div data-section="settings" className="space-y-s3">
       <SettingsList title="设置与帮助">
-        <SettingsRow
-          testId="profile-section-identity"
-          label="我的身份"
-          value={ctx.accountId ? ctx.accountName || '已登录' : '未登录'}
-          onClick={ctx.onGoIdentity}
-        />
         <SettingsRow testId="profile-guide" label="新手引导" value="重看一遍" onClick={ctx.onStartTour} />
         <SettingsRow
           testId="profile-settings-more"
           label="导出 / 数据来源"
           value="设置"
           onClick={() => setSettingsOpen(true)}
-        />
-        {/* 清空本机数据（2026-11-28 CLEAN2）：文件导入删除后保留的安全阀，只清本机 */}
-        <SettingsRow
-          testId="profile-settings-clear"
-          label="清空本机数据"
-          value="不可撤销"
-          onClick={() => setClearOpen(true)}
         />
         {/* 匿名统计（2026-11-28 CLEAN2）：从导入面板移进设置，保留随时关闭的入口 */}
         <div
@@ -121,6 +111,13 @@ export function SettingsSection({ ctx }: SectionProps) {
             {analyticsOn ? '已开启' : '已关闭'}
           </button>
         </div>
+        {/* 清空本机数据（2026-11-28 CLEAN2）：文件导入删除后保留的安全阀，只清本机 */}
+        <SettingsRow
+          testId="profile-settings-clear"
+          label="清空本机数据"
+          value="不可撤销"
+          onClick={() => setClearOpen(true)}
+        />
       </SettingsList>
 
       <ModalSurface

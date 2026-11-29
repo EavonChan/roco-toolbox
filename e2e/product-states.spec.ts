@@ -15,7 +15,9 @@ test('我的：身份 / 游戏数据两个分区各自可达，私有同步在�
   await expect(page.getByTestId('profile-new-user-empty')).toBeVisible();
   await expect(page.getByTestId('import-button')).toHaveCount(0);
 
-  await page.getByTestId('profile-section-identity').click();
+  // 2026-11-29 我的页 Phase 1：设置里的「我的身份」行删了；
+  // 未登录时走身份卡右上角的「登录」进身份分区
+  await page.getByTestId('profile-header-action').click();
   await expect(page.getByTestId('profile-identity-intro')).toContainText('我的身份');
   await expect(page.getByTestId('account-register')).toBeVisible();
 
@@ -48,7 +50,7 @@ test('坏文件失败：提示切到别的分区再回来仍在（不是一次�
 
   await expect(page.getByTestId('import-outcome')).toContainText('导入失败');
 
-  await page.getByTestId('profile-section-identity').click();
+  await page.getByTestId('profile-header-action').click();
   await page.getByTestId('profile-section-data').click();
   await expect(page.getByTestId('import-outcome')).toContainText('导入失败');
 });

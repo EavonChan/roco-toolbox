@@ -145,12 +145,14 @@ describe('App', () => {
       render(<App />);
       fireEvent.click(screen.getByRole('button', { name: '我的' }));
       await waitFor(() => expect(screen.getByTestId('profile-header')).toBeTruthy());
+      // 2026-11-29 我的页 Phase 1：设置里的「我的身份」行删了，
+      // 未登录时用身份卡右上角的「登录」进二级分区
       await waitFor(() =>
-        expect(screen.getByTestId('profile-section-identity')).toBeTruthy(),
+        expect(screen.getByTestId('profile-header-action')).toBeTruthy(),
       );
 
       // 进二级分区：滚顶（返回按钮旁的「‹ 返回我的」在原位）
-      fireEvent.click(screen.getByTestId('profile-section-identity'));
+      fireEvent.click(screen.getByTestId('profile-header-action'));
       expect(screen.getByTestId('profile-identity-intro')).toBeTruthy();
       expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 0 }));
 
@@ -164,7 +166,7 @@ describe('App', () => {
         configurable: true,
         value: 1012,
       });
-      fireEvent.click(screen.getByTestId('profile-section-identity'));
+      fireEvent.click(screen.getByTestId('profile-header-action'));
       fireEvent.click(screen.getByTestId('profile-section-data'));
       expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 200 }));
     } finally {

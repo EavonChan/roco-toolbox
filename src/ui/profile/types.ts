@@ -35,8 +35,10 @@ export interface ProfilePageContext {
   onOpenGroups: () => void;
   onGoIdentity: () => void;
   onGoNearby: () => void;
-  /** 采集完成态里的「看看板」 */
-  onGoDashboard: () => void;
+  /** 采集历史「看看板」：跳到看板页（2026-11-29 我的页 Phase 1） */
+  onGoDashboard?: () => void;
+  /** 采集历史「重新导入」占位：由页面决定落到哪（Phase 1 = 滚到本机采集），不在这里真导入 */
+  onReimportCapture?: () => void;
   onStartTour?: () => void;
   autoConflict: import('../../api/session').CloudMeta | null;
   onAutoConflictHandled: () => void;

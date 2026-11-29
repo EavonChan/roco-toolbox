@@ -1,59 +1,148 @@
+import type { KeyboardEvent } from 'react';
+import { Card } from '../../kit';
 import type { SectionProps } from '../types';
 
 /**
- * 蛋仓 / 小组两张小卡（2026-11-28 UX1 方案 A）。
+ * 蛋仓 / 小组（2026-11-29，「我的」页 Phase 1 首屏第二块）。
  *
- * 待办数字折进角标：蛋仓「待认领 N」、小组「待确认 N」；N=0 不显示角标。
- * 两张并排，只做入口；具体内容在各页。
+ * 一行两个小组件卡、常驻不折叠：
+ * 左图标 + 标题 + 右上角「待处理」数量 + 一行副文案（去哪）。
+ * 两张卡都整卡可点，行为沿用现有的 `onGoEggStock` / `onGoGroups`，不在这里做业务。
  */
-function MiniCard({
-  testId,
-  label,
-  badge,
-  onClick,
-}: {
-  testId: string;
-  label: string;
-  badge: number;
-  onClick: () => void;
-}) {
+
+const EGG_PATH = 'M12 3.5c3.6 3 6 6.4 6 9.5a6 6 0 0 1-12 0c0-3.1 2.4-6.5 6-9.5Z';
+const EGG_CRACK = 'M10.2 8.4 11.8 10l-1.4 1.6 1.6 1.4';
+
+const ICON_BOX =
+  'flex size-7 shrink-0 items-center justify-center rounded-tile bg-accent-soft text-accent-strong';
+
+const CARD =
+  'min-h-[84px] cursor-pointer text-left transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+
+/** 角标：>0 写数量，0 写「暂无待处理」，不知道（null）不写——不把「不知道」画成 0。 */
+function badgeText(value: number | null, label: string): { text: string; pending: boolean } | null {
+  if (value == null) return null;
+  return value > 0 ? { text: `${value} ${label}`, pending: true } : { text: '暂无待处理', pending: false };
+}
+
+function Badge({ text, pending }: { text: string; pending: boolean }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-testid={testId}
-      className="flex min-h-16 flex-col items-start justify-between gap-s1 rounded-card border border-line bg-surface p-s3 text-left shadow-card transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    <span
+      className={`inline-flex shrink-0 items-center rounded-chip px-s1 py-0.5 text-caption font-semibold ${
+        pending
+          ? 'bg-accent-soft text-accent-strong'
+          : 'border border-line bg-surface text-ink-muted'
+      }`}
     >
-      <span className="text-title font-semibold text-ink-strong">{label}</span>
-      {badge > 0 ? (
-        <span
-          className="inline-flex min-h-6 items-center rounded-chip border border-warn-line bg-warn-soft px-s2 text-meta font-medium text-warn"
-          data-testid={`${testId}-badge`}
-        >
-          {label === '我的蛋仓' ? '待认领' : '待确认'} {badge}
-        </span>
-      ) : (
-        <span className="text-caption text-ink-muted">暂无待处理</span>
-      )}
-    </button>
+      {text}
+    </span>
+  );
+}
+
+/** 整卡可点时补键盘：Enter / 空格等同点击。 */
+const activateOnKey = (action: () => void) => (event: KeyboardEvent<HTMLDivElement>) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  action();
+};
+
+function EggIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={EGG_PATH} />
+      <path d={EGG_CRACK} />
+    </svg>
+  );
+}
+
+function UsersIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19c.6-2.6 2.9-4 5.5-4s4.9 1.4 5.5 4" />
+      <path d="M16 5.5a3 3 0 0 1 0 5.8" />
+      <path d="M17.5 15c1.7.4 2.8 1.7 3.2 3.5" />
+    </svg>
   );
 }
 
 export function EggGroupSection({ ctx }: SectionProps) {
+  const eggBadge = badgeText(ctx.todos.claims, '待认领');
+  const groupBadge = badgeText(ctx.todos.confirm, '待确认');
+
   return (
-    <div className="grid grid-cols-2 gap-s2" data-section="egg-group">
-      <MiniCard
+    <div data-section="egg-group" className="grid grid-cols-2 gap-s2">
+      <Card
         testId="profile-egg-card"
-        label="我的蛋仓"
-        badge={ctx.todos.claims ?? 0}
+        dense
+        role="button"
+        tabIndex={0}
+        aria-label="我的蛋仓"
         onClick={ctx.onGoEggStock}
-      />
-      <MiniCard
+        onKeyDown={activateOnKey(ctx.onGoEggStock)}
+        className={CARD}
+      >
+        <div className="flex min-h-[68px] flex-col">
+          <div className="flex items-start gap-s1">
+            <span className={ICON_BOX} aria-hidden>
+              <EggIcon />
+            </span>
+            <span
+              className="min-w-0 flex-1 pt-0.5 text-body font-semibold leading-tight text-ink-strong"
+              data-testid="profile-entry-egg-stock"
+            >
+              我的蛋仓
+            </span>
+            {eggBadge ? <Badge text={eggBadge.text} pending={eggBadge.pending} /> : null}
+          </div>
+          <p className="mt-s1 text-caption text-ink-muted">换蛋 · 蛋仓</p>
+        </div>
+      </Card>
+
+      <Card
         testId="profile-group-card"
-        label="我的小组"
-        badge={ctx.todos.confirm ?? 0}
+        dense
+        role="button"
+        tabIndex={0}
+        aria-label="我的小组"
         onClick={ctx.onGoGroups}
-      />
+        onKeyDown={activateOnKey(ctx.onGoGroups)}
+        className={CARD}
+      >
+        <div className="flex min-h-[68px] flex-col">
+          <div className="flex items-start gap-s1">
+            <span className={ICON_BOX} aria-hidden>
+              <UsersIcon />
+            </span>
+            <span
+              className="min-w-0 flex-1 pt-0.5 text-body font-semibold leading-tight text-ink-strong"
+              data-testid="profile-section-groups"
+            >
+              我的小组
+            </span>
+            {groupBadge ? <Badge text={groupBadge.text} pending={groupBadge.pending} /> : null}
+          </div>
+          <p className="mt-s1 text-caption text-ink-muted">换蛋与共享</p>
+        </div>
+      </Card>
     </div>
   );
 }

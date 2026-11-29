@@ -40,6 +40,7 @@ export function makeCtx(overrides: Partial<ProfilePageContext> = {}): ProfilePag
     onGoIdentity: vi.fn(),
     onGoNearby: vi.fn(),
     onGoDashboard: vi.fn(),
+    onReimportCapture: vi.fn(),
     onStartTour: vi.fn(),
     autoConflict: null,
     onAutoConflictHandled: vi.fn(),

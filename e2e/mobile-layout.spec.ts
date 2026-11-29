@@ -46,7 +46,8 @@ for (const viewport of MOBILE_VIEWPORTS) {
     });
     expect(overflow).toBeLessThanOrEqual(1);
 
-    const row = page.getByTestId('profile-section-identity');
+    // 2026-11-29 我的页 Phase 1：设置里的「我的身份」行删了，改检查设置分组里的「新手引导」行
+    const row = page.getByTestId('profile-guide');
     await expect(row).toBeVisible();
     const box = await row.boundingBox();
     expect(box).not.toBeNull();

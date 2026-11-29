@@ -94,7 +94,7 @@ describe('④ 点击与切换的反馈', () => {
     await refreshSnapshots();
     renderData();
 
-    for (const id of ['profile-section-identity', 'profile-guide']) {
+    for (const id of ['profile-settings-more', 'profile-guide']) {
       const row = screen.getByTestId(id);
       expect(row.className).toMatch(/\bactive:/);
       expect(row.className).toContain('active:bg-surface-sunken');
