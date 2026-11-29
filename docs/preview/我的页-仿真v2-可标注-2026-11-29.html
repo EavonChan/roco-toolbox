@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
@@ -102,8 +102,8 @@
   .form-actions .btn{flex:1;min-height:36px;font-size:13px}
   .notice{font-size:11px;line-height:1.5;border-radius:8px;padding:6px 8px;margin-top:8px;background:var(--accent-soft);color:var(--accent-strong);border:1px solid var(--accent-line)}
 
-  .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .widget{display:flex;flex-direction:column;gap:0;min-height:104px}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+  .widget{display:flex;flex-direction:column;gap:0;min-height:104px;height:100%}
   .widget.tap{cursor:pointer}
   .w-head{display:flex;align-items:center;gap:6px}
   .w-ic{width:26px;height:26px;border-radius:8px;background:var(--accent-soft);color:var(--accent-strong);display:flex;align-items:center;justify-content:center;flex:none}
@@ -320,9 +320,6 @@ function renderPage() {
       <div class="avatar" data-ann="identity-avatar">${st.loggedIn ? role.nick.slice(0, 1) : '本'}</div>
       <div class="grow">
         <div class="name truncate" data-ann="identity-name">${st.loggedIn ? acc.name : '本机模式 · 未登录'}</div>
-        <div class="sub truncate" data-ann="identity-sub">${st.loggedIn
-          ? `${firstRole().nick} Lv.${firstRole().lv} · UID ${firstRole().uid}`
-          : '登录后可跨设备同步'}</div>
       </div>
       <div style="display:flex;gap:6px;flex:none">
         ${st.loggedIn
@@ -336,8 +333,7 @@ function renderPage() {
     <!-- 角色：卡内直接列出来，超过 2 个给 +N -->
     <div class="roles" data-ann="identity-roles">
       ${acc.roles.slice(0, 2).map((r) => `<span class="role-chip">${r.nick}<span style="color:#94a3b8">Lv.${r.lv}</span></span>`).join('')}
-      ${more > 0 ? `<button class="role-chip" data-act="open-roles" style="cursor:pointer">+${more}</button>` : ''}
-      <span class="role-chip" data-ann="identity-capture">上次采集 ${st.lastCapture}</span>
+      ${more > 0 ? `<button class="role-chip" data-act="open-roles" style="cursor:pointer">+${more} 账号 <span style="color:#94a3b8">▾</span></button>` : ''}
     </div>
     <div class="notice" data-el="notice" data-ann="identity-notice" style="display:none"></div>
   </section>
@@ -371,7 +367,7 @@ function renderPage() {
     <section class="card widget tap" data-open="near" data-ann="near-card">
       <div class="w-head">
         <span class="w-title" data-ann="near-title">附近精灵</span>
-        <button class="btn" data-act="near-more" data-ann="near-more" style="border:0;padding:0;min-height:18px;font-size:10px">完整列表 ›</button>
+        <button class="btn" data-act="near-more" data-ann="near-more" style="border:0;padding:0;min-height:18px;font-size:10px;color:var(--muted);font-weight:400">完整列表 ›</button>
       </div>
       <p class="w-num" data-ann="near-num"><span data-el="near-num">${st.goalMode === 'battle' ? st.liveHit : st.liveNear}</span><small>只</small></p>
       <div class="w-meta" data-el="near-meta" data-ann="near-meta">稀有 0 · 目标 ${st.targetPets} 只</div>
