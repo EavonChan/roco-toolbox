@@ -47,6 +47,16 @@
   .blk.half{flex:0 0 calc(50% - 4px)}
   .blk:hover{border-color:#bcd4f5}
   .blk.sel{border:1px solid var(--blue);box-shadow:0 0 0 3px #2f7ff01a}
+  .blk .npin{position:absolute;right:-8px;top:-8px;min-width:18px;height:18px;border-radius:9px;background:var(--warn);
+    color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px;box-shadow:0 2px 6px #0b122026}
+  .blk .ntip{position:absolute;right:0;top:-6px;transform:translateY(-100%);background:#1f2733;color:#fff;font-size:11px;
+    padding:5px 8px;border-radius:6px;max-width:240px;white-space:pre-wrap;display:none;z-index:5}
+  .blk:hover .ntip{display:block}
+  .props .noteBox{display:grid;gap:4px}
+  .props .noteBox textarea{min-height:56px}
+  .props .noteBox .nb{display:flex;gap:6px}
+  .props .noteBox .nb button{flex:1;background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);padding:5px;font:inherit;font-size:12px;cursor:pointer}
+  .props .noteBox .nb button.p{background:var(--brand);border-color:var(--brand);color:#fff}
   .blk .grip{position:absolute;left:-18px;top:4px;color:#b9c3cf;cursor:grab;font-size:12px;opacity:0}
   .blk:hover .grip{opacity:1}
   .blk.card{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:12px}
@@ -116,6 +126,8 @@
     <button id="redo" title="Ctrl+Y">重做</button>
     <button id="clear">清空</button>
     <button id="preview">预览 HTML</button>
+    <button id="noteStat" title="有待改备注的块数">备注 0</button>
+    <button id="exportJson">导出 JSON</button>
     <button class="primary" id="export">导出 HTML</button>
   </header>
   <div class="stage">
@@ -227,6 +239,16 @@ function render() {
     el.classList.add('blk');
     if (b.half) el.classList.add('half');
     if (b.id === state.sel) el.classList.add('sel');
+    if (b.note && b.note.trim()) {
+      const pin = document.createElement('span');
+      pin.className = 'npin';
+      pin.textContent = '!';
+      const tip = document.createElement('span');
+      tip.className = 'ntip';
+      tip.textContent = b.note;
+      el.appendChild(pin);
+      el.appendChild(tip);
+    }
     el.draggable = true;
     el.addEventListener('click', (e) => { e.stopPropagation(); state.sel = b.id; render(); renderProps(); });
     el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', b.id); });
@@ -283,6 +305,12 @@ function renderProps() {
       <button data-act="dup">复制</button>
       <button data-act="del">删除</button>
     </div>`;
+  // 标注：画布上改不了的东西写在这里，导出 JSON 时 AI 能读到
+  body += `<div class="noteBox">
+      <label>标注（改不了的写这里，跟导出一起发给 AI）</label>
+      <textarea data-note placeholder="例如：这个卡和下面重复了 / 按钮应该靠右 / 这里要能滚动">${String(b.note || '').replace(/[<&]/g, '')}</textarea>
+      <div class="nb"><button data-nact="save" class="p">保存标注</button><button data-nact="clear">清除</button></div>
+    </div>`;
   box.innerHTML = body;
 
   box.querySelectorAll('[data-prop]').forEach((inp) => {
@@ -300,6 +328,21 @@ function renderProps() {
       else p[name] = raw;
       render();
       renderProps();
+    });
+  });
+  const noteTa = box.querySelector('[data-note]');
+  if (noteTa) {
+    noteTa.addEventListener('input', () => { b.note = noteTa.value; });
+    noteTa.addEventListener('keydown', (e) => { if (e.key === 'Escape') noteTa.blur(); });
+  }
+  box.querySelectorAll('[data-nact]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.nact === 'clear') b.note = '';
+      else b.note = (noteTa ? noteTa.value : b.note) || '';
+      render();
+      renderProps();
+      updateNoteStat();
+      toast(btn.dataset.nact === 'clear' ? '已清除标注' : '已保存标注');
     });
   });
   box.querySelectorAll('[data-act]').forEach((btn) => {
@@ -343,7 +386,13 @@ function toHtml() {
       parts.push(`<div class="b card">${p.text ? `<div style="font-weight:600;margin-bottom:6px">${esc(p.text)}</div>` : ''}</div>`);
     }
   });
-  return `<!doctype html>
+  const notes = state.blocks.filter((b) => b.note && b.note.trim());
+  const noteBlock = notes.length
+    ? '<!--\n标注（' + notes.length + ' 条，画布上写下的待改点）：\n' +
+      notes.map((b) => '- [' + b.type + (b.half ? ' 半行' : '') + '] ' + String((b.props && b.props.text) || '').slice(0, 30) + '：' + b.note.trim()).join('\n') +
+      '\n-->\n'
+    : '';
+  return noteBlock + `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>原型导出自 小布助手画布</title>
@@ -430,11 +479,26 @@ $('clear').addEventListener('click', () => {
   render();
   renderProps();
 });
+function updateNoteStat() {
+  const n = state.blocks.filter((b) => b.note && b.note.trim()).length;
+  $('noteStat').textContent = '备注 ' + n;
+  $('noteStat').style.color = n ? 'var(--warn)' : '';
+}
+function toJson() {
+  return JSON.stringify({
+    tool: 'roco-canvas',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    canvas: { width: 390, name: '我的页 · 草稿' },
+    blocks: state.blocks.map((b) => ({ id: b.id, type: b.type, half: !!b.half, props: b.props || {}, note: b.note || '' })),
+  }, null, 2);
+}
 $('preview').addEventListener('click', () => showModal('预览 HTML（只读）', toHtml()));
 $('export').addEventListener('click', () => {
   const html = toHtml();
   showModal('导出 HTML', html);
 });
+$('exportJson').addEventListener('click', () => showModal('导出 JSON（给 AI 读）', toJson()));
 $('close').addEventListener('click', () => $('modal').classList.remove('on'));
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('out').value); toast('已复制到剪贴板'); } catch (e) { toast('复制失败：' + e.message); }
@@ -487,6 +551,7 @@ function seed() {
   ];
   render();
   renderProps();
+  updateNoteStat();
 }
 seed();
 </script>

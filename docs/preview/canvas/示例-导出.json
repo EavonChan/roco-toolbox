@@ -1,0 +1,84 @@
+{
+  "tool": "roco-canvas",
+  "version": 1,
+  "exportedAt": "2026-11-29T03:03:37.218Z",
+  "canvas": {
+    "width": 390,
+    "name": "我的页 · 草稿"
+  },
+  "blocks": [
+    {
+      "id": "bkc5mkg",
+      "type": "title",
+      "half": false,
+      "props": {
+        "text": "我的",
+        "size": "hero",
+        "weight": "700"
+      },
+      "note": ""
+    },
+    {
+      "id": "bmy0rrv",
+      "type": "meta",
+      "half": false,
+      "props": {
+        "text": "LOCAL · 未登录"
+      },
+      "note": ""
+    },
+    {
+      "id": "ba9r99l",
+      "type": "card",
+      "half": true,
+      "props": {
+        "text": "附近精灵"
+      },
+      "note": ""
+    },
+    {
+      "id": "bfw2vwn",
+      "type": "card",
+      "half": true,
+      "props": {
+        "text": "本机采集"
+      },
+      "note": "这张卡和下面重复了，考虑合并"
+    },
+    {
+      "id": "bi31vk5",
+      "type": "chip",
+      "half": false,
+      "props": {
+        "text": "已同步"
+      },
+      "note": ""
+    },
+    {
+      "id": "bnixcur",
+      "type": "btn",
+      "half": false,
+      "props": {
+        "text": "开始采集",
+        "style": "primary"
+      },
+      "note": ""
+    },
+    {
+      "id": "bnpimqa",
+      "type": "divider",
+      "half": false,
+      "props": {},
+      "note": ""
+    },
+    {
+      "id": "bfd1ws6",
+      "type": "list",
+      "half": false,
+      "props": {
+        "rows": "附近精灵 | 0 只\n我的身份 | 登录\n数据来源 | 本机"
+      },
+      "note": ""
+    }
+  ]
+}
