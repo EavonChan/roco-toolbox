@@ -11,11 +11,12 @@ import { petAvatarUrl } from '../domain/petAvatar';
  * - 没设置 / 图片加载失败 → 用户名首字 + 稳定底色（底色由调用方给的 seed 哈希，不随机）；
  * - 只在「我的」页头和将来的成员行用，不要塞进精灵卡（性能与一致性）。
  */
-export type ProfileAvatarSize = 32 | 40 | 56 | 64;
+export type ProfileAvatarSize = 32 | 40 | 48 | 56 | 64;
 
 const SIZE_CLASS: Record<ProfileAvatarSize, string> = {
   32: 'size-8',
   40: 'size-10',
+  48: 'size-12',
   56: 'size-14',
   64: 'size-16',
 };
@@ -23,9 +24,23 @@ const SIZE_CLASS: Record<ProfileAvatarSize, string> = {
 const IMAGE_CLASS: Record<ProfileAvatarSize, string> = {
   32: 'size-5',
   40: 'size-7',
+  48: 'size-12',
   56: 'size-10',
   64: 'size-12',
 };
+
+/**
+ * 原型 `.avatar img`：资源图本身带白边，直接铺满容器会显得小一圈。
+ * 图片在容器里放大到 115%（负外边距裁掉四周白边），视觉大小才与容器一致。
+ * 只有身份卡用的 48px 走这条规则，其它尺寸保持原样。
+ */
+const FILL_IMAGE_STYLE = {
+  width: '115%',
+  height: '115%',
+  maxWidth: 'none',
+  objectFit: 'cover',
+  margin: '-7.5%',
+} as const;
 
 /**
  * 默认头像的语义底色（DESIGN1 tokens）：5 档够区分，又不至于花。
@@ -99,18 +114,22 @@ export function ProfileAvatar({
       alt={alt ?? name ?? '头像'}
       loading="lazy"
       decoding="async"
-      className={`object-contain ${IMAGE_CLASS[size]}`}
+      style={size === 48 ? FILL_IMAGE_STYLE : undefined}
+      className={size === 48 ? 'block' : `object-contain ${IMAGE_CLASS[size]}`}
       onError={() => setFailed(true)}
     />
   ) : (
-    <span aria-hidden="true" className="text-hero font-semibold leading-none">
+    <span
+      aria-hidden="true"
+      className={`${size === 48 ? 'text-title' : 'text-hero'} font-semibold leading-none`}
+    >
       {avatarInitial(name)}
     </span>
   );
 
-  // 32px 只给「我的」身份卡（原型 .avatar 32）：整卡不再给头像 44px 撑高
-  const touch = size === 32 ? 'min-h-8 min-w-8' : 'min-h-11 min-w-11';
-  const base = `inline-flex ${touch} shrink-0 items-center justify-center rounded-full align-middle ${SIZE_CLASS[size]} ${paint} ${className}`;
+  // 32px 只给「我的」身份卡（原型 .avatar）；48px 同样按原型头像位，不再额外撑高
+  const touch = size === 32 || size === 48 ? 'min-h-12 min-w-12' : 'min-h-11 min-w-11';
+  const base = `inline-flex ${touch} shrink-0 items-center justify-center overflow-hidden rounded-full align-middle ${SIZE_CLASS[size]} ${paint} ${className}`;
 
   if (onClick == null) {
     return (

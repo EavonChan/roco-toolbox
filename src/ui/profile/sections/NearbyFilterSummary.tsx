@@ -44,7 +44,7 @@ export function NearbyFilterSummary({
 
   return (
     <Card testId={testId}>
-      <h3 className="text-body font-semibold text-ink-strong">附近筛选摘要</h3>
+      <h3 className="text-body font-semibold text-ink-strong">附近筛选（来自附近页）</h3>
       <div className="mt-s1 divide-y divide-line">
         <Row testId="profile-nearby-range" primary="范围" value={rangeText} />
         <Row testId="profile-nearby-target" primary="目标" value={targetText} />

@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { useCaptureShareIngest } from '../../import/useCaptureIngest';
 import { PROFILE_ACTIVE } from './recipes';
+import { resetProfilePanels } from './profilePanelStore';
 import type { ProfilePageContext, SectionDef } from './types';
 
 /**
@@ -7,6 +9,9 @@ import type { ProfilePageContext, SectionDef } from './types';
  *
  * 页面壳（页签、二级分区、页脚版本）不在这里；这里只有首页的区块组合，
  * 所以删掉任意一块、或把配方换成 `PROFILE_STABLE_V1`，都不会影响别的页面。
+ *
+ * 2026-11-29 Phase 1.5：区块之间按原型 `.page{gap:10px}` 给 10px 间距
+ * （四张卡之间、卡片与设置列表之间都不能贴死）。
  */
 export interface ProfileHomeProps {
   ctx: ProfilePageContext;
@@ -17,9 +22,15 @@ export interface ProfileHomeProps {
 export function ProfileHome({ ctx, recipe = PROFILE_ACTIVE }: ProfileHomeProps) {
   // 壳内采集（roco-share）的监听挂在首页级别：采集卡 / 设置弹层都不再持有它
   useCaptureShareIngest();
+  // 离开「我的」首页时收起两块展开区（采集 / 实时会话本身不受影响）
+  useEffect(() => resetProfilePanels, []);
   const visible = recipe.filter((section) => (section.when ? section.when(ctx) : true));
   return (
-    <div data-testid="profile-home" data-sections={visible.map((section) => section.id).join(',')}>
+    <div
+      data-testid="profile-home"
+      data-sections={visible.map((section) => section.id).join(',')}
+      className="flex flex-col gap-2.5"
+    >
       {visible.map((section) => (
         <section.render key={section.id} ctx={ctx} />
       ))}

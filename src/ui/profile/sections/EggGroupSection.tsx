@@ -13,8 +13,10 @@ import type { SectionProps } from '../types';
  * 卡片内边距按原型 `.card`（12px），不是并排小卡的 8px。
  */
 
-const EGG_PATH = 'M12 3.5c3.6 3 6 6.4 6 9.5a6 6 0 0 1-12 0c0-3.1 2.4-6.5 6-9.5Z';
-const EGG_CRACK = 'M10.2 8.4 11.8 10l-1.4 1.6 1.6 1.4';
+/**
+ * 原型 `ICONS.egg`（第 276 行）：**椭圆**蛋形（不是水滴形）+ 一条折线裂纹。
+ */
+const EGG_PATH = 'M10.4 10.2 12 11.8l-1.4 1.6 1.6 1.4';
 
 /** 原型 `.w-ic`：26px 圆角 8px 的浅绿图标位。 */
 const ICON_BOX =
@@ -60,8 +62,8 @@ function EggIcon() {
       strokeLinejoin="round"
       aria-hidden
     >
+      <ellipse cx="12" cy="13" rx="6.4" ry="7.6" />
       <path d={EGG_PATH} />
-      <path d={EGG_CRACK} />
     </svg>
   );
 }

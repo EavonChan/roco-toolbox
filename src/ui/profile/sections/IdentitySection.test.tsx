@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { IdentitySection } from './IdentitySection';
 import { makeCtx } from '../testContext';
 import { resetMeCacheForTest } from '../../accountMe';
+import { resetProfilePanelsForTest } from '../profilePanelStore';
+import { resetRoleNotesForTest } from '../roleNotesStore';
 
 /** 展开同步面板会读 /api/me：单测不许真的打线上。 */
 const stubFetch = (): void => {
@@ -18,20 +20,29 @@ const stubFetch = (): void => {
 
 beforeEach(() => {
   resetMeCacheForTest();
+  resetProfilePanelsForTest();
+  resetRoleNotesForTest();
   stubFetch();
 });
 
 /**
- * 身份区块（2026-11-29 我的页 Phase 1.5，原型 v2）：
- * 身份卡只做展示 + 四个动作；登录 / 注册 / 同步 / 切换账号 / 角色列表都在卡下就地展开，
- * 不跳页（原型 `account-form-card` 的 expand）。
+ * 身份区块（2026-11-29 我的页 Phase 1.5 第三轮，原型 v2 `FORMS`）：
+ * 身份卡只做展示 + 六个动作；登录 / 注册 / 采集引导 / 同步 / 切换账号 / 我的角色
+ * 都在卡下就地展开（同一个 `profile-identity-panel` 容器），不跳页。
  */
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  resetProfilePanelsForTest();
   resetMeCacheForTest();
   vi.unstubAllGlobals();
 });
+
+const roles = () => [
+  makeCtx().snapshots[0]!,
+  { ...makeCtx().snapshots[0]!, accountName: '阿布', gameId: 1000002 },
+  { ...makeCtx().snapshots[0]!, accountName: '小号一', gameId: 1000003 },
+];
 
 describe('身份区块', () => {
   test('卡本身按原型：已登录写账号名、角色 chips 与同步/切换两个动作', () => {
@@ -42,81 +53,86 @@ describe('身份区块', () => {
     expect(screen.getByTestId('profile-header-roles')).toHaveTextContent('测试甲');
     expect(screen.getByTestId('profile-header-sync')).toHaveTextContent('同步');
     expect(screen.getByTestId('profile-header-switch')).toHaveTextContent('切换账号');
-    // 默认不展开任何表单
-    expect(screen.queryByTestId('profile-account-form-card')).toBeNull();
+    // 默认不展开任何面板
+    expect(screen.queryByTestId('profile-identity-panel')).toBeNull();
   });
 
-  test('未登录点「注册」/「登录」：卡下展开账号表单，模式跟着点的那颗走', () => {
+  test('未登录点「注册」/「登录」：卡下展开账号表单，标题跟着点的那颗走', () => {
     render(<IdentitySection ctx={makeCtx({ accountId: null, accountName: null })} />);
 
     fireEvent.click(screen.getByTestId('profile-header-register'));
-    const card = screen.getByTestId('profile-account-form-card');
-    expect(within(card).getByTestId('account-panel')).toBeTruthy();
-    expect(within(card).getByTestId('account-mode-register')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    let panel = screen.getByTestId('profile-identity-panel');
+    expect(panel).toHaveTextContent('注册');
+    expect(within(panel).getByPlaceholderText('用户名')).toBeTruthy();
+    expect(within(panel).getByPlaceholderText('8–32 位')).toBeTruthy();
+    expect(within(panel).getByTestId('account-register')).toHaveTextContent('注册');
+    expect(within(panel).getByTestId('profile-form-cancel')).toHaveTextContent('取消');
 
     fireEvent.click(screen.getByTestId('profile-header-action'));
-    const loginCard = screen.getByTestId('profile-account-form-card');
-    expect(within(loginCard).getByTestId('account-mode-login')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    panel = screen.getByTestId('profile-identity-panel');
+    expect(panel).toHaveTextContent('登录');
+    expect(within(panel).getByTestId('account-login')).toHaveTextContent('登录');
     // 再点一次同一颗收起
     fireEvent.click(screen.getByTestId('profile-header-action'));
-    expect(screen.queryByTestId('profile-account-form-card')).toBeNull();
+    expect(screen.queryByTestId('profile-identity-panel')).toBeNull();
   });
 
-  test('已登录点「同步」：展开真正的同步面板（立即同步按钮在里面）', () => {
+  test('已登录点「同步」：展开四行清单面板（立即同步 / 收起在里面）', () => {
     window.localStorage.setItem('roco.accountId', 'acc-1');
     render(<IdentitySection ctx={makeCtx()} />);
 
     fireEvent.click(screen.getByTestId('profile-header-sync'));
-    const card = screen.getByTestId('profile-account-form-card');
-    expect(within(card).getByTestId('account-sync')).toHaveTextContent('立即同步');
-    expect(within(card).getByTestId('profile-sync-intro')).toHaveTextContent(
-      '同步内容：账号与设置',
-    );
+    const panel = screen.getByTestId('profile-identity-panel');
+    expect(panel).toHaveTextContent('同步（本机 → 云端）');
+    for (const label of ['账号与角色', '目标与筛选', '悬浮窗设置', '本机快照']) {
+      expect(panel).toHaveTextContent(label);
+    }
+    expect(within(panel).getByTestId('account-sync')).toHaveTextContent('立即同步');
+    expect(panel).toHaveTextContent('收起');
   });
 
-  test('点「切换账号」展开账号面板（退出登录在里面）', () => {
+  test('点「切换账号」展开账号列表（当前账号 + 退出登录在里面）', () => {
     window.localStorage.setItem('roco.accountId', 'acc-1');
     render(<IdentitySection ctx={makeCtx()} />);
 
     fireEvent.click(screen.getByTestId('profile-header-switch'));
-    const card = screen.getByTestId('profile-account-form-card');
-    expect(within(card).getByTestId('account-logout')).toBeTruthy();
+    const panel = screen.getByTestId('profile-identity-panel');
+    expect(panel).toHaveTextContent('切换账号');
+    expect(within(panel).getByTestId('profile-account-row')).toHaveTextContent('个角色');
+    expect(within(panel).getByTestId('account-logout')).toHaveTextContent('退出登录');
   });
 
-  test('点「+N 账号 ▾」展开完整角色列表：昵称 + UID，没有等级就不写', () => {
-    render(
-      <IdentitySection
-        ctx={makeCtx({
-          snapshots: [
-            makeCtx().snapshots[0]!,
-            { ...makeCtx().snapshots[0]!, accountName: '阿布', gameId: 1000002 },
-            { ...makeCtx().snapshots[0]!, accountName: '小号一', gameId: 1000003 },
-          ],
-        })}
-      />,
-    );
+  test('点任意角色 chip 打开「我的角色」：昵称 + UID + 备注 + 删除', () => {
+    render(<IdentitySection ctx={makeCtx({ snapshots: roles() })} />);
 
-    fireEvent.click(screen.getByTestId('profile-header-more-roles'));
-    const card = screen.getByTestId('profile-role-list-card');
-    expect(card).toHaveTextContent('我的角色（3）');
-    expect(card).toHaveTextContent('阿布');
-    expect(card).toHaveTextContent('UID 1000002');
-    expect(card).toHaveTextContent('小号一');
+    const chips = screen.getAllByTestId('profile-role-chip');
+    expect(chips).toHaveLength(2);
+    fireEvent.click(chips[0]);
+
+    const panel = screen.getByTestId('profile-identity-panel');
+    expect(within(panel).getByTestId('profile-role-detail')).toHaveTextContent('我的角色（3）');
+    expect(panel).toHaveTextContent('UID 1');
+    expect(panel).toHaveTextContent('删除');
+    expect(panel).toHaveTextContent('添加角色');
   });
 
-  test('四个动作互斥：同时只展开一张卡', () => {
+  test('只有一个角色时点 chip 也进「我的角色」（不再只有 +N 能点）', () => {
+    const only = makeCtx();
+    render(<IdentitySection ctx={only} />);
+
+    fireEvent.click(screen.getByTestId('profile-role-chip'));
+    expect(screen.getByTestId('profile-identity-panel')).toHaveTextContent('我的角色（1）');
+  });
+
+  test('四个动作互斥：同时只展开一张面板', () => {
+    window.localStorage.setItem('roco.accountId', 'acc-1');
     render(<IdentitySection ctx={makeCtx()} />);
 
     fireEvent.click(screen.getByTestId('profile-header-sync'));
-    expect(screen.getByTestId('profile-account-form-card')).toBeTruthy();
+    expect(screen.getByTestId('profile-identity-panel')).toHaveTextContent('同步（本机 → 云端）');
     fireEvent.click(screen.getByTestId('profile-header-switch'));
-    expect(screen.getAllByTestId('profile-account-form-card')).toHaveLength(1);
+    expect(screen.getAllByTestId('profile-identity-panel')).toHaveLength(1);
+    expect(screen.getByTestId('profile-identity-panel')).toHaveTextContent('切换账号');
   });
 
   test('断数据不炸：0 个角色也能渲染，点头像交给上层', () => {

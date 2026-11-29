@@ -187,8 +187,9 @@ export function Profile({
   );
 
   return (
-    // 原型页面壳：底色 #eef2f7（token bg-page）、左右 16px / 上 12px / 下 20px、卡片间距 10px
-    <main className="mx-auto min-h-dvh max-w-md space-y-2.5 bg-page px-4 pb-5 pt-3">
+    // 原型页面壳（2026-11-29 第三轮用户要求全站白底）：背景 #ffffff、左右 16px /
+    // 上 12px / 下 20px、区块间距 10px（`gap-2.5`）
+    <main className="mx-auto min-h-dvh max-w-md space-y-2.5 bg-surface px-4 pb-5 pt-3">
       {serverNotice ? (
         <p
           className={`text-xs ${serverNotice.kind === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}

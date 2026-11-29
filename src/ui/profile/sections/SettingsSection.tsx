@@ -68,7 +68,7 @@ export function SettingsSection({ ctx }: SectionProps) {
     <div data-section="settings" className="space-y-s3">
       <div
         data-testid="profile-settings-list"
-        className="rounded-card border border-line bg-surface px-s3 py-s1 shadow-card"
+        className="rounded-card border border-line bg-surface px-s3 shadow-card"
       >
         <SettingsRow testId="profile-guide" label="新手引导" value="重看一遍" onClick={ctx.onStartTour} />
         <SettingsRow

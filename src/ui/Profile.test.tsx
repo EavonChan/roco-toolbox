@@ -117,16 +117,17 @@ describe('Profile（我的）', () => {
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'groups' });
   });
 
-  test('采集卡「单次采集」就地展开本机采集面板；蛋仓 / 小组仍走导航', async () => {
+  test('采集卡「单次采集」就地展开进度面板；蛋仓 / 小组仍走导航', async () => {
     await seedImportedPets();
     const onNavigate = vi.fn();
     render(<Profile section="data" returnToGroups={false} onNavigate={onNavigate} />);
 
-    // 2026-11-29 Phase 1.5：不再滚到页尾的「本机采集」块，采集面板就在采集卡下展开
+    // 2026-11-29 Phase 1.5：不再滚到页尾的「本机采集」块，进度面板就在采集卡下展开
     expect(screen.queryByTestId('profile-collect')).toBeNull();
     fireEvent.click(screen.getByTestId('profile-entry-collect'));
-    expect(screen.getByTestId('profile-collect')).toBeTruthy();
-    expect(screen.getByTestId('native-collector-fallback')).toBeTruthy();
+    expect(screen.getByTestId('profile-collect-inline-panel')).toHaveAttribute('data-panel', 'single');
+    expect(screen.getByTestId('profile-single-stages')).toHaveTextContent('采集数据');
+    expect(screen.getByTestId('profile-entry-collect')).toHaveTextContent('采集中…');
 
     fireEvent.click(screen.getByTestId('profile-entry-egg-stock'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-egg-stock' });
@@ -158,7 +159,7 @@ describe('Profile（我的）', () => {
       expect(screen.queryByTestId('profile-sync-block')).toBeNull();
       expect(screen.getByTestId('profile-header-sync')).toHaveTextContent('同步');
       fireEvent.click(screen.getByTestId('profile-header-sync'));
-      expect(screen.getByTestId('profile-account-form-card')).toBeTruthy();
+      expect(screen.getByTestId('profile-identity-panel')).toBeTruthy();
       expect(screen.getByTestId('account-sync')).toHaveTextContent('立即同步');
     } finally {
       window.localStorage.clear();
@@ -241,9 +242,10 @@ describe('Profile（我的）', () => {
     const { rerender } = render(
       <Profile section="data" returnToGroups={false} onNavigate={onNavigate} />,
     );
-    // Phase 1：附近入口从设置行搬到附近卡（「持续采集」按钮）
+    // Phase 1：附近入口从设置行搬到附近卡（「持续采集」就地开实时面板，不跳页）
     fireEvent.click(screen.getByTestId('profile-nearby-live'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'tab', page: 'nearby' });
+    expect(onNavigate).not.toHaveBeenCalledWith({ type: 'tab', page: 'nearby' });
+    expect(screen.getByTestId('profile-live-progress')).toHaveTextContent('持续采集中');
 
     rerender(
       <Profile
@@ -275,8 +277,8 @@ describe('Profile（我的）', () => {
     // 2026-11-29 Phase 1.5：采集能力在采集卡下，不再有独立的本机采集 / 私有同步块
     expect(screen.queryByTestId('profile-sync-block')).toBeNull();
     fireEvent.click(screen.getByTestId('profile-entry-collect'));
-    expect(screen.getByTestId('profile-collect')).toBeTruthy();
-    expect(screen.getByTestId('native-collector-fallback')).toBeTruthy();
+    expect(screen.getByTestId('profile-collect-inline-panel')).toHaveAttribute('data-panel', 'single');
+    expect(screen.getByTestId('profile-single-stages')).toHaveTextContent('采集数据');
   });
 
   test('清空本机数据后卡片照常显示 0 / 暂无，而不是白屏或大虚线块', async () => {

@@ -4,6 +4,8 @@ import { CollectNearbySection } from './CollectNearbySection';
 import { makeCtx } from '../testContext';
 import { resetCaptureHistoryForTest, pushCaptureHistory } from '../../../collector/captureHistoryStore';
 import { resetNearbyStoreForTest, writeNearbySnapshot } from '../../../collector/nearbyStore';
+import { resetCaptureFocusForTest } from '../../../collector/captureFocusStore';
+import { resetProfilePanelsForTest } from '../profilePanelStore';
 import type { LiveNearbyPet } from '../../../collector/captureProgress';
 
 /**
@@ -40,12 +42,16 @@ const seedNearby = (pets: LiveNearbyPet[]) => {
 beforeEach(() => {
   resetCaptureHistoryForTest();
   resetNearbyStoreForTest();
+  resetCaptureFocusForTest();
+  resetProfilePanelsForTest();
 });
 
 afterEach(() => {
   cleanup();
   resetCaptureHistoryForTest();
   resetNearbyStoreForTest();
+  resetCaptureFocusForTest();
+  resetProfilePanelsForTest();
 });
 
 describe('采集卡', () => {
@@ -88,14 +94,17 @@ describe('采集卡', () => {
     expect(screen.queryByTestId('profile-collection-history')).toBeNull();
   });
 
-  test('「单次采集」就地展开本机采集面板（带着教程锚点），不再跳走 / 滚页', () => {
+  test('「单次采集」就地展开进度面板（原型 startSingle），不跳页 / 不滚页', () => {
     render(<CollectNearbySection ctx={makeCtx()} />);
 
-    fireEvent.click(screen.getByTestId('profile-entry-collect'));
-    const panel = screen.getByTestId('profile-collect');
-    expect(panel).toHaveAttribute('data-tour', 'profile-sync');
-    expect(screen.getByTestId('native-collector-fallback')).toBeTruthy();
-    expect(screen.getByTestId('profile-collect-complete-card')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('profile-collect-single'));
+    const view = screen.getByTestId('profile-collect-inline-panel');
+    expect(view).toHaveAttribute('data-panel', 'single');
+    expect(screen.getByTestId('profile-collect')).toBeTruthy();
+    // 按钮变「采集中…」、chip 变「采集中」，四阶段指示在面板里
+    expect(screen.getByTestId('profile-entry-collect')).toHaveTextContent('采集中…');
+    expect(screen.getByTestId('profile-collect-status')).toHaveTextContent('采集中');
+    expect(screen.getByTestId('profile-single-stages')).toHaveTextContent('采集数据');
     // 打开采集面板不展开历史，两块互斥
     expect(screen.queryByTestId('profile-collection-history')).toBeNull();
   });
@@ -118,13 +127,19 @@ describe('附近卡', () => {
     expect(screen.getByTestId('profile-nearby-card')).toHaveTextContent('稀有 0 · 目标 3 只');
   });
 
-  test('「完整列表」与「持续采集」都走 onGoNearby', () => {
+  test('「完整列表」走 onGoNearby；「持续采集」就地开实时面板，不跳页', () => {
     const onGoNearby = vi.fn();
     render(<CollectNearbySection ctx={makeCtx({ onGoNearby })} />);
 
     fireEvent.click(screen.getByTestId('profile-nearby-more'));
-    fireEvent.click(screen.getByTestId('profile-nearby-live'));
-    expect(onGoNearby).toHaveBeenCalledTimes(2);
+    expect(onGoNearby).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('profile-collect-live'));
+    expect(onGoNearby).toHaveBeenCalledTimes(1);
+    const panel = screen.getByTestId('profile-collect-inline-panel');
+    expect(panel).toHaveAttribute('data-panel', 'live');
+    expect(screen.getByTestId('profile-live-progress')).toHaveTextContent('持续采集中');
+    expect(screen.getByTestId('profile-nearby-live')).toHaveTextContent('停止');
     expect(screen.queryByTestId('profile-nearby-summary')).toBeNull();
   });
 
@@ -170,7 +185,7 @@ describe('展开区（互斥、整宽）', () => {
     fireEvent.click(screen.getByTestId('profile-nearby-card'));
     expect(screen.queryByTestId('profile-collection-history')).toBeNull();
     const summary = screen.getByTestId('profile-nearby-summary');
-    expect(summary).toHaveTextContent('附近筛选摘要');
+    expect(summary).toHaveTextContent('附近筛选（来自附近页）');
     expect(summary).toHaveTextContent('去附近页调整');
   });
 
@@ -213,7 +228,7 @@ describe('采集历史条目', () => {
     expect(screen.getByTestId('profile-history-delete-0')).toBeTruthy();
   });
 
-  test('「重新导入」在本页就地打开采集面板；看看板仍交给上层；删除直接从 store 去掉', () => {
+  test('「重新导入」在本页就地打开采集进度面板；看看板仍交给上层；删除直接从 store 去掉', () => {
     const onGoDashboard = vi.fn();
     pushCaptureHistory({ id: 'h1', at: '2026-11-28T03:28:00.000Z', kind: '单次', sizeMiB: 1.1, addedRoles: 2, status: 'ok' });
     pushCaptureHistory({ id: 'h2', at: '2026-11-27T02:00:00.000Z', kind: '持续', sizeMiB: 2.5, addedRoles: null, status: 'partial' });
@@ -222,7 +237,7 @@ describe('采集历史条目', () => {
     fireEvent.click(screen.getByTestId('profile-collect-card'));
     fireEvent.click(screen.getByTestId('profile-history-row-0'));
     fireEvent.click(screen.getByTestId('profile-history-reimport-0'));
-    expect(screen.getByTestId('profile-collect')).toBeTruthy();
+    expect(screen.getByTestId('profile-collect-inline-panel')).toHaveAttribute('data-panel', 'single');
 
     fireEvent.click(screen.getByTestId('profile-collect-card'));
     fireEvent.click(screen.getByTestId('profile-history-row-0'));

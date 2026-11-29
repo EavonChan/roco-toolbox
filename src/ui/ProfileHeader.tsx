@@ -90,7 +90,7 @@ export function ProfileHeader({
           avatar={avatar}
           name={nameText}
           colorSeed={colorSeed}
-          size={32}
+          size={48}
           onClick={onAvatarClick}
         />
         <button
@@ -163,9 +163,18 @@ export function ProfileHeader({
           <span className={ROLE_CHIP}>暂无角色</span>
         ) : (
           visibleRoles.map((role) => (
-            <span key={`${role.gameId}-${role.accountName}`} className={ROLE_CHIP}>
+            <button
+              key={`${role.gameId}-${role.accountName}`}
+              type="button"
+              onClick={onOpenRoles}
+              aria-expanded={activeAction === 'roles'}
+              data-testid="profile-role-chip"
+              className={`${ROLE_CHIP} cursor-pointer transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent${
+                activeAction === 'roles' ? ' border-accent-line bg-accent-soft text-accent-strong' : ''
+              }`}
+            >
               {role.accountName}
-            </span>
+            </button>
           ))
         )}
         {more > 0 ? (

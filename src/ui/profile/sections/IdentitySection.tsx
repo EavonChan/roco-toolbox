@@ -1,70 +1,40 @@
 import { useState } from 'react';
-import { AccountPanel } from '../../AccountPanel';
 import { ImportOutcomeNotice } from '../../ImportOutcomeNotice';
 import { ProfileHeader } from '../../ProfileHeader';
 import type { SectionProps } from '../types';
+import { toggleIdentityPanel, useProfilePanels } from '../profilePanelStore';
+import {
+  CredentialPanel,
+  GuidePanel,
+  RolesPanel,
+  SwitchPanel,
+  SyncPanel,
+} from './IdentityPanels';
 
 /**
- * 身份区块（2026-11-29 我的页 Phase 1.5，按原型 v2 修订版重做）。
+ * 身份区块（2026-11-29 Phase 1.5 第三轮，按原型 v2 逐条复刻）。
  *
- * 身份卡只负责展示（账号名 / 角色 chips / 四个动作）；点动作在卡下就地展开，
- * 不跳页（原型 `identity-card` + `account-form-card` 的 expand）：
- * - 未登录 → 注册 / 登录：展开现有账号表单（AccountPanel 无壳形态）；
- * - 已登录 → 同步 / 切换账号：展开现有同步面板 / 身份面板；
- * - 角色超过 2 个 → 「+N 账号 ▾」展开完整角色列表（昵称 + UID）。
+ * 原型 `identity-card` + 卡下整宽展开区（`.expand[data-exp="account"]`）：
+ * - 卡面：头像 / 账号名 / 前两个角色 chip（每个都可点）/ 同步·切换账号（或注册·登录）；
+ * - 卡下：六个动作面板之一（登录 / 注册 / 采集引导 / 同步四行 / 切换账号 / 我的角色），
+ *   与采集/附近卡的展开区互斥（`profilePanelStore`）。
+ *
+ * 面板容器 testid 固定为 `profile-identity-panel`（验收钩子）。
  */
-type IdentityAction = 'register' | 'login' | 'sync' | 'switch' | 'roles' | null;
-
-const EXPAND_CARD = 'mt-2.5 rounded-card border border-line bg-surface p-s3 shadow-card';
-
-function RoleList({ ctx }: SectionProps) {
-  return (
-    <div data-testid="profile-role-list-card" className={EXPAND_CARD}>
-      <h3 className="text-body font-semibold text-ink-strong">
-        我的角色（{ctx.snapshots.length}）
-      </h3>
-      <ul className="mt-s2 divide-y divide-line">
-        {ctx.snapshots.map((role) => (
-          <li
-            key={`${role.gameId}-${role.accountName}`}
-            className="flex min-h-10 items-center gap-s2"
-          >
-            <span className="min-w-0 flex-1 truncate text-body text-ink">{role.accountName}</span>
-            <span className="shrink-0 text-meta text-ink-muted">UID {role.gameId}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 export function IdentitySection({ ctx }: SectionProps) {
-  const [action, setAction] = useState<IdentityAction>(null);
-  const toggle = (next: Exclude<IdentityAction, null>) =>
-    setAction((current) => (current === next ? null : next));
+  const panels = useProfilePanels();
+  const action = panels.identity;
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const accountPanel = (
-    <div data-testid="profile-account-form-card" className={EXPAND_CARD}>
-      {action === 'sync' ? (
-        <AccountPanel
-          section="sync"
-          bare
-          autoConflict={ctx.autoConflict}
-          onAutoConflictHandled={ctx.onAutoConflictHandled}
-        />
-      ) : (
-        <AccountPanel
-          // 点的是哪一颗就从哪一档起：换 key 让表单按新档重挂
-          key={action ?? 'register'}
-          section="identity"
-          bare
-          initialMode={action === 'login' ? 'login' : 'register'}
-          autoConflict={ctx.autoConflict}
-          onAutoConflictHandled={ctx.onAutoConflictHandled}
-        />
-      )}
-    </div>
-  );
+  const openIdentity = (kind: Parameters<typeof toggleIdentityPanel>[0]) => {
+    setNotice(null);
+    toggleIdentityPanel(kind);
+  };
+
+  const activeAction =
+    action === 'sync' || action === 'switch' || action === 'roles' || action === 'login' || action === 'register'
+      ? action
+      : null;
 
   return (
     <div data-section="identity">
@@ -75,25 +45,50 @@ export function IdentitySection({ ctx }: SectionProps) {
         avatar={ctx.avatar}
         onAvatarClick={ctx.onOpenAvatar}
         onGoIdentity={ctx.onGoIdentity}
-        onRegister={() => toggle('register')}
-        onLogin={() => toggle('login')}
-        onSync={() => toggle('sync')}
-        onSwitchAccount={() => toggle('switch')}
-        onOpenRoles={() => toggle('roles')}
-        activeAction={action}
+        onRegister={() => openIdentity('register')}
+        onLogin={() => openIdentity('login')}
+        onSync={() => openIdentity('sync')}
+        onSwitchAccount={() => openIdentity('switch')}
+        onOpenRoles={() => openIdentity('roles')}
+        activeAction={activeAction}
         notice={
-          // 原型 identity-notice：导入结果在身份卡内部收成一行细提示（2026-11-29 Phase 1.5）
-          <ImportOutcomeNotice
-            onOpenGroups={ctx.onOpenGroups}
-            onOpenSync={() => toggle('sync')}
-          />
+          <>
+            {notice ? (
+              <p
+                role="status"
+                data-testid="profile-identity-notice"
+                className="mt-s2 rounded-tile border border-accent-line bg-accent-soft px-2 py-1.5 text-caption leading-snug text-accent-strong"
+              >
+                {notice}
+              </p>
+            ) : null}
+            <ImportOutcomeNotice
+              onOpenGroups={ctx.onOpenGroups}
+              onOpenSync={() => openIdentity('sync')}
+            />
+          </>
         }
       />
 
-      {action === 'sync' || action === 'register' || action === 'login' || action === 'switch'
-        ? accountPanel
-        : null}
-      {action === 'roles' ? <RoleList ctx={ctx} /> : null}
+      {action ? (
+        <div
+          data-testid="profile-identity-panel"
+          data-panel={action}
+          className={`mt-2.5 flex flex-col rounded-card border border-line bg-surface p-s3 shadow-card ${
+            // 原型里同步（四行清单）与切换账号（账号列表）行高一致、来回点不跳：
+            // 两个列表面板给同一最小高度，底部动作贴底；其余表单按内容自然高
+            action === 'sync' || action === 'switch' ? 'min-h-[17rem]' : ''
+          }`}
+        >
+          {action === 'login' || action === 'register' ? (
+            <CredentialPanel mode={action} ctx={ctx} onNotice={setNotice} />
+          ) : null}
+          {action === 'guide' ? <GuidePanel /> : null}
+          {action === 'sync' ? <SyncPanel ctx={ctx} onNotice={setNotice} /> : null}
+          {action === 'switch' ? <SwitchPanel ctx={ctx} onNotice={setNotice} /> : null}
+          {action === 'roles' ? <RolesPanel ctx={ctx} onNotice={setNotice} /> : null}
+        </div>
+      ) : null}
 
       {ctx.avatarNotice ? (
         <p

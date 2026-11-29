@@ -47,16 +47,17 @@ const renderData = () =>
   render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
 
 describe('② 采集入口就地展开，不再滚到页尾', () => {
-  test('「单次采集」在采集卡下展开本机采集面板，带教程锚点 profile-sync', async () => {
+  test('「单次采集」在采集卡下展开进度面板；采集卡仍带教程锚点 profile-sync', async () => {
     // 新用户/老用户都一样：采集卡常驻（2026-11-29 Phase 1.5）
     renderData();
 
     expect(screen.queryByTestId('profile-collect')).toBeNull();
+    expect(screen.getByTestId('profile-collect-card')).toHaveAttribute('data-tour', 'profile-sync');
     fireEvent.click(screen.getByTestId('profile-entry-collect'));
 
-    const panel = screen.getByTestId('profile-collect');
-    expect(panel).toHaveAttribute('data-tour', 'profile-sync');
-    expect(within(panel).getByTestId('native-collector-fallback')).toBeTruthy();
+    const panel = screen.getByTestId('profile-collect-inline-panel');
+    expect(within(panel).getByTestId('profile-single-stages')).toHaveTextContent('采集数据');
+    expect(within(panel).getByTestId('profile-collect')).toBeTruthy();
   });
 });
 
