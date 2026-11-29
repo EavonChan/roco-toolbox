@@ -60,6 +60,10 @@ export function resetBattleOrbPosForTest(): void {
  * 详情字段（应用内球与系统浮窗共用同一份，保证两边看到的信息完全一致）。
  * 固定两排（2026-11-08）：第一排 名字 / 性别（♂♀）/ 等级（xx级）/ 性格 / 声音；
  * 第二排 身高 / 体重。
+ *
+ * 2026-11-29（R8）：性格 / 声音**永远占一个字段槽位**，没拿到就写 `性格 --` / `声音 --`。
+ * 以前是「没有就不 push」，面板看起来完整、其实少了一段——用户以为性格丢了 / 面板坏了，
+ * 也没法区分「游戏里还没生成」和「小布助手没解析到」。
  */
 export function battleOverlayFields(encounter: SeasonEncounter | null): BattleOverlayField[] {
   if (!encounter) return [];
@@ -68,14 +72,17 @@ export function battleOverlayFields(encounter: SeasonEncounter | null): BattleOv
   ];
   if (encounter.gender) fields.push({ text: encounter.gender === '公' ? '♂' : '♀', row: 1 });
   fields.push({ text: `${encounter.level}级`, row: 1 });
-  if (encounter.natureConfirmed && encounter.nature) fields.push({ text: encounter.nature, row: 1 });
-  if (encounter.voiceDb != null) {
-    fields.push({
-      text: `${encounter.voiceDb}dB`,
-      hot: encounter.voiceDb >= 96 || encounter.voiceDb <= -96,
-      row: 1,
-    });
-  }
+  // 性格：30 占位 / 未解析时 encounter.nature 为空，也要占位让用户看得见「还没拿到」
+  fields.push({
+    text: encounter.natureConfirmed && encounter.nature ? encounter.nature : '性格 --',
+    row: 1,
+  });
+  // 声音：战斗帧没有、捕获后才拿到；缺了就占位，不静默少一段
+  fields.push({
+    text: encounter.voiceDb == null ? '声音 --' : `${encounter.voiceDb}dB`,
+    hot: encounter.voiceDb != null && (encounter.voiceDb >= 96 || encounter.voiceDb <= -96),
+    row: 1,
+  });
   fields.push({
     text: `${(encounter.height / 100).toFixed(2)}m${encounter.heightPct != null ? `（${encounter.heightPct}%）` : ''}`,
     row: 2,
