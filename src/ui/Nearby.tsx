@@ -7,9 +7,12 @@ import { nearbyAlertGate } from '../collector/nearbyAlert';
 import { canDrawOverlay, collectorAction, notifyRareAlert, readOrbHidden, requestOverlayPermission, setOrbHidden, startCollectorCapture } from '../collector/nativeCollector';
 import { readNearbyRetained, writeNearbyRetained } from '../collector/nearbyRetainStore';
 import { readNearbySnapshot } from '../collector/nearbyStore';
+import { useBattleTarget } from '../collector/battleTargetStore';
 import { useRareAlert } from '../collector/rareAlertStore';
 import { useNearbyFeed } from '../collector/useNearbyFeed';
 import { hasNearbyOverlayShell } from '../nearby/overlayBridge';
+import { resolveDesktopOverlayPanels } from '../nearby/overlayMode';
+import { useNearbyOverlayPanelsManual } from '../nearby/overlayPanels';
 import { buildNearbyOverlayPayload } from '../nearby/overlayPayload';
 import { species, eggGroupNames } from '../data/catalog';
 import { buildRadar, DEFAULT_RADAR_RADIUS_M, type RadarData } from '../pcap/nearbyRadar';
@@ -580,17 +583,28 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   const lastOverlayPush = useRef(0);
   /** 尾随补发的定时器：同一时刻只排一个（与手机悬浮窗推送同一套 2026-11-10 口径） */
   const overlayPending = useRef<number | null>(null);
+  /**
+   * 小窗「显示哪几块」：桌面默认战斗 + 跑图都开（2026-11-29 R12），
+   * 用户在「悬浮窗显示」里手动改过就以手动值为准；与 NearbyAlertCard 同一份解析。
+   */
+  const manualPanels = useNearbyOverlayPanelsManual();
+  const desktopPanels = useMemo(() => resolveDesktopOverlayPanels(manualPanels), [manualPanels]);
+  /** 战斗目标变化时命中的高亮要跟着变，所以也带进推送 */
+  const battleTarget = useBattleTarget();
   /** 补发读的都是 ref：定时器触发时推的一定是最新一帧，而不是排期那一刻的旧数据 */
-  const overlaySource = useRef({ snapshot, hasKey: false });
-  overlaySource.current = { snapshot, hasKey: Boolean(progress?.analysis.hasKey) };
+  const overlaySource = useRef({ snapshot, hasKey: false, target: battleTarget, panels: desktopPanels });
+  overlaySource.current = { snapshot, hasKey: Boolean(progress?.analysis.hasKey), target: battleTarget, panels: desktopPanels };
 
   const pushOverlay = () => {
     const latest = overlaySource.current;
-    // 与手机悬浮面板共用同一个 payload 组装：分贝、方位箭头、身高/体重、自身朝向同一份口径
+    // 与手机悬浮面板共用同一个 payload 组装：分贝、方位箭头、身高/体重、自身朝向同一份口径；
+    // 战斗卡数据与「悬浮窗显示」两个开关也一起带上（2026-11-29 R12）。
     void pushNearbyOverlay(buildNearbyOverlayPayload({
       capturing: true,
       hasKey: latest.hasKey,
       snapshot: latest.snapshot,
+      target: latest.target,
+      panels: latest.panels,
     }));
     if (!overlayShown.current) {
       overlayShown.current = true;
@@ -636,7 +650,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
     }
     lastOverlayPush.current = Date.now();
     pushOverlay();
-  }, [overlaySupported, capturing, snapshot, progress]);
+  }, [overlaySupported, capturing, snapshot, progress, battleTarget, desktopPanels]);
 
   // 页面卸载：清掉尾随补发，别在组件没了以后还把旧数据推给小窗
   useEffect(() => () => {

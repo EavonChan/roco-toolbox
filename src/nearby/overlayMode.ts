@@ -16,6 +16,20 @@ import type { NearbyOverlayPanels } from './overlayPanels';
 const BATTLE_ONLY: NearbyOverlayPanels = { battle: true, nearby: false };
 const NEARBY_ONLY: NearbyOverlayPanels = { battle: false, nearby: true };
 
+/**
+ * PC 悬浮小窗默认显示两块（2026-11-29 R12）。
+ *
+ * 手机上的「跟随采集模式」是因为只有一颗球、展开后要跟当前玩法；PC 是没有悬浮球的
+ * 独立置顶窗，用户要的是同时看到战斗 + 跑图，所以未手动设置时默认双开。
+ * 用户手动改过「悬浮窗显示」开关时，仍以手动值为准。
+ */
+export const DESKTOP_OVERLAY_PANELS: NearbyOverlayPanels = { battle: true, nearby: true };
+
+export function resolveDesktopOverlayPanels(manual: NearbyOverlayPanels | null): NearbyOverlayPanels {
+  if (manual !== null) return { battle: manual.battle, nearby: manual.nearby };
+  return DESKTOP_OVERLAY_PANELS;
+}
+
 export function resolveOverlayPanels(
   focus: CaptureFocus,
   manual: NearbyOverlayPanels | null,

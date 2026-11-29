@@ -2,10 +2,12 @@ import { useCallback } from 'react';
 import { toggleRareAlert, useRareAlert } from '../collector/rareAlertStore';
 import { isBattleTargetEmpty, useBattleTarget } from '../collector/battleTargetStore';
 import { useCaptureFocus } from '../collector/captureFocusStore';
+import { isDesktopShell } from '../collector/nativeCollector';
 import { isLastEnabledNearbyOverlayPanel, setNearbyOverlayPanel, useNearbyOverlayPanelsManual } from '../nearby/overlayPanels';
-import { resolveOverlayPanels } from '../nearby/overlayMode';
+import { resolveDesktopOverlayPanels, resolveOverlayPanels } from '../nearby/overlayMode';
 import { useNearbyTargets } from '../nearby/nearbyTargetStore';
 import { hasNearbyOverlayShell } from '../nearby/overlayBridge';
+import { isDesktopOverlaySupported } from '../collector/desktopOverlay';
 
 /**
  * 「附近」详情顶部的强提醒卡（2026-11-28 UX1 方案 A）。
@@ -40,9 +42,13 @@ export function NearbyAlertCard() {
   const battleTarget = useBattleTarget();
   const captureFocus = useCaptureFocus();
   const manualPanels = useNearbyOverlayPanelsManual();
-  // 开关状态 = 实际生效值（未手动设置时跟随采集模式）
-  const panels = resolveOverlayPanels(captureFocus, manualPanels);
-  const shellSupported = hasNearbyOverlayShell();
+  // 2026-11-29 R12：桌面壳没有悬浮球，只有独立置顶小窗；开关同一份，但默认双开
+  // （手机仍按采集模式跟随，用户手动改过则以手动值为准）。
+  const desktop = isDesktopShell();
+  const panels = desktop
+    ? resolveDesktopOverlayPanels(manualPanels)
+    : resolveOverlayPanels(captureFocus, manualPanels);
+  const shellSupported = hasNearbyOverlayShell() || (desktop && isDesktopOverlaySupported());
 
   const battleSet = !isBattleTargetEmpty(battleTarget);
   const manageTargets = useCallback(() => {
@@ -86,7 +92,9 @@ export function NearbyAlertCard() {
         <div className="flex items-center justify-between gap-s2 py-s2">
           <div className="min-w-0">
             <p className="text-body text-ink">战斗目标</p>
-            <p className="text-caption text-ink-muted">{battleSet ? '已设条件，命中会变色' : '还没设条件'}</p>
+            <p className="text-caption text-ink-muted">
+              {battleSet ? (desktop ? '已设条件，命中会高亮' : '已设条件，命中会变色') : '还没设条件'}
+            </p>
           </div>
           <RowButton testId="nearby-alert-battle" onClick={manageBattle}>设置</RowButton>
         </div>
@@ -94,7 +102,7 @@ export function NearbyAlertCard() {
         {shellSupported ? (
         <div className="flex items-center justify-between gap-s2 py-s2">
           <div className="min-w-0">
-            <p className="text-body text-ink">悬浮球显示</p>
+            <p className="text-body text-ink">{desktop ? '悬浮窗显示' : '悬浮球显示'}</p>
             <p className="text-caption text-ink-muted">展开后显示哪几块，至少留一项</p>
           </div>
           <div className="flex shrink-0 items-center gap-s1" data-testid="nearby-alert-panels">

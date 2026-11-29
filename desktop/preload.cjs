@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('rocoOverlay', {
   setClickThrough: (flag) => invoke('overlay:click-through', flag),
   setTheme: (theme) => invoke('overlay:set-theme', theme),
   setCollapsed: (flag) => invoke('overlay:set-collapsed', flag),
+  /** 展开态按内容高度自适应（2026-11-29 R12）；收起态主进程忽略 */
+  setContentHeight: (height) => invoke('overlay:content-height', height),
   hide: () => invoke('overlay:hide'),
   onPayload: (listener) => ipcRenderer.on('overlay:payload', (_event, text) => listener(text)),
   onClickThrough: (listener) => ipcRenderer.on('overlay:click-through', (_event, flag) => listener(flag)),

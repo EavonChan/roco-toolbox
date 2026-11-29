@@ -9,14 +9,24 @@
       --bg: #0f172a; --panel: #111c33; --line: #1e293b; --text: #e2e8f0;
       --muted: #94a3b8; --row: #111c33; --alert-bg: #2a1220; --alert-line: #be123c;
       --rare-line: #b45309; --ok: #34d399; --tag: #f87171;
+      --chip-bg: #1e293b; --chip-text: #cbd5e1;
+      --chip-primary-bg: #e2e8f0; --chip-primary-text: #0f172a;
+      --chip-hot-bg: #422006; --chip-hot-text: #fbbf24;
+      --hit-bg: #f43f5e; --hit-text: #ffffff;
+      --colorful-line: #ec4899; --shiny-line: #f59e0b; --pollution-line: #7c3aed;
     }
     body[data-theme="light"] {
       --bg: #ffffff; --panel: #f8fafc; --line: #e2e8f0; --text: #0f172a;
       --muted: #64748b; --row: #f8fafc; --alert-bg: #fef2f2; --alert-line: #fecdd3;
       --rare-line: #fcd34d; --ok: #059669; --tag: #be123c;
+      --chip-bg: #f1f5f9; --chip-text: #475569;
+      --chip-primary-bg: #1e293b; --chip-primary-text: #ffffff;
+      --chip-hot-bg: #fef3c7; --chip-hot-text: #b45309;
+      --hit-bg: #f43f5e; --hit-text: #ffffff;
+      --colorful-line: #ec4899; --shiny-line: #d97706; --pollution-line: #7c3aed;
     }
     * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
+    html, body { margin: 0; }
     body {
       display: flex; flex-direction: column;
       background: var(--bg); color: var(--text);
@@ -36,25 +46,84 @@
       border-radius: 6px; font-size: 11px; padding: 2px 6px; cursor: pointer; white-space: nowrap;
     }
     header button[aria-pressed="true"] { background: #f59e0b; border-color: #f59e0b; color: #1f2937; font-weight: 600; }
-    main { flex: 1; display: flex; gap: 8px; padding: 8px; min-height: 0; }
-    .map-wrap { position: relative; width: 240px; height: 240px; flex: 0 0 auto; border-radius: 10px; overflow: hidden; background: var(--line); }
+    main { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+    [hidden] { display: none !important; }
+
+    /* ── 战斗卡（上）：与移动端命中区同一套字段 / 顺序 ── */
+    .battle {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+      padding: 7px 9px 8px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .battle-title { font-size: 11px; font-weight: 700; color: var(--text); }
+    .battle-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip {
+      display: inline-flex; align-items: center; border-radius: 7px; padding: 2px 8px;
+      font-size: 11px; line-height: 15px; background: var(--chip-bg); color: var(--chip-text);
+      white-space: nowrap;
+    }
+    .chip.primary { background: var(--chip-primary-bg); color: var(--chip-primary-text); font-weight: 600; }
+    .chip.hot { background: var(--chip-hot-bg); color: var(--chip-hot-text); font-weight: 600; }
+    .chip.hit { background: var(--hit-bg); color: var(--hit-text); font-weight: 600; }
+    .battle-empty { margin: 0; font-size: 11px; color: var(--muted); }
+
+    /* ── 附近块（下）：标题 + 小地图 + 列表 ── */
+    .nearby { display: flex; flex-direction: column; gap: 6px; }
+    .nearby-title { display: flex; align-items: center; gap: 6px; min-height: 16px; }
+    .nearby-title .count { font-size: 12px; font-weight: 700; color: var(--text); }
+    .nearby-title .estimated {
+      font-size: 9px; color: #f59e0b; border: 1px solid #f59e0b33; background: #f59e0b1a;
+      border-radius: 4px; padding: 0 4px; line-height: 14px;
+    }
+    .nearby-body { display: flex; gap: 8px; align-items: stretch; }
+    .map-wrap { position: relative; width: 200px; height: 200px; flex: 0 0 auto; border-radius: 8px; overflow: hidden; background: var(--line); }
     .map-wrap canvas { display: block; width: 100%; height: 100%; }
     .map-wrap .hint { position: absolute; left: 5px; bottom: 4px; font-size: 9px; color: #cbd5e1; text-shadow: 0 1px 2px #000; }
     body[data-theme="light"] .map-wrap .hint { color: #475569; text-shadow: 0 1px 2px #fff; }
-    ul { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-    li { display: flex; align-items: baseline; gap: 4px; background: var(--row); border: 1px solid var(--line); border-radius: 7px; padding: 3px 5px; min-height: 22px; }
-    li.alert { border-color: var(--alert-line); background: var(--alert-bg); }
-    li.rare { border-color: var(--rare-line); }
-    li .dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
-    li .name { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    li .meta { margin-left: auto; font-size: 10px; color: var(--muted); white-space: nowrap; }
-    li .tag { font-size: 9px; color: var(--tag); white-space: nowrap; }
-    .empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 8px; }
-    .empty[hidden] { display: none; }
+    .list-wrap { flex: 1; min-width: 0; position: relative; }
+    ul { margin: 0; padding: 0; list-style: none; max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+    ul::-webkit-scrollbar { width: 5px; }
+    ul::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+    li {
+      position: relative; display: flex; flex-direction: column; gap: 1px;
+      background: var(--row); border: 1px solid var(--line); border-radius: 7px;
+      padding: 3px 6px; min-height: 32px; overflow: hidden;
+    }
+    /* 六种底色档位，优先级与移动端一致：需求 > 炫彩 > 异色 > 污染 > 稀有 > 普通 */
+    li.tone-demand { border-color: var(--alert-line); background: var(--alert-bg); }
+    li.tone-colorful { border-color: var(--colorful-line); }
+    li.tone-shiny { border-color: var(--shiny-line); }
+    li.tone-pollution { border-color: var(--pollution-line); }
+    li.tone-rare { border-color: var(--rare-line); }
+    li.alert::before {
+      content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px;
+      border-radius: 0 2px 2px 0; background: var(--alert-line);
+    }
+    li.alert { padding-left: 9px; }
+    li .line1 { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+    li .name { font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    li .lv { font-size: 10px; font-weight: 400; color: var(--muted); }
+    li .dist { margin-left: auto; flex: 0 0 auto; font-size: 10px; color: var(--muted); white-space: nowrap; }
+    li .line2 { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+    li .tags { display: inline-flex; gap: 3px; flex: 0 0 auto; }
+    li .tag { font-size: 9px; line-height: 13px; border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+    .tag-demand { color: #fb7185; background: #fb71851a; }
+    .tag-rare { color: #fbbf24; background: #fbbf241a; }
+    .tag-colorful { color: #ec4899; background: #ec48991a; }
+    .tag-shiny { color: #f59e0b; background: #f59e0b1a; }
+    .tag-pollution { color: #a78bfa; background: #a78bfa1a; }
+    .tag-body { color: #38bdf8; background: #38bdf81a; }
+    .empty {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 3px; text-align: center; padding: 8px; color: var(--muted);
+      background: var(--row); border: 1px solid var(--line); border-radius: 7px;
+    }
+    .empty .hint { font-size: 10px; opacity: 0.8; }
+    .nearby-foot { font-size: 10px; color: var(--muted); min-height: 13px; }
+    .panels-off { padding: 18px 8px; text-align: center; font-size: 12px; color: var(--muted); }
     footer { padding: 1px 8px 4px; font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; flex: 0 0 auto; }
     /* 收起态：只留标题条 */
     body.collapsed main, body.collapsed footer { display: none; }
-    body.collapsed header { border-bottom: 0; height: 100%; }
+    body.collapsed header { border-bottom: 0; height: 100vh; }
     #expand { display: none; }
     body.collapsed #collapse { display: none; }
     body.collapsed #expand { display: inline-block; }
@@ -64,19 +133,40 @@
   <header>
     <span class="status" id="status">等待采集数据…</span>
     <span class="actions">
-      <button id="expand" type="button" title="展开列表与小地图">展开</button>
+      <button id="expand" type="button" title="展开战斗与附近">展开</button>
       <button id="collapse" type="button" title="收起成状态条">收起</button>
       <button id="theme" type="button" title="切换明色 / 暗色">明/暗</button>
       <button id="close" type="button" title="关闭小窗">×</button>
     </span>
   </header>
   <main>
-    <div class="map-wrap">
-      <canvas id="map" width="240" height="240"></canvas>
-      <span class="hint" id="map-hint"></span>
-    </div>
-    <ul id="list"></ul>
-    <div class="empty" id="empty" hidden>还没收到附近精灵<br />开始采集并进入野外后自动出现</div>
+    <section class="battle" id="battle" hidden>
+      <span class="battle-title">战斗采集 · 赛季奇遇</span>
+      <div class="battle-chips" id="battle-row1"></div>
+      <div class="battle-chips" id="battle-row2"></div>
+      <p class="battle-empty" id="battle-empty" hidden>战斗：未检测到守卫</p>
+    </section>
+    <section class="nearby" id="nearby" hidden>
+      <div class="nearby-title">
+        <span class="count" id="nearby-title"></span>
+        <span class="estimated" id="estimated" hidden>中心为估算</span>
+      </div>
+      <div class="nearby-body">
+        <div class="map-wrap">
+          <canvas id="map" width="200" height="200"></canvas>
+          <span class="hint" id="map-hint"></span>
+        </div>
+        <div class="list-wrap">
+          <ul id="list"></ul>
+          <div class="empty" id="empty" hidden>
+            <span id="empty-main"></span>
+            <span class="hint" id="empty-hint"></span>
+          </div>
+        </div>
+      </div>
+      <div class="nearby-foot" id="nearby-foot" hidden></div>
+    </section>
+    <div class="panels-off" id="panels-off" hidden>悬浮窗显示已全部关闭</div>
   </main>
   <footer><span id="scene"></span><span id="updated"></span></footer>
   <script src="overlay.js"></script>

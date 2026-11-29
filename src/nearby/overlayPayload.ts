@@ -1,10 +1,11 @@
-import type { DesktopOverlayPet, DesktopOverlayPayload } from '../collector/desktopOverlay';
-import type { LiveNearbyPet } from '../collector/captureProgress';
+import type { DesktopOverlayBattle, DesktopOverlayPet, DesktopOverlayPayload } from '../collector/desktopOverlay';
+import type { LiveNearbyPet, SeasonEncounter } from '../collector/captureProgress';
 import type { NearbySnapshot } from '../collector/nearbyStore';
-import { battleTargetAllows, bodyKindsOf, getBattleTarget, type BattleTarget } from '../collector/battleTargetStore';
+import { battleTargetAllows, battleTargetHit, bodyKindsOf, getBattleTarget, type BattleTarget } from '../collector/battleTargetStore';
 import { buildRadar } from '../pcap/nearbyRadar';
 import { getNearbyFilter, nearbyFilterAllows, type NearbyFilter } from './nearbyFilterStore';
 import { getNearbyTargets, nearbyRangeAllows, nearbyTargetAllows } from './nearbyTargetStore';
+import type { NearbyOverlayPanels } from './overlayPanels';
 import { countPayloadBuild, capturePerfSummary } from '../collector/perfProbe';
 
 /**
@@ -175,6 +176,45 @@ export interface NearbyOverlaySource {
   target?: BattleTarget;
   /** 目标精灵蹲守名单（图鉴 gameId）；不传时读共享状态 */
   targets?: readonly number[];
+  /**
+   * 悬浮窗显示哪几块（PC 小窗用；手机壳的 panels 由 overlayBridge 追加到根字段）。
+   * 不传时按「两块都开」，与桌面默认一致。
+   */
+  panels?: NearbyOverlayPanels;
+}
+
+/** 缺省面板配置：PC 小窗默认同时显示战斗 + 跑图（2026-11-29 R12）。 */
+const DEFAULT_PANELS: NearbyOverlayPanels = { battle: true, nearby: true };
+
+/**
+ * 战斗卡数据（PC 悬浮小窗，2026-11-29 R12）。
+ *
+ * 与手机端同一份字段口径：`battleOverlayFields` 里展示什么，这里就带什么；
+ * 显示名优先取捕获后的精灵名，没有真实 petId 时回退守卫名。
+ * 没有守卫时返回 null（PC 小窗显示「战斗：未检测到守卫」）。
+ */
+export function buildDesktopBattle(
+  encounter: SeasonEncounter | null | undefined,
+  target: BattleTarget,
+  updatedAt: number,
+): DesktopOverlayBattle | null {
+  if (!encounter) return null;
+  return {
+    guardName: encounter.guardName,
+    name: encounter.rewardName || encounter.guardName,
+    level: encounter.level,
+    gender: encounter.gender,
+    // 30 占位 / 未解析时 encounter.nature 为空：保持 null，渲染端给「性格 --」
+    nature: encounter.natureConfirmed && encounter.nature ? encounter.nature : null,
+    heightM: Number.isFinite(encounter.height) ? Math.round(encounter.height) / 100 : null,
+    weightKg: Number.isFinite(encounter.weight) ? Math.round(encounter.weight) / 1000 : null,
+    heightPct: encounter.heightPct ?? null,
+    weightPct: encounter.weightPct ?? null,
+    voiceDb: encounter.voiceDb ?? null,
+    bodyKinds: encounter.bodyKinds ?? [],
+    hitTarget: battleTargetHit(target, encounter),
+    updatedAt,
+  };
 }
 
 /**
@@ -232,6 +272,8 @@ export function buildNearbyOverlayPayload(source: NearbyOverlaySource): NearbyOv
   const filter = source.filter ?? getNearbyFilter();
   const target = source.target ?? getBattleTarget();
   const targets = source.targets ?? getNearbyTargets();
+  const panels = source.panels ?? DEFAULT_PANELS;
+  const updatedAt = source.now ?? snapshot?.updatedAt ?? Date.now();
   const pets = snapshot?.pets ?? [];
   // 地图默认画全部附近精灵；目标档下与列表一致，只留蹲守名单
   const listed = pets.filter((pet) => isOverlayTarget(pet, filter, target, targets));
@@ -321,7 +363,10 @@ export function buildNearbyOverlayPayload(source: NearbyOverlaySource): NearbyOv
     selfAt: snapshot?.selfAt ?? null,
     selfHeading: snapshot?.selfHeading ?? null,
     perf: perfOf(),
-    updatedAt: source.now ?? snapshot?.updatedAt ?? Date.now(),
+    battle: buildDesktopBattle(snapshot?.encounter ?? null, target, updatedAt),
+    showBattle: panels.battle,
+    showNearby: panels.nearby,
+    updatedAt,
   };
 }
 

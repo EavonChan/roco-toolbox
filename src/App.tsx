@@ -23,6 +23,7 @@ import { saveHomeView } from './ui/homeView';
 import { Collection } from './ui/Collection';
 import { CollectionGroups } from './ui/CollectionGroups';
 import { BattleHudOrb } from './ui/BattleHudOrb';
+import { isDesktopShell } from './collector/nativeCollector';
 import { PageErrorBoundary } from './ui/PageErrorBoundary';
 import { useNearbyOverlayPush } from './nearby/useNearbyOverlayPush';
 import { Profile } from './ui/Profile';
@@ -348,8 +349,10 @@ export default function App() {
         />
       ) : null}
       {leaveConfirmation}
-      {/* 战斗采集悬浮球（2026-11-07 剥离）：采集进行中全局显示，命中强提醒目标时变色 */}
-      <BattleHudOrb />
+      {/* 战斗采集悬浮球（2026-11-07 剥离）：采集进行中全局显示，命中强提醒目标时变色。
+          桌面版没有悬浮球，改由置顶悬浮小窗同时显示战斗 + 跑图（2026-11-29 R12）；
+          手机（安卓壳 / 纯网页）保持原样。 */}
+      {isDesktopShell() ? null : <BattleHudOrb />}
       {importOutcome.local === 'importing' ? (
         <div
           className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900/85 px-4 py-2 text-xs text-white shadow-lg"

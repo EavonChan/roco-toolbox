@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import App from './App';
 import { CHANGELOG } from './data/changelog';
@@ -194,6 +194,49 @@ describe('App', () => {
   });
 });
 
+/**
+ * 2026-11-29 R12：桌面壳没有应用内悬浮球。
+ *
+ * 用户原话「电脑版不要悬浮球，只要悬浮窗」。这里用采集中的桥证明：同样是采集中，
+ * 普通网页 / 安卓壳仍然画球（手机功能不受影响），只有带 `window.rocoDesktop` 的桌面壳不画。
+ */
+describe('桌面壳不要应用内悬浮球（R12）', () => {
+  const capturingBridge = () => {
+    const stateJson = JSON.stringify({
+      version: 1, supported: true, phase: 'capturing', message: '',
+      packets: 1, bytes: 1, files: [], progressVersion: 1,
+      fileId: 'capture-1.pcap', savedBytes: 1,
+    });
+    window.RocoCapture = { getState: () => stateJson } as unknown as Window['RocoCapture'];
+  };
+
+  afterEach(() => {
+    delete window.RocoCapture;
+    delete window.rocoDesktop;
+  });
+
+  test('采集中：网页照旧画球，桌面壳不画', async () => {
+    presetFirstRunSeen();
+    capturingBridge();
+
+    // 普通网页 / 安卓壳：采集进行中照旧有应用内悬浮球
+    const web = render(<App />);
+    await waitFor(() => expect(screen.getByTestId('battle-hud-orb')).toBeTruthy());
+    web.unmount();
+
+    // 桌面壳：有 window.rocoDesktop，采集进行中也不渲染悬浮球（改由置顶小窗显示）
+    window.rocoDesktop = {
+      platform: 'win32',
+      version: '1',
+      updateNearbyOverlay: vi.fn(() => ''),
+    };
+    render(<App />);
+    // 等悬浮球自己的状态轮询跑完，确认不是「还没读到采集状态」才没有球
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+    expect(screen.queryByTestId('battle-hud-orb')).toBeNull();
+    expect(window.RocoCapture).toBeTruthy();
+  });
+});
 /**
  * 页面级错误边界（摘取 friend PR #24）：
  * 某一页子树抛错时显示兜底而不是整页白屏；顶部标题 / 页签（全局导航）不受影响；

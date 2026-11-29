@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { LiveNearbyPet } from '../collector/captureProgress';
+import type { LiveNearbyPet, SeasonEncounter } from '../collector/captureProgress';
 import type { BattleTarget } from '../collector/battleTargetStore';
 import type { NearbySnapshot } from '../collector/nearbyStore';
 import type { NearbyFilter } from './nearbyFilterStore';
 import {
+  buildDesktopBattle,
   buildNearbyOverlayPayload,
   isOverlayTarget,
   overlayHitReason,
@@ -524,5 +525,92 @@ describe('列表个体字段（高 / 重 / 声音）', () => {
       heightPct: null,
       weightPct: 30,
     });
+  });
+});
+
+describe('PC 小窗战斗卡（2026-11-29 R12）', () => {
+  const encounter: SeasonEncounter = {
+    guardName: '龙棋士', rewardPetId: 3011, rewardName: '恶魔狼',
+    level: 41, natureId: 4, natureConfirmed: true, nature: '开朗',
+    gender: '母', height: 65, weight: 27000,
+    heightPct: 2, weightPct: 3, bodyKinds: ['small'], voiceDb: 60,
+  };
+
+  test('守卫数据 → 战斗卡字段（与移动端同一套叫法）', () => {
+    const battle = buildDesktopBattle(encounter, target(), 1234);
+    expect(battle).toEqual({
+      guardName: '龙棋士',
+      // 捕获后显示精灵名；还没拿到真实 petId 时才回退守卫名
+      name: '恶魔狼',
+      level: 41,
+      gender: '母',
+      nature: '开朗',
+      heightM: 0.65,
+      weightKg: 27,
+      heightPct: 2,
+      weightPct: 3,
+      voiceDb: 60,
+      bodyKinds: ['small'],
+      hitTarget: false,
+      updatedAt: 1234,
+    });
+  });
+
+  test('没有守卫时 battle 为 null（小窗显示「未检测到守卫」）', () => {
+    const payload = buildNearbyOverlayPayload({
+      capturing: true,
+      hasKey: true,
+      snapshot: snapshot({ pets: [], encounter: null }),
+      now: 99,
+    });
+    expect(payload.battle).toBeNull();
+  });
+
+  test('命中战斗目标时 hitTarget=true', () => {
+    const hit = buildDesktopBattle(encounter, target({ natures: ['开朗'], gender: '母' }), 1);
+    expect(hit?.hitTarget).toBe(true);
+    const miss = buildDesktopBattle(encounter, target({ natures: ['勇敢'] }), 1);
+    expect(miss?.hitTarget).toBe(false);
+  });
+
+  test('性格未确认时给 null，由渲染端占位「性格 --」', () => {
+    const battle = buildDesktopBattle({ ...encounter, natureConfirmed: false, nature: '' }, target(), 1);
+    expect(battle?.nature).toBeNull();
+  });
+
+  test('还没拿到真实 petId 时显示守卫名', () => {
+    const battle = buildDesktopBattle({ ...encounter, rewardPetId: null, rewardName: '' }, target(), 1);
+    expect(battle?.name).toBe('龙棋士');
+  });
+
+  test('两个显隐开关来自「悬浮窗显示」，缺省两块都开', () => {
+    const pets = [pet({ key: 'a' })];
+    expect(build(pets)).toMatchObject({ showBattle: true, showNearby: true });
+
+    const onlyNearby = buildNearbyOverlayPayload({
+      capturing: true,
+      hasKey: true,
+      snapshot: snapshot({ pets }),
+      panels: { battle: false, nearby: true },
+    });
+    expect(onlyNearby).toMatchObject({ showBattle: false, showNearby: true });
+
+    const onlyBattle = buildNearbyOverlayPayload({
+      capturing: true,
+      hasKey: true,
+      snapshot: snapshot({ pets }),
+      panels: { battle: true, nearby: false },
+    });
+    expect(onlyBattle).toMatchObject({ showBattle: true, showNearby: false });
+  });
+
+  test('快照里的 encounter 自动进 payload（PC 推送不用另带一份）', () => {
+    const payload = buildNearbyOverlayPayload({
+      capturing: true,
+      hasKey: true,
+      snapshot: snapshot({ pets: [], encounter }),
+      now: 777,
+    });
+    expect(payload.battle).toMatchObject({ guardName: '龙棋士', hitTarget: false, updatedAt: 777 });
   });
 });

@@ -29,6 +29,39 @@ export interface DesktopOverlayPet {
   y: number | null;
 }
 
+/**
+ * 战斗卡（PC 悬浮小窗，2026-11-29 R12）。
+ *
+ * 字段口径与手机端 `BattleOverlayController` / `battleOverlayFields` 同源：
+ * 名字 / 性别 / 等级 / 性格 / 声音（第一排）+ 身高 / 体重（第二排），
+ * 性格未确认、声音缺失时渲染端给 `性格 --` / `声音 --` 占位，不静默少一段。
+ */
+export interface DesktopOverlayBattle {
+  /** 战斗中的守卫名（如「龙棋士」），与 SeasonEncounter.guardName 一致 */
+  guardName: string;
+  /** 显示名：捕获后为精灵名，还没拿到真实 petId 时回退守卫名（与移动端一致） */
+  name: string;
+  level: number;
+  /** 公 / 母；未知为空串 */
+  gender: string;
+  /** 性格；未确认 / 未收录为 null（渲染端给占位） */
+  nature: string | null;
+  /** 身高（米，协议厘米 / 100）；缺失为 null */
+  heightM: number | null;
+  /** 体重（千克，协议克 / 1000）；缺失为 null */
+  weightKg: number | null;
+  /** 身高 / 体重百分位（0-100）；图鉴缺区间时为 null */
+  heightPct: number | null;
+  weightPct: number | null;
+  /** 声音分贝（-100~100）；战斗帧没有时为 null */
+  voiceDb: number | null;
+  /** 体型牌（与附近列表 / 移动端同源，显式判定结果） */
+  bodyKinds: Array<'small' | 'big'>;
+  /** 是否命中「战斗目标」（命中时战斗卡高亮 + 「命中目标」标签） */
+  hitTarget: boolean;
+  updatedAt: number;
+}
+
 export interface DesktopOverlayPayload {
   capturing: boolean;
   /** 是否已拿到登录密钥（没拿到时小窗显示「等待登录」） */
@@ -41,6 +74,12 @@ export interface DesktopOverlayPayload {
   selfHeading?: number | null;
   /** 地图点位（附近所有带坐标的精灵）；缺省时退回 pets */
   mapPets?: Array<{ key: string; kinds: string[]; rare: boolean; alert: boolean; x: number; y: number }>;
+  /** 当前战斗卡数据；没有赛季奇遇守卫时为 null（小窗显示「战斗：未检测到守卫」） */
+  battle?: DesktopOverlayBattle | null;
+  /** 「悬浮窗显示」开关：战斗块是否显示（PC 默认开） */
+  showBattle?: boolean;
+  /** 「悬浮窗显示」开关：附近块是否显示（PC 默认开） */
+  showNearby?: boolean;
 }
 
 export function isDesktopOverlaySupported(): boolean {

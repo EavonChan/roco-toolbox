@@ -1,4 +1,5 @@
 import type { SeasonEncounter } from '../collector/captureProgress';
+import { isDesktopShell } from '../collector/nativeCollector';
 import {
   battleTargetHit,
   isBattleTargetEmpty,
@@ -26,6 +27,8 @@ export function NearbyBattleCard({ encounter }: { encounter: SeasonEncounter | n
   const target = useBattleTarget();
   const targetSet = !isBattleTargetEmpty(target);
   const hit = encounter != null && battleTargetHit(target, encounter);
+  // 2026-11-29 R12：桌面壳没有应用内悬浮球，提醒落在置顶小窗的战斗卡上
+  const desktop = isDesktopShell();
 
   return (
     <section className="rounded-2xl bg-white p-3 shadow-sm" data-testid="nearby-battle-card">
@@ -81,7 +84,9 @@ export function NearbyBattleCard({ encounter }: { encounter: SeasonEncounter | n
       )}
 
       <div className="mt-2 space-y-1.5" data-testid="battle-target-editor">
-        <p className="text-[11px] text-slate-400">强提醒目标：出现命中个体时，悬浮球变色提醒。</p>
+        <p className="text-[11px] text-slate-400">
+          {desktop ? '强提醒目标：出现命中个体时，悬浮窗战斗卡高亮提醒。' : '强提醒目标：出现命中个体时，悬浮球变色提醒。'}
+        </p>
         <div className="flex flex-wrap items-center gap-1.5">
           <NatureMultiSelect
             label="目标性格"

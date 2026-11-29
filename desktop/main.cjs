@@ -219,8 +219,10 @@ let overlayClickThrough = false;
 let overlayTheme = 'dark';
 let overlayCollapsed = false;
 
-const OVERLAY_EXPANDED = { width: 460, height: 300 };
+const OVERLAY_EXPANDED = { width: 460, height: 400 };
 const OVERLAY_COLLAPSED = { width: 280, height: 38 };
+/** 展开态窗口最小高度：只有战斗块时窗口可以缩到内容高度（2026-11-29 R12） */
+const OVERLAY_MIN_HEIGHT = 160;
 
 function overlayStateFile() {
   return path.join(app.getPath('userData'), 'overlay-state.json');
@@ -283,7 +285,7 @@ function createOverlayWindow(show = false) {
     x: saved.bounds?.x ?? area.x + area.width - OVERLAY_EXPANDED.width - 24,
     y: saved.bounds?.y ?? area.y + 24,
     minWidth: overlayCollapsed ? 180 : 320,
-    minHeight: overlayCollapsed ? 36 : 220,
+    minHeight: overlayCollapsed ? 36 : OVERLAY_MIN_HEIGHT,
     frame: false,
     resizable: !overlayCollapsed,
     alwaysOnTop: true,
@@ -356,10 +358,29 @@ function registerOverlayIpc() {
       const target = saved.bounds ?? { ...OVERLAY_EXPANDED, x: current.x, y: current.y };
       overlayCollapsed = false;
       overlayWin.setResizable(true);
-      overlayWin.setMinimumSize(320, 220);
+      overlayWin.setMinimumSize(320, OVERLAY_MIN_HEIGHT);
       overlayWin.setBounds({ x: target.x ?? current.x, y: target.y ?? current.y, width: target.width ?? OVERLAY_EXPANDED.width, height: target.height ?? OVERLAY_EXPANDED.height });
     }
     persistOverlayState();
+    return '';
+  });
+  /**
+   * 展开态窗口高度按页面内容自适应（2026-11-29 R12）。
+   *
+   * 战斗卡 + 附近两块各自可关，内容高度差得多（只有战斗块时约 170px）；
+   * 页面量完 header / main / footer 的实际高度后调这里，避免固定 400 留下大片空白。
+   * 收起态不参与（窗口就是 280×38 状态条）。
+   */
+  ipcMain.handle('overlay:content-height', (_event, height) => {
+    if (!overlayWin || overlayWin.isDestroyed() || overlayCollapsed) return '';
+    const value = Math.round(Number(height));
+    if (!Number.isFinite(value) || value <= 0) return '';
+    const area = screen.getPrimaryDisplay().workArea;
+    const current = overlayWin.getBounds();
+    const next = Math.max(OVERLAY_MIN_HEIGHT, Math.min(value, area.height));
+    // 1px 抖动不重设窗口，避免页面重排和 resize 互相触发
+    if (Math.abs(next - current.height) < 2) return '';
+    overlayWin.setBounds({ x: current.x, y: current.y, width: current.width, height: next });
     return '';
   });
   ipcMain.handle('overlay:click-through', (_event, flag) => {

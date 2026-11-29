@@ -529,4 +529,42 @@ describe('桌面悬浮小窗', () => {
     view.rerender(<Nearby onNavigate={vi.fn()} />);
     await waitFor(() => expect(hideOverlay).toHaveBeenCalled());
   });
+
+  test('小窗同时带战斗卡与两块显隐开关（默认都开）', async () => {
+    feed({ ...snapshot, encounter });
+    const update = desktopWithOverlay();
+    render(<Nearby onNavigate={vi.fn()} />);
+    await waitFor(() => expect(update).toHaveBeenCalled());
+
+    const calls = update.mock.calls;
+    const payload = JSON.parse(String(calls[calls.length - 1]?.[0]));
+    expect(payload.battle).toMatchObject({
+      guardName: '龙棋士',
+      name: '恶魔狼',
+      level: 41,
+      gender: '公',
+      nature: '勇敢',
+      heightM: 1.8,
+      weightKg: 82,
+      voiceDb: 14,
+      hitTarget: false,
+    });
+    expect(payload.showBattle).toBe(true);
+    expect(payload.showNearby).toBe(true);
+  });
+
+  test('「悬浮窗显示」关掉战斗后立即重推：只留跑图块', async () => {
+    feed({ ...snapshot, encounter });
+    const update = desktopWithOverlay();
+    render(<Nearby onNavigate={vi.fn()} />);
+    await waitFor(() => expect(update).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByTestId('nearby-alert-panel-battle'));
+    await waitFor(() => {
+      const calls = update.mock.calls;
+      const latest = JSON.parse(String(calls[calls.length - 1]?.[0]));
+      expect(latest.showBattle).toBe(false);
+      expect(latest.showNearby).toBe(true);
+    });
+  });
 });
