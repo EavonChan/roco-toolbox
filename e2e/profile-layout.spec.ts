@@ -129,10 +129,9 @@ test('AC-32 卡片样式：白底、1px #e2e8f0 边框、12px 圆角、0 1px 2px
   }
 });
 
-test('AC-33 页面背景为 #eef2f7', async ({ page }) => {
+test('AC-33 页面背景为白色（2026-11-29 用户改：不要灰底）', async ({ page }) => {
   await openProfileWithData(page);
 
-  // 页面背景 = 「我的」首页所在的最内层非透明祖先背景（与原型 body 背景一致）
   const background = await page.evaluate(() => {
     const transparent = new Set(['rgba(0, 0, 0, 0)', 'transparent']);
     let element: HTMLElement | null = document.querySelector<HTMLElement>(
@@ -143,12 +142,72 @@ test('AC-33 页面背景为 #eef2f7', async ({ page }) => {
       if (color && !transparent.has(color)) return color;
       element = element.parentElement;
     }
-    // 全链路透明 = 浏览器默认画布白，不是 #eef2f7
     const body = getComputedStyle(document.body).backgroundColor;
     return body && !transparent.has(body) ? body : 'rgb(255, 255, 255)';
   });
 
-  expect(background, '页面背景应为 #eef2f7（rgb(238, 242, 247)）').toBe('rgb(238, 242, 247)');
+  expect(background, '页面背景应为 #ffffff（用户 2026-11-29 要求全站白底）').toBe(
+    'rgb(255, 255, 255)',
+  );
+});
+
+test('AC-45 区块间距 10px（四张卡之间、卡片与设置块之间都不贴死）', async ({ page }) => {
+  await openProfileWithData(page);
+
+  const gaps = await page.evaluate(() => {
+    const sections = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-testid="profile-home"] [data-section]'),
+    );
+    const boxes = sections
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.height > 0)
+      .sort((a, b) => a.top - b.top);
+    const out: number[] = [];
+    for (let i = 1; i < boxes.length; i += 1) out.push(Math.round(boxes[i].top - boxes[i - 1].bottom));
+    return out;
+  });
+
+  expect(gaps.length).toBeGreaterThan(0);
+  for (const gap of gaps) {
+    expect(gap, `相邻区块间距应为 10px，实际 ${gap}px`).toBeGreaterThanOrEqual(8);
+    expect(gap, `相邻区块间距应为 10px，实际 ${gap}px`).toBeLessThanOrEqual(14);
+  }
+});
+
+test('AC-46 同步 / 切换账号 两个面板高度一致（来回点不跳）', async ({ page }) => {
+  await openProfileWithData(page);
+
+  const sync = page.getByRole('button', { name: /^同步$/ }).first();
+  await sync.click();
+  const syncBox = await page
+    .locator('[data-testid="profile-identity-panel"]')
+    .first()
+    .boundingBox();
+  await sync.click(); // 收起
+
+  const sw = page.getByRole('button', { name: /^切换账号$/ }).first();
+  await sw.click();
+  const switchBox = await page
+    .locator('[data-testid="profile-identity-panel"]')
+    .first()
+    .boundingBox();
+
+  expect(syncBox).not.toBeNull();
+  expect(switchBox).not.toBeNull();
+  const diff = Math.abs((syncBox?.height ?? 0) - (switchBox?.height ?? 0));
+  expect(diff, `同步面板高 ${syncBox?.height}、切换面板高 ${switchBox?.height}`).toBeLessThanOrEqual(4);
+});
+
+test('AC-47 身份卡头像容器 48×48（资源图放大裁白边后视觉等大）', async ({ page }) => {
+  await openProfileWithData(page);
+
+  const avatar = await page
+    .locator('[data-testid="profile-header-avatar"]')
+    .first()
+    .boundingBox();
+  expect(avatar).not.toBeNull();
+  expect(Math.round(avatar?.width ?? 0)).toBe(48);
+  expect(Math.round(avatar?.height ?? 0)).toBe(48);
 });
 
 test('AC-10 附近卡「完整列表 ›」是次要样式，不是主按钮', async ({ page }) => {
