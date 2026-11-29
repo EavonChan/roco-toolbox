@@ -5,7 +5,8 @@
 开工前先看当前可用技能清单：有对应技能就按技能执行，没有就按 `docs/` 里的流程文档走。
 技能名对不上时按语义找（例如 `test-driven-development` → `tdd`、`systematic-debugging` → `diagnosing-bugs`）。
 
-- 日常每次改动的审查 → 按 `docs/code-review/REVIEW-v2.md`（R1 方案+用例 / R2 实现 / R3 发版，标准轴 + 规格轴）\n- 大范围存量审查（整支分支/历史遗留扫一遍）→ 按 `docs/code-review/REVIEW-PLAYBOOK.md` 执行，不要重新讨论流程
+- 日常每次改动的审查 → 按 `docs/code-review/REVIEW-v2.md`（R1 方案+用例 / R2 实现 / R3 发版，标准轴 + 规格轴）
+- 大范围存量审查（整支分支/历史遗留扫一遍）→ 按 `docs/code-review/REVIEW-PLAYBOOK.md` 执行，不要重新讨论流程
 - 新功能 → 先出方案（可交互 HTML 或截图 + 口径），确认后再写代码
 - 改实现 → 先写失败测试；说"完成"时必须给命令与真实输出
 - 孵蛋领域规则（蛋组、大块头、目标性格、覆盖度、配种排序）→ `docs/domain/breeding-planner/`
