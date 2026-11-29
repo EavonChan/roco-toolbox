@@ -278,7 +278,7 @@ describe('Profile（我的）', () => {
     expect(screen.getByTestId('import-outcome')).toHaveTextContent('私有云同步失败（本机数据已保存）');
     expect(screen.getByTestId('import-outcome-group')).toHaveTextContent('小组资源未自动更新');
     // 私有同步已经挪到游戏数据页：本机采集 / 导入之后紧接着就是同步
-    expect(screen.getByTestId('profile-sync-intro')).toHaveTextContent('不会更新小组资源');
+    expect(screen.getByTestId('profile-sync-intro')).toHaveTextContent('同步内容：账号与设置');
     expect(screen.getByTestId('account-panel')).toHaveTextContent('私有同步');
   });
 

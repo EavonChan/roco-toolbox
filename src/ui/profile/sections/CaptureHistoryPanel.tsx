@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { AccountSnapshot } from '../../../domain/parseBackup';
 import { Button } from '../../primitives/Button';
 import { Card, Chip } from '../../kit';
-import type { CaptureHistoryEntry } from '../captureHistoryStore';
+import { captureResultText, captureSizeText, formatCaptureStamp, type CaptureHistoryEntry } from '../../../collector/captureHistoryStore';
 
 /**
  * 采集历史（2026-11-29，「我的」页 Phase 1）。
@@ -59,7 +59,7 @@ export function CaptureHistoryPanel({
         <ul className="mt-s2 divide-y divide-line">
           {entries.map((entry, index) => {
             const open = openId === entry.id;
-            const fileText = `${entry.kind} · ${entry.sizeMiB.toFixed(1)} MiB`;
+            const fileText = `${entry.kind} · ${captureSizeText(entry.sizeMiB)}`;
             return (
               <li key={entry.id}>
                 <button
@@ -73,10 +73,10 @@ export function CaptureHistoryPanel({
                   className="flex min-h-10 w-full items-center gap-s2 py-s1 text-left transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <span className="shrink-0 text-caption tabular-nums text-ink-muted">
-                    {entry.at}
+                    {formatCaptureStamp(entry.at)}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-caption text-ink">
-                    {entry.result}
+                    {captureResultText(entry)}
                   </span>
                   <span className="shrink-0 text-caption text-ink-muted">{fileText}</span>
                   <span aria-hidden className="shrink-0 text-caption text-ink-faint">
@@ -93,7 +93,7 @@ export function CaptureHistoryPanel({
                       <DetailRow label="角色" value={roleText} />
                       <DetailRow label="背包 · 蛋仓" value={bagEggText} />
                       <DetailRow label="文件" value={fileText} />
-                      <DetailRow label="结果" value={entry.result} />
+                      <DetailRow label="结果" value={captureResultText(entry)} />
                     </dl>
                     <div className="mt-s2 flex gap-s1">
                       <Button

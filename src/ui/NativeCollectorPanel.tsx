@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { collectorAction, isDesktopShell, readCaptureDevices, readCollectorState, selectCaptureDevice, type CaptureDeviceList, type CollectorAction, type CollectorState } from '../collector/nativeCollector';
 import { clearAutoImportCompletion, requestAutoImport, useAutoImport, type AutoImportStage } from '../collector/autoImportFlow';
 import { markCaptureOrigin, observeCollectorState, useCaptureOrigin } from '../collector/captureOriginStore';
+import { recordCaptureImport } from '../collector/captureHistoryStore';
 import { Button } from './primitives/Button';
 import { ModalSurface } from './primitives/ModalSurface';
 import { StateNotice } from './primitives/StateNotice';
@@ -30,6 +31,27 @@ const CLOUD_LABEL: Record<ImportOutcome['cloud'], string> = {
 export interface NativeCollectorPanelProps {
   /** 紧凑卡（2026-11-28 UX1）：「我的」页只留标题+?、状态、一个动作、一行文件数 */
   compact?: boolean;
+}
+
+/**
+ * 手动「解析并导入」完成后写一条采集历史（2026-11-29，A 审阅 §四② 的第 2 个调用点）。
+ * 文件大小从壳里的文件列表按 session 找；找不到就写 null（界面渲染成「—」，不写 0）。
+ */
+async function recordManualImport(
+  session: string,
+  status: 'ok' | 'failed',
+): Promise<void> {
+  let sizeMiB: number | null = null;
+  try {
+    const state = await readCollectorState();
+    const file = state?.files.find((item) => item.id === session);
+    if (file && Number.isFinite(file.size) && file.size > 0) {
+      sizeMiB = Math.round((file.size / (1024 * 1024)) * 10) / 10;
+    }
+  } catch {
+    sizeMiB = null;
+  }
+  recordCaptureImport({ status, session, sizeMiB, addedRoles: null });
 }
 
 export function NativeCollectorPanel({ compact = false }: NativeCollectorPanelProps = {}) {
@@ -62,11 +84,20 @@ export function NativeCollectorPanel({ compact = false }: NativeCollectorPanelPr
   const mounted = useRef(false);
   const reading = useRef(false);
   const requestedAtOperation = useRef(-1);
+  // 手动「解析并导入」的是哪个原包：导入成功后按它写一条采集历史
+  const importSession = useRef<string | null>(null);
   const outcome = useImportOutcome();
   const importing = requestedImport || outcome.local === 'importing';
   useEffect(() => { if (!requestedImport) importLock.current = false; }, [requestedImport]);
   useEffect(() => {
-    if (outcome.operationId > requestedAtOperation.current && ['saved', 'failed'].includes(outcome.local)) setRequestedImport(false);
+    if (outcome.operationId > requestedAtOperation.current && ['saved', 'failed'].includes(outcome.local)) {
+      setRequestedImport(false);
+      const session = importSession.current;
+      if (session) {
+        importSession.current = null;
+        void recordManualImport(session, outcome.local === 'saved' ? 'ok' : 'failed');
+      }
+    }
   }, [outcome.operationId, outcome.local]);
   useEffect(() => {
     if (!requestedImport || outcome.local === 'importing') return;

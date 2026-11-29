@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { track } from '../api/analytics';
 import {
   type CloudMeta,
@@ -304,7 +304,7 @@ export function AccountPanel({
 
       {section === 'sync' ? (
         <p className="mt-1 text-xs text-slate-500" data-testid="profile-sync-intro">
-          只同步给你自己的设备；不会更新小组资源，也不会自动发布。
+          同步内容：账号与设置。
         </p>
       ) : null}
 

@@ -1,7 +1,8 @@
-import { createModuleStore } from '../ui/createModuleStore';
+﻿import { createModuleStore } from '../ui/createModuleStore';
 import { getImportOutcome } from '../ui/importOutcomeStore';
 import { hasAutoImported, hasAutoStopped, markAutoImported, markAutoStopped, unmarkAutoStopped } from './captureSessionStore';
 import { isNearbyOwnedSession } from './captureOriginStore';
+import { recordCaptureImport } from './captureHistoryStore';
 import { getLiveMode } from './liveModeStore';
 import { collectorAction, isDesktopShell, readCollectorState } from './nativeCollector';
 
@@ -118,18 +119,34 @@ async function run(session: string): Promise<void> {
   const result = await waitForImportOutcome(baseline);
   const current = store.get();
   if (current.session !== session) return; // 防御：流程被新一轮覆盖
+  const sizeMiB = await sizeMiBOfSession(session);
   if (result === 'failed') {
     store.set({
       ...current, stage: 'failed', completion: { session },
       completionError: getImportOutcome().message ?? '导入失败，请在文件列表里重试',
     });
+    recordCaptureImport({ status: 'failed', session, sizeMiB, addedRoles: null });
   } else if (result === 'timeout') {
     store.set({
       ...current, stage: 'failed', completion: { session },
       completionError: '导入没有完成，请在文件列表里点「解析并导入」重试',
     });
+    recordCaptureImport({ status: 'failed', session, sizeMiB, addedRoles: null });
   } else {
     store.set({ ...current, stage: 'done', completion: { session }, completionError: null });
+    recordCaptureImport({ status: 'ok', session, sizeMiB, addedRoles: null });
+  }
+}
+
+/** 原包大小（MiB）；壳里拿不到就 null，不写 0（A 审阅 P1-3）。 */
+async function sizeMiBOfSession(session: string): Promise<number | null> {
+  try {
+    const state = await readCollectorState();
+    const file = state?.files.find((item) => item.id === session);
+    if (!file || !Number.isFinite(file.size) || file.size <= 0) return null;
+    return Math.round((file.size / (1024 * 1024)) * 10) / 10;
+  } catch {
+    return null;
   }
 }
 

@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+﻿import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CollectNearbySection } from './CollectNearbySection';
 import { makeCtx } from '../testContext';
-import { resetCaptureHistoryForTest, pushCaptureHistory } from '../captureHistoryStore';
+import { resetCaptureHistoryForTest, pushCaptureHistory } from '../../../collector/captureHistoryStore';
 import { resetNearbyStoreForTest, writeNearbySnapshot } from '../../../collector/nearbyStore';
 import type { LiveNearbyPet } from '../../../collector/captureProgress';
 
@@ -61,10 +61,11 @@ describe('采集卡', () => {
   test('有历史时状态变「已导入」，meta 用最近一条（时间 + 结果）', () => {
     pushCaptureHistory({
       id: 'h1',
-      at: '11/28 11:28',
+      at: '2026-11-28T03:28:00.000Z',
       kind: '单次',
       sizeMiB: 1.1,
-      result: '已导入 · 新增 2 个角色',
+      addedRoles: 2,
+      status: 'ok',
     });
     render(<CollectNearbySection ctx={makeCtx()} />);
 
@@ -159,10 +160,11 @@ describe('采集历史条目', () => {
   test('点一条展开详情（角色 / 背包·蛋仓 / 文件 / 结果），三个操作都在', () => {
     pushCaptureHistory({
       id: 'h1',
-      at: '11/28 11:28',
+      at: '2026-11-28T03:28:00.000Z',
       kind: '单次',
       sizeMiB: 1.1,
-      result: '已导入 · 新增 2 个角色',
+      addedRoles: 2,
+      status: 'ok',
     });
     render(<CollectNearbySection ctx={makeCtx()} />);
 
@@ -186,8 +188,8 @@ describe('采集历史条目', () => {
   test('重新导入 / 看看板交给上层；删除直接从 store 去掉这条', () => {
     const onReimportCapture = vi.fn();
     const onGoDashboard = vi.fn();
-    pushCaptureHistory({ id: 'h1', at: '11/28 11:28', kind: '单次', sizeMiB: 1.1, result: '已导入' });
-    pushCaptureHistory({ id: 'h2', at: '11/27 10:00', kind: '持续', sizeMiB: 2.5, result: '已保存（未导入）' });
+    pushCaptureHistory({ id: 'h1', at: '2026-11-28T03:28:00.000Z', kind: '单次', sizeMiB: 1.1, addedRoles: 2, status: 'ok' });
+    pushCaptureHistory({ id: 'h2', at: '2026-11-27T02:00:00.000Z', kind: '持续', sizeMiB: 2.5, addedRoles: null, status: 'partial' });
     render(<CollectNearbySection ctx={makeCtx({ onReimportCapture, onGoDashboard })} />);
 
     fireEvent.click(screen.getByTestId('profile-collect-card'));

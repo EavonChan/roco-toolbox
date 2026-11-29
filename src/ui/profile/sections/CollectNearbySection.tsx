@@ -6,7 +6,12 @@ import { useNearbySnapshot } from '../../../collector/nearbyStore';
 import { Button } from '../../primitives/Button';
 import { Card } from '../../kit';
 import { useImportOutcome } from '../../importOutcomeStore';
-import { removeCaptureHistory, useCaptureHistory } from '../captureHistoryStore';
+import {
+  captureResultText,
+  formatCaptureStamp,
+  removeCaptureHistory,
+  useCaptureHistory,
+} from '../../../collector/captureHistoryStore';
 import type { SectionProps } from '../types';
 import { CaptureHistoryPanel } from './CaptureHistoryPanel';
 import { NearbyFilterSummary } from './NearbyFilterSummary';
@@ -107,18 +112,19 @@ export function CollectNearbySection({ ctx }: SectionProps) {
 
   const latest = history[0] ?? null;
   const busy = phase === 'starting' || phase === 'capturing' || phase === 'stopping';
-  const imported = latest ? latest.result.startsWith('已导入') : outcome.local === 'saved';
+  // P1-2：状态看 status，不看展示文案（`已导入` 这类字符串不能当状态机）
+  const imported = latest ? latest.status === 'ok' : outcome.local === 'saved';
   const status = busy ? '采集中' : imported ? '已导入' : '已停止';
   const statusChip = status === '已停止' ? CHIP_OFF : CHIP_ON;
 
   const snapshot = latestSnapshot(ctx.snapshots);
   const lastText = latest
-    ? `上次 ${latest.at}`
+    ? `上次 ${formatCaptureStamp(latest.at)}`
     : snapshot
       ? `上次 ${stampOf(snapshot.importedAt)}`
       : '上次 还没采集';
   const resultText = latest
-    ? latest.result
+    ? captureResultText(latest)
     : outcome.local === 'saved'
       ? `已导入${outcome.message ? ` · ${outcome.message}` : ''}`
       : '还没有采集记录';
