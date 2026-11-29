@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { analyticsEnabled, setAnalyticsEnabled } from '../../../api/analytics';
+import { isDiagnosticExportHost, shareLatestCapture } from '../../../collector/diagnosticCaptureExport';
 import { clearLocalData } from '../../clearLocalData';
 import { ImportPanel } from '../../ImportPanel';
 import { Button } from '../../primitives/Button';
@@ -48,11 +49,29 @@ function SettingsRow({
   );
 }
 
-export function SettingsSection({ ctx }: SectionProps) {
+export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: string }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [analyticsOn, setAnalyticsOn] = useState(() => analyticsEnabled());
+  const [exportingCapture, setExportingCapture] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
+
+  // 诊断出口只在测试站出现（正式站 / 桌面壳 hostname 不含 test.）；hostname 可注入，方便单测两种站点。
+  const showCaptureExport = isDiagnosticExportHost(
+    hostname ?? (typeof window === 'undefined' ? '' : window.location.hostname),
+  );
+
+  const exportLatestCapture = async () => {
+    setExportingCapture(true);
+    setExportMessage('');
+    try {
+      const result = await shareLatestCapture();
+      setExportMessage(result.message);
+    } finally {
+      setExportingCapture(false);
+    }
+  };
 
   const confirmClear = async () => {
     setClearing(true);
@@ -108,6 +127,32 @@ export function SettingsSection({ ctx }: SectionProps) {
           onClick={() => setClearOpen(true)}
         />
       </div>
+
+      {showCaptureExport ? (
+        <div
+          data-testid="diagnostic-capture-export"
+          className="rounded-card border border-dashed border-line bg-surface px-s3 py-s2 shadow-card"
+        >
+          <div className="flex items-center justify-between gap-s2">
+            <div className="min-w-0">
+              <p className="text-body text-ink">导出最近一次采集原包</p>
+              <p className="text-meta text-ink-muted">诊断 · 仅测试站</p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              busy={exportingCapture}
+              onClick={() => void exportLatestCapture()}
+              data-testid="diagnostic-export-capture"
+            >
+              导出
+            </Button>
+          </div>
+          {exportMessage ? (
+            <p className="mt-s1 break-all text-meta text-ink-muted" data-testid="diagnostic-export-message">{exportMessage}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       <ModalSurface
         open={settingsOpen}

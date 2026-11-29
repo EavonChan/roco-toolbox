@@ -51,6 +51,19 @@ describe('奇遇卡的性格回填', () => {
     expect(merged).toMatchObject({ unitId: 3381, natureId: 30, natureConfirmed: false });
   });
 
+  test('30 也是真实性格「踏实」：捕获/背包记录里的 30 必须确认', () => {
+    // 2026-11-29 线上反馈：抓到「踏实」的潇逸龙，悬浮窗性格段整段消失。
+    // 30 在 data/natures.json 里就是「踏实」；捕获记录（579/4934/4908）是这只个体的定稿数据，
+    // 里面的 30 不是「未生成」占位，不能再按占位丢掉。
+    const merged = mergeEncounterDetail(encounter(), detail({ natureId: 30 }), { natureAuthoritative: true });
+    expect(merged).toMatchObject({ natureId: 30, natureConfirmed: true });
+  });
+
+  test('战斗帧里的 30 仍按未生成处理（只有捕获记录能区分 30 与占位）', () => {
+    const merged = mergeEncounterDetail(encounter(), detail({ natureId: 30 }), { natureAuthoritative: false });
+    expect(merged).toMatchObject({ natureId: 30, natureConfirmed: false });
+  });
+
   test('已确认的性格不会被之后的占位记录冲掉', () => {
     const confirmed = encounter({ natureId: 6, natureConfirmed: true });
     const merged = mergeEncounterDetail(confirmed, detail());
