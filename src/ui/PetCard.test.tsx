@@ -1,4 +1,4 @@
-﻿import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { OwnedPet, SpeciesEntry } from '../domain/types';
 import { setMyPetsSizeUnit } from './myPetsFilterStore';
@@ -146,6 +146,23 @@ describe('PetCard 头像', () => {
     // 一个开关管两个值：身高转米、体重转公斤
     expect(screen.getByText('高0.65m · 重9.1kg')).toBeInTheDocument();
     setMyPetsSizeUnit('percent');
+  });
+
+  /**
+   * 横屏 16:9 / 16:10 卡（2026-11-28）的样式挂在 `.pet-card-inventory` 上，
+   * 靠 `pet-card-header` / `pet-card-details-row` 两个稳定 testid 定位卡头与成长数据行。
+   * 缺了 details-row，横屏下字体放大到 10.5px 后行高仍是默认 8px 的槽位，
+   * 「高… · 重…」上半截会被 overflow:hidden 切掉（用户 2026-11-29 反馈）。
+   */
+  test('卡片头部与成长数据行有稳定 testid（横屏卡样式 / 回归测试的挂点）', () => {
+    render(<PetCard pet={pet} species={species} eggGroupNames={{ 6: '动物组', 9: '植物组' }} />);
+    const header = screen.getByTestId('pet-card-header');
+    expect(header).toContainElement(screen.getByTestId('pet-card-egg-groups'));
+    expect(header).toContainElement(screen.getByTestId('pet-card-natures'));
+    const detailsRow = screen.getByTestId('pet-card-details-row');
+    expect(detailsRow).toContainElement(screen.getByTestId('pet-card-sizes'));
+    // 成长数据必须是一整行「高… · 重…」，横屏卡上不能被拆成两行
+    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent(/^高.+· 重.+/);
   });
 });
 
