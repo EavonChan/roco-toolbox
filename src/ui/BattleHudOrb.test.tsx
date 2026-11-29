@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SeasonEncounter } from '../collector/captureProgress';
 import { resetBattleTargetForTest, setBattleTarget } from '../collector/battleTargetStore';
 import { useNearbySnapshot } from '../collector/nearbyStore';
-import { BattleHudOrb, resetBattleOrbPosForTest } from './BattleHudOrb';
+import { BattleHudOrb, battleOverlayFields, resetBattleOrbPosForTest } from './BattleHudOrb';
 
 vi.mock('../collector/useCaptureProgress', () => ({ useCaptureProgress: vi.fn(() => ({ progress: null, sourceBytes: 0, error: null, checking: false })) }));
 vi.mock('../collector/nearbyStore', () => ({ useNearbySnapshot: vi.fn() }));
@@ -64,6 +64,30 @@ afterEach(() => {
   delete window.RocoCapture;
 });
 
+describe('战斗守卫字段占位（2026-11-29 R8）', () => {
+  test('性格 / 声音还没拿到时给占位，不静默少一段', () => {
+    const fields = battleOverlayFields({ ...encounter, natureConfirmed: false, nature: '', voiceDb: null });
+    expect(fields.map((field) => field.text)).toEqual([
+      '恶魔狼', '♂', '41级', '性格 --', '声音 --', '1.80m（45%）', '82.00kg（30%）',
+    ]);
+    // 占位也在第一排：面板固定两排，缺字段不能把排打乱
+    expect(fields.map((field) => field.row ?? 1)).toEqual([1, 1, 1, 1, 1, 2, 2]);
+  });
+
+  test('只有性格没拿到时，声音照常显示真实值', () => {
+    const fields = battleOverlayFields({ ...encounter, natureConfirmed: false, nature: '' });
+    expect(fields.map((field) => field.text)).toEqual([
+      '恶魔狼', '♂', '41级', '性格 --', '14dB', '1.80m（45%）', '82.00kg（30%）',
+    ]);
+  });
+
+  test('拿到性格后显示性格名（占位只用于缺失时）', () => {
+    expect(battleOverlayFields(encounter).map((field) => field.text)).toEqual([
+      '恶魔狼', '♂', '41级', '勇敢', '14dB', '1.80m（45%）', '82.00kg（30%）',
+    ]);
+  });
+});
+
 describe('系统悬浮窗模式（安卓壳）', () => {
   /** 带系统浮窗能力的桥（新壳才有 updateBattleOverlay） */
   const nativeBridge = (status: 'ok' | 'need-permission' | 'unsupported' = 'ok') => {
@@ -101,6 +125,17 @@ describe('系统悬浮窗模式（安卓壳）', () => {
       .toEqual(['恶魔狼', '♂', '41级', '勇敢', '14dB', '1.80m（45%）', '82.00kg（30%）']);
     // 两排：名字/性别/等级/性格/声音 → row 1，身高体重 → row 2
     expect(payload.fields?.map((field) => field.row ?? 1)).toEqual([1, 1, 1, 1, 1, 2, 2]);
+  });
+
+  test('性格还没解析出来时推的是占位（壳照常画满两排）', async () => {
+    const { update } = nativeBridge();
+    feed({ ...encounter, natureConfirmed: false, nature: '', voiceDb: null });
+    render(<BattleHudOrb />);
+    await flushState();
+
+    expect(lastPush(update).fields?.map((field) => field.text)).toEqual([
+      '恶魔狼', '♂', '41级', '性格 --', '声音 --', '1.80m（45%）', '82.00kg（30%）',
+    ]);
   });
 
   test('命中目标时推送 hit=true，原生球据此变红', async () => {
