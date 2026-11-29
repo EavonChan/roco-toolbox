@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { build as esbuild } from 'esbuild';
 import { VitePWA } from 'vite-plugin-pwa';
+import { annotatorPlugin } from './tools/annotator/vite-plugin.mjs';
 
 const DECODER_CORE = fileURLToPath(
   new URL('./src/pcap-decoder/tools/pcap-json-app/src/core.js', import.meta.url),
@@ -70,6 +71,8 @@ export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
   plugins: [
     devDecoderBundle(),
+    // 开发态注入页面内标注工具（仅 serve，生产构建不含）
+    annotatorPlugin(),
     react(),
     VitePWA({
       registerType: 'autoUpdate',
