@@ -3,7 +3,8 @@
  *
  * 两套口径：
  * - 列表/牌子：`kindsOf`，声音 ±96dB 就记「婉转声/粗嗓门」，
- *   体重与身高百分位同时 ≥98 / ≤2 才记「大块头/小不点」（2026-11-10 按游戏奖牌口径修正）。
+ *   大块头 / 小不点由调用方按游戏真实阈值判定后以布尔传入（见 `bodySizeClass`），
+ *   **不再用百分位 `<= 2 / >= 98` 反推**——两套口径会打架（2026-11-29 AC-55）。
  * - 主动提醒：`rareAlertReason`，只有「±100dB」或「体重牌 + 声音牌」才响。
  *
  * 纯函数，不依赖协议解析；阈值来自多多工具箱的 `ka / _kinds / un`。
@@ -43,24 +44,22 @@ export function weightPercentile({ weightKg, lowKg, highKg }: WeightPercentileIn
 export interface KindInput {
   mutation: number;
   glassType: number;
-  weightPct: number | null;
-  /** 身高百分位（0–100）；图鉴缺身高区间时为 null，此时不判体型牌 */
-  heightPct: number | null;
+  /** 体型牌：由调用方按游戏真实阈值判定（`bodySizeClass.classifyBodySize`），互斥 */
+  small?: boolean;
+  big?: boolean;
   voiceDb: number;
 }
 
 /** 列表里显示的牌子；只要有一个牌子，`rare` 就为真。 */
-export function kindsOf({ mutation, glassType, weightPct, heightPct, voiceDb }: KindInput): RareKind[] {
+export function kindsOf({ mutation, glassType, small = false, big = false, voiceDb }: KindInput): RareKind[] {
   const kinds: RareKind[] = [];
   if ((glassType || 0) !== 0 || (mutation & 8) !== 0) kinds.push('colorful');
   if ((mutation & 1) !== 0) kinds.push('shiny');
   if ((mutation & 166) !== 0) kinds.push('pollution');
-  // 体型牌按游戏真实奖牌口径：体重与身高同时到顶 / 到底才挂牌（2026-11-10）。
-  // 只看体重会误报——如格兰花 7.76/7.80kg 体重 98.9%、身高普通，游戏里没有奖牌。
-  if (weightPct != null && heightPct != null) {
-    if (weightPct >= 98 && heightPct >= 98) kinds.push('big');
-    else if (weightPct <= 2 && heightPct <= 2) kinds.push('small');
-  }
+  // 体型牌只认显式判定结果（2026-11-29 AC-55）：体重与身高同时到顶 / 到底才算，
+  // 由 `bodySizeClass` 按游戏真实阈值算好再传进来，避免百分位口径与阈值口径两套打架。
+  if (big) kinds.push('big');
+  else if (small) kinds.push('small');
   if (voiceDb >= 96) kinds.push('high');
   else if (voiceDb <= -96) kinds.push('low');
   return kinds;

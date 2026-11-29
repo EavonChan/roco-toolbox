@@ -63,19 +63,21 @@ describe('野外实体补全', () => {
 });
 
 describe('体型牌：体重与身高同时到顶（2026-11-10 真机反馈）', () => {
-  // 格兰花 3073 / cfgId 10181：体重区间 6.526~7.774kg、身高区间 0.48~0.68m。
-  // 用户抓到 7.76/7.80kg 的一只，游戏里没有大块头奖牌，旧口径单看体重 98.9% 会误判。
+  // 格兰花 3073 / cfgId 10181：体重区间 6.5~7.8kg（阈值 6.526 / 7.774）、身高区间 0.48~0.68m。
+  // 用户抓到 7.76kg 的一只，游戏里没有大块头奖牌，单看体重会误判。
   const GLANFLOWER: WildEntityRaw = {
     cfgId: 10181, actorId: 6, uniqueId: 330001, level: 20,
     height: 60, weight: 7760, voiceDb: 0, mutation: 0, glassType: 0, glassValue: 0,
     pos: { x: 420000, y: 650000, z: 0 },
   };
 
-  test('7.76kg / 身高 60%：体重 98.9% 但不算大块头', () => {
+  test('7.76kg / 身高 60%：体重 96.9% 但不算大块头', () => {
     const pet = decorateWildPet(GLANFLOWER);
     expect(pet.petId).toBe(3073);
     expect(pet.name).toBe('格兰花');
-    expect(pet.weightPct).toBeCloseTo(98.88, 1);
+    // 百分位按真实区间算：(7.76 − 6.5) / (7.8 − 6.5) = 96.9%。
+    // 旧口径拿 2% 阈值当端点（6.526 / 7.774）会算成 98.88%，那正是 AC-55 的 bug 来源。
+    expect(pet.weightPct).toBeCloseTo(96.92, 1);
     expect(pet.heightPct).toBeCloseTo(60, 1);
     expect(pet.kinds).toEqual([]);
     expect(pet.rare).toBe(false);
@@ -88,6 +90,40 @@ describe('体型牌：体重与身高同时到顶（2026-11-10 真机反馈）',
     expect(pet.heightPct).toBe(100);
     expect(pet.kinds).toEqual(['big']);
     expect(pet.rare).toBe(true);
+  });
+});
+
+describe('AC-55 大块头 / 小不点按真实阈值（2026-11-29 用户实机反馈）', () => {
+  // cfgId 10235 → petId 3209 小翼龙：体重 25.1~36.5kg（阈值 25.328 / 36.272）、身高 0.61~0.87m。
+  // 用户原话：「刚刚抓了只 25.33kg 的小翼龙，不是小不点」。
+  const XIAOYILONG: WildEntityRaw = {
+    cfgId: 10235, actorId: 6, uniqueId: 3209001, level: 42,
+    height: 70, weight: 25330, voiceDb: 0, mutation: 0, glassType: 0, glassValue: 0,
+    pos: { x: 400000, y: 650000, z: 0 },
+  };
+
+  test('25.33kg / 身高 0.70m：不是小不点（旧实现会算出 0.02% → 误判）', () => {
+    const pet = decorateWildPet(XIAOYILONG);
+    expect(pet.name).toBe('小翼龙');
+    expect(pet.kinds).toEqual([]);
+    expect(pet.rare).toBe(false);
+    // 显示百分位也要按真实区间：25.33kg ≈ 2.0%，而不是旧口径的 0.02%。
+    expect(pet.weightPct).toBeCloseTo(2.02, 1);
+  });
+
+  test('25.32kg + 身高到底（0.61m）才算小不点', () => {
+    const pet = decorateWildPet({ ...XIAOYILONG, weight: 25320, height: 61 });
+    expect(pet.kinds).toEqual(['small']);
+    expect(pet.weightPct).toBeCloseTo(1.93, 1);
+  });
+
+  test('36.28kg + 身高到顶（0.87m）是大块头，36.27kg 不是', () => {
+    expect(decorateWildPet({ ...XIAOYILONG, weight: 36280, height: 87 }).kinds).toEqual(['big']);
+    expect(decorateWildPet({ ...XIAOYILONG, weight: 36270, height: 87 }).kinds).toEqual([]);
+  });
+
+  test('只有体重到底、身高正常时不挂体型牌（与 2026-11-10 格兰花口径一致）', () => {
+    expect(decorateWildPet({ ...XIAOYILONG, weight: 25320, height: 70 }).kinds).toEqual([]);
   });
 });
 

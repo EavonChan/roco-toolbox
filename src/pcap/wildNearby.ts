@@ -3,6 +3,7 @@ import catalog from '../pcap-decoder/tools/pcap-json-app/src/generated/catalog.j
 import cfgPetMap from '../pcap-decoder/tools/pcap-json-app/src/generated/cfgPetMap.json';
 import { heightPercentOf } from '../shared/bodySize';
 import { species } from '../data/catalog';
+import { classifyBodySize, weightRangeOf } from './bodySizeClass';
 import { kindsOf, rareAlertReason, weightPercentile, type RareKind } from './rareRules';
 
 /**
@@ -11,6 +12,8 @@ import { kindsOf, rareAlertReason, weightPercentile, type RareKind } from './rar
  * 协议解析在 `core.js` 的 `parseWildEntities`（与多多工具箱 4.2 的 `ra()` 同路径，
  * 已在真实野外抓包 `capture-1793891528222.pcap` 验证）；这里负责：
  * cfgId → 种族 → 名称 / 体重区间 → 体重百分位 → 牌子 → 稀有判定。
+ *
+ * 百分位只用于显示；大块头 / 小不点走游戏真实阈值（`bodySizeClass`，2026-11-29 AC-55）。
  */
 
 export interface WildPet {
@@ -51,8 +54,10 @@ export interface WildPet {
 interface CatalogPet {
   petId: number;
   name: string;
-  adultSmallWeight?: number;
-  adultBigWeight?: number;
+  /** 体重区间字符串，如 `25.1~36.5KG`（只用于显示百分位） */
+  weight?: string;
+  adultSmallWeight?: number | null;
+  adultBigWeight?: number | null;
 }
 
 interface CatalogNature {
@@ -65,8 +70,9 @@ for (const pet of (catalog.pets || []) as CatalogPet[]) {
 }
 const natureNames = ((catalog as unknown as CatalogNature).natureNamesById) ?? {};
 const cfgToPet = cfgPetMap as Record<string, number>;
-/** 身高区间只在主图鉴里；按 gameId（= 种族 petId）取，缺失就不显示百分比。 */
+/** 身高区间与体型阈值只在主图鉴里；按 gameId（= 种族 petId）取，缺失就不显示 / 不判。 */
 const heightSizeByGameId = new Map(species.map((entry) => [entry.gameId, entry.heightSize]));
+const bodySizeByGameId = new Map(species.map((entry) => [entry.gameId, entry.bodySize]));
 
 /**
  * 特殊场景实体（cfgId 不在 10000–19999 野生段）→ 种族。
@@ -106,16 +112,33 @@ export function decorateWildPet(raw: WildEntityRaw, detail: WildDetail | null = 
   const petId = special ? special.petId : cfgToPet[String(raw.cfgId)] ?? null;
   const entry = petId != null ? petById.get(petId) : undefined;
   const weightKg = raw.weight / 1000;
-  const low = entry?.adultSmallWeight;
-  const high = entry?.adultBigWeight;
-  const weightPct = low != null && high != null && raw.weight > 0
-    ? weightPercentile({ weightKg, lowKg: low, highKg: high })
+  // 百分位只用于显示，分母是真实区间（25.1~36.5kg），不再是 2% 阈值（25.328 / 36.272）。
+  const weightRange = weightRangeOf(entry);
+  const weightPct = weightRange && raw.weight > 0
+    ? weightPercentile({ weightKg, lowKg: weightRange.min, highKg: weightRange.max })
     : null;
+  const heightSize = petId != null ? heightSizeByGameId.get(petId) : undefined;
   const heightPct = petId != null && raw.height > 0
-    ? heightPercentOf(heightSizeByGameId.get(petId), raw.height)
+    ? heightPercentOf(heightSize, raw.height)
     : null;
+  // 大块头 / 小不点按游戏真实阈值判（阈值 = 区间两端各 2%），与显示百分位解耦。
+  const bodySize = petId != null ? bodySizeByGameId.get(petId) : undefined;
+  const bodyKinds = bodySize && heightSize && raw.weight > 0 && raw.height > 0
+    ? classifyBodySize({
+        weightKg,
+        heightM: raw.height / 100,
+        adultSmallWeight: bodySize.small,
+        adultBigWeight: bodySize.big,
+        heightMin: heightSize.min,
+        heightMax: heightSize.max,
+      })
+    : [];
   const kinds = kindsOf({
-    mutation: raw.mutation, glassType: raw.glassType, weightPct, heightPct, voiceDb: raw.voiceDb,
+    mutation: raw.mutation,
+    glassType: raw.glassType,
+    voiceDb: raw.voiceDb,
+    small: bodyKinds.includes('small'),
+    big: bodyKinds.includes('big'),
   });
   return {
     ...raw,
