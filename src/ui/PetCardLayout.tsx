@@ -1,4 +1,4 @@
-﻿import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { compactPetName } from './petNameLabel';
 import { scheduleCardNameFit } from './fitCardName';
 
@@ -160,7 +160,10 @@ export function PetCardLayout({
       onClick={onClick}
       onKeyDown={onClick ? handleKeyDown : undefined}
     >
-      <header className="absolute inset-x-1 top-1 z-10 grid max-h-[48px] grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-start overflow-hidden text-[7px] leading-[8px]">
+      <header
+        className="absolute inset-x-1 top-1 z-10 grid max-h-[48px] grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-start overflow-hidden text-[7px] leading-[8px]"
+        data-testid="pet-card-header"
+      >
         <div className="flex min-w-0 flex-col items-start gap-px">
           {number ? (
             <span className="truncate font-semibold text-slate-500">No.{number}</span>
@@ -242,6 +245,9 @@ export function PetCardLayout({
           className={`absolute inset-x-1 flex items-center justify-center overflow-hidden text-center ${
             showFooter ? 'top-[78px] h-2' : 'top-[84px] h-2'
           }`}
+          // 横屏 16:9 / 16:10 卡按这个挂点给「身高体重」行放大字号并留足行高
+          // （2026-11-29：缺了它，字号放大后行高仍是 8px 槽位，一行字的上缘会被裁掉）
+          data-testid="pet-card-details-row"
         >
           {details}
         </div>

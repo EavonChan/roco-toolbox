@@ -7,6 +7,21 @@ import { resetSnapshotCacheForTest } from './storage/snapshotStore';
 import { clearAllSnapshots, saveSnapshot } from './storage/snapshots';
 import { TOUR_SEGMENT_ORDER, TOUR_VERSION } from './ui/tour';
 
+/**
+ * 让「收集」页在指定用例里抛错，模拟页面子树崩溃 —— 验证页面级错误边界（摘取 PR #24）。
+ * 其余用例该标志为 null，走的仍是真实 Collection 实现。
+ */
+const collectionBoom = vi.hoisted(() => ({ error: null as Error | null }));
+
+vi.mock('./ui/Collection', async () => {
+  const actual = await vi.importActual<typeof import('./ui/Collection')>('./ui/Collection');
+  function CollectionWithBoomGuard(props: Parameters<typeof actual.Collection>[0]) {
+    if (collectionBoom.error) throw collectionBoom.error;
+    return <actual.Collection {...props} />;
+  }
+  return { ...actual, Collection: CollectionWithBoomGuard };
+});
+
 const snapshot = (accountName: string): AccountSnapshot => ({
   accountName,
   gameId: 1,
@@ -179,3 +194,71 @@ describe('App', () => {
     }
   });
 });
+
+/**
+ * 页面级错误边界（摘取 friend PR #24）：
+ * 某一页子树抛错时显示兜底而不是整页白屏；顶部标题 / 页签（全局导航）不受影响；
+ * 点「重新载入」清掉错误态即可恢复；切到别的页签也会自动复位。
+ */
+describe('App 页面级错误边界', () => {
+  afterEach(() => {
+    collectionBoom.error = null;
+  });
+
+  test('页面子树抛错时显示兜底而不是白屏，顶部导航仍在', async () => {
+    presetFirstRunSeen();
+    collectionBoom.error = new Error('收集页渲染爆炸');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: '收集' }));
+
+      await waitFor(() => expect(screen.getByTestId('page-error-boundary')).toBeTruthy());
+      expect(screen.getByTestId('page-error-boundary')).toHaveTextContent('收集页刚刚出错了');
+      // 全局导航在错误边界外面：标题与页签照常可用，不是白屏
+      expect(screen.getByRole('heading', { name: '小布助手' })).toBeDefined();
+      expect(screen.getByRole('button', { name: '看板' })).toBeDefined();
+      expect(screen.getByRole('button', { name: '收集' })).toBeDefined();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('点「重新载入」后恢复页面内容', async () => {
+    presetFirstRunSeen();
+    collectionBoom.error = new Error('第一次渲染爆炸');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: '收集' }));
+      await waitFor(() => expect(screen.getByTestId('page-error-boundary')).toBeTruthy());
+
+      collectionBoom.error = null;
+      fireEvent.click(screen.getByTestId('page-error-retry'));
+
+      await waitFor(() => expect(screen.getByTestId('collection-kinds')).toBeTruthy());
+      expect(screen.queryByTestId('page-error-boundary')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('切到别的页签会复位错误态（错误不会传染到其他页）', async () => {
+    presetFirstRunSeen();
+    collectionBoom.error = new Error('收集页渲染爆炸');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: '收集' }));
+      await waitFor(() => expect(screen.getByTestId('page-error-boundary')).toBeTruthy());
+
+      fireEvent.click(screen.getByRole('button', { name: '我的' }));
+
+      await waitFor(() => expect(screen.queryByTestId('page-error-boundary')).toBeNull());
+      expect(screen.getByTestId('profile-header')).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+

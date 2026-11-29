@@ -23,6 +23,7 @@ import { saveHomeView } from './ui/homeView';
 import { Collection } from './ui/Collection';
 import { CollectionGroups } from './ui/CollectionGroups';
 import { BattleHudOrb } from './ui/BattleHudOrb';
+import { PageErrorBoundary } from './ui/PageErrorBoundary';
 import { useNearbyOverlayPush } from './nearby/useNearbyOverlayPush';
 import { Profile } from './ui/Profile';
 import { TabNav } from './ui/TabNav';
@@ -45,6 +46,19 @@ import { useSnapshots } from './ui/useSnapshots';
 import { useDraftLeaveGuard } from './ui/useDraftLeaveGuard';
 import { useTabViewTracking } from './ui/useTabViewTracking';
 import { SnapshotRefreshNotice } from './ui/SnapshotRefreshNotice';
+
+/**
+ * 页面级错误边界的兜底文案用页面名（2026-11-29 摘取 friend PR #24）。
+ * 「附近」挂在「我的 · 游戏数据」下，顶栏高亮也算「我的」，所以共用「我的页」。
+ */
+const PAGE_NAMES: Record<AppPage, string> = {
+  dashboard: '看板页',
+  home: '家园页',
+  collection: '收集页',
+  groups: '换蛋页',
+  profile: '我的页',
+  nearby: '我的页',
+};
 
 export default function App() {
   const [navigation, setNavigation] = useState<AppNavigation>(() =>
@@ -268,55 +282,60 @@ export default function App() {
           拼 Record<TabId, ComponentType>——App 任何 state 变化（比如开关更新弹窗）都会
           让 React 认为页面组件类型变了，把整个页面卸载重挂，页内状态全部丢失。
           改成条件渲染：组件引用稳定，只有切页签才挂/卸。 */}
-      {navigation.page === 'dashboard' ? (
-        <Dashboard onNavigate={navigate} />
-      ) : navigation.page === 'home' ? (
-        <HomeLand
-          onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
-          onGoGroups={() => navigate({ type: 'open-groups' })}
-          onGoAccount={() => navigate({ type: 'open-profile', section: 'identity', returnToGroups: true })}
-        />
-      ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
-        <Profile
-          section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}
-          dataView={navigation.page === 'nearby' ? 'nearby' : 'import'}
-          returnToGroups={navigation.returnToGroups}
-          onNavigate={navigate}
-          onStartTour={startTour}
-          onDraftDirtyChange={setGroupsDraftDirty}
-        />
-      ) : navigation.page === 'groups' ? (
-        <CollectionGroups
-          onDraftDirtyChange={setGroupsDraftDirty}
-          onNavigate={navigate}
-          focus={{ groupType: navigation.groupType }}
-          onGoProfileGroups={() => navigate({ type: 'open-profile', section: 'groups' })}
-          onGoAccount={() =>
-            navigate({ type: 'open-profile', section: 'identity', returnToGroups: true })
-          }
-          onGoImport={() =>
-            navigate({ type: 'open-profile', section: 'data', returnToGroups: true })
-          }
-          openEggStock={eggStockPending(navigation)}
-          onEggStockOpened={() =>
-            navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
-          }
-          // 从「我的 → 蛋仓」进来时，蛋仓的「返回」要回「我的」（2026-11-25 U3）；
-          // 普通从换蛋页进蛋仓不传，仍是回换蛋页。
-          onEggStockBack={
-            navigation.eggStockFromProfile
-              ? () => navigate({ type: 'tab', page: 'profile' })
-              : undefined
-          }
-        />
-      ) : (
-        <Collection
-          location={collection}
-          onNavigate={navigate}
-          expandedGroupId={expandedGroupId}
-          onToggleGroup={setExpandedGroupId}
-        />
-      )}
+      {/* 页面级错误边界（2026-11-29 摘取 friend PR #24）：只包主内容区，
+          顶部标题 / 页签 / 悬浮球等全局导航留在外面，某页崩溃不会整页白屏。
+          key 用当前页：切页签时边界重新挂载，上一页的错误态不会带到下一页。 */}
+      <PageErrorBoundary key={navigation.page} pageName={PAGE_NAMES[navigation.page]}>
+        {navigation.page === 'dashboard' ? (
+          <Dashboard onNavigate={navigate} />
+        ) : navigation.page === 'home' ? (
+          <HomeLand
+            onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
+            onGoGroups={() => navigate({ type: 'open-groups' })}
+            onGoAccount={() => navigate({ type: 'open-profile', section: 'identity', returnToGroups: true })}
+          />
+        ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
+          <Profile
+            section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}
+            dataView={navigation.page === 'nearby' ? 'nearby' : 'import'}
+            returnToGroups={navigation.returnToGroups}
+            onNavigate={navigate}
+            onStartTour={startTour}
+            onDraftDirtyChange={setGroupsDraftDirty}
+          />
+        ) : navigation.page === 'groups' ? (
+          <CollectionGroups
+            onDraftDirtyChange={setGroupsDraftDirty}
+            onNavigate={navigate}
+            focus={{ groupType: navigation.groupType }}
+            onGoProfileGroups={() => navigate({ type: 'open-profile', section: 'groups' })}
+            onGoAccount={() =>
+              navigate({ type: 'open-profile', section: 'identity', returnToGroups: true })
+            }
+            onGoImport={() =>
+              navigate({ type: 'open-profile', section: 'data', returnToGroups: true })
+            }
+            openEggStock={eggStockPending(navigation)}
+            onEggStockOpened={() =>
+              navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
+            }
+            // 从「我的 → 蛋仓」进来时，蛋仓的「返回」要回「我的」（2026-11-25 U3）；
+            // 普通从换蛋页进蛋仓不传，仍是回换蛋页。
+            onEggStockBack={
+              navigation.eggStockFromProfile
+                ? () => navigate({ type: 'tab', page: 'profile' })
+                : undefined
+            }
+          />
+        ) : (
+          <Collection
+            location={collection}
+            onNavigate={navigate}
+            expandedGroupId={expandedGroupId}
+            onToggleGroup={setExpandedGroupId}
+          />
+        )}
+      </PageErrorBoundary>
       {changelog.length > 0 ? <ChangelogModal entries={changelog} onClose={closeChangelog} /> : null}
       {/* 首启自动走「先导入一次」主线；其余分段在第一次进入对应页时弹，顶部「教程」重播当前页 */}
       {tour ? (
