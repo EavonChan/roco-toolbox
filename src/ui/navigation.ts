@@ -107,16 +107,20 @@ export function resolveNavigation(
   intent: NavigationIntent,
 ): AppNavigation {
   switch (intent.type) {
-    case 'tab':
-      // 普通主导航只改 page：同一次会话里收集页的子视图、我的页的分区都保留。
-      // 跨页的一次性标记（返回小组、收集类型、蛋仓来源）不能跟着漏到下一次手动切换。
-      return {
+    case 'tab': {
+      // 普通主导航只改 page：收集页的子视图保留（用户可能正在同一个子视图里翻）。
+      // 但「我的」页签必须回到首页分区：否则从「我的 → 组内/身份」切走再点「我的」，
+      // 会继续停在上次的分区，看着像「别的页面的内容跑到了我的页」（2026-11-29 用户反馈）。
+      const next = {
         ...current,
         page: intent.page,
         returnToGroups: false,
         groupType: undefined,
         eggStockFromProfile: false,
       };
+      if (intent.page === 'profile') next.profileSection = 'data';
+      return next;
+    }
     case 'open-collection':
       return {
         ...current,

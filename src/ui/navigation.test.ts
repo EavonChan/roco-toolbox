@@ -86,6 +86,28 @@ describe('resolveNavigation：意图', () => {
     expect(back.collection).toEqual(EGG_LOCATION);
   });
 
+  test('点「我的」页签回到首页分区（从组内/身份回来不再停在旧分区）', () => {
+    // 我的 → 组内
+    const inGroups = resolveNavigation(initialNavigation('profile', null), {
+      type: 'open-profile',
+      section: 'groups',
+    });
+    expect(inGroups.profileSection).toBe('groups');
+
+    // 切走再点「我的」：必须回首页（data），不能继续显示组内那一屏
+    const away = resolveNavigation(inGroups, { type: 'tab', page: 'dashboard' });
+    const back = resolveNavigation(away, { type: 'tab', page: 'profile' });
+    expect(back.page).toBe('profile');
+    expect(back.profileSection).toBe('data');
+
+    // 身份分区同理
+    const inIdentity = resolveNavigation(initialNavigation('profile', null), {
+      type: 'open-profile',
+      section: 'identity',
+    });
+    expect(resolveNavigation(inIdentity, { type: 'tab', page: 'profile' }).profileSection).toBe('data');
+  });
+
   test('重复直达同一目标也递增 focusRevision（聚焦 effect 必须重跑）', () => {
     const first = openCollection(initialNavigation('dashboard', null), EGG_LOCATION);
     const second = openCollection(first, EGG_LOCATION);
