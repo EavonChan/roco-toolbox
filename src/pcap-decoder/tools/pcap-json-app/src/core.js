@@ -1659,8 +1659,12 @@ function applyPlaintextToAccount(event, capture, retainRawProtocol = true) {
         );
         // 形似野生单位的奇遇记录里 field15 是临时 unitId（如 9006），
         // 真实 petId 只在捕获记录（579/4900/4908）里出现；按等级+身高+体重对齐后回填。
-        // 顺带把捕获后才下发的真实性格补到奇遇卡上（战斗帧 field7 常是 30 占位）。
-        // 579 / 4934 / 4908 是定稿记录：30 = 踏实，按确认处理（R9，2026-11-29）。
+        // 顺带把捕获后才下发的真实性格补到奇遇卡上（普通野生战斗帧 field7 常是 30 占位）。
+        // 来源划分（R9，2026-11-29）：
+        //   579 捕获成功 / 4934 背包仓库 / 4908 定稿宠物记录 → 个体已定稿，30 = 踏实，按确认处理；
+        //   4890 / 5107 战斗帧 → 同一帧里可能混有玩家出战宠或普通野生单位，30 仍按未生成处理；
+        //     守卫自己的 30 已由 parseSeasonEncounterUnits 确认，不依赖这里二次放宽；
+        //   4900 语义未定（一处注释按捕获记录、一处按战斗同步）→ 保守不动，等真实原包确认。
         capture.seasonEncounter = mergeEncounterDetail(capture.seasonEncounter, detail, {
           natureAuthoritative: AUTHORITATIVE_NATURE_OPCODES.has(opcode),
         });
@@ -2062,21 +2066,21 @@ export function parseOwnedPetDetails(payload) {
  * 奖励精灵是随机的（可能是蛋包蛋，也可能是恶魔狼），所以这里不写死名字，
  * 由上层按 unitId 查图鉴。
  *
- * 普通野生精灵在这两帧里的 field7 恒为 30（未生成占位），抓后才分配真实性格，
- * 所以这里只认奇遇形态（field2 = 1646），普通对战不解析。
+ * 普通对战单位在这两帧里的 field7 是 30（未生成占位），抓后才分配真实性格，
+ * 所以这里只认奇遇形态（field2 = 1646）；奇遇守卫是个体定稿，field7 是真实性格（30 = 踏实）。
  */
 const SEASON_ENCOUNTER_FORMS = new Map([
   [1646, { guardName: "龙棋士" }]
 ]);
-/** 战斗帧里野生单位尚未分配性格时的占位值。
+/** 普通野生战斗单位尚未分配性格时的占位值。
  *  注意：30 在 data/natures.json 里同时也是真实性格「踏实」；
- *  只有捕获 / 背包记录（579 / 4934 / 4908）能区分「踏实」与「未生成」，
- *  所以这些记录里的 30 必须按性格确认，不能当占位丢掉（2026-11-29 R9）。 */
+ *  奇遇守卫帧、捕获 / 背包定稿记录（579 / 4934 / 4908）里的 30 都是踏实，
+ *  只有普通野生战斗单位才按占位处理（2026-11-29 R9）。 */
 const UNASSIGNED_NATURE_ID = 30;
 /** 已收录的性格 id 范围（1–30）；31 在表里没有名字，不能当有效性格。 */
 const MAX_NATURE_ID = 30;
 const isKnownNatureId = (id) => Number.isInteger(id) && id >= 1 && id <= MAX_NATURE_ID;
-/** 捕获 / 背包同步帧：记录里的性格是这只个体的定稿值，30 也有效。 */
+/** 定稿来源：记录里的性格是这只个体的最终值，30 = 踏实 也有效。 */
 const AUTHORITATIVE_NATURE_OPCODES = new Set([579, 4934, 4908]);
 
 /**
@@ -2084,7 +2088,8 @@ const AUTHORITATIVE_NATURE_OPCODES = new Set([579, 4934, 4908]);
  * 只在等级 + 身高 + 体重一致（同一只个体）时生效，补：
  *   - 真实 petId（奇遇帧里常是临时 unitId，如 9006）
  *   - 声音
- *   - 性格：战斗帧 field7 经常是 30 占位，抓到后记录里才给真实性格
+ *   - 性格：普通野生战斗帧的 30 是占位；守卫帧的 30（踏实）由
+ *     `parseSeasonEncounterUnits` 确认；579/4934/4908 定稿记录里的 30 也有效。
  * 已确认的性格不会被占位值覆盖。
  */
 export function mergeEncounterDetail(encounter, detail, options = {}) {
@@ -2092,8 +2097,8 @@ export function mergeEncounterDetail(encounter, detail, options = {}) {
   if (encounter.level !== detail.level
     || encounter.height !== detail.height
     || encounter.weight !== detail.weight) return encounter;
-  // 捕获 / 背包记录是定稿数据：30 = 踏实，必须确认；
-  // 战斗帧里的 30 仍可能是「未生成」，沿用占位规则。
+  // 定稿来源（579/4934/4908）：30 = 踏实，必须确认；
+  // 战斗帧（4890/5107/4900）：30 可能来自同帧普通野生单位，沿用占位规则。
   const natureConfirmed = options.natureAuthoritative === true && isKnownNatureId(detail.natureId)
     ? true
     : detail.natureId !== UNASSIGNED_NATURE_ID;
@@ -2143,7 +2148,9 @@ function collectSeasonEncounterUnits(fields, depth, out) {
         unitId,
         level,
         natureId,
-        natureConfirmed: natureId !== UNASSIGNED_NATURE_ID,
+        // 赛季奇遇守卫帧（form 1646 / 4886·4890）的 field7 是这只守卫的定稿性格，
+        // 30 就是「踏实」。普通野生对战单位那套「field7 恒为 30 = 未生成」不适用于这里。
+        natureConfirmed: isKnownNatureId(natureId),
         genderId,
         height,
         weight,
