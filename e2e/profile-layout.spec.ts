@@ -175,6 +175,12 @@ test('AC-45 区块间距 10px（四张卡之间、卡片与设置块之间都不
 });
 
 test('AC-46 同步 / 切换账号 两个面板高度一致（来回点不跳）', async ({ page }) => {
+  // 登录态：清空 localStorage 时是「未登录」，身份卡只有注册/登录，不存在同步/切换按钮。
+  // 用 e2e 既有账号键（roco.accountId + roco.deviceToken）建登录态，再播种数据。
+  await page.addInitScript(() => {
+    window.localStorage.setItem('roco.accountId', 'acc-1');
+    window.localStorage.setItem('roco.deviceToken', 'e2e-token');
+  });
   await openProfileWithData(page);
 
   const sync = page.getByRole('button', { name: /^同步$/ }).first();
