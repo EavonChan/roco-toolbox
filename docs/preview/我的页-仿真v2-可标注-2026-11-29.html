@@ -264,7 +264,6 @@ const st = {
   histOpen: null,       // 历史的哪一条展开了
   noteEdit: null,       // 正在改备注的角色下标
   addHelp: false,        // 「添加角色」旁的 ? 是否展开
-  lookupName: null,     // 「查角色名」带出的游戏角色名
   history: [],          // 采集历史（≤10）
   goals: [
     { any: ['大块头'] },
@@ -471,10 +470,8 @@ const FORMS = {
       <div class="field" style="margin:8px 0 6px"><label>UID</label>
         <div style="display:flex;gap:6px">
           <input type="text" inputmode="numeric" placeholder="9 位数字" data-in="new-uid">
-          <button class="btn sm" data-act="lookup" style="flex:none">查角色名</button>
         </div>
       </div>
-      <div class="w-meta" data-el="lookup" style="margin:0 0 6px">填 UID 后点「查角色名」，站内会带出游戏角色名。</div>
       <div class="field" style="margin-bottom:0"><label>备注名（可选）</label><input type="text" placeholder="方便自己认，例如「大号」" data-in="new-note"></div>
       <div class="form-actions"><button class="btn primary" data-submit="add-role">添加角色</button><button class="btn ghost" data-cancel="1">收起</button></div>
     </div>`,
@@ -526,26 +523,16 @@ function openForm(kind) {
     st.loggedIn = false; st.notice = null;
     st.form = null; setExpanded('account', false); renderPage();
   });
-  body.querySelector('[data-act="lookup"]')?.addEventListener('click', () => {
-    const uid = body.querySelector('[data-in="new-uid"]')?.value.trim();
-    const out = body.querySelector('[data-el="lookup"]');
-    if (!uid || !/^\d{6,12}$/.test(uid)) { out.textContent = '先填一个 6–12 位 UID'; out.style.color = '#b45309'; return; }
-    // 站内按 UID 同步游戏角色名（原型写死一个，真实是查接口）
-    st.lookupName = uid.endsWith('321') ? '阿布' : '测试甲';
-    out.innerHTML = `已带出游戏角色：<b>${st.lookupName}</b> · Lv.${80 + (uid.length * 3) % 40}`;
-    out.style.color = '#047857';
-  });
   body.querySelector('[data-submit="add-role"]')?.addEventListener('click', () => {
     const uid = body.querySelector('[data-in="new-uid"]')?.value.trim();
     const note = body.querySelector('[data-in="new-note"]')?.value.trim() || '';
-    if (!uid) { body.querySelector('[data-el="lookup"]').textContent = '先填 UID，再点「查角色名」'; return; }
     curAcc().roles.push({
-      nick: st.lookupName || '角色' + (curAcc().roles.length + 1),
+      nick: '角色' + (curAcc().roles.length + 1),
       note,
       uid,
       lv: 80 + (uid.length * 3) % 40,
     });
-    st.lookupName = null; st.noteEdit = null;
+    st.noteEdit = null;
     st.form = null;
     renderPage();
     openForm('roles');
@@ -1002,3 +989,4 @@ requestAnimationFrame(() => { repositionPins(); renderAnnList(); });
 </script>
 </body>
 </html>
+

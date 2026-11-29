@@ -59,6 +59,14 @@ describe('AC-34 导入结果提示的位置（原型：身份卡内）', () => {
 });
 
 describe('AC-35 页面不出现免责腔长句', () => {
+  test('AC-35b [S1] 导入成功提示只写「已保存到本机」，不带文件名/解析说明', () => {
+    markImportSaved();
+    const { container } = render(<ProfileHome ctx={s1()} />);
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('已解析并导入');
+    expect(text).not.toContain('proto-diff.json');
+  });
+
   const BANNED = ['不会更新小组资源', '进入小组查看是否需要发布', '只保存在本机'];
 
   test('AC-35 [S1] 导入成功后页面任何位置都不出现免责腔', () => {
