@@ -1,0 +1,40 @@
+import { describe, expect, test } from 'vitest';
+import { resolveOverlayPanels } from './overlayMode';
+
+/**
+ * AC-51（2026-11-29 用户实机反馈；A=审核方写）
+ *
+ * 用户原话：「我选择战斗，悬浮窗还是把跑图的小地图展示出来了，这里优化一下」
+ * 用户已确认规则：「跟随当前采集模式；悬浮窗设置里的两个开关仍然可手动强制打开」。
+ *
+ * 规则（被测纯函数）：
+ * - 用户没手动改过面板开关（prefs 为 null）→ **只显示当前采集模式那一块**
+ *   - 战斗模式：`{ battle: true, nearby: false }`
+ *   - 跑图模式：`{ battle: false, nearby: true }`
+ * - 用户手动改过（prefs 有值）→ 以用户设置为准
+ *
+ * 被测模块（由实现方按此签名实现）：`src/nearby/overlayMode.ts`
+ */
+describe('AC-51 悬浮窗跟随采集模式', () => {
+  test('AC-51 战斗模式 + 未手动设置 → 只显示战斗，不显示小地图/附近', () => {
+    expect(resolveOverlayPanels('battle', null)).toEqual({ battle: true, nearby: false });
+  });
+
+  test('AC-51 跑图模式 + 未手动设置 → 只显示附近（含小地图），不显示战斗', () => {
+    expect(resolveOverlayPanels('nearby', null)).toEqual({ battle: false, nearby: true });
+  });
+
+  test('AC-51 用户手动设置优先：战斗模式下手动打开附近 → 两块都显示', () => {
+    expect(resolveOverlayPanels('battle', { battle: true, nearby: true })).toEqual({
+      battle: true,
+      nearby: true,
+    });
+  });
+
+  test('AC-51 用户手动设置优先：跑图模式下关掉附近 → 不显示附近', () => {
+    expect(resolveOverlayPanels('nearby', { battle: true, nearby: false })).toEqual({
+      battle: true,
+      nearby: false,
+    });
+  });
+});
