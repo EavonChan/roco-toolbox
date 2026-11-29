@@ -275,6 +275,12 @@
         .drawer .row .body{flex:1;min-width:0}
         .drawer .row .note{font-size:12px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .drawer .row .sub{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .drawer .row .racts{display:flex;gap:3px;flex:none;opacity:.35;transition:opacity .15s}
+                .drawer .row:hover .racts{opacity:1}
+                .drawer .row .racts button{background:#fff;border:1px solid #d9e0e9;border-radius:5px;padding:2px 5px;
+                  font:inherit;font-size:10px;line-height:1.3;color:#5b6776;cursor:pointer}
+                .drawer .row .racts button:hover{border-color:#2f7ff0;color:#2f7ff0}
+                .drawer .row .racts button.danger:hover{border-color:#d94b4b;color:#d94b4b}
         .drawer .acts{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
         .drawer button{background:#fff;color:#3f4a59;border:1px solid #d9e0e9;border-radius:6px;
           padding:4px 8px;font:inherit;font-size:12px;cursor:pointer}
@@ -474,9 +480,36 @@
             <span class="body">
               <span class="note">${escapeHtml(item.note || item.text || '(无备注)')}</span>
               <span class="sub">${found ? '' : '⚠ 元素未找到 · '}${escapeHtml(item.selector)}${item.source ? ' · ' + escapeHtml(item.source) : ''}</span>
+            </span>
+            <span class="racts">
+              <button data-ra="fixed" title="标为已修复">已修</button>
+              <button data-ra="verified" title="标为已验收">验收</button>
+              <button data-ra="copy" title="复制选择器">复制</button>
+              <button data-ra="del" class="danger" title="删除">删</button>
             </span>`;
           row.addEventListener('click', () => actions.jump(item));
-          row.addEventListener('dblclick', () => actions.cycleStatus(item));
+          row.querySelectorAll('[data-ra]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const act = btn.dataset.ra;
+              if (act === 'copy') {
+                try {
+                  navigator.clipboard.writeText(item.selector);
+                  ui.toast('已复制选择器');
+                } catch (err) {
+                  ui.toast('复制失败', true);
+                }
+                return;
+              }
+              if (act === 'del') return actions.remove(item.id);
+              item.status = act;
+              item.updatedAt = new Date().toISOString();
+              store.save();
+              pins.render();
+              list.render();
+              ui.toast(`#${item.n} → ${act === 'fixed' ? '已修复' : '已验收'}`);
+            });
+          });
           el.appendChild(row);
           idx++;
         });
