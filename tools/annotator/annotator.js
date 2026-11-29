@@ -241,7 +241,7 @@
         @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}
         .editor{position:fixed;pointer-events:auto;width:290px;background:var(--card);backdrop-filter:blur(8px);
           border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 12px 32px #0b122024;display:none}
-        .editor textarea{width:100%;box-sizing:border-box;height:64px;resize:vertical;background:#fff;color:var(--ink);
+        .editor textarea{width:100%;box-sizing:border-box;height:104px;resize:vertical;background:#fff;color:var(--ink);
           border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:inherit;outline:none}
         .editor textarea:focus{border-color:#2f7ff0;box-shadow:0 0 0 3px #2f7ff01f}
         .editor .meta{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:11px;color:var(--dim);
@@ -297,7 +297,7 @@
           <div class="meta"><span class="sel"></span><span class="src"></span></div>
           <textarea placeholder="要改什么？（Enter 保存 · Esc 取消）"></textarea>
           <div class="hint"><span class="dup"></span><span><em>Enter</em> 保存 · <em>Esc</em> 取消</span></div>
-          <div class="ed-acts"><button data-act="save" class="primary">保存</button><button data-act="cancel">取消</button></div>
+          <div class="ed-acts"><button data-act="save" class="primary">Enter 保存</button><button data-act="cancel">Esc 取消</button></div>
         </div>
         <div class="drawer">
           <header><h3>标注</h3><span class="stat"></span></header>
