@@ -171,6 +171,10 @@ export function NativeCollectorPanel({ compact = false }: NativeCollectorPanelPr
       if (importing || importLock.current) return false;
       importLock.current = true;
       requestedAtOperation.current = outcome.operationId;
+      // 记住这次导入的是哪个原包：导入完成时按它写一条采集历史。
+      // （2026-11-29 审阅发现：这个 ref 以前只读/清空、从不赋值，导致手动导入
+      //  永远不写历史——自动导入那条路径正常，所以只看卡片不会发现。）
+      importSession.current = id ?? null;
       setRequestedImport(true);
     }
     if (name === 'startCapture' || name === 'stopCapture') setState((current) => current ? { ...current, phase: name === 'startCapture' ? 'starting' : 'stopping' } : current);
