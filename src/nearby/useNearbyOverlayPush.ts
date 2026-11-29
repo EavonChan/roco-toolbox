@@ -9,8 +9,22 @@ import { useNearbyFilter } from './nearbyFilterStore';
 import { useNearbyTargets } from './nearbyTargetStore';
 import { hasNearbyOverlayShell, pushNearbyOverlayToShell } from './overlayBridge';
 import { resolveOverlayPanels } from './overlayMode';
-import { buildNearbyOverlayPayload } from './overlayPayload';
+import { buildNearbyOverlayPayload, mergeOverlayFields, type NearbyOverlayPayload } from './overlayPayload';
 import { useNearbyOverlayPanelsManual } from './overlayPanels';
+
+declare global {
+  interface Window {
+    /**
+     * 安卓壳的悬浮窗保底刷新入口（2026-11-29 R8）。
+     *
+     * 页面不可见时 Chromium 会把 `setInterval` 压到一分钟一次甚至暂停，光靠网页自己的
+     * 轮询，用户切到游戏后悬浮窗就会停在最后一帧。壳在采集运行中用原生定时器
+     * （约 500ms）调这个函数，强制读一次采集状态并推一次面板，绕过定时器节流。
+     * 网页版 / 旧壳不调它，也不影响任何东西。
+     */
+    __rocoOverlayTick?: () => void;
+  }
+}
 
 /**
  * 推送节流（2026-11-10：800 → 500 → 250）。
@@ -20,7 +34,15 @@ import { useNearbyOverlayPanelsManual } from './overlayPanels';
  * 250ms 与解码下限（useCaptureProgress 的 250ms）对齐，两边不会互相干等。
  */
 const PUSH_INTERVAL_MS = 250;
-/** 采集状态轮询间隔（页面可见时；不可见时由安卓壳的心跳唤醒）；解码是增量的，实测解析 <1ms */
+/**
+ * 采集状态轮询间隔（前台 / 后台同一档）。
+ *
+ * 2026-11-29（R8）：这里以前写着 `if (!document.hidden) read()`——用户切到游戏后网页处于
+ * hidden，整条「读采集状态 → 解析 → 推送」直接停摆，悬浮窗就停在最后一帧，必须重开
+ * App（页面变可见）才恢复。悬浮窗本来就是给「在游戏里」用的，后台必须继续刷新：
+ * 定时器照常读，页面不可见时额外由安卓壳的 `__rocoOverlayTick` 强制补推
+ * （Chromium 对隐藏页定时器有强节流，壳侧原生定时器不受影响）。
+ */
 const STATE_POLL_MS = 800;
 
 /**
@@ -51,8 +73,13 @@ export function useNearbyOverlayPush(): void {
   const filter = useNearbyFilter();
   const target = useBattleTarget();
   const targets = useNearbyTargets();
+  /** 读一次采集状态（安卓壳保底心跳 / 强制补推用）。 */
+  const readState = useRef<(() => void) | null>(null);
+  /** 安卓壳的保底心跳：读一次 + 推一次（`window.__rocoOverlayTick` 的实现）。 */
+  const forceTick = useRef<(() => void) | null>(null);
 
-  // 轮询采集状态：可见时定时读；不可见时挂在壳的心跳上（定时器会被 WebView 节流）
+  // 轮询采集状态：前台 / 后台都读（2026-11-29 R8，后台停读会让面板停在最后一帧）；
+  // 不可见时定时器可能被 WebView 压到每分钟一次，安卓壳还会用原生心跳再调一次 read。
   useEffect(() => {
     if (!supported) return;
     let disposed = false;
@@ -61,19 +88,29 @@ export function useNearbyOverlayPush(): void {
       if (disposed || reading) return;
       reading = true;
       readCollectorState()
-        .then((next) => { if (!disposed) setState(next); })
+        .then((next) => {
+          // 这个 hook 只关心「采集是不是在跑（phase）+ 采的是哪个文件（fileId）」。
+          // 安卓壳每 500ms 调一次 __rocoOverlayTick 也会读一次，不做判等会让整个 App
+          // 每秒跟着重渲染两次（2026-11-29 R8）。
+          if (disposed) return;
+          setState((prev) => (
+            prev != null && next != null && prev.phase === next.phase && prev.fileId === next.fileId
+              ? prev
+              : next
+          ));
+        })
         .catch(() => { /* 读不到就保持上一帧，等下一次轮询 */ })
         .finally(() => { reading = false; });
     };
+    readState.current = read;
     read();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) read();
-    }, STATE_POLL_MS);
+    const timer = window.setInterval(read, STATE_POLL_MS);
     const unregisterTick = registerLiveTick(read);
     const onVisibility = () => read();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       disposed = true;
+      readState.current = null;
       window.clearInterval(timer);
       unregisterTick();
       document.removeEventListener('visibilitychange', onVisibility);
@@ -95,6 +132,11 @@ export function useNearbyOverlayPush(): void {
   const lastPushAt = useRef(0);
   /** 上一次真正推给壳的稳定内容签名（不含 perf / updatedAt），用于跳过无变化推送 */
   const lastPayloadSignature = useRef('');
+  /**
+   * 上一次推给壳的 payload：分帧解析时同一只精灵缺身高 / 体重 / 声音 / 性格要沿用上一帧
+   * （2026-11-29 R8 / AC-54）。停止采集 / 换会话时清空，绝不把上一局的个体数据带进来。
+   */
+  const lastPayload = useRef<NearbyOverlayPayload | null>(null);
   /** 面板开关变化时强制补推一次配置（内容没变也要发） */
   const configNonce = useRef(0);
   const panelsSignature = useRef('');
@@ -111,6 +153,10 @@ export function useNearbyOverlayPush(): void {
     panelsSignature.current = signature;
     if (panelsChanged) configNonce.current += 1;
 
+    /**
+     * 推一次 payload 给壳。
+     * @param visible 面板是否可见（停止采集时推 false 让壳收起）
+     */
     const push = (visible: boolean) => {
       if (pendingPush.current != null) {
         window.clearTimeout(pendingPush.current);
@@ -127,14 +173,26 @@ export function useNearbyOverlayPush(): void {
         target: targetRef.current,
         targets: targetsRef.current,
       });
+      // 解析按帧到达：同一只精灵这一帧没带身高 / 体重 / 声音 / 性格时沿用上一帧的非空值，
+      // 免得面板上这几个字段闪没（2026-11-29 R8 / AC-54）。
+      const merged = visible ? mergeOverlayFields(lastPayload.current, payload) : payload;
+      lastPayload.current = visible ? merged : null;
       // 数据没变化就不推：以前 250ms 无条件推，实体堆积时每次都让壳重建地图（2026-11-12）
-      const signature = JSON.stringify([
-        visible, configNonce.current, payload.paused, payload.pets, payload.mapPets, payload.self,
-        payload.scene, payload.total, payload.matched, payload.alertTotal, payload.rareTotal,
+      const fields = JSON.stringify([
+        visible, configNonce.current, merged.paused, merged.pets, merged.mapPets, merged.self,
+        merged.scene, merged.total, merged.matched, merged.alertTotal, merged.rareTotal,
       ]);
-      if (signature === lastPayloadSignature.current) return;
-      lastPayloadSignature.current = signature;
-      void pushNearbyOverlayToShell(payload);
+      if (fields === lastPayloadSignature.current) return;
+      lastPayloadSignature.current = fields;
+      void pushNearbyOverlayToShell(merged);
+    };
+
+    // 壳的保底心跳：先读一次采集状态（采集是不是已经停了），再立刻走一次推送。
+    // 只绕过 250ms 节流窗口、仍走推送的内容判重：数据没变时重复推只会让面板白重绘。
+    // 读是异步的，这一轮推的是「此刻最新的快照」，读回来的状态变化会再触发一次常规推送。
+    forceTick.current = () => {
+      readState.current?.();
+      if (pushed.current) push(true);
     };
 
     /**
@@ -172,6 +230,8 @@ export function useNearbyOverlayPush(): void {
   useEffect(() => {
     if (!supported) return;
     const hide = () => {
+      // 收起后清掉上一帧：下一次采集的第一帧不能被上一局的身高 / 体重 / 性格污染
+      lastPayload.current = null;
       if (!pushed.current) return;
       pushed.current = false;
       void pushNearbyOverlayToShell(buildNearbyOverlayPayload({
@@ -184,11 +244,25 @@ export function useNearbyOverlayPush(): void {
     return () => {
       window.removeEventListener('pagehide', hide);
       hide();
+      forceTick.current = null;
       // 卸载后尾随补发不能再把面板推回来
       if (pendingPush.current != null) {
         window.clearTimeout(pendingPush.current);
         pendingPush.current = null;
       }
     };
+  }, [supported]);
+
+  /**
+   * 安卓壳的保底刷新入口（2026-11-29 R8）。
+   *
+   * 壳在采集运行中用原生定时器（约 500ms）调 `window.__rocoOverlayTick()`：
+   * 不受隐藏页定时器节流影响，强制读一次采集状态并推一次面板。
+   * 网页版 / 旧壳不会调它；卸载时删掉，避免指向已卸载组件的 ref。
+   */
+  useEffect(() => {
+    if (!supported || typeof window === 'undefined') return;
+    window.__rocoOverlayTick = () => { forceTick.current?.(); };
+    return () => { delete window.__rocoOverlayTick; };
   }, [supported]);
 }

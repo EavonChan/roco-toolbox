@@ -191,6 +191,28 @@ describe('useNearbyOverlayPush（应用级悬浮面板推送）', () => {
     expect(lastPayload(update).self).toEqual({ x: 100, y: 200 });
   });
 
+  test('安卓壳保底心跳：__rocoOverlayTick 绕过节流，强制推最新一帧（2026-11-29 R8）', async () => {
+    vi.useFakeTimers();
+    const update = installShell(() => 'capturing');
+    writeNearbySnapshot(snapshot);
+    render(<Harness />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(typeof window.__rocoOverlayTick).toBe('function');
+
+    act(() => {
+      writeNearbySnapshot({ ...snapshot, self: { x: 7, y: 8 } });
+    });
+    // 网页定时器被隐藏页节流、尾随补发还没到点：只靠壳的原生心跳推一次
+    await act(async () => {
+      window.__rocoOverlayTick?.();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(lastPayload(update).self).toEqual({ x: 7, y: 8 });
+  });
+
   test('需求下线后普通精灵不再被标成 demand，reason 只按提醒 / 稀有', async () => {
     const update = installShell(() => 'capturing');
     writeNearbySnapshot({

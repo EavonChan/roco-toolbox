@@ -176,6 +176,43 @@ export interface NearbyOverlaySource {
   targets?: readonly number[];
 }
 
+/**
+ * 同 key 精灵沿用上一帧的非空个体字段（2026-11-29 R8 / AC-54）。
+ *
+ * 采集数据是按帧到的：声音 / 身高 / 体重 / 性格可能分散在相邻几帧里，某一帧只解到一半时
+ * 这几个字段就是 null。直接推给壳会让面板上的「高 · 重 · 声音」「性格」闪没，看起来像坏了。
+ *
+ * - 只处理声音 / 身高 / 体重 / 性格：这一帧有值就用新值，缺失才用上一帧；
+ * - 其余字段（位置 / 距离 / 数量 / visible / paused 等）一律用新帧的值，不做保留；
+ * - 上一帧没有这只精灵（新出现的）或列表本身为空时原样返回新帧。
+ *
+ * 纯函数，不读 store / 不做节流，方便单测。
+ */
+export function mergeOverlayFields(
+  previous: NearbyOverlayPayload | null | undefined,
+  next: NearbyOverlayPayload,
+): NearbyOverlayPayload {
+  if (previous == null) return next;
+  const before = new Map((previous.pets ?? []).map((pet) => [pet.key, pet]));
+  if (before.size === 0) return next;
+  let changed = false;
+  const pets = next.pets.map((pet) => {
+    const old = before.get(pet.key);
+    if (old == null) return pet;
+    const heightPct = pet.heightPct ?? old.heightPct;
+    const weightPct = pet.weightPct ?? old.weightPct;
+    const voiceDb = pet.voiceDb ?? old.voiceDb;
+    const nature = pet.nature ?? old.nature;
+    if (
+      heightPct === pet.heightPct && weightPct === pet.weightPct
+      && voiceDb === pet.voiceDb && nature === pet.nature
+    ) return pet;
+    changed = true;
+    return { ...pet, heightPct, weightPct, voiceDb, nature };
+  });
+  return changed ? { ...next, pets } : next;
+}
+
 /** 提醒 > 稀有 > 距离近 > key 稳定排序。 */
 function comparePets(left: DesktopOverlayPet, right: DesktopOverlayPet): number {
   const alert = Number(right.alert) - Number(left.alert);

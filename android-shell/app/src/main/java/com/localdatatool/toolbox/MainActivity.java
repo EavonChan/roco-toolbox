@@ -136,6 +136,36 @@ public class MainActivity extends Activity {
      * 现在改由 {@link #pageVisible}（onResume / onPause 维护）判断。
      */
     private final Handler liveTick = new Handler(Looper.getMainLooper());
+    /**
+     * 悬浮窗保底刷新（2026-11-29 R8）。
+     *
+     * 用户反馈「切到游戏后悬浮窗不刷新，要重开小布助手才恢复」：页面在游戏上方不可见时，
+     * Chromium 会把网页自己的 {@code setInterval} 压到一分钟一次甚至暂停，整条
+     * 「读采集状态 → 推面板」就停了。这里在**采集运行中**用原生定时器每 500ms 直接调
+     * {@code window.__rocoOverlayTick()}（网页侧强制读一次采集状态 + 推一次面板），
+     * {@code evaluateJavascript} 不受页面定时器节流影响。
+     *
+     * 采集停止 / Activity 销毁时停掉，不常驻；**不在 onPause 里停**——它本来就是给
+     * 「切到游戏（Activity 已 onPause）」以后用的。
+     */
+    private static final long OVERLAY_TICK_MS = 500L;
+    private final Handler overlayTick = new Handler(Looper.getMainLooper());
+    private boolean overlayTickRunning;
+    private final Runnable overlayTickTask = new Runnable() {
+        @Override public void run() {
+            // 采集已经停了：不再常驻，等下一次 startOverlayTick()（由主心跳按采集状态拉起）
+            if (!CaptureVpnService.STATE.busy()) {
+                overlayTickRunning = false;
+                return;
+            }
+            overlayTickRunning = true;
+            if (webView != null) {
+                webView.evaluateJavascript(
+                    "window.__rocoOverlayTick&&window.__rocoOverlayTick()", null);
+            }
+            overlayTick.postDelayed(this, OVERLAY_TICK_MS);
+        }
+    };
     /** Activity 是否在前台交互（onResume / onPause 维护；不能拿 webView.isShown() 代替）。 */
     private boolean pageVisible = true;
     // JS 桥对象必须由 Activity 强引用：WebView 内部对 addJavascriptInterface 的对象是弱引用，
@@ -171,6 +201,12 @@ public class MainActivity extends Activity {
         @Override public void run() {
             boolean busy = CaptureVpnService.STATE.busy();
             long now = SystemClock.elapsedRealtime();
+            // 悬浮窗保底刷新（2026-11-29 R8）：采集起就拉起，采集停就撤掉，不常驻
+            if (busy) {
+                startOverlayTick();
+            } else {
+                stopOverlayTick();
+            }
             // 采集开始 / 结束那一刻重置回执计时：上一次采集留下的旧时间不能算到这一次头上
             if (busy != liveTickBusy) {
                 liveTickBusy = busy;
@@ -236,7 +272,11 @@ public class MainActivity extends Activity {
         battleOverlay = new BattleOverlayController(this);
         // 采集停止 = 唯一需要撤销渲染进程提升的时机（2026-11-10）。
         // 不再用心跳里的 busy 判断做降级，避免一次闪断就把后台保障永久撤掉。
-        CaptureVpnService.STATE.onIdle = () -> runOnUiThread(() -> applyRendererPriority(false));
+        CaptureVpnService.STATE.onIdle = () -> runOnUiThread(() -> {
+            applyRendererPriority(false);
+            // 采集停了：悬浮窗保底刷新也跟着停，不留常驻定时器（2026-11-29 R8）
+            stopOverlayTick();
+        });
         updater = new UpdateController(this);
         // 检查结果推给网页：「我的」页更新入口据此把「检查」切成「更新」并显示新版本号
         updater.setStatusListener((state, versionName, message) -> {
@@ -523,6 +563,23 @@ public class MainActivity extends Activity {
     }
 
     /**
+     * 拉起悬浮窗保底刷新（2026-11-29 R8）。采集一开始就调，重复调用无害。
+     * 页面此时可能还没加载完：网页侧 `__rocoOverlayTick` 不在时这一次是空操作，下一轮再来。
+     */
+    private void startOverlayTick() {
+        if (overlayTickRunning) return;
+        overlayTickRunning = true;
+        overlayTick.removeCallbacks(overlayTickTask);
+        overlayTick.postDelayed(overlayTickTask, OVERLAY_TICK_MS);
+    }
+
+    /** 停止悬浮窗保底刷新（采集停止 / Activity 销毁）。 */
+    private void stopOverlayTick() {
+        overlayTickRunning = false;
+        overlayTick.removeCallbacks(overlayTickTask);
+    }
+
+    /**
      * 后台采集时把 WebView 渲染进程提到 IMPORTANT（2026-11-10 保活）。
      *
      * 1.4.0 真机日志（Redmi / Android 16）：游戏在前台时，主页面与地图两个 WebView 的 JS
@@ -566,6 +623,8 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         liveTick.removeCallbacks(liveTickTask);
         liveTick.removeCallbacks(silentUpdateCheck);
+        // Activity 没了就别再往页面里打保底刷新（2026-11-29 R8）
+        stopOverlayTick();
         cancelPendingFileChooser();
         // 采集停止回调持有 Activity：销毁时必须摘掉，否则泄漏
         CaptureVpnService.STATE.onIdle = null;
