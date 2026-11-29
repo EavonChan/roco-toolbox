@@ -81,6 +81,7 @@ export function ProfileHeader({
   return (
     <section
       data-testid="profile-header"
+      data-tour="profile-identity"
       data-logged-in={loggedIn ? 'true' : 'false'}
       className="rounded-card border border-line bg-surface p-s3 shadow-card"
     >

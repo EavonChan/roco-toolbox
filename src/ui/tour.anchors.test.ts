@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { describe, expect, test } from 'vitest';
-import { TOUR_SEGMENT_ORDER, TOUR_SEGMENTS, type TourStep } from './tour';
+import { createElement } from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { ProfileHome } from './profile/ProfileHome';
+import { makeCtx } from './profile/testContext';
+import type { ProfilePageContext } from './profile/types';
+import { TOUR_SEGMENT_ORDER, TOUR_SEGMENTS, startStepsFor, type TourStep } from './tour';
 
 /**
  * 教程锚点自检（2026-11-25）：教程里每一步都指向一个 `data-tour` / `data-testid` / `aria-label`。
@@ -15,6 +20,9 @@ import { TOUR_SEGMENT_ORDER, TOUR_SEGMENTS, type TourStep } from './tour';
  *
  * 这是源码级检查（不需要把每个页面渲染出来），所以很便宜；它拦的是「标记不存在」，
  * 不拦「标记在某个条件下不渲染」——后者由 `skipWhenMissing` 兜底。
+ *
+ * 2026-11-29 v7 补第二层：把整份「我的」页配方渲染出来，确认「我的」5 步教程与首启里
+ * 落在首页的步骤在**真实 DOM** 上都能 querySelector 到（S0 未登录 / S1 已登录各跑一遍）。
  */
 const SRC_ROOT = join(process.cwd(), 'src');
 
@@ -174,5 +182,66 @@ describe('教程锚点自检', () => {
     const missing = rows.filter((row) => row.includes('（未找到）'));
     expect(missing).toEqual([]);
     expect(rows.length).toBeGreaterThanOrEqual(22);
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * 渲染级自检（2026-11-29 v7）：源码里有标记 ≠ 页面上能找到
+ * ------------------------------------------------------------------ */
+
+const targetOf = (step: TourStep): Element | null => {
+  if (step.selector) return document.querySelector(step.selector);
+  if (step.anchor) return document.querySelector(`[data-tour="${step.anchor}"]`);
+  return null;
+};
+
+/** 首启主线里落在「我的」首页的步骤（采集 / 同步）+ 「我的」分段全部步骤 */
+const profileHomeSteps: TourStep[] = [
+  ...startStepsFor({ hasCapture: true, desktop: false }).filter(
+    (step) => step.profileSection === 'data',
+  ),
+  ...TOUR_SEGMENTS.profile,
+];
+
+const PROFILE_STATES: Array<[string, () => ProfilePageContext]> = [
+  [
+    'S0 未登录 / 无数据',
+    () =>
+      makeCtx({
+        snapshots: [],
+        accountId: null,
+        accountName: null,
+        todos: { ...makeCtx().todos, claims: 0, confirm: 0 },
+      }),
+  ],
+  ['S1 已登录 / 有数据', () => makeCtx()],
+];
+
+describe('教程锚点在真实「我的」首页上可定位', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(cleanup);
+
+  test.each(PROFILE_STATES)('%s：每一步的锚点都能找到', (_label, makeState) => {
+    render(createElement(ProfileHome, { ctx: makeState() }));
+    const missing = profileHomeSteps.filter((step) => targetOf(step) === null).map((step) => step.id);
+    expect(missing).toEqual([]);
+  });
+
+  test('教程第 2 步的「单次采集」点下去就在卡下展开进度面板（不跳页）', () => {
+    const step = startStepsFor({ hasCapture: true, desktop: false }).find(
+      (item) => item.id === 'start-collect',
+    );
+    expect(step).toBeTruthy();
+    render(createElement(ProfileHome, { ctx: makeCtx() }));
+    const button = targetOf(step!) as HTMLElement | null;
+    expect(button).toHaveTextContent('单次采集');
+
+    fireEvent.click(button!);
+    const panel = screen.getByTestId('profile-collect-inline-panel');
+    expect(panel).toHaveAttribute('data-panel', 'single');
+    expect(screen.getByTestId('profile-single-progress')).toBeTruthy();
   });
 });

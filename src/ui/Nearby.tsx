@@ -735,7 +735,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
 
         {captureSupported ? (
           <p className="text-[11px] text-slate-400">
-            这里开始的采集只刷新地图与列表，不会自动停止 / 导入；要入库请到「我的 · 本机采集」。
+            这里开始的采集只刷新地图与列表，不会自动停止 / 导入；要入库请到「我的」的采集卡点「单次采集」。
           </p>
         ) : null}
         {error ? <p className="mt-1 text-xs text-rose-600" role="alert">{error}</p> : null}
@@ -950,7 +950,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
               ? '进入野外场景后，地图会随刷新自动更新。'
               : captureSupported
                 ? '点上方「开始采集」后进入野外场景，地图会实时刷新。'
-                : '在「我的 · 游戏数据」开始采集后进入野外场景，地图会实时刷新。'
+                : '在「我的」的采集卡开始采集后进入野外场景，地图会实时刷新。'
           }
           action={
             // 有采集桥时本页就能直接开始（顶部按钮），不再给跳转；网页版才引导去「我的」导入
