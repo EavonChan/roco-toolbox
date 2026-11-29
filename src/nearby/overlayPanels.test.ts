@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import {
   DEFAULT_NEARBY_OVERLAY_PANELS,
   NEARBY_OVERLAY_PANELS_KEY,
+  deriveManualNearbyOverlayPanels,
   isLastEnabledNearbyOverlayPanel,
   normalizeNearbyOverlayPanels,
   readNearbyOverlayPanels,
+  readNearbyOverlayPanelsManual,
   resetNearbyOverlayPanelsForTest,
   setNearbyOverlayPanel,
   setNearbyOverlayPanels,
@@ -60,5 +62,47 @@ describe('悬浮球展开内容配置', () => {
     const onlyBattle = { battle: true, nearby: false };
     expect(isLastEnabledNearbyOverlayPanel(onlyBattle, 'battle')).toBe(true);
     expect(isLastEnabledNearbyOverlayPanel(onlyBattle, 'nearby')).toBe(false);
+  });
+});
+
+/**
+ * 2026-11-29（AC-51）：面板改成跟随采集模式，所以还要能区分
+ * 「用户手动设置过」和「从没设置过」（后者 `null`，由 overlayMode 跟随模式算）。
+ */
+describe('手动设置过的面板值（跟随采集模式的前提）', () => {
+  test('从没设置过 → null（跟随采集模式）', () => {
+    expect(readNearbyOverlayPanelsManual()).toBeNull();
+    // 读旧接口仍然给默认双开，老调用方不受影响
+    expect(readNearbyOverlayPanels()).toEqual(DEFAULT_NEARBY_OVERLAY_PANELS);
+  });
+
+  test('切换开关后变成手动值；显式双开也算手动设置', () => {
+    setNearbyOverlayPanel('nearby', false);
+    expect(readNearbyOverlayPanelsManual()).toEqual({ battle: true, nearby: false });
+
+    setNearbyOverlayPanels({ battle: true, nearby: true });
+    expect(readNearbyOverlayPanelsManual()).toEqual({ battle: true, nearby: true });
+  });
+
+  test('旧值 {battle:true,nearby:true} 视作未手动设置（老用户不会永远双开）', () => {
+    expect(deriveManualNearbyOverlayPanels({ battle: true, nearby: true }, false)).toBeNull();
+  });
+
+  test('旧值只开一项 → 当作当年手动选过，保留用户选择', () => {
+    expect(deriveManualNearbyOverlayPanels({ battle: false, nearby: true }, false))
+      .toEqual({ battle: false, nearby: true });
+    expect(deriveManualNearbyOverlayPanels({ battle: true, nearby: false }, false))
+      .toEqual({ battle: true, nearby: false });
+  });
+
+  test('坏数据归一化后按默认双开处理 → 未手动设置', () => {
+    expect(deriveManualNearbyOverlayPanels(normalizeNearbyOverlayPanels('nope'), false)).toBeNull();
+  });
+
+  test('测试重置后回到「未手动设置」', () => {
+    setNearbyOverlayPanel('battle', false);
+    expect(readNearbyOverlayPanelsManual()).not.toBeNull();
+    resetNearbyOverlayPanelsForTest();
+    expect(readNearbyOverlayPanelsManual()).toBeNull();
   });
 });

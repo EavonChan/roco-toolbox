@@ -411,26 +411,32 @@ describe('附近页', () => {
     expect(screen.queryByTestId('nearby-alert-panels')).toBeNull();
   });
 
-  test('有悬浮面板桥时，强提醒卡里默认两个面板都开启', () => {
+  test('有悬浮面板桥时，开关跟随采集模式：默认跑图模式只开跑图', () => {
     shellWithOverlay();
     feed();
     render(<Nearby onNavigate={vi.fn()} />);
     expect(screen.getByTestId('nearby-alert-panels')).toBeTruthy();
-    expect(screen.getByTestId('nearby-alert-panel-battle').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('nearby-alert-panel-battle').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('nearby-alert-panel-nearby').getAttribute('aria-pressed')).toBe('true');
   });
 
-  test('关掉跑图后只剩战斗：最后一个开关置灰', () => {
+  test('跑图模式下先手动打开战斗、再关掉跑图 → 只剩战斗并置灰', () => {
     shellWithOverlay();
     feed();
     render(<Nearby onNavigate={vi.fn()} />);
-    fireEvent.click(screen.getByTestId('nearby-alert-panel-nearby'));
+    const battle = screen.getByTestId('nearby-alert-panel-battle') as HTMLButtonElement;
+    const nearby = screen.getByTestId('nearby-alert-panel-nearby') as HTMLButtonElement;
+    // 跟随模式下只有一块，唯一开着的那块置灰（至少留一项）
+    expect(nearby.disabled).toBe(true);
+    expect(battle.disabled).toBe(false);
+
+    fireEvent.click(battle); // 手动强制打开战斗（两块都开）
+    expect(readNearbyOverlayPanels()).toEqual({ battle: true, nearby: true });
+
+    fireEvent.click(nearby); // 关掉跑图，只剩战斗
     expect(readNearbyOverlayPanels()).toEqual({ battle: true, nearby: false });
     expect(screen.getByTestId('nearby-alert-panel-nearby').getAttribute('aria-pressed')).toBe('false');
-    const battle = screen.getByTestId('nearby-alert-panel-battle') as HTMLButtonElement;
-    expect(battle.disabled).toBe(true);
-    fireEvent.click(battle);
-    expect(readNearbyOverlayPanels()).toEqual({ battle: true, nearby: false });
+    expect((screen.getByTestId('nearby-alert-panel-battle') as HTMLButtonElement).disabled).toBe(true);
   });
 
   // 悬浮面板推送到安卓壳的生命周期已移到应用级：见 src/nearby/useNearbyOverlayPush.test.tsx

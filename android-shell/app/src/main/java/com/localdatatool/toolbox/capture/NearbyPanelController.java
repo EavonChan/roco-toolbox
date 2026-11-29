@@ -699,7 +699,8 @@ public final class NearbyPanelController {
         boolean showNearby = model.nearby;
         int rows = model.shownRows();
         int hidden = model.hiddenCount();
-        boolean hasMap = showNearby && hasMap(model);
+        // 附近块关掉时地图整块不画（AC-51：战斗模式不显示跑图小地图）
+        boolean hasMap = NearbyOverlayModel.mapVisible(showNearby, hasMap(model));
         int hitHeight = !showBattle ? 0 : (hasHit ? NearbyOverlayModel.HIT_HEIGHT : NearbyOverlayModel.HIT_EMPTY_HEIGHT);
         int panelHeight = NearbyOverlayModel.panelHeight(
             showBattle, hasHit, showNearby, rows, hasMap, hidden, model.paused);

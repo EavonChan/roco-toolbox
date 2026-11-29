@@ -83,6 +83,30 @@ public class NearbyOverlayModelTest {
         assertTrue(nearbyOnly.nearby);
     }
 
+    /**
+     * AC-51（2026-11-29 用户实机反馈「我选择战斗，悬浮窗还是把跑图的小地图展示出来了」）：
+     * 只有战斗时地图不画，面板高度只剩命中区。
+     */
+    @Test public void battleOnlyPanelDrawsNoMap() throws Exception {
+        NearbyOverlayModel model = NearbyOverlayModel.parse(
+            payload("{\"battle\":true,\"nearby\":false}"));
+        assertTrue(model.battle);
+        assertFalse(model.nearby);
+        // 附近块关掉：哪怕网页给了坐标也不画地图
+        assertFalse(NearbyOverlayModel.mapVisible(model.nearby, true));
+        assertFalse(NearbyOverlayModel.mapVisible(model.nearby, false));
+        // 附近块开着且有坐标才画
+        assertTrue(NearbyOverlayModel.mapVisible(true, true));
+        assertFalse(NearbyOverlayModel.mapVisible(true, false));
+        // 面板高度 = 命中区，不再为标题行 / 地图 / 列表 / 脚注留位置
+        assertEquals(NearbyOverlayModel.HIT_HEIGHT, NearbyOverlayModel.panelHeight(
+            model.battle, true, model.nearby, model.shownRows(),
+            NearbyOverlayModel.mapVisible(model.nearby, true), 0));
+        assertEquals(NearbyOverlayModel.HIT_EMPTY_HEIGHT, NearbyOverlayModel.panelHeight(
+            model.battle, false, model.nearby, 0,
+            NearbyOverlayModel.mapVisible(model.nearby, true), 0));
+    }
+
     @Test public void listKeepsMaxRowsAndReportsHiddenTotal() throws Exception {
         JSONObject json = payload("{\"battle\":true,\"nearby\":true}");
         json.put("pets", pets(NearbyOverlayModel.MAX_ROWS + 6));

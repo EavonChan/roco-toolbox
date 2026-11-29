@@ -1,5 +1,6 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { resetCaptureFocusForTest, setCaptureFocus } from '../collector/captureFocusStore';
 import type { NearbySnapshot } from '../collector/nearbyStore';
 import {
   NEARBY_SNAPSHOT_TTL_MS,
@@ -52,6 +53,7 @@ describe('useNearbyOverlayPush（应用级悬浮面板推送）', () => {
     resetNearbyStoreForTest();
     resetNearbyOverlayBridgeForTest();
     resetNearbyOverlayPanelsForTest();
+    resetCaptureFocusForTest();
     delete (window as unknown as { RocoCapture?: unknown }).RocoCapture;
   });
   afterEach(() => {
@@ -70,7 +72,47 @@ describe('useNearbyOverlayPush（应用级悬浮面板推送）', () => {
     const sent = lastPayload(update);
     expect(sent.visible).toBe(true);
     expect(sent.pets.length).toBe(1);
-    expect(sent.panels).toEqual({ battle: true, nearby: true });
+    // 没手动改过开关 → 跟随采集模式；默认跑图模式，所以只开附近
+    expect(sent.panels).toEqual({ battle: false, nearby: true });
+  });
+
+  test('切换采集模式后立即按新模式重推（战斗模式不画跑图小地图）', async () => {
+    const update = installShell(() => 'capturing');
+    writeNearbySnapshot(snapshot);
+    render(<Harness />);
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(lastPayload(update).panels).toEqual({ battle: false, nearby: true });
+
+    act(() => {
+      setCaptureFocus('battle');
+    });
+
+    await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: true, nearby: false }));
+
+    act(() => {
+      setCaptureFocus('nearby');
+    });
+
+    await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: false, nearby: true }));
+  });
+
+  test('手动改过开关后切模式也按手动值推（手动优先）', async () => {
+    const update = installShell(() => 'capturing');
+    writeNearbySnapshot(snapshot);
+    render(<Harness />);
+    await waitFor(() => expect(update).toHaveBeenCalled());
+
+    act(() => {
+      setNearbyOverlayPanel('nearby', true);
+      setNearbyOverlayPanel('battle', true);
+    });
+    await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: true, nearby: true }));
+
+    act(() => {
+      setCaptureFocus('battle');
+    });
+    // 手动两块都开后，切到战斗模式也不会把附近面板吞掉
+    await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: true, nearby: true }));
   });
 
   test('停更超过 TTL 也不清空：仍推最后一帧，只带 paused 标记', async () => {

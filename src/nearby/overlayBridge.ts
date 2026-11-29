@@ -1,5 +1,7 @@
+import { readCaptureFocus } from '../collector/captureFocusStore';
+import { resolveOverlayPanels } from './overlayMode';
 import type { NearbyOverlayPayload } from './overlayPayload';
-import { readNearbyOverlayPanels, type NearbyOverlayPanels } from './overlayPanels';
+import { readNearbyOverlayPanelsManual, type NearbyOverlayPanels } from './overlayPanels';
 
 /**
  * 手机端悬浮面板的网页侧桥（2026-11-08）。
@@ -11,6 +13,8 @@ import { readNearbyOverlayPanels, type NearbyOverlayPanels } from './overlayPane
  *    仍走原来的战斗悬浮球。
  *    `json` 字段与 PC 小窗一致（见 src/collector/desktopOverlay.ts），额外带
  *    `panels: { battle, nearby }`；壳不认识 / 缺这个字段时按「两个都开」渲染。
+ *    2026-11-29（AC-51）：`panels` 不再恒等于本机配置，而是按当前采集模式解析
+ *    （战斗模式只推命中区、跑图模式才带小地图；用户手动改过开关则以手动值为准）。
  *
  * 2) 壳 → 网页（随时读）：网页暴露 `window.RocoNearbyOverlay`，
  *    - `read()`：完整状态 `{ version, panels, payload }` 的 JSON；
@@ -63,9 +67,17 @@ export function hasNearbyOverlayShell(): boolean {
   return typeof shellBridge()?.updateNearbyOverlay === 'function';
 }
 
+/**
+ * 当前该让壳显示哪几块（2026-11-29 AC-51）：
+ * 没手动设置过开关就跟采集模式走，手动设置过就以用户为准。
+ */
+function currentOverlayPanels(): NearbyOverlayPanels {
+  return resolveOverlayPanels(readCaptureFocus(), readNearbyOverlayPanelsManual());
+}
+
 /** 网页侧读取：面板配置 + 当前 payload；永远不会抛错。 */
 export function readNearbyOverlayState(): NearbyOverlayBridgeState {
-  const panels = readNearbyOverlayPanels();
+  const panels = currentOverlayPanels();
   return {
     version: NEARBY_OVERLAY_BRIDGE_VERSION,
     panels,
@@ -81,7 +93,7 @@ export function installNearbyOverlayBridge(): void {
   window.RocoNearbyOverlay = {
     version: NEARBY_OVERLAY_BRIDGE_VERSION,
     read: () => JSON.stringify(readNearbyOverlayState()),
-    getPanels: () => JSON.stringify(readNearbyOverlayPanels()),
+    getPanels: () => JSON.stringify(currentOverlayPanels()),
     getPayload: () => JSON.stringify(readNearbyOverlayState().payload),
   };
 }
@@ -102,7 +114,7 @@ export async function pushNearbyOverlayToShell(payload: NearbyOverlayPayload): P
   const update = shellBridge()?.updateNearbyOverlay;
   if (typeof update !== 'function') return false;
   try {
-    const json = JSON.stringify({ ...payload, panels: readNearbyOverlayPanels() });
+    const json = JSON.stringify({ ...payload, panels: currentOverlayPanels() });
     const result = await update(json);
     return result !== 'unsupported';
   } catch {

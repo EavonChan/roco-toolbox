@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { resetCaptureFocusForTest, setCaptureFocus } from '../collector/captureFocusStore';
 import type { NearbyOverlayPayload } from './overlayPayload';
 import {
   NEARBY_OVERLAY_BRIDGE_VERSION,
@@ -46,6 +47,7 @@ const shellWith = (updateNearbyOverlay: (json: string) => string | Promise<strin
 
 beforeEach(() => {
   resetNearbyOverlayPanelsForTest();
+  resetCaptureFocusForTest();
   resetNearbyOverlayBridgeForTest();
   window.localStorage.clear();
   delete window.RocoCapture;
@@ -60,18 +62,27 @@ describe('网页侧读取接口 window.RocoNearbyOverlay', () => {
     const state = JSON.parse(bridge!.read());
     expect(state).toEqual({
       version: NEARBY_OVERLAY_BRIDGE_VERSION,
-      panels: { battle: true, nearby: true },
+      // 没手动设置过 → 跟随采集模式；默认是跑图模式，所以只有附近面板
+      panels: { battle: false, nearby: true },
       payload: null,
     });
-    expect(JSON.parse(bridge!.getPanels())).toEqual({ battle: true, nearby: true });
+    expect(JSON.parse(bridge!.getPanels())).toEqual({ battle: false, nearby: true });
     expect(bridge!.getPayload()).toBe('null');
   });
 
-  test('重复安装不报错，读到的是最新配置', () => {
-    expect(() => installNearbyOverlayBridge()).not.toThrow();
-    setNearbyOverlayPanels({ battle: false, nearby: true });
+  test('切换采集模式后读到的面板跟着变（未手动设置时）', () => {
+    setCaptureFocus('battle');
+    expect(JSON.parse(window.RocoNearbyOverlay!.getPanels())).toEqual({ battle: true, nearby: false });
+    setCaptureFocus('nearby');
     expect(JSON.parse(window.RocoNearbyOverlay!.getPanels())).toEqual({ battle: false, nearby: true });
-    expect(JSON.parse(window.RocoNearbyOverlay!.read()).panels).toEqual({ battle: false, nearby: true });
+  });
+
+  test('重复安装不报错，手动设置优先于采集模式', () => {
+    expect(() => installNearbyOverlayBridge()).not.toThrow();
+    setCaptureFocus('battle');
+    setNearbyOverlayPanels({ battle: true, nearby: false });
+    expect(JSON.parse(window.RocoNearbyOverlay!.getPanels())).toEqual({ battle: true, nearby: false });
+    expect(JSON.parse(window.RocoNearbyOverlay!.read()).panels).toEqual({ battle: true, nearby: false });
   });
 
   test('网页侧桥未安装 / 壳侧桥不存在时读取也不报错', () => {
@@ -79,7 +90,7 @@ describe('网页侧读取接口 window.RocoNearbyOverlay', () => {
     expect(() => readNearbyOverlayState()).not.toThrow();
     expect(readNearbyOverlayState()).toEqual({
       version: NEARBY_OVERLAY_BRIDGE_VERSION,
-      panels: { battle: true, nearby: true },
+      panels: { battle: false, nearby: true },
       payload: null,
     });
   });
@@ -105,6 +116,7 @@ describe('推送给安卓壳 updateNearbyOverlay', () => {
   });
 
   test('有桥时把同一份字段（含 panels）JSON 推给原生', async () => {
+    setCaptureFocus('battle');
     const update = vi.fn((_json: string) => 'ok');
     shellWith(update);
     expect(hasNearbyOverlayShell()).toBe(true);
@@ -117,11 +129,21 @@ describe('推送给安卓壳 updateNearbyOverlay', () => {
       hasKey: true,
       scene: 10003,
       selfEstimated: false,
-      panels: { battle: true, nearby: true },
+      // 战斗模式 + 未手动设置 → 壳不画跑图小地图
+      panels: { battle: true, nearby: false },
     });
     expect(sent.pets).toHaveLength(1);
     expect(sent.total).toBe(1);
     expect(sent.updatedAt).toBe(1234);
+  });
+
+  test('手动改过开关时按手动值推（战斗模式也能强制打开附近）', async () => {
+    setCaptureFocus('battle');
+    setNearbyOverlayPanels({ battle: true, nearby: true });
+    const update = vi.fn((_json: string) => 'ok');
+    shellWith(update);
+    await pushNearbyOverlayToShell(payload());
+    expect(JSON.parse(String(update.mock.calls[0][0])).panels).toEqual({ battle: true, nearby: true });
   });
 
   test('壳桥抛错 / 拒绝时网页不受影响', async () => {

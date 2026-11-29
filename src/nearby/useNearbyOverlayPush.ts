@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { CollectorState } from '../collector/nativeCollector';
 import { readCollectorState } from '../collector/nativeCollector';
 import { useBattleTarget } from '../collector/battleTargetStore';
+import { useCaptureFocus } from '../collector/captureFocusStore';
 import { retainedNearbySnapshot, useNearbySnapshot } from '../collector/nearbyStore';
 import { registerLiveTick } from '../collector/useCaptureProgress';
 import { useNearbyFilter } from './nearbyFilterStore';
 import { useNearbyTargets } from './nearbyTargetStore';
 import { hasNearbyOverlayShell, pushNearbyOverlayToShell } from './overlayBridge';
+import { resolveOverlayPanels } from './overlayMode';
 import { buildNearbyOverlayPayload } from './overlayPayload';
-import { useNearbyOverlayPanels } from './overlayPanels';
+import { useNearbyOverlayPanelsManual } from './overlayPanels';
 
 /**
  * 推送节流（2026-11-10：800 → 500 → 250）。
@@ -27,6 +29,7 @@ const STATE_POLL_MS = 800;
  * 之前推送只挂在「附近」页：从「我的」页发起采集时没有面板，切页即卸载、
  * 壳停在最后一帧，停采集也不会收起。现在挂在 App 上跟随采集状态：
  * - 采集中按节流推送最新附近数据；面板开关变化立即重推；
+ * - 显示哪几块跟随采集模式（2026-11-29 AC-51）：切换采集模式也算配置变化，立即重推；
  * - 采集停止（含 stopping）推一次 `visible=false` 让壳收起；
  * - 页面卸载 / 重载时兜底推一次收起，避免壳停在最后一帧。
  *
@@ -40,7 +43,10 @@ export function useNearbyOverlayPush(): void {
   const view = retainedNearbySnapshot(useNearbySnapshot(), state?.fileId);
   const snapshot = view?.snapshot ?? null;
   const paused = view?.paused === true;
-  const panels = useNearbyOverlayPanels();
+  // 2026-11-29（AC-51）：显示哪几块跟随采集模式（未手动改过开关时），
+  // 切模式必须立即重推，否则壳还按上一块渲染（战斗模式里画着跑图小地图）。
+  const focus = useCaptureFocus();
+  const manualPanels = useNearbyOverlayPanelsManual();
   // 列表口径与附近页共用同一份状态：顶部三档（含目标档）+ 战斗目标的维度筛选 + 蹲守名单
   const filter = useNearbyFilter();
   const target = useBattleTarget();
@@ -98,6 +104,8 @@ export function useNearbyOverlayPush(): void {
   // 跟随采集状态推送（与页面是否挂载无关）
   useEffect(() => {
     if (!supported) return;
+    // 面板实际显隐 = 手动设置优先，否则跟随采集模式；签名变化（含切换模式）立即重推一次
+    const panels = resolveOverlayPanels(focus, manualPanels);
     const signature = `${panels.battle}-${panels.nearby}`;
     const panelsChanged = panelsSignature.current !== signature;
     panelsSignature.current = signature;
@@ -158,7 +166,7 @@ export function useNearbyOverlayPush(): void {
       }
     }
     push(true);
-  }, [supported, capturing, paused, snapshot, panels, filter, target, targets]);
+  }, [supported, capturing, paused, snapshot, focus, manualPanels, filter, target, targets]);
 
   // 页面卸载 / 重载兜底收起，避免壳停在最后一帧
   useEffect(() => {

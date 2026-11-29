@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import { toggleRareAlert, useRareAlert } from '../collector/rareAlertStore';
 import { isBattleTargetEmpty, useBattleTarget } from '../collector/battleTargetStore';
-import { isLastEnabledNearbyOverlayPanel, setNearbyOverlayPanel, useNearbyOverlayPanels } from '../nearby/overlayPanels';
+import { useCaptureFocus } from '../collector/captureFocusStore';
+import { isLastEnabledNearbyOverlayPanel, setNearbyOverlayPanel, useNearbyOverlayPanelsManual } from '../nearby/overlayPanels';
+import { resolveOverlayPanels } from '../nearby/overlayMode';
 import { useNearbyTargets } from '../nearby/nearbyTargetStore';
 import { hasNearbyOverlayShell } from '../nearby/overlayBridge';
 
@@ -10,6 +12,10 @@ import { hasNearbyOverlayShell } from '../nearby/overlayBridge';
  *
  * 四个开关全部来自现有 store：稀有提醒 / 蹲守名单 / 战斗目标 / 悬浮球显示。
  * 不新建状态、不加模式枚举；点「管理」只做滚动定位，判定逻辑不动。
+ *
+ * 2026-11-29（AC-51）：悬浮球那两个开关显示的是**实际会显示的面板**——
+ * 没手动改过就跟随采集模式（战斗模式只有战斗、跑图模式才有跑图），
+ * 点一下即写成手动值（手动优先，之后不再跟随）。
  */
 function scrollToTestId(testId: string) {
   document.querySelector(`[data-testid="${testId}"]`)?.scrollIntoView({ block: 'center' });
@@ -32,7 +38,10 @@ export function NearbyAlertCard() {
   const rareAlert = useRareAlert();
   const targets = useNearbyTargets();
   const battleTarget = useBattleTarget();
-  const panels = useNearbyOverlayPanels();
+  const captureFocus = useCaptureFocus();
+  const manualPanels = useNearbyOverlayPanelsManual();
+  // 开关状态 = 实际生效值（未手动设置时跟随采集模式）
+  const panels = resolveOverlayPanels(captureFocus, manualPanels);
   const shellSupported = hasNearbyOverlayShell();
 
   const battleSet = !isBattleTargetEmpty(battleTarget);

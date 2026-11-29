@@ -194,6 +194,20 @@ public final class NearbyOverlayModel {
         return value instanceof Boolean ? (Boolean) value : true;
     }
 
+    /**
+     * 地图区到底画不画（2026-11-29 AC-51）。
+     *
+     * <p>面板跟随采集模式：战斗模式只显示顶部命中区，附近块（标题行 / 列表 / 小地图）整块关掉。
+     * 关掉时即使网页给了自身坐标也不画地图，否则面板高度按「只有命中区」算、
+     * 地图却还在后面画，两边就对不上了。</p>
+     *
+     * @param showNearby 附近块是否显示（{@link #nearby}）
+     * @param hasMapData 网页是否给了能画地图的自身坐标
+     */
+    public static boolean mapVisible(boolean showNearby, boolean hasMapData) {
+        return showNearby && hasMapData;
+    }
+
     private static Integer intOrNull(JSONObject object, String key) {
         if (!object.has(key) || object.isNull(key)) return null;
         int value = object.optInt(key, Integer.MIN_VALUE);
