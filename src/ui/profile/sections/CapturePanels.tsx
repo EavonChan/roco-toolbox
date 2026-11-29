@@ -7,6 +7,11 @@ import {
   type CollectorState,
 } from '../../../collector/nativeCollector';
 import type { AutoImportState } from '../../../collector/autoImportFlow';
+import {
+  projectCaptureProgress,
+  type CaptureProgressView,
+  type CaptureStage,
+} from './captureProgressView';
 import { useNearbyCardStats } from '../useNearbyCardStats';
 import { closeRowPanel } from '../profilePanelStore';
 import type { ProfilePageContext } from '../types';
@@ -25,9 +30,10 @@ const CHIP =
 const CHIP_ON =
   'inline-flex min-h-5 shrink-0 items-center rounded-chip border border-accent-line bg-accent-soft px-1.5 text-caption font-semibold text-accent-strong';
 
-const STAGES = ['collect', 'save', 'import', 'sync'] as const;
-type StageKey = (typeof STAGES)[number];
-const STAGE_TEXT: Record<StageKey, string> = {
+const STAGES: readonly CaptureStage[] = ['collect', 'save', 'import', 'sync'];
+/** 三项检查与 `CaptureProgressView.checks` 的键一一对应（顺序同 `analysisChecks`）。 */
+const CHECK_KEYS = ['role', 'bag', 'egg'] as const;
+const STAGE_TEXT: Record<CaptureStage, string> = {
   collect: '采集数据',
   save: '保存到本机',
   import: '导入解析',
@@ -133,6 +139,12 @@ export function SingleCapturePanel({
 }: SingleCapturePanelProps) {
   const { progress, error: progressError } = useCaptureProgress(state);
   const fired = useRef<string | null>(null);
+  /** 上一帧进度视图：投影函数的输入（AC-48 / AC-49，进度只增不减、检查锁定）。 */
+  const viewRef = useRef<CaptureProgressView>({ stage: 'collect', pct: 0, checks: {} });
+  /** 上一次解析结果：轮询间隙短暂为空时沿用，状态文字不整块闪回「等待」。 */
+  const lastAnalysisRef = useRef<CaptureAnalysis | null>(null);
+  /** 当前采集会话：换会话就是重新开始采集，这时才允许进度归零。 */
+  const sessionRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (degraded) return;
@@ -142,12 +154,11 @@ export function SingleCapturePanel({
     onReady(progress.session);
   }, [degraded, progress, onReady]);
 
-  const analysis = progress?.analysis ?? null;
   const roleName =
     ctx.snapshots.find((item) => item.importedAt)?.accountName ?? ctx.accountName ?? '本机角色';
 
   // 阶段以自动导入流程为准，采集阶段从解析进度推：数字是阶段进度，不是假字节百分比
-  const flowStage: StageKey | null =
+  const flowStage: CaptureStage | null =
     flow.stage === 'stopping'
       ? 'save'
       : flow.stage === 'importing'
@@ -157,37 +168,80 @@ export function SingleCapturePanel({
           : flow.stage === 'done'
             ? 'sync'
             : null;
-  let activeStage: StageKey = 'collect';
-  let pct = 0;
-  if (flowStage) {
-    activeStage = flowStage;
-    pct = flowStage === 'save' ? 70 : flowStage === 'import' ? 82 : flow.stage === 'done' ? 100 : 92;
+
+  const liveAnalysis = progress?.analysis ?? null;
+  // 采集桥 / 解析进度给出的真实会话：换会话 = 重新开始采集，这时才允许进度归零
+  const captureSession = state?.fileId || progress?.session || null;
+  const restart = captureSession != null && sessionRef.current !== captureSession;
+  if (restart) {
+    sessionRef.current = captureSession;
+    lastAnalysisRef.current = null;
+  }
+  if (liveAnalysis) lastAnalysisRef.current = liveAnalysis;
+  // 解析结果短暂为空时沿用上一次，状态文字不闪回「等待登录 / 还没读到」
+  const analysis = liveAnalysis ?? lastAnalysisRef.current;
+
+  /**
+   * 上一轮自动导入走完会一直停在 done：只有流程会话对得上这一轮采集才算数，
+   * 否则新一次采集开头会直接画成 100% / 私有同步（进度条一上来就满格）。
+   * 中途重开面板时还没读到会话，就只认还在跑的流程（done 不算）。
+   */
+  const trackedSession = captureSession ?? sessionRef.current;
+  const flowActive =
+    flowStage != null &&
+    flow.session != null &&
+    (flow.session === trackedSession || (trackedSession == null && flow.stage !== 'done'));
+
+  let targetStage: CaptureStage = 'collect';
+  let targetPct = 0;
+  if (flowActive) {
+    targetStage = flowStage;
+    targetPct = flowStage === 'save' ? 70 : flowStage === 'import' ? 82 : flow.stage === 'done' ? 100 : 92;
   } else if (progress) {
     switch (progress.stage) {
       case 'ready':
-        pct = 70;
+        targetPct = 70;
         break;
       case 'stabilizing':
-        pct = 60;
+        targetPct = 60;
         break;
       case 'collecting':
-        pct = 40;
+        targetPct = 40;
         break;
       default:
-        pct = 8;
+        targetPct = 8;
         break;
     }
   }
-  const activeIndex = STAGES.indexOf(activeStage);
+
+  /**
+   * 界面不直接画这一帧的查表值，而是交给投影函数跟上一帧取较后者：
+   * 采集轮询会回退（ready → collecting），停止保存时解析结果还会短暂变空，
+   * 直接画就会出现进度条 60→40 跳、三项检查一闪一闪（用户实机反馈）。
+   * 投影是幂等的，重复渲染（StrictMode）不会累积副作用。
+   */
+  let view = viewRef.current;
+  if (restart) view = projectCaptureProgress(view, { restart: true });
+  view = projectCaptureProgress(view, {
+    stage: targetStage,
+    targetPct,
+    checks: {
+      role: Boolean(liveAnalysis?.hasProfile),
+      bag: (liveAnalysis?.boxes ?? 0) > 0,
+      egg: Boolean(liveAnalysis?.hasEggInventory),
+    },
+  });
+  viewRef.current = view;
+  const activeIndex = STAGES.indexOf(view.stage);
 
   return (
     <div data-testid="profile-single-progress">
       <div className={`${STAGES.length ? 'flex items-center justify-between gap-s2 text-meta font-semibold' : ''}`}>
-        <span className="min-w-0 truncate text-ink-strong">{STAGE_TEXT[activeStage]}</span>
-        <span className="shrink-0 tabular-nums text-accent-strong">{pct}%</span>
+        <span className="min-w-0 truncate text-ink-strong">{STAGE_TEXT[view.stage]}</span>
+        <span className="shrink-0 tabular-nums text-accent-strong">{view.pct}%</span>
       </div>
-      <div className="mt-s2 h-1.5 overflow-hidden rounded-pill bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-        <i className="block h-full rounded-pill bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
+      <div className="mt-s2 h-1.5 overflow-hidden rounded-pill bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.pct}>
+        <i className="block h-full rounded-pill bg-accent transition-[width] duration-300" style={{ width: `${view.pct}%` }} />
       </div>
       {degraded ? (
         <p className="mt-s1 text-caption leading-relaxed text-warn" data-testid="profile-collect-degraded">
@@ -195,11 +249,15 @@ export function SingleCapturePanel({
         </p>
       ) : null}
       <div className="mt-s1 grid gap-0.5 text-caption" data-testid="profile-single-checks">
-        {analysisChecks(analysis, roleName).map((check) => (
-          <div key={check.text} className={checkClass(check.ok)}>
-            {check.text}
-          </div>
-        ))}
+        {analysisChecks(analysis, roleName).map((check, index) => {
+          // 颜色只认锁定的检查结果：本次已达成的不因轮询缺失闪回黄色
+          const ok = view.checks[CHECK_KEYS[index]] ?? check.ok;
+          return (
+            <div key={check.text} className={checkClass(ok)}>
+              {check.text}
+            </div>
+          );
+        })}
       </div>
       <div className="mt-s2 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-caption text-ink-muted" data-testid="profile-single-stages">
         {STAGES.map((stage, index) => (

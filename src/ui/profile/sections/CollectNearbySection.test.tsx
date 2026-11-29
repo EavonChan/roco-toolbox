@@ -178,7 +178,8 @@ describe('展开区（互斥、整宽）', () => {
     fireEvent.click(screen.getByTestId('profile-collect-card'));
     const history = screen.getByTestId('profile-collection-history');
     expect(history).toHaveTextContent('采集历史');
-    expect(history).toHaveTextContent('自动清理');
+    // 2026-11-29 R5：自动清理是内部规则，界面只留「只保留最近 10 条」
+    expect(history).not.toHaveTextContent('自动清理');
     expect(history).toHaveTextContent('只保留最近 10 条');
     expect(history).toHaveTextContent('还没有记录');
 

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import type { AccountSnapshot } from '../../../domain/parseBackup';
 import { Button } from '../../primitives/Button';
-import { Card, Chip } from '../../kit';
+import { Card } from '../../kit';
 import { captureResultText, captureSizeText, formatCaptureStamp, type CaptureHistoryEntry } from '../../../collector/captureHistoryStore';
 
 /**
  * 采集历史（2026-11-29，「我的」页 Phase 1）。
  *
- * 挂在「采集 / 附近」这一行下方，整宽；顶部写清自动清理口径，每条一行，
+ * 挂在「采集 / 附近」这一行下方，整宽；顶部只写「只保留最近 10 条」这一句事实
+ * （自动清理是内部规则，不写给用户看），每条一行，
  * 点开看这次采集的详情与三个操作。重新导入这次只做占位（页面给回调就跳过去，
  * 没给就留一句提示），不在这里真导入。
  */
@@ -48,10 +49,7 @@ export function CaptureHistoryPanel({
     <Card testId={testId}>
       <h3 className="text-body font-semibold text-ink-strong">采集历史</h3>
 
-      <div className="mt-s2 flex items-center gap-s2">
-        <Chip tone="neutral">自动清理</Chip>
-        <span className="text-caption text-ink-muted">只保留最近 10 条</span>
-      </div>
+      <p className="mt-s2 text-caption text-ink-muted">只保留最近 10 条</p>
 
       {entries.length === 0 ? (
         <p className="mt-s2 text-caption text-ink-muted">还没有记录</p>
@@ -106,7 +104,7 @@ export function CaptureHistoryPanel({
                             onReimport();
                             return;
                           }
-                          setNotice('重新导入还没接上：到「本机采集」的文件列表里选原包导入');
+                          setNotice('重新导入：这次采集的原包已不在本机，重新采集一次即可');
                         }}
                       >
                         重新导入
