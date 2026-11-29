@@ -99,7 +99,7 @@ const renderProfile = (section: ProfileSection = 'data') =>
   );
 
 describe('Profile（我的）', () => {
-  test('首屏卡片化：小组卡 / 登录入口都还在，分区仍按 profile-section-* 进', async () => {
+  test('首屏卡片化：小组卡 / 身份卡动作都还在，分区仍按 profile-section-* 进', async () => {
     await seedImportedPets();
     const onNavigate = vi.fn();
     render(
@@ -109,36 +109,31 @@ describe('Profile（我的）', () => {
     expect(screen.queryByLabelText('我的分区')).toBeNull();
     expect(screen.getByTestId('profile-section-groups')).toHaveTextContent('小组');
 
-    // 2026-11-29 我的页 Phase 1：设置里的「我的身份」行已删；
-    // 未登录时走身份卡右上角「登录」进身份分区
+    // 2026-11-29 Phase 1.5：名字点进「我的身份」二级分区
     expect(screen.queryByTestId('profile-section-identity')).toBeNull();
-    fireEvent.click(screen.getByTestId('profile-header-action'));
+    fireEvent.click(screen.getByTestId('profile-header-identity'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'identity' });
     fireEvent.click(screen.getByTestId('profile-section-groups'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'groups' });
   });
 
-  test('三个快捷入口：采集滚到采集块、蛋仓进换蛋蛋仓、小组进小组分区', async () => {
+  test('采集卡「单次采集」就地展开本机采集面板；蛋仓 / 小组仍走导航', async () => {
     await seedImportedPets();
-    const scrollIntoView = vi.fn();
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = scrollIntoView;
-    try {
-      const onNavigate = vi.fn();
-      render(<Profile section="data" returnToGroups={false} onNavigate={onNavigate} />);
+    const onNavigate = vi.fn();
+    render(<Profile section="data" returnToGroups={false} onNavigate={onNavigate} />);
 
-      fireEvent.click(screen.getByTestId('profile-entry-collect'));
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    // 2026-11-29 Phase 1.5：不再滚到页尾的「本机采集」块，采集面板就在采集卡下展开
+    expect(screen.queryByTestId('profile-collect')).toBeNull();
+    fireEvent.click(screen.getByTestId('profile-entry-collect'));
+    expect(screen.getByTestId('profile-collect')).toBeTruthy();
+    expect(screen.getByTestId('native-collector-fallback')).toBeTruthy();
 
-      fireEvent.click(screen.getByTestId('profile-entry-egg-stock'));
-      expect(onNavigate).toHaveBeenCalledWith({ type: 'open-egg-stock' });
+    fireEvent.click(screen.getByTestId('profile-entry-egg-stock'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-egg-stock' });
 
-      // 「我的小组」这个格子同时就是小组分区的入口（e2e 点的是同一个 testid）
-      fireEvent.click(screen.getByTestId('profile-section-groups'));
-      expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'groups' });
-    } finally {
-      Element.prototype.scrollIntoView = original;
-    }
+    // 「我的小组」这个格子同时就是小组分区的入口（e2e 点的是同一个 testid）
+    fireEvent.click(screen.getByTestId('profile-section-groups'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'groups' });
   });
 
   test('蛋仓卡不再按登录态改写副文案（登录前后都写清它去哪）', async () => {
@@ -153,18 +148,18 @@ describe('Profile（我的）', () => {
     expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('换蛋 · 蛋仓');
   });
 
-  test('已登录：概览卡不再放「同步」按钮，同步只留在「私有同步」卡里', async () => {
+  test('已登录：身份卡右侧是「同步」+「切换账号」，同步在卡下就地展开', async () => {
     await seedImportedPets();
     window.localStorage.setItem('roco.accountId', 'acc-1');
     try {
       render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
 
-      // 2026-11-28 FX1：概览卡那个「同步」只滚动、不执行同步（UI-01 的临时做法），删掉
-      expect(screen.queryByTestId('profile-header-action')).toBeNull();
-      expect(screen.getByTestId('profile-header')).not.toHaveTextContent('同步');
-      // 真正执行同步的「立即同步」还在下面那张卡里
-      const block = screen.getByTestId('profile-sync-block');
-      expect(within(block).getByTestId('account-sync')).toHaveTextContent('立即同步');
+      // 2026-11-29 Phase 1.5：同步能力进身份卡（不再有独立「私有同步」卡）
+      expect(screen.queryByTestId('profile-sync-block')).toBeNull();
+      expect(screen.getByTestId('profile-header-sync')).toHaveTextContent('同步');
+      fireEvent.click(screen.getByTestId('profile-header-sync'));
+      expect(screen.getByTestId('profile-account-form-card')).toBeTruthy();
+      expect(screen.getByTestId('account-sync')).toHaveTextContent('立即同步');
     } finally {
       window.localStorage.clear();
     }
@@ -273,25 +268,31 @@ describe('Profile（我的）', () => {
 
     expect(screen.queryByTestId('import-input')).toBeNull();
     expect(screen.queryByTestId('import-button')).toBeNull();
-    expect(screen.getByTestId('profile-sync-block')).toBeTruthy();
+    // 三阶段反馈常驻在采集 / 附近卡片同一层
     expect(screen.getByTestId('import-outcome')).toHaveTextContent('已保存到本机');
     expect(screen.getByTestId('import-outcome')).toHaveTextContent('私有云同步失败（本机数据已保存）');
     expect(screen.getByTestId('import-outcome-group')).toHaveTextContent('小组资源未自动更新');
-    // 私有同步已经挪到游戏数据页：本机采集 / 导入之后紧接着就是同步
-    expect(screen.getByTestId('profile-sync-intro')).toHaveTextContent('同步内容：账号与设置');
-    expect(screen.getByTestId('account-panel')).toHaveTextContent('私有同步');
+    // 2026-11-29 Phase 1.5：采集能力在采集卡下，不再有独立的本机采集 / 私有同步块
+    expect(screen.queryByTestId('profile-sync-block')).toBeNull();
+    fireEvent.click(screen.getByTestId('profile-entry-collect'));
+    expect(screen.getByTestId('profile-collect')).toBeTruthy();
+    expect(screen.getByTestId('native-collector-fallback')).toBeTruthy();
   });
 
-  test('清空本机数据后回到新用户空态，而不是白屏', async () => {
+  test('清空本机数据后卡片照常显示 0 / 暂无，而不是白屏或大虚线块', async () => {
     await seedImportedPets();
     renderProfile('data');
-    expect(screen.getByTestId('profile-collect')).toBeTruthy();
+    expect(screen.getByTestId('profile-egg-card')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('profile-settings-clear'));
     fireEvent.click(screen.getByTestId('clear-local-confirm'));
 
-    await waitFor(() => expect(screen.getByTestId('profile-new-user-empty')).toBeTruthy());
-    expect(screen.queryByTestId('profile-collect')).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('0 待认领'),
+    );
+    expect(screen.getByTestId('profile-collect-card')).toHaveTextContent('暂无采集记录');
+    expect(screen.getByTestId('profile-nearby-count')).toHaveTextContent('0');
+    expect(screen.queryByTestId('profile-new-user-empty')).toBeNull();
   });
 
   test('身份分区的标题与说明写清主语', () => {

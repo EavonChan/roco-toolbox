@@ -1,4 +1,4 @@
-﻿import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CollectNearbySection } from './CollectNearbySection';
 import { makeCtx } from '../testContext';
@@ -7,9 +7,11 @@ import { resetNearbyStoreForTest, writeNearbySnapshot } from '../../../collector
 import type { LiveNearbyPet } from '../../../collector/captureProgress';
 
 /**
- * 采集 / 附近（2026-11-29，我的页 Phase 1）：
- * 一行两个组件卡；点卡片正文在整行下方展开历史 / 筛选摘要，两块互斥；
- * 按钮与分段控件不触发展开。
+ * 采集 / 附近（2026-11-29，我的页 Phase 1.5，按原型 v2 修订版）：
+ * 一行两个组件卡、底部按钮同排同高；两卡都**无数据也常驻**（数字 0 / 「暂无」）。
+ * 采集卡多一行「历史 N 条 ›」：点它或卡片正文在整行下方展开历史，
+ * 「单次采集」在下方就地展开本机采集面板（采集能力留在采集卡）。
+ * 两张卡的展开区互斥，同一位置。
  */
 const pet = (index: number, rare = false): LiveNearbyPet => ({
   key: `k${index}`,
@@ -47,18 +49,19 @@ afterEach(() => {
 });
 
 describe('采集卡', () => {
-  test('标题、状态、两行 meta 与「单次采集」都在；没记录时写「还没有采集记录」', () => {
+  test('标题、状态、两行 meta、历史行与「单次采集」都在；没记录时写「暂无采集记录」', () => {
     render(<CollectNearbySection ctx={makeCtx()} />);
 
     const card = screen.getByTestId('profile-collect-card');
     expect(card).toHaveTextContent('采集');
     expect(card).toHaveTextContent('已停止');
     expect(card).toHaveTextContent(/上次 \d\d\/\d\d \d\d:\d\d/);
-    expect(card).toHaveTextContent('还没有采集记录');
+    expect(card).toHaveTextContent('暂无采集记录');
+    expect(screen.getByTestId('profile-collect-history')).toHaveTextContent('历史 0 条');
     expect(screen.getByTestId('profile-entry-collect')).toHaveTextContent('单次采集');
   });
 
-  test('有历史时状态变「已导入」，meta 用最近一条（时间 + 结果）', () => {
+  test('有历史时状态变「已导入」，meta 用最近一条（时间 + 结果），历史条目数跟着变', () => {
     pushCaptureHistory({
       id: 'h1',
       at: '2026-11-28T03:28:00.000Z',
@@ -73,14 +76,27 @@ describe('采集卡', () => {
     expect(card).toHaveTextContent('已导入');
     expect(card).toHaveTextContent('上次 11/28 11:28');
     expect(card).toHaveTextContent('已导入 · 新增 2 个角色');
+    expect(screen.getByTestId('profile-collect-history')).toHaveTextContent('历史 1 条');
   });
 
-  test('「单次采集」沿用 onCollect，且不展开历史', () => {
-    const onCollect = vi.fn();
-    render(<CollectNearbySection ctx={makeCtx({ onCollect })} />);
+  test('点「历史 N 条 ›」展开采集历史，再点收起', () => {
+    render(<CollectNearbySection ctx={makeCtx()} />);
+
+    fireEvent.click(screen.getByTestId('profile-collect-history'));
+    expect(screen.getByTestId('profile-collection-history')).toHaveTextContent('采集历史');
+    fireEvent.click(screen.getByTestId('profile-collect-history'));
+    expect(screen.queryByTestId('profile-collection-history')).toBeNull();
+  });
+
+  test('「单次采集」就地展开本机采集面板（带着教程锚点），不再跳走 / 滚页', () => {
+    render(<CollectNearbySection ctx={makeCtx()} />);
 
     fireEvent.click(screen.getByTestId('profile-entry-collect'));
-    expect(onCollect).toHaveBeenCalledTimes(1);
+    const panel = screen.getByTestId('profile-collect');
+    expect(panel).toHaveAttribute('data-tour', 'profile-sync');
+    expect(screen.getByTestId('native-collector-fallback')).toBeTruthy();
+    expect(screen.getByTestId('profile-collect-complete-card')).toBeTruthy();
+    // 打开采集面板不展开历史，两块互斥
     expect(screen.queryByTestId('profile-collection-history')).toBeNull();
   });
 });
@@ -96,8 +112,8 @@ describe('附近卡', () => {
     expect(card).toHaveTextContent('稀有 1 · 目标 3 只');
   });
 
-  test('没有附近数据时数字是 0', () => {
-    render(<CollectNearbySection ctx={makeCtx()} />);
+  test('没有附近数据时也渲染，数字是 0', () => {
+    render(<CollectNearbySection ctx={makeCtx({ snapshots: [] })} />);
     expect(screen.getByTestId('profile-nearby-count')).toHaveTextContent('0');
     expect(screen.getByTestId('profile-nearby-card')).toHaveTextContent('稀有 0 · 目标 3 只');
   });
@@ -125,6 +141,18 @@ describe('附近卡', () => {
     expect(nearby).toHaveAttribute('aria-pressed', 'false');
     expect(onGoNearby).not.toHaveBeenCalled();
     expect(screen.queryByTestId('profile-nearby-summary')).toBeNull();
+  });
+});
+
+describe('两卡同排同高（原型 .pair{align-items:stretch} + .widget{height:100%}）', () => {
+  test('外层是两列拉伸网格，两张卡都撑满行高', () => {
+    render(<CollectNearbySection ctx={makeCtx()} />);
+
+    const row = screen.getByTestId('profile-collect-card').parentElement!;
+    expect(row.className).toContain('grid-cols-2');
+    expect(row.className).toContain('items-stretch');
+    expect(screen.getByTestId('profile-collect-card').className).toContain('h-full');
+    expect(screen.getByTestId('profile-nearby-card').className).toContain('h-full');
   });
 });
 
@@ -185,18 +213,20 @@ describe('采集历史条目', () => {
     expect(screen.getByTestId('profile-history-delete-0')).toBeTruthy();
   });
 
-  test('重新导入 / 看看板交给上层；删除直接从 store 去掉这条', () => {
-    const onReimportCapture = vi.fn();
+  test('「重新导入」在本页就地打开采集面板；看看板仍交给上层；删除直接从 store 去掉', () => {
     const onGoDashboard = vi.fn();
     pushCaptureHistory({ id: 'h1', at: '2026-11-28T03:28:00.000Z', kind: '单次', sizeMiB: 1.1, addedRoles: 2, status: 'ok' });
     pushCaptureHistory({ id: 'h2', at: '2026-11-27T02:00:00.000Z', kind: '持续', sizeMiB: 2.5, addedRoles: null, status: 'partial' });
-    render(<CollectNearbySection ctx={makeCtx({ onReimportCapture, onGoDashboard })} />);
+    render(<CollectNearbySection ctx={makeCtx({ onGoDashboard })} />);
 
     fireEvent.click(screen.getByTestId('profile-collect-card'));
     fireEvent.click(screen.getByTestId('profile-history-row-0'));
     fireEvent.click(screen.getByTestId('profile-history-reimport-0'));
+    expect(screen.getByTestId('profile-collect')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('profile-collect-card'));
+    fireEvent.click(screen.getByTestId('profile-history-row-0'));
     fireEvent.click(screen.getByTestId('profile-history-board-0'));
-    expect(onReimportCapture).toHaveBeenCalledTimes(1);
     expect(onGoDashboard).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByTestId('profile-history-delete-0'));

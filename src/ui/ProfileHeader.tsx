@@ -2,10 +2,15 @@ import type { AccountSnapshot } from '../domain/parseBackup';
 import type { ProfileAvatarPet } from '../api/profileAvatar';
 import { ProfileAvatar } from './ProfileAvatar';
 
-/** 「我的」页顶部的账号概览卡（2026-11-25 U2 方案 A）。
+/**
+ * 「我的」页身份卡（2026-11-29 我的页 Phase 1.5，按原型 v2 修订版重做）。
  *
- * 这一卡只回答三个事实：谁在用（登录态）、本机有几个游戏角色、数据有多新。
- * 数据全部由调用方传入，组件不读 store、不发请求——这样列表行与二级页都能复用同一份口径。
+ * 原型：`docs/preview/我的页-仿真v2-可标注-2026-11-29.html` 的 `identity-card`
+ * （头像 32px + 账号名；角色 chips 一行，前两个 + `+N 账号 ▾`；右侧 同步/切换账号 或 注册/登录）。
+ * 2026-11-29 用户标注删掉了「上次采集」chip 与名字下的副行；等级本机快照里没有，
+ * chip 只写昵称，UID 在卡下展开的角色列表里看。
+ *
+ * 这一卡只回答两个事实：谁在用（登录态）、本机有哪些游戏角色；动作全部交给上层。
  */
 export interface ProfileHeaderProps {
   snapshots: readonly AccountSnapshot[];
@@ -17,21 +22,30 @@ export interface ProfileHeaderProps {
   avatar?: ProfileAvatarPet | null;
   /** 点头像：打开换头像弹层（未登录时由上层决定是提示还是开弹层） */
   onAvatarClick?: () => void;
-  /** 指向「我的身份」：未登录时右上角的「登录」用它 */
-  onGoAccount: () => void;
+  /** 点名字：进「我的身份」二级分区 */
+  onGoIdentity: () => void;
+  /** 未登录：注册 / 登录（都在卡下就地展开） */
+  onRegister: () => void;
+  onLogin: () => void;
+  /** 已登录：同步 / 切换账号（都在卡下就地展开） */
+  onSync: () => void;
+  onSwitchAccount: () => void;
+  /** 角色超过 2 个时点「+N 账号 ▾」展开完整列表 */
+  onOpenRoles: () => void;
+  /** 当前展开的动作（aria-expanded 与按下态） */
+  activeAction?: 'register' | 'login' | 'sync' | 'switch' | 'roles' | null;
 }
 
-const timeText = (value: string): string => {
-  const time = Date.parse(value);
-  if (!Number.isFinite(time)) return '时间未知';
-  return new Date(time).toLocaleString('zh-CN', {
-    hour12: false,
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+const BTN =
+  'inline-flex min-h-touch shrink-0 items-center justify-center rounded-tile px-s2 text-meta font-semibold transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+/** 原型 `.btn`：白底 + 绿色字描边；`.btn.primary`：绿底白字 */
+const BTN_SOFT = `${BTN} border border-accent-line bg-surface text-accent-strong`;
+const BTN_PRIMARY = `${BTN} border border-accent bg-accent text-white active:bg-accent-strong`;
+const BTN_ACTIVE = ' ring-2 ring-accent-line';
+
+/** 角色 chip：原型 `.role-chip`（10px、米白底、行内昵称）。 */
+const ROLE_CHIP =
+  'inline-flex min-h-5 items-center gap-0.5 rounded-chip border border-line bg-surface px-1.5 text-caption text-ink-soft';
 
 export function ProfileHeader({
   snapshots,
@@ -39,67 +53,130 @@ export function ProfileHeader({
   accountName,
   avatar = null,
   onAvatarClick,
-  onGoAccount,
+  onGoIdentity,
+  onRegister,
+  onLogin,
+  onSync,
+  onSwitchAccount,
+  onOpenRoles,
+  activeAction = null,
 }: ProfileHeaderProps) {
   const loggedIn = accountId != null && accountId !== '';
-  const capturedAt = snapshots.reduce(
-    (latest, snapshot) => (snapshot.importedAt > latest ? snapshot.importedAt : latest),
-    '',
-  );
-  // 没有数据时不编造时间：新用户要先看到「还没有」才敢往下点
-  const stateText =
-    snapshots.length === 0
-      ? '还没采集过数据 · 去采集或登录同步'
-      : `${snapshots.length} 个角色 · 上次采集 ${timeText(capturedAt)}`;
   const nameText = loggedIn ? accountName || '已登录' : '本机模式 · 未登录';
   // 默认头像的底色：用户名优先，老账号（没有用户名）用账号 id，未登录用中性色
   const colorSeed = loggedIn ? accountName || accountId : null;
+  const visibleRoles = snapshots.slice(0, 2);
+  const more = snapshots.length > 2 ? snapshots.length - 2 : 0;
+
+  const btn = (base: string, action: NonNullable<ProfileHeaderProps['activeAction']>) =>
+    `${base}${activeAction === action ? BTN_ACTIVE : ''}`;
 
   return (
-    <section className="rounded-2xl bg-white p-4 shadow-sm" data-testid="profile-header">
-      <div className="flex items-center gap-3">
+    <section
+      data-testid="profile-header"
+      data-logged-in={loggedIn ? 'true' : 'false'}
+      className="rounded-card border border-line bg-surface p-s3 shadow-card"
+    >
+      <div className="flex items-center gap-s2">
         <ProfileAvatar
           testId="profile-header-avatar"
           avatar={avatar}
           name={nameText}
           colorSeed={colorSeed}
-          size={56}
+          size={32}
           onClick={onAvatarClick}
         />
         <button
           type="button"
-          onClick={onGoAccount}
+          onClick={onGoIdentity}
           data-testid="profile-header-identity"
           aria-label="我的身份"
           className="min-w-0 flex-1 text-left"
         >
           <span
-            className="flex items-center gap-1.5 text-[15px] font-semibold text-slate-900"
+            className="block truncate text-body font-semibold leading-tight text-ink-strong"
             data-testid="profile-header-name"
           >
-            <span className="truncate">{nameText}</span>
-            {loggedIn ? (
-              <span className="size-[7px] shrink-0 rounded-full bg-emerald-500" aria-hidden />
-            ) : null}
-            <span aria-hidden className="ml-auto shrink-0 pl-1 text-slate-300">›</span>
-          </span>
-          <span className="mt-0.5 block text-xs text-slate-500" data-testid="profile-header-state">
-            {stateText}
+            {nameText}
           </span>
         </button>
-        {/* 已登录时右上角不再放「同步」（2026-11-28 FX1）：那个按钮只滚动、不执行同步，
-            首屏不再有绿色强调的导入动作；同步只留在「私有同步」卡里。
-            未登录时「登录」是本机模式的唯一动作，保留。 */}
-        {loggedIn ? null : (
+        <div className="flex shrink-0 gap-s1">
+          {loggedIn ? (
+            <>
+              <button
+                type="button"
+                onClick={onSync}
+                aria-expanded={activeAction === 'sync'}
+                data-testid="profile-header-sync"
+                className={btn(BTN_SOFT, 'sync')}
+              >
+                同步
+              </button>
+              <button
+                type="button"
+                onClick={onSwitchAccount}
+                aria-expanded={activeAction === 'switch'}
+                data-testid="profile-header-switch"
+                className={btn(BTN_PRIMARY, 'switch')}
+              >
+                切换账号
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onRegister}
+                aria-expanded={activeAction === 'register'}
+                data-testid="profile-header-register"
+                className={btn(BTN_SOFT, 'register')}
+              >
+                注册
+              </button>
+              <button
+                type="button"
+                onClick={onLogin}
+                aria-expanded={activeAction === 'login'}
+                data-testid="profile-header-action"
+                className={btn(BTN_PRIMARY, 'login')}
+              >
+                登录
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* 角色：卡内直接列出前两个，超过 2 个给「+N 账号 ▾」（点开看完整列表） */}
+      <div
+        data-testid="profile-header-roles"
+        className="mt-s2 flex flex-wrap items-center gap-s1"
+      >
+        {visibleRoles.length === 0 ? (
+          <span className={ROLE_CHIP}>暂无角色</span>
+        ) : (
+          visibleRoles.map((role) => (
+            <span key={`${role.gameId}-${role.accountName}`} className={ROLE_CHIP}>
+              {role.accountName}
+            </span>
+          ))
+        )}
+        {more > 0 ? (
           <button
             type="button"
-            onClick={onGoAccount}
-            data-testid="profile-header-action"
-            className="min-h-[36px] shrink-0 rounded-lg border border-emerald-200 bg-white px-3 text-sm font-medium text-emerald-700 transition-colors active:bg-surface-sunken"
+            onClick={onOpenRoles}
+            aria-expanded={activeAction === 'roles'}
+            data-testid="profile-header-more-roles"
+            className={`${ROLE_CHIP} cursor-pointer transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent${
+              activeAction === 'roles' ? ' border-accent-line bg-accent-soft text-accent-strong' : ''
+            }`}
           >
-            登录
+            +{more} 账号{' '}
+            <span aria-hidden className="text-ink-faint">
+              ▾
+            </span>
           </button>
-        )}
+        ) : null}
       </div>
     </section>
   );

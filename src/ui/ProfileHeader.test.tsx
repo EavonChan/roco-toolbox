@@ -1,111 +1,125 @@
-﻿import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ProfileHeader } from './ProfileHeader';
 import type { AccountSnapshot } from '../domain/parseBackup';
 
 /**
- * 「我的」页顶部的账号概览卡（2026-11-25 U2 方案 A）。
+ * 「我的」页身份卡（2026-11-29 我的页 Phase 1.5，按原型 v2 修订版重做）。
  *
- * 这一卡要回答三个问题：谁在用（登录态）、本机有几个游戏角色、数据有多新。
- * 三个值都来自调用方传进来的 props，所以这里只测展示口径，不碰 store。
+ * 原型（docs/preview/我的页-仿真v2-可标注-2026-11-29.html 的 `identity-card`）：
+ * 头像 + 账号名；角色 chips 一行（前两个 + `+N 账号 ▾`）；
+ * 右侧按钮：已登录 `同步` / `切换账号`，未登录 `注册` / `登录`。
+ * 2026-11-29 用户标注：删掉「上次采集」chip 与名字下的副行；等级（Lv）本机快照里没有，
+ * chip 只写昵称，UID 详情在展开卡里看。
  */
 const snapshot = (overrides: Partial<AccountSnapshot> = {}): AccountSnapshot => ({
   accountName: '测试甲',
   gameId: 1,
-  exportedAt: '2026-11-25 12:00:00',
-  importedAt: '2026-11-25T13:56:00.000Z',
+  exportedAt: '2026-11-28T00:00:00.000Z',
+  importedAt: '2026-11-28T03:28:00.000Z',
   pets: [],
   eggs: [],
-  home: undefined,
   ...overrides,
 });
 
-describe('ProfileHeader（账号概览卡）', () => {
-  test('未登录：写清本机模式，并给出角色数与上次采集时间', () => {
-    render(
-      <ProfileHeader
-        snapshots={[snapshot({ importedAt: '2026-11-25T13:56:00.000Z' })]}
-        accountId={null}
-        onGoAccount={vi.fn()}
-      />,
-    );
+const renderHeader = (overrides: Partial<Parameters<typeof ProfileHeader>[0]> = {}) =>
+  render(
+    <ProfileHeader
+      snapshots={[snapshot()]}
+      accountId={null}
+      onGoIdentity={vi.fn()}
+      onRegister={vi.fn()}
+      onLogin={vi.fn()}
+      onSync={vi.fn()}
+      onSwitchAccount={vi.fn()}
+      onOpenRoles={vi.fn()}
+      {...overrides}
+    />,
+  );
+
+describe('身份卡（原型 identity-card）', () => {
+  test('未登录：头像写「本」，名字「本机模式 · 未登录」，没有名字下的副行', () => {
+    renderHeader();
 
     expect(screen.getByTestId('profile-header')).toBeTruthy();
-    expect(screen.getByTestId('profile-header-name')).toHaveTextContent('本机模式');
-    expect(screen.getByTestId('profile-header-name')).toHaveTextContent('未登录');
-    expect(screen.getByTestId('profile-header-state')).toHaveTextContent('1 个角色');
-    expect(screen.getByTestId('profile-header-state')).toHaveTextContent('上次采集');
-    expect(screen.getByTestId('profile-header-action')).toHaveTextContent('登录');
+    expect(screen.getByTestId('profile-header-avatar')).toHaveTextContent('本');
+    expect(screen.getByTestId('profile-header-name')).toHaveTextContent('本机模式 · 未登录');
+    // 2026-11-29 标注：副行删掉（角色只在 chips 行、UID 在展开卡里）
+    expect(screen.queryByTestId('profile-header-state')).toBeNull();
   });
 
-  test('已登录：写清已登录，多个账号按个数写；右上角不再放按钮', () => {
-    render(
-      <ProfileHeader
-        snapshots={[snapshot({}), snapshot({ gameId: 2 })]}
-        accountId="acc-1"
-        accountName="阿布"
-        onGoAccount={vi.fn()}
-      />,
-    );
+  test('未登录：右侧是「注册」+「登录」，各自回调不互相顶替', () => {
+    const onRegister = vi.fn();
+    const onLogin = vi.fn();
+    renderHeader({ onRegister, onLogin });
 
-    expect(screen.getByTestId('profile-header-name')).toHaveTextContent('阿布');
-    expect(screen.getByTestId('profile-header-state')).toHaveTextContent('2 个角色');
-    // 2026-11-28 FX1：概览卡的「同步」名不副实（只滚动、不执行同步），删掉；
-    // 首屏的绿色强调只剩「导入游戏数据」一个落点，同步只留在「私有同步」卡里。
+    fireEvent.click(screen.getByTestId('profile-header-register'));
+    expect(onRegister).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('profile-header-action'));
+    expect(onLogin).toHaveBeenCalledTimes(1);
+  });
+
+  test('已登录：右侧换成「同步」+「切换账号」，不再有登录/注册', () => {
+    const onSync = vi.fn();
+    const onSwitchAccount = vi.fn();
+    renderHeader({ accountId: 'acc-1', accountName: '训练家小明', onSync, onSwitchAccount });
+
+    expect(screen.getByTestId('profile-header-name')).toHaveTextContent('训练家小明');
+    expect(screen.queryByTestId('profile-header-register')).toBeNull();
     expect(screen.queryByTestId('profile-header-action')).toBeNull();
-    expect(screen.getByTestId('profile-header')).not.toHaveTextContent('同步');
+
+    fireEvent.click(screen.getByTestId('profile-header-sync'));
+    expect(onSync).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('profile-header-switch'));
+    expect(onSwitchAccount).toHaveBeenCalledTimes(1);
   });
 
-  test('点名字/副行进「我的身份」；已登录也有入口（2026-11-29：设置行去掉「我的身份」后靠这里）', () => {
-    const onGoAccount = vi.fn();
-    render(
-      <ProfileHeader
-        snapshots={[snapshot({})]}
-        accountId="acc-1"
-        accountName="阿布"
-        onGoAccount={onGoAccount}
-      />,
-    );
+  test('角色 chips：最多列前两个（只写昵称），其余是「+N 账号 ▾」入口', () => {
+    const onOpenRoles = vi.fn();
+    renderHeader({
+      onOpenRoles,
+      snapshots: [
+        snapshot({ accountName: '测试甲', gameId: 1000001 }),
+        snapshot({ accountName: '阿布', gameId: 1000002 }),
+        snapshot({ accountName: '小号一', gameId: 1000003 }),
+      ],
+    });
+
+    const roles = screen.getByTestId('profile-header-roles');
+    expect(roles).toHaveTextContent('测试甲');
+    expect(roles).toHaveTextContent('阿布');
+    expect(roles).not.toHaveTextContent('小号一');
+    // 原型里 Lv 是副标识；本机没有等级，不编造，只写昵称
+    expect(roles).not.toHaveTextContent('Lv.');
+
+    fireEvent.click(screen.getByTestId('profile-header-more-roles'));
+    expect(onOpenRoles).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('profile-header-more-roles')).toHaveTextContent('+1 账号');
+  });
+
+  test('两个以内角色不给「+N」入口；没有数据时 chips 行写「暂无角色」', () => {
+    const two = renderHeader({ snapshots: [snapshot(), snapshot({ accountName: '阿布' })] });
+    expect(screen.queryByTestId('profile-header-more-roles')).toBeNull();
+    two.unmount();
+
+    renderHeader({ snapshots: [] });
+    expect(screen.getByTestId('profile-header-roles')).toHaveTextContent('暂无角色');
+  });
+
+  test('点名字/副行进「我的身份」，点头像交给上层开换头像', () => {
+    const onGoIdentity = vi.fn();
+    const onAvatarClick = vi.fn();
+    renderHeader({ onGoIdentity, onAvatarClick });
 
     fireEvent.click(screen.getByTestId('profile-header-identity'));
-    expect(onGoAccount).toHaveBeenCalledTimes(1);
+    expect(onGoIdentity).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('profile-header-avatar'));
+    expect(onAvatarClick).toHaveBeenCalledTimes(1);
   });
 
-  test('头像取用户名首字；老账号没有用户名时头像与标题都写「已」', () => {
-    const first = render(
-      <ProfileHeader snapshots={[]} accountId="acc-1" accountName="阿布" onGoAccount={vi.fn()} />,
-    );
-    expect(screen.getByTestId('profile-header-avatar')).toHaveTextContent('阿');
-    first.unmount();
-
-    render(<ProfileHeader snapshots={[]} accountId="acc-1" onGoAccount={vi.fn()} />);
-    expect(screen.getByTestId('profile-header-avatar')).toHaveTextContent('已');
-    expect(screen.getByTestId('profile-header-name')).toHaveTextContent('已登录');
-  });
-
-  test('本机还没有数据：不编造采集时间，改成一句「还没采集」', () => {
-    render(<ProfileHeader snapshots={[]} accountId={null} onGoAccount={vi.fn()} />);
-
-    const state = screen.getByTestId('profile-header-state');
-    expect(state).toHaveTextContent('还没采集');
-    expect(state).not.toHaveTextContent('上次采集');
-  });
-
-  test('点右侧动作交给上层（不自己跳转）', () => {
-    const onGoAccount = vi.fn();
-    render(<ProfileHeader snapshots={[]} accountId={null} onGoAccount={onGoAccount} />);
-
-    screen.getByTestId('profile-header-action').click();
-    expect(onGoAccount).toHaveBeenCalledTimes(1);
-  });
-
-  test('已登录时不渲染右侧动作：没有「同步」，也没有任何会滚动的按钮', () => {
-    const onGoAccount = vi.fn();
-    render(
-      <ProfileHeader snapshots={[snapshot()]} accountId="acc-1" onGoAccount={onGoAccount} />,
-    );
-
-    expect(screen.queryByTestId('profile-header-action')).toBeNull();
-    expect(onGoAccount).not.toHaveBeenCalled();
+  test('断数据不炸：0 个角色也能渲染', () => {
+    renderHeader({ snapshots: [] });
+    expect(screen.getByTestId('profile-header')).toHaveTextContent('本机模式 · 未登录');
+    expect(screen.getByTestId('profile-header-roles')).toHaveTextContent('暂无角色');
   });
 });

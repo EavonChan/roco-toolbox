@@ -42,6 +42,8 @@ test('新版安卓入口从采集保存到真实 Worker 解析、账号持久化
   await page.route(url, (route) => route.fulfill({ status: 200, contentType: 'application/octet-stream',
     headers: { 'Access-Control-Allow-Origin': '*' }, body: fixture }));
   await page.goto('/');
+  // 2026-11-29 Phase 1.5：采集面板收在采集卡下，点「单次采集」就地展开
+  await page.getByTestId('profile-entry-collect').click();
   const card = page.getByTestId('native-collector');
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: '开始采集', exact: true }).click();
@@ -50,12 +52,13 @@ test('新版安卓入口从采集保存到真实 Worker 解析、账号持久化
   await card.getByRole('button', { name: '解析并导入', exact: true }).click();
   // 2026-11-28 CLEAN2：文件导入 toast 已删除，入库结果统一看三阶段反馈与概览卡
   await expect(page.getByTestId('import-outcome')).toContainText('已保存到本机');
-  await expect(page.getByTestId('profile-header-state')).toContainText('1 个角色');
+  // 采集历史写入本机（2026-11-29 Phase 1.5：身份卡不再写「N 个角色」副行）
+  await expect(page.getByTestId('profile-collect-history')).toContainText('历史 1 条');
   await expect(page.getByRole('heading', { name: '种公全收集' })).toHaveCount(0);
   // The raw file is still present; reloading does not need another import.
   await expect(card.getByText('capture-123.pcap')).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('profile-header-state')).toContainText('1 个角色');
+  await expect(page.getByTestId('profile-collect-history')).toContainText('历史 1 条');
   // 账号名不再在「导入数据」页展示（导入历史已删除），持久化由下面的 IndexedDB 断言保证
   const stored = await page.evaluate(() => new Promise<{ gameId: number; pets: unknown[] }[]>((resolve, reject) => {
     const request = indexedDB.open('locke-toolbox', 2);
@@ -79,6 +82,8 @@ test('实时进度通过真实 Worker 识别数据，缺少蛋仓时不因流量
   await page.context().route(url, (route) => route.fulfill({ status: 200, contentType: 'application/octet-stream',
     headers: { 'Access-Control-Allow-Origin': '*', 'Content-Length': String(fixture.length) }, body: fixture }));
   await page.goto('/');
+  // 2026-11-29 Phase 1.5：采集面板收在采集卡下，先点「单次采集」就地展开
+  await page.getByTestId('profile-entry-collect').click();
   const card = page.getByTestId('native-collector');
   await card.getByRole('button', { name: '开始采集', exact: true }).click();
   await expect(card.getByText('角色：已识别')).toBeVisible();
@@ -103,6 +108,8 @@ test('角色精灵和分页蛋仓收齐后，内容连续稳定后自动停止�
   await page.context().route(url, (route) => route.fulfill({ status: 200, contentType: 'application/octet-stream',
     headers: { 'Access-Control-Allow-Origin': '*', 'Content-Length': String(complete.length) }, body: complete }));
   await page.goto('/');
+  // 2026-11-29 Phase 1.5：采集面板收在采集卡下，先点「单次采集」就地展开
+  await page.getByTestId('profile-entry-collect').click();
   const card = page.getByTestId('native-collector');
   await card.getByRole('button', { name: '开始采集', exact: true }).click();
   await expect(card.getByText('蛋仓：已识别 300 条，分页已收齐')).toBeVisible();
@@ -126,6 +133,8 @@ test('解析失败保留原包，手机宽度无横向溢出，删除需明确�
   await page.route(url, (route) => route.fulfill({ status: 200, contentType: 'application/octet-stream',
     headers: { 'Access-Control-Allow-Origin': '*' }, body: Buffer.from('invalid capture') }));
   await page.goto('/');
+  // 2026-11-29 Phase 1.5：采集面板收在采集卡下，先点「单次采集」就地展开
+  await page.getByTestId('profile-entry-collect').click();
   const card = page.getByTestId('native-collector');
   await card.getByRole('button', { name: '解析并导入', exact: true }).click();
   await expect(page.getByTestId('import-outcome')).toContainText('导入失败');

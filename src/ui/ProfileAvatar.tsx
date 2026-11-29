@@ -6,19 +6,22 @@ import { petAvatarUrl } from '../domain/petAvatar';
  * 头像（2026-11-28 拍板：A 图鉴精灵 + 默认用户名首字）。
  *
  * - 只负责「画」：数据由调用方给，组件不读 store、不发请求；
- * - 视觉 40/56/64px 圆形 + 1px 描边，最小触区 44px（44 ≤ 视觉尺寸，所以同一层就能满足）；
+ * - 视觉 32/40/56/64px 圆形 + 1px 描边，最小触区 44px（32 只用于「我的」身份卡，
+ *   按原型给 32px；其余尺寸同一层就能满足 44px 触区）；
  * - 没设置 / 图片加载失败 → 用户名首字 + 稳定底色（底色由调用方给的 seed 哈希，不随机）；
  * - 只在「我的」页头和将来的成员行用，不要塞进精灵卡（性能与一致性）。
  */
-export type ProfileAvatarSize = 40 | 56 | 64;
+export type ProfileAvatarSize = 32 | 40 | 56 | 64;
 
 const SIZE_CLASS: Record<ProfileAvatarSize, string> = {
+  32: 'size-8',
   40: 'size-10',
   56: 'size-14',
   64: 'size-16',
 };
 
 const IMAGE_CLASS: Record<ProfileAvatarSize, string> = {
+  32: 'size-5',
   40: 'size-7',
   56: 'size-10',
   64: 'size-12',
@@ -105,7 +108,9 @@ export function ProfileAvatar({
     </span>
   );
 
-  const base = `inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full align-middle ${SIZE_CLASS[size]} ${paint} ${className}`;
+  // 32px 只给「我的」身份卡（原型 .avatar 32）：整卡不再给头像 44px 撑高
+  const touch = size === 32 ? 'min-h-8 min-w-8' : 'min-h-11 min-w-11';
+  const base = `inline-flex ${touch} shrink-0 items-center justify-center rounded-full align-middle ${SIZE_CLASS[size]} ${paint} ${className}`;
 
   if (onClick == null) {
     return (

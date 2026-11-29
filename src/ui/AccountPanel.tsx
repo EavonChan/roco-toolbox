@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { track } from '../api/analytics';
 import {
   type CloudMeta,
@@ -48,16 +48,25 @@ export interface AccountPanelProps {
    * 组件本身仍只挂载一份，切分区不会丢登录表单 / 同步提示。
    */
   section?: 'identity' | 'sync';
+  /**
+   * 2026-11-29 我的页 Phase 1.5：挂在身份卡下方展开时用「无壳」形态——
+   * 外层卡片 / 标题 / 说明行都交给身份卡，这里只出表单与动作。
+   */
+  bare?: boolean;
+  /** 展开时先落到哪一档（点「登录」就直接是登录表单，不用再切一次） */
+  initialMode?: 'login' | 'register';
 }
 
 export function AccountPanel({
   autoConflict = null,
   onAutoConflictHandled,
   section,
+  bare = false,
+  initialMode = 'register',
 }: AccountPanelProps = {}) {
   const [accountId, setAccountId] = useState(() => readAccountId());
   const [me, setMe] = useState<MeResult | null>(() => readCachedMe(readAccountId()));
-  const [mode, setMode] = useState<'login' | 'register'>('register');
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmInput, setConfirmInput] = useState('');
@@ -287,20 +296,24 @@ export function AccountPanel({
 
   return (
     <section
-      className="rounded-xl border border-slate-200 bg-white p-3"
+      // bare：挂在身份卡下方展开时由外层卡片负责描边 / 内边距，这里不再套一层卡
+      className={bare ? '' : 'rounded-xl border border-slate-200 bg-white p-3'}
       data-testid="account-panel"
       data-tour="profile-account"
+      data-bare={bare ? 'true' : undefined}
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-slate-700">
-          {section === 'identity' ? '我的身份' : section === 'sync' ? '私有同步' : '云同步（跨设备）'}
-        </h2>
-        {/* 文案避开「N 个账号」的写法：导入面板那行用的是那个格式，别让 e2e 的选择器撞车。
-            账号数直接读内存快照，避免异步算大小导致切页时文字先闪一下。 */}
-        <span className="text-[11px] text-slate-400" data-testid="account-local-size">
-          {loaded ? `本机数据 · 账号 ${snapshots.length} 个` : '本机数据读取中…'}
-        </span>
-      </div>
+      {bare ? null : (
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-medium text-slate-700">
+            {section === 'identity' ? '我的身份' : section === 'sync' ? '私有同步' : '云同步（跨设备）'}
+          </h2>
+          {/* 文案避开「N 个账号」的写法：导入面板那行用的是那个格式，别让 e2e 的选择器撞车。
+              账号数直接读内存快照，避免异步算大小导致切页时文字先闪一下。 */}
+          <span className="text-[11px] text-slate-400" data-testid="account-local-size">
+            {loaded ? `本机数据 · 账号 ${snapshots.length} 个` : '本机数据读取中…'}
+          </span>
+        </div>
+      )}
 
       {section === 'sync' ? (
         <p className="mt-1 text-xs text-slate-500" data-testid="profile-sync-intro">
@@ -613,9 +626,11 @@ export function AccountPanel({
         </p>
       ) : null}
 
-      <p className="mt-2 text-[11px] text-slate-400">
-        同步内容：账号数据 + 设置；目标模式、母本达标标准、账号筛选以云端为准。
-      </p>
+      {bare ? null : (
+        <p className="mt-2 text-[11px] text-slate-400">
+          同步内容：账号数据 + 设置；目标模式、母本达标标准、账号筛选以云端为准。
+        </p>
+      )}
     </section>
   );
 }

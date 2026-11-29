@@ -3,9 +3,7 @@ import type { AccountSnapshot } from '../../../domain/parseBackup';
 import type { CapturePhase } from '../../../collector/nativeCollector';
 import { readCollectorState } from '../../../collector/nativeCollector';
 import { useNearbySnapshot } from '../../../collector/nearbyStore';
-import { Button } from '../../primitives/Button';
-import { Card } from '../../kit';
-import { useImportOutcome } from '../../importOutcomeStore';
+import { ImportOutcomeNotice } from '../../ImportOutcomeNotice';
 import {
   captureResultText,
   formatCaptureStamp,
@@ -14,24 +12,30 @@ import {
 } from '../../../collector/captureHistoryStore';
 import type { SectionProps } from '../types';
 import { CaptureHistoryPanel } from './CaptureHistoryPanel';
+import { CollectSection } from './CollectSection';
 import { NearbyFilterSummary } from './NearbyFilterSummary';
 
 /**
- * 采集 / 附近（2026-11-29，「我的」页 Phase 1 首屏第三块）。
+ * 采集 / 附近（2026-11-29，「我的」页 Phase 1.5，原型 v2 修订版）。
  *
- * 一行两个组件卡：
- * - 采集：状态 chip + 上次时间 + 最近一次结果 + 「单次采集」（沿用现有 onCollect）；
- * - 附近：附近只数 + 稀有/目标数 + 只看哪类的分段（只做视觉与本地态）+ 「持续采集」。
+ * 一行两个组件卡，两张卡**无数据也常驻**（数字 0 / 「暂无」），底部按钮同一排同一高度
+ * （原型 `.pair{align-items:stretch}` + `.widget{height:100%}` + `.w-foot{margin-top:auto}`）：
+ * - 采集：状态 chip + 上次时间 + 最近一次结果 + 「历史 N 条 ›」+「单次采集」；
+ * - 附近：附近只数 + 稀有/目标数 + 战斗/跑图分段 + 「持续采集」。
  *
- * 点卡片正文（按钮 / 分段除外）在这一整行下方展开：采集 → 采集历史，附近 → 附近筛选摘要。
- * 两块互斥、同一位置，避免两张长列表同时铺开。
+ * 「单次采集」在下方就地展开本机采集面板（采集能力留在采集卡）；点「历史 N 条 ›」
+ * 或卡片正文展开采集历史；点附近卡正文展开附近筛选摘要。三块互斥、同一位置。
  */
 const CARD =
-  'min-h-[116px] cursor-pointer text-left transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+  'h-full min-h-[104px] cursor-pointer text-left transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
-const CHIP = 'inline-flex shrink-0 items-center rounded-chip px-s1 py-0.5 text-caption font-semibold';
-const CHIP_ON = `${CHIP} bg-accent-soft text-accent-strong`;
+const CHIP = 'inline-flex min-h-5 shrink-0 items-center rounded-chip px-1.5 text-caption font-semibold';
+const CHIP_ON = `${CHIP} border border-accent-line bg-accent-soft text-accent-strong`;
 const CHIP_OFF = `${CHIP} border border-line bg-surface text-ink-muted`;
+
+/** 原型 `.btn.wide`：两张卡底部按钮同一规格（白底绿字，32px 高，整宽）。 */
+const BTN_WIDE =
+  'inline-flex min-h-touch w-full items-center justify-center rounded-tile border border-accent-line bg-surface px-s2 text-meta font-semibold text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
 const SEG_BASE =
   'flex-1 rounded-sm py-1 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
@@ -100,21 +104,25 @@ const latestSnapshot = (snapshots: readonly AccountSnapshot[]): AccountSnapshot 
 
 export function CollectNearbySection({ ctx }: SectionProps) {
   const history = useCaptureHistory();
-  const outcome = useImportOutcome();
   const phase = useCollectorPhase();
   const nearby = useNearbySnapshot();
-  const [open, setOpen] = useState<'history' | 'summary' | null>(null);
+  const [open, setOpen] = useState<'history' | 'summary' | 'collector' | null>(null);
   // 「只看哪类」只做本页视觉与本地态，不接采集业务（Phase 1 明确不做）
   const [nearbyMode, setNearbyMode] = useState<'battle' | 'nearby'>('nearby');
 
-  const toggle = (next: 'history' | 'summary') =>
+  // 页面里别处（头像弹层的「去导入」）也能把采集面板打开：用递增请求号触发
+  useEffect(() => {
+    if (ctx.collectorRequest > 0) setOpen('collector');
+  }, [ctx.collectorRequest]);
+
+  const toggle = (next: 'history' | 'summary' | 'collector') =>
     setOpen((current) => (current === next ? null : next));
 
   const latest = history[0] ?? null;
   const busy = phase === 'starting' || phase === 'capturing' || phase === 'stopping';
   // P1-2：状态看 status，不看展示文案（`已导入` 这类字符串不能当状态机）
-  const imported = latest ? latest.status === 'ok' : outcome.local === 'saved';
-  const status = busy ? '采集中' : imported ? '已导入' : '已停止';
+  const latestOk = latest ? latest.status === 'ok' : false;
+  const status = busy ? '采集中' : latestOk ? '已导入' : '已停止';
   const statusChip = status === '已停止' ? CHIP_OFF : CHIP_ON;
 
   const snapshot = latestSnapshot(ctx.snapshots);
@@ -122,12 +130,9 @@ export function CollectNearbySection({ ctx }: SectionProps) {
     ? `上次 ${formatCaptureStamp(latest.at)}`
     : snapshot
       ? `上次 ${stampOf(snapshot.importedAt)}`
-      : '上次 还没采集';
-  const resultText = latest
-    ? captureResultText(latest)
-    : outcome.local === 'saved'
-      ? `已导入${outcome.message ? ` · ${outcome.message}` : ''}`
-      : '还没有采集记录';
+      : '上次 暂无';
+  // 没有历史就写事实「暂无」，不用「还没有」绕一圈（原型无数据态同样常驻）
+  const resultText = latest ? captureResultText(latest) : '暂无采集记录';
 
   const pets = nearby?.pets ?? [];
   const nearbyCount = pets.length;
@@ -136,66 +141,84 @@ export function CollectNearbySection({ ctx }: SectionProps) {
 
   return (
     <div data-section="collect-nearby">
-      <div className="grid grid-cols-2 gap-s2">
-        <Card
-          testId="profile-collect-card"
-          dense
+      {/* 三阶段反馈（本机 / 私有云 / 小组）跟卡片同一层，导入完就能看到 */}
+      <ImportOutcomeNotice onOpenGroups={ctx.onOpenGroups} />
+
+      <div className="grid grid-cols-2 items-stretch gap-2.5">
+        <div
           role="button"
           tabIndex={0}
           aria-label="采集"
           aria-expanded={open === 'history'}
+          data-testid="profile-collect-card"
+          data-tour="profile-sync"
           onClick={() => toggle('history')}
           onKeyDown={activateOnKey(() => toggle('history'))}
-          className={CARD}
+          className={`${CARD} rounded-card border border-line bg-surface p-s3 shadow-card`}
         >
-          <div className="flex min-h-[100px] flex-col">
-            <div className="flex items-center justify-between gap-s1">
-              <span className="text-body font-semibold text-ink-strong">采集</span>
+          <div className="flex h-full flex-col">
+            <div className="flex items-center gap-s1">
+              <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink-strong">
+                采集
+              </span>
               <span data-testid="profile-collect-status" className={statusChip}>
                 {status}
               </span>
             </div>
-            <p className="mt-s1 truncate text-caption text-ink-muted" data-testid="profile-collect-last">
+            <p className="mt-s1 truncate text-meta text-ink-muted" data-testid="profile-collect-last">
               {lastText}
             </p>
             <p
-              className="mt-0.5 truncate text-caption text-ink-muted"
+              className="mt-0.5 truncate text-meta text-ink-muted"
               title={resultText}
               data-testid="profile-collect-result"
             >
               {resultText}
             </p>
+            <button
+              type="button"
+              data-testid="profile-collect-history"
+              aria-expanded={open === 'history'}
+              onClick={(event) => {
+                event.stopPropagation();
+                toggle('history');
+              }}
+              className="mt-s1 self-start rounded-sm text-meta text-ink-soft transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              历史 {history.length} 条 ›
+            </button>
             <div className="mt-auto pt-s2">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="w-full"
+              <button
+                type="button"
                 data-testid="profile-entry-collect"
+                aria-expanded={open === 'collector'}
                 onClick={(event) => {
                   event.stopPropagation();
-                  ctx.onCollect();
+                  toggle('collector');
                 }}
+                className={BTN_WIDE}
               >
                 单次采集
-              </Button>
+              </button>
             </div>
           </div>
-        </Card>
+        </div>
 
-        <Card
-          testId="profile-nearby-card"
-          dense
+        <div
           role="button"
           tabIndex={0}
           aria-label="附近精灵"
           aria-expanded={open === 'summary'}
+          data-testid="profile-nearby-card"
           onClick={() => toggle('summary')}
           onKeyDown={activateOnKey(() => toggle('summary'))}
-          className={CARD}
+          className={`${CARD} rounded-card border border-line bg-surface p-s3 shadow-card`}
         >
-          <div className="flex min-h-[100px] flex-col">
-            <div className="flex items-center justify-between gap-s1">
-              <span className="text-body font-semibold text-ink-strong">附近精灵</span>
+          <div className="flex h-full flex-col">
+            <div className="flex items-center gap-s1">
+              <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink-strong">
+                附近精灵
+              </span>
               <button
                 type="button"
                 data-testid="profile-nearby-more"
@@ -203,20 +226,23 @@ export function CollectNearbySection({ ctx }: SectionProps) {
                   event.stopPropagation();
                   ctx.onGoNearby();
                 }}
-                className="shrink-0 rounded-sm text-caption text-ink-muted transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="shrink-0 rounded-sm text-caption font-normal text-ink-muted transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 完整列表 ›
               </button>
             </div>
-            <p className="mt-s1 flex items-baseline gap-0.5 text-hero font-semibold leading-none text-ink-strong">
+            <p className="mt-s1 flex items-baseline gap-0.5 text-hero font-bold leading-none text-ink-strong">
               <span data-testid="profile-nearby-count">{nearbyCount}</span>
-              <span className="text-caption font-medium text-ink-muted">只</span>
+              <small className="text-meta font-normal text-ink-muted">只</small>
             </p>
-            <p className="mt-s1 truncate text-caption text-ink-muted">
+            <p
+              className="mt-0.5 truncate text-meta text-ink-muted"
+              data-testid="profile-nearby-meta"
+            >
               稀有 {rareCount} · 目标 {targets} 只
             </p>
             <div className="mt-auto pt-s2">
-              <div className="flex gap-s1 rounded-tile bg-surface-sunken p-0.5" role="group" aria-label="看哪类">
+              <div className="flex gap-0.5 rounded-tile bg-surface-sunken p-0.5" role="group" aria-label="看哪类">
                 <button
                   type="button"
                   data-testid="profile-nearby-mode-battle"
@@ -242,21 +268,20 @@ export function CollectNearbySection({ ctx }: SectionProps) {
                   跑图
                 </button>
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="mt-s1 w-full"
+              <button
+                type="button"
                 data-testid="profile-nearby-live"
                 onClick={(event) => {
                   event.stopPropagation();
                   ctx.onGoNearby();
                 }}
+                className={`${BTN_WIDE} mt-1.5`}
               >
                 持续采集
-              </Button>
+              </button>
             </div>
           </div>
-        </Card>
+        </div>
       </div>
 
       {open === 'history' ? (
@@ -264,14 +289,18 @@ export function CollectNearbySection({ ctx }: SectionProps) {
           entries={history}
           snapshot={snapshot}
           onDelete={removeCaptureHistory}
-          onReimport={ctx.onReimportCapture}
+          onReimport={() => setOpen('collector')}
           onGoDashboard={ctx.onGoDashboard}
         />
       ) : null}
 
       {open === 'summary' ? (
-        <NearbyFilterSummary targets={targets} onGoNearby={ctx.onGoNearby} />
+        <div className="mt-2.5">
+          <NearbyFilterSummary targets={targets} onGoNearby={ctx.onGoNearby} />
+        </div>
       ) : null}
+
+      {open === 'collector' ? <div className="mt-2.5"><CollectSection ctx={ctx} /></div> : null}
     </div>
   );
 }

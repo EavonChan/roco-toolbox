@@ -24,6 +24,8 @@ export default {
           sunken: 'var(--color-surface-sunken)',
           raised: 'var(--color-surface-raised)',
         },
+        // 页面底色（`我的` 页原型 body #eef2f7）：只给页面壳用，卡片仍是 surface
+        page: 'var(--color-page)',
         line: {
           DEFAULT: 'var(--color-line)',
           strong: 'var(--color-line-strong)',

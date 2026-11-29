@@ -45,7 +45,7 @@ export function CaptureHistoryPanel({
   const bagEggText = snapshot ? `${snapshot.pets.length} 只 / ${snapshot.eggs.length} 颗` : '—';
 
   return (
-    <Card dense testId={testId} className="mt-s2">
+    <Card testId={testId}>
       <h3 className="text-body font-semibold text-ink-strong">采集历史</h3>
 
       <div className="mt-s2 flex items-center gap-s2">

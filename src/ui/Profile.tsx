@@ -45,7 +45,9 @@ const TAP_WINDOW_MS = 2000;
  * `src/ui/profile/recipes.ts` 的配方决定放哪些区块；二级分区（小组 / 身份 / 游戏数据）
  * 仍是本文件里的子视图。
  * 2026-11-29 我的页 Phase 1：首屏换成卡片版（身份 → 蛋仓/小组 → 采集/附近 → 设置），
- * 采集历史与附近筛选摘要在卡片下展开；本机采集与私有同步留在首屏外。
+ * 采集历史与附近筛选摘要在卡片下展开。
+ * 2026-11-29 Phase 1.5：按确认原型 v2 收敛——旧「本机采集 / 私有同步」两块从页面移除，
+ * 同步进身份卡、采集进采集卡；无数据也常驻卡片；页面底色 / 卡片规格对齐原型。
  */
 export function Profile({
   section,
@@ -84,12 +86,12 @@ export function Profile({
   const [serverSwitching, setServerSwitching] = useState(false);
   const [serverNotice, setServerNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const versionTaps = useRef<number[]>([]);
-  /** 采集入口（卡片上的「单次采集」/ 历史的「重新导入」占位）：滚到采集区块（自带 scroll-mt，让开 sticky 头）。 */
-  const scrollToCollect = () => {
-    document
-      .querySelector('[data-testid="profile-collect"]')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  /**
+   * 采集入口（头像弹层的「去导入」等）：递增请求号，采集卡收到就展开本机采集面板。
+   * 2026-11-29 Phase 1.5：页面上不再有独立的「本机采集」区块可滚，采集能力收进采集卡。
+   */
+  const [collectorRequest, setCollectorRequest] = useState(0);
+  const openCollector = () => setCollectorRequest((count) => count + 1);
   /** 换头像：未登录只提示，不给弹层入口（2026-11-28） */
   const openAvatarPicker = () => {
     if (!accountId) {
@@ -101,10 +103,10 @@ export function Profile({
   const closeAvatarPicker = () => setAvatarPickerOpen(false);
   const goImportFromAvatar = () => {
     setAvatarPickerOpen(false);
-    scrollToCollect();
+    openCollector();
   };
-  // 概览卡右上角的「同步」2026-11-28 已删（FX1 ①）：它不执行同步、只滚动到下面的
-  // 「私有同步」卡并高亮 2 秒，属于「按钮 = 滚动」的伪动作。同步只留「立即同步」一处。
+  // 2026-11-29 Phase 1.5：同步能力按原型回到身份卡（`同步` → 卡下展开账号面板的「立即同步」），
+  // 不再有独立的「私有同步」卡；对应账号面板在本页身份分区里仍可直达。
 
   const onVersionTap = () => {
     const bridge = serverBridge();
@@ -160,16 +162,14 @@ export function Profile({
     avatarNotice: avatarState.notice,
     todos,
     onOpenAvatar: openAvatarPicker,
-    onCollect: scrollToCollect,
+    collectorRequest,
     onGoEggStock: () => onNavigate({ type: 'open-egg-stock' }),
     onGoGroups: () => goSection('groups'),
     onOpenGroups: () => onNavigate({ type: 'open-groups' }),
     onGoIdentity: () => goSection('identity'),
     onGoNearby: () => onNavigate({ type: 'tab', page: 'nearby' }),
-    // 采集历史（2026-11-29 我的页 Phase 1）：看看板真跳；重新导入先占位——
-    // 滚到首屏外的「本机采集」文件列表，由用户选原包导入，不自动重放
+    // 采集历史（2026-11-29 我的页 Phase 1）：看看板真跳；「重新导入」在本页就地打开采集面板
     onGoDashboard: () => onNavigate({ type: 'tab', page: 'dashboard' }),
-    onReimportCapture: scrollToCollect,
     onStartTour,
     autoConflict,
     onAutoConflictHandled: () => setSyncConflict(null),
@@ -187,7 +187,8 @@ export function Profile({
   );
 
   return (
-    <main className="mx-auto max-w-md space-y-3 p-4">
+    // 原型页面壳：底色 #eef2f7（token bg-page）、左右 16px / 上 12px / 下 20px、卡片间距 10px
+    <main className="mx-auto min-h-dvh max-w-md space-y-2.5 bg-page px-4 pb-5 pt-3">
       {serverNotice ? (
         <p
           className={`text-xs ${serverNotice.kind === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}
@@ -200,7 +201,7 @@ export function Profile({
 
       {/* 切 section 的淡入（2026-11-28 FX1 ④）：120ms 只做透明度，不做位移——位移会和滚动打架。
           key 跟着 section 换，等于换一个容器让动画重播；容器本身沿用原来的 space-y-3，不改版式。 */}
-      <div key={section} data-testid="profile-section-fade" className="profile-section-fade space-y-3">
+      <div key={section} data-testid="profile-section-fade" className="profile-section-fade space-y-2.5">
       {section === 'data' && dataView === 'nearby' ? (
         <>
           {backRow}
@@ -293,14 +294,22 @@ export function Profile({
         </section>
       ) : null}
 
-      {/* 构建时间（原顶栏版本标记）：排障时确认「拿到的是不是最新一版」 */}
+      {/* 构建时间（原顶栏版本标记）：排障时确认「拿到的是不是最新一版」。
+          原型 `version` 是一行居中事实：`版本 … · 自定义`，环境角标跟在同一行。 */}
       <div
-        className="flex flex-col items-center gap-1 rounded-tile px-s3 pt-1 transition-colors active:bg-surface-sunken"
+        className="flex flex-wrap items-center justify-center gap-1 rounded-tile px-s3 pt-1 transition-colors active:bg-surface-sunken"
         data-testid="app-version"
         onClick={onVersionTap}
       >
-        <span className="text-[10px] text-ink-muted">版本 {__APP_BUILD__}</span>
-        {updateSupported ? null : envBadge}
+        <span className="text-caption text-ink-faint">版本 {__APP_BUILD__}</span>
+        {updateSupported ? null : (
+          <>
+            <span aria-hidden className="text-caption text-ink-faint">
+              ·
+            </span>
+            {envBadge}
+          </>
+        )}
       </div>
 
       {section === 'data' && dataView === 'import' ? (

@@ -4,8 +4,9 @@ import { EggGroupSection } from './EggGroupSection';
 import { makeCtx, sampleTodos } from '../testContext';
 
 /**
- * 蛋仓 / 小组（2026-11-29，我的页 Phase 1）：一行两个小组件卡，常驻不折叠。
- * 角标是「待处理」数字：>0 写数量，0 写「暂无待处理」，不知道（null）不写。
+ * 蛋仓 / 小组（2026-11-29，我的页 Phase 1.5）：一行两个小组件卡，**无数据也常驻**。
+ * 角标是「待处理」数字：有就写数量，没有（0 / 未取到）写 `0 待认领` / `0 待确认`——
+ * 卡片不再因为「没数据」被藏起来（原型恒显示）。
  */
 afterEach(cleanup);
 
@@ -38,19 +39,25 @@ describe('蛋仓 / 小组成卡', () => {
     expect(onGoGroups).toHaveBeenCalledTimes(1);
   });
 
-  test('0 待处理写「暂无待处理」，不知道（null）不写角标', () => {
-    const { rerender } = render(
-      <EggGroupSection ctx={makeCtx({ todos: { ...sampleTodos, claims: 0, confirm: 0 } })} />,
+  test('没有数据也是 0（不是藏卡、不写「暂无待处理」）', () => {
+    render(
+      <EggGroupSection
+        ctx={makeCtx({ snapshots: [], todos: { ...sampleTodos, claims: 0, confirm: 0 } })}
+      />,
     );
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('暂无待处理');
-    expect(screen.getByTestId('profile-group-card')).toHaveTextContent('暂无待处理');
-    expect(screen.queryByText('0 待认领')).toBeNull();
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('0 待认领');
+    expect(screen.getByTestId('profile-group-card')).toHaveTextContent('0 待确认');
+    expect(screen.queryByText('暂无待处理')).toBeNull();
+  });
 
-    rerender(
-      <EggGroupSection ctx={makeCtx({ todos: { ...sampleTodos, claims: null, confirm: null } })} />,
+  test('两项取不到（null）时也不藏卡，写 0', () => {
+    render(
+      <EggGroupSection
+        ctx={makeCtx({ todos: { ...sampleTodos, claims: null, confirm: null } })}
+      />,
     );
-    expect(screen.getByTestId('profile-egg-card')).not.toHaveTextContent('待认领');
-    expect(screen.getByTestId('profile-group-card')).not.toHaveTextContent('待确认');
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('0 待认领');
+    expect(screen.getByTestId('profile-group-card')).toHaveTextContent('0 待确认');
   });
 
   test('未登录也写清去哪（不再写「需登录」）', () => {

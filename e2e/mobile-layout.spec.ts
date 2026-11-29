@@ -38,7 +38,8 @@ for (const viewport of MOBILE_VIEWPORTS) {
     // 文件导入入口已删除：空态只留采集说明 + 登录同步
     await expect(page.getByTestId('import-button')).toHaveCount(0);
     await expect(page.getByTestId('import-input')).toHaveCount(0);
-    await expect(page.getByTestId('profile-new-user-empty')).toBeVisible();
+    // 2026-11-29 Phase 1.5：不再有「还没有数据」大虚线块，无数据也常驻卡片
+    await expect(page.getByTestId('profile-collect-card')).toContainText('暂无采集记录');
 
     const overflow = await page.evaluate(() => {
       const doc = document.scrollingElement as HTMLElement;

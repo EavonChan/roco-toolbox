@@ -1,21 +1,21 @@
 import { CollectNearbySection } from './sections/CollectNearbySection';
-import { CollectSection } from './sections/CollectSection';
 import { EggGroupSection } from './sections/EggGroupSection';
-import { EntriesSection } from './sections/EntriesSection';
 import { IdentitySection } from './sections/IdentitySection';
-import { NewUserSection } from './sections/NewUserSection';
 import { SettingsSection } from './sections/SettingsSection';
-import { TodosSection } from './sections/TodosSection';
-import { hasData, isNewUser, type SectionDef } from './types';
+import type { SectionDef } from './types';
 
 /**
- * 「我的」页配方（2026-11-28 区块化；2026-11-29 我的页 Phase 1 换成卡片版）。
+ * 「我的」页配方（2026-11-29 我的页 Phase 1.5：按确认过的原型 v2 逐块对齐）。
  *
- * 回退 = 只改 `PROFILE_ACTIVE` 这一行，不动任何组件：
- * - `PROFILE_CARDS_V3`：卡片版首屏（身份 → 蛋仓/小组 → 采集/附近 → 设置 → 本机采集）；
- * - `PROFILE_REORDER_V2`：2026-11-28 重排版（身份 → 待处理 → 三个入口 → 采集 → 设置）；
- * - `PROFILE_STABLE_V1`：重排前的结构快照。
+ * 唯一基准是 `docs/preview/我的页-仿真v2-可标注-2026-11-29.html` 的 `renderPage()`：
+ *   身份卡 → 蛋仓/小组（pair）→ 采集/附近（pair）→ 设置列表 → 版本号。
  *
+ * 与 Phase 1 的差别（2026-11-29 审阅未过项）：
+ * - 「本机采集 + 私有同步」整块从配方移除：同步能力进身份卡，采集能力进采集卡；
+ * - 蛋仓/小组、采集/附近不再用 `when: hasData` 隐藏——原型里恒显示；
+ * - 不再有「新用户空态」大虚线块：无数据时卡片自己写 0 / 暂无。
+ *
+ * 回退用 git（这一版是原型对齐的基线），不再保留多份历史配方数组。
  * 区块之间不互相 import；共享数据从 `ProfilePageContext` 进。
  */
 const IDENTITY: SectionDef = {
@@ -24,53 +24,18 @@ const IDENTITY: SectionDef = {
   render: IdentitySection,
 };
 
-const TODOS: SectionDef = {
-  id: 'todos',
-  title: '待处理',
-  render: TodosSection,
-  // 有数据、取数结束，且至少一项已知（或本机有目标）才出现；
-  // 不知道时不写「没有要处理的」，避免把「没取到」当「没有」。
-  when: (ctx) =>
-    hasData(ctx) &&
-    ctx.todos.loaded &&
-    (ctx.todos.known || ctx.todos.nearbyTargets > 0),
-};
-
-const ENTRIES: SectionDef = {
-  id: 'entries',
-  title: '三个入口',
-  render: EntriesSection,
-  when: hasData,
-};
-
-const NEW_USER: SectionDef = {
-  id: 'new-user',
-  title: '新用户空态',
-  render: NewUserSection,
-  when: isNewUser,
-};
-
-/** 蛋仓 / 小组：一行两个小组件卡（Phase 1 首屏第二块）。 */
+/** 蛋仓 / 小组：一行两个小组件卡，常驻（无数据也渲染）。 */
 const EGG_GROUP: SectionDef = {
   id: 'egg-group',
   title: '蛋仓与小组',
   render: EggGroupSection,
-  when: hasData,
 };
 
-/** 采集 / 附近：一行两个组件卡，点开在整行下方展开历史 / 筛选摘要。 */
+/** 采集 / 附近：一行两个组件卡，常驻；点开在整行下方展开历史 / 采集面板 / 筛选摘要。 */
 const COLLECT_NEARBY: SectionDef = {
   id: 'collect-nearby',
   title: '采集与附近',
   render: CollectNearbySection,
-  when: hasData,
-};
-
-const COLLECT: SectionDef = {
-  id: 'collect',
-  title: '采集与同步',
-  render: CollectSection,
-  when: hasData,
 };
 
 const SETTINGS: SectionDef = {
@@ -81,33 +46,15 @@ const SETTINGS: SectionDef = {
   // 「不进首屏」靠配方顺序实现（排在卡片后面），不靠隐藏——隐藏会让新用户永远进不去。
 };
 
-/** 重排前的「我的」页结构（拆块后的稳定快照，可整体回退用）。 */
-export const PROFILE_STABLE_V1: SectionDef[] = [IDENTITY, ENTRIES, COLLECT, SETTINGS];
-
-/** 2026-11-28 重排后的结构：首屏先回答「我现在什么状态 / 有什么要处理」。 */
-export const PROFILE_REORDER_V2: SectionDef[] = [
-  IDENTITY,
-  TODOS,
-  ENTRIES,
-  NEW_USER,
-  COLLECT,
-  SETTINGS,
-];
-
-/**
- * 2026-11-29 卡片版首屏（我的页 Phase 1，当前线上口径）：
- * 身份 → 蛋仓/小组 → 采集/附近 → 设置；旧的本机采集面板留在首屏外（「单次采集」滚过去）。
- */
+/** 卡片版首屏（原型 v2 对齐）：四块都常驻，没有 when 门控。 */
 export const PROFILE_CARDS_V3: SectionDef[] = [
   IDENTITY,
   EGG_GROUP,
   COLLECT_NEARBY,
-  NEW_USER,
   SETTINGS,
-  COLLECT,
 ];
 
-/** 线上使用哪份配方。回退一行：改成 PROFILE_REORDER_V2 / PROFILE_STABLE_V1。 */
+/** 线上使用哪份配方。 */
 export const PROFILE_ACTIVE: SectionDef[] = PROFILE_CARDS_V3;
 
 export type SectionId = (typeof PROFILE_ACTIVE)[number]['id'];

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { analyticsEnabled, setAnalyticsEnabled } from '../../../api/analytics';
 import { clearLocalData } from '../../clearLocalData';
 import { ImportPanel } from '../../ImportPanel';
@@ -7,35 +7,27 @@ import { ModalSurface } from '../../primitives/ModalSurface';
 import type { SectionProps } from '../types';
 
 /**
- * 更多与设置（2026-11-28 重排；2026-11-29 我的页 Phase 1 收敛）：只放**导航、帮助与隐私**，不放业务数字。
+ * 更多与设置（2026-11-28 重排；2026-11-29 Phase 1.5 按原型对齐）。
  *
- * 设置类内容（导出 / 数据来源 / 匿名统计）按规范 §0.4 不进首屏：
- * 导出与来源收在同一行的弹层里；「使用统计」是隐私开关，直接放进设置分组，不再藏进弹层。
+ * 原型 `我的页-仿真v2` 的 `rows` 是**一张无标题的列表卡**、4 行单行条目：
+ *   新手引导 / 重看一遍 ›；导出 / 数据来源 · 设置 ›；使用统计 · 已开启；清空本机数据 · 不可撤销 ›（红字）。
+ * 所以这里不再画分组标题，也不再给「使用统计」加一行说明（原型没有）；
+ * 导出与来源仍收进同一行的弹层，「使用统计」是隐私开关，直接在行内关。
  *
- * Phase 1 删掉「我的身份」与「附近精灵」两行：身份在首屏身份卡、附近在采集/附近卡片上，
- * 设置里不再重复占位。
+ * Phase 1 删掉「我的身份」与「附近精灵」两行：身份在首屏身份卡、附近在采集/附近卡片上。
  */
-function SettingsList({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-      <h2 className="px-s4 pb-s1 pt-s3 text-caption font-semibold tracking-wide text-ink-muted">
-        {title}
-      </h2>
-      <div className="divide-y divide-line">{children}</div>
-    </section>
-  );
-}
-
 function SettingsRow({
   testId,
   label,
   value,
   onClick,
+  danger = false,
 }: {
   testId: string;
   label: string;
   value?: string;
   onClick?: () => void;
+  danger?: boolean;
 }) {
   return (
     <button
@@ -43,7 +35,9 @@ function SettingsRow({
       onClick={onClick}
       disabled={!onClick}
       data-testid={testId}
-      className="flex min-h-12 w-full items-center gap-s2 px-s4 text-left text-body text-ink transition-colors active:bg-surface-sunken disabled:text-ink-muted disabled:active:bg-transparent"
+      className={`flex min-h-[44px] w-full items-center gap-s2 border-t border-line-soft text-left text-body transition-colors first:border-t-0 active:bg-surface-sunken disabled:active:bg-transparent ${
+        danger ? 'text-danger' : 'text-ink'
+      }`}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {value ? <span className="shrink-0 text-meta text-ink-muted">{value}</span> : null}
@@ -72,7 +66,10 @@ export function SettingsSection({ ctx }: SectionProps) {
 
   return (
     <div data-section="settings" className="space-y-s3">
-      <SettingsList title="设置与帮助">
+      <div
+        data-testid="profile-settings-list"
+        className="rounded-card border border-line bg-surface px-s3 py-s1 shadow-card"
+      >
         <SettingsRow testId="profile-guide" label="新手引导" value="重看一遍" onClick={ctx.onStartTour} />
         <SettingsRow
           testId="profile-settings-more"
@@ -80,17 +77,13 @@ export function SettingsSection({ ctx }: SectionProps) {
           value="设置"
           onClick={() => setSettingsOpen(true)}
         />
-        {/* 匿名统计（2026-11-28 CLEAN2）：从导入面板移进设置，保留随时关闭的入口 */}
+        {/* 匿名统计（2026-11-28 CLEAN2）：从导入面板移进设置，保留随时关闭的入口。
+            原型里这一行只有「使用统计 · 已开启」一个事实，所以开关按条目右侧的文字做。 */}
         <div
-          className="flex min-h-12 items-center gap-s2 px-s4 py-s1"
+          className="flex min-h-[44px] items-center gap-s2 border-t border-line-soft"
           data-testid="settings-analytics"
         >
-          <div className="min-w-0 flex-1">
-            <p className="text-body text-ink">使用统计</p>
-            <p className="text-meta text-ink-muted">
-              只记录「哪台设备用了哪个功能」，不含精灵内容
-            </p>
-          </div>
+          <span className="min-w-0 flex-1 truncate text-body text-ink">使用统计</span>
           <button
             type="button"
             role="switch"
@@ -102,23 +95,19 @@ export function SettingsSection({ ctx }: SectionProps) {
               setAnalyticsEnabled(next);
               setAnalyticsOn(next);
             }}
-            className={`min-h-8 shrink-0 rounded-md border px-2.5 text-meta font-medium ${
-              analyticsOn
-                ? 'border-accent bg-accent-soft text-accent-strong'
-                : 'border-line bg-surface text-ink-muted'
-            }`}
+            className="shrink-0 rounded-sm text-meta text-ink-muted transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {analyticsOn ? '已开启' : '已关闭'}
           </button>
         </div>
-        {/* 清空本机数据（2026-11-28 CLEAN2）：文件导入删除后保留的安全阀，只清本机 */}
         <SettingsRow
           testId="profile-settings-clear"
           label="清空本机数据"
           value="不可撤销"
+          danger
           onClick={() => setClearOpen(true)}
         />
-      </SettingsList>
+      </div>
 
       <ModalSurface
         open={settingsOpen}
@@ -166,7 +155,7 @@ export function SettingsSection({ ctx }: SectionProps) {
             清空本机的账号快照，以及由它派生的筛选、计划、「已换到」、本次新增等缓存。
           </p>
           <p>
-            云端那份还在：重新登录同一账号，点「私有同步 · 立即同步」就能拉回来。
+            云端那份还在：重新登录同一账号，点身份卡上的「同步 · 立即同步」就能拉回来。
             <strong className="font-semibold"> 不想丢数据，请先同步一次。</strong>
           </p>
           <p className="rounded-tile border border-rose-200 bg-rose-50 px-s3 py-s2 text-rose-700">

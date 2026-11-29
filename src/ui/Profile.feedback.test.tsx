@@ -46,37 +46,17 @@ afterEach(async () => {
 const renderData = () =>
   render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
 
-describe('② 页内跳转不被顶栏盖住', () => {
-  test('「采集数据」的落点带 scroll-mt-24（96px），标题不会被 88px 的 sticky 头吃掉', async () => {
-    // 2026-11-28 重排后：入口/采集块只在有本机数据时出现，先塞一份
-    await writeSnapshots([
-      {
-        accountName: '测试甲',
-        gameId: 1,
-        exportedAt: '2026-11-28T00:00:00.000Z',
-        importedAt: '2026-11-28T00:00:00.000Z',
-        pets: [],
-        eggs: [],
-      },
-    ]);
-    await refreshSnapshots();
-    const scrollIntoView = vi.fn();
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = scrollIntoView;
-    try {
-      renderData();
+describe('② 采集入口就地展开，不再滚到页尾', () => {
+  test('「单次采集」在采集卡下展开本机采集面板，带教程锚点 profile-sync', async () => {
+    // 新用户/老用户都一样：采集卡常驻（2026-11-29 Phase 1.5）
+    renderData();
 
-      fireEvent.click(screen.getByTestId('profile-entry-collect'));
+    expect(screen.queryByTestId('profile-collect')).toBeNull();
+    fireEvent.click(screen.getByTestId('profile-entry-collect'));
 
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
-      // 96px > 顶栏 88px：滚动目标自己让出头部高度，不再靠调用点各减一次
-      const target = screen.getByTestId('profile-collect');
-      expect(target.className).toContain('scroll-mt-24');
-      // 落点块里的标题「本机采集」在这个块内，跟着一起让位
-      expect(within(target).getByRole('heading', { name: '本机采集' })).toBeTruthy();
-    } finally {
-      Element.prototype.scrollIntoView = original;
-    }
+    const panel = screen.getByTestId('profile-collect');
+    expect(panel).toHaveAttribute('data-tour', 'profile-sync');
+    expect(within(panel).getByTestId('native-collector-fallback')).toBeTruthy();
   });
 });
 
@@ -128,9 +108,9 @@ describe('④ 点击与切换的反馈', () => {
   });
 });
 
-describe('① 概览卡不再有伪同步按钮', () => {
-  test('已登录：右上角什么都不放，同步只留在「私有同步」卡里', async () => {
-    // 2026-11-28 重排后：新用户首屏不出现「采集与同步」，先给一份本机数据
+describe('① 身份卡的「同步」是真同步入口', () => {
+  test('已登录：同步放在身份卡里，点开就是「立即同步」', async () => {
+    // 新版式无数据也常驻卡片；先给一份本机数据更接近真实状态
     await writeSnapshots([
       {
         accountName: '测试甲',
@@ -146,20 +126,20 @@ describe('① 概览卡不再有伪同步按钮', () => {
     try {
       renderData();
 
-      expect(screen.queryByTestId('profile-header-action')).toBeNull();
-      expect(screen.getByTestId('profile-header')).not.toHaveTextContent('同步');
-      // 真正执行同步的按钮仍在下面那张卡里
-      expect(
-        within(screen.getByTestId('profile-sync-block')).getByTestId('account-sync'),
-      ).toHaveTextContent('立即同步');
+      // 页面上没有独立的「私有同步」卡了（2026-11-29 Phase 1.5）
+      expect(screen.queryByTestId('profile-sync-block')).toBeNull();
+      expect(screen.getByTestId('profile-header-sync')).toHaveTextContent('同步');
+      fireEvent.click(screen.getByTestId('profile-header-sync'));
+      expect(screen.getByTestId('account-sync')).toHaveTextContent('立即同步');
     } finally {
       window.localStorage.clear();
     }
   });
 
-  test('未登录：右上角仍给「登录」，这是本机模式的唯一动作', () => {
+  test('未登录：身份卡右侧是「注册」+「登录」', () => {
     renderData();
 
+    expect(screen.getByTestId('profile-header-register')).toHaveTextContent('注册');
     expect(screen.getByTestId('profile-header-action')).toHaveTextContent('登录');
   });
 });

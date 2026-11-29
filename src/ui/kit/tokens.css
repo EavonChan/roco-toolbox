@@ -44,6 +44,8 @@
   --c-sky-700: #0369a1;
   --c-pink-50: #fdf2f8;
   --c-pink-200: #fbcfe8;
+  /* 页面底色：原型 `我的` 页 body 的 #eef2f7（卡片 #fff 靠它显形，不属于调色板主序） */
+  --c-page: #eef2f7;
 
   /* ---------- ② semantic · 字号与行高 ----------
      收敛自现状 19 种字号（见 docs/设计系统/DESIGN1-tokens与原语-2026-11-28.md）：
@@ -86,6 +88,8 @@
   --color-surface: var(--c-white);
   --color-surface-sunken: var(--c-slate-50);
   --color-surface-raised: var(--c-slate-100);
+  /* 整页底色（我的页原型 `#eef2f7`）；卡片仍是 surface，靠描边 / 阴影分开 */
+  --color-page: var(--c-page);
 
   --color-line: var(--c-slate-200);
   --color-line-strong: var(--c-slate-300);

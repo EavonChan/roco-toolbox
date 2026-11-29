@@ -28,7 +28,11 @@ export interface ProfilePageContext {
   todos: ProfileTodos;
   /** 头像（2026-11-28）：点头像直接换；未登录时由页面给提示 */
   onOpenAvatar: () => void;
-  onCollect: () => void;
+  /**
+   * 页面里别处要打开采集卡下的本机采集面板（2026-11-29 Phase 1.5）：
+   * 递增请求号，采集/附近卡监听到变化就把采集面板展开。
+   */
+  collectorRequest: number;
   onGoEggStock: () => void;
   onGoGroups: () => void;
   /** 导入结果里的「去小组查看」走导航意图（open-groups），与入口格子的分区跳转不同 */
@@ -37,8 +41,6 @@ export interface ProfilePageContext {
   onGoNearby: () => void;
   /** 采集历史「看看板」：跳到看板页（2026-11-29 我的页 Phase 1） */
   onGoDashboard?: () => void;
-  /** 采集历史「重新导入」占位：由页面决定落到哪（Phase 1 = 滚到本机采集），不在这里真导入 */
-  onReimportCapture?: () => void;
   onStartTour?: () => void;
   autoConflict: import('../../api/session').CloudMeta | null;
   onAutoConflictHandled: () => void;
@@ -57,9 +59,3 @@ export interface SectionDef {
   /** 什么时候出现；false = 不渲染、不占高度 */
   when?: (ctx: ProfilePageContext) => boolean;
 }
-
-/** 有本机数据才显示「三个数字 / 三个入口 / 采集与同步」。 */
-export const hasData = (ctx: ProfilePageContext): boolean => ctx.snapshots.length > 0;
-
-/** 新用户：读完了、但一份数据都没有。 */
-export const isNewUser = (ctx: ProfilePageContext): boolean => ctx.loaded && ctx.snapshots.length === 0;

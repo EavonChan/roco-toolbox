@@ -65,18 +65,18 @@ describe('App', () => {
     expect(screen.getByTestId('collection-groups')).toBeTruthy();
   });
 
-  test('壳把采集内容注入时自动切到「我的 · 采集与同步」（否则分享会被静默搁置）', async () => {
+  test('壳把采集内容注入时自动切到「我的」（否则分享会被静默搁置）', async () => {
     presetFirstRunSeen();
     await saveSnapshot(snapshot('账号甲'));
     resetSnapshotCacheForTest();
 
     render(<App />);
     // 2026-10-25：导入后不再自动跳看板，首次打开也停在「我的」
-    await waitFor(() => expect(screen.getByTestId('profile-collect')).toBeDefined());
+    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeDefined());
 
     fireEvent(window, new Event('roco-share'));
 
-    await waitFor(() => expect(screen.getByTestId('profile-collect')).toBeDefined());
+    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeDefined());
     // 文件导入 UI 已删除；分享消费改由首页级的 captureIngest 监听接管
     expect(screen.queryByTestId('import-input')).toBeNull();
   });
@@ -160,14 +160,13 @@ describe('App', () => {
       render(<App />);
       fireEvent.click(screen.getByRole('button', { name: '我的' }));
       await waitFor(() => expect(screen.getByTestId('profile-header')).toBeTruthy());
-      // 2026-11-29 我的页 Phase 1：设置里的「我的身份」行删了，
-      // 未登录时用身份卡右上角的「登录」进二级分区
+      // 2026-11-29 Phase 1.5：名字进「我的身份」二级分区（身份卡右侧是注册/登录）
       await waitFor(() =>
-        expect(screen.getByTestId('profile-header-action')).toBeTruthy(),
+        expect(screen.getByTestId('profile-header-identity')).toBeTruthy(),
       );
 
       // 进二级分区：滚顶（返回按钮旁的「‹ 返回我的」在原位）
-      fireEvent.click(screen.getByTestId('profile-header-action'));
+      fireEvent.click(screen.getByTestId('profile-header-identity'));
       expect(screen.getByTestId('profile-identity-intro')).toBeTruthy();
       expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 0 }));
 
@@ -181,7 +180,7 @@ describe('App', () => {
         configurable: true,
         value: 1012,
       });
-      fireEvent.click(screen.getByTestId('profile-header-action'));
+      fireEvent.click(screen.getByTestId('profile-header-identity'));
       fireEvent.click(screen.getByTestId('profile-section-data'));
       expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 200 }));
     } finally {

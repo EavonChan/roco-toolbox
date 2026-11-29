@@ -55,11 +55,13 @@ test('看板首页展示两块进度卡与署名', async ({ page }) => {
 
 test('导入抓包数据后看板给出进度与建议', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('还没有数据')).toBeVisible();
+  // 2026-11-29 Phase 1.5：「我的」页 S0 不再有大虚线空态，卡片常驻写「暂无」
+  await expect(page.getByTestId('profile-collect-card')).toContainText('暂无采集记录');
 
   await importFixtures(page, ['src/domain/__fixtures__/backup-sample.json']);
 
-  await expect(page.getByText('还没有数据')).toHaveCount(0);
+  // 导入后角色出现在身份卡 chips 行
+  await expect(page.getByTestId('profile-header-roles')).toContainText('测试甲');
   await openTab(page, '看板');
   await expect(
     page.getByTestId('progress-card-action-mother').getByRole('heading', { name: '母本全收集' }),
@@ -100,7 +102,8 @@ test('「清空本机数据」一键清空已导入的数据（设置里二次�
   await expect(page.getByTestId('clear-local-dialog')).toContainText('此操作不可撤销');
   await page.getByTestId('clear-local-confirm').click();
 
-  await expect(page.getByTestId('profile-new-user-empty')).toBeVisible();
+  // 2026-11-29 Phase 1.5：清空后卡片照常渲染（0 / 暂无），不再有大虚线空态
+  await expect(page.getByTestId('profile-collect-card')).toContainText('暂无采集记录');
   // 清空后回到看板：两块进度归零
   await openTab(page, '看板');
   await expectProgressZero(page);
@@ -137,7 +140,8 @@ test('导出全部数据（离线备份）：下载文件名正确，清空后�
   await expect(page.getByTestId('profile-settings-dialog')).toHaveCount(0);
   await page.getByTestId('profile-settings-clear').click();
   await page.getByTestId('clear-local-confirm').click();
-  await expect(page.getByTestId('profile-new-user-empty')).toBeVisible();
+  // 2026-11-29 Phase 1.5：清空后卡片照常渲染（0 / 暂无），不再有大虚线空态
+  await expect(page.getByTestId('profile-collect-card')).toContainText('暂无采集记录');
 
   await openTab(page, '看板');
   await expectProgressZero(page);

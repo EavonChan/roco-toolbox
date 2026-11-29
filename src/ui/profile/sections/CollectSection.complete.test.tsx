@@ -118,7 +118,7 @@ describe('采集卡一次性完成态（两卡版）', () => {
     render(<CollectSection ctx={makeCtx()} />);
     await screen.findByTestId('profile-collect-complete');
 
-    fireEvent.click(screen.getByTestId('native-collector-start'));
+    fireEvent.click(screen.getByRole('button', { name: '开始采集' }));
 
     expect(screen.queryByTestId('profile-collect-complete')).toBeNull();
     expect(auto.clear).toHaveBeenCalled();
@@ -148,8 +148,7 @@ describe('采集卡一次性完成态（两卡版）', () => {
 
     render(<CollectSection ctx={makeCtx()} />);
 
-    expect(await screen.findByTestId('native-collector')).toBeTruthy();
-    expect(screen.queryByTestId('profile-collect-complete')).toBeNull();
+    expect(await screen.findByTestId('native-collector')).toBeTruthy();    expect(screen.queryByTestId('profile-collect-complete')).toBeNull();
     expect(screen.queryByTestId('profile-collect-import-failed')).toBeNull();
     expect(screen.queryByTestId('profile-collect-state')).toBeNull();
   });
