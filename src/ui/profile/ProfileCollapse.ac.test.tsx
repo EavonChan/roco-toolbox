@@ -23,7 +23,7 @@ function s1(): ProfilePageContext {
     accountName: '测试甲',
     avatar: null,
     avatarNotice: null,
-    todos: { loaded: true, known: true },
+    todos: { loaded: true, known: true, nearbyTargets: 0 },
   });
 }
 
