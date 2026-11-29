@@ -19,7 +19,8 @@ import { SegmentedControl } from './primitives/SegmentedControl';
  * - 性格 / 声音 / 体型支持多选（2026-11-08）：同一维度里选中任意一个即算该维度命中；
  *   性别公母互斥，保持单选。
  * - 匹配方式「满足其一 / 全部满足」管的是维度之间的关系；一个维度都没选 = 没设目标，永不变色。
- * - 阈值与雷达牌子同口径（±96dB 婉转声/粗嗓门、体重百分位 ≥98/≤2 大块头/小不点）。
+ * - 阈值与雷达牌子同源（±96dB 婉转声/粗嗓门；体型走 `classifyBodySize` 的显式结果，
+ *   体重与身高同时到顶 / 到底才算大块头 / 小不点，2026-11-29 AC-55）。
  */
 export function NearbyBattleCard({ encounter }: { encounter: SeasonEncounter | null }) {
   const target = useBattleTarget();

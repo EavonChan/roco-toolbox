@@ -227,11 +227,28 @@ describe('列表口径：总范围 × 战斗目标维度筛选', () => {
 
   test('单维度勾选：只放行命中项，其他维度不设限', () => {
     const payload = build([
-      pet({ key: 'big', weightPct: 99 }),
-      pet({ key: 'small', weightPct: 1 }),
-      pet({ key: 'unknown', weightPct: null }),
+      pet({ key: 'big', kinds: ['big'], weightPct: 50 }),
+      pet({ key: 'small', kinds: ['small'], weightPct: 50 }),
+      pet({ key: 'unknown', kinds: [], weightPct: null }),
     ], {}, { filter: 'all', target: target({ bodies: ['big'] }) });
     expect(payload.pets.map((item) => item.key)).toEqual(['big']);
+  });
+
+  test('体型筛选按列表牌子（classifyBodySize 结果），不看体重百分位（AC-55 同源）', () => {
+    const payload = build([
+      // 百分位很低但牌子是大块头 → 以牌子为准（百分位只用于显示）
+      pet({ key: 'kindsBig', kinds: ['big'], weightPct: 50 }),
+      // 百分位 99 但没有体型牌（例如身高没到底）→ 不命中
+      pet({ key: 'pctOnly', kinds: [], weightPct: 99 }),
+      // 25.33kg 小翼龙：百分位四舍五入是 2%，但没有体型牌 → 不命中小不点
+      pet({ key: 'borderline', kinds: [], weightPct: 2 }),
+    ], {}, { filter: 'all', target: target({ bodies: ['big'] }) });
+    expect(payload.pets.map((item) => item.key)).toEqual(['kindsBig']);
+    const small = build([
+      pet({ key: 'pctOnly', kinds: [], weightPct: 2 }),
+      pet({ key: 'kindsSmall', kinds: ['small'], weightPct: 2 }),
+    ], {}, { filter: 'all', target: target({ bodies: ['small'] }) });
+    expect(small.pets.map((item) => item.key)).toEqual(['kindsSmall']);
   });
 
   test('性别 / 声音 / 性格单维度勾选同样只放行命中项', () => {
@@ -259,7 +276,7 @@ describe('列表口径：总范围 × 战斗目标维度筛选', () => {
   test('多维度 any：命中任一维度即放行', () => {
     const pets = [
       pet({ key: 'voice', voiceDb: 100 }),
-      pet({ key: 'body', weightPct: 99 }),
+      pet({ key: 'body', kinds: ['big'] }),
       pet({ key: 'none', voiceDb: 0, weightPct: 50 }),
     ];
     const payload = build(pets, {}, {
@@ -270,9 +287,9 @@ describe('列表口径：总范围 × 战斗目标维度筛选', () => {
 
   test('多维度 all：必须全部维度都命中', () => {
     const pets = [
-      pet({ key: 'both', voiceDb: 100, weightPct: 99 }),
+      pet({ key: 'both', voiceDb: 100, kinds: ['big'] }),
       pet({ key: 'voice', voiceDb: 100, weightPct: 50 }),
-      pet({ key: 'body', voiceDb: 0, weightPct: 99 }),
+      pet({ key: 'body', voiceDb: 0, kinds: ['big'] }),
     ];
     const payload = build(pets, {}, {
       target: target({ voices: ['+100'], bodies: ['big'], mode: 'all' }),

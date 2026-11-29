@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SeasonEncounter } from './captureProgress';
+import { seasonEncounterOf } from './inspectCapture';
 import {
   battleTargetHit,
   getBattleTarget,
@@ -14,6 +15,15 @@ const encounter = (overrides: Partial<SeasonEncounter> = {}): SeasonEncounter =>
   gender: '公', height: 180, weight: 82000, heightPct: 45, weightPct: 30, voiceDb: 14,
   ...overrides,
 });
+
+/**
+ * petId 3209 小翼龙的真实奇遇记录（体重 25.1~36.5kg / 阈值 25.328、36.272；
+ * 身高 0.61~0.87m / 阈值 0.6152、0.8648）→ 走与悬浮窗完全同一条链。
+ */
+const xiaoyilong = (weight: number, height: number): SeasonEncounter => seasonEncounterOf({
+  formId: 1646, guardName: '龙棋士', unitId: 3209, level: 42, natureId: 23,
+  natureConfirmed: true, genderId: 1, height, weight, bloodId: 24, voiceDb: 0,
+})!;
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -77,16 +87,30 @@ describe('战斗强提醒目标（battleTargetStore）', () => {
     expect(battleTargetHit(getBattleTarget(), encounter({ voiceDb: 96 }))).toBe(false);
   });
 
-  test('体型牌：体重百分位 ≥98 / ≤2；多选取或', () => {
+  test('体型牌：与列表同源（体重与身高同时到顶/到底），不看百分位；多选取或', () => {
     setBattleTarget({ bodies: ['big'] });
-    expect(battleTargetHit(getBattleTarget(), encounter({ weightPct: 98 }))).toBe(true);
-    expect(battleTargetHit(getBattleTarget(), encounter({ weightPct: 97 }))).toBe(false);
-    // 图鉴缺区间（null）不算命中
-    expect(battleTargetHit(getBattleTarget(), encounter({ weightPct: null }))).toBe(false);
+    expect(battleTargetHit(getBattleTarget(), xiaoyilong(36280, 87))).toBe(true);
+    // 差 0.01kg 就不算大块头
+    expect(battleTargetHit(getBattleTarget(), xiaoyilong(36270, 87))).toBe(false);
+    // 只有百分位、没有体型牌（图鉴缺身高区间等）→ 判不了，不算命中
+    expect(battleTargetHit(getBattleTarget(), encounter({ weightPct: 98, bodyKinds: [] }))).toBe(false);
     setBattleTarget({ bodies: ['big', 'small'] });
-    expect(battleTargetHit(getBattleTarget(), encounter({ weightPct: 2 }))).toBe(true);
-    expect(battleTargetHit(getBattleTarget(), encounter({ weightPct: 98 }))).toBe(true);
-    expect(battleTargetHit(getBattleTarget(), encounter({ weightPct: 50 }))).toBe(false);
+    expect(battleTargetHit(getBattleTarget(), xiaoyilong(25320, 61))).toBe(true);
+    expect(battleTargetHit(getBattleTarget(), xiaoyilong(36280, 87))).toBe(true);
+    // 体重到底但身高正常 → 不算小不点
+    expect(battleTargetHit(getBattleTarget(), xiaoyilong(25320, 70))).toBe(false);
+    // 显式体型牌优先：百分位 50% 但判了大块头 → 命中（证明不再看 pct）
+    expect(battleTargetHit(getBattleTarget(), encounter({ weightPct: 50, bodyKinds: ['big'] }))).toBe(true);
+  });
+
+  test('AC-55 25.33kg + 0.61m（百分位显示 2）不命中小不点；25.32kg 才命中', () => {
+    setBattleTarget({ bodies: ['small'] });
+    const userCaught = xiaoyilong(25330, 61);
+    // 显示用的百分位是四舍五入后的 2%，旧口径 `pct <= 2` 会误判成小不点
+    expect(userCaught.weightPct).toBe(2);
+    expect(userCaught.bodyKinds).toEqual([]);
+    expect(battleTargetHit(getBattleTarget(), userCaught)).toBe(false);
+    expect(battleTargetHit(getBattleTarget(), xiaoyilong(25320, 61))).toBe(true);
   });
 
   test('性别匹配（公母互斥，保持单选）', () => {

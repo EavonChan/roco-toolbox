@@ -1,7 +1,7 @@
 import type { DesktopOverlayPet, DesktopOverlayPayload } from '../collector/desktopOverlay';
 import type { LiveNearbyPet } from '../collector/captureProgress';
 import type { NearbySnapshot } from '../collector/nearbyStore';
-import { battleTargetAllows, getBattleTarget, type BattleTarget } from '../collector/battleTargetStore';
+import { battleTargetAllows, bodyKindsOf, getBattleTarget, type BattleTarget } from '../collector/battleTargetStore';
 import { buildRadar } from '../pcap/nearbyRadar';
 import { getNearbyFilter, nearbyFilterAllows, type NearbyFilter } from './nearbyFilterStore';
 import { getNearbyTargets, nearbyRangeAllows, nearbyTargetAllows } from './nearbyTargetStore';
@@ -55,7 +55,8 @@ export function isOverlayTarget(
     nature: pet.nature || null,
     gender: pet.gender || null,
     voiceDb: pet.voiceDb ?? null,
-    weightPct: pet.weightPct ?? null,
+    // 体型牌与附近列表同源（decorateWildPet → classifyBodySize），不按百分位反推
+    bodyKinds: bodyKindsOf(pet.kinds),
   });
 }
 

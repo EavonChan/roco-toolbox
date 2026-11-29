@@ -11,7 +11,8 @@ import type { SeasonEncounter } from './captureProgress';
  * - 同一维度里选了多个值时，**任意一个值匹配就算该维度命中**（多选 = 维度内取或）；
  * - 「满足其一 / 全部满足」管的是**维度之间**的关系。
  * 声音档位与全站筛选共用 {@link matchesVoiceOption}：`+100` / `-100` / `婉转声` / `粗嗓门`；
- * 体型沿用雷达牌子口径：体重百分位 ≥98 大块头 / ≤2 小不点。
+ * 体型与雷达牌子 / 战斗卡同源：`classifyBodySize` 算好的显式结果（体重与身高同时到顶 / 到底），
+ * 不再看体重百分位（2026-11-29 AC-55，避免三处判定口径不一致）。
  */
 export interface BattleTarget {
   /** 目标性格（多选，如 ['勇敢','胆小']）；空数组 = 不限 */
@@ -96,7 +97,17 @@ export interface BattleTargetFacts {
   nature: string | null;
   gender: string | null;
   voiceDb: number | null;
-  weightPct: number | null;
+  /**
+   * 体型牌（2026-11-29 AC-55）：`classifyBodySize` 算好的显式结果
+   * （体重与身高**同时**到顶 / 到底），与附近列表 / 战斗卡 / 悬浮球同源。
+   * 缺省或空数组 = 判不了（图鉴缺区间 / 缺身高体重），不猜、不算命中。
+   */
+  bodyKinds?: readonly ('small' | 'big')[];
+}
+
+/** 从牌子列表里挑出体型牌（附近精灵的 `kinds` 与悬浮窗共用）。 */
+export function bodyKindsOf(kinds: readonly string[]): Array<'small' | 'big'> {
+  return kinds.filter((kind): kind is 'small' | 'big' => kind === 'small' || kind === 'big');
 }
 
 /** [设了该维度吗, 该维度命中吗]；维度内多选取或。 */
@@ -110,8 +121,7 @@ function targetChecks(target: BattleTarget, facts: BattleTargetFacts): Array<[bo
     ],
     [
       target.bodies.length > 0,
-      target.bodies.some((body) =>
-        body === 'big' ? (facts.weightPct ?? 0) >= 98 : (facts.weightPct ?? 100) <= 2),
+      target.bodies.some((body) => facts.bodyKinds?.includes(body) === true),
     ],
   ];
 }
@@ -132,7 +142,7 @@ export function battleTargetHit(target: BattleTarget, encounter: SeasonEncounter
     nature: encounter.natureConfirmed ? encounter.nature : null,
     gender: encounter.gender || null,
     voiceDb: encounter.voiceDb ?? null,
-    weightPct: encounter.weightPct ?? null,
+    bodyKinds: encounter.bodyKinds ?? [],
   }) === true;
 }
 
