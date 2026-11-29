@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ProfileHome } from './ProfileHome';
 import { makeCtx, sampleSnapshot } from './testContext';
 import type { ProfilePageContext } from './types';
@@ -95,7 +95,7 @@ describe('AC-40 点角色 chip → 我的角色面板（含 UID / Lv / 备注 / 
 
 describe('AC-41 单次采集 = 原型 startSingle（进度面板，不跳页）', () => {
   test('AC-41 [S1] 点「单次采集」后按钮变「采集中…」并出现进度/阶段检查', () => {
-    const onNavigate = viFn();
+    const onNavigate = vi.fn();
     const ctx = { ...s1(), onNavigate };
     render(<ProfileHome ctx={ctx} />);
 
@@ -111,7 +111,7 @@ describe('AC-41 单次采集 = 原型 startSingle（进度面板，不跳页）'
 
 describe('AC-42 持续采集 = 原型 startLive（就地实时面板，不跳页）', () => {
   test('AC-42 [S1] 点「持续采集」后出现「持续采集中」与 MiB，且不跳页', () => {
-    const onNavigate = viFn();
+    const onNavigate = vi.fn();
     const ctx = { ...s1(), onNavigate };
     render(<ProfileHome ctx={ctx} />);
 
@@ -124,13 +124,3 @@ describe('AC-42 持续采集 = 原型 startLive（就地实时面板，不跳页
     expect(onNavigate).not.toHaveBeenCalled();
   });
 });
-
-/** 极简 vi.fn 替身，避免为了一个断言引入额外 import 语法 */
-function viFn() {
-  const fn = (...args: unknown[]) => {
-    (fn as unknown as { calls: unknown[][] }).calls.push(args);
-    return undefined;
-  };
-  (fn as unknown as { calls: unknown[][] }).calls = [];
-  return fn as unknown as (...args: unknown[]) => never;
-}
