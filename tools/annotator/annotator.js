@@ -216,63 +216,73 @@
       const style = document.createElement('style');
       style.textContent = `
         :host{all:initial}
+        :host{all:initial}
         .wrap{position:fixed;inset:0;pointer-events:none;z-index:${Z};
           font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-          color:#e8edf5;--ok:#43c98b;--warn:#f0b23e;--bad:#ef6b6b;--dim:#8b98a9;--bg:#151a21cc}
-        .on .pill{background:#1f7a52}
+          color:#1f2733;--ink:#1f2733;--dim:#6b7787;--line:#e3e8ef;--ok:#1a9b63;--warn:#c98a12;--bad:#d94b4b;
+          --card:#fffffff7;--hover:#f2f5f9}
+        .on .pill{background:#e8f7ef;border-color:#9ad7b6;color:#137a4d}
         .pill{position:fixed;right:16px;bottom:16px;pointer-events:auto;display:flex;align-items:center;gap:8px;
-          padding:7px 12px;border-radius:999px;background:#1c2330f2;color:#fff;border:1px solid #ffffff26;
-          box-shadow:0 6px 20px #0009;cursor:pointer;user-select:none;font-weight:600}
+          padding:7px 12px;border-radius:999px;background:#fffffff2;color:#39434f;border:1px solid #d9e0e9;
+          box-shadow:0 6px 18px #0b122020;cursor:pointer;user-select:none;font-weight:600}
         .pill b{font-variant-numeric:tabular-nums}
-        .pill .k{opacity:.55;font-weight:400;font-size:11px;border:1px solid #ffffff33;border-radius:4px;padding:0 4px}
-        .hl{position:fixed;pointer-events:none;border:2px solid #4ea1ff;background:#4ea1ff1a;border-radius:3px;display:none}
-        .hl .tag{position:absolute;left:-2px;top:-22px;background:#4ea1ff;color:#04121f;font-size:11px;font-weight:700;
+        .pill .k{opacity:.6;font-weight:500;font-size:11px;border:1px solid #cfd8e3;border-radius:4px;padding:0 4px}
+        .hl{position:fixed;pointer-events:none;border:2px solid #2f7ff0;background:#2f7ff014;border-radius:3px;display:none}
+        .hl .tag{position:absolute;left:-2px;top:-22px;background:#2f7ff0;color:#fff;font-size:11px;font-weight:700;
           padding:1px 6px;border-radius:4px;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
         .pin{position:absolute;pointer-events:auto;min-width:20px;height:20px;border-radius:10px;padding:0 5px;
           display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
-          color:#04121f;background:var(--ok);border:2px solid #0b1220;cursor:pointer;
-          box-shadow:0 2px 8px #0007;font-variant-numeric:tabular-nums}
+          color:#fff;background:var(--ok);border:2px solid #fff;cursor:pointer;
+          box-shadow:0 2px 8px #0b122028;font-variant-numeric:tabular-nums}
         .pin.st-fixed{background:#8b98a9}
-        .pin.st-verified{background:#4ea1ff}
-        .pin.st-orphan{background:var(--bad);color:#fff}
+        .pin.st-verified{background:#2f7ff0}
+        .pin.st-orphan{background:var(--bad)}
         .pin.flash{animation:pulse .5s ease-in-out 3}
         @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}
-        .editor{position:fixed;pointer-events:auto;width:290px;background:var(--bg);backdrop-filter:blur(8px);
-          border:1px solid #ffffff26;border-radius:10px;padding:10px;box-shadow:0 12px 32px #000a;display:none}
-        .editor textarea{width:100%;box-sizing:border-box;height:64px;resize:vertical;background:#0d131b;color:#e8edf5;
-          border:1px solid #ffffff26;border-radius:6px;padding:7px 8px;font:inherit;outline:none}
-        .editor textarea:focus{border-color:#4ea1ff}
+        .editor{position:fixed;pointer-events:auto;width:290px;background:var(--card);backdrop-filter:blur(8px);
+          border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 12px 32px #0b122024;display:none}
+        .editor textarea{width:100%;box-sizing:border-box;height:64px;resize:vertical;background:#fff;color:var(--ink);
+          border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:inherit;outline:none}
+        .editor textarea:focus{border-color:#2f7ff0;box-shadow:0 0 0 3px #2f7ff01f}
         .editor .meta{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:11px;color:var(--dim);
           white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .editor .src{color:#7fb8ff}
-        .editor .hint{margin-top:6px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between}
-        .editor .hint em{font-style:normal;color:#c9d6e6}
-        .drawer{position:fixed;top:0;right:0;height:100%;width:330px;background:#10151cf7;backdrop-filter:blur(10px);
-          border-left:1px solid #ffffff1f;pointer-events:auto;display:none;flex-direction:column;z-index:${Z + 1}}
-        .drawer header{padding:10px 12px;border-bottom:1px solid #ffffff1a;display:flex;align-items:center;gap:8px}
-        .drawer header h3{margin:0;font-size:13px;flex:1}
+        .editor .src{color:#2f7ff0}
+        .editor .dup{color:var(--warn)}
+        .editor .hint{margin-top:6px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between;gap:8px}
+        .editor .hint em{font-style:normal;color:#3f4a59;font-weight:600}
+        .editor .ed-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+        .editor .ed-acts button{border:1px solid #d9e0e9;background:#fff;color:#3f4a59;border-radius:6px;
+          padding:5px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+        .editor .ed-acts button:hover{border-color:#2f7ff0;color:#2f7ff0}
+        .editor .ed-acts button.primary{background:#1a9b63;border-color:#1a9b63;color:#fff}
+        .editor .ed-acts button.primary:hover{background:#158a57;border-color:#158a57;color:#fff}
+        .drawer{position:fixed;top:0;right:0;height:100%;width:330px;background:#fffffff7;backdrop-filter:blur(10px);
+          border-left:1px solid var(--line);pointer-events:auto;display:none;flex-direction:column;z-index:${Z + 1};
+          box-shadow:-12px 0 32px #0b122014}
+        .drawer header{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+        .drawer header h3{margin:0;font-size:13px;flex:1;color:var(--ink)}
         .drawer .stat{font-size:11px;color:var(--dim)}
         .drawer .list{overflow:auto;flex:1;padding:6px}
         .drawer .grp{margin:8px 4px 4px;font-size:11px;color:var(--dim);display:flex;gap:6px;align-items:center}
         .drawer .row{display:flex;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;align-items:flex-start}
-        .drawer .row:hover{background:#ffffff10}
-        .drawer .row.sel{background:#4ea1ff26;outline:1px solid #4ea1ff66}
-        .drawer .row .n{flex:none;width:20px;height:20px;border-radius:10px;background:var(--ok);color:#04121f;
+        .drawer .row:hover{background:var(--hover)}
+        .drawer .row.sel{background:#2f7ff014;outline:1px solid #2f7ff040}
+        .drawer .row .n{flex:none;width:20px;height:20px;border-radius:10px;background:var(--ok);color:#fff;
           font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
         .drawer .row.st-fixed .n{background:#8b98a9}
-        .drawer .row.st-verified .n{background:#4ea1ff}
-        .drawer .row.st-orphan .n{background:var(--bad);color:#fff}
+        .drawer .row.st-verified .n{background:#2f7ff0}
+        .drawer .row.st-orphan .n{background:var(--bad)}
         .drawer .row .body{flex:1;min-width:0}
-        .drawer .row .note{font-size:12px;color:#e8edf5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .drawer .row .note{font-size:12px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .drawer .row .sub{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .drawer .acts{display:flex;gap:6px;padding:8px 12px;border-top:1px solid #ffffff1a;flex-wrap:wrap}
-        .drawer button{background:#1c2330;color:#cfd9e6;border:1px solid #ffffff26;border-radius:6px;
+        .drawer .acts{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+        .drawer button{background:#fff;color:#3f4a59;border:1px solid #d9e0e9;border-radius:6px;
           padding:4px 8px;font:inherit;font-size:12px;cursor:pointer}
-        .drawer button:hover{border-color:#4ea1ff;color:#fff}
-        .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#1c2330f2;color:#fff;
-          border:1px solid #ffffff26;border-radius:8px;padding:7px 12px;box-shadow:0 8px 24px #000a;display:none;
+        .drawer button:hover{border-color:#2f7ff0;color:#2f7ff0}
+        .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#fffffff7;color:var(--ink);
+          border:1px solid var(--line);border-radius:8px;padding:7px 12px;box-shadow:0 8px 24px #0b122018;display:none;
           pointer-events:none;max-width:80vw}
-        .toast.bad{background:#7f1d1df2;border-color:#ef6b6b}
+        .toast.bad{background:#fdecec;border-color:#f0b4b4;color:#a32323}
         .crosshair-on *{cursor:crosshair !important}
       `;
       shadow.appendChild(style);
@@ -287,6 +297,7 @@
           <div class="meta"><span class="sel"></span><span class="src"></span></div>
           <textarea placeholder="要改什么？（Enter 保存 · Esc 取消）"></textarea>
           <div class="hint"><span class="dup"></span><span><em>Enter</em> 保存 · <em>Esc</em> 取消</span></div>
+          <div class="ed-acts"><button data-act="save" class="primary">保存</button><button data-act="cancel">取消</button></div>
         </div>
         <div class="drawer">
           <header><h3>标注</h3><span class="stat"></span></header>
@@ -410,12 +421,19 @@
       this.setAnnotate(!this.annotate);
     },
 
-    /** 空格按住时把整个浮层让开，让页面能正常点 */
+    /** 空格按住时把整个浮层让开，让页面能正常点；松开后才恢复标注 */
     setPassthrough(on) {
       this.spaceHeld = on;
       ui.refs.wrap.style.pointerEvents = 'none';
       document.documentElement.classList.toggle('crosshair-on', !on && this.annotate);
-      if (on) ui.hideHighlight();
+      if (on) {
+        // 按住空格先收掉输入框，否则它挡着页面没法操作
+        ui.closeEditor();
+        ui.hideHighlight();
+      } else {
+        // 松手瞬间会补一个 click（mousedown 在空格期间、click 在松手后），不屏蔽就会莫名弹输入框
+        this._suppressClicksUntil = Date.now() + 260;
+      }
     },
   };
 
@@ -424,7 +442,6 @@
   const list = {
     selected: -1,
     visibleItems() {
-      const route = router.current();
       return store.items.filter((i) => i.route === route);
     },
     render() {
@@ -701,7 +718,7 @@
         }
         if (k === ' ' && modes.annotate && !modes.spaceHeld) {
           modes.setPassthrough(true);
-          return;
+          e.preventDefault();
         }
         if (k === 'Escape') {
           if (ui._drawerOpen) return ui.toggleDrawer(false);
@@ -770,6 +787,7 @@
       'click',
       (e) => {
         if (!modes.annotate || modes.spaceHeld) return;
+        if (Date.now() < (modes._suppressClicksUntil || 0)) return;
         const el = document.elementFromPoint(e.clientX, e.clientY);
         if (!el || el.closest('#roco-annotate-host')) return;
         e.preventDefault();
@@ -810,6 +828,11 @@
 
   function installEditorEvents() {
     const ta = ui.refs.textarea;
+    // 鼠标党：点「保存」= Enter，点「取消」= Esc（两种都保留，习惯哪个用哪个）
+    const actSave = ui.refs.editor.querySelector('[data-act="save"]');
+    const actCancel = ui.refs.editor.querySelector('[data-act="cancel"]');
+    if (actSave) actSave.addEventListener('click', (e) => { e.preventDefault(); actions.save(ta.value); });
+    if (actCancel) actCancel.addEventListener('click', (e) => { e.preventDefault(); ui.closeEditor(); });
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
