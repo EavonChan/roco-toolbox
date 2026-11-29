@@ -5,8 +5,17 @@ import {
   isDesktopShell,
   readCollectorState,
   startCollectorCapture,
+  type CollectorState,
 } from '../../../collector/nativeCollector';
 import { markCaptureOrigin } from '../../../collector/captureOriginStore';
+import {
+  beginCaptureRun,
+  endCaptureRun,
+  readCaptureRun,
+  reconcileCaptureRunWithCollector,
+  useCaptureRun,
+  type CaptureRunKind,
+} from '../../../collector/liveCaptureStore';
 import { requestAutoImport, useAutoImport } from '../../../collector/autoImportFlow';
 import {
   captureResultText,
@@ -20,6 +29,7 @@ import { useNearbyCardStats } from '../useNearbyCardStats';
 import {
   closeRowPanel,
   openRowPanel,
+  readProfilePanels,
   toggleRowPanel,
   useProfilePanels,
 } from '../profilePanelStore';
@@ -76,6 +86,33 @@ const activateOnKey = (action: () => void) => (event: KeyboardEvent<HTMLDivEleme
 };
 
 type SingleState = 'idle' | 'running' | 'degraded' | 'error';
+/** 单次采集在跑以外的本地状态（在跑与否以模块级运行态为准，见 liveCaptureStore）。 */
+type SingleRestState = Exclude<SingleState, 'running'>;
+
+/** 恢复运行态时把展开区摆回对应进度面板（互动面板互斥，只能开一块）。 */
+const openRunPanel = (kind: CaptureRunKind): void => {
+  openRowPanel(kind === 'live' ? 'live' : 'single');
+};
+
+/**
+ * 与真实采集状态对账（挂载 / 轮询 / 回到前台）。
+ *
+ * - 壳在采而网页没记 → 认领回运行态并恢复进度面板（清缓存 / 热重启后不会「点持续采集 → 采集正在进行中」）；
+ * - 壳已停而网页还记着 → 清掉运行态并把进度面板换成结果（避免「壳已停、网页还显示停止」）。
+ * 读不到壳状态（网页版 / 临时读失败）时不动，交给组件自己的「只查看」假状态。
+ */
+function syncRunWithShell(next: CollectorState | null, observedAt: number, keepRunning: boolean): void {
+  const result = reconcileCaptureRunWithCollector(next, { observedAt, keepRunning });
+  if (result === 'adopted') {
+    const current = readCaptureRun();
+    if (current) openRunPanel(current.kind);
+    return;
+  }
+  if (result !== 'cleared') return;
+  const row = readProfilePanels().row;
+  if (row === 'live') openRowPanel('summary');
+  else if (row === 'single') openRowPanel('history');
+}
 
 export function CollectNearbySection({ ctx }: SectionProps) {
   const panels = useProfilePanels();
@@ -84,14 +121,24 @@ export function CollectNearbySection({ ctx }: SectionProps) {
   const flow = useAutoImport();
   const focus = useCaptureFocus();
   const stats = useNearbyCardStats();
+  /** 采集运行态：模块级 + localStorage，切页 / 刷新都还认得（R7，2026-11-29）。 */
+  const run = useCaptureRun();
+  const liveRunning = run?.kind === 'live';
+  const singleRunning = run?.kind === 'single';
 
-  const [single, setSingle] = useState<SingleState>('idle');
-  const [liveRunning, setLiveRunning] = useState(false);
+  const [singleRest, setSingleRest] = useState<SingleRestState>('idle');
+  const single: SingleState = singleRunning ? 'running' : singleRest;
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const sawFlowRun = useRef(false);
   const handledRequest = useRef(0);
   const degradedTimer = useRef<number | null>(null);
+  /** 开始动作重入锁：先问壳状态的 await 期间按钮还能再点，不能连发两次开始。 */
+  const startingRef = useRef(false);
+  /** 自动停止 / 导入流程还在跑：壳暂时离开 capturing 也要保留运行态，等流程收尾。 */
+  const flowBusy = ['stopping', 'importing', 'syncing'].includes(flow.stage);
+  const flowBusyRef = useRef(flowBusy);
+  flowBusyRef.current = flowBusy;
 
   const state = useCollectorState(single === 'running' || liveRunning);
   const hasBridge = typeof window !== 'undefined' && window.RocoCapture != null;
@@ -118,50 +165,134 @@ export function CollectNearbySection({ ctx }: SectionProps) {
     };
   }, []);
 
+  // 回到页面：运行态还在就把对应进度面板摆回来（离开前被 resetProfilePanels 收起了）
+  useEffect(() => {
+    const current = readCaptureRun();
+    if (current) openRunPanel(current.kind);
+    // 只在挂载时决定一次：之后用户自己收起 / 切面板不被抢
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 挂载 / 回到前台读一次真实采集状态对账：清缓存、热重启后两边状态不会对不上
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      const observedAt = Date.now();
+      let next: CollectorState | null = null;
+      try {
+        next = await readCollectorState();
+      } catch {
+        return; // 读失败不动：临时错误不能画成「采集失败」
+      }
+      if (!alive) return;
+      syncRunWithShell(next, observedAt, flowBusyRef.current);
+    };
+    void check();
+    const onVisible = () => {
+      if (!document.hidden) void check();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, []);
+
+  // 轮询到的每一步也顺手对账：壳停了（自动停止 / 附近页停的）网页这边立刻跟上
+  useEffect(() => {
+    if (!state) return;
+    syncRunWithShell(state, Date.now(), flowBusyRef.current);
+  }, [state]);
+
+  // 网页版只查看：没有真实采集，那份「假运行态」不该跟着用户离开页面（切页回来还在「停止」）
+  useEffect(() => {
+    if (hasBridge) return;
+    return () => {
+      if (readCaptureRun() != null) endCaptureRun();
+    };
+  }, [hasBridge]);
+
+  /**
+   * 开始前先问一次壳：已经在采就直接认领回运行态，不再发一次开始。
+   * 这是「采集正在进行中」这类壳报错的最后一道保险（网页这边刚挂载、还没读到状态时点得太快）。
+   */
+  const adoptRunningShell = async (): Promise<boolean> => {
+    if (!hasBridge) return false;
+    try {
+      const current = await readCollectorState();
+      if (current && (current.phase === 'capturing' || current.phase === 'starting')) {
+        syncRunWithShell(current, Date.now(), flowBusyRef.current);
+        return true;
+      }
+    } catch {
+      // 读不到就按原来的开始流程走：startCapture 自己会报错
+    }
+    return false;
+  };
+
   /** 原型 startSingle：按钮变「采集中…」禁用 + chip 采集中 + 卡下进度面板，不跳页。 */
   const startSingle = async () => {
-    if (single === 'running' || liveRunning) return;
-    setNotice('');
-    sawFlowRun.current = false;
-    setSingle('running');
-    openRowPanel('single');
-    if (!hasBridge) {
-      // 网页版只查看：先把原型进度结构画出来，再落到「只查看」说明，不假装真的在采
-      if (degradedTimer.current != null) window.clearTimeout(degradedTimer.current);
-      degradedTimer.current = window.setTimeout(() => setSingle('degraded'), 2500);
-      return;
-    }
+    if (singleRunning || liveRunning || startingRef.current) return;
+    startingRef.current = true;
     try {
-      markCaptureOrigin('profile');
-      await startCollectorCapture('full');
-    } catch (cause) {
-      setSingle('error');
-      setNotice(cause instanceof Error ? cause.message : '无法开始采集，请重试');
+      setNotice('');
+      sawFlowRun.current = false;
+      setSingleRest('idle');
+      if (hasBridge && (await adoptRunningShell())) return;
+      beginCaptureRun('single');
+      openRowPanel('single');
+      if (!hasBridge) {
+        // 网页版只查看：先把原型进度结构画出来，再落到「只查看」说明，不假装真的在采
+        if (degradedTimer.current != null) window.clearTimeout(degradedTimer.current);
+        degradedTimer.current = window.setTimeout(() => {
+          endCaptureRun();
+          setSingleRest('degraded');
+        }, 2500);
+        return;
+      }
+      try {
+        markCaptureOrigin('profile');
+        await startCollectorCapture('full');
+      } catch (cause) {
+        endCaptureRun();
+        setSingleRest('error');
+        setNotice(cause instanceof Error ? cause.message : '无法开始采集，请重试');
+      }
+    } finally {
+      startingRef.current = false;
     }
   };
 
   /** 原型 startLive：按钮变「停止」+ 卡下实时面板，不跳详情页。 */
   const startLive = async () => {
-    if (single === 'running' || liveRunning) return;
-    setNotice('');
-    setSavedAt(null);
-    setLiveRunning(true);
-    openRowPanel('live');
-    markCaptureOrigin('nearby');
-    if (!hasBridge) return;
+    if (singleRunning || liveRunning || startingRef.current) return;
+    startingRef.current = true;
     try {
-      await startCollectorCapture('battle');
-    } catch (cause) {
-      setLiveRunning(false);
-      setNotice(cause instanceof Error ? cause.message : '无法开始采集，请重试');
-      openRowPanel('summary');
+      setNotice('');
+      setSavedAt(null);
+      if (hasBridge && (await adoptRunningShell())) return;
+      beginCaptureRun('live');
+      openRowPanel('live');
+      markCaptureOrigin('nearby');
+      if (!hasBridge) return;
+      try {
+        await startCollectorCapture('battle');
+      } catch (cause) {
+        endCaptureRun();
+        setNotice(cause instanceof Error ? cause.message : '无法开始采集，请重试');
+        openRowPanel('summary');
+      }
+    } finally {
+      startingRef.current = false;
     }
   };
 
   /** 再点「停止」= 停止并保存：写一条 `持续 · 大小 MiB` 历史，回到筛选摘要。 */
   const stopLive = async () => {
     if (!liveRunning) return;
-    setLiveRunning(false);
+    endCaptureRun();
     const at = new Date();
     const stamp = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
     openRowPanel('summary');
@@ -190,7 +321,8 @@ export function CollectNearbySection({ ctx }: SectionProps) {
 
   /** 桌面版不会自动停止：手动「停止并保存」后直接回到历史列表。 */
   const stopSingleManual = async () => {
-    setSingle('idle');
+    endCaptureRun();
+    setSingleRest('idle');
     if (!hasBridge) return;
     try {
       await collectorAction('stopCapture');
@@ -218,19 +350,21 @@ export function CollectNearbySection({ ctx }: SectionProps) {
   useEffect(() => {
     if (single !== 'running' || !sawFlowRun.current) return;
     if (flow.stage === 'done') {
-      setSingle('idle');
+      endCaptureRun();
+      setSingleRest('idle');
       setSavedAt(
         `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`,
       );
       openRowPanel('history');
     } else if (flow.stage === 'failed') {
-      setSingle('error');
+      endCaptureRun();
+      setSingleRest('error');
       setNotice(flow.completionError ?? '导入没有完成，到采集历史里重新导入');
     }
   }, [flow.stage, flow.completionError, single]);
 
   const toggleCollectCard = () =>
-    single === 'running' ? openRowPanel('single') : toggleRowPanel('history');
+    singleRunning ? openRowPanel('single') : toggleRowPanel('history');
   const toggleNearbyCard = () =>
     liveRunning ? openRowPanel('live') : toggleRowPanel('summary');
 
