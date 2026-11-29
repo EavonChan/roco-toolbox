@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+﻿import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ProfileHeader } from './ProfileHeader';
 import type { AccountSnapshot } from '../domain/parseBackup';
@@ -54,6 +54,21 @@ describe('ProfileHeader（账号概览卡）', () => {
     // 首屏的绿色强调只剩「导入游戏数据」一个落点，同步只留在「私有同步」卡里。
     expect(screen.queryByTestId('profile-header-action')).toBeNull();
     expect(screen.getByTestId('profile-header')).not.toHaveTextContent('同步');
+  });
+
+  test('点名字/副行进「我的身份」；已登录也有入口（2026-11-29：设置行去掉「我的身份」后靠这里）', () => {
+    const onGoAccount = vi.fn();
+    render(
+      <ProfileHeader
+        snapshots={[snapshot({})]}
+        accountId="acc-1"
+        accountName="阿布"
+        onGoAccount={onGoAccount}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('profile-header-identity'));
+    expect(onGoAccount).toHaveBeenCalledTimes(1);
   });
 
   test('头像取用户名首字；老账号没有用户名时头像与标题都写「已」', () => {

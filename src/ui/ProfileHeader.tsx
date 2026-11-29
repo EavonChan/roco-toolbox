@@ -66,8 +66,14 @@ export function ProfileHeader({
           size={56}
           onClick={onAvatarClick}
         />
-        <div className="min-w-0 flex-1">
-          <p
+        <button
+          type="button"
+          onClick={onGoAccount}
+          data-testid="profile-header-identity"
+          aria-label="我的身份"
+          className="min-w-0 flex-1 text-left"
+        >
+          <span
             className="flex items-center gap-1.5 text-[15px] font-semibold text-slate-900"
             data-testid="profile-header-name"
           >
@@ -75,11 +81,12 @@ export function ProfileHeader({
             {loggedIn ? (
               <span className="size-[7px] shrink-0 rounded-full bg-emerald-500" aria-hidden />
             ) : null}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500" data-testid="profile-header-state">
+            <span aria-hidden className="ml-auto shrink-0 pl-1 text-slate-300">›</span>
+          </span>
+          <span className="mt-0.5 block text-xs text-slate-500" data-testid="profile-header-state">
             {stateText}
-          </p>
-        </div>
+          </span>
+        </button>
         {/* 已登录时右上角不再放「同步」（2026-11-28 FX1）：那个按钮只滚动、不执行同步，
             首屏不再有绿色强调的导入动作；同步只留在「私有同步」卡里。
             未登录时「登录」是本机模式的唯一动作，保留。 */}
