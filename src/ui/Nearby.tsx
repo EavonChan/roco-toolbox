@@ -111,8 +111,12 @@ const formatPct = (value: number | null | undefined): string => {
   const truncated = Math.trunc(value * 10) / 10;
   return `${Number.isInteger(truncated) ? truncated : truncated.toFixed(1)}%`;
 };
-const isHotPct = (value: number | null | undefined): boolean =>
-  value != null && Number.isFinite(value) && (value >= 98 || value <= 2);
+/**
+ * 「高 / 重」数字点亮只看体型牌（大块头 / 小不点），不看百分位（2026-11-29 AC-55）。
+ * 百分位只用于显示数量；按 `pct >= 98 / <= 2` 点亮会出现「25.32kg 高亮但没有牌子」的自相矛盾。
+ */
+const hasBodyKind = (kinds: readonly string[]): boolean =>
+  kinds.includes('big') || kinds.includes('small');
 const voiceTextOf = (value: number | null | undefined): string =>
   value == null || !Number.isFinite(value) ? '—' : `${value > 0 ? '+' : ''}${Math.round(value)}dB`;
 const isHotVoice = (value: number | null | undefined): boolean =>
@@ -189,10 +193,10 @@ function NearbyRowItem({
       <div className={`mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs ${dark ? 'text-slate-300' : 'text-slate-600'}`}>
         <span>{pet.nature ? `性格 ${pet.nature}` : '性格 未知'}</span>
         <span className="text-slate-300">·</span>
-        <span className={`tabular-nums ${valueCls(isHotPct(pet.heightPct), pet.heightPct == null)}`}>
+        <span className={`tabular-nums ${valueCls(hasBodyKind(pet.kinds), pet.heightPct == null)}`}>
           {`高${formatPct(pet.heightPct)}`}
         </span>
-        <span className={`tabular-nums ${valueCls(isHotPct(pet.weightPct), pet.weightPct == null)}`}>
+        <span className={`tabular-nums ${valueCls(hasBodyKind(pet.kinds), pet.weightPct == null)}`}>
           {`重${formatPct(pet.weightPct)}`}
         </span>
         <span className="text-slate-300">·</span>

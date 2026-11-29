@@ -185,6 +185,34 @@ describe('附近页', () => {
     expect(row.textContent).toContain('重48.1%');
   });
 
+  test('有体型牌时「高 / 重」数字点亮（百分位只当数字看）', () => {
+    const badge = {
+      key: 'badge', cfgId: 10007, petId: 3209, name: '小翼龙', level: 42, voiceDb: 0,
+      weightPct: 50, heightPct: 50, kinds: ['small'], rare: true, alertReason: null,
+      distanceM: null, pos: { x: 0, y: 0, z: 0 },
+    };
+    feed({ ...snapshot, pets: [badge], self: { x: 0, y: 0 } });
+    render(<Nearby onNavigate={vi.fn()} />);
+    openList();
+    expect(screen.getByText('重50%').className).toContain('text-amber-700');
+    expect(screen.getByText('高50%').className).toContain('text-amber-700');
+  });
+
+  test('没有体型牌时百分位再低也不点亮（25.33kg 小翼龙就是这种）', () => {
+    const noBadge = {
+      key: 'no-badge', cfgId: 10008, petId: 3209, name: '小翼龙', level: 42, voiceDb: 0,
+      weightPct: 2, heightPct: 0, kinds: [], rare: false, alertReason: null,
+      distanceM: null, pos: { x: 0, y: 0, z: 0 },
+    };
+    feed({ ...snapshot, pets: [noBadge], self: { x: 0, y: 0 } });
+    render(<Nearby onNavigate={vi.fn()} />);
+    openList();
+    // 数字照常显示（只是不点亮）
+    expect(screen.getByTestId('nearby-row').textContent).toContain('重2%');
+    expect(screen.getByText('重2%').className).not.toContain('text-amber-700');
+    expect(screen.getByText('高0%').className).not.toContain('text-amber-700');
+  });
+
   test('目标出现：不再写「可提醒 · +100dB」，+100dB 只出现一次', () => {
     feed();
     render(<Nearby onNavigate={vi.fn()} />);
