@@ -10,6 +10,7 @@ vi.mock('../../clearLocalData', () => ({
 
 afterEach(() => {
   cleanup();
+  delete window.RocoCapture;
   vi.mocked(clearLocalData).mockClear();
 });
 
@@ -55,5 +56,40 @@ describe('更多与设置区块', () => {
     fireEvent.click(screen.getByTestId('clear-local-confirm'));
     await waitFor(() => expect(clearLocalData).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByTestId('clear-local-dialog')).toBeNull());
+  });
+
+  test('诊断导出原包只在测试站出现，正式站不渲染', () => {
+    render(<SettingsSection ctx={makeCtx()} hostname="test.roco-toolbox.pages.dev" />);
+    expect(screen.getByTestId('diagnostic-capture-export')).toBeInTheDocument();
+    cleanup();
+    render(<SettingsSection ctx={makeCtx()} hostname="roco-toolbox.pages.dev" />);
+    expect(screen.queryByTestId('diagnostic-capture-export')).toBeNull();
+  });
+
+  test('点导出调用 shareCapture(最新文件) 并回显结果', async () => {
+    const file = { id: 'capture-123.pcap', name: 'capture-123.pcap', size: 1234, createdAt: 123, valid: true };
+    const shareCapture = vi.fn(() => '');
+    window.RocoCapture = {
+      getState: () => JSON.stringify({
+        version: 1, supported: true, phase: 'idle', message: '', packets: 0, bytes: 0, files: [file],
+      }),
+      shareCapture,
+    };
+    render(<SettingsSection ctx={makeCtx()} hostname="test.roco-toolbox.pages.dev" />);
+    fireEvent.click(screen.getByTestId('diagnostic-export-capture'));
+    await waitFor(() => expect(shareCapture).toHaveBeenCalledWith(file.id));
+    await waitFor(() => expect(screen.getByTestId('diagnostic-export-message')).toHaveTextContent(file.name));
+  });
+
+  test('没有采集文件时给出明确提示', async () => {
+    window.RocoCapture = {
+      getState: () => JSON.stringify({
+        version: 1, supported: true, phase: 'idle', message: '', packets: 0, bytes: 0, files: [],
+      }),
+      shareCapture: vi.fn(() => ''),
+    };
+    render(<SettingsSection ctx={makeCtx()} hostname="test.roco-toolbox.pages.dev" />);
+    fireEvent.click(screen.getByTestId('diagnostic-export-capture'));
+    await waitFor(() => expect(screen.getByTestId('diagnostic-export-message')).toHaveTextContent('还没有本机采集文件'));
   });
 });

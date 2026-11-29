@@ -38,6 +38,11 @@ describe('战斗强提醒目标（battleTargetStore）', () => {
     expect(battleTargetHit(getBattleTarget(), encounter({ natureConfirmed: false, nature: '' }))).toBe(false);
   });
 
+  test('性格 30 = 踏实：确认后按真实性格参与命中', () => {
+    setBattleTarget({ natures: ['踏实'] });
+    expect(battleTargetHit(getBattleTarget(), encounter({ natureId: 30, natureConfirmed: true, nature: '踏实' }))).toBe(true);
+  });
+
   test('性格多选：选中任意一个即算命中（维度内取或）', () => {
     setBattleTarget({ natures: ['胆小', '勇敢'] });
     expect(battleTargetHit(getBattleTarget(), encounter())).toBe(true);

@@ -1660,7 +1660,10 @@ function applyPlaintextToAccount(event, capture, retainRawProtocol = true) {
         // 形似野生单位的奇遇记录里 field15 是临时 unitId（如 9006），
         // 真实 petId 只在捕获记录（579/4900/4908）里出现；按等级+身高+体重对齐后回填。
         // 顺带把捕获后才下发的真实性格补到奇遇卡上（战斗帧 field7 常是 30 占位）。
-        capture.seasonEncounter = mergeEncounterDetail(capture.seasonEncounter, detail);
+        // 579 / 4934 / 4908 是定稿记录：30 = 踏实，按确认处理（R9，2026-11-29）。
+        capture.seasonEncounter = mergeEncounterDetail(capture.seasonEncounter, detail, {
+          natureAuthoritative: AUTHORITATIVE_NATURE_OPCODES.has(opcode),
+        });
       }
       // 捕获成功才下发非空 579（失败/丢球是空帧），按 种族+等级+身高+体重 对齐
       // 附近实体后立刻剔除，别让抓到的精灵继续留在地图和列表上（2026-11-10 真机反馈）。
@@ -2029,7 +2032,7 @@ function collectOwnedPetDetails(fields, depth, out) {
   const height = wildFieldNumber(fields, 26);
   const weight = wildFieldNumber(fields, 27);
   const bloodId = wildFieldNumber(fields, 47);
-  if (natureId >= 1 && natureId <= 31 && genderId >= 1 && genderId <= 3
+  if (isKnownNatureId(natureId) && genderId >= 1 && genderId <= 3
     && level > 0 && petId >= 3000 && petId <= 99999
     && height > 0 && weight > 0 && bloodId > 0) {
     out.push({
@@ -2065,8 +2068,16 @@ export function parseOwnedPetDetails(payload) {
 const SEASON_ENCOUNTER_FORMS = new Map([
   [1646, { guardName: "龙棋士" }]
 ]);
-/** 战斗帧里野生单位尚未分配性格时的占位值。 */
+/** 战斗帧里野生单位尚未分配性格时的占位值。
+ *  注意：30 在 data/natures.json 里同时也是真实性格「踏实」；
+ *  只有捕获 / 背包记录（579 / 4934 / 4908）能区分「踏实」与「未生成」，
+ *  所以这些记录里的 30 必须按性格确认，不能当占位丢掉（2026-11-29 R9）。 */
 const UNASSIGNED_NATURE_ID = 30;
+/** 已收录的性格 id 范围（1–30）；31 在表里没有名字，不能当有效性格。 */
+const MAX_NATURE_ID = 30;
+const isKnownNatureId = (id) => Number.isInteger(id) && id >= 1 && id <= MAX_NATURE_ID;
+/** 捕获 / 背包同步帧：记录里的性格是这只个体的定稿值，30 也有效。 */
+const AUTHORITATIVE_NATURE_OPCODES = new Set([579, 4934, 4908]);
 
 /**
  * 把一条宠物记录（捕获记录 579 / 背包同步 4934 / 战斗同步 4900·4908·4890）合并进奇遇卡。
@@ -2076,17 +2087,22 @@ const UNASSIGNED_NATURE_ID = 30;
  *   - 性格：战斗帧 field7 经常是 30 占位，抓到后记录里才给真实性格
  * 已确认的性格不会被占位值覆盖。
  */
-export function mergeEncounterDetail(encounter, detail) {
+export function mergeEncounterDetail(encounter, detail, options = {}) {
   if (!encounter) return encounter;
   if (encounter.level !== detail.level
     || encounter.height !== detail.height
     || encounter.weight !== detail.weight) return encounter;
+  // 捕获 / 背包记录是定稿数据：30 = 踏实，必须确认；
+  // 战斗帧里的 30 仍可能是「未生成」，沿用占位规则。
+  const natureConfirmed = options.natureAuthoritative === true && isKnownNatureId(detail.natureId)
+    ? true
+    : detail.natureId !== UNASSIGNED_NATURE_ID;
   return {
     ...encounter,
     unitId: detail.petId,
     voiceDb: detail.voiceDb || encounter.voiceDb,
     natureId: encounter.natureConfirmed ? encounter.natureId : detail.natureId,
-    natureConfirmed: encounter.natureConfirmed || detail.natureId !== UNASSIGNED_NATURE_ID
+    natureConfirmed: encounter.natureConfirmed || natureConfirmed
   };
 }
 
@@ -2119,7 +2135,7 @@ function collectSeasonEncounterUnits(fields, depth, out) {
     const height = wildFieldNumber(fields, 26);
     const weight = wildFieldNumber(fields, 27);
     const guardName = decodeUtf8(fields.get(3) && fields.get(3)[0]) || mapping.guardName;
-    if (natureId >= 1 && natureId <= 31 && genderId >= 1 && genderId <= 3
+    if (isKnownNatureId(natureId) && genderId >= 1 && genderId <= 3
       && level > 0 && height > 0 && weight > 0 && unitId > 0) {
       out.push({
         formId,

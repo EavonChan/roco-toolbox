@@ -76,7 +76,7 @@ export interface SeasonEncounterRaw {
   unitId: number;
   level: number;
   natureId: number;
-  /** false 表示 field7 = 30 占位，性格尚未生成 */
+  /** false 表示战斗帧里 field7 = 30 且没拿到捕获记录；30 也可能是真实性格「踏实」，由来源区分 */
   natureConfirmed: boolean;
   genderId: number;
   height: number;
@@ -160,8 +160,13 @@ export function removeCapturedWildPets(
   details: OwnedPetDetailRaw[],
 ): void;
 
-/** 把捕获记录 / 背包同步里的个体记录合并进奇遇卡（补真实 petId、声音、性格） */
-export function mergeEncounterDetail(encounter: SeasonEncounterRaw | null, detail: OwnedPetDetailRaw): SeasonEncounterRaw | null;
+/** 把捕获记录 / 背包同步里的个体记录合并进奇遇卡（补真实 petId、声音、性格）。
+ *  natureAuthoritative = true 时（579 / 4934 / 4908 定稿记录），性格 30 = 踏实按确认处理。 */
+export function mergeEncounterDetail(
+  encounter: SeasonEncounterRaw | null,
+  detail: OwnedPetDetailRaw,
+  options?: { natureAuthoritative?: boolean },
+): SeasonEncounterRaw | null;
 /** 同场战斗的重复帧合并：已确认的性格不被 30 占位冲掉 */
 export function mergeSeasonEncounterUnit(previous: SeasonEncounterRaw | null, next: SeasonEncounterRaw): SeasonEncounterRaw;
 
