@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react';
+import { AccountPanel } from '../../AccountPanel';
 import { Card } from '../../kit';
 import { ImportOutcomeNotice } from '../../ImportOutcomeNotice';
 import { NativeCollectorPanel } from '../../NativeCollectorPanel';
@@ -41,7 +42,7 @@ export function CollectSection({ ctx }: SectionProps) {
     >
       <ImportOutcomeNotice onOpenGroups={ctx.onOpenGroups} />
       <Card
-        testId="profile-collect-card"
+        testId="profile-collect-complete-card"
         title={completion.show ? '本机采集' : undefined}
         action={
           completion.show ? (
@@ -123,6 +124,15 @@ export function CollectSection({ ctx }: SectionProps) {
           <NativeCollectorPanel compact />
         </div>
       </Card>
+      {/* 私有同步（Phase 1 审阅版）：本机采集 / 导入之后紧接着就是同步，留在游戏数据页。
+          UX1 重写本区块时漏掉了这一块，Phase 1 的「我的」页口径要求它仍在（Profile.test 有断言）。 */}
+      <div data-testid="profile-sync-block" data-tour="profile-sync">
+        <AccountPanel
+          section="sync"
+          autoConflict={ctx.autoConflict}
+          onAutoConflictHandled={ctx.onAutoConflictHandled}
+        />
+      </div>
     </div>
   );
 }

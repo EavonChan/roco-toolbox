@@ -10,7 +10,7 @@ describe('本机采集卡（UX1 方案 A）', () => {
     render(<CollectSection ctx={makeCtx()} />);
 
     expect(screen.getByTestId('profile-collect')).toBeTruthy();
-    expect(screen.getByTestId('profile-collect-card')).toBeTruthy();
+    expect(screen.getByTestId('profile-collect-complete-card')).toBeTruthy();
     expect(screen.getByTestId('native-collector')).toHaveAttribute('data-compact');
     // 网页没有采集桥：边界必须直接可见（不藏在 ? 里）
     expect(screen.getByTestId('native-collector-status')).toHaveTextContent('没有内置采集');

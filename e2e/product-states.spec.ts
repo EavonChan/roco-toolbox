@@ -23,7 +23,8 @@ test('我的：身份 / 游戏数据两个分区各自可达，私有同步在�
 
   // 2026-11-21：私有同步挪到「游戏数据 · 本机采集」下方，不再单独占一个分区
   await page.getByTestId('profile-section-data').click();
-  await expect(page.getByTestId('profile-sync-intro')).toContainText('不会更新小组资源');
+  // 2026-11-29 A 审阅 P1-4：私有同步首句改成事实「同步内容：账号与设置」
+  await expect(page.getByTestId('profile-sync-intro')).toContainText('同步内容：账号与设置');
   // 还没有身份：明确告诉用户去哪里，而不是给一个不能点的同步按钮
   await expect(page.getByTestId('account-sync-needs-identity')).toBeVisible();
   await expect(page.getByTestId('account-sync')).toHaveCount(0);
