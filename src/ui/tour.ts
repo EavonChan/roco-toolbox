@@ -1,13 +1,19 @@
 /**
- * 新手引导（2026-11-25 第三轮：v5「任务式」大纲）。
+ * 新手引导（2026-11-29 v7：跟着「我的」页 Phase 1.5 改版重写）。
  *
- * 这一版不再做「界面导览」，而是带人做完一条任务线：
- *   把数据导进来 → 看到自己的缺口 → 知道怎么补 → 知道蛋在哪、去哪换。
+ * 这一版仍是一条任务线，但落点全部换成改版后的首屏结构：
+ *   身份卡（注册 / 登录，或同步 / 切换账号 + 角色 chips）
+ *   → 蛋仓 / 小组（一行两个）→ 采集 / 附近（一行两个）→ 设置四行。
+ *
+ * 与 v6 的差别（改版后过时的描述一律删掉）：
+ * - 不再有独立的「本机采集」「私有同步」卡：采集在采集卡里就地展开，同步收进身份卡的「同步」；
+ * - 首启第 2 步指到采集卡上真实存在的「单次采集」按钮，点开就在卡下看进度，不跳页；
+ * - 「我的」分段重写为 5 步：身份卡 / 单次采集 / 持续采集 / 悬浮窗跟随模式 / 设置；
+ * - 网页版首启 6 步（没有采集这一步），有采集桥的版本 7 步。
  *
  * 结构：
- * - `start`：首启主线 7 步（6 步内容 + 收尾），跨「我的 · 游戏数据 → 我的身份 → 看板 → 家园」四个页面；
- *   第 2 步按平台二选一（有采集桥讲「开始采集」，网页讲「网页不能采集」），第 3 步讲同账号登录同步；
- * - 其余分段跟着页签走：第一次进入看板 / 收集 / 附近 / 换蛋 / 家园时各弹一次；
+ * - `start`：首启主线，跨「我的 → 看板 → 家园」三个页面；
+ * - 其余分段跟着页签走：第一次进入看板 / 收集 / 附近 / 换蛋 / 家园 / 我的时各弹一次；
  * - 顶部「教程」按钮 = 直接重播**当前页**那一段（文字教程已下线）。
  *
  * 条件步骤：只有「已登录 + 已入组 / 有数据」才渲染的锚点（蛋仓、换蛋广场、雷达等）标
@@ -22,13 +28,12 @@ const LEGACY_TOUR_SEEN_KEY = 'roco.tourSeen';
 const TOUR_SEEN_PREFIX = 'roco.tourSeen.';
 
 /**
- * 引导版本：改任一分段的步骤时 +1（4 = 按场景分段；5 = 任务式）。
+ * 引导版本：改任一分段的步骤时 +1。
  *
- * 2026-11-27 换蛋段补了「把游戏账号绑到小组」一步，但**有意不 +1**：
- * 这一步只对「先导入后入组 / 从没导入过」的人有用，不值得让所有人重走一遍整段；
- * 老用户仍是 22 步，新用户拿到 23 步。
+ * 7 = 2026-11-29「我的」页 Phase 1.5 改版（首屏换成身份卡 / 蛋仓·小组 / 采集·附近 / 设置，
+ *     删掉独立的本机采集与私有同步卡）：旧文案与旧锚点全部对不上，所有分段让用户重看一次。
  */
-export const TOUR_VERSION = '6';
+export const TOUR_VERSION = '7';
 
 /** 目标元素上挂的锚点属性；找不到时退化成居中说明卡（除非该步标了 skipWhenMissing）。 */
 export const TOUR_ANCHOR_ATTR = 'data-tour';
@@ -105,59 +110,75 @@ export function detectStartEnv(): TourStartEnv {
   return { hasCapture: Boolean(bridge.RocoCapture), desktop: Boolean(bridge.rocoDesktop) };
 }
 
-/** 首启第 2 步：有采集桥就讲「开始采集」；网页版没有采集桥，只讲「装壳 + 登录同步」。 */
+/** 首启第 2 步：有采集桥就指到采集卡里的「单次采集」；网页版没有采集桥，只讲登录 / 同步。 */
 function collectStep(env: TourStartEnv): TourStep {
   if (!env.hasCapture) {
     return {
       id: 'start-collect',
       title: '网页版怎么拿到数据',
-      body: '网页版不能采集，也不再有文件导入：装安卓版 / 电脑版采集一次，或到下一步用同一账号登录同步。',
+      body:
+        '网页版不能采集，也没有文件导入：点身份卡的「登录」/「注册」，用同一账号登录后点「同步」→「立即同步」，' +
+        '云端数据就会拉下来。想自己采，就用安卓版 / 电脑版采一次。',
       profileSection: 'data',
-      anchor: 'profile-sync',
+      anchor: 'profile-identity',
       // 网页版没有采集桥：不卡在这一步等数据，让用户继续看后面的页面
     };
   }
   if (env.desktop) {
     return {
       id: 'start-collect',
-      title: '点「开始采集」',
-      body: '我们到「我的 · 游戏数据」：先选抓包网卡（默认自动），再点「开始采集」；打开游戏走一遍精灵仓库、背包与蛋仓，进度走满会自动停止、保存并导入。',
+      title: '点「单次采集」',
+      body:
+        '到「我的」的采集卡点「单次采集」：桌面版先选抓包网卡（默认自动）；打开游戏走一遍精灵仓库、背包与蛋仓，' +
+        '进度走满会自动停止、保存并导入，进度就在卡下展开，不跳页。',
       profileSection: 'data',
-      anchor: 'collector-start',
+      selector: '[data-testid="profile-entry-collect"]',
       waitForImport: true,
     };
   }
   return {
     id: 'start-collect',
-    title: '点「开始采集」',
-    body: '我们到「我的 · 游戏数据」：点「开始采集」，同意 VPN 授权 → 打开游戏看一遍精灵仓库、背包与蛋仓；进度走满会自动停止、保存并导入。',
+    title: '点「单次采集」',
+    body:
+      '到「我的」的采集卡点「单次采集」：同意 VPN 授权 → 打开游戏看一遍精灵仓库、背包与蛋仓；' +
+      '进度走满会自动停止、保存并导入，进度就在卡下展开，不跳页。',
     profileSection: 'data',
-    anchor: 'collector-start',
+    selector: '[data-testid="profile-entry-collect"]',
     waitForImport: true,
   };
 }
 
+/** 首启第 3 步（只在有采集桥时出现）：换设备 / 换手机用同一账号登录同步。 */
+const syncStep: TourStep = {
+  id: 'start-sync',
+  title: '换设备用同一账号同步',
+  body:
+    '在身份卡点「登录」（已登录就点「同步」）→「立即同步」把云端快照拉下来；' +
+    '角色 chips 会列在本机已有的角色。不用再传抓包文件或备份。',
+  profileSection: 'data',
+  anchor: 'profile-identity',
+};
+
 /**
- * 首启主线（v6 任务线：采集 → 登录同步 → 看缺口）：6 步内容 + 收尾。
+ * 首启主线（v7 任务线：采集 → 登录同步 → 看缺口）：
+ * 有采集桥 7 步（6 步内容 + 收尾），网页版 6 步（没有采集这一步，登录同步合并进第 2 步）。
  * `TOUR_SEGMENTS.start` 用本机环境渲染一份并缓存，App 仍然只取 `TOUR_SEGMENTS[segment]`。
  */
 export function startStepsFor(env: TourStartEnv): TourStep[] {
-  return [
+  const steps: TourStep[] = [
     {
       id: 'start-profile',
       title: '先让数据进来',
-      body: '这个工具的一切都按你采集 / 同步进来的数据算，没有数据等于全空。先花一分钟到「我的」：装壳采集，或登录同一账号同步（顶部页签）。',
+      body:
+        '这个工具的一切都按你采集 / 同步进来的数据算，没有数据等于全空。先到「我的」：' +
+        '最上面是身份卡，下面是蛋仓 / 小组、采集 / 附近，最下面是设置。',
       // 顶部页签是动态渲染的（data-tour={`tab-${id}`}），框整条导航比框单个页签稳
       anchor: 'tab-nav',
     },
     collectStep(env),
-    {
-      id: 'start-sync',
-      title: '登录同一账号同步',
-      body: '多设备 / 换手机：到「我的身份」用同一账号登录，点「立即同步」拉云端快照。不用再传抓包文件或备份了。',
-      profileSection: 'identity',
-      anchor: 'profile-account',
-    },
+  ];
+  if (env.hasCapture) steps.push(syncStep);
+  steps.push(
     {
       id: 'start-gap',
       title: '这就是你的缺口',
@@ -180,9 +201,10 @@ export function startStepsFor(env: TourStartEnv): TourStep[] {
       selector: '[data-testid="home-egg-stock"]',
     },
     hintStep(
-      '点顶部「教程」能重看当前页的引导；想从头再走一遍，到「我的 · 游戏数据」点入门卡上的「教程」。',
+      '点顶部「教程」能重看当前页的引导；想从头再走一遍，到「我的」最下面的设置点「新手引导 · 重看一遍」。',
     ),
-  ];
+  );
+  return steps;
 }
 
 /** 首启按环境缓存一份：同一环境里 `TOUR_SEGMENTS.start` 始终是同一个数组。 */
@@ -338,21 +360,51 @@ export const TOUR_SEGMENTS: Record<TourSegment, TourStep[]> = {
       skipWhenMissing: true,
     },
   ],
-  // 2026-11-28 CLEAN2：文件导入已删除，「我的」段改为「采集 + 登录同步」任务线
+  // 2026-11-29 v7：「我的」首屏按 Phase 1.5 改版重写（身份卡 / 采集卡就地展开 / 持续采集 /
+  // 悬浮窗跟随模式 / 设置四行）；旧的「本机采集」「私有同步」两张卡已从页面移除。
   profile: [
     {
-      id: 'profile-collect',
-      title: '采集与登录同步',
-      body: '点这里开始采集（安卓 / 电脑版）；网页版登录同一账号后点「立即同步」。入库结果留在本页，不会自动跳走。',
+      id: 'profile-identity',
+      title: '身份卡：先看登录态',
+      body:
+        '最上面是身份卡：未登录点「注册」「登录」；已登录点「同步」→「立即同步」拉云端，或「切换账号」。' +
+        '下面一行是角色 chips，点开能备注、删除、手动添加。',
       profileSection: 'data',
-      anchor: 'profile-sync',
+      anchor: 'profile-identity',
     },
     {
-      id: 'profile-account',
-      title: '云同步（可选）',
-      body: '开启后换手机不丢数据，也能在小组里认出是同一人。用用户名和密码登录，忘记密码找管理员重置。',
-      profileSection: 'identity',
-      anchor: 'profile-account',
+      id: 'profile-collect',
+      title: '单次采集就地看进度',
+      body:
+        '采集卡上点「单次采集」：进度面板就在卡下展开，角色 / 背包 / 蛋仓三项检查都看得到；' +
+        '走满自动停止、保存并导入，不跳页。',
+      profileSection: 'data',
+      anchor: 'profile-collect-card',
+    },
+    {
+      id: 'profile-live',
+      title: '持续采集：卡下实时面板',
+      body:
+        '「持续采集」也在卡下展开实时面板：当前模式、已采大小、三项检查；点「停止并保存」结束。' +
+        '跑图和战斗采的内容不同，面板跟着你选的模式走。',
+      profileSection: 'data',
+      anchor: 'profile-collect-live',
+    },
+    {
+      id: 'profile-overlay',
+      title: '悬浮窗跟着模式走',
+      body:
+        '「战斗 / 跑图」也决定悬浮窗显示什么：战斗时只显示战斗卡；跑图时显示附近列表和小地图。',
+      profileSection: 'data',
+      anchor: 'profile-nearby-card',
+    },
+    {
+      id: 'profile-settings',
+      title: '设置在这四行',
+      body:
+        '最下面是设置：新手引导（重看一遍）、导出 / 数据来源、使用统计、清空本机数据。',
+      profileSection: 'data',
+      anchor: 'profile-settings-list',
     },
   ],
 };

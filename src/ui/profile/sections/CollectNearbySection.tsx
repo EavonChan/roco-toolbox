@@ -377,7 +377,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
           aria-label="采集"
           aria-expanded={row === 'history' || row === 'single'}
           data-testid="profile-collect-card"
-          data-tour="profile-sync"
+          data-tour="profile-collect-card"
           onClick={toggleCollectCard}
           onKeyDown={activateOnKey(toggleCollectCard)}
           className={`${CARD} rounded-card border border-line bg-surface p-s3 shadow-card`}
@@ -444,6 +444,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
           aria-label="附近精灵"
           aria-expanded={row === 'summary' || row === 'live'}
           data-testid="profile-nearby-card"
+          data-tour="profile-nearby-card"
           onClick={toggleNearbyCard}
           onKeyDown={activateOnKey(toggleNearbyCard)}
           className={`${CARD} rounded-card border border-line bg-surface p-s3 shadow-card`}
@@ -499,6 +500,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
               </div>
               <span
                 data-testid="profile-collect-live"
+                data-tour="profile-collect-live"
                 className="mt-1.5 block"
                 onClick={(event) => {
                   event.stopPropagation();
