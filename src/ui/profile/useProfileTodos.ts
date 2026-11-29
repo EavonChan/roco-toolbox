@@ -23,11 +23,17 @@ export interface ProfileTodos {
   loaded: boolean;
   /** 三项都已知时才敢说「暂时没有需要处理的」 */
   known: boolean;
-  claims: number | null;
-  confirm: number | null;
+  /** 蛋仓待认领数（`eggClaims` 是同一事实的别名，两个字段都给时以 `eggClaims` 为准） */
+  claims?: number | null;
+  /** 换蛋待确认数（`groupClaims` 是同一事实的别名） */
+  confirm?: number | null;
+  /** 蛋仓待认领数（验收用例 / 文案里用的名字） */
+  eggClaims?: number | null;
+  /** 小组待我确认数（验收用例 / 文案里用的名字） */
+  groupClaims?: number | null;
   nearbyTargets: number;
   /** 服务端数据的时间（用于「什么时候」） */
-  syncedAt: number | null;
+  syncedAt?: number | null;
 }
 
 export function useProfileTodos(accountId: string | null): ProfileTodos {

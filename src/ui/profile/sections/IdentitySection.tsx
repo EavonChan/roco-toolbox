@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AccountPanel } from '../../AccountPanel';
+import { ImportOutcomeNotice } from '../../ImportOutcomeNotice';
 import { ProfileHeader } from '../../ProfileHeader';
 import type { SectionProps } from '../types';
 
@@ -80,6 +81,13 @@ export function IdentitySection({ ctx }: SectionProps) {
         onSwitchAccount={() => toggle('switch')}
         onOpenRoles={() => toggle('roles')}
         activeAction={action}
+        notice={
+          // 原型 identity-notice：导入结果在身份卡内部收成一行细提示（2026-11-29 Phase 1.5）
+          <ImportOutcomeNotice
+            onOpenGroups={ctx.onOpenGroups}
+            onOpenSync={() => toggle('sync')}
+          />
+        }
       />
 
       {action === 'sync' || action === 'register' || action === 'login' || action === 'switch'

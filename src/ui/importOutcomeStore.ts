@@ -56,10 +56,25 @@ export function beginImport(): number {
   return operationId;
 }
 
+/**
+ * 更新一次导入的三阶段结果。两种调用方式（等价，2026-11-29 Phase 1.5 起兼容）：
+ * - `updateImportOutcome(operationId, patch)`：常规写法，显式给 operationId；
+ * - `updateImportOutcome({ operationId, ...patch })`：把 operationId 放在同一个对象里，
+ *   验收用例 / 外部调用更顺手。
+ */
+export function updateImportOutcome(
+  patch: Partial<Omit<ImportOutcome, 'operationId'>> & { operationId: number },
+): void;
 export function updateImportOutcome(
   operationId: number,
   patch: Partial<Omit<ImportOutcome, 'operationId'>>,
+): void;
+export function updateImportOutcome(
+  first: number | (Partial<Omit<ImportOutcome, 'operationId'>> & { operationId: number }),
+  second?: Partial<Omit<ImportOutcome, 'operationId'>>,
 ): void {
+  const operationId = typeof first === 'number' ? first : first.operationId;
+  const patch = typeof first === 'number' ? second ?? {} : first;
   const current = store.get();
   // 旧操作的晚到响应直接丢弃：否则会把新一次导入的结果覆盖成旧的
   if (operationId !== current.operationId) return;

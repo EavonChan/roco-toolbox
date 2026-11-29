@@ -270,8 +270,8 @@ describe('Profile（我的）', () => {
     expect(screen.queryByTestId('import-button')).toBeNull();
     // 三阶段反馈常驻在采集 / 附近卡片同一层
     expect(screen.getByTestId('import-outcome')).toHaveTextContent('已保存到本机');
-    expect(screen.getByTestId('import-outcome')).toHaveTextContent('私有云同步失败（本机数据已保存）');
-    expect(screen.getByTestId('import-outcome-group')).toHaveTextContent('小组资源未自动更新');
+    expect(screen.getByTestId('import-outcome')).toHaveTextContent('私有云同步失败');
+    expect(screen.getByTestId('import-outcome-group')).toHaveTextContent('小组未更新');
     // 2026-11-29 Phase 1.5：采集能力在采集卡下，不再有独立的本机采集 / 私有同步块
     expect(screen.queryByTestId('profile-sync-block')).toBeNull();
     fireEvent.click(screen.getByTestId('profile-entry-collect'));

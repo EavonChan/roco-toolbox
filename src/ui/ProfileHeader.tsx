@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AccountSnapshot } from '../domain/parseBackup';
 import type { ProfileAvatarPet } from '../api/profileAvatar';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -34,6 +35,11 @@ export interface ProfileHeaderProps {
   onOpenRoles: () => void;
   /** 当前展开的动作（aria-expanded 与按下态） */
   activeAction?: 'register' | 'login' | 'sync' | 'switch' | 'roles' | null;
+  /**
+   * 卡内一行提示（原型 `identity-notice`：导入结果等）。
+   * 2026-11-29 Phase 1.5：导入结果提示收进身份卡内部，不再夹在两组卡片之间。
+   */
+  notice?: ReactNode;
 }
 
 const BTN =
@@ -60,6 +66,7 @@ export function ProfileHeader({
   onSwitchAccount,
   onOpenRoles,
   activeAction = null,
+  notice = null,
 }: ProfileHeaderProps) {
   const loggedIn = accountId != null && accountId !== '';
   const nameText = loggedIn ? accountName || '已登录' : '本机模式 · 未登录';
@@ -178,6 +185,9 @@ export function ProfileHeader({
           </button>
         ) : null}
       </div>
+
+      {/* 卡内提示（原型 identity-notice）：导入结果等一行事实，跟在角色行下面 */}
+      {notice}
     </section>
   );
 }

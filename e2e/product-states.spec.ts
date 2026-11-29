@@ -40,8 +40,9 @@ test('入库成功：本机 / 私有云 / 小组三个阶段分别反馈，且�
 
   const outcome = page.getByTestId('import-outcome');
   await expect(outcome).toContainText('已保存到本机');
-  await expect(outcome).toContainText('私有同步未开启');
-  await expect(page.getByTestId('import-outcome-group')).toContainText('小组资源未自动更新');
+  // 2026-11-29 Phase 1.5：只讲事实 + 动作，不写免责腔
+  await expect(outcome).toContainText('未开启私有同步');
+  await expect(page.getByTestId('import-outcome-group')).toContainText('小组未更新');
   await expect(page.getByTestId('import-outcome-open-groups')).toBeVisible();
 });
 

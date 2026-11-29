@@ -9,25 +9,67 @@ import { StateNotice } from './primitives/StateNotice';
 export interface ImportOutcomeNoticeProps {
   /** 去小组查看是否需要发布（没有小组入口时只展示文字） */
   onOpenGroups?: () => void;
+  /** 去身份卡里开同步 / 处理云端更新（没有登录入口时只展示文字） */
+  onOpenSync?: () => void;
 }
 
-const CLOUD_TEXT: Record<
-  ReturnType<typeof useImportOutcome>['cloud'],
-  { kind: 'loading' | 'success' | 'error' | 'unknown'; text: string }
-> = {
-  'not-enabled': { kind: 'unknown', text: '私有同步未开启（只保存在本机）' },
-  syncing: { kind: 'loading', text: '正在同步私有云…' },
-  synced: { kind: 'success', text: '私有云已同步' },
-  failed: { kind: 'error', text: '私有云同步失败（本机数据已保存）' },
-  conflict: { kind: 'unknown', text: '私有云有另一份更新，到「私有同步」处理（本机数据已保存）' },
+/**
+ * 导入结果的一行提示（2026-11-29 Phase 1.5，原型 `identity-notice`）。
+ *
+ * 原型是一行 11px 细提示（`.notice`：accent-soft 底 + accent-line 描边 + 6px/8px 内边距），
+ * 挂在身份卡里。文案只讲事实 + 给动作，不写「为什么不会更新」这类免责句。
+ * 待结单提醒（`import-outcome-claims`）是另一块带操作的内容，保持原样。
+ */
+type NoticeTone = 'success' | 'warn' | 'error' | 'info';
+
+const TONE_CLASS: Record<NoticeTone, string> = {
+  success: 'border border-accent-line bg-accent-soft text-accent-strong',
+  warn: 'border border-warn-line bg-warn-soft text-warn',
+  error: 'border border-danger-line bg-danger-soft text-danger',
+  info: 'border border-line bg-surface-sunken text-ink-soft',
 };
+
+const LINE =
+  'flex items-center gap-s2 rounded-tile px-s2 py-1.5 text-meta leading-snug';
+
+function NoticeLine({
+  tone,
+  text,
+  action,
+  testId,
+}: {
+  tone: NoticeTone;
+  text: string;
+  action?: { label: string; onClick: () => void; testId?: string };
+  testId?: string;
+}) {
+  return (
+    <div className={`${LINE} ${TONE_CLASS[tone]}`} data-testid={testId}>
+      <span className="min-w-0 flex-1">{text}</span>
+      {action ? (
+        <button
+          type="button"
+          onClick={action.onClick}
+          data-testid={action.testId}
+          className="shrink-0 rounded-sm px-1 py-0.5 text-meta font-semibold underline-offset-2 transition-colors hover:underline active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {action.label}
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * 导入的三个阶段分别反馈（2026-10-24）：本机 / 私有云 / 小组。
  *
- * 小组永远是 `unverified`：私有同步不会改小组资源，不能因为同步成功就说小组已更新。
+ * 小组永远是 `unverified`：私有同步不会改小组资源，所以这里只写「小组未更新」这个事实，
+ * 并给「去小组查看」的动作；不解释原因（用户明确要求去掉免责腔）。
  */
-export function ImportOutcomeNotice({ onOpenGroups }: ImportOutcomeNoticeProps = {}) {
+export function ImportOutcomeNotice({
+  onOpenGroups,
+  onOpenSync,
+}: ImportOutcomeNoticeProps = {}) {
   const outcome = useImportOutcome();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -40,13 +82,25 @@ export function ImportOutcomeNotice({ onOpenGroups }: ImportOutcomeNoticeProps =
   }, [outcome.operationId]);
   if (outcome.local === 'idle') return null;
 
-  const local =
+  const local: { tone: NoticeTone; text: string } =
     outcome.local === 'importing'
-      ? { kind: 'loading' as const, title: '正在保存到本机…' }
+      ? { tone: 'info', text: '正在保存到本机' }
       : outcome.local === 'failed'
-        ? { kind: 'error' as const, title: '导入失败', description: outcome.message ?? undefined }
-        : { kind: 'success' as const, title: '已保存到本机', description: outcome.message ?? undefined };
-  const cloud = CLOUD_TEXT[outcome.cloud];
+        ? {
+            tone: 'error',
+            text: `导入失败${outcome.message ? ` · ${outcome.message}` : ''}`,
+          }
+        : {
+            tone: 'success',
+            text: `已保存到本机${outcome.message ? ` · ${outcome.message}` : ''}`,
+          };
+  const cloud = {
+    'not-enabled': { tone: 'info' as NoticeTone, text: '未开启私有同步', action: '去开启' },
+    syncing: { tone: 'info' as NoticeTone, text: '正在同步私有云', action: null },
+    synced: { tone: 'success' as NoticeTone, text: '私有云已同步', action: null },
+    failed: { tone: 'warn' as NoticeTone, text: '私有云同步失败', action: '去处理' },
+    conflict: { tone: 'warn' as NoticeTone, text: '云端有更新', action: '去处理' },
+  }[outcome.cloud];
   const totalClaims = outcome.claims.reduce((sum, claim) => sum + claim.count, 0);
   const claimers = [...new Set(outcome.claims.flatMap((claim) => claim.claimers))];
   const primaryClaim = outcome.claims[0];
@@ -114,30 +168,33 @@ export function ImportOutcomeNotice({ onOpenGroups }: ImportOutcomeNoticeProps =
   };
 
   return (
-    <section className="space-y-2" data-testid="import-outcome">
-      <StateNotice kind={local.kind} title={local.title} description={local.description} />
-      <StateNotice
-        kind={cloud.kind}
-        title={cloud.text}
-        description={
-          outcome.cloud === 'synced' && outcome.message ? outcome.message : undefined
+    <div className="mt-s2 space-y-s1" data-testid="import-outcome">
+      <NoticeLine tone={local.tone} text={local.text} testId="import-outcome-local" />
+      <NoticeLine
+        tone={cloud.tone}
+        text={cloud.text}
+        action={
+          cloud.action && onOpenSync
+            ? { label: cloud.action, onClick: onOpenSync, testId: 'import-outcome-sync' }
+            : undefined
         }
       />
-      <StateNotice
-        kind={outcome.group === 'updated' ? 'success' : 'unknown'}
-        title={outcome.group === 'updated'
-          ? `已自动更新 ${outcome.groupCount} 个小组的资源`
-          : '小组资源未自动更新'}
-        description={outcome.group === 'updated'
-          ? '导入后已自动发布到已加入的小组；需要调整共享账号可在小组页改选号。'
-          : '私有同步不会更新小组资源；进入小组查看是否需要发布。'}
+      <NoticeLine
+        tone={outcome.group === 'updated' ? 'success' : 'info'}
+        text={
+          outcome.group === 'updated'
+            ? `已更新 ${outcome.groupCount} 个小组`
+            : '小组未更新'
+        }
         testId="import-outcome-group"
         action={
-          onOpenGroups ? (
-            <Button variant="secondary" onClick={onOpenGroups} data-testid="import-outcome-open-groups">
-              去小组查看
-            </Button>
-          ) : undefined
+          onOpenGroups && outcome.group !== 'updated'
+            ? {
+                label: '去小组查看',
+                onClick: onOpenGroups,
+                testId: 'import-outcome-open-groups',
+              }
+            : undefined
         }
       />
       {outcome.local === 'saved' && totalClaims > 0 ? (
@@ -202,6 +259,6 @@ export function ImportOutcomeNotice({ onOpenGroups }: ImportOutcomeNoticeProps =
       {error ? (
         <StateNotice kind="error" title={error} testId="import-outcome-claims-error" />
       ) : null}
-    </section>
+    </div>
   );
 }

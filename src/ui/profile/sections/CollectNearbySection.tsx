@@ -3,7 +3,6 @@ import type { AccountSnapshot } from '../../../domain/parseBackup';
 import type { CapturePhase } from '../../../collector/nativeCollector';
 import { readCollectorState } from '../../../collector/nativeCollector';
 import { useNearbySnapshot } from '../../../collector/nearbyStore';
-import { ImportOutcomeNotice } from '../../ImportOutcomeNotice';
 import {
   captureResultText,
   formatCaptureStamp,
@@ -141,9 +140,6 @@ export function CollectNearbySection({ ctx }: SectionProps) {
 
   return (
     <div data-section="collect-nearby">
-      {/* 三阶段反馈（本机 / 私有云 / 小组）跟卡片同一层，导入完就能看到 */}
-      <ImportOutcomeNotice onOpenGroups={ctx.onOpenGroups} />
-
       <div className="grid grid-cols-2 items-stretch gap-2.5">
         <div
           role="button"

@@ -87,6 +87,10 @@ function UsersIcon() {
 }
 
 export function EggGroupSection({ ctx }: SectionProps) {
+  // 2026-11-29 Phase 1.5：待办口径支持两组同义字段（claims/eggClaims、confirm/groupClaims），
+  // 取不到一律写 0 —— 卡片常驻，不因为「不知道」就藏起来。
+  const eggClaims = ctx.todos.eggClaims ?? ctx.todos.claims ?? 0;
+  const groupClaims = ctx.todos.groupClaims ?? ctx.todos.confirm ?? 0;
   return (
     <div data-section="egg-group" className="grid grid-cols-2 items-stretch gap-2.5">
       <Card
@@ -109,7 +113,7 @@ export function EggGroupSection({ ctx }: SectionProps) {
             >
               我的蛋仓
             </span>
-            <Badge value={ctx.todos.claims} label="待认领" testId="profile-egg-badge" />
+            <Badge value={eggClaims} label="待认领" testId="profile-egg-badge" />
           </div>
           <p className="mt-0.5 text-meta text-ink-muted">换蛋 · 蛋仓</p>
         </div>
@@ -135,7 +139,7 @@ export function EggGroupSection({ ctx }: SectionProps) {
             >
               我的小组
             </span>
-            <Badge value={ctx.todos.confirm} label="待确认" testId="profile-group-badge" />
+            <Badge value={groupClaims} label="待确认" testId="profile-group-badge" />
           </div>
           <p className="mt-0.5 text-meta text-ink-muted">换蛋与共享</p>
         </div>
