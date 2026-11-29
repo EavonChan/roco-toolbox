@@ -24,7 +24,9 @@ test('我的：身份 / 游戏数据两个分区各自可达，同步在身份�
   await page.getByTestId('profile-section-data').click();
   await expect(page.getByTestId('profile-header-register')).toBeVisible();
   await page.getByTestId('profile-header-action').click();
-  await expect(page.getByTestId('account-mode-login')).toHaveAttribute('aria-pressed', 'true');
+  // 2026-11-29 复刻：登录表单在身份卡下方就地展开（不再有旧 AccountPanel 的模式切换标签）
+  await expect(page.getByTestId('profile-identity-form-login')).toBeVisible();
+  await expect(page.getByTestId('account-login')).toBeVisible();
   // 未登录时没有「同步」动作，也不会出现独立「私有同步」卡
   await expect(page.getByTestId('profile-header-sync')).toHaveCount(0);
   await expect(page.getByTestId('profile-sync-block')).toHaveCount(0);
