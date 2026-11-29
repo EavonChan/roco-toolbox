@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { decorateWildPet, sortNearby, withDistance, type WildPet } from './wildNearby';
+import { decorateWildPet, natureNameOf, sortNearby, withDistance, type WildPet } from './wildNearby';
 import { applyBattleEncounterFrame, applyWildEntityFrame, parseSceneInfo, parseWildEntities, parseOwnedPetDetails, parseSeasonEncounterUnits, parseUpstreamSelfPosition, removeCapturedWildPets, type SeasonEncounterRaw, type WildEntityRaw } from '../pcap-decoder/tools/pcap-json-app/src/core';
 
 /** 真实野外抓包 capture-1793891528222.pcap 里出现过的实体（脱敏：只保留协议字段）。 */
@@ -191,11 +191,15 @@ describe('赛季奇遇战（龙棋士）', () => {
     });
   });
 
-  test('性格占位 30 时仍返回单位，但标记为未确认', () => {
+  test('性格 30 是「踏实」：守卫帧按真实性格确认', () => {
     const unit = parseSeasonEncounterUnits(encounterFrame(30))[0];
     expect(unit).toBeTruthy();
-    expect(unit.natureConfirmed).toBe(false);
-    expect(unit.level).toBe(41);
+    expect(unit).toMatchObject({ natureId: 30, natureConfirmed: true, level: 41 });
+    expect(natureNameOf(unit.natureId)).toBe('踏实');
+  });
+
+  test('普通对战帧（非奇遇形态）的 30 不会产生已确认的奇遇性格', () => {
+    expect(parseSeasonEncounterUnits(encounterFrame(30, 3572))).toEqual([]);
   });
 
   test('普通对战（非奇遇形态）不解析', () => {

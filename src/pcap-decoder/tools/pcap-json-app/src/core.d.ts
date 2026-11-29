@@ -76,7 +76,7 @@ export interface SeasonEncounterRaw {
   unitId: number;
   level: number;
   natureId: number;
-  /** false 表示战斗帧里 field7 = 30 且没拿到捕获记录；30 也可能是真实性格「踏实」，由来源区分 */
+  /** 守卫帧的 field7 是真实性格（30 = 踏实），解析结果恒为 true；保留字段用于合并/旧状态兼容 */
   natureConfirmed: boolean;
   genderId: number;
   height: number;

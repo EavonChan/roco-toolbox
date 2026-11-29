@@ -59,9 +59,15 @@ describe('奇遇卡的性格回填', () => {
     expect(merged).toMatchObject({ natureId: 30, natureConfirmed: true });
   });
 
-  test('战斗帧里的 30 仍按未生成处理（只有捕获记录能区分 30 与占位）', () => {
+  test('普通野生来源的 30 在合并时仍按未生成处理（只有定稿来源才放宽）', () => {
     const merged = mergeEncounterDetail(encounter(), detail({ natureId: 30 }), { natureAuthoritative: false });
     expect(merged).toMatchObject({ natureId: 30, natureConfirmed: false });
+  });
+
+  test('守卫帧已确认的 30（踏实）不会被之后的非定稿记录冲掉', () => {
+    const confirmed = encounter({ natureId: 30, natureConfirmed: true });
+    const merged = mergeEncounterDetail(confirmed, detail({ natureId: 30 }), { natureAuthoritative: false });
+    expect(merged).toMatchObject({ natureId: 30, natureConfirmed: true });
   });
 
   test('已确认的性格不会被之后的占位记录冲掉', () => {
