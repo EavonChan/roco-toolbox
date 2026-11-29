@@ -39,7 +39,7 @@ const EDGE = 8;
 
 /** 详情卡里的小标签：每个字段单独框起来，比「A · B · C」更好读 */
 const chip = 'rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] leading-4 text-slate-600';
-/** 达标的牌子（声音 ±96dB / 体重百分位 ≥98 或 ≤2）用琥珀色提示 */
+/** 达标的牌子（声音 ±96dB / 体型牌大块头·小不点）用琥珀色提示 */
 const chipHot = 'bg-amber-100 font-semibold text-amber-700';
 
 const clampPos = (centerX: number, centerY: number): OrbPos => {
@@ -87,9 +87,12 @@ export function battleOverlayFields(encounter: SeasonEncounter | null): BattleOv
     text: `${(encounter.height / 100).toFixed(2)}m${encounter.heightPct != null ? `（${encounter.heightPct}%）` : ''}`,
     row: 2,
   });
+  // 体型牌按显式判定高亮（2026-11-29 AC-55）：百分位只用于显示，
+  // 25.33kg 的四舍五入百分位正好是 2%，用 `pct <= 2` 会把它误亮成「小不点」。
+  const bodyKinds = encounter.bodyKinds ?? [];
   fields.push({
     text: `${(encounter.weight / 1000).toFixed(2)}kg${encounter.weightPct != null ? `（${encounter.weightPct}%）` : ''}`,
-    hot: encounter.weightPct != null && (encounter.weightPct >= 98 || encounter.weightPct <= 2),
+    hot: bodyKinds.includes('big') || bodyKinds.includes('small'),
     row: 2,
   });
   return fields;

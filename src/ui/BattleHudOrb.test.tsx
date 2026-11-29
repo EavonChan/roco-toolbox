@@ -88,6 +88,21 @@ describe('战斗守卫字段占位（2026-11-29 R8）', () => {
   });
 });
 
+describe('体型牌高亮按显式判定（2026-11-29 AC-55）', () => {
+  const weightField = (value: SeasonEncounter) =>
+    battleOverlayFields(value).find((field) => field.text.includes('kg'));
+
+  test('体重百分位 2% 但没到阈值（bodyKinds 为空）→ 不高亮', () => {
+    // 25.33kg 小翼龙的真实百分位四舍五入正好是 2%，旧口径 `pct <= 2` 会误亮成小不点
+    expect(weightField({ ...encounter, weight: 25330, weightPct: 2, bodyKinds: [] })?.hot).toBeFalsy();
+  });
+
+  test('真·小不点 / 大块头才高亮', () => {
+    expect(weightField({ ...encounter, weightPct: 2, bodyKinds: ['small'] })?.hot).toBe(true);
+    expect(weightField({ ...encounter, weightPct: 98, bodyKinds: ['big'] })?.hot).toBe(true);
+  });
+});
+
 describe('系统悬浮窗模式（安卓壳）', () => {
   /** 带系统浮窗能力的桥（新壳才有 updateBattleOverlay） */
   const nativeBridge = (status: 'ok' | 'need-permission' | 'unsupported' = 'ok') => {

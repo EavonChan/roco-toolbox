@@ -3,9 +3,11 @@ import {
   extractPcap,
   importLiveDecodeState,
   inspectExtractedCapture,
-  type ExtractedCapture
+  type ExtractedCapture,
+  type SeasonEncounterRaw
 } from '../pcap-decoder/tools/pcap-json-app/src/core';
 import { decorateWildPet, genderNameOf, natureNameOf, withDistance } from '../pcap/wildNearby';
+import { classifyBodySize, weightRangeFromThresholds } from '../pcap/bodySizeClass';
 import { species } from '../data/catalog';
 import type { CaptureAnalysis, SeasonEncounter } from './captureProgress';
 
@@ -95,10 +97,29 @@ function percentile(value: number, min: number, max: number): number | null {
   return Math.max(0, Math.min(100, Math.round(((value - min) / (max - min)) * 100)));
 }
 
-function toSeasonEncounter(extracted: ExtractedCapture): SeasonEncounter | null {
-  const raw = extracted.seasonEncounter;
+/**
+ * 奇遇守卫（4886/4890）记录 → 展示用结构（2026-11-29 AC-55）。
+ *
+ * 体重百分位按**真实区间**算：`bodySize.small/big` 是区间两端各内缩 2% 的阈值
+ * （小翼龙 25.328 / 36.272），不是区间端点。拿阈值当分母会把 25.33kg 算成 ≈0%
+ * （悬浮窗战斗卡显示 `25.33kg（0%）`，还会被 ≥98/≤2 高亮成小不点）。
+ * 大块头 / 小不点另给 `bodyKinds`，与附近列表同源（`classifyBodySize`，体重与身高同时到顶/到底）。
+ */
+export function seasonEncounterOf(raw: SeasonEncounterRaw | null | undefined): SeasonEncounter | null {
   if (!raw) return null;
   const reward = speciesByGameId.get(raw.unitId);
+  const weightRange = weightRangeFromThresholds(reward?.bodySize);
+  const heightSize = reward?.heightSize;
+  const bodyKinds = reward?.bodySize && heightSize
+    ? classifyBodySize({
+        weightKg: raw.weight / 1000,
+        heightM: raw.height / 100,
+        adultSmallWeight: reward.bodySize.small,
+        adultBigWeight: reward.bodySize.big,
+        heightMin: heightSize.min,
+        heightMax: heightSize.max,
+      })
+    : [];
   return {
     guardName: raw.guardName,
     rewardPetId: reward?.gameId ?? (raw.unitId in EXTRA_SPECIES_NAMES ? raw.unitId : null),
@@ -110,12 +131,13 @@ function toSeasonEncounter(extracted: ExtractedCapture): SeasonEncounter | null 
     gender: genderNameOf(raw.genderId),
     height: raw.height,
     weight: raw.weight,
-    heightPct: reward?.heightSize
-      ? percentile(raw.height / 100, reward.heightSize.min, reward.heightSize.max)
-      : null,
-    weightPct: reward?.bodySize
-      ? percentile(raw.weight / 1000, reward.bodySize.small, reward.bodySize.big)
-      : null,
+    heightPct: heightSize ? percentile(raw.height / 100, heightSize.min, heightSize.max) : null,
+    weightPct: weightRange ? percentile(raw.weight / 1000, weightRange.min, weightRange.max) : null,
+    bodyKinds,
     voiceDb: raw.voiceDb || null,
   };
+}
+
+function toSeasonEncounter(extracted: ExtractedCapture): SeasonEncounter | null {
+  return seasonEncounterOf(extracted.seasonEncounter);
 }

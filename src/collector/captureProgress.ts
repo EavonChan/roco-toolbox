@@ -39,8 +39,13 @@ export interface SeasonEncounter {
   weight: number;
   /** 身高百分位（0–100）；图鉴缺身高区间时为 null */
   heightPct: number | null;
-  /** 体重百分位（0–100）；图鉴缺体重区间时为 null */
+  /** 体重百分位（0–100）；图鉴缺体重区间时为 null。只用于显示，判定看 `bodyKinds` */
   weightPct: number | null;
+  /**
+   * 体型牌（2026-11-29 AC-55）：与附近列表同源，按游戏真实阈值判定
+   * （体重与身高同时到顶 / 到底）；图鉴缺区间时为空数组。
+   */
+  bodyKinds?: Array<'small' | 'big'>;
   /** 声音（-100 ~ 100 dB）；战斗帧没有、捕获后才拿到时为 null */
   voiceDb: number | null;
 }

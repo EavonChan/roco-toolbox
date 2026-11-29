@@ -77,8 +77,10 @@ export function parseWeightRange(weight: string | null | undefined): WeightRange
 }
 
 /** 由 2% 阈值反推真实区间（阈值 = 区间两端各内缩 `EXTREME_TRIM_RATIO`）。 */
-function rangeFromThresholds(size: { small: number; big: number } | null): WeightRange | null {
-  if (!size || !(size.big > size.small)) return null;
+export function weightRangeFromThresholds(
+  size: { small: number; big: number } | null | undefined,
+): WeightRange | null {
+  if (!size || !Number.isFinite(size.small) || !Number.isFinite(size.big) || !(size.big > size.small)) return null;
   const span = (size.big - size.small) / (1 - EXTREME_TRIM_RATIO * 2);
   if (!(span > 0)) return null;
   return {
@@ -105,7 +107,7 @@ const sameRange = (a: WeightRange, b: WeightRange): boolean =>
 export function weightRangeOf(entry: WeightRangeInput | null | undefined): WeightRange | null {
   if (!entry) return null;
   const fromString = parseWeightRange(entry.weight);
-  const fromThresholds = rangeFromThresholds(resolveBodySize(entry));
+  const fromThresholds = weightRangeFromThresholds(resolveBodySize(entry));
   if (fromString && fromThresholds) return sameRange(fromString, fromThresholds) ? fromString : fromThresholds;
   return fromString ?? fromThresholds;
 }
