@@ -404,6 +404,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
               entries={history}
               snapshot={snapshot}
               onDelete={removeCaptureHistory}
+              onCollapse={closeRowPanel}
               onReimport={() => openRowPanel('single')}
               onGoDashboard={ctx.onGoDashboard}
             />
@@ -419,7 +420,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
                   ✓ 上一次已保存 · {savedAt}
                 </div>
               ) : null}
-              <NearbyFilterSummary targets={targets} onGoNearby={ctx.onGoNearby} />
+              <NearbyFilterSummary targets={targets} onGoNearby={ctx.onGoNearby} onCollapse={closeRowPanel} />
             </>
           ) : null}
 
@@ -433,6 +434,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
                 onReady={(session) => {
                   requestAutoImport(session);
                 }}
+                onCollapse={closeRowPanel}
                 onStop={isDesktopShell() ? () => void stopSingleManual() : undefined}
               />
             </div>
@@ -445,19 +447,9 @@ export function CollectNearbySection({ ctx }: SectionProps) {
                 state={state}
                 degraded={!hasBridge}
                 onStop={() => void stopLive()}
+                onCollapse={closeRowPanel}
               />
             </div>
-          ) : null}
-
-          {row === 'summary' || row === 'history' ? (
-            <button
-              type="button"
-              onClick={closeRowPanel}
-              data-testid="profile-inline-collapse"
-              className="mt-s1 w-full rounded-tile border border-line bg-surface py-1.5 text-caption text-ink-muted transition-colors active:bg-surface-sunken"
-            >
-              收起
-            </button>
           ) : null}
         </div>
       ) : null}

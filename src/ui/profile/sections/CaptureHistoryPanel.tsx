@@ -3,6 +3,7 @@ import type { AccountSnapshot } from '../../../domain/parseBackup';
 import { Button } from '../../primitives/Button';
 import { Card } from '../../kit';
 import { captureResultText, captureSizeText, formatCaptureStamp, type CaptureHistoryEntry } from '../../../collector/captureHistoryStore';
+import { PanelCollapseButton } from './PanelCollapseButton';
 
 /**
  * 采集历史（2026-11-29，「我的」页 Phase 1）。
@@ -17,6 +18,8 @@ export interface CaptureHistoryPanelProps {
   /** 当前本机快照：补详情里的「角色 / 背包·蛋仓」 */
   snapshot: AccountSnapshot | null;
   onDelete: (id: string) => void;
+  /** 标题行右侧的「收起」；不传就不画（组件单测直接渲染时用） */
+  onCollapse?: () => void;
   /** 重新导入占位；页面传了才执行 */
   onReimport?: () => void;
   /** 看看板（跳到看板页） */
@@ -35,6 +38,7 @@ export function CaptureHistoryPanel({
   entries,
   snapshot,
   onDelete,
+  onCollapse,
   onReimport,
   onGoDashboard,
   testId = 'profile-collection-history',
@@ -47,7 +51,10 @@ export function CaptureHistoryPanel({
 
   return (
     <Card testId={testId}>
-      <h3 className="text-body font-semibold text-ink-strong">采集历史</h3>
+      <div className="flex items-center justify-between gap-s2">
+        <h3 className="text-body font-semibold text-ink-strong">采集历史</h3>
+        {onCollapse ? <PanelCollapseButton onClick={onCollapse} /> : null}
+      </div>
 
       <p className="mt-s2 text-caption text-ink-muted">只保留最近 10 条</p>
 

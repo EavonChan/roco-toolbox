@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CollectNearbySection } from './CollectNearbySection';
 import { makeCtx } from '../testContext';
@@ -197,6 +197,47 @@ describe('展开区（互斥、整宽）', () => {
     expect(screen.getByTestId('profile-collection-history')).toBeTruthy();
     fireEvent.click(screen.getByTestId('profile-collect-card'));
     expect(screen.queryByTestId('profile-collection-history')).toBeNull();
+  });
+});
+
+describe('「收起」在展开面板自己的标题行里（AC-50，2026-11-29 用户反馈）', () => {
+  /** 收起键必须在本面板卡片内部，且整个展开区只有一个（底部不再留第二个）。 */
+  const onlyCollapse = (cardTestId: string) => {
+    const collapse = screen.getByTestId('profile-inline-collapse');
+    expect(screen.getByTestId(cardTestId).contains(collapse)).toBe(true);
+    const panel = screen.getByTestId('profile-collect-inline-panel');
+    expect(within(panel).getAllByRole('button', { name: '收起' })).toHaveLength(1);
+    return collapse;
+  };
+
+  test('采集历史 / 附近筛选摘要：收起键各自在卡片标题行', () => {
+    render(<CollectNearbySection ctx={makeCtx()} />);
+
+    fireEvent.click(screen.getByTestId('profile-collect-history'));
+    const historyCollapse = onlyCollapse('profile-collection-history');
+
+    fireEvent.click(historyCollapse);
+    expect(screen.queryByTestId('profile-collect-inline-panel')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('profile-nearby-card'));
+    onlyCollapse('profile-nearby-summary');
+  });
+
+  test('单次采集进度：收起键在进度面板标题行', () => {
+    render(<CollectNearbySection ctx={makeCtx()} />);
+
+    fireEvent.click(screen.getByTestId('profile-collect-single'));
+    onlyCollapse('profile-single-progress');
+  });
+
+  test('持续采集实时面板：收起键在标题行，底部只剩「停止并保存」', () => {
+    render(<CollectNearbySection ctx={makeCtx()} />);
+
+    fireEvent.click(screen.getByTestId('profile-collect-live'));
+    onlyCollapse('profile-live-progress');
+    const live = screen.getByTestId('profile-live-progress');
+    expect(within(live).getAllByRole('button')).toHaveLength(2);
+    expect(within(live).getByRole('button', { name: '停止并保存' })).toBeTruthy();
   });
 });
 

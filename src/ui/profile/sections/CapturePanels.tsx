@@ -12,8 +12,8 @@ import {
   type CaptureProgressView,
   type CaptureStage,
 } from './captureProgressView';
+import { PanelCollapseButton } from './PanelCollapseButton';
 import { useNearbyCardStats } from '../useNearbyCardStats';
-import { closeRowPanel } from '../profilePanelStore';
 import type { ProfilePageContext } from '../types';
 
 /**
@@ -124,6 +124,8 @@ export interface SingleCapturePanelProps {
   degraded: boolean;
   /** 进度走满时交给外层自动停止 / 导入 */
   onReady: (session: string) => void;
+  /** 标题行右侧的「收起」（AC-50：收起键必须在本面板卡片内） */
+  onCollapse?: () => void;
   /** 桌面版不会自动停止：给一个手动「停止并保存」出口 */
   onStop?: () => void;
 }
@@ -135,6 +137,7 @@ export function SingleCapturePanel({
   flow,
   degraded,
   onReady,
+  onCollapse,
   onStop,
 }: SingleCapturePanelProps) {
   const { progress, error: progressError } = useCaptureProgress(state);
@@ -238,7 +241,10 @@ export function SingleCapturePanel({
     <div data-testid="profile-single-progress">
       <div className={`${STAGES.length ? 'flex items-center justify-between gap-s2 text-meta font-semibold' : ''}`}>
         <span className="min-w-0 truncate text-ink-strong">{STAGE_TEXT[view.stage]}</span>
-        <span className="shrink-0 tabular-nums text-accent-strong">{view.pct}%</span>
+        <span className="flex shrink-0 items-center gap-s1">
+          <span className="tabular-nums text-accent-strong">{view.pct}%</span>
+          {onCollapse ? <PanelCollapseButton onClick={onCollapse} /> : null}
+        </span>
       </div>
       <div className="mt-s2 h-1.5 overflow-hidden rounded-pill bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.pct}>
         <i className="block h-full rounded-pill bg-accent transition-[width] duration-300" style={{ width: `${view.pct}%` }} />
@@ -303,10 +309,12 @@ export interface LiveCapturePanelProps {
   state: CollectorState | null;
   degraded: boolean;
   onStop: () => void;
+  /** 标题行右侧的「收起」（AC-50：收起键必须在本面板卡片内） */
+  onCollapse?: () => void;
 }
 
 /** E4 持续采集进行中：持续采集中 · 模式 + MiB + 三项检查 + 停止并保存。 */
-export function LiveCapturePanel({ mode, state, degraded, onStop }: LiveCapturePanelProps) {
+export function LiveCapturePanel({ mode, state, degraded, onStop, onCollapse }: LiveCapturePanelProps) {
   const stats = useNearbyCardStats();
   const sizeMiB = (state?.bytes ?? 0) / (1024 * 1024);
   const battle = mode === 'battle';
@@ -331,8 +339,11 @@ export function LiveCapturePanel({ mode, state, degraded, onStop }: LiveCaptureP
           <span className="size-[7px] shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
           <span className="truncate text-ink-strong">持续采集中 · {battle ? '战斗' : '跑图'}</span>
         </span>
-        <span className={state ? CHIP_ON : CHIP} data-testid="profile-live-size">
-          {sizeMiB.toFixed(1)} MiB
+        <span className="flex shrink-0 items-center gap-s1">
+          <span className={state ? CHIP_ON : CHIP} data-testid="profile-live-size">
+            {sizeMiB.toFixed(1)} MiB
+          </span>
+          {onCollapse ? <PanelCollapseButton onClick={onCollapse} /> : null}
         </span>
       </div>
       {degraded ? (
@@ -353,13 +364,6 @@ export function LiveCapturePanel({ mode, state, degraded, onStop }: LiveCaptureP
           className="inline-flex min-h-8 flex-1 items-center justify-center rounded-tile border border-warn-line bg-warn-soft px-2 text-meta font-semibold text-warn"
         >
           停止并保存
-        </button>
-        <button
-          type="button"
-          onClick={closeRowPanel}
-          className="inline-flex min-h-8 flex-1 items-center justify-center rounded-tile border border-line bg-surface px-2 text-meta font-medium text-ink-muted"
-        >
-          收起
         </button>
       </div>
     </div>

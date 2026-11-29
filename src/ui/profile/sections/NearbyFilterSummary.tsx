@@ -2,6 +2,7 @@ import { useBattleTarget } from '../../../collector/battleTargetStore';
 import { useNearbyFilter } from '../../../nearby/nearbyFilterStore';
 import { Button } from '../../primitives/Button';
 import { Card, Row } from '../../kit';
+import { PanelCollapseButton } from './PanelCollapseButton';
 
 /**
  * 附近筛选摘要（2026-11-29，「我的」页 Phase 1）。
@@ -14,6 +15,8 @@ export interface NearbyFilterSummaryProps {
   /** 附近目标名单里的数量（= 本机目标数） */
   targets: number;
   onGoNearby: () => void;
+  /** 标题行右侧的「收起」；不传就不画（组件单测直接渲染时用） */
+  onCollapse?: () => void;
   testId?: string;
 }
 
@@ -22,6 +25,7 @@ const BODY_LABEL: Record<'big' | 'small', string> = { big: '大块头', small: '
 export function NearbyFilterSummary({
   targets,
   onGoNearby,
+  onCollapse,
   testId = 'profile-nearby-summary',
 }: NearbyFilterSummaryProps) {
   const range = useNearbyFilter();
@@ -44,7 +48,10 @@ export function NearbyFilterSummary({
 
   return (
     <Card testId={testId}>
-      <h3 className="text-body font-semibold text-ink-strong">附近筛选（来自附近页）</h3>
+      <div className="flex items-center justify-between gap-s2">
+        <h3 className="text-body font-semibold text-ink-strong">附近筛选（来自附近页）</h3>
+        {onCollapse ? <PanelCollapseButton onClick={onCollapse} /> : null}
+      </div>
       <div className="mt-s1 divide-y divide-line">
         <Row testId="profile-nearby-range" primary="范围" value={rangeText} />
         <Row testId="profile-nearby-target" primary="目标" value={targetText} />
