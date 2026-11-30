@@ -180,7 +180,7 @@ describe('SimulatedBackpackView（仿真背包）', () => {
     expect(screen.getByText('还没有导入精灵数据')).toBeInTheDocument();
   });
 
-  test('展开筛选时用精灵背包标准卡，仍是一行六个、五行 30 格', () => {
+  test('收起筛选时用精灵背包标准卡，仍是一行六个、五行 30 格', () => {
     renderBag([pet({ name: '标准卡精灵', account: '账号甲', slotOrder: 3 })], ['账号甲'], new Set(), true, true);
 
     expect(screen.getByTestId('sim-standard-cards')).toBeInTheDocument();
@@ -195,5 +195,32 @@ describe('SimulatedBackpackView（仿真背包）', () => {
   test('有数据但筛选后为空，提示筛选条件', () => {
     renderBag([], ['账号甲'], new Set(), true);
     expect(screen.getByText('没有符合筛选条件的精灵')).toBeInTheDocument();
+  });
+
+  test('收起筛选的标准卡没有奖牌时带 sim-std-no-medal，声音上移不留空行', () => {
+    renderBag(
+      [
+        pet({ name: '无牌精灵', account: '账号甲', voiceDb: 10, medalBody: '', slotOrder: 1 }),
+        pet({
+          name: '有牌精灵',
+          account: '账号甲',
+          voiceDb: 100,
+          medalBody: '大块头',
+          weightPercent: 100,
+          slotOrder: 2,
+        }),
+      ],
+      ['账号甲'],
+      new Set(),
+      true,
+      true,
+    );
+
+    const [emptySlot, medalSlot] = screen.getAllByTestId('sim-standard-card');
+    const noMedal = emptySlot.querySelector('.sim-std-card');
+    const withMedal = medalSlot.querySelector('.sim-std-card');
+    expect(noMedal?.className).toContain('sim-std-no-medal');
+    expect(withMedal?.className).not.toContain('sim-std-no-medal');
+    expect(within(emptySlot as HTMLElement).getByText('10dB')).toBeInTheDocument();
   });
 });
