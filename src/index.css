@@ -834,6 +834,10 @@ main.mx-auto.max-w-md.collection-sim-page {
   font-size: 11.33px; line-height: 1; color: #64748b;
   text-align: right; white-space: nowrap;
 }
+
+/* 没有奖牌时声音上移到奖牌行，不留一条空行（2026-11-30 用户口径）。
+   两段式选择器比特异性高于 @media 里的 .sim-std-db，窄屏数值不用另写一遍。 */
+.sim-std-no-medal .sim-std-db { top: 21%; }
 .sim-std-name {
   position: absolute; left: 0; top: 66%; width: 100%;
   font-size: 12.75px; line-height: 1; font-weight: 600; color: #1e293b;
