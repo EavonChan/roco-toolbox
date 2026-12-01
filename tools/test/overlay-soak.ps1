@@ -29,6 +29,7 @@ param(
     [string]$Fixture = '',
     [int]$GrowKb = 32,
     [string]$Package = 'com.localdatatool.toolbox.internal',
+    [string]$Serial = '',
     [string]$OutDir = '',
     [switch]$SkipBuild,
     [switch]$KeepInstalled
@@ -45,6 +46,9 @@ $fixtureDest = Join-Path $soakAssets 'soak-fixtures'
 $apk = Join-Path $repo 'android-shell\app\build\outputs\apk\debug\app-debug.apk'
 $component = "$Package/com.localdatatool.toolbox.debug.SoakActivity"
 $service = "$Package/com.localdatatool.toolbox.debug.SoakService"
+# 多设备时用 -Serial 指定（例如 -Serial emulator-5554）；不传就让 adb 自己选
+$adbPrefix = @()
+if ($Serial) { $adbPrefix = @('-s', $Serial.Trim()) }
 
 # Chinese log keywords built from code points: this script must stay pure ASCII so that
 # Windows PowerShell 5.1 (ANSI default) and pwsh 7 (UTF-8) parse it the same way.
@@ -87,16 +91,17 @@ function Resolve-Fixture([string]$explicit) {
 
 function Invoke-Adb {
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Command)
-    & $script:adbExe @Command
-    if ($LASTEXITCODE -ne 0) { throw ("adb " + ($Command -join ' ') + " failed (exit $LASTEXITCODE)") }
+    $all = $script:adbPrefix + $Command
+    & $script:adbExe @all
+    if ($LASTEXITCODE -ne 0) { throw ("adb " + ($all -join ' ') + " failed (exit $LASTEXITCODE)") }
 }
 
 function Capture-Screen([string]$name) {
     $remote = "/sdcard/roco-soak-$name.png"
     $local = Join-Path $OutDir "soak-$name.png"
-    & $script:adbExe shell screencap -p $remote | Out-Null
-    & $script:adbExe pull $remote $local | Out-Null
-    & $script:adbExe shell rm -f $remote | Out-Null
+    & $script:adbExe @($script:adbPrefix + @('shell', 'screencap', '-p', $remote)) | Out-Null
+    & $script:adbExe @($script:adbPrefix + @('pull', $remote, $local)) | Out-Null
+    & $script:adbExe @($script:adbPrefix + @('shell', 'rm', '-f', $remote)) | Out-Null
     Write-Host "screenshot: $local"
     return $local
 }
@@ -149,8 +154,12 @@ try {
         Write-Host ("APK: {0}" -f $apk)
         exit 2
     }
-    $deviceLines = & $adbExe devices
+    $deviceLines = & $adbExe @($adbPrefix + @('devices'))
     $online = @($deviceLines | Where-Object { $_ -match "\tdevice$" })
+    if ($Serial) {
+        $wanted = [regex]::Escape($Serial.Trim())
+        $online = @($online | Where-Object { $_ -match ("^" + $wanted + "\s") })
+    }
     if ($online.Count -eq 0) {
         Write-Host 'NO_DEVICE: no online device in `adb devices`. Build is ready; rerun with a device.'
         Write-Host ("APK: {0}" -f $apk)
@@ -159,14 +168,14 @@ try {
 
     # 4) install + permissions + keep screen on
     Write-Host '== install and grant =='
-    & $adbExe install -r -t $apk | Out-Host
+    & $adbExe @($adbPrefix + @('install', '-r', '-t', $apk)) | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'adb install failed' }
-    & $adbExe shell appops set $Package SYSTEM_ALERT_WINDOW allow | Out-Null
-    & $adbExe shell pm grant $Package android.permission.POST_NOTIFICATIONS 2>$null | Out-Null
-    & $adbExe shell settings put system screen_off_timeout 1800000 | Out-Null
-    & $adbExe shell svc power stayon true | Out-Null
-    & $adbExe shell am force-stop $Package | Out-Null
-    & $adbExe logcat -c
+    & $adbExe @($adbPrefix + @('shell', 'appops', 'set', $Package, 'SYSTEM_ALERT_WINDOW', 'allow')) | Out-Null
+    & $adbExe @($adbPrefix + @('shell', 'pm', 'grant', $Package, 'android.permission.POST_NOTIFICATIONS')) 2>$null | Out-Null
+    & $adbExe @($adbPrefix + @('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000')) | Out-Null
+    & $adbExe @($adbPrefix + @('shell', 'svc', 'power', 'stayon', 'true')) | Out-Null
+    & $adbExe @($adbPrefix + @('shell', 'am', 'force-stop', $Package)) | Out-Null
+    & $adbExe @($adbPrefix + @('logcat', '-c'))
 
     # 5) start the replay entry and give it 25s to load the page
     Write-Host '== start soak replay =='
@@ -181,12 +190,12 @@ try {
     $shotEnd = Capture-Screen 'end'
 
     # 7) stop + pull logcat
-    & $adbExe shell am stopservice -n $service | Out-Null
+    & $adbExe @($adbPrefix + @('shell', 'am', 'stopservice', '-n', $service)) | Out-Null
     Start-Sleep -Seconds 3
     $logPath = Join-Path $OutDir ("logcat-{0}.txt" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    & $adbExe logcat -d -s RocoPerf | Out-File -FilePath $logPath -Encoding utf8
-    & $adbExe shell svc power stayon false | Out-Null
-    if (-not $KeepInstalled) { & $adbExe shell am force-stop $Package | Out-Null }
+    & $adbExe @($adbPrefix + @('logcat', '-d', '-s', 'RocoPerf')) | Out-File -FilePath $logPath -Encoding utf8
+    & $adbExe @($adbPrefix + @('shell', 'svc', 'power', 'stayon', 'false')) | Out-Null
+    if (-not $KeepInstalled) { & $adbExe @($adbPrefix + @('shell', 'am', 'force-stop', $Package)) | Out-Null }
 
     # 8) assertions
     $text = Get-Content $logPath -Raw
@@ -227,6 +236,6 @@ try {
     exit 0
 } finally {
     if ($adbExe) {
-        try { & $adbExe shell svc power stayon false 2>$null | Out-Null } catch { }
+        try { & $adbExe @($adbPrefix + @('shell', 'svc', 'power', 'stayon', 'false')) 2>$null | Out-Null } catch { }
     }
 }
