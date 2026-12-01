@@ -1,0 +1,6 @@
+# 浸泡回放用的生成资产（2026-12-02）：
+#   soak-web/       tools/test/overlay-soak.ps1 从 dist/ 拷进来的网页构建产物
+#   soak-fixtures/  脚本从 src/pcap/__fixtures__ 拷进来的真实 pcap
+# 两者都是每次跑脚本时生成，不进版本库（release 也不打包，见 src/debug/AndroidManifest.xml）。
+soak-web/
+soak-fixtures/

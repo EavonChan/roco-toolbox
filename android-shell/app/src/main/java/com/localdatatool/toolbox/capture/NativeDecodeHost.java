@@ -87,6 +87,8 @@ public final class NativeDecodeHost {
     private final WindowManager windowManager;
     private final String origin;
     private final String pageUrl;
+    /** 浸泡回放（debug 专用，2026-12-02）：页面从 APK 资产取、不依赖线上部署 / 游戏 / VpnService。 */
+    private final boolean soakMode;
     private final Map<String, CaptureSnapshot> grants = new ConcurrentHashMap<>();
 
     private FrameLayout windowView;
@@ -97,17 +99,31 @@ public final class NativeDecodeHost {
     private int retries;
     /** 「回执里没有 nativeDecoder 标记」只警告一次，避免每 5s 刷屏（旧缓存页面会命中）。 */
     private boolean probeWarned;
+    /** 浸泡回放的计数：inspectCapture 轮数 / 收到的附近推送数（只在 soakMode 打印）。 */
+    private int hostRounds;
+    private int hostPushes;
 
     private final Runnable probeTask = this::probe;
     private final Runnable retryTask = this::retryLoad;
+    private final Runnable soakLogTask = this::logSoakProgress;
 
     public NativeDecodeHost(Context context) {
+        this(context, null, false);
+    }
+
+    /**
+     * @param baseUrl  非空时用它代替 {@link ServerConfig#baseUrl()}（浸泡回放指向本地资产页）
+     * @param soakMode true = 每 5s 打 {@code host round=/pushes=/bytes=}，并从 APK 资产提供页面
+     */
+    public NativeDecodeHost(Context context, String baseUrl, boolean soakMode) {
         Context app = context.getApplicationContext();
         this.context = app == null ? context : app;
         this.windowManager = (WindowManager) this.context.getSystemService(Context.WINDOW_SERVICE);
         ServerConfig server = new ServerConfig(this.context);
-        this.origin = server.origin();
-        this.pageUrl = server.baseUrl() + "/?" + PAGE_PARAM + "=1";
+        String base = baseUrl == null || baseUrl.isEmpty() ? server.baseUrl() : baseUrl;
+        this.origin = ServerConfig.originOf(base);
+        this.pageUrl = base + "/?" + PAGE_PARAM + "=1";
+        this.soakMode = soakMode;
     }
 
     /** 宿主是否正在接管（主页面桥用它防双推）。 */
@@ -167,8 +183,11 @@ public final class NativeDecodeHost {
             createWebView();
             started = true;
             running = this;
+            hostRounds = 0;
+            hostPushes = 0;
             lastAckAt = SystemClock.elapsedRealtime();
             main.postDelayed(probeTask, NativeDecodePolicy.PROBE_MS);
+            if (soakMode) main.postDelayed(soakLogTask, NativeDecodePolicy.PROBE_MS);
             Log.i(TAG, "nativeDecoder 启动：" + pageUrl);
             return true;
         } catch (Exception | LinkageError error) {
@@ -188,6 +207,7 @@ public final class NativeDecodeHost {
         started = false;
         main.removeCallbacks(probeTask);
         main.removeCallbacks(retryTask);
+        main.removeCallbacks(soakLogTask);
         destroyWebView(webView);
         webView = null;
         if (windowView != null) {
@@ -200,6 +220,8 @@ public final class NativeDecodeHost {
         }
         grants.clear();
         if (running == this) running = null;
+        if (soakMode) Log.i(TAG, "host stop round=" + hostRounds + " pushes=" + hostPushes
+            + " bytes=" + CaptureVpnService.STATE.savedBytes);
         Log.i(TAG, "nativeDecoder 已释放（窗口 + WebView）");
     }
 
@@ -271,7 +293,10 @@ public final class NativeDecodeHost {
                     if ("getState".equals(action)) result = state();
                     else if ("inspectCapture".equals(action)) result = inspectCapture();
                     // 悬浮窗：只转发数据，窗口仍归 Activity 的 BattleOverlayController
-                    else if ("updateNearbyOverlay".equals(action)) result = OverlayBus.publishNearby(readJson(request, "nearby"));
+                    else if ("updateNearbyOverlay".equals(action)) {
+                        hostPushes += 1;
+                        result = OverlayBus.publishNearby(readJson(request, "nearby"));
+                    }
                     else if ("updateBattleOverlay".equals(action)) result = OverlayBus.publishBattle(readJson(request, "overlay"));
                     // 其它动作（开始 / 停止采集、导入、分享、权限…）只属于主页面，这里一律不支持
                     else result = "unsupported";
@@ -330,9 +355,11 @@ public final class NativeDecodeHost {
         }
         if (view != null) {
             try {
-                // 顺带叫一次网页侧的保底心跳：页面可见时用不上，被系统压住时能补一轮
+                // 顺带叫一次网页侧的保底心跳（解码 + 悬浮面板各一次）：页面可见时用不上，
+                // 被系统压住时能补一轮，也是浸泡回放里 pushes 持续增长的来源
                 view.evaluateJavascript(
-                    "(function(){try{window.__rocoLiveTick&&window.__rocoLiveTick()}catch(e){};"
+                    "(function(){try{window.__rocoLiveTick&&window.__rocoLiveTick();"
+                        + "window.__rocoOverlayTick&&window.__rocoOverlayTick()}catch(e){};"
                         + "return window.__rocoNativeProbe?window.__rocoNativeProbe():'no'})()",
                     value -> {
                         if (view != webView) return;
@@ -376,6 +403,7 @@ public final class NativeDecodeHost {
             return;
         }
         try {
+            Log.i(TAG, "nativeDecoder 页面 reload（第 " + Math.max(1, retries) + " 次重试）");
             view.loadUrl(pageUrl);
             attachedAt = SystemClock.elapsedRealtime();
             lastAckAt = SystemClock.elapsedRealtime();
@@ -423,6 +451,7 @@ public final class NativeDecodeHost {
             String token = NativeCaptureUrls.token();
             if (grants.size() > 20) grants.clear();
             grants.put(token, snapshot);
+            hostRounds += 1;
             return new JSONObject().put("id", file.getName()).put("size", snapshot.size)
                 .put("generation", state.generation)
                 .put("url", NativeCaptureUrls.forToken(token)).toString();
@@ -430,12 +459,18 @@ public final class NativeDecodeHost {
     }
 
     /**
-     * 读本机原包字节。只在 {@code /native/} 地址上生效，其余请求（站点页面 / 静态资源）放行。
+     * 读本机原包字节 / 浸泡回放的页面资产。抓包只在 {@code /native/} 地址上生效，其余请求放行
+     * （浸泡回放模式下，同源页面资产由 APK 里的 dist 提供）。
      * 语义与 {@link CaptureController#intercept(Uri)} 一致：unknown grant / 换会话 / 越界 → 404。
      */
     private WebResourceResponse intercept(Uri uri) {
-        String token = uri == null ? null : NativeCaptureUrls.tokenOf(uri.toString());
-        if (token == null) return null;
+        if (uri == null) return null;
+        String token = NativeCaptureUrls.tokenOf(uri.toString());
+        if (token != null) return interceptCapture(uri, token);
+        return soakMode ? serveSoakAsset(uri) : null;
+    }
+
+    private WebResourceResponse interceptCapture(Uri uri, String token) {
         try {
             CaptureSnapshot grant = grants.get(token);
             if (grant == null) throw new IOException("unknown capture grant");
@@ -464,6 +499,78 @@ public final class NativeDecodeHost {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
                 Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
         }
+    }
+
+    /**
+     * 浸泡回放（debug 专用）：把 APK 里的 dist（构建时从 {@code dist/} 拷到
+     * {@code src/debug/assets/soak-web}）当作站点返回，不依赖线上部署 / 网络。
+     * 生产模式下这个方法永远不会被调用（{@code soakMode == false}）。
+     */
+    private WebResourceResponse serveSoakAsset(Uri uri) {
+        String host = uri.getHost();
+        String scheme = uri.getScheme();
+        if (host == null || !"https".equals(scheme)
+            || !origin.equals("https://" + host)) return null;
+        String path = uri.getPath();
+        if (path == null || path.isEmpty() || "/".equals(path)) path = "/index.html";
+        if (path.endsWith("/")) path += "index.html";
+        if (path.startsWith("/")) path = path.substring(1);
+        if (path.contains("..")) return notFound();
+        InputStream input = openSoakAsset(path);
+        String mime = mimeOf(path);
+        if (input == null && mime == null) {
+            // 没有扩展名的前端路由：退回 index.html
+            input = openSoakAsset("index.html");
+            mime = "text/html";
+        }
+        if (input == null) return notFound();
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse(mime == null ? "application/octet-stream" : mime, null,
+            200, "OK", headers, input);
+    }
+
+    private InputStream openSoakAsset(String path) {
+        try {
+            return context.getAssets().open("soak-web/" + path);
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    private static WebResourceResponse notFound() {
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+            Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static String mimeOf(String path) {
+        int dot = path.lastIndexOf('.');
+        String ext = dot < 0 ? "" : path.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        switch (ext) {
+            case "html": return "text/html";
+            case "js": case "mjs": return "application/javascript";
+            case "css": return "text/css";
+            case "json": case "webmanifest": case "map": return "application/json";
+            case "svg": return "image/svg+xml";
+            case "png": return "image/png";
+            case "jpg": case "jpeg": return "image/jpeg";
+            case "webp": return "image/webp";
+            case "ico": return "image/x-icon";
+            case "woff": return "font/woff";
+            case "woff2": return "font/woff2";
+            case "ttf": return "font/ttf";
+            case "txt": return "text/plain";
+            default: return null;
+        }
+    }
+
+    /** 浸泡回放每 5s 的存活证据：网页解码轮数（inspectCapture）、推送数、当前文件字节数。 */
+    private void logSoakProgress() {
+        if (!started) return;
+        Log.i(TAG, "host round=" + hostRounds + " pushes=" + hostPushes
+            + " bytes=" + CaptureVpnService.STATE.savedBytes);
+        main.postDelayed(soakLogTask, NativeDecodePolicy.PROBE_MS);
     }
 
     /** 悬浮窗载荷既可能是 JSON 对象，也可能是二次 stringify 的字符串（与 MainActivity 同口径）。 */
@@ -518,7 +625,7 @@ public final class NativeDecodeHost {
          */
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-            Log.w(TAG, "nativeDecoder 渲染进程被回收，重建（不是 reload）");
+            Log.w(TAG, "nativeDecoder 渲染进程被回收，重建 WebView");
             main.post(() -> rebuild(view));
             return true;
         }

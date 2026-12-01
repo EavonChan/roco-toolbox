@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  debug 专用清单（2026-12-02）：只进 debug 包，release 不合并。
+  浸泡回放入口与保活服务只用于 tools/test/overlay-soak.ps1，正式包没有这两个组件。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 浸泡回放 10 分钟不让 CPU 睡：服务持一个 PARTIAL_WAKE_LOCK -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application>
+
+        <!-- 无界面入口：复制 fixture → 让 CaptureState 处于 capturing → 启动 NativeDecodeHost。
+             由 adb shell 显式启动，所以 exported=true（仅 debug）。 -->
+        <activity
+            android:name=".debug.SoakActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- 前台服务保活：按 HOME 以后进程不被系统回收，直到脚本 stopservice -->
+        <service
+            android:name=".debug.SoakService"
+            android:exported="true"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="debug-only overlay soak replay" />
+        </service>
+    </application>
+</manifest>
