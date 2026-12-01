@@ -44,6 +44,11 @@
 
 每次「项目进展汇报」（周一/三/五/日 09:00）里固定加一步**记忆复盘**：
 
+0. **先做健康检查**（2026-12-02 补，原因：服务已停摆两次、都是靠汇报时才发现）：
+   `Invoke-WebRequest http://127.0.0.1:8888/health` → 失败就执行
+   `C:\Users\Sasaki ishiran\.hindsight\start-hindsight.cmd`，再轮询到 200 才开始复盘。
+   注意：**服务起来了不等于 MCP 可用**——MCP 客户端 disconnected 时要重启 DSH；
+   应急可以直接走 REST（`/v1/default/banks/hermes/memories/list|recall`，PATCH `{state:"invalidated"}` 只能作用于 world/experience，observation 不可作废）。
 1. `recall` 抽查 5~8 条与本周工作相关的记忆；
 2. `list` 找**重复**（同一件事记了两三遍）、**过时**（规则已改）、**矛盾**（两条互相打架）；
 3. 处理：
