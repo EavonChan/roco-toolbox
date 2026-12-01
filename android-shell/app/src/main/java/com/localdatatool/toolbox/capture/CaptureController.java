@@ -52,27 +52,13 @@ public final class CaptureController {
     }
     public String getState() {
         if (!trusted) return "{}";
-        CaptureState state = CaptureVpnService.STATE;
         try {
-            JSONArray rows = new JSONArray();
-            CaptureFiles files = CaptureVpnService.files(activity);
-            // 正在写的文件带 .incomplete 标记，属正常状态；忙碌时不要把它当成「残缺文件」返回，
-            // 否则刚点开始采集就会出现「未完整保存或没有可用数据」。
-            boolean writing = "starting".equals(state.phase) || "capturing".equals(state.phase)
-                || "stopping".equals(state.phase);
-            for (File file : files.list()) {
-                if (writing && file.getName().equals(state.fileId)) continue;
-                JSONObject row = new JSONObject().put("id", file.getName()).put("name", file.getName())
-                    .put("size", file.length()).put("createdAt", Long.parseLong(file.getName().substring(8, file.getName().length() - 5)))
-                    .put("valid", files.valid(file));
-                rows.put(row);
-            }
-            return new JSONObject().put("version", 1).put("supported", Build.VERSION.SDK_INT >= 26)
-                .put("phase", state.phase).put("message", state.message).put("packets", state.packets).put("bytes", state.bytes).put("files", rows)
-                .put("progressVersion", 1).put("fileId", state.fileId).put("savedBytes", state.savedBytes).toString();
+            // 与前台服务自持解码页共用同一份字段（2026-12-02），避免两边口径漂移
+            return CaptureStateJson.build(Build.VERSION.SDK_INT >= 26, CaptureVpnService.STATE,
+                CaptureVpnService.files(activity));
         } catch (Exception error) {
-            return "{\"version\":1,\"supported\":" + (Build.VERSION.SDK_INT >= 26) + ",\"phase\":\"failed\",\"packets\":0,\"bytes\":0,\"files\":[],\"message\":"
-                + JSONObject.quote("无法读取本机采集文件：" + CaptureVpnService.friendly(error)) + "}";
+            return CaptureStateJson.failure(Build.VERSION.SDK_INT >= 26,
+                "无法读取本机采集文件：" + CaptureVpnService.friendly(error));
         }
     }
     public String startCapture(String mode) {
@@ -272,21 +258,18 @@ public final class CaptureController {
             }
             // 实时快照（session 非空）的长度 / 代次都按**响应这一刻**算：
             // grant 发出后文件可能刚被裁剪过，套用旧长度会把新一代文件从旧位置截断。
-            long total = grant.size;
-            long generation = 0;
-            if (!grant.session.isEmpty()) {
-                total = Math.min(grant.size,
-                    Math.min(CaptureVpnService.STATE.savedBytes, grant.file.length()));
-                generation = CaptureVpnService.STATE.generation;
-            }
-            if (from < 0 || from > total) throw new IOException("invalid capture range");
+            // 与前台服务自持解码页共用同一份收口逻辑（NativeDecodeHost / 2026-12-02）。
+            boolean live = !grant.session.isEmpty();
+            CaptureReadRange range = CaptureReadRange.resolve(from, grant.size, live,
+                CaptureVpnService.STATE.savedBytes, grant.file.length(),
+                CaptureVpnService.STATE.generation);
             Map<String, String> headers = new HashMap<>();
             headers.put("Access-Control-Allow-Origin", siteOrigin); headers.put("Cache-Control", "no-store");
-            headers.put("Content-Length", Long.toString(total - from));
-            headers.put("X-Capture-From", Long.toString(from));
-            headers.put("X-Capture-Total", Long.toString(total));
-            headers.put("X-Capture-Generation", Long.toString(generation));
-            return new WebResourceResponse("application/octet-stream", null, 200, "OK", headers, grant.open(from, total));
+            headers.put("Content-Length", Long.toString(range.total - range.from));
+            headers.put("X-Capture-From", Long.toString(range.from));
+            headers.put("X-Capture-Total", Long.toString(range.total));
+            headers.put("X-Capture-Generation", Long.toString(range.generation));
+            return new WebResourceResponse("application/octet-stream", null, 200, "OK", headers, grant.open(range.from, range.total));
         } catch (Exception error) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
         }

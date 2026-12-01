@@ -28,11 +28,48 @@ public final class CaptureVpnService extends VpnService {
     private Thread network, writer;
     private File capture;
     private CaptureFiles files;
+    /** 当前服务实例：Activity 进出后台时通过静态入口请求拉起 / 释放自持解码宿主（2026-12-02）。 */
+    private static volatile CaptureVpnService active;
+    /** 前台服务自持解码宿主（采集中、Activity 在后台时接管；见 {@link NativeDecodeHost}）。 */
+    private NativeDecodeHost decodeHost;
+    private final Handler hostHandler = new Handler(Looper.getMainLooper());
     public static CaptureFiles files(Context context) throws IOException {
         return new CaptureFiles(new File(context.getFilesDir(), "captures"));
     }
+    /**
+     * Activity 退到后台且采集仍在进行：拉起服务自持解码（2026-12-02）。
+     *
+     * <p>主页面被冻结 / 渲染进程被回收后解码就停，这是悬浮窗「5 分钟停更」的根因；
+     * 服务里的宿主接替解码与推送，直到用户回到前台（{@link #stopBackgroundDecode()}）。</p>
+     */
+    public static void startBackgroundDecode() {
+        CaptureVpnService service = active;
+        if (service != null) service.hostHandler.post(service::startDecodeHost);
+    }
+    /** 回到前台 / 采集结束：释放宿主，交回页面解码（采集结束时另由 {@link OverlayBus#hide()} 收起窗口）。 */
+    public static void stopBackgroundDecode() {
+        CaptureVpnService service = active;
+        if (service != null) service.hostHandler.post(() -> service.stopDecodeHost(false));
+    }
+    private void startDecodeHost() {
+        if (Build.VERSION.SDK_INT < 26 || !STATE.busy()) return;
+        if (decodeHost == null) decodeHost = new NativeDecodeHost(this);
+        if (!decodeHost.start()) {
+            // 未授权悬浮窗 / WebView 起不来：不接管，继续现有页面推送（AC-5 / 回滚口径）
+            decodeHost = null;
+        }
+    }
+    /** 释放宿主；{@code hide} = 采集结束，顺手把悬浮窗收起（后台页面可能来不及推 visible:false）。 */
+    private void stopDecodeHost(boolean hide) {
+        if (decodeHost != null) {
+            decodeHost.stop();
+            decodeHost = null;
+        }
+        if (hide) OverlayBus.hide();
+    }
     @Override public void onCreate() {
         super.onCreate();
+        active = this;
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager.class).createNotificationChannel(
             new NotificationChannel(CHANNEL, "本机游戏采集", NotificationManager.IMPORTANCE_LOW));
     }
@@ -70,7 +107,7 @@ public final class CaptureVpnService extends VpnService {
             writer.start(); network.start();
         } catch (Exception | LinkageError error) {
             closeTunnel(); STATE.update("failed", friendly(error));
-            removeNotice(); stopSelf();
+            removeNotice(); stopDecodeHost(false); stopSelf();
         }
         return START_NOT_STICKY;
     }
@@ -106,6 +143,8 @@ public final class CaptureVpnService extends VpnService {
                 network = writer = null;
                 removeNotice(); stopSelf();
                 STATE.update(phase, message);
+                // 采集结束：先收起悬浮窗、再释放解码宿主（后台页面可能来不及推 visible:false）
+                stopDecodeHost(true);
             });
         }
     }
@@ -145,7 +184,7 @@ public final class CaptureVpnService extends VpnService {
         stopping = true;
         if (network == null) {
             STATE.update(error == null ? "idle" : "failed", error == null ? "已取消采集" : error);
-            removeNotice(); stopSelf(); return;
+            removeNotice(); stopDecodeHost(true); stopSelf(); return;
         }
         STATE.update("stopping", "正在保存，请稍候");
         try { NativeTunnel.stop(); } catch (LinkageError ignored) { }
@@ -153,6 +192,8 @@ public final class CaptureVpnService extends VpnService {
     @Override public void onRevoke() { requestStop("系统 VPN 已被关闭或被其他应用替换，请重新采集"); }
     @Override public void onDestroy() {
         if (running) requestStop("采集服务被系统中止，原文件已保留");
+        stopDecodeHost(false);
+        if (active == this) active = null;
         super.onDestroy();
     }
     private void closeTunnel() { if (tunnel != null) { try { tunnel.close(); } catch (IOException ignored) { } tunnel = null; } }

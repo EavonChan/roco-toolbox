@@ -6,6 +6,8 @@ import App from './App';
 import './ui/kit/tokens.css';
 import './index.css';
 import { reloadWhenUpdated } from './pwa/autoUpdate';
+import { NativeDecoderPage } from './nativeDecoder/NativeDecoderPage';
+import { isNativeDecoderMode } from './nativeDecoder/nativeDecoderMode';
 
 // 部署新版本后自动刷新一次，省得手机用户自己找"刷新"（旧页面跑的是旧 JS）
 if ('serviceWorker' in navigator) {
@@ -25,7 +27,17 @@ async function bootstrap(): Promise<void> {
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('mock')) {
     await import('./dev/mockGroup').then((module) => module.installGroupMock());
   }
-  createRoot(document.getElementById('root')!).render(
+  const root = createRoot(document.getElementById('root')!);
+  /**
+   * 安卓前台服务自持解码页（2026-12-02）：壳在采集退到后台时加载 `?nativeDecoder=1`，
+   * 这个模式只跑解码 + 悬浮面板推送，不渲染 App（没有路由 / 教程 / 自动导入）。
+   * 不带该参数时仍是原来的完整 App，行为不变。
+   */
+  if (isNativeDecoderMode(window.location.search)) {
+    root.render(<NativeDecoderPage />);
+    return;
+  }
+  root.render(
     <StrictMode>
       <App />
     </StrictMode>,

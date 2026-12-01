@@ -49,6 +49,8 @@ import com.localdatatool.toolbox.capture.CaptureController;
 import com.localdatatool.toolbox.capture.CaptureBridgePolicy;
 import com.localdatatool.toolbox.capture.CaptureVpnService;
 import com.localdatatool.toolbox.capture.BattleOverlayController;
+import com.localdatatool.toolbox.capture.NativeDecodeHost;
+import com.localdatatool.toolbox.capture.OverlayBus;
 import com.localdatatool.toolbox.update.UpdateController;
 
 /**
@@ -270,6 +272,9 @@ public class MainActivity extends Activity {
         });
         collector.setSiteOrigin(serverConfig.origin());
         battleOverlay = new BattleOverlayController(this);
+        // 前台服务自持解码页（2026-12-02）只负责解码，窗口仍由这个控制器画：
+        // 服务里的宿主通过 OverlayBus 把附近 / 战斗数据转过来（Activity 销毁时解绑）
+        OverlayBus.bind(battleOverlay);
         // 采集停止 = 唯一需要撤销渲染进程提升的时机（2026-11-10）。
         // 不再用心跳里的 busy 判断做降级，避免一次闪断就把后台保障永久撤掉。
         CaptureVpnService.STATE.onIdle = () -> runOnUiThread(() -> {
@@ -494,7 +499,21 @@ public class MainActivity extends Activity {
                     // 系统悬浮窗：球浮在游戏上方，网页只推状态（2026-11-08）
                     else if ("updateBattleOverlay".equals(action)) result = battleOverlay.update(readOverlay(request));
                     // 附近面板：地图 + 紧凑列表 + 可选的顶部命中区（2026-11-08）
-                    else if ("updateNearbyOverlay".equals(action)) result = battleOverlay.updateNearby(readJson(request, "nearby"));
+                    else if ("updateNearbyOverlay".equals(action)) {
+                        JSONObject nearby = readJson(request, "nearby");
+                        if (NativeDecodeHost.isRunning()) {
+                            // 服务自持解码接管期间（采集 + 已退后台），主页面可能还活着/被压着：
+                            // 不转发它的数据，防两个数据源打架；宿主自己会推最新帧（2026-12-02）。
+                            result = "ok";
+                        } else if (OverlayBus.isStaleNearby(nearby)) {
+                            // 刚回到前台：原生心跳会先把主页面的最后一帧强推一次；比宿主刚推的旧就丢弃，
+                            // 等主页面解到新数据再接管，面板不会倒退（2026-12-02）
+                            Log.i("RocoPerf", "主页面恢复后推来旧帧，已忽略（面板继续用宿主最后一帧）");
+                            result = "ok";
+                        } else {
+                            result = battleOverlay.updateNearby(nearby);
+                        }
+                    }
                     else if ("requestOverlayPermission".equals(action)) result = battleOverlay.requestPermission();
                     else if ("canDrawOverlay".equals(action)) result = battleOverlay.canDraw() ? "true" : "false";
                     // 悬浮球隐藏 / 显示（1.3.6）：长按隐藏，附近页按钮恢复
@@ -542,6 +561,8 @@ public class MainActivity extends Activity {
         super.onResume();
         // 回到前台：页面自己的定时器恢复，渲染进程回到默认策略
         pageVisible = true;
+        // 前台由主页面解码，服务自持宿主退场（避免两份解码同时跑）——2026-12-02
+        CaptureVpnService.stopBackgroundDecode();
         // 前台时页面不靠心跳回执判断存活，重置一次，避免后台旧时间导致回后台立刻 reload
         lastLiveTickReplyAt = SystemClock.elapsedRealtime();
         applyRendererPriority(false);
@@ -559,6 +580,9 @@ public class MainActivity extends Activity {
         // 之后只看心跳回执判断页面是否还活着：从现在开始计时
         lastLiveTickReplyAt = SystemClock.elapsedRealtime();
         applyRendererPriority(true);
+        // 采集进行中退到后台：交给服务自持解码（页面被冻结 / 渲染进程被回收也不停）。
+        // 未授权悬浮窗或宿主起不来时宿主不接管，仍是现在的页面推送（2026-12-02）。
+        if (CaptureVpnService.STATE.busy()) CaptureVpnService.startBackgroundDecode();
         super.onPause();
     }
 
@@ -631,7 +655,13 @@ public class MainActivity extends Activity {
         if (collector != null) collector.destroy();
         if (updater != null) { updater.destroy(); updater = null; }
         // 悬浮窗必须在这里摘掉：Activity 没了还留着窗口会泄漏
-        if (battleOverlay != null) { battleOverlay.destroy(); battleOverlay = null; }
+        if (battleOverlay != null) {
+            OverlayBus.unbind(battleOverlay);
+            battleOverlay.destroy();
+            battleOverlay = null;
+        }
+        // Activity 没了就没有窗口可画：服务里的解码宿主也一起释放，不留 1x1 孤儿窗口（2026-12-02）
+        CaptureVpnService.stopBackgroundDecode();
         destroyPageWebView(webView);
         webView = null;
         super.onDestroy();
