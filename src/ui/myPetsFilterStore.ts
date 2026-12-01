@@ -268,7 +268,10 @@ export function useMyPetsFilters(): {
   const [value, setValue] = useState({
     selected,
     filtersOpen,
-    heightRange: { ...heightRange },
+    // heightRange 直接引用模块里的对象：只有 setMyPetsHeightRange 真正改值时才换新引用。
+    // 每次通知都复制新对象的话，依赖它的 useMemo（精灵背包的 visiblePets）在无关重渲染
+    // 时也会换新数组，PetList 会把已渲染数量重置回 20 并取消续载（2026-12-02 修复）。
+    heightRange,
     sizeUnit,
     eggGroupMatchMode,
     columns,
@@ -279,7 +282,7 @@ export function useMyPetsFilters(): {
       setValue({
         selected,
         filtersOpen,
-        heightRange: { ...heightRange },
+        heightRange,
         sizeUnit,
         eggGroupMatchMode,
         columns,
