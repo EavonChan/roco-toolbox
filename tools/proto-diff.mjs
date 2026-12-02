@@ -82,6 +82,27 @@ const ANCHOR_RULES = {
   'row-stats': { text: /使用统计[\s\S]*已开启/ },
   'row-wipe': { text: /清空本机数据 .*不可撤销/ },
   version: { text: /版本 / },
+
+  // 看板（极简工作室皮肤）2026-12-02
+  'tab-nav': { text: /看板[\s\S]*家园[\s\S]*收集[\s\S]*换蛋[\s\S]*我的/ },
+  'dashboard-page': { testid: ['dashboard-page'] },
+  'target-mode': { testid: ['target-mode'] },
+  'dashboard-account-summary': { testid: ['dashboard-account-summary'] },
+  'dashboard-target-mode': { testid: ['target-mode-perfect', 'target-mode-medal'] },
+  'dashboard-target-help': { testid: ['dashboard-target-help'] },
+  'dashboard-target-combinations': { testid: ['dashboard-target-combinations'] },
+  'target-grade-dawan': { testid: ['dashboard-target-grade-大婉'] },
+  'target-grade-dacu': { testid: ['dashboard-target-grade-大粗'] },
+  'target-grade-xiaowan': { testid: ['dashboard-target-grade-小婉'] },
+  'target-grade-xiaocu': { testid: ['dashboard-target-grade-小粗'] },
+  'dashboard-progress': { text: /种公全收集[\s\S]*母本全收集/ },
+  'progress-card-action-stud': { testid: ['progress-card-action-stud'] },
+  'progress-card-action-mother': { testid: ['progress-card-action-mother'] },
+  'import-addition-card': { text: /本次新增/ },
+  'import-result-account': { testid: ['import-result-account'] },
+  'import-result-stud': { testid: ['import-result-stud'] },
+  'dashboard-action-switch': { testid: ['dashboard-action-switch'] },
+  'nest-summary': { testid: ['nest-summary'] },
 };
 
 /** 原型当前状态里 text 为空的锚点：没有可比的文字，单列原因、不计缺失。 */
