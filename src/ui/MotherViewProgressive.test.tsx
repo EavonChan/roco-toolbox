@@ -22,6 +22,7 @@ import { clearMotherPlan } from './motherPlanStore';
 /** 模拟宽横屏（≥1120px 横屏 → 首屏目标 10 组）；jsdom 没有 matchMedia。 */
 function stubWideLandscape(): () => void {
   const original = window.matchMedia;
+  const originalWidth = window.innerWidth;
   window.matchMedia = ((query: string) => ({
     matches: query.includes('landscape'),
     media: query,
@@ -32,26 +33,30 @@ function stubWideLandscape(): () => void {
     removeListener: () => {},
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
+  // 2026-12-02 整块打包：844px → 每行容量 6；每组 6 条链（>6/2）时相邻组不共享，
+  // 仍是 10 个蛋组 section，保住本测试对首屏窗口 / 空闲补齐的覆盖。
+  Object.defineProperty(window, 'innerWidth', { value: 844, configurable: true });
   return () => {
     window.matchMedia = original;
+    Object.defineProperty(window, 'innerWidth', { value: originalWidth, configurable: true });
   };
 }
 
-/** 10 条各自落在不同蛋组的链 → 10 个蛋组分区 */
+/** 10 个蛋组分区，每组 6 条链（不跨组共享行） */
 const groups: MotherGroup[] = Array.from({ length: 10 }, (_, index) => {
   const id = index + 1;
-  return {
-    chainKey: `egg:${id}`,
-    eggGameId: id,
+  return Array.from({ length: 6 }, (_, sub) => ({
+    chainKey: `egg:${id}-${sub}`,
+    eggGameId: id * 100 + sub,
     collected: false,
     quality: false,
     motherClass: null,
-    formLabel: `测试精灵${id}`,
-    number: String(id).padStart(3, '0'),
+    formLabel: `测试精灵${id}-${sub}`,
+    number: String(id * 100 + sub).padStart(5, '0'),
     eggGroups: [id],
     memberIndexes: [],
-  };
-});
+  }));
+}).flat();
 
 const sectionSelector = () => screen.queryAllByTestId(/^mother-chain-group-\d+$/);
 
@@ -122,7 +127,7 @@ describe('母本列表渐进渲染', () => {
     await waitFor(() => expect(sectionSelector()).toHaveLength(10));
     expect(screen.queryAllByTestId('mother-chain-skeleton')).toHaveLength(0);
     // 内容没被削减：10 条链全部还是渲染出来了
-    expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(10);
+    expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(60);
     // 目标组数内不出现「显示更多蛋组」
     expect(screen.queryByTestId('mother-chain-show-more')).toBeNull();
   });
