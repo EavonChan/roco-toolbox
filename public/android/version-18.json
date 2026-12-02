@@ -1,7 +1,7 @@
 {
-    "versionName":  "1.6.2",
-    "versionCode":  46,
+    "versionName":  "1.6.3",
+    "versionCode":  48,
     "apkUrl":  "https://roco-toolbox-downloads.pages.dev/android/roco-toolbox-latest.apk",
-    "notes":  "修复采集相关稳定性：采集中进度与状态不再回跳；悬浮窗在游戏内持续刷新，性格/身高/体重不再偶发消失；「踏实」等被误判为未生成的性格现在正常显示；大块头/小不点改按游戏真实阈值判定；「我的」页按新交互重排，新手教程同步更新。",
+    "notes":  "悬浮窗在切到游戏后台后继续刷新，不再玩几分钟就停更；同时保留上一版的修复：采集进度不回跳、性格/身高/体重不偶发消失、「踏实」显示正常、大块头/小不点按游戏真实阈值、「我的」页新交互与新手教程。",
     "minSupportedVersionCode":  0
 }
