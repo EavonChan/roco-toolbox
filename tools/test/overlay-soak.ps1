@@ -53,6 +53,7 @@ if ($Serial) { $adbPrefix = @('-s', $Serial.Trim()) }
 # Chinese log keywords built from code points: this script must stay pure ASCII so that
 # Windows PowerShell 5.1 (ANSI default) and pwsh 7 (UTF-8) parse it the same way.
 $NoAckText = [string]([char]0x65E0) + [char]0x56DE + [char]0x6267             # "wu hui zhi"
+$RebuildText = [string]([char]0x91CD) + [char]0x5EFA                         # "chong jian"
 $LoadedText = [string]([char]0x9875) + [char]0x9762 + [char]0x52A0 + [char]0x8F7D + [char]0x5B8C + [char]0x6210
 
 # adb may not be on PATH: fall back to ANDROID_HOME/platform-tools
@@ -89,6 +90,61 @@ function Resolve-Fixture([string]$explicit) {
     throw 'no pcap fixture: put one under src/pcap/__fixtures__ or pass -Fixture'
 }
 
+function Read-U32([byte[]]$bytes, [int]$offset, [bool]$little) {
+    if ($little) {
+        return [uint32]([uint32]$bytes[$offset] -bor ([uint32]$bytes[$offset + 1] -shl 8) -bor
+            ([uint32]$bytes[$offset + 2] -shl 16) -bor ([uint32]$bytes[$offset + 3] -shl 24))
+    }
+    return [uint32]([uint32]$bytes[$offset + 3] -bor ([uint32]$bytes[$offset + 2] -shl 8) -bor
+        ([uint32]$bytes[$offset + 1] -shl 16) -bor ([uint32]$bytes[$offset] -shl 24))
+}
+
+<#
+  Build a ~1MB fixture from a real capture without breaking record boundaries:
+  keep the 24-byte pcap global header once, walk complete records, then repeat that
+  record payload until the requested size. The result is still a valid pcap stream.
+#>
+function Expand-PcapFixture([string]$source, [string]$dest, [long]$targetBytes = 1048576) {
+    $bytes = [System.IO.File]::ReadAllBytes($source)
+    if ($bytes.Length -lt 24) { throw "pcap too small: $source" }
+    # Compare the 4 magic bytes directly: PowerShell 5.1 parses 0xA1B2C3D4 as a negative Int32,
+    # so a numeric comparison against UInt32 would never match.
+    if ($bytes[0] -eq 0xD4 -and $bytes[1] -eq 0xC3 -and $bytes[2] -eq 0xB2 -and $bytes[3] -eq 0xA1) {
+        $little = $true
+    } elseif ($bytes[0] -eq 0xA1 -and $bytes[1] -eq 0xB2 -and $bytes[2] -eq 0xC3 -and $bytes[3] -eq 0xD4) {
+        $little = $false
+    } else {
+        throw ("unsupported pcap magic {0:X2}{1:X2}{2:X2}{3:X2} in {4}" -f
+            $bytes[0], $bytes[1], $bytes[2], $bytes[3], $source)
+    }
+
+    $offset = 24
+    $records = 0
+    while (($offset + 16) -le $bytes.Length) {
+        $incl = [int64](Read-U32 $bytes ($offset + 8) $little)
+        if (($offset + 16 + $incl) -gt $bytes.Length) { break }   # stop before a truncated record
+        $offset += 16 + [int]$incl
+        $records += 1
+    }
+    $payloadLength = $offset - 24
+    if ($payloadLength -le 0 -or $records -eq 0) { throw "no complete pcap records in $source" }
+    $header = New-Object byte[] 24
+    [Array]::Copy($bytes, 0, $header, 0, 24)
+    $payload = New-Object byte[] $payloadLength
+    [Array]::Copy($bytes, 24, $payload, 0, $payloadLength)
+
+    $stream = New-Object System.IO.MemoryStream
+    try {
+        $stream.Write($header, 0, 24)
+        while ($stream.Length -lt $targetBytes) { $stream.Write($payload, 0, $payload.Length) }
+        [System.IO.File]::WriteAllBytes($dest, $stream.ToArray())
+    } finally {
+        $stream.Dispose()
+    }
+    Write-Host ("fixture expanded: {0} -> {1} bytes ({2} records/pass, complete records only)" -f
+        $source, (Get-Item $dest).Length, $records)
+}
+
 function Invoke-Adb {
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Command)
     $all = $script:adbPrefix + $Command
@@ -122,8 +178,8 @@ try {
         throw "missing $webDest\index.html: run once without -SkipBuild so it is copied from dist"
     }
     New-Item -ItemType Directory -Force -Path $fixtureDest | Out-Null
-    Copy-Item $fixturePath (Join-Path $fixtureDest 'soak.pcap') -Force
-    Write-Host ("fixture: {0} ({1} bytes)" -f $fixturePath, (Get-Item $fixturePath).Length)
+    Expand-PcapFixture $fixturePath (Join-Path $fixtureDest 'soak.pcap')
+    Write-Host ("fixture source: {0} ({1} bytes)" -f $fixturePath, (Get-Item $fixturePath).Length)
 
     # 2) debug APK
     Write-Host '== build debug APK (assembleDebug) =='
@@ -213,7 +269,7 @@ try {
     $lastPushes = [int]$last.Groups[2].Value
     $expected = [Math]::Max(20, [int]($Minutes * 60 / 5 * 0.6))
     $grew = ($lastRound - $firstRound) -ge $expected
-    $bad = ($text -match $NoAckText) -or ($text -match 'reload')
+    $bad = ($text -match $NoAckText) -or ($text -match 'reload') -or ($text -match $RebuildText)
     $loaded = $text -match $LoadedText
 
     Write-Host ''
@@ -224,7 +280,7 @@ try {
     Write-Host ("bytes       : first {0} -> last {1}" -f $firstBytes, $lastBytes)
     Write-Host ("pushes      : last {0}" -f $lastPushes)
     Write-Host ("page loaded : {0}" -f $loaded)
-    Write-Host ("no-ack/reload: {0}" -f $bad)
+    Write-Host ("no-ack/rebuild/reload: {0}" -f $bad)
     Write-Host ("log         : {0}" -f $logPath)
     Write-Host ("screenshots : {0} ; {1}" -f $shotStart, $shotEnd)
     Write-Host '============================================='
