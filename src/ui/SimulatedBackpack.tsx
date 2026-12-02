@@ -260,7 +260,7 @@ export function SimulatedBackpackView({
             {showPageJump ? (
               <button
                 type="button"
-                className="sim-page-nav sim-page-jump"
+                className="sim-page-nav sim-page-jump min-w-[1.9rem] whitespace-nowrap px-1"
                 onClick={() => goToPage(safePageIndex - PAGE_JUMP)}
                 disabled={safePageIndex <= 0}
                 aria-label={`后退 ${PAGE_JUMP} 页`}
@@ -308,7 +308,7 @@ export function SimulatedBackpackView({
             {showPageJump ? (
               <button
                 type="button"
-                className="sim-page-nav sim-page-jump"
+                className="sim-page-nav sim-page-jump min-w-[1.9rem] whitespace-nowrap px-1"
                 onClick={() => goToPage(safePageIndex + PAGE_JUMP)}
                 disabled={safePageIndex >= pages.length - 1}
                 aria-label={`前进 ${PAGE_JUMP} 页`}
