@@ -165,7 +165,7 @@ describe('SimulatedBackpackView（仿真背包）', () => {
     expect(screen.queryByText('返回')).toBeNull();
   });
 
-  test('底部页号最多显示 10 个，随当前页滑动', () => {
+  test('底部页号最多显示 10 个：点页码不动窗，只有越界才滑动', () => {
     const pets = Array.from({ length: 12 }, (_, index) =>
       pet({
         name: `盒${index + 1}`,
@@ -177,20 +177,74 @@ describe('SimulatedBackpackView（仿真背包）', () => {
     );
     renderBag(pets, ['账号甲']);
 
-    expect(screen.getAllByTestId(/^sim-backpack-page-\d+$/)).toHaveLength(10);
+    const chipTexts = () =>
+      screen.getAllByTestId(/^sim-backpack-page-\d+$/).map((chip) => chip.textContent);
+    const firstWindow = chipTexts();
+    expect(firstWindow).toHaveLength(10);
     expect(screen.getByTestId('sim-backpack-page-0')).toBeInTheDocument();
     expect(screen.getByTestId('sim-backpack-page-9')).toBeInTheDocument();
     expect(screen.queryByTestId('sim-backpack-page-10')).toBeNull();
 
-    for (let step = 0; step < 5; step += 1) {
+    // 点窗口内的页码：只换当前页，周围 10 个页码原样不动
+    fireEvent.click(screen.getByTestId('sim-backpack-page-3'));
+    expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('4/12');
+    expect(chipTexts()).toEqual(firstWindow);
+
+    // 往后翻到窗口边缘 10 号页，仍不挪窗
+    for (let step = 0; step < 6; step += 1) {
       fireEvent.click(screen.getByTestId('sim-backpack-next'));
     }
+    expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('10/12');
+    expect(chipTexts()).toEqual(firstWindow);
+
+    // 再翻一页（11 号）越出窗口，窗口滑到 02–11
+    fireEvent.click(screen.getByTestId('sim-backpack-next'));
+    expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('11/12');
     expect(screen.getAllByTestId(/^sim-backpack-page-\d+$/)).toHaveLength(10);
     expect(screen.queryByTestId('sim-backpack-page-0')).toBeNull();
-    expect(screen.getByTestId('sim-backpack-page-2')).toBeInTheDocument();
     expect(screen.getByTestId('sim-backpack-page-10')).toBeInTheDocument();
     expect(screen.queryByTestId('sim-backpack-page-11')).toBeNull();
-    expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('6/12');
+    expect(chipTexts()[0]).toBe('02');
+  });
+
+  test('底部分页左右各有 ±10：不足 11 页不显示，点了按 10 页跳', () => {
+    const pets = Array.from({ length: 12 }, (_, index) =>
+      pet({
+        name: `盒${index + 1}`,
+        account: '账号甲',
+        boxGroup: `盒子${String(index + 1).padStart(2, '0')}`,
+        boxNumber: index + 1,
+        slotOrder: 1,
+      }),
+    );
+    renderBag(pets, ['账号甲']);
+
+    expect(screen.getByTestId('sim-backpack-back10')).toBeDisabled();
+    expect(screen.getByTestId('sim-backpack-forward10')).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId('sim-backpack-forward10'));
+    expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('11/12');
+
+    fireEvent.click(screen.getByTestId('sim-backpack-forward10'));
+    expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('12/12');
+    expect(screen.getByTestId('sim-backpack-forward10')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('sim-backpack-back10'));
+    expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('2/12');
+  });
+
+  test('总页数不到 11 页时，左右 ±10 都不显示', () => {
+    renderBag(
+      [
+        pet({ name: '一盒一号', account: '账号甲', boxGroup: '盒子01', boxNumber: 1, slotOrder: 1 }),
+        pet({ name: '二盒二号', account: '账号甲', boxGroup: '盒子02', boxNumber: 2, slotOrder: 1 }),
+        pet({ name: '三盒三号', account: '账号甲', boxGroup: '盒子03', boxNumber: 3, slotOrder: 1 }),
+      ],
+      ['账号甲'],
+    );
+
+    expect(screen.queryByTestId('sim-backpack-back10')).toBeNull();
+    expect(screen.queryByTestId('sim-backpack-forward10')).toBeNull();
   });
 
   test('真没数据 / 筛选后为空给不同空态', () => {
