@@ -18,6 +18,16 @@ body {
   overflow-wrap: break-word;
 }
 
+/* 官方素材（精灵头像 / 奖牌 / 图标）声明只按浅色渲染：
+   部分浏览器（Via / Android WebView）的强制暗色会重绘图片，把精灵头像洗成发白、低饱和；
+   这一条只让图片退出该处理，页面仍跟随用户的强制暗色设置，不需要关闭它。
+   必须用元素级声明：页面级 color-scheme: only light 会让整页退出强制暗色（浅色画风下整页变亮）。 */
+img,
+svg,
+canvas {
+  color-scheme: only light;
+}
+
 /* 长名字（精灵名 + 形态）在窄屏要能换行，不能溢出 */
 button,
 a,
