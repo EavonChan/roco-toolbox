@@ -1,3 +1,4 @@
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -236,5 +237,37 @@ describe('重置只清精灵背包的标签', () => {
     expect([...s.getMyPetsSelected()]).toEqual([]);
     expect(s.getMyPetsHeightRange()).toEqual({ min: 0, max: 100 });
     expect(localStorage.getItem(KEY)).toBe(JSON.stringify({ selected: [] }));
+  });
+});
+
+/**
+ * 2026-12-02 用户报障：收集页精灵背包只能显示 20 只、滑不动。
+ * 根因是每次 store 通知都返回新的 heightRange 对象，依赖它的 visiblePets
+ * 跟着换新数组，PetList 误判「结果集变了」把已渲染数量重置回 20 并取消续载。
+ * 这里锁住：无关通知（展开筛选、切卡片显示单位）不得换 heightRange 引用；
+ * 只有真正改身高才换。
+ */
+describe('筛选通知不换 heightRange 引用（续载不被重置）', () => {
+  test('无关通知不换引用，改身高才换', async () => {
+    const store = await import('./myPetsFilterStore');
+    const { result, unmount } = renderHook(() => store.useMyPetsFilters());
+    const first = result.current.heightRange;
+
+    act(() => {
+      store.setMyPetsFiltersOpen(!store.getMyPetsFiltersOpen());
+    });
+    expect(result.current.heightRange).toBe(first);
+
+    act(() => {
+      store.setMyPetsSizeUnit('value');
+    });
+    expect(result.current.heightRange).toBe(first);
+
+    act(() => {
+      store.setMyPetsHeightRange({ min: 10, max: 90 });
+    });
+    expect(result.current.heightRange).not.toBe(first);
+    expect(result.current.heightRange).toEqual({ min: 10, max: 90 });
+    unmount();
   });
 });
