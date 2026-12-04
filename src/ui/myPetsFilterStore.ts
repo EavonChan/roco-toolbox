@@ -156,6 +156,16 @@ let columns: CardColumns = ([3, 4, 5, 6] as const).includes(persisted.columns as
  */
 let columnsChosen = ([3, 4, 5, 6] as const).includes(persisted.columns as CardColumns);
 
+/**
+ * 竖屏卡详情行显示哪一个成长数据（2026-11-30 用户口径）：原型只显示一个，默认体重。
+ * 横屏卡的「高 · 重」两段式版式不受这个开关影响（原型口径：只改竖屏四列）。
+ */
+export type CardDetailMetric = 'weight' | 'height';
+let detailMetric: CardDetailMetric = persisted.detailMetric === 'weight' ? 'weight' : 'height';
+
+/** 竖屏卡是否显示蛋组标签（原型默认隐藏，由顶部「蛋组」按钮切换）。 */
+let showEggGroups = persisted.showEggGroups === true;
+
 const listeners = new Set<Listener>();
 
 const persist = (): void => {
@@ -166,6 +176,9 @@ const persist = (): void => {
     if (eggGroupMatchMode === 'dual') value.eggGroupMatchMode = eggGroupMatchMode;
     // 显式选过就落盘，**四列也算**（R3-P1-01）；没选过时保持缺省（默认四列由读取侧兜底）
     if (columnsChosen) value.columns = columns;
+    // 竖屏卡显示口径：体重/身高、蛋组显隐（2026-11-30 用户口径）
+    if (detailMetric !== 'height') value.detailMetric = detailMetric;
+    if (showEggGroups) value.showEggGroups = true;
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(value),
@@ -249,6 +262,28 @@ export function setMyPetsSizeUnit(next: SizeUnit): void {
   commit();
 }
 
+/** 竖屏卡详情行：体重（默认）/ 身高，只影响竖屏四列卡。 */
+export function getMyPetsCardDetail(): CardDetailMetric {
+  return detailMetric;
+}
+
+export function setMyPetsCardDetail(next: CardDetailMetric): void {
+  if (detailMetric === next) return;
+  detailMetric = next;
+  commit();
+}
+
+/** 竖屏卡是否显示蛋组标签（默认隐藏）。 */
+export function getMyPetsShowEggGroups(): boolean {
+  return showEggGroups;
+}
+
+export function setMyPetsShowEggGroups(next: boolean): void {
+  if (showEggGroups === next) return;
+  showEggGroups = next;
+  commit();
+}
+
 export function clearMyPetsFilters(): void {
   selected = new Set();
   heightRange = { ...DEFAULT_HEIGHT_RANGE };
@@ -268,6 +303,8 @@ export function useMyPetsFilters(): {
   sizeUnit: SizeUnit;
   eggGroupMatchMode: EggGroupMatchMode;
   columns: CardColumns;
+  detailMetric: CardDetailMetric;
+  showEggGroups: boolean;
 } {
   const [value, setValue] = useState({
     selected,
@@ -279,6 +316,8 @@ export function useMyPetsFilters(): {
     sizeUnit,
     eggGroupMatchMode,
     columns,
+    detailMetric,
+    showEggGroups,
   });
 
   useEffect(() => {
@@ -290,6 +329,8 @@ export function useMyPetsFilters(): {
         sizeUnit,
         eggGroupMatchMode,
         columns,
+        detailMetric,
+        showEggGroups,
       });
     listeners.add(listener);
     listener();
@@ -310,6 +351,8 @@ export function resetMyPetsFiltersForTest(): void {
   eggGroupMatchMode = 'multi';
   columns = 4;
   columnsChosen = false;
+  detailMetric = 'height';
+  showEggGroups = false;
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {
