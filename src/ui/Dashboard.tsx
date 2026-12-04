@@ -119,18 +119,19 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   );
   const motherCriteria = useMotherCriteria();
   /**
-   * 母本进度只认母本页自己的奖牌口径（上游 R7b-H01）：看板的目标档位是种公 / 覆盖度的，
-   * 拿它算母本会把「看板改档位 → 母本已收集数字跟着变」这种跨页联动带回来。
+   * 2026-12-02 用户口径：母本与看板「目标奖牌组合」共用同一档。
+   * 以前这里读母本页自己的 `motherCriteria.grades`，看板改档位母本卡不动；
+   * 现在统一取共享档位，只在共享档位为空（旧数据）时退回母本旧口径。
    */
   const motherEffectiveCriteria: MotherCriteria = useMemo(
     () => ({
       bodies: motherCriteria.bodies,
       voices: effectiveMotherVoices(motherCriteria.voices, mode),
-      grades: motherCriteria.grades,
+      grades: selectedGrade ? [selectedGrade] : motherCriteria.grades,
       targetMode: mode,
       recommendedNatures: motherCriteria.recommendedNatures === true,
     }),
-    [motherCriteria, mode],
+    [motherCriteria, mode, selectedGrade],
   );
   /** 种公阵列里手动加入的跨号补种公任务（2026-11-03） */
   const transferTasks = useStudTransferTasks();
@@ -496,14 +497,14 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           <TargetGradeSelector
             mode={mode}
             selectedGrades={selectedGrade ? [selectedGrade] : []}
-            onSelect={(grade) => setTargetGrade(selectedGrade === grade ? null : grade)}
+            onSelect={(grade) => setTargetGrade(grade)}
             label="目标奖牌组合（公母共用）"
             testIdPrefix="dashboard-target"
           />
         </div>
         {coverageFilter.grades.length === 0 ? (
           <p className="mt-1 text-[11px] text-amber-600" data-testid="target-grade-empty">
-            未选体型或声音目标：种公覆盖度与配窝没有槽位；母本按自己的达标条件单独计算，不受影响。
+            未选体型或声音目标：种公覆盖度与配窝没有槽位；母本按旧默认（四档全含）计算。
           </p>
         ) : null}
       </section>

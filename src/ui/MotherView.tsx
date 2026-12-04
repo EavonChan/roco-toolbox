@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { GRADE_BODY, GRADE_VOICE, type MotherGroup, type TargetMode } from '../domain/petFilters';
+import { GRADE_BODY, GRADE_VOICE, type MotherGroup, type PetGrade, type TargetMode } from '../domain/petFilters';
 import type { OwnedPet } from '../domain/types';
 import { species as catalogSpecies } from '../data/catalog';
 import {
@@ -21,6 +21,7 @@ import {
   setMotherCriteria,
   useMotherCriteria,
 } from './motherCriteriaStore';
+import { useCoverageFilter } from './coverageFilterStore';
 import {
   mergeMotherPlan,
   toggleMotherPlan,
@@ -164,6 +165,12 @@ export function MotherView({
   );
   const plan = useMotherPlan();
   const criteria = useMotherCriteria();
+  /**
+   * 2026-12-02 用户口径：母本达标判定与看板「目标奖牌组合」共用同一档。
+   * 共享档位为空（旧数据 / 云端清空）时才回退到母本自己的旧口径。
+   */
+  const coverageFilter = useCoverageFilter();
+  const sharedGrade = (coverageFilter.grades[0] ?? null) as PetGrade | null;
   const natureOverrides = useNatureOverrides();
   /** 推荐性格解析器：蛋覆盖 → 图鉴 PVP → 种族值兜底（与小组同一口径） */
   const naturesOf = useMemo(
@@ -218,7 +225,7 @@ export function MotherView({
   const effectiveCriteria: MotherCriteria = {
     bodies: criteria.bodies,
     voices: activeVoices,
-    grades: criteria.grades,
+    grades: sharedGrade ? [sharedGrade] : criteria.grades,
     targetMode: mode,
     recommendedNatures: criteria.recommendedNatures === true,
   };
@@ -236,7 +243,7 @@ export function MotherView({
    * 两个标签同属 body 类，`filterByTags` 内取并集，所以不再额外设身高范围。
    */
   const jumpBase = useMemo(() => {
-    const grade = selectedGradesFor(criteria, mode)[0] ?? '大婉';
+    const grade = sharedGrade ?? selectedGradesFor(criteria, mode)[0] ?? '大婉';
     const body = GRADE_BODY[grade];
     const voice =
       mode === 'medal' ? GRADE_VOICE[grade] : GRADE_VOICE[grade] === '婉转声' ? '+100' : '-100';
@@ -244,7 +251,7 @@ export function MotherView({
     return {
       tags: ['gender:母', `body:${body}`, heightTag, `voice:${voice}`],
     };
-  }, [criteria, mode]);
+  }, [criteria, mode, sharedGrade]);
 
   const plannedSet = useMemo(() => new Set(plan), [plan]);
 
@@ -596,8 +603,7 @@ export function MotherView({
         />
       </div>
 
-      {/* 母本页的奖牌组合只读母本自己的口径（2026-11-22 用户口径：判定跟所选档位走，
-          覆盖度目标与母本判定互不影响），不再传 syncTargetGrade 跟看板目标联动 */}
+      {/* 2026-12-02 用户口径：母本与看板共用同一档奖牌，这里换档等于改看板 / 覆盖度的目标档位 */}
       <MotherCriteriaMedals testIdPrefix="mother-criteria" />
         <div className="flex flex-wrap items-center justify-between gap-1 px-1">
           <span className="text-[11px] text-slate-400" data-testid="mother-chain-summary">
