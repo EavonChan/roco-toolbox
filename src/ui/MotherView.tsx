@@ -99,9 +99,6 @@ type ChainFilter = (typeof CHAIN_FILTERS)[number]['value'];
 /** 没有推荐性格时的稳定空数组：避免每次查表都新建（保持引用一致） */
 const EMPTY_NATURES: readonly string[] = [];
 const INITIAL_CHAIN_SECTIONS = 2;
-const CHAIN_SECTION_BATCH = 5;
-/** 未收集母本卡的竖屏基准宽度（px）：横屏加列时卡宽保持这个值，不拉伸。 */
-const MOTHER_EGG_CARD_BASE_WIDTH_PX = 90;
 
 /** 2026-12-02: 未收集/已收集排序档位（收集中不改） */
 const SORT_OPTIONS = [
@@ -241,13 +238,26 @@ export function MotherView({
    * 定义本身在领域层 `src/domain/motherCriteria.ts`（看板「母本全收集」卡共用同一份），
    * 这里只是把当前模式下的有效声音选择传进去。
    */
-  const effectiveCriteria: MotherCriteria = {
-    bodies: criteria.bodies,
-    voices: activeVoices,
-    grades: sharedGrade ? [sharedGrade] : criteria.grades,
-    targetMode: mode,
-    recommendedNatures: criteria.recommendedNatures === true,
-  };
+  /**
+   * 判定条件里唯一会随「换奖牌档位」变的是 `grades`。
+   *
+   * 2026-12-02 回归：下面这些 useMemo 的依赖里只有 `criteria`（母本自己的 store），
+   * 而换档只写 `coverageFilter.grades`，于是顶部摘要（渲染期现算）变了、
+   * 未收集 / 已收集清单（走 useMemo）还停在旧档位。
+   * 把条件本身做成按档位重算的 memo，再让清单依赖它，就不会再漏一处。
+   */
+  const effectiveCriteria: MotherCriteria = useMemo(
+    () => ({
+      bodies: criteria.bodies,
+      voices: activeVoices,
+      grades: sharedGrade ? [sharedGrade] : criteria.grades,
+      targetMode: mode,
+      recommendedNatures: criteria.recommendedNatures === true,
+    }),
+    // activeVoices 由 criteria.voices + mode 派生，直接用它当依赖
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [criteria, activeVoices.join(','), sharedGrade, mode],
+  );
   const isQualifiedMother = (pet: OwnedPet): boolean =>
     isQualifiedMotherBy(pet, effectiveCriteria, naturesOf);
   const isChainCollected = (group: MotherGroup): boolean =>
@@ -319,7 +329,7 @@ export function MotherView({
       );
     }
     return map;
-  }, [motherGroups, owned, criteria, activeVoices.join(','), naturesOf, naturesByEgg]);
+  }, [motherGroups, owned, effectiveCriteria, naturesOf, naturesByEgg]);
 
   /** 搜索（进化链全员命中）+ 蛋组筛选：同时作用于已收集 / 计划 / 待补齐 */
   const keyword = query.trim().toLowerCase();
@@ -417,7 +427,7 @@ export function MotherView({
     }
     return eggs.size;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [motherSuggestions, accountKey, matchedGroups, owned, criteria, activeVoices.join(','), naturesOf]);
+  }, [motherSuggestions, accountKey, matchedGroups, owned, effectiveCriteria, naturesOf]);
 
   /**
    * 链清单（按蛋组分区、图鉴号排序；每行四张精灵卡）：
@@ -437,6 +447,10 @@ export function MotherView({
     const sections: Array<{
       groupId: number;
       label: string;
+      /** 这一行是不是由多个小蛋组共享（合并行不写「组名 + 组名」） */
+      merged: boolean;
+      /** 行内每个蛋组各自的名称与计数：合并行的计数落在各组第一张卡上 */
+      parts: Array<{ groupId: number; name: string; collected: number; total: number }>;
       collected: number;
       total: number;
       groups: MotherGroup[];
@@ -452,6 +466,15 @@ export function MotherView({
         sections.push({
           groupId: -1,
           label: '全部（按图鉴号）',
+          merged: false,
+          parts: [
+            {
+              groupId: -1,
+              name: '全部（按图鉴号）',
+              collected: matchedGroups.filter(isChainCollected).length,
+              total: recommendedOnly ? matchedGroups.filter(hasNatureTarget).length : matchedGroups.length,
+            },
+          ],
           collected: matchedGroups.filter(isChainCollected).length,
           total: recommendedOnly ? matchedGroups.filter(hasNatureTarget).length : matchedGroups.length,
           groups: [...rows].sort(byNumber),
@@ -459,9 +482,10 @@ export function MotherView({
       }
     } else {
       /**
-       * 按主蛋组分区（原有行为）：已收集沿用每组一个 section；
-       * 未收集 + 按蛋组排序才走 2026-12-02「整块打包」（相邻小组共享一行，
-       * 大组独占多行），按图鉴号分支在上面保持原样。
+       * 按主蛋组分区 + 整块打包（2026-12-02 用户口径）：
+       * **未收集 / 已收集两档共用同一套规则** —— 相邻小组共享一行、大组独占多行；
+       * 容量与计数都按「本档命中多少条」算（已收集时命中 = 已收集条数，
+       * 一条都没收集的组不占位）。按图鉴号分支在上面保持原样。
        */
       const byGroup = new Map<number, MotherGroup[]>();
       for (const group of matchedGroups) {
@@ -472,50 +496,49 @@ export function MotherView({
         byGroup.set(primary, bucket);
       }
       const orderedGroups = [...byGroup.entries()].sort((a, b) => a[0] - b[0]);
-      if (chainFilter !== 'uncollected') {
-        for (const [groupId, all] of orderedGroups) {
-          const rows = rowsOf(all);
-          if (rows.length === 0) continue;
-          sections.push({
-            groupId,
-            label: eggGroupNames[groupId] ?? `蛋组${groupId}`,
-            collected: all.filter(isChainCollected).length,
-            total: recommendedOnly ? all.filter(hasNatureTarget).length : all.length,
-            groups: [...rows].sort(byNumber),
-          });
-        }
-      } else {
-        const packedRows = packEggGroupsIntoRows(
-          orderedGroups.map(([groupId, all]) => ({
-            groupId,
-            count: rowsOf(all).length,
-          })),
-          eggGroupCapacity,
-          // 2026-12-02 用户口径：少数蛋组先凑到一起，不受编号顺序限制，仍守整块规则
-          { preferFewFirst: true },
-        );
-        /** 构造一个 section：groupIds 为行内出现的蛋组（按首次顺序） */
+      /** 每个蛋组在本档下要显示的条数：未收集 = 未收集条数，已收集 = 已收集条数 */
+      const matchCounts = new Map(
+        orderedGroups.map(([groupId, all]) => [groupId, rowsOf(all).length] as const),
+      );
+      const packedRows = packEggGroupsIntoRows(
+        orderedGroups.map(([groupId]) => ({ groupId, count: matchCounts.get(groupId) ?? 0 })),
+        eggGroupCapacity,
+        // 2026-12-02 用户口径：少数蛋组先凑到一起，不受编号顺序限制，仍守整块规则
+        { preferFewFirst: true },
+      );
+        /**
+         * 构造一个 section：groupIds 为行内出现的蛋组（按首次顺序）。
+         *
+         * 2026-12-02 用户口径（合并行标题）：**不写成「组名 + 组名」**，
+         * 每个蛋组各带自己的计数「组名 x/y」，用「·」连接；
+         * 合并行的计数已经写在标题里，右侧不再重复整行合计。
+         */
         const sectionOf = (rowGroupIds: number[]) => {
           const chains: MotherGroup[] = [];
-          let collected = 0;
-          for (const groupId of rowGroupIds) {
+          const parts = rowGroupIds.map((groupId) => {
             const all = byGroup.get(groupId) ?? [];
             const matching = rowsOf(all);
-            collected += all.filter(isChainCollected).length;
+            const groupCollected = all.filter(isChainCollected).length;
             // 组内按图鉴号升序；多个蛋组按行内顺序拼接（2026-12-02 口径）
             chains.push(...[...matching].sort(byNumber));
-          }
-          const first = rowGroupIds[0];
+            return {
+              groupId,
+              name: eggGroupNames[groupId] ?? `蛋组${groupId}`,
+              collected: groupCollected,
+              total: recommendedOnly ? all.filter(hasNatureTarget).length : all.length,
+            };
+          });
           return {
-            groupId: first,
-            label: rowGroupIds.map((id) => eggGroupNames[id] ?? `蛋组${id}`).join(' + '),
-            collected,
-            total: recommendedOnly
-              ? rowGroupIds.reduce(
-                  (sum, id) => sum + (byGroup.get(id) ?? []).filter(hasNatureTarget).length,
-                  0,
-                )
-              : rowGroupIds.reduce((sum, id) => sum + (byGroup.get(id) ?? []).length, 0),
+            groupId: rowGroupIds[0],
+            // 2026-12-02 用户口径：合并行**标题**里写每组自己的 x/y；卡片上只留组名
+            label:
+              parts.length > 1
+                ? parts.map((part) => `${part.name} ${part.collected}/${part.total}`).join(' · ')
+                : parts[0].name,
+            merged: parts.length > 1,
+            parts,
+            collected: parts.reduce((sum, part) => sum + part.collected, 0),
+            total: parts.reduce((sum, part) => sum + part.total, 0),
             groups: chains,
           };
         };
@@ -531,7 +554,7 @@ export function MotherView({
         for (const row of packedRows) {
           if (row.length === 0) continue;
           const ids = [...new Set(row.map((item) => item.groupId))];
-          const isLargeChunk = ids.length === 1 && (byGroup.get(ids[0])?.length ?? 0) > eggGroupCapacity;
+          const isLargeChunk = ids.length === 1 && (matchCounts.get(ids[0]) ?? 0) > eggGroupCapacity;
           if (isLargeChunk) {
             if (pending && pendingIds[0] === ids[0]) {
               pendingIds.push(...ids.slice(1));
@@ -546,11 +569,10 @@ export function MotherView({
           }
         }
         flushPending();
-      }
     }
     return sections;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchedGroups, chainFilter, chainSort, owned, criteria, activeVoices.join(','), naturesOf, plannedSet, natureOverrides, eggGroupNames, eggGroupCapacity]);
+  }, [matchedGroups, chainFilter, chainSort, owned, effectiveCriteria, naturesOf, plannedSet, natureOverrides, eggGroupNames, eggGroupCapacity]);
   /**
    * 目标组数（横屏 10 / 6，竖屏 2）与「已经挂上」的组数分开：
    * 首帧只挂 `FIRST_PAINT_SECTIONS` 组，其余靠下面的空闲任务补齐到目标。
@@ -562,8 +584,9 @@ export function MotherView({
    */
   const sectionsKey = `${chainFilter}|${chainSort}|${keyword}|${eggGroupFilter.join(',')}|${initialSections}`;
   const firstPaintWindow = {
-    requested: Math.max(initialSections, FIRST_PAINT_SECTIONS),
-    mounted: Math.min(initialSections, FIRST_PAINT_SECTIONS),
+    // 2026-12-02 用户口径：不再有「显示更多蛋组」——目标就是全部组，首帧先挂几组、其余空闲补齐
+    requested: chainSections.length,
+    mounted: Math.min(FIRST_PAINT_SECTIONS, chainSections.length),
   };
   const [sectionWindow, setSectionWindow] = useState(() => ({
     key: sectionsKey,
@@ -575,8 +598,15 @@ export function MotherView({
     // 立刻按新签名重渲染 —— 所以第一次提交就已经是首帧组数，不会先整屏再塌。
     setSectionWindow({ key: sectionsKey, ...firstPaintWindow });
   }
-  const requestedSections = sectionWindowStale ? firstPaintWindow.requested : sectionWindow.requested;
-  const mountedSections = sectionWindowStale ? firstPaintWindow.mounted : sectionWindow.mounted;
+  const requestedSections = chainSections.length;
+  // 首帧至少挂 FIRST_PAINT_SECTIONS 组（有那么多的话）：换档 / 改筛选后新出来的
+  // 分区要能第一眼看到，不能先一片空白等空闲回调
+  const mountedSections = Math.min(
+    requestedSections,
+    sectionWindowStale
+      ? firstPaintWindow.mounted
+      : Math.max(sectionWindow.mounted, FIRST_PAINT_SECTIONS),
+  );
 
   /** 空闲追加：一片最多 2 组 / 20 张卡，补到目标组数就停 */
   useEffect(() => {
@@ -604,7 +634,6 @@ export function MotherView({
   const visibleChainSections = chainSections.slice(0, mountedSections);
   /** 目标组数内、还没挂上的：先用等高骨架占位（追加时页面不跳） */
   const pendingChainSections = chainSections.slice(mountedSections, requestedSections);
-  const hiddenChainSections = Math.max(0, chainSections.length - requestedSections);
 
   /**
    * 三列蛋组（2026-11-21 用户口径）：收起筛选且屏幕够宽时，
@@ -639,11 +668,7 @@ export function MotherView({
       setThreeColumns(false);
       return;
     }
-    // 还有「显示更多蛋组」= 两列本来就没展示完全部蛋组
-    if (hiddenChainSections > 0) {
-      setThreeColumns(true);
-      return;
-    }
+    // 2026-12-02：不再保留「显示更多蛋组」，所有组都会被挂上，只按估算高度决定三列
     setThreeColumns(
       shouldUseThreeColumnsEstimated({
         sectionGroupCounts: chainSections.map((section) => section.groups.length),
@@ -652,7 +677,7 @@ export function MotherView({
       }),
     );
     // layoutTick 只在 resize 时变化，用于重算；chainListRef 不再需要读 DOM
-  }, [filterCollapsed, chainFilter, chainSections, hiddenChainSections, layoutTick, plan.length]);
+  }, [filterCollapsed, chainFilter, chainSections, layoutTick, plan.length]);
 
   /** 打开「未收集母本怎么补」悬浮窗：目标卡用当前目标奖牌，路线按本号优先找 */
   const openGapFor = (group: MotherGroup) => {
@@ -832,34 +857,77 @@ export function MotherView({
               style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 180px' }}
               data-testid={`mother-chain-group-${section.groupId === -1 ? 'all' : section.groupId}`}
             >
-              <p className="flex items-center justify-between bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500">
-                <span>{section.label}</span>
-                {/* 分子 = 已收集数，分母 = 该蛋组精灵数（只算推荐性格时只算有推荐性格的）（2026-11-22） */}
-                <span className="text-slate-400">
-                  已收集 {section.collected}/{section.total}
-                  {section.total === 0 ? (
-                    /* 开了「只算推荐性格」而本组没有推荐性格数据：链还在，只是没有数据可算（2026-11-22 用户口径：保留、说清楚） */
-                    <span className="ml-1 text-amber-600" data-testid="mother-section-nodata">
-                      本组暂无推荐性格数据
-                    </span>
-                  ) : null}
-                </span>
-              </p>
+              {/* 2026-12-02 用户口径：每个蛋组一条独立标题，横跨它自己的卡片；左组名、右 x/y */}
+              {(() => {
+                const columns = Math.max(1, eggGroupCapacity);
+                const spans = new Map<number, { start: number; count: number }>();
+                section.groups.forEach((group, index) => {
+                  const primary = group.eggGroups[0];
+                  if (primary === undefined) return;
+                  const entry = spans.get(primary);
+                  if (entry) entry.count += 1;
+                  else spans.set(primary, { start: index, count: 1 });
+                });
+                const blocks = section.parts
+                  .map((part) => ({ part, info: spans.get(part.groupId) }))
+                  .filter((item): item is { part: (typeof section.parts)[number]; info: { start: number; count: number } } => item.info !== undefined);
+                // 按图鉴号模式只有一个「全部」分区，没有按组的块，回退成整条标题
+                const fallback = blocks.length === 0 && section.parts[0];
+                return (
+                  <div
+                    className="grid gap-1 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-500"
+                    style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                    data-testid="mother-chain-group-title"
+                  >
+                    {fallback ? (
+                      <p
+                        className="flex min-w-0 items-center justify-between gap-1"
+                        style={{ gridColumn: `1 / span ${columns}` }}
+                        data-testid="mother-group-title-all"
+                      >
+                        <span className="min-w-0 truncate">{fallback.name}</span>
+                        <span className="shrink-0 text-slate-400">
+                          {fallback.collected}/{fallback.total}
+                        </span>
+                      </p>
+                    ) : (
+                      blocks.map(({ part, info }) => (
+                        <p
+                          key={part.groupId}
+                          className="flex min-w-0 items-center justify-between gap-1"
+                          style={{
+                            gridColumn: `${Math.min(info.start + 1, columns)} / span ${Math.max(1, Math.min(info.count, columns - info.start))}`,
+                          }}
+                          data-testid={`mother-group-title-${part.groupId}`}
+                        >
+                          <span className="min-w-0 truncate">{part.name}</span>
+                          <span className="shrink-0 text-slate-400">
+                            {part.collected}/{part.total}
+                            {part.total === 0 ? (
+                              <span className="ml-1 text-amber-600" data-testid="mother-section-nodata">
+                                本组暂无推荐性格数据
+                              </span>
+                            ) : null}
+                          </span>
+                        </p>
+                      ))
+                    )}
+                  </div>
+                );
+              })()}
               <ul
                 className="grid grid-cols-4 gap-1"
                 style={
-                  chainFilter === 'uncollected' && chainSort === 'group'
-                    ? { gridTemplateColumns: `repeat(${eggGroupCapacity}, ${MOTHER_EGG_CARD_BASE_WIDTH_PX}px)` }
+                  chainSort === 'group'
+                    ? { gridTemplateColumns: `repeat(${eggGroupCapacity}, minmax(0, 1fr))` }
                     : undefined
                 }
                 data-testid={`mother-chain-group-list-${section.groupId === -1 ? 'all' : section.groupId}`}
-                data-chain-capacity={
-                  chainFilter === 'uncollected' && chainSort === 'group' ? eggGroupCapacity : undefined
-                }
+                data-chain-capacity={chainSort === 'group' ? eggGroupCapacity : undefined}
               >
                 {(() => {
-                  // 大组 (>容量) 独占 section 并按容量切行；其余 section 保持一行
-                  const packed = chainFilter === 'uncollected' && chainSort === 'group';
+                  // 按蛋组排序（未收集 / 已收集共用）：大组按容量切行，其余保持一行
+                  const packed = chainSort === 'group';
                   const needsWrap = packed && section.groups.length > eggGroupCapacity;
                   const ordered = section.groups;
                   const rows: MotherGroup[][] = [];
@@ -870,25 +938,29 @@ export function MotherView({
                   } else {
                     rows.push(ordered);
                   }
-                  const cardOf = (group: MotherGroup) => (
-                    <MotherEggRow
-                      key={group.chainKey}
-                      eggName={group.formLabel || '未知精灵'}
-                      eggGameId={group.eggGameId}
-                      number={group.number}
-                      recommendedNatures={naturesOfEgg(group.eggGameId)}
-                      mothers={mothersOf(group)}
-                      eggGroupLabels={group.eggGroups.map(
-                        (groupId) => eggGroupNames[groupId] ?? `蛋组${groupId}`,
-                      )}
-                      planned={plannedSet.has(group.chainKey)}
-                      onTogglePlan={() => toggleMotherPlan(group.chainKey)}
-                      jumpBase={jumpBase}
-                      fill={fillRoutes.get(group.eggGameId) ?? null}
-                      onOpenInventory={onOpenInventory}
-                      onOpenGap={gapTarget ? () => openGapFor(group) : undefined}
-                    />
-                  );
+                  // 2026-12-02 用户口径：卡片只写组名，计数统一在分区标题（合并行标题带每组 x/y）
+                  const cardOf = (group: MotherGroup) => {
+                    const labels = group.eggGroups.map(
+                      (groupId) => eggGroupNames[groupId] ?? `蛋组${groupId}`,
+                    );
+                    return (
+                      <MotherEggRow
+                        key={group.chainKey}
+                        eggName={group.formLabel || '未知精灵'}
+                        eggGameId={group.eggGameId}
+                        number={group.number}
+                        recommendedNatures={naturesOfEgg(group.eggGameId)}
+                        mothers={mothersOf(group)}
+                        eggGroupLabels={labels}
+                        planned={plannedSet.has(group.chainKey)}
+                        onTogglePlan={() => toggleMotherPlan(group.chainKey)}
+                        jumpBase={jumpBase}
+                        fill={fillRoutes.get(group.eggGameId) ?? null}
+                        onOpenInventory={onOpenInventory}
+                        onOpenGap={gapTarget ? () => openGapFor(group) : undefined}
+                      />
+                    );
+                  };
                   return needsWrap ? (
                     rows.map((row, index) => (
                       <li
@@ -924,23 +996,6 @@ export function MotherView({
               />
             ))
           : null}
-        {chainFilter !== 'collecting' && hiddenChainSections > 0 ? (
-          <button
-            type="button"
-            onClick={() => {
-              // 用户主动点的：目标组数和已挂组数一起加，立刻给出结果，不再等空闲片
-              const nextRequested = Math.min(
-                chainSections.length,
-                requestedSections + CHAIN_SECTION_BATCH,
-              );
-              setSectionWindow({ key: sectionsKey, requested: nextRequested, mounted: nextRequested });
-            }}
-            className="min-h-[36px] w-full rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-600"
-            data-testid="mother-chain-show-more"
-          >
-            显示更多蛋组（{hiddenChainSections}）
-          </button>
-        ) : null}
       </section>
 
       </div>

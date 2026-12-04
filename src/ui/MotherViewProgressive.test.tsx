@@ -22,7 +22,6 @@ import { clearMotherPlan } from './motherPlanStore';
 /** 模拟宽横屏（≥1120px 横屏 → 首屏目标 10 组）；jsdom 没有 matchMedia。 */
 function stubWideLandscape(): () => void {
   const original = window.matchMedia;
-  const originalWidth = window.innerWidth;
   window.matchMedia = ((query: string) => ({
     matches: query.includes('landscape'),
     media: query,
@@ -33,30 +32,29 @@ function stubWideLandscape(): () => void {
     removeListener: () => {},
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
-  // 2026-12-02 整块打包：844px → 每行容量 6；每组 6 条链（>6/2）时相邻组不共享，
-  // 仍是 10 个蛋组 section，保住本测试对首屏窗口 / 空闲补齐的覆盖。
-  Object.defineProperty(window, 'innerWidth', { value: 844, configurable: true });
   return () => {
     window.matchMedia = original;
-    Object.defineProperty(window, 'innerWidth', { value: originalWidth, configurable: true });
   };
 }
 
-/** 10 个蛋组分区，每组 6 条链（不跨组共享行） */
-const groups: MotherGroup[] = Array.from({ length: 10 }, (_, index) => {
-  const id = index + 1;
-  return Array.from({ length: 6 }, (_, sub) => ({
-    chainKey: `egg:${id}-${sub}`,
-    eggGameId: id * 100 + sub,
-    collected: false,
-    quality: false,
-    motherClass: null,
-    formLabel: `测试精灵${id}-${sub}`,
-    number: String(id * 100 + sub).padStart(5, '0'),
-    eggGroups: [id],
-    memberIndexes: [],
-  }));
-}).flat();
+/** 10 个蛋组、每组 6 条链：横屏容量 10 时每组独占一行 → 仍是 10 个分区（整块打包不会把大组拼到一起） */
+const groups: MotherGroup[] = Array.from({ length: 10 }).flatMap((_, groupIndex) => {
+  const groupId = groupIndex + 1;
+  return Array.from({ length: 6 }, (_, i) => {
+    const id = groupId * 100 + i;
+    return {
+      chainKey: `egg:${id}`,
+      eggGameId: id,
+      collected: false,
+      quality: false,
+      motherClass: null,
+      formLabel: `测试精灵${id}`,
+      number: String(id).padStart(3, '0'),
+      eggGroups: [groupId],
+      memberIndexes: [],
+    };
+  });
+});
 
 const sectionSelector = () => screen.queryAllByTestId(/^mother-chain-group-\d+$/);
 
@@ -111,7 +109,7 @@ describe('母本列表渐进渲染', () => {
   test('首帧只挂前几组，剩下的用骨架占位', () => {
     renderView();
 
-    // 首帧不等空闲回调：只挂前 2 组（宽横屏目标是 10 组）
+    // 首帧不等空闲回调：只挂前 2 组（共 10 组）
     expect(sectionSelector()).toHaveLength(2);
     // 剩下 8 组给骨架，高度固定（不能让页面先矮后高）
     const skeletons = screen.getAllByTestId('mother-chain-skeleton');
@@ -126,7 +124,7 @@ describe('母本列表渐进渲染', () => {
 
     await waitFor(() => expect(sectionSelector()).toHaveLength(10));
     expect(screen.queryAllByTestId('mother-chain-skeleton')).toHaveLength(0);
-    // 内容没被削减：10 条链全部还是渲染出来了
+    // 内容没被削减：60 条链全部还是渲染出来了
     expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(60);
     // 目标组数内不出现「显示更多蛋组」
     expect(screen.queryByTestId('mother-chain-show-more')).toBeNull();
@@ -145,7 +143,7 @@ describe('母本列表渐进渲染', () => {
     commits.length = 0;
     fireEvent.change(screen.getByTestId('mother-search'), { target: { value: '测试精灵' } });
 
-    // 第一次提交必须已是首帧上限（2）附近，不能是旧的 10
+    // 第一次提交必须已是首帧上限（2）附近，不能是旧的整屏
     expect(commits.length).toBeGreaterThan(0);
     expect(commits[0]).toBeLessThanOrEqual(3);
     // 并且之后还能补齐回 10 组（内容没被削）
