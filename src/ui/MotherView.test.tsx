@@ -186,6 +186,50 @@ describe('MotherView', () => {
     expect(onOpenInventory.mock.calls[0][0].heightRange).toBeUndefined();
   });
 
+  // 2026-12-05 用户口径：别的号已经收到这个性格的合格母本，本号未收集的卡上也要显示绿色
+  test('别的号已收集的性格，在未收集卡片上显示绿色', () => {
+    const recommended = eggNatures(species, 3003, {});
+    const collectedElsewhere = recommended[0] ?? '固执';
+    const untouched = recommended.find((nature) => nature !== collectedElsewhere);
+    const otherAccountPet: OwnedPet = {
+      gameId: 3003,
+      name: '火花',
+      gender: '母',
+      nature: collectedElsewhere,
+      voiceDb: 100,
+      medalBody: '大块头',
+      weightPercent: 100,
+      isShiny: false,
+      account: '账号乙',
+    };
+    const group: MotherGroup = {
+      chainKey: 'egg:3003',
+      eggGameId: 3003,
+      collected: false,
+      quality: false,
+      motherClass: null,
+      formLabel: '火花',
+      number: '005',
+      eggGroups: [1],
+      memberIndexes: [],
+    };
+    render(
+      <MotherView
+        owned={[]}
+        allOwned={[otherAccountPet]}
+        searchIndex={new Map()}
+        eggGroupNames={{ 1: '巨灵组' }}
+        motherGroups={[group]}
+        mode="perfect"
+        status="missing"
+      />,
+    );
+
+    const natures = within(screen.getByTestId('mother-chain-row')).getByTestId('mother-card-natures');
+    expect(within(natures).getByText(collectedElsewhere)).toHaveClass('bg-emerald-100');
+    if (untouched) expect(within(natures).getByText(untouched)).toHaveClass('bg-slate-100');
+  });
+
   // 本地保留（2026-11-20）：体型按「奖牌 或 身高到顶到底」取并集，小不点档要能筛到无奖牌但身高 0% 的个体
   test('小不点档位带「零身高」并集标签', () => {
     const owned: OwnedPet[] = [
@@ -734,6 +778,176 @@ describe('单选账号时其他号能补的母本', () => {
     const transfer = screen.getByTestId('gap-route-transfer');
     expect(transfer).toHaveTextContent('洛丝（5号）');
     expect(transfer).toHaveTextContent('30%');
+  });
+
+  // 2026-12-05 用户口径：只要真有配法就算可补，低于 30% 的线也不能画成未收集
+  test('本号只有低概率线也标成可补，弹窗给本号直配', () => {
+    const group: MotherGroup = {
+      chainKey: 'egg:3003',
+      eggGameId: 3003,
+      collected: false,
+      quality: false,
+      motherClass: null,
+      formLabel: '火花',
+      number: '005',
+      eggGroups: [1],
+      memberIndexes: [],
+    };
+    const mother = {
+      key: '莱茵#1',
+      gameId: 3003,
+      name: '火花',
+      account: '莱茵',
+      gender: '母' as const,
+      nature: '开朗',
+      voiceDb: 100,
+      medalBody: '大块头',
+      box: '盒子1 第1位',
+    };
+    const father = {
+      ...mother,
+      key: '莱茵#2',
+      gender: '公' as const,
+      box: '盒子1 第2位',
+    };
+    const motherSuggestions = new Map([
+      [
+        '莱茵',
+        {
+          gapCount: 1,
+          pairings: [],
+          lowPairings: [
+            {
+              account: '莱茵',
+              grade: '大婉' as const,
+              eggGameId: 3003,
+              eggName: '火花',
+              groupIds: [1],
+              recommendedNatures: ['固执'],
+              mother,
+              father,
+              natureChance: 0.3,
+              femaleChance: 0.5,
+              motherGain: 0.15,
+              studGain: 0,
+              expectedValue: 0.15,
+              sameSpecies: false,
+              nestsNeeded: 1,
+            },
+          ],
+          tasks: [],
+          helps: [],
+          nestsUsed: 0,
+        },
+      ],
+    ]);
+
+    render(
+      <MotherView
+        owned={[]}
+        searchIndex={new Map()}
+        eggGroupNames={{ 1: '巨灵组' }}
+        motherGroups={[group]}
+        mode="perfect"
+        status="missing"
+        motherSuggestions={motherSuggestions}
+        accountNames={['莱茵']}
+        gapTarget={{ label: '目标 满分大婉', bodyMedal: '大块头', voiceDb: 100, weightPercent: 100 }}
+      />,
+    );
+
+    const row = screen.getByTestId('mother-chain-row');
+    expect(row).toHaveAttribute('data-mother-status', 'fillable');
+    expect(row.querySelector('article')).toHaveClass('bg-emerald-50');
+
+    fireEvent.click(within(row).getAllByRole('button')[0]);
+    expect(screen.getByTestId('gap-route-self')).toHaveTextContent('15%');
+  });
+
+  test('只能求助的少母蛋也标成可补，并计入其他号可补', () => {
+    const group: MotherGroup = {
+      chainKey: 'egg:3003',
+      eggGameId: 3003,
+      collected: false,
+      quality: false,
+      motherClass: null,
+      formLabel: '火花',
+      number: '005',
+      eggGroups: [1],
+      memberIndexes: [],
+    };
+    const motherSuggestions = new Map([
+      [
+        '莱茵',
+        {
+          gapCount: 1,
+          pairings: [],
+          tasks: [],
+          helps: [
+            {
+              eggGameId: 3003,
+              eggName: '火花',
+              groupIds: [1],
+              recommendedNatures: ['固执'],
+              bestNatureChance: 1,
+              femaleChance: 0.2,
+              natureChances: [{ nature: '固执', chance: 0.2 }],
+              bestSourceAccount: '洛丝（5号）',
+              bestMother: {
+                key: '洛丝（5号）#1',
+                gameId: 3003,
+                name: '火花',
+                account: '洛丝（5号）',
+                gender: '母' as const,
+                nature: '固执',
+                voiceDb: 100,
+                medalBody: '大块头',
+                box: '盒子1 第1位',
+              },
+              bestFather: {
+                key: '洛丝（5号）#2',
+                gameId: 3003,
+                name: '火花',
+                account: '洛丝（5号）',
+                gender: '公' as const,
+                nature: '固执',
+                voiceDb: 100,
+                medalBody: '大块头',
+                box: '盒子1 第2位',
+              },
+            },
+          ],
+          lowPairings: [],
+          nestsUsed: 0,
+        },
+      ],
+    ]);
+
+    render(
+      <MotherView
+        owned={[]}
+        searchIndex={new Map()}
+        eggGroupNames={{ 1: '巨灵组' }}
+        motherGroups={[group]}
+        mode="perfect"
+        status="missing"
+        motherSuggestions={motherSuggestions}
+        accountNames={['莱茵']}
+        gapTarget={{ label: '目标 满分大婉', bodyMedal: '大块头', voiceDb: 100, weightPercent: 100 }}
+      />,
+    );
+
+    expect(screen.getByTestId('mother-fill-summary')).toHaveTextContent('其他号可补 1');
+    const row = screen.getByTestId('mother-chain-row');
+    expect(row).toHaveAttribute('data-mother-status', 'fillable');
+    expect(row.querySelector('article')).toHaveClass('bg-emerald-50');
+
+    // 少母蛋只是概率低，不是补不了：悬浮窗要给跨号传蛋，不能再报无法配对
+    fireEvent.click(within(row).getAllByRole('button')[0]);
+    expect(screen.queryByTestId('gap-unpairable')).toBeNull();
+    const transfer = screen.getByTestId('gap-route-transfer');
+    expect(transfer).toHaveTextContent('洛丝（5号）');
+    expect(transfer).toHaveTextContent('20%');
   });
 });
 
