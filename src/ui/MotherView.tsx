@@ -59,6 +59,13 @@ export interface MotherInventoryJump {
 
 export interface MotherViewProps {
   owned: OwnedPet[];
+  /**
+   * 全部账号的精灵（账号筛选之前）。
+   *
+   * 2026-12-05 用户口径：筛选到单个号时，「未收集 / 别的号能补」的卡上，
+   * 别的号已经收到同性格合格母本的也要显示绿色——绿色是「已收集」，不是「本号已有」。
+   */
+  allOwned?: OwnedPet[];
   /** 蛋搜索索引（`egg:<蛋物种 gameId>` → 归属这颗蛋的全部形态名 + 图鉴号） */
   searchIndex: Map<string, string>;
   eggGroupNames: Record<number, string>;
@@ -156,6 +163,7 @@ function scheduleIdleTask(run: () => void): () => void {
  */
 export function MotherView({
   owned,
+  allOwned,
   searchIndex,
   eggGroupNames,
   motherGroups,
@@ -331,6 +339,33 @@ export function MotherView({
     return map;
   }, [motherGroups, owned, effectiveCriteria, naturesOf, naturesByEgg]);
 
+  /** 物种 → 图鉴条目：按蛋血脉归拢「别的号已收的性格」时要用 */
+  const speciesByGameId = useMemo(
+    () => new Map(catalogSpecies.map((entry) => [entry.gameId, entry])),
+    [],
+  );
+
+  /**
+   * 别的号已收的性格（2026-12-05 用户口径）。
+   *
+   * 账号筛选只剩本号时，未收集卡（多是「别的号能补」）按现状会把所有性格都画成灰色；
+   * 但绿色表达的是「这个性格已经有合格母本」，别的号收到了就不该再算没有。
+   * 按蛋血脉一次汇总，卡片渲染时直接查表，不在渲染期逐只扫。
+   */
+  const collectedNaturesAnyAccount = useMemo(() => {
+    const map = new Map<number, Set<string>>();
+    for (const pet of allOwned ?? owned) {
+      const eggGameId = speciesByGameId.get(pet.gameId)?.eggGameId;
+      if (eggGameId == null) continue;
+      if (!isQualifiedMotherBy(pet, effectiveCriteria, naturesOf)) continue;
+      if (!pet.nature) continue;
+      const bucket = map.get(eggGameId) ?? new Set<string>();
+      bucket.add(pet.nature);
+      map.set(eggGameId, bucket);
+    }
+    return map;
+  }, [allOwned, owned, speciesByGameId, effectiveCriteria, naturesOf]);
+
   /** 搜索（进化链全员命中）+ 蛋组筛选：同时作用于已收集 / 计划 / 待补齐 */
   const keyword = query.trim().toLowerCase();
   const [eggGroupFilter, setEggGroupFilter] = useState<string[]>([]);
@@ -397,6 +432,13 @@ export function MotherView({
           map.set(pairing.eggGameId, { chance: pairing.motherGain, self: true });
         }
       }
+      // 低概率、以及窝位排不下的本号线也算可补（2026-12-05：有配法就算）
+      for (const pairing of [...(entry.lowPairings ?? []), ...(entry.noRoomPairings ?? [])]) {
+        const current = map.get(pairing.eggGameId);
+        if (!current || pairing.motherGain > current.chance) {
+          map.set(pairing.eggGameId, { chance: pairing.motherGain, self: true });
+        }
+      }
       for (const task of entry.tasks) {
         const current = map.get(task.eggGameId);
         if (!current || task.chance > current.chance) {
@@ -407,27 +449,30 @@ export function MotherView({
           });
         }
       }
+      // 只能求助的线也是「有配法」：少母蛋概率低，但仍要标可补
+      for (const help of entry.helps) {
+        const chance = help.bestNatureChance * help.femaleChance;
+        const current = map.get(help.eggGameId);
+        if (!current || chance > current.chance) {
+          map.set(help.eggGameId, { chance, self: help.mother != null });
+        }
+      }
     }
     return map;
   }, [motherSuggestions, accountKey]);
 
   /** 当前筛选下未收集、且其他号有跨号传蛋线的蛋数（同一条蛋只算一次） */
+  /** 当前筛选下未收集、且别的号有可补路线的蛋数（低概率 / 只能求助也算，同一条蛋只算一次） */
   const otherFillCount = useMemo(() => {
-    const suggestions = motherSuggestions ?? new Map();
     const uncollected = new Set(
       matchedGroups.filter((group) => !isChainCollected(group)).map((group) => group.eggGameId),
     );
-    const eggs = new Set<number>();
-    for (const account of accountKey ? accountKey.split('\u0000') : []) {
-      const entry = suggestions.get(account);
-      if (!entry) continue;
-      for (const task of entry.tasks) {
-        if (uncollected.has(task.eggGameId)) eggs.add(task.eggGameId);
-      }
+    let count = 0;
+    for (const [eggGameId, route] of fillRoutes) {
+      if (!route.self && uncollected.has(eggGameId)) count += 1;
     }
-    return eggs.size;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [motherSuggestions, accountKey, matchedGroups, owned, effectiveCriteria, naturesOf]);
+    return count;
+  }, [fillRoutes, matchedGroups, owned, effectiveCriteria, naturesOf]);
 
   /**
    * 链清单（按蛋组分区、图鉴号排序；每行四张精灵卡）：
@@ -951,6 +996,7 @@ export function MotherView({
                         number={group.number}
                         recommendedNatures={naturesOfEgg(group.eggGameId)}
                         mothers={mothersOf(group)}
+                        collectedElsewhere={collectedNaturesAnyAccount.get(group.eggGameId)}
                         eggGroupLabels={labels}
                         planned={plannedSet.has(group.chainKey)}
                         onTogglePlan={() => toggleMotherPlan(group.chainKey)}
@@ -1031,6 +1077,7 @@ function MotherEggRow({
   number,
   recommendedNatures,
   mothers,
+  collectedElsewhere,
   eggGroupLabels,
   planned,
   onTogglePlan,
@@ -1044,6 +1091,8 @@ function MotherEggRow({
   number: string;
   recommendedNatures: readonly string[];
   mothers: OwnedPet[];
+  /** 别的号已收的推荐性格（本号未收集时参与上色，2026-12-05） */
+  collectedElsewhere?: ReadonlySet<string>;
   eggGroupLabels: string[];
   planned: boolean;
   onTogglePlan: () => void;
@@ -1056,7 +1105,14 @@ function MotherEggRow({
 }) {
   const collected = mothers.length > 0;
   const collectedNatures = new Set(mothers.map((mother) => mother.nature));
+  /**
+   * 卡片上的绿色 = 这个性格已经有达标母本：本号有，或（本号未收集时）别的号已经收到。
+   * 2026-12-05 用户口径：「别的号能补」的卡上，别号已收的性格也要绿，不能因为账号筛选画成灰。
+   */
+  const isNatureCollected = (nature: string): boolean =>
+    collectedNatures.has(nature) || (!collected && (collectedElsewhere?.has(nature) ?? false));
   // 只带卡片上显示为绿色的推荐性格：点「查看」就是看这几只已经达标母本的性格
+  // （「查看」只出现在本号已收集的卡上，所以这里仍按本号的性格取，别号的性格不在本号背包里）
   const natureTags = recommendedNatures
     .filter((nature) => collectedNatures.has(nature))
     .map((nature) => `nature:${nature}`);
@@ -1080,7 +1136,7 @@ function MotherEggRow({
         number={number}
         eggGroups={eggGroupLabels}
         natures={recommendedNatures}
-        natureCollected={(nature) => collectedNatures.has(nature)}
+        natureCollected={isNatureCollected}
         size="gap"
         status={cardStatus}
         fitName
