@@ -44,6 +44,8 @@ export function useMotherSuggestions(
    * 不传 = 返回全部账号（老调用方 / 全选）。
    */
   selectedAccounts?: readonly string[],
+  /** 收集 → 母本页打开学院小窝口径；看板不传，保持普通窝口径（2026-12-05） */
+  options?: { academyNest?: boolean },
 ): MotherSuggestionsView {
   const { owned, allOwned, mode, coverageByAccount, plans } = summary;
   const coverageFilter = useCoverageFilter();
@@ -97,6 +99,7 @@ export function useMotherSuggestions(
       naturesOf,
       coverageByAccount,
       plans,
+      academyNest: options?.academyNest === true,
     });
     if (!selectedKey) return built;
     const wanted = new Set(selectedKey.split('\u0000'));
@@ -111,6 +114,7 @@ export function useMotherSuggestions(
     coverageByAccount,
     plans,
     selectedKey,
+    options?.academyNest,
   ]);
 
   const bodyMedal = selectedGrade ? GRADE_BODY[selectedGrade] : null;
