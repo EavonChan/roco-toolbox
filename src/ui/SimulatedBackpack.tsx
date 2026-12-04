@@ -44,7 +44,7 @@ export interface SimulatedBackpackViewProps {
   excludedAccounts: ReadonlySet<string>;
   /** 本机是否有任何精灵（区分「真没数据」与「筛选后为空」） */
   hasAnyPets?: boolean;
-  /** 展开筛选时：卡片换成精灵背包同款标准卡，仍是一行六个、五行 30 格 */
+  /** 收起筛选时（railCollapsed）：卡片换成精灵背包同款标准卡，仍是一行六个、五行 30 格 */
   standardCards?: boolean;
 }
 
@@ -328,9 +328,12 @@ function SimStandardCard({
         ? 'sim-card-male'
         : 'sim-card-unknown';
 
+  /** 没有奖牌时 CSS 把声音上移到奖牌行（2026-11-30 用户口径）。 */
+  const hasMedal = Boolean(bodyIcon || voiceIcon);
+
   return (
     <article
-      className={`sim-std-card ${genderTone}`}
+      className={`sim-std-card ${genderTone}${hasMedal ? '' : ' sim-std-no-medal'}`}
       title={`${fullName} · ${pet.account} · ${boxLabel}${position ? ` ${position}` : ''}`}
       aria-label={`${fullName}，${pet.gender}，性格${nature}，声音${dbText}，高${heightText}，重${weightText}`}
     >
@@ -413,10 +416,12 @@ function SimBackpackCard({
       : pet.gender === '公'
         ? 'sim-card-male'
         : 'sim-card-unknown';
+  /** 没有奖牌时 CSS 把声音上移贴着性格（2026-11-27 用户口径）。 */
+  const hasMedal = Boolean(bodyIcon || voiceIcon);
 
   return (
     <article
-      className={`sim-card ${genderTone}`}
+      className={`sim-card ${genderTone}${hasMedal ? '' : ' sim-card-no-medal'}`}
       data-testid="sim-backpack-pet"
       data-slot={slot}
       data-account={pet.account}
