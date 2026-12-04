@@ -39,6 +39,7 @@ const fixturePath = fixtureIdx >= 0 ? rest[fixtureIdx + 1] : null;
 
 const VIEWPORT = { width: 390, height: 900 };
 const CLICK = (rest.find((a) => a.startsWith('--click=')) || '').replace('--click=', '');
+const CLICK2 = (rest.find((a) => a.startsWith('--click2=')) || '').replace('--click2=', '');
 
 /**
  * 原型锚点 → 实现验收规则。
@@ -48,6 +49,14 @@ const CLICK = (rest.find((a) => a.startsWith('--click=')) || '').replace('--clic
  * 结构型锚点（如角色 chips 行）只校验 testid —— 角色名来自本机数据，不写死。
  */
 const ANCHOR_RULES = {
+  'mother-sort-bar': { testid: ['mother-sort-bar'] },
+  'mother-sort-group': { text: /按蛋组/ },
+  'mother-sort-number': { text: /按图鉴号/ },
+  'mother-fill-summary': { testid: ['mother-fill-summary'] },
+  'mother-chain-list': { testid: ['mother-chain-row'] },
+  'egg-group-row': { testid: ['mother-egg-group-row'] },
+  'egg-group-label': { testid: ['mother-chain-group-title'] },
+  'mother-chain-card': { testid: ['mother-chain-row'] },
   'identity-card': { testid: ['profile-header'], text: /本机模式 · 未登录|已登录/ },
   'identity-avatar': { testid: ['profile-header-avatar'] },
   'identity-name': { testid: ['profile-header-name'], text: /本机模式 · 未登录|已登录/ },
@@ -170,6 +179,14 @@ async function shoot(url, file, { seed = null } = {}) {
       await page.waitForTimeout(1200);
     } catch {
       console.log('  (click failed, screenshot current page)');
+    }
+  }
+  if (CLICK2) {
+    try {
+      await page.getByText(CLICK2, { exact: false }).first().click({ timeout: 3000 });
+      await page.waitForTimeout(1200);
+    } catch {
+      console.log('  (click2 failed, screenshot current page)');
     }
   }
   // 把可滚动容器展开，拍全页（原型是内部滚动，不是 body 滚动）
