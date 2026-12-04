@@ -32,6 +32,10 @@ interface PersistedFilter {
   eggGroupMatchMode?: unknown;
   /** 卡片网格列数（3 / 4，纯显示口径，不参与筛选） */
   columns?: unknown;
+  /** 竖屏卡详情行显示体重还是身高（2026-11-30 用户口径，默认身高） */
+  detailMetric?: unknown;
+  /** 竖屏卡是否显示蛋组标签（2026-11-30 用户口径，默认隐藏） */
+  showEggGroups?: unknown;
 }
 
 const readPersisted = (): PersistedFilter => {
