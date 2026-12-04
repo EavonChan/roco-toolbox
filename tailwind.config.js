@@ -26,6 +26,9 @@ export default {
           700: 'rgb(var(--p-slate-700) / <alpha-value>)',
           800: 'rgb(var(--p-slate-800) / <alpha-value>)',
           900: 'rgb(var(--p-slate-900) / <alpha-value>)',
+          /* 兜底（2026-12-05 摘取补）：项目里在用但主题没定义的色阶，取最接近的已定义档，
+             避免这些类因未映射而直接掉色；暗色档里也还能跟着主题走。 */
+          950: 'rgb(var(--p-slate-900) / <alpha-value>)',
         },
         emerald: {
           50: 'rgb(var(--p-emerald-50) / <alpha-value>)',
@@ -36,6 +39,10 @@ export default {
           600: 'rgb(var(--p-emerald-600) / <alpha-value>)',
           700: 'rgb(var(--p-emerald-700) / <alpha-value>)',
           800: 'rgb(var(--p-emerald-800) / <alpha-value>)',
+          /* 兜底（2026-12-05 摘取补）：400 取 500、900/950 取 800 */
+          400: 'rgb(var(--p-emerald-500) / <alpha-value>)',
+          900: 'rgb(var(--p-emerald-800) / <alpha-value>)',
+          950: 'rgb(var(--p-emerald-800) / <alpha-value>)',
         },
         amber: {
           50: 'rgb(var(--p-amber-50) / <alpha-value>)',
@@ -47,6 +54,9 @@ export default {
           800: 'rgb(var(--p-amber-800) / <alpha-value>)',
           // 性格 chip 的深字（卡里一直用）：欠了这条，暗色档会变成深棕压深底
           900: 'rgb(var(--p-amber-900) / <alpha-value>)',
+          /* 兜底（2026-12-05 摘取补）：400 取 300、500 取 600 */
+          400: 'rgb(var(--p-amber-300) / <alpha-value>)',
+          500: 'rgb(var(--p-amber-600) / <alpha-value>)',
         },
         // 性别粉：母本精灵卡 / 配窝卡 / 背包卡底色与性别标注（2026-12-02 可读性）
         pink: {
@@ -56,6 +66,12 @@ export default {
           300: 'rgb(var(--p-pink-300) / <alpha-value>)',
           600: 'rgb(var(--p-pink-600) / <alpha-value>)',
           800: 'rgb(var(--p-pink-800) / <alpha-value>)',
+          /* 兜底（2026-12-05 摘取补）：400 取 300、500 取 600、700/900/950 取 800 */
+          400: 'rgb(var(--p-pink-300) / <alpha-value>)',
+          500: 'rgb(var(--p-pink-600) / <alpha-value>)',
+          700: 'rgb(var(--p-pink-800) / <alpha-value>)',
+          900: 'rgb(var(--p-pink-800) / <alpha-value>)',
+          950: 'rgb(var(--p-pink-800) / <alpha-value>)',
         },
         rose: {
           50: 'rgb(var(--p-rose-50) / <alpha-value>)',
@@ -64,6 +80,12 @@ export default {
           300: 'rgb(var(--p-rose-300) / <alpha-value>)',
           600: 'rgb(var(--p-rose-600) / <alpha-value>)',
           700: 'rgb(var(--p-rose-700) / <alpha-value>)',
+          /* 兜底（2026-12-05 摘取补）：400 取 300、500 取 600、800/900/950 取 700 */
+          400: 'rgb(var(--p-rose-300) / <alpha-value>)',
+          500: 'rgb(var(--p-rose-600) / <alpha-value>)',
+          800: 'rgb(var(--p-rose-700) / <alpha-value>)',
+          900: 'rgb(var(--p-rose-700) / <alpha-value>)',
+          950: 'rgb(var(--p-rose-700) / <alpha-value>)',
         },
         sky: {
           50: 'rgb(var(--p-sky-50) / <alpha-value>)',
@@ -73,6 +95,10 @@ export default {
           600: 'rgb(var(--p-sky-600) / <alpha-value>)',
           700: 'rgb(var(--p-sky-700) / <alpha-value>)',
           800: 'rgb(var(--p-sky-800) / <alpha-value>)',
+          /* 兜底（2026-12-05 摘取补）：400 取 300、500 取 600、900 取 800 */
+          400: 'rgb(var(--p-sky-300) / <alpha-value>)',
+          500: 'rgb(var(--p-sky-600) / <alpha-value>)',
+          900: 'rgb(var(--p-sky-800) / <alpha-value>)',
         },
         ink: {
           DEFAULT: 'var(--color-ink)',
