@@ -277,9 +277,10 @@ describe('Dashboard（看板）', () => {
     expect(screen.queryByTestId('dashboard-target-multiple-note')).toBeNull();
     expect(screen.queryByTestId('dashboard-clear-studs-target')).toBeNull();
 
-    // 再点已选中的组合 = 取消选择（与母本页同一口径）
+    // 2026-12-02 用户口径：奖牌不允许取消——再点已选中的保持选中
     fireEvent.click(screen.getByTestId('dashboard-target-grade-大粗'));
-    expect(getCoverageFilter().grades).toEqual([]);
+    expect(getCoverageFilter().grades).toEqual(['大粗']);
+    expect(screen.getByTestId('dashboard-target-grade-大粗')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('主页奖牌图标会随目标模式显示对应声音奖牌', () => {
@@ -297,7 +298,7 @@ describe('Dashboard（看板）', () => {
     );
   });
 
-  test('看板母本进度只跟母本页奖牌走，看板目标档位不再影响它', () => {
+  test('看板母本进度跟共享档位走，换档位数字随之变化', () => {
     setTargetMode('perfect');
     setTargetGrade('大婉');
     setMotherCriteria({ ...DEFAULT_MOTHER_CRITERIA, grades: ['大婉'] });
@@ -350,14 +351,14 @@ describe('Dashboard（看板）', () => {
     const progress = screen.getByTestId('progress-card-action-mother');
     expect(progress).toHaveTextContent('2 / 3');
 
-    // 看板目标档位是种公 / 覆盖度的目标：改了它，母本数字不动
+    // 2026-12-02：母本与看板共用一档，看板换档母本卡立刻跟着变
     fireEvent.click(screen.getByTestId('dashboard-target-grade-大粗'));
     expect(getCoverageFilter().grades).toEqual(['大粗']);
-    expect(progress).toHaveTextContent('2 / 3');
+    expect(progress).toHaveTextContent('1 / 3');
 
-    // 母本页把奖牌改成「大粗」后，看板随之变化（两页同一来源）
+    // 母本旧数据里那份档位（motherCriteria.grades）不再参与判定
     act(() => {
-      setMotherCriteria({ ...DEFAULT_MOTHER_CRITERIA, grades: ['大粗'] });
+      setMotherCriteria({ ...DEFAULT_MOTHER_CRITERIA, grades: ['大婉'] });
     });
     expect(progress).toHaveTextContent('1 / 3');
 
@@ -369,7 +370,7 @@ describe('Dashboard（看板）', () => {
     });
   });
 
-  test('母本页未设置组合时，看板按体型 / 声音判定（四档全含）', () => {
+  test('看板母本只按共享档位判定，不再退回四档全含', () => {
     setTargetMode('perfect');
     setTargetGrade('大婉');
     setMotherCriteria({ ...DEFAULT_MOTHER_CRITERIA });
@@ -414,7 +415,8 @@ describe('Dashboard（看板）', () => {
       }) as never),
     };
     render(<Dashboard onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('progress-card-action-mother')).toHaveTextContent('3 / 3');
+    // 2026-12-02：不再四档全含，只看共享档位「大婉」→ 只有大块头 +100 那只达标
+    expect(screen.getByTestId('progress-card-action-mother')).toHaveTextContent('1 / 3');
   });
 
   test('看板用账号摘要替代蛋组与性格设置入口', () => {
