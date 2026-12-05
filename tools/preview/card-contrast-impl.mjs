@@ -97,8 +97,14 @@ async function visit(width, height, tag2) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
   await ctx.addInitScript(
     ({ entries, theme }) => {
-      for (const e of entries) window.localStorage.setItem(e.name, e.value);
-      window.localStorage.setItem('roco.theme', theme);
+      /* addInitScript 也会在 about:blank 里跑一次，那里是 opaque origin，
+         访问 localStorage 会抛 SecurityError（REV RV-3：整份脚本因此输出 total=0）。 */
+      try {
+        for (const e of entries) window.localStorage.setItem(e.name, e.value);
+        window.localStorage.setItem('roco.theme', theme);
+      } catch {
+        /* opaque origin：这里没有 localStorage，等真实页面再写 */
+      }
     },
     { entries: seen, theme: THEME },
   );
