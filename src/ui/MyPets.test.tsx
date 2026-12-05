@@ -34,7 +34,7 @@ const { pets, view } = vi.hoisted(() => ({
     },
   ],
   // 覆盖空态用例：null = 用默认的 pets
-  view: { owned: null as null | unknown[], all: null as null | unknown[] },
+  view: { owned: null as null | unknown[], all: null as null | unknown[], accounts: null as null | string[] },
 }));
 const speciesWithEggGroup = species.find((entry) => entry.eggGroups.some(isBreedableGroup));
 const speciesWithTwoEggGroups = species.find(
@@ -56,7 +56,7 @@ const expectVisiblePetCount = (count: number) => {
 vi.mock('./useOwnedPets', () => ({
   useOwnedPets: () => ({
     owned: (view.owned ?? pets) as typeof pets,
-    accounts: ['账号甲'],
+    accounts: (view.accounts ?? ['账号甲']) as string[],
     all: (view.all ?? pets) as typeof pets,
   }),
 }));
@@ -67,6 +67,7 @@ afterEach(() => {
   resetMyPetsFiltersForTest();
   view.owned = null;
   view.all = null;
+  view.accounts = null;
 });
 
 describe('MyPets', () => {
@@ -454,4 +455,12 @@ describe('MyPets', () => {
       expect(screen.queryByTestId('empty-state')).toBeNull();
     });
 });
+
+  test('账号从空变有数据时不报 hooks 数量错误（2026-12-05 回归）', () => {
+    view.accounts = [];
+    const { rerender } = render(<MyPets />);
+    view.accounts = ['账号甲'];
+    expect(() => rerender(<MyPets />)).not.toThrow();
+    expect(screen.getByTestId('collection-inventory')).toBeTruthy();
+  });
 });

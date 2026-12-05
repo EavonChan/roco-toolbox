@@ -426,6 +426,9 @@ export function MyPets({
   const landscape = useLandscape();
   const phoneLandscape = usePhoneLandscape();
   const sixteenTen = useSixteenTenLandscape();
+  /* 2026-12-05：横屏筛选栏吃掉滚动（事件委派）。必须放在所有早退之前，
+     否则账号为空与否会改变 hook 数量，触发 “Rendered more hooks than during the previous render”。 */
+  useNoScrollThrough(landscape || phoneLandscape);
   /**
    * 卡片比例两态一致（2026-12-02 用户口径）：16:10 以上横屏展开筛选排 4 列、
    * 收起排 6 列，两态卡宽一致；规则集中在 inventoryColumns（可单测）。
@@ -806,8 +809,6 @@ export function MyPets({
       hideClear: kind === 'nature' || kind === 'eggGroup',
     };
   });
-
-  useNoScrollThrough(landscape || phoneLandscape);
 
   const filterRail = (
     <div

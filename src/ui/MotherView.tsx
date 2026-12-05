@@ -220,6 +220,10 @@ export function MotherView({
   const usableForCards = landscape && !filterCollapsed
     ? Math.max(0, viewportWidth - filterRailWidth)
     : viewportWidth;
+  /** 分段用的容量：按整屏宽算，不随筛选展开/收起变化，
+      否则分段重组会让卡片整段重挂，头像闪一下。 */
+  const packCapacity = eggGroupRowCapacity({ landscape, viewportWidth });
+  /** 排版用的容量：按左栏实际宽度算，展开筛选时少排几列，卡片不被压扁。 */
   const eggGroupCapacity = eggGroupRowCapacity({ landscape, viewportWidth: usableForCards });
   const initialSections = wideLandscape
     ? 10
@@ -555,7 +559,7 @@ export function MotherView({
       );
       const packedRows = packEggGroupsIntoRows(
         orderedGroups.map(([groupId]) => ({ groupId, count: matchCounts.get(groupId) ?? 0 })),
-        eggGroupCapacity,
+        packCapacity,
         // 2026-12-02 用户口径：少数蛋组先凑到一起，不受编号顺序限制，仍守整块规则
         { preferFewFirst: true },
       );
@@ -607,7 +611,7 @@ export function MotherView({
         for (const row of packedRows) {
           if (row.length === 0) continue;
           const ids = [...new Set(row.map((item) => item.groupId))];
-          const isLargeChunk = ids.length === 1 && (matchCounts.get(ids[0]) ?? 0) > eggGroupCapacity;
+          const isLargeChunk = ids.length === 1 && (matchCounts.get(ids[0]) ?? 0) > packCapacity;
           if (isLargeChunk) {
             if (pending && pendingIds[0] === ids[0]) {
               pendingIds.push(...ids.slice(1));
@@ -625,7 +629,7 @@ export function MotherView({
     }
     return sections;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchedGroups, chainFilter, chainSort, owned, effectiveCriteria, naturesOf, plannedSet, natureOverrides, eggGroupNames, eggGroupCapacity]);
+  }, [matchedGroups, chainFilter, chainSort, owned, effectiveCriteria, naturesOf, plannedSet, natureOverrides, eggGroupNames, packCapacity]);
   /**
    * 目标组数（横屏 10 / 6，竖屏 2）与「已经挂上」的组数分开：
    * 首帧只挂 `FIRST_PAINT_SECTIONS` 组，其余靠下面的空闲任务补齐到目标。
@@ -914,7 +918,7 @@ export function MotherView({
             >
               {/* 2026-12-02 用户口径：每个蛋组一条独立标题，横跨它自己的卡片；左组名、右 x/y */}
               {(() => {
-                const columns = Math.max(1, eggGroupCapacity);
+                const columns = Math.max(1, packCapacity);
                 const spans = new Map<number, { start: number; count: number }>();
                 section.groups.forEach((group, index) => {
                   const primary = group.eggGroups[0];
