@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+﻿import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { EggStockPanel, EggArt } from './EggStockPanel';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
@@ -23,9 +23,9 @@ test('stock uses egg art, separates non-exchangeable eggs, and opens details in 
 });
 
 test('detail actions label this egg, all same-species eggs, or list it',async()=>{
-  const incomplete={...ordinary,id:'i',nature:'',body:'unknown' as const};
+  const incomplete={...ordinary,id:'i',eggGameId:3436,nature:'',body:'unknown' as const};
   const mutate=vi.fn().mockResolvedValue(undefined);
-  render(<EggStockPanel eggs={[ordinary,incomplete]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]}]} busy={false} mutate={mutate}/>);
+  render(<EggStockPanel eggs={[ordinary,incomplete]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]},{gameId:3436,key:'q',name:'柴渣虫',number:'2',eggGroups:[2]}]} busy={false} mutate={mutate}/>);
   expect(screen.getAllByTestId('stock-card')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button',{name:'已标注'}));
   expect(screen.getAllByTestId('stock-card').map(card=>card.getAttribute('data-egg-id'))).toEqual(['e']);
@@ -124,7 +124,9 @@ test('没有品种资料时整块不渲染',()=>{
 test('same-species bulk labelling is available from the annotation form',async()=>{
   const mutate=vi.fn().mockResolvedValue(undefined);
   render(<EggStockPanel eggs={[ordinary,{...ordinary,id:'e2'}]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]}]} busy={false} mutate={mutate}/>);
-  fireEvent.click(screen.getAllByTestId('stock-card')[0]);
+  // 同类蛋现在合成一张聚合卡：先点卡展开，再点行进详情（2026-12-05 接线）。
+  fireEvent.click(screen.getByTestId('stock-group-card'));
+  fireEvent.click(screen.getAllByTestId('stock-group-row')[0]);
   fireEvent.click(screen.getByRole('button',{name:'标注所有同类蛋'}));
   // 带上当前游戏角色（服务端只改这个角色）；绿窝是逐颗事实，不进批量载荷（R4-10）。
   await waitFor(()=>expect(mutate).toHaveBeenCalledWith({
@@ -137,9 +139,11 @@ test('同种蛋里有换蛋中的蛋时，批量标注照常提交并说明跳�
   const mutate=vi.fn().mockResolvedValue(undefined);
   const busy={...ordinary,id:'busy',status:'reserved' as const};
   render(<EggStockPanel eggs={[ordinary,{...ordinary,id:'e2'},busy]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]}]} busy={false} mutate={mutate}/>);
-  const cards=screen.getAllByTestId('stock-card');
-  expect(cards).toHaveLength(3);
-  fireEvent.click(cards.find(card=>card.getAttribute('data-egg-id')==='e')!);
+  // 三颗同物种 → 一张聚合卡；点开后在行里选第一颗。
+  fireEvent.click(screen.getByTestId('stock-group-card'));
+  const rows=screen.getAllByTestId('stock-group-row');
+  expect(rows.length).toBeGreaterThan(0);
+  fireEvent.click(rows[0]);
   fireEvent.click(screen.getByRole('button',{name:'标注所有同类蛋'}));
   await waitFor(()=>expect(mutate).toHaveBeenCalledWith(expect.objectContaining({
     type:'label-many', eggGameId:3227, gameAccountKey:'uid:1',
@@ -287,8 +291,8 @@ test('没有父母性格可推的蛋仍显示「—」，不凭空补性格',()=
 test('ordinary self-bred eggs have no green frame while green-nest eggs do',()=>{
   render(<EggStockPanel eggs={[
     {...ordinary,id:'ordinary',provenance:'self-bred'},
-    {...ordinary,id:'green',provenance:'self-bred',greenNest:true},
-  ]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]}]} busy={false} mutate={vi.fn()}/>);
+    {...ordinary,id:'green',eggGameId:3436,provenance:'self-bred',greenNest:true},
+  ]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]},{gameId:3436,key:'q',name:'柴渣虫',number:'2',eggGroups:[2]}]} busy={false} mutate={vi.fn()}/>);
   const cards=screen.getAllByTestId('stock-card');
   const byId=(id:string)=>cards.find(card=>card.getAttribute('data-egg-id')===id)!;
   expect(byId('ordinary').className).not.toContain('border-emerald-500');
@@ -354,7 +358,7 @@ test('横屏：右侧筛选栏能切换游戏角色，选项带蛋数、一次�
   ];
   const props = { eggs: [
     { ...ordinary, id: 'a1', gameAccountKey: 'uid:1', accountName: '阿甲' },
-    { ...ordinary, id: 'a2', gameAccountKey: 'uid:1', accountName: '阿甲' },
+    { ...ordinary, id: 'a2', eggGameId: 3436, gameAccountKey: 'uid:1', accountName: '阿甲' },
     { ...ordinary, id: 'b1', gameAccountKey: 'uid:2', accountName: '阿乙' },
   ], species: stockSpecies, busy: false, mutate: vi.fn(), collapsibleFilterRail: true, characters, onCharacterChange };
   const view = render(<EggStockPanel {...props} character="uid:1" />);
@@ -555,4 +559,22 @@ test('手动认领合并后的详情有「拆开认领」：确认后走 claim-s
   expect(within(dialog).getByTestId('claim-split-confirm')).toHaveTextContent('两张都不删');
   fireEvent.click(within(dialog).getByRole('button', { name: '确认拆开' }));
   await waitFor(() => expect(mutate).toHaveBeenCalledWith({ type: 'claim-split', id: 'home1' }));
+});
+
+test('同物种合成一张聚合卡：×N、点开就地展开、按性格分组',()=>{
+  render(<EggStockPanel eggs={[
+    {...ordinary,id:'group-a'},
+    {...ordinary,id:'group-b',nature:'冷静'},
+  ]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]}]} busy={false} mutate={vi.fn()}/>);
+  // 两颗同物种不再各占一张卡
+  expect(screen.queryAllByTestId('stock-card')).toHaveLength(0);
+  const card=screen.getByTestId('stock-group-card');
+  expect(card).toHaveAttribute('data-egg-count','2');
+  expect(card).toHaveAttribute('aria-expanded','false');
+  fireEvent.click(card);
+  expect(screen.getByTestId('stock-group-expanded')).toBeTruthy();
+  expect(screen.getAllByTestId('stock-group-row')).toHaveLength(2);
+  // 点行进详情（原有详情动作都在）
+  fireEvent.click(screen.getAllByTestId('stock-group-row')[0]);
+  expect(screen.getByRole('button',{name:'标注此蛋'})).toBeTruthy();
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { Fragment, useEffect, useRef, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import { academyParentsOf, hasAcademyParent, type WorkflowEgg } from '../../shared/eggWorkflow';
 import { canCirculateEgg, type EggParentInfo } from '../../shared/eggMatching';
@@ -8,6 +8,8 @@ import { DEMAND_NATURE_MAX, type DemandBody, type DemandVoice } from '../../shar
 import { bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { formatEggObtainedAt, formatEggObtainedAtFull } from './eggTime';
+import { eggRowStatus, groupEggStock } from './eggStockGroups';
+import { EggGroupCard } from './EggGroupCard';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { PairingPetCard, type PairCardPet } from '../NestPlanCard';
 import { useLandscape } from '../useWideLandscape';
@@ -287,7 +289,33 @@ export function EggStockPanel({ eggs, species, busy, mutate, collapsibleFilterRa
     : null;
   const searchBlock=<SearchField label="搜索蛋名" value={query} onValueChange={setQuery} placeholder="搜索蛋名" className="[&_input]:text-left"/>;
   const filterBlock=<div className="flex flex-wrap gap-1" data-testid="egg-stock-filter-chips">{(['全部','已标注','未标注','自产','不可交换'] as const).map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>setFilter(f)} className={'min-h-7 rounded-md px-2 text-[11px] '+(filter===f?'bg-emerald-50 font-semibold text-emerald-700':'text-slate-500')}>{f}</button>)}</div>;
+  const [expandedGroup,setExpandedGroup]=useState<string|null>(null);
+  /* 同类蛋聚合（2026-11-25 U5 方案，2026-12-05 接线）：同物种合成一张卡，点开就地展开。
+     只有一颗的物种不聚合，仍走原来的单蛋卡，行为和像素不变。 */
+  const groupFacts={natureText:eggNatureText,isGreenNest:isGreenNestEgg,isSelfProduced:selfProduced,isAnnotated:annotated,isSpecial:special};
+  const grouped=visible.length?groupEggStock(visible,groupFacts):[];
+  const groupOfEgg=new Map(grouped.flatMap(g=>g.items.map(item=>[item.egg.id,g] as const)));
   const cards=visible.length?<div className="egg-stock-grid grid grid-cols-4 gap-1.5" data-testid="egg-stock-grid">{visible.map(e=>{
+      const groupedOf=groupOfEgg.get(e.id);
+      if(groupedOf&&groupedOf.count>1){
+        if(groupedOf.items[0].egg.id!==e.id) return null; // 同一物种只在第一颗的位置渲染一张聚合卡
+        const expanded=expandedGroup===groupedOf.key;
+        return <Fragment key={groupedOf.key}>
+          <EggGroupCard group={groupedOf} total={groupedOf.count} name={name} expanded={expanded} onToggle={()=>setExpandedGroup(expanded?null:groupedOf.key)}/>
+          {expanded?<div data-testid="stock-group-expanded" className="col-span-4 rounded-lg border border-slate-200 bg-white p-1.5">
+            {groupedOf.natureSections.map(section=><div key={section.text||'未标注'}>
+              <p className="px-1 text-[10.5px] font-semibold text-slate-500">{`${section.text||'性格未标注'} · ${section.items.length}`}</p>
+              {section.items.map(item=><button key={item.egg.id} type="button" data-testid="stock-group-row" data-egg-id={item.egg.id} onClick={()=>{setSelected(item.egg.id);setLabeling(false);setConfirmSplit(false);setError('');setNotice('');}} className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left hover:bg-slate-50">
+                <EggArt eggGameId={item.egg.eggGameId} name={name(item.egg.eggGameId)} size={18}/>
+                <span className="min-w-0 flex-1 truncate text-[11px]">{name(item.egg.eggGameId)}</span>
+                <span className="shrink-0 rounded bg-slate-50 px-1 text-[9.5px] text-slate-500">{eggRowStatus(item.egg)}</span>
+                {item.selfProduced?<span className="shrink-0 text-[9.5px] text-emerald-700">自产</span>:null}
+                {item.greenNest?<span className="shrink-0 text-[9.5px] text-emerald-700">绿窝</span>:null}
+              </button>)}
+            </div>)}
+          </div>:null}
+        </Fragment>;
+      }
       // 待认领的卡留在网格里（不藏起来）：虚线琥珀框 + 「待认领」标，父母只在详情里看得到。
       const border=e.claimPending?'border-dashed border-amber-400':isGreenNestEgg(e)?'border-emerald-500':'border-slate-200';
       return <button data-testid="stock-card" data-egg-id={e.id} key={e.id} type="button" onClick={()=>{setSelected(e.id);setLabeling(false);setConfirmSplit(false);setError('');setNotice('');}} className={`relative flex min-w-0 flex-col items-center overflow-hidden rounded-lg border bg-white ${border}`}>
