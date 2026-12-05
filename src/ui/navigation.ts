@@ -10,7 +10,7 @@ import type { CollectionGroupType } from '../shared/collectionGroups';
  * 这里只放纯函数：App 持有唯一状态，页面只发意图（`NavigationIntent`），
  * 不直接改别页内部状态。新视图记忆放内存，不扩展云同步键。
  */
-export type AppPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'profile';
+export type AppPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'market' | 'profile';
 
 export type CollectionLocation =
   | { kind: 'mothers'; status: 'missing' | 'collecting' | 'collected'; eggGameId?: number }
@@ -202,6 +202,8 @@ export function legacyLocation(state: AppNavigation): LegacyLocation {
   if (state.page === 'nearby') return { lastTab: 'import', swapView: 'eggs' };
   if (state.page === 'home') return { lastTab: 'home', swapView: 'eggs' };
   if (state.page === 'dashboard') return { lastTab: 'dashboard', swapView: 'eggs' };
+  // 集市是 2026-12-06 新增的页签，旧版不认识：写回看板，升级 / 降级都不落空白页。
+  if (state.page === 'market') return { lastTab: 'dashboard', swapView: 'eggs' };
   if (state.collection.kind === 'studs') {
     // 2026-11-01 R2-5-M02：种公页的两个视图都在收集页里，「个人求蛋」下线后
     // 再写回 swap/eggs 会让重开应用落回已删除的小组·求种公，统一记成 coverage。

@@ -1,16 +1,22 @@
 import { describe, expect, test } from 'vitest';
 import {
+  BOT_FEATURE_COST,
+  SIGN_IN_POINTS,
   availableBalance,
   autoConfirmDelivered,
   cancelByBuyer,
   changePrice,
+  chargeBotFeature,
   confirmOrder,
   createListing,
   expireUnDelivered,
   frozenBalance,
+  hasSignedInToday,
   initPoints,
   markDelivered,
   placeOrder,
+  shanghaiDayKey,
+  signIn,
   unlist,
   type MarketState,
 } from './market';
@@ -108,5 +114,63 @@ describe('集市·积分账本与订单', () => {
     const auto = autoConfirmDelivered(delivered, T + 2 + 72 * 3600_000);
     expect(auto.orders[0].status).toBe('done');
     expect(availableBalance(auto, 'seller')).toBe(130);
+  });
+
+  test('AC-10 当日首次签到 +50，再点提示「今天已签到」', () => {
+    const first = signIn(base(), 'buyer', T);
+    expect(availableBalance(first, 'buyer')).toBe(100 + SIGN_IN_POINTS);
+    expect(hasSignedInToday(first, 'buyer', T + 60_000)).toBe(true);
+    expect(() => signIn(first, 'buyer', T + 60_000)).toThrow(/今天已签到/);
+    // 别人的签到互不影响
+    expect(availableBalance(signIn(first, 'seller', T), 'seller')).toBe(150);
+  });
+
+  test('AC-12 连点两次签到只加一次 50', () => {
+    const once = signIn(base(), 'buyer', T);
+    let second: MarketState | null = null;
+    try {
+      second = signIn(once, 'buyer', T + 1);
+    } catch {
+      // 第二次被拒：状态不变，只留一条 sign-in
+    }
+    expect(second).toBeNull();
+    expect(availableBalance(once, 'buyer')).toBe(150);
+    expect(once.ledger.filter((e) => e.reason === 'sign-in')).toHaveLength(1);
+  });
+
+  test('签到按北京时间切日：23:59 签过，00:00 之后可再签', () => {
+    // 2026-12-06T15:59:00Z = 北京时间 2026-12-06 23:59:00
+    const beforeMidnight = Date.parse('2026-12-06T15:59:00Z');
+    const afterMidnight = Date.parse('2026-12-06T16:00:00Z');
+    expect(shanghaiDayKey(beforeMidnight)).toBe('2026-12-06');
+    expect(shanghaiDayKey(afterMidnight)).toBe('2026-12-07');
+    const signed = signIn(base(), 'buyer', beforeMidnight);
+    expect(() => signIn(signed, 'buyer', beforeMidnight + 30_000)).toThrow(/今天已签到/);
+    expect(availableBalance(signIn(signed, 'buyer', afterMidnight), 'buyer')).toBe(200);
+  });
+
+  test('AC-11 余额 1 分时调用阿布功能被拒，提示先签到', () => {
+    const poor: MarketState = {
+      listings: [],
+      orders: [],
+      ledger: [
+        { id: 'seed', accountId: 'buyer', delta: 1, reason: 'init', at: T },
+      ],
+    };
+    expect(() => chargeBotFeature(poor, 'buyer', T)).toThrow(/积分不足，先签到/);
+
+    const rich = base();
+    const charged = chargeBotFeature(rich, 'buyer', T);
+    expect(availableBalance(charged, 'buyer')).toBe(100 - BOT_FEATURE_COST);
+    // 正好 2 分：扣到 0 可以，再扣就被拒
+    const exactly: MarketState = {
+      listings: [],
+      orders: [],
+      ledger: [{ id: 'two', accountId: 'buyer', delta: 2, reason: 'init', at: T }],
+    };
+    expect(availableBalance(chargeBotFeature(exactly, 'buyer', T), 'buyer')).toBe(0);
+    expect(() => chargeBotFeature(chargeBotFeature(exactly, 'buyer', T), 'buyer', T + 1)).toThrow(
+      /积分不足，先签到/,
+    );
   });
 });

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 集市·积分账本与订单（2026-12-05，一期：全服市场、上架定价/改价/下架、购买/撤单）。
  *
  * 纯函数、无副作用：所有状态迁移都在这里判定，UI 与服务端只负责存取。
@@ -8,7 +8,17 @@
  * - 买家在卖家交付前可撤单，冻结分全额退回。
  */
 
-export type PointsReason = 'init' | 'hold' | 'release' | 'sell' | 'buy' | 'refund';
+export type PointsReason =
+  | 'init'
+  | 'hold'
+  | 'release'
+  | 'sell'
+  | 'buy'
+  | 'refund'
+  /** 每日签到（+50/日，2026-12-06 口径） */
+  | 'sign-in'
+  /** 群内小阿布功能扣费（-2/次，2026-12-06 口径） */
+  | 'bot-fee';
 
 export interface PointsEntry {
   id: string;
@@ -57,6 +67,30 @@ export interface MarketState {
 export const PRICE_MIN = 1;
 export const PRICE_MAX = 999;
 
+/** 签到一次加多少分（每日一次）。 */
+export const SIGN_IN_POINTS = 50;
+/** 调用一次群内小阿布功能扣多少分。 */
+export const BOT_FEATURE_COST = 2;
+
+/**
+ * 「同一天」按北京时间算（2026-12-06 口径）：签到是给国内玩家的每日福利，
+ * 不能按 UTC 或设备本地时区切日——设备时区乱设会让用户一天领两次或领不到。
+ * `en-CA` 输出 YYYY-MM-DD；用 formatToParts 拼，避免不同 ICU 版本的分隔符差异。
+ */
+const SHANGHAI_DATE = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+export function shanghaiDayKey(at: number): string {
+  const parts = SHANGHAI_DATE.formatToParts(new Date(at));
+  const pick = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((part) => part.type === type)?.value ?? '';
+  return `${pick('year')}-${pick('month')}-${pick('day')}`;
+}
+
 const fail = (message: string): never => {
   throw new Error(message);
 };
@@ -83,11 +117,35 @@ const entry = (accountId: string, delta: number, reason: PointsReason, at: numbe
   at,
 });
 
-export function initPoints(state: MarketState, accountId: string, at: number, amount = 100): MarketState {
+/**
+ * 所有迁移都保持传入对象的具体类型（`T extends MarketState`）：UI 的展示数据
+ * （蛋资料 / 上架池）挂在同一份 state 上，纯函数只改账本与单据，不能把它降级成 MarketState。
+ */
+export function initPoints<T extends MarketState>(state: T, accountId: string, at: number, amount = 100): T {
   if (state.ledger.some((e) => e.accountId === accountId && e.reason === 'init')) {
     fail('该账号已经领过初始积分');
   }
   return { ...state, ledger: [...state.ledger, entry(accountId, amount, 'init', at)] };
+}
+
+/** 今天（北京时间）是否已经签到：UI 用它置灰按钮，签到本身仍由 `signIn` 兜底。 */
+export function hasSignedInToday(state: MarketState, accountId: string, at: number): boolean {
+  const day = shanghaiDayKey(at);
+  return state.ledger.some(
+    (e) => e.accountId === accountId && e.reason === 'sign-in' && shanghaiDayKey(e.at) === day,
+  );
+}
+
+/** 每日签到：+50，同一天第二次直接抛「今天已签到」（AC-10 / AC-12）。 */
+export function signIn<T extends MarketState>(state: T, accountId: string, at: number): T {
+  if (hasSignedInToday(state, accountId, at)) fail('今天已签到');
+  return { ...state, ledger: [...state.ledger, entry(accountId, SIGN_IN_POINTS, 'sign-in', at)] };
+}
+
+/** 群内小阿布功能扣费：-2/次；可用余额不足 2 时拒绝并提示先签到（AC-11）。 */
+export function chargeBotFeature<T extends MarketState>(state: T, accountId: string, at: number): T {
+  if (availableBalance(state, accountId) < BOT_FEATURE_COST) fail('积分不足，先签到');
+  return { ...state, ledger: [...state.ledger, entry(accountId, -BOT_FEATURE_COST, 'bot-fee', at)] };
 }
 
 const assertPrice = (price: number) => {
@@ -99,10 +157,10 @@ const assertPrice = (price: number) => {
 const activeOrderOf = (state: MarketState, listingId: string) =>
   state.orders.find((o) => o.listingId === listingId && (o.status === 'placed' || o.status === 'delivered'));
 
-export function createListing(
-  state: MarketState,
+export function createListing<T extends MarketState>(
+  state: T,
   input: { eggId: string; sellerAccountId: string; price: number; at: number },
-): MarketState {
+): T {
   assertPrice(input.price);
   if (state.listings.some((l) => l.eggId === input.eggId && l.status === 'active')) {
     fail('这颗蛋已经在售');
@@ -120,7 +178,7 @@ export function createListing(
 }
 
 /** 改价：无人下单才能改（用户 2026-12-05 口径：买下后就不准改了）。 */
-export function changePrice(state: MarketState, listingId: string, price: number, at: number): MarketState {
+export function changePrice<T extends MarketState>(state: T, listingId: string, price: number, at: number): T {
   assertPrice(price);
   const listing = state.listings.find((l) => l.id === listingId) ?? fail('挂单不存在');
   if (listing.status !== 'active') fail('只有在售的挂单可以改价');
@@ -131,7 +189,7 @@ export function changePrice(state: MarketState, listingId: string, price: number
   };
 }
 
-export function unlist(state: MarketState, listingId: string, at: number): MarketState {
+export function unlist<T extends MarketState>(state: T, listingId: string, at: number): T {
   const listing = state.listings.find((l) => l.id === listingId) ?? fail('挂单不存在');
   if (listing.status !== 'active') fail('只有在售的挂单可以下架');
   if (activeOrderOf(state, listingId)) fail('已有订单，需先撤单或等单子结束');
@@ -141,10 +199,10 @@ export function unlist(state: MarketState, listingId: string, at: number): Marke
   };
 }
 
-export function placeOrder(
-  state: MarketState,
+export function placeOrder<T extends MarketState>(
+  state: T,
   input: { listingId: string; buyerAccountId: string; at: number },
-): MarketState {
+): T {
   const listing = state.listings.find((l) => l.id === input.listingId) ?? fail('挂单不存在');
   if (listing.status !== 'active') fail('这颗蛋已经不在售');
   if (listing.sellerAccountId === input.buyerAccountId) fail('不能买自己的挂单');
@@ -167,19 +225,19 @@ export function placeOrder(
   };
 }
 
-const moveOrder = (state: MarketState, orderId: string, patch: Partial<MarketOrder>): MarketState => ({
+const moveOrder = <T extends MarketState>(state: T, orderId: string, patch: Partial<MarketOrder>): T => ({
   ...state,
   orders: state.orders.map((o) => (o.id === orderId ? { ...o, ...patch } : o)),
 });
 
-export function markDelivered(state: MarketState, orderId: string, at: number): MarketState {
+export function markDelivered<T extends MarketState>(state: T, orderId: string, at: number): T {
   const order = state.orders.find((o) => o.id === orderId) ?? fail('订单不存在');
   if (order.status !== 'placed') fail('只有待交付的订单可以标记已交付');
   return moveOrder(state, orderId, { status: 'delivered', deliveredAt: at });
 }
 
 /** 买家确认收到：把冻结的分正式转给卖家（hold 已在账上，这里只记一笔 sell 给卖家、一笔释放给买家）。 */
-export function confirmOrder(state: MarketState, orderId: string, at: number): MarketState {
+export function confirmOrder<T extends MarketState>(state: T, orderId: string, at: number): T {
   const order = state.orders.find((o) => o.id === orderId) ?? fail('订单不存在');
   if (order.status !== 'delivered') fail('卖家还没标记已交付');
   return {
@@ -191,7 +249,7 @@ export function confirmOrder(state: MarketState, orderId: string, at: number): M
   };
 }
 
-const cancel = (state: MarketState, orderId: string, at: number): MarketState => {
+const cancel = <T extends MarketState>(state: T, orderId: string, at: number): T => {
   const order = state.orders.find((o) => o.id === orderId) ?? fail('订单不存在');
   if (order.status !== 'placed' && order.status !== 'delivered') fail('只有进行中的订单可以取消');
   return {
@@ -202,21 +260,21 @@ const cancel = (state: MarketState, orderId: string, at: number): MarketState =>
 };
 
 /** 买家撤单：卖家交付前可用；交付后视为争议，走人工，不在本函数里自动处理。 */
-export function cancelByBuyer(state: MarketState, orderId: string, at: number): MarketState {
+export function cancelByBuyer<T extends MarketState>(state: T, orderId: string, at: number): T {
   const order = state.orders.find((o) => o.id === orderId) ?? fail('订单不存在');
   if (order.status !== 'placed') fail('卖家已交付，撤单需人工处理');
   return cancel(state, orderId, at);
 }
 
 /** 卖家 48h 未交付：自动取消并全额退回。 */
-export function expireUnDelivered(state: MarketState, now: number, hours = 48): MarketState {
+export function expireUnDelivered<T extends MarketState>(state: T, now: number, hours = 48): T {
   const deadline = now - hours * 3600_000;
   const due = state.orders.filter((o) => o.status === 'placed' && o.createdAt <= deadline);
   return due.reduce((acc, o) => cancel(acc, o.id, now), state);
 }
 
 /** 买家 72h 未确认：自动确认，分数归卖家。 */
-export function autoConfirmDelivered(state: MarketState, now: number, hours = 72): MarketState {
+export function autoConfirmDelivered<T extends MarketState>(state: T, now: number, hours = 72): T {
   const deadline = now - hours * 3600_000;
   const due = state.orders.filter((o) => o.status === 'delivered' && (o.deliveredAt ?? 0) <= deadline);
   return due.reduce((acc, o) => confirmOrder(acc, o.id, now), state);

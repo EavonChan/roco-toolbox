@@ -22,6 +22,7 @@ import { HomeLand } from './ui/Home';
 import { saveHomeView } from './ui/homeView';
 import { Collection } from './ui/Collection';
 import { CollectionGroups } from './ui/CollectionGroups';
+import { MarketScreen } from './ui/market/MarketScreen';
 import { BattleHudOrb } from './ui/BattleHudOrb';
 import { isDesktopShell } from './collector/nativeCollector';
 import { PageErrorBoundary } from './ui/PageErrorBoundary';
@@ -57,6 +58,7 @@ const PAGE_NAMES: Record<AppPage, string> = {
   home: '家园页',
   collection: '收集页',
   groups: '换蛋页',
+  market: '集市页',
   profile: '我的页',
   nearby: '我的页',
 };
@@ -328,6 +330,8 @@ export default function App() {
                 : undefined
             }
           />
+        ) : navigation.page === 'market' ? (
+          <MarketScreen />
         ) : (
           <Collection
             location={collection}

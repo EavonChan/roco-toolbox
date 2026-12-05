@@ -45,7 +45,7 @@ export const TOUR_HINT_STEP_ID = 'tour-hint';
  * 这里刻意不 import `navigation.ts`：本文件要被 e2e 工程直接引用（读版本号/步骤），
  * 而 e2e 的 TS 工程只收自包含模块。下列字面量类型与导航合同结构兼容，由 App 转成意图。
  */
-export type TourPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'profile';
+export type TourPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'market' | 'profile';
 export type TourCollection =
   | { kind: 'mothers'; status: 'missing' | 'collecting' | 'collected' }
   | { kind: 'studs'; view: 'coverage' }
@@ -323,6 +323,23 @@ export const TOUR_SEGMENTS: Record<TourSegment, TourStep[]> = {
       skipWhenMissing: true,
     },
   ],
+  market: [
+    {
+      id: 'market-balance',
+      title: '积分与签到',
+      body: '顶部是可用 / 冻结：每天点一次「签到 +50」；买蛋先冻结，卖家交付、你确认后才归卖家。',
+      page: 'market',
+      anchor: 'market-balance',
+    },
+    {
+      id: 'market-browse',
+      title: '集市按蛋排开',
+      body: '同物种合成一张 ×N 卡，点开看每一颗的价格和卖家，再点「买」。',
+      page: 'market',
+      anchor: 'market-grid',
+      skipWhenMissing: true,
+    },
+  ],
   home: [
     {
       id: 'home-tabs',
@@ -416,6 +433,7 @@ export const TOUR_SEGMENT_ORDER: TourSegment[] = [
   'collection',
   'nearby',
   'groups',
+  'market',
   'home',
   'profile',
 ];

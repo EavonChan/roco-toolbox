@@ -115,12 +115,13 @@ describe('教程大纲（v7）', () => {
     expect(eggStep?.body).toContain('小组');
   });
 
-  test('各页步数：看板 2 / 家园 4 / 收集 3 / 附近 2 / 换蛋 4 / 我的 5', () => {
+  test('各页步数：看板 2 / 家园 4 / 收集 3 / 附近 2 / 换蛋 4 / 集市 2 / 我的 5', () => {
     expect(TOUR_SEGMENTS.dashboard).toHaveLength(2);
     expect(TOUR_SEGMENTS.home).toHaveLength(4);
     expect(TOUR_SEGMENTS.collection).toHaveLength(3);
     expect(TOUR_SEGMENTS.nearby).toHaveLength(2);
     expect(TOUR_SEGMENTS.groups).toHaveLength(4);
+    expect(TOUR_SEGMENTS.market).toHaveLength(2);
     expect(TOUR_SEGMENTS.profile).toHaveLength(5);
   });
 
@@ -245,9 +246,9 @@ describe('教程大纲（v7）', () => {
     expect(TOUR_SEGMENTS.start).toBe(TOUR_SEGMENTS.start);
   });
 
-  test('全部步骤都能取到，且 id 不重复（网页 26 步 / 有采集桥 27 步）', () => {
+  test('全部步骤都能取到，且 id 不重复（网页 28 步 / 有采集桥 29 步）', () => {
     const web = TOUR_SEGMENT_ORDER.flatMap((segment) => TOUR_SEGMENTS[segment]);
-    expect(web).toHaveLength(26);
+    expect(web).toHaveLength(28);
 
     const capture = [
       ...startStepsFor({ hasCapture: true, desktop: false }),
@@ -255,7 +256,7 @@ describe('教程大纲（v7）', () => {
         (segment) => TOUR_SEGMENTS[segment],
       ),
     ];
-    expect(capture).toHaveLength(27);
+    expect(capture).toHaveLength(29);
 
     const ids = capture.map((step) => step.id);
     expect(new Set(ids).size).toBe(ids.length);
