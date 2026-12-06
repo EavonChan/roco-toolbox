@@ -22,6 +22,8 @@
     "test:mother-groups:live": "node tools/test/run-mother-groups-local.mjs --live",
     "test:reconcile": "node --test scripts/reconcile-account-resources.test.mjs",
     "test:tools": "node --test tools/check-receipt.test.mjs tools/check-review.test.mjs",
+    "test:metrics": "node --test scripts/metrics.test.mjs",
+    "metrics": "node scripts/metrics.mjs",
     "reconcile:account-resources": "node scripts/reconcile-account-resources.mjs",
     "trim:catalog": "node tools/data-pipeline/trim-catalog.mjs",
     "verify": "tsc -b && vitest run && vitest run --config vitest.functions.config.ts && node tools/lint-copy.mjs",
