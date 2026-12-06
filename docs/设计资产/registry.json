@@ -754,54 +754,66 @@
       "title": "待标注 · 配对演示（2026-12-06）",
       "status": "评审中",
       "releaseScope": "仅原型",
-      "scope": "蛋仓待标注入口 v2：左列只列可能产出右列未标注蛋的家园候选（A/B/C 普通配对，D/E 为 1 母 2 父组合，3 亲本结论一致；E 多亲本窝型不一致，结果普窝，原因「多个父本且窝型不一致，绿窝不确定 → 记普窝」）；父母卡左母右父、名字+性格/体型/声音 chips+窝型角标，带「N 亲本」合计，只保留「历史 M 条」；右列 5 颗待标注 + 1 颗串窝；任意配对可选右列所有非串窝蛋，不限颗数（A 可一次勾 2/3/5 颗）；串窝卡在自产位置显示「串窝」，并单独一行「不可上架」，无 checkbox，点卡片提示「串窝蛋不能挂集市」，点「手动标注」可手动填且串窝标保留；候选只按母物种/共蛋组/父母体型=蛋体型/家园记录，声音不参与候选（蛋本身无声音数据）；完成时按父母分贝写入声音，手动标过的不覆盖；完成后按剩余未标注蛋重算左列，无可归属自动消失；不显示每对还能标几颗；375/390 两列布局，data-ann 116 个可见锚点。",
-      "remaining": "等用户确认交互与计数口径；演示原型，不接 src/真实采集，不做蛋仓其他页面。",
+      "scope": "蛋仓待标注配对 v3（1:1 卡 + 可标注）：父母卡按 src/ui/NestPlanCard.tsx PairingPetCard（sm 86px）复刻圆角/描边/内边距/组别 chip/44px 头像/11px 名字/性别色/性格 chip/奖牌/dB/高重；蛋卡按 src/ui/plan/EggStockPanel.tsx 单蛋卡复刻（43px 蛋图、10.5px 名、副信息、时间、底部状态条）；蛋名不带编号，同名蛋用时间/蛋高/蛋重区分；左列 A-E（E 为 1 绿窝父+1 普窝父+1 普窝母，结果普窝并说明「多个父本且窝型不一致，绿窝不确定 → 记普窝」）；右列 5 待标注 + 1 串窝（不可上架，点卡提示，手动标注保留串窝标）；任意配对可选全部非串窝蛋、不限颗数；复用集市可标注工具（开始标注/批注/编号 pin/导出文本+JSON+下载，localStorage roco.pending.ann.v1），data-ann 110 个唯一锚点。已写「对齐表.md」并标明 3 处不能 1:1 的差异（蛋仓实际父母 hideMeasurements、蛋卡副信息行、右列 2 列栅格）。",
+      "remaining": "等用户确认 1:1 差异（hideMeasurements/蛋卡副信息/2 列栅格）与标注；演示原型，不接 src/真实采集，不做蛋仓其他页面。",
       "files": [
         {
           "path": "docs/preview/待标注-配对-演示-2026-12-06.html",
-          "sha256": "d2be0c05bcf157b052c4ed22b5737fc9791e124333e30998b2668cfc58ec473c"
+          "sha256": "a098a95da3c00788424841545f4a3a51fc0e9bc639b1e57f7467f098250fbc09"
+        },
+        {
+          "path": "docs/preview/pairing-tailwind.css",
+          "sha256": "d2c8ba73ba119a41172fc7863f67847ae29c8074033d569e862447385100b55a"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/对齐表.md",
+          "sha256": "b8c44ec978b239fa313d9f0b27f43b6622f49d2293cdd9072302d8582f5a77ae"
         }
       ],
       "evidence": [
         {
           "path": "docs/preview/pairing-2026-12-06/390-pair-initial.png",
-          "detail": "390 初始：左 5 候选（D/E 为 1 母 2 父、3 亲本一致；E 的父窝为绿/普、母普），右 5 颗待标注 + 1 颗串窝（自产位置显示串窝、注明不可上架、无 checkbox）。"
+          "detail": "390 初始：1:1 父母卡 + 蛋卡；左 A-E，右 5 待标注 + 1 串窝；蛋名不带编号。"
         },
         {
           "path": "docs/preview/pairing-2026-12-06/390-pair-selected.png",
-          "detail": "390 选中：配对 A 高亮，右列 A 可产的 2 颗同时勾选，完成标注可点。"
+          "detail": "390 选中：配对 A 高亮，一次勾 2 颗蛋。"
         },
         {
           "path": "docs/preview/pairing-2026-12-06/390-pair-done.png",
-          "detail": "390 完成：2 颗都写入配对 A（均平和/大块头/+100）；剩余蛋仍可归 A/B/C/D/E，所以左列 5 组全部保留。"
+          "detail": "390 完成：2 颗写入 A，结果条显示。"
         },
         {
           "path": "docs/preview/pairing-2026-12-06/390-pair-empty.png",
-          "detail": "390 空态：右列没有待标注的蛋，左列无可配对记录；最后结果仍显示配对 E 的「窝型：普窝」和降级原因，串窝卡保留。"
+          "detail": "390 空态：最后结果仍显示 E 的普窝与降级原因；串窝卡保留。"
         },
         {
-          "path": "docs/preview/pairing-2026-12-06/390-pair-e.png",
-          "detail": "390 配对 E 完成：3 亲本一致，结果「窝型：普窝 · 多个父本且窝型不一致，绿窝不确定 → 记普窝」。"
-        },
-        {
-          "path": "docs/preview/pairing-2026-12-06/375-pair-e.png",
-          "detail": "375 配对 E 完成结果。"
+          "path": "docs/preview/pairing-2026-12-06/390-pair-annotation.png",
+          "detail": "390 标注模式：开始标注/批注/编号 pin/导出。"
         },
         {
           "path": "docs/preview/pairing-2026-12-06/375-pair-initial.png",
-          "detail": "375 初始两列布局。"
+          "detail": "375 初始两列。"
         },
         {
           "path": "docs/preview/pairing-2026-12-06/375-pair-selected.png",
-          "detail": "375 选中两列布局。"
+          "detail": "375 选中两列。"
         },
         {
           "path": "docs/preview/pairing-2026-12-06/375-pair-done.png",
-          "detail": "375 完成与结果条。"
+          "detail": "375 完成两列。"
         },
         {
           "path": "docs/preview/pairing-2026-12-06/375-pair-empty.png",
-          "detail": "375 空态。"
+          "detail": "375 空态两列。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-annotation.png",
+          "detail": "375 标注模式。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/side-by-side-parent.png",
+          "detail": "父母卡并排：线上 PairingPetCard 类名静态参考 vs 本次原型。"
         }
       ],
       "supersededBy": []
