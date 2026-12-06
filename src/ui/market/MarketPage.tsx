@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   availableBalance,
   frozenBalance,
@@ -15,6 +15,7 @@ import { SearchField } from '../primitives/SearchField';
 import { CARD } from '../primitives/styles';
 import { EggArt } from '../plan/EggStockPanel';
 import { EggGroupCard } from '../plan/EggGroupCard';
+import { MarketEggCard } from './MarketEggCard';
 import { buy, cancelMine, setPrice, signInToday } from './marketActions';
 import {
   BODY_OPTIONS,
@@ -23,6 +24,7 @@ import {
   emptyFilters,
   listingStatusText,
   listingIdOf,
+  marketEggOf,
   myListingRows,
   myOrderRows,
   nameOf,
@@ -32,6 +34,7 @@ import {
   sortRows,
   stateOf,
   type MarketData,
+  type MarketEggDetail,
   type MarketFilters,
   type MarketRow,
   type MarketSort,
@@ -42,7 +45,11 @@ import {
  *
  * 蛋来自蛋仓（`eggs` 与 `EggStockPanel` 同一份），价格 / 订单 / 积分在本地
  * `marketStore`；蛋仓「挂出」= 集市出现，价格未填显示「待定价」，补价后即可买。
- * 版式沿用已确认原型（三 tab + ×N 聚合卡 + 展开行）。
+ * 版式沿用已确认原型（三 tab + ×N 聚合卡）。
+ *
+ * 2026-12-06 卡片移植：点组卡不再行内展开，改为 `ModalSurface` 悬浮窗，窗内两列网格渲染
+ * `MarketEggCard`（设计稿 `原型/蛋卡片-市集编辑器-2026-12-06.html`）；购买 / 改价 / 下架 /
+ * 撤单 / 签到仍走原来那套动作。
  */
 type MarketTab = 'browse' | 'mine' | 'orders';
 
@@ -61,6 +68,11 @@ export interface MarketPageProps {
    * 只留积分条 + 筛选 + 蛋卡 + 我的挂单 / 我的订单入口。
    */
   embedded?: boolean;
+  /**
+   * 卡面额外展示数据（按蛋 id）：目前只有声音分贝。
+   * 不传 = 卡面分贝写「—」；蛋高 / 蛋重 / 亲本仍从蛋仓的 `heightCm` / `weightGrams` / `parents` 取。
+   */
+  eggDetails?: Record<string, MarketEggDetail>;
   onChange: (next: MarketData) => void;
   /** 蛋仓「下架」：与 EggStockPanel 的 `{type:'list', id, listed}` 同一个 action。 */
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
@@ -85,11 +97,12 @@ export function MarketPage({
   now,
   busy,
   embedded = false,
+  eggDetails,
   onChange,
   onToggleListed,
 }: MarketPageProps) {
   const [tab, setTab] = useState<MarketTab>('browse');
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [price, setPriceText] = useState('');
   const [error, setError] = useState('');
@@ -205,94 +218,60 @@ export function MarketPage({
     };
   };
 
-  const browseRow = (row: MarketRow) => {
+  /**
+   * 卡面蛋：蛋仓行 + 卡面额外数据（分贝）。缺蛋高 / 蛋重 / 亲本都由卡面自己写「—」，
+   * 这里不补默认值。
+   */
+  const eggCard = (row: MarketRow) => {
     const priced = row.price != null;
     const poor = priced && available < row.price!;
     const buyTitle = row.ordered ? '已被下单' : row.own ? '自己的挂单' : poor ? '积分不足' : undefined;
     return (
-      <div
+      <MarketEggCard
         key={row.egg.id}
-        data-testid="market-row"
-        data-egg-id={row.egg.id}
-        data-price={row.price ?? ''}
-        data-own={row.own ? 'true' : 'false'}
-        data-ordered={row.ordered ? 'true' : 'false'}
-        className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left hover:bg-slate-50"
-      >
-        <EggArt
-          eggGameId={row.egg.eggGameId}
-          name={nameOf(row.egg.eggGameId)}
-          size={26}
-          kind={row.egg.kind}
-          itemConfId={row.egg.itemConfId}
-        />
-        <span className="min-w-0 flex-1">
-          <strong className="block truncate text-[11px] leading-4">{nameOf(row.egg.eggGameId)}</strong>
-          <span className="block truncate text-[9.5px] leading-4 text-slate-500">
-            {`${row.egg.body} · ${row.egg.voice} · ${row.sellerName}`}
-          </span>
-        </span>
-        {priced ? (
-          <>
-            <span className="shrink-0 text-[11.5px] font-bold tabular-nums text-emerald-700">{row.price}</span>
-            <Button
-              size="sm"
-              data-testid="market-buy"
-              data-egg-id={row.egg.id}
-              disabled={row.ordered || row.own}
-              title={buyTitle}
-              onClick={() => {
-                if (row.own || row.ordered) return;
-                if (poor) {
-                  setNotice('');
-                  setError('积分不足');
-                  return;
-                }
-                setSheet({
-                  kind: 'buy',
-                  listingId: listingIdOf(row.egg.id),
-                  price: row.price!,
-                  name: nameOf(row.egg.eggGameId),
-                  sellerName: row.sellerName,
-                });
-                setError('');
-                setNotice('');
-              }}
-            >
-              买
-            </Button>
-          </>
-        ) : (
-          <>
-            <span className="shrink-0 rounded bg-amber-50 px-1 text-[10px] leading-4 text-amber-700">待定价</span>
-            {row.own ? (
-              <Button
-                size="sm"
-                data-testid="market-set-price"
-                data-egg-id={row.egg.id}
-                onClick={() => openPriceSheet(row.egg)}
-              >
-                定价
-              </Button>
-            ) : null}
-          </>
-        )}
-      </div>
+        egg={marketEggOf(row.egg, eggDetails?.[row.egg.id])}
+        name={nameOf(row.egg.eggGameId)}
+        sellerName={row.sellerName}
+        price={row.price}
+        ordered={row.ordered}
+        own={row.own}
+        buyTitle={buyTitle}
+        busy={busy}
+        onAddToCart={() => {
+          setError('');
+          setNotice('购物车暂未开放');
+        }}
+        onBuy={() => {
+          if (row.own || row.ordered) return;
+          if (poor) {
+            setNotice('');
+            setError('积分不足');
+            return;
+          }
+          setSheet({
+            kind: 'buy',
+            listingId: listingIdOf(row.egg.id),
+            price: row.price!,
+            name: nameOf(row.egg.eggGameId),
+            sellerName: row.sellerName,
+          });
+          setError('');
+          setNotice('');
+        }}
+        onSetPrice={row.own && !priced ? () => openPriceSheet(row.egg) : undefined}
+      />
     );
   };
 
-  const rowsSection = (entry: ReturnType<typeof browseGroups>[number]) =>
-    entry.group.natureSections.map((section) => (
-      <div key={section.text || '未标注'}>
-        <p className="px-1 text-[10.5px] font-semibold text-slate-500">
-          {`${section.text || '性格未标注'} · ${section.items.length}`}
-        </p>
-        {sortRows(
-          section.items.map((item) => rowOfGroup(item.egg, entry.rowById)),
-          sort,
-        ).map((row) => browseRow(row))}
-      </div>
-    ));
+  /** 悬浮窗里的蛋卡：同物种的命中项按当前排序铺成两列（网格由父组件负责）。 */
+  const browseCards = (entry: ReturnType<typeof browseGroups>[number]) =>
+    sortRows(
+      entry.group.items.map((item) => rowOfGroup(item.egg, entry.rowById)),
+      sort,
+    ).map((row) => eggCard(row));
+
+  const openEntry =
+    openGroup == null ? undefined : groups.find((entry) => entry.group.key === openGroup);
 
   const browsePanel =
     groups.length === 0 ? (
@@ -301,38 +280,45 @@ export function MarketPage({
         <p className="mt-1 text-xs text-slate-500">到蛋仓把蛋挂出后，会出现在这里。</p>
       </div>
     ) : (
-      <div className="grid grid-cols-4 gap-1.5" data-testid="market-grid" data-tour="market-grid">
-        {groups.map((entry) => {
-          const { group } = entry;
-          const isOpen = expanded === group.key;
-          const pricedCount = group.items.filter((item) => priceOf(data, item.egg.id) != null).length;
-          const unpriced = group.count - pricedCount;
-          return (
-            <Fragment key={group.key}>
+      <>
+        <div className="grid grid-cols-4 gap-1.5" data-testid="market-grid" data-tour="market-grid">
+          {groups.map((entry) => {
+            const { group } = entry;
+            const isOpen = openGroup === group.key;
+            const pricedCount = group.items.filter((item) => priceOf(data, item.egg.id) != null).length;
+            const unpriced = group.count - pricedCount;
+            return (
               <EggGroupCard
+                key={group.key}
                 group={group}
                 total={entry.total}
                 name={nameOf}
                 expanded={isOpen}
-                onToggle={() => setExpanded(isOpen ? null : group.key)}
+                onToggle={() => setOpenGroup(isOpen ? null : group.key)}
                 footerText={
                   unpriced > 0
                     ? `${pricedCount} 在售 · ${unpriced} 待定价`
                     : `${pricedCount} 颗在售`
                 }
               />
-              {isOpen ? (
-                <div
-                  data-testid="market-group-expanded"
-                  className="col-span-4 rounded-lg border border-slate-200 bg-white p-1.5"
-                >
-                  {rowsSection(entry)}
-                </div>
-              ) : null}
-            </Fragment>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+        {openEntry ? (
+          <ModalSurface
+            open
+            title={`集市 · ${nameOf(openEntry.group.eggGameId)}`}
+            placement="dialog"
+            size="lg"
+            testId="market-group-dialog"
+            onClose={() => setOpenGroup(null)}
+          >
+            <div className="grid grid-cols-2 gap-2 p-2" data-testid="market-egg-grid">
+              {browseCards(openEntry)}
+            </div>
+          </ModalSurface>
+        ) : null}
+      </>
     );
 
   const myListingRow = (row: MarketRow) => {
