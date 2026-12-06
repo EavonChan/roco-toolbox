@@ -115,13 +115,12 @@ describe('教程大纲（v7）', () => {
     expect(eggStep?.body).toContain('小组');
   });
 
-  test('各页步数：看板 2 / 家园 4 / 收集 3 / 附近 2 / 换蛋 4 / 集市 2 / 我的 5', () => {
+  test('各页步数：看板 2 / 家园 4 / 收集 3 / 附近 2 / 换蛋 4 / 我的 5', () => {
     expect(TOUR_SEGMENTS.dashboard).toHaveLength(2);
     expect(TOUR_SEGMENTS.home).toHaveLength(4);
     expect(TOUR_SEGMENTS.collection).toHaveLength(3);
     expect(TOUR_SEGMENTS.nearby).toHaveLength(2);
     expect(TOUR_SEGMENTS.groups).toHaveLength(4);
-    expect(TOUR_SEGMENTS.market).toHaveLength(2);
     expect(TOUR_SEGMENTS.profile).toHaveLength(5);
   });
 
@@ -172,6 +171,8 @@ describe('教程大纲（v7）', () => {
       ...TOUR_SEGMENTS.home.filter((step) => String(step.selector).includes('egg-stock-grid')),
       ...TOUR_SEGMENTS.nearby.filter((step) => step.anchor === 'nearby-radar'),
       ...TOUR_SEGMENTS.groups.filter((step) => step.anchor === 'egg-matching-hub'),
+      ...TOUR_SEGMENTS.groups.filter((step) => step.anchor === 'egg-hub-market-tab'),
+      ...TOUR_SEGMENTS.groups.filter((step) => step.anchor === 'market-balance'),
       ...TOUR_SEGMENTS.groups.filter((step) => String(step.selector).includes('group-feed-hint')),
       ...TOUR_SEGMENTS.groups.filter((step) => String(step.selector).includes('group-edit-resources')),
     ];
@@ -199,18 +200,18 @@ describe('教程大纲（v7）', () => {
     }
   });
 
-  test('换蛋段改名：不再说「小组」，入组 / 广场 / 成交各有一步', () => {
+  test('换蛋段：入组 / 集市 / 签到积分各有一步（组内广场已换成集市）', () => {
     const titles = TOUR_SEGMENTS.groups.map((step) => step.title).join('|');
     expect(titles).toContain('入组');
-    expect(titles).toContain('广场');
-    expect(titles).toContain('成交');
+    expect(titles).toContain('集市');
+    expect(titles).toContain('积分');
   });
 
   test('换蛋段「入组」之后补一步：把游戏账号绑到小组（机器人同步蛋仓的前提）', () => {
     const steps = TOUR_SEGMENTS.groups;
     const bindIndex = steps.findIndex((step) => step.id === 'group-bind');
     const joinIndex = steps.findIndex((step) => step.id === 'group-join');
-    // 顺序：入组 → 绑定 → 广场 → 成交
+    // 顺序：入组 → 绑定 → 集市 → 签到积分
     expect(joinIndex).toBeGreaterThanOrEqual(0);
     expect(bindIndex).toBe(joinIndex + 1);
 
@@ -246,9 +247,9 @@ describe('教程大纲（v7）', () => {
     expect(TOUR_SEGMENTS.start).toBe(TOUR_SEGMENTS.start);
   });
 
-  test('全部步骤都能取到，且 id 不重复（网页 28 步 / 有采集桥 29 步）', () => {
+  test('全部步骤都能取到，且 id 不重复（网页 26 步 / 有采集桥 27 步）', () => {
     const web = TOUR_SEGMENT_ORDER.flatMap((segment) => TOUR_SEGMENTS[segment]);
-    expect(web).toHaveLength(28);
+    expect(web).toHaveLength(26);
 
     const capture = [
       ...startStepsFor({ hasCapture: true, desktop: false }),
@@ -256,7 +257,7 @@ describe('教程大纲（v7）', () => {
         (segment) => TOUR_SEGMENTS[segment],
       ),
     ];
-    expect(capture).toHaveLength(29);
+    expect(capture).toHaveLength(27);
 
     const ids = capture.map((step) => step.id);
     expect(new Set(ids).size).toBe(ids.length);

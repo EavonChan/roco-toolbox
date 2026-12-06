@@ -5,10 +5,11 @@
  * `navigation.legacyLocation()` 换成旧版能理解的五个值——旧版安装升级 / 降级
  * 都不会落到未知页签。读取时这些旧值再由 `initialNavigation()` 映射回新页面。
  */
-export type LegacyTab = 'dashboard' | 'home' | 'myPets' | 'coverage' | 'swap' | 'import';
+export type LegacyTab = 'dashboard' | 'home' | 'myPets' | 'coverage' | 'swap' | 'import' | 'market';
 
 const KEY = 'roco.lastTab';
-const TABS: LegacyTab[] = ['dashboard', 'home', 'myPets', 'coverage', 'swap', 'import'];
+// market 只读兼容：2026-12-06 集市并进换蛋后不会再写入，旧书签读到就回落 groups。
+const TABS: LegacyTab[] = ['dashboard', 'home', 'myPets', 'coverage', 'swap', 'import', 'market'];
 
 export function readLastTab(): LegacyTab {
   if (typeof window === 'undefined') return 'import';

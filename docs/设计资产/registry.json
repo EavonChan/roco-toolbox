@@ -630,6 +630,169 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "market-merge-shelf",
+      "title": "集市并入换蛋 · 蛋卡与展开行（v5）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "集市并入换蛋页：5 页签 + 红点同行、我的货架、蛋仓/货架/订单一行入口、无 ×N 蛋卡、卡行内联展开、蛋高/蛋重/声音/蛋组/绿窝/自产/价格+买、居中实际父母弹层、背包式筛选（蛋组多选/双组、性格计数、体型/声音图标行、价格区间）与未标父母禁止上架；复用 toolbox-shell 外壳。",
+      "remaining": "待用户确认 v5；确认前不改 src；服务端 listing、交付结算未实现。",
+      "files": [
+        {
+          "path": "docs/preview/集市-并入换蛋-2026-12-06.html",
+          "sha256": "1bfb8b2e5ac7049c9d2a9b911a791c03973c16061a1656cd827782e34f7117f2"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-v5-entry.png",
+          "detail": "换蛋页入口：内层只留我的收集/集市，下一行蛋仓 3 · 我的货架 3 · 我的订单 4 同字号同色，数字绿色，无胶囊描边；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-v5-collapsed.png",
+          "detail": "折叠卡：蛋图/蛋名/绿窝/自产，底部只写在售颗数，无 ×N、无待成交/已售出；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-v5-expanded.png",
+          "detail": "卡行内联展开：蛋高 m、蛋重 kg（3 位）、声音图标、蛋组、绿窝/自产、价格+买；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-v5-parents.png",
+          "detail": "点行后的居中实际父母弹层（dialog）：母 + 多个公，名字/性格/体型/声音/绿窝与关闭；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-v5-filter-egggroup.png",
+          "detail": "筛选展开：蛋组 4 列计数、多选/双组、0 计数禁用、已选摘要；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-v5-filter-body.png",
+          "detail": "体型图标行：仅图标、无文字无边框、24px，普通档在前极限档在后；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-v5-filter-voice.png",
+          "detail": "声音图标 chips：婉转声/粗嗓门/+100/-100 一行横向；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-v5-listing-noparents.png",
+          "detail": "未标父母时上架按钮禁用，提示先标父母；390 宽。"
+        }
+      ],
+      "supersededBy": []
+    },
+    {
+      "id": "market-merge-shelf-annotatable-2026-12-06",
+      "title": "集市 · 确认版（2026-12-06）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "集市确认版：顶部只两个内层 tab「我的收集｜集市」；第二行「蛋仓 N · 我的货架 N · 我的订单 N」（无「我的换蛋」）；折叠卡在售数量只写「N 颗在售」，不出现 ×N；蛋名不编号，用蛋图/性格/体型/声音/蛋高/蛋重区分；蛋仓上架资格逐条写原因（串窝蛋不能上架 / 非双奖牌（体型或声音未达标） / 声音未标注，先标注），不可上架按钮置灰；上架弹层同样拦截并写原因；复用集市 annotator（开始标注/批注/编号 pin/标注列表/导出文本+JSON+下载，localStorage roco.market.ann.v6），data-ann 60 个唯一锚点；375/390 初始/蛋仓/标注模式截图。",
+      "remaining": "等用户按「集市确认清单」拍板 5 条（双奖牌标识位置、不可上架提示样式、我的订单入口位置、我的收集 tab、蛋仓/货架计数口径）；确认前不改 src。",
+      "files": [
+        {
+          "path": "docs/preview/集市-并入换蛋-可标注-2026-12-06.html",
+          "sha256": "facf172d0938e73bff0063f4ccd216e2ddd6332864166455e5eb28422a515083"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/集市确认清单.md",
+          "sha256": "94cd3e9ac9190d3d22f4f0a39bebd4b68e3fce99fe4c63d54b47b1cd45a74edf"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-market-initial.png",
+          "detail": "390 集市初始：只两个内层 tab；第二行蛋仓3/货架3/订单4；折叠卡只写 N 颗在售，无 ×N。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-market-initial.png",
+          "detail": "375 集市初始。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-market-stock.png",
+          "detail": "390 蛋仓资格：串窝/非双奖牌/声音未标注三类原因逐条写，上架按钮置灰。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-market-stock.png",
+          "detail": "375 蛋仓资格。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-market-annotation.png",
+          "detail": "390 标注模式：批注、编号 pin、右侧列表、导出。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-market-annotation.png",
+          "detail": "375 标注模式。"
+        }
+      ],
+      "supersededBy": []
+    },
+    {
+      "id": "pairing-pending-2026-12-06",
+      "title": "待标注 · 配对演示（2026-12-06）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "蛋仓待标注配对 v3（1:1 卡 + 可标注）：父母卡按 src/ui/NestPlanCard.tsx PairingPetCard（sm 86px）复刻圆角/描边/内边距/组别 chip/44px 头像/11px 名字/性别色/性格 chip/奖牌/dB/高重；蛋卡按 src/ui/plan/EggStockPanel.tsx 单蛋卡复刻（43px 蛋图、10.5px 名、副信息、时间、底部状态条）；蛋名不带编号，同名蛋用时间/蛋高/蛋重区分；左列 A-E（E 为 1 绿窝父+1 普窝父+1 普窝母，结果普窝并说明「多个父本且窝型不一致，绿窝不确定 → 记普窝」）；右列 5 待标注 + 1 串窝（不可上架，点卡提示，手动标注保留串窝标）；任意配对可选全部非串窝蛋、不限颗数；复用集市可标注工具（开始标注/批注/编号 pin/导出文本+JSON+下载，localStorage roco.pending.ann.v1），data-ann 110 个唯一锚点。已写「对齐表.md」并标明 3 处不能 1:1 的差异（蛋仓实际父母 hideMeasurements、蛋卡副信息行、右列 2 列栅格）。",
+      "remaining": "等用户确认 1:1 差异（hideMeasurements/蛋卡副信息/2 列栅格）与标注；演示原型，不接 src/真实采集，不做蛋仓其他页面。",
+      "files": [
+        {
+          "path": "docs/preview/待标注-配对-演示-2026-12-06.html",
+          "sha256": "a098a95da3c00788424841545f4a3a51fc0e9bc639b1e57f7467f098250fbc09"
+        },
+        {
+          "path": "docs/preview/pairing-tailwind.css",
+          "sha256": "d2c8ba73ba119a41172fc7863f67847ae29c8074033d569e862447385100b55a"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/对齐表.md",
+          "sha256": "b8c44ec978b239fa313d9f0b27f43b6622f49d2293cdd9072302d8582f5a77ae"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-initial.png",
+          "detail": "390 初始：1:1 父母卡 + 蛋卡；左 A-E，右 5 待标注 + 1 串窝；蛋名不带编号。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-selected.png",
+          "detail": "390 选中：配对 A 高亮，一次勾 2 颗蛋。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-done.png",
+          "detail": "390 完成：2 颗写入 A，结果条显示。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-empty.png",
+          "detail": "390 空态：最后结果仍显示 E 的普窝与降级原因；串窝卡保留。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-annotation.png",
+          "detail": "390 标注模式：开始标注/批注/编号 pin/导出。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-initial.png",
+          "detail": "375 初始两列。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-selected.png",
+          "detail": "375 选中两列。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-done.png",
+          "detail": "375 完成两列。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-empty.png",
+          "detail": "375 空态两列。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-annotation.png",
+          "detail": "375 标注模式。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/side-by-side-parent.png",
+          "detail": "父母卡并排：线上 PairingPetCard 类名静态参考 vs 本次原型。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],

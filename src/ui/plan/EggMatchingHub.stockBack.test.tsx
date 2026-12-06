@@ -40,7 +40,7 @@ test('没传去向时返回仍然回换蛋页（现有行为不变）', () => {
   openStock();
   fireEvent.click(screen.getByRole('button', { name: '‹ 返回' }));
   expect(screen.getByText('我的收集')).toBeTruthy();
-  expect(screen.getByText('组内广场')).toBeTruthy();
+  expect(screen.getByText('集市')).toBeTruthy();
   view.unmount();
 });
 

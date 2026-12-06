@@ -1,157 +1,290 @@
 import type { MarketListing, MarketOrder, MarketState } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
+import { species } from '../../data/catalog';
 import { groupEggStock, type EggGroup, type EggGroupFacts } from '../plan/eggStockGroups';
 
 /**
- * 集市页的展示模型（2026-12-06，第 2 段：本地状态）。
+ * 集市页的展示模型（2026-12-06 第 2 段；2026-12-06 下午改为吃蛋仓真实蛋）。
  *
- * 领域层 `src/domain/market.ts` 只管钱和单据；这里补上「蛋长什么样、卖家叫什么」，
- * 以及把挂单按蛋仓口径聚合成卡（同物种 ×N）。服务端落地后只替换 `MarketData.eggs`
- * 的来源，页面与聚合不需要改。
+ * 蛋本身来自蛋仓（`EggMatchingHub` 把同一份 `egg-matching` 的 `state.eggs` 传进来，
+ * 与 `EggStockPanel` 同源），这里只把「价格 / 单据 / 账本」拼上去，**不再复制一份蛋**。
+ * 「挂出」以蛋仓的 `egg.listed` 为准；价格是本地状态，服务端落地后换成 listing 表。
  */
-export interface MarketEgg {
-  /** 与 `MarketListing.eggId` 对应。 */
-  eggId: string;
-  eggGameId: number;
-  nature: string;
-  body: string;
-  voice: string;
-  greenNest?: boolean;
-  /** 特殊蛋（异色 / 首领 / 活动等）不与同物种合并。 */
-  special?: boolean;
-  obtainedAt?: string;
+export interface MarketPrice {
+  price: number;
+  /** 定价时间（= 上架时间；服务端接单后由 listing.createdAt 提供）。 */
+  at: number;
 }
 
-export interface MarketData extends MarketState {
-  /** 挂单 / 上架池里的蛋资料。 */
-  eggs: Record<string, MarketEgg>;
-  /** 本机可上架、当前不在售的蛋（服务端落地前是本地占位）。 */
-  shelf: MarketEgg[];
-  /** 卖家账号 → 展示名。 */
-  sellerNames: Record<string, string>;
+export interface MarketData {
+  prices: Record<string, MarketPrice>;
+  orders: MarketOrder[];
+  ledger: MarketState['ledger'];
 }
 
-export const emptyMarketData = (): MarketData => ({
-  listings: [],
-  orders: [],
-  ledger: [],
-  eggs: {},
-  shelf: [],
-  sellerNames: {},
+export const emptyMarketData = (): MarketData => ({ prices: {}, orders: [], ledger: [] });
+
+export type MarketSort = 'price' | 'listed' | 'species';
+
+export interface MarketFilters {
+  query: string;
+  natures: string[];
+  bodies: string[];
+  voices: string[];
+  /** 输入框原值；空串 = 不限。 */
+  minPrice: string;
+  maxPrice: string;
+}
+
+export const emptyFilters = (): MarketFilters => ({
+  query: '',
+  natures: [],
+  bodies: [],
+  voices: [],
+  minPrice: '',
+  maxPrice: '',
 });
 
+export const BODY_OPTIONS = ['大块头', '小不点', '满体重', '零体重'] as const;
+export const VOICE_OPTIONS = ['婉转声', '粗嗓门', '+100', '-100'] as const;
+
+export const nameOf = (eggGameId: number): string =>
+  species.find((entry) => entry.gameId === eggGameId)?.name ?? '未收录精灵';
+
+export const listingIdOf = (eggId: string): string => `l-${eggId}`;
+
+export const priceOf = (data: MarketData, eggId: string): MarketPrice | undefined =>
+  data.prices[eggId];
+
+const orderOfListing = (data: MarketData, listingId: string): MarketOrder | undefined =>
+  data.orders.find(
+    (order) =>
+      order.listingId === listingId && (order.status === 'placed' || order.status === 'delivered'),
+  );
+
+/** 这颗蛋有没有在途订单（决定改价 / 下架按钮是否禁用）。 */
+export const activeOrderForEgg = (data: MarketData, eggId: string): MarketOrder | undefined =>
+  orderOfListing(data, listingIdOf(eggId));
+
+/** 已经成交（不再出现在集市）。 */
+export const isSold = (data: MarketData, eggId: string): boolean =>
+  data.orders.some(
+    (order) => order.listingId === listingIdOf(eggId) && order.status === 'done',
+  );
+
+/** 余额 / 签到只用到账本与单据，不需要挂单。 */
+export const stateOf = (data: MarketData): MarketState => ({
+  listings: [],
+  orders: data.orders,
+  ledger: data.ledger,
+});
+
+/**
+ * 把「蛋仓里挂出且已定价的蛋」投影成领域层的 listings，钱规则仍走 `domain/market`。
+ * 投影只读：`placeOrder` 收到的下一份 state 只取回 orders / ledger。
+ */
+export function stateWithListings(data: MarketData, eggs: readonly WorkflowEgg[]): MarketState {
+  const listings: MarketListing[] = [];
+  for (const egg of eggs) {
+    const priced = priceOf(data, egg.id);
+    if (!egg.listed || !priced) continue;
+    const id = listingIdOf(egg.id);
+    const sold = data.orders.some((order) => order.listingId === id && order.status === 'done');    listings.push({
+      id,
+      eggId: egg.id,
+      sellerAccountId: egg.accountId,
+      price: priced.price,
+      status: sold ? 'sold' : 'active',
+      createdAt: priced.at,
+      updatedAt: priced.at,
+    });
+  }
+  return { listings, orders: data.orders, ledger: data.ledger };
+}
+
 export interface MarketRow {
-  listing: MarketListing;
-  egg: MarketEgg;
+  egg: WorkflowEgg;
+  price?: number;
+  listedAt?: number;
+  /** 有在途订单：不能改价、不能下架；买家也买不了。 */
+  ordered: boolean;
+  own: boolean;
   sellerName: string;
 }
 
 export interface MarketGroup {
   group: EggGroup;
   rowById: Map<string, MarketRow>;
+  /** 同物种「全部挂出」的颗数（未筛选），给 ×N/M 用。 */
+  total: number;
 }
 
-/** 在途订单（已下单 / 已交付）：决定挂单能否改价、下架。 */
-export const activeOrderOf = (state: MarketState, listingId: string): MarketOrder | undefined =>
-  state.orders.find(
-    (order) =>
-      order.listingId === listingId && (order.status === 'placed' || order.status === 'delivered'),
-  );
-
-export function sellerNameOf(data: MarketData, accountId: string): string {
-  const name = data.sellerNames[accountId];
-  if (name) return name;
-  return accountId.length > 4 ? `账号 ${accountId.slice(-4)}` : accountId;
+export function sellerNameOf(egg: WorkflowEgg, me: string): string {
+  if (egg.accountId === me) return '我';
+  return egg.accountName || egg.gameAccountKey || '对方账号';
 }
 
-const fakeEgg = (listing: MarketListing, egg: MarketEgg): WorkflowEgg => ({
-  id: listing.id,
-  accountId: listing.sellerAccountId,
-  gameAccountKey: 'market',
-  eggGameId: egg.eggGameId,
-  nature: egg.nature,
-  body: egg.body as WorkflowEgg['body'],
-  voice: egg.voice as WorkflowEgg['voice'],
-  provenance: 'external',
-  confidence: 'system',
-  kind: egg.special ? 'special' : 'ordinary',
-  status: 'available',
-  listed: true,
-  greenNest: egg.greenNest,
-  location: 'bag',
-  lastConfirmedAt: 0,
-  obtainedAt: egg.obtainedAt,
-});
+const rowOf = (egg: WorkflowEgg, data: MarketData, me: string): MarketRow => {
+  const priced = priceOf(data, egg.id);
+  return {
+    egg,
+    price: priced?.price,
+    listedAt: priced?.at,
+    ordered: Boolean(activeOrderForEgg(data, egg.id)),
+    own: egg.accountId === me,
+    sellerName: sellerNameOf(egg, me),
+  };
+};
 
 const groupFacts: EggGroupFacts = {
   natureText: (egg) => egg.nature,
   isGreenNest: (egg) => egg.greenNest === true,
   isSelfProduced: () => false,
   isAnnotated: () => true,
-  isSpecial: (egg) => egg.kind === 'special',
+  isSpecial: (egg) => egg.kind !== undefined && egg.kind !== 'ordinary',
 };
 
-/**
- * 集市在售 → 按蛋仓口径折叠。**不列自己的挂单**（买不了自己的蛋，列出来只会占位）。
- * 卡片顺序 = 挂单出现顺序；展开行由页面按价格升序排。
- */
-export function browseGroups(data: MarketData, me: string): MarketGroup[] {
-  const rows = data.listings
-    .filter((listing) => listing.status === 'active' && listing.sellerAccountId !== me)
-    .map((listing) => {
-      const egg = data.eggs[listing.eggId];
-      return egg
-        ? { listing, egg, sellerName: sellerNameOf(data, listing.sellerAccountId) }
-        : null;
-    })
-    .filter((row): row is MarketRow => row !== null);
-  if (rows.length === 0) return [];
+const numberOrNull = (value: string): number | null => {
+  if (value.trim() === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+};
 
-  const grouped = groupEggStock(
-    rows.map((row) => fakeEgg(row.listing, row.egg)),
-    groupFacts,
-  );
-  const rowById = new Map(rows.map((row) => [row.listing.id, row] as const));
-  return grouped.map((group) => ({ group, rowById }));
+/** 蛋仓里所有「挂出且未换出」的蛋：集市 / 我的挂单的唯一来源。 */
+export const listedEggs = (eggs: readonly WorkflowEgg[]): WorkflowEgg[] =>
+  eggs.filter((egg) => egg.listed && egg.status !== 'transferred');
+
+/** 筛选只作用于展开后的行（2026-12-06 用户口径）。 */
+export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: MarketFilters): boolean {
+  if (filters.query && !nameOf(egg.eggGameId).includes(filters.query)) return false;
+  if (filters.natures.length > 0 && !filters.natures.includes(egg.nature)) return false;
+  if (filters.bodies.length > 0 && !filters.bodies.includes(egg.body)) return false;
+  if (filters.voices.length > 0 && !filters.voices.includes(egg.voice)) return false;
+  const min = numberOrNull(filters.minPrice);
+  const max = numberOrNull(filters.maxPrice);
+  if (min != null || max != null) {
+    const priced = priceOf(data, egg.id);
+    if (!priced) return false;
+    if (min != null && priced.price < min) return false;
+    if (max != null && priced.price > max) return false;
+  }
+  return true;
 }
 
-/** 我的挂单：在售 / 已售出；已下架的蛋回到上架池，不在这里重复出现。 */
-export function myListingRows(data: MarketData, me: string): MarketRow[] {
-  return data.listings
-    .filter(
-      (listing) =>
-        listing.sellerAccountId === me &&
-        (listing.status === 'active' || listing.status === 'sold'),
-    )
-    .map((listing) => {
-      const egg = data.eggs[listing.eggId];
-      return egg ? { listing, egg, sellerName: sellerNameOf(data, me) } : null;
-    })
-    .filter((row): row is MarketRow => row !== null);
+/** 聚合卡里出现的性格（按实际在售的蛋收窄，避免一堆用不上的选项）。 */
+export function natureOptions(eggs: readonly WorkflowEgg[]): string[] {
+  const values = new Set(
+    listedEggs(eggs)
+      .map((egg) => egg.nature)
+      .filter(Boolean),
+  );
+  return [...values].sort((a, b) => a.localeCompare(b, 'zh'));
+}
+
+const rowsOfGroup = (group: EggGroup, data: MarketData, me: string): Map<string, MarketRow> =>
+  new Map(group.items.map((item) => [item.egg.id, rowOf(item.egg, data, me)] as const));
+
+const minPriceOf = (group: MarketGroup): number => {
+  const values = [...group.rowById.values()]
+    .map((row) => row.price)
+    .filter((price): price is number => price != null);
+  return values.length > 0 ? Math.min(...values) : Number.POSITIVE_INFINITY;
+};
+
+const latestListedAt = (group: MarketGroup): number =>
+  [...group.rowById.values()].reduce((max, row) => Math.max(max, row.listedAt ?? 0), 0);
+
+/** 集市列表：挂出的蛋 → 筛掉未挂出 / 命中的；再按蛋仓口径聚合成 ×N 卡。 */
+export function browseGroups(
+  data: MarketData,
+  eggs: readonly WorkflowEgg[],
+  me: string,
+  filters: MarketFilters,
+  sort: MarketSort,
+): MarketGroup[] {
+  const all = listedEggs(eggs).filter((egg) => !isSold(data, egg.id));
+  const filtered = all.filter((egg) => matchesFilters(egg, data, filters));
+  if (filtered.length === 0) return [];
+
+  const totalBySpecies = new Map<number, number>();
+  for (const egg of all) {
+    totalBySpecies.set(egg.eggGameId, (totalBySpecies.get(egg.eggGameId) ?? 0) + 1);
+  }
+
+  const groups = groupEggStock(filtered, groupFacts).map((group) => ({
+    group,
+    rowById: rowsOfGroup(group, data, me),
+    total: group.key.startsWith('special:')
+      ? 1
+      : (totalBySpecies.get(group.eggGameId) ?? group.count),
+  }));
+
+  return groups.sort((a, b) => {
+    if (sort === 'price') return minPriceOf(a) - minPriceOf(b);
+    if (sort === 'listed') return latestListedAt(b) - latestListedAt(a);
+    return nameOf(a.group.eggGameId).localeCompare(nameOf(b.group.eggGameId), 'zh');
+  });
+}
+
+/** 展开面板里的行：价格升序 / 最新定价优先 / 同物种按性格。 */
+export function sortRows(rows: readonly MarketRow[], sort: MarketSort): MarketRow[] {
+  const copy = [...rows];
+  if (sort === 'price') {
+    return copy.sort(
+      (a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY),
+    );
+  }
+  if (sort === 'listed') return copy.sort((a, b) => (b.listedAt ?? 0) - (a.listedAt ?? 0));
+  return copy.sort(
+    (a, b) =>
+      nameOf(a.egg.eggGameId).localeCompare(nameOf(b.egg.eggGameId), 'zh') ||
+      a.egg.nature.localeCompare(b.egg.nature, 'zh'),
+  );
+}
+
+/** 我的挂单：本账号挂出的蛋（含待定价）。 */
+export function myListingRows(
+  data: MarketData,
+  eggs: readonly WorkflowEgg[],
+  me: string,
+): MarketRow[] {
+  return listedEggs(eggs)
+    .filter((egg) => egg.accountId === me)
+    .map((egg) => rowOf(egg, data, me))
+    .sort((a, b) => (b.listedAt ?? 0) - (a.listedAt ?? 0));
 }
 
 export interface MyOrderRow {
   order: MarketOrder;
-  egg?: MarketEgg;
+  egg?: WorkflowEgg;
   sellerName: string;
 }
 
-export function myOrderRows(data: MarketData, me: string): MyOrderRow[] {
+export function myOrderRows(
+  data: MarketData,
+  eggs: readonly WorkflowEgg[],
+  me: string,
+): MyOrderRow[] {
+  const byId = new Map(eggs.map((egg) => [egg.id, egg] as const));
   return data.orders
     .filter((order) => order.buyerAccountId === me)
     .sort((a, b) => b.createdAt - a.createdAt)
-    .map((order) => ({
-      order,
-      egg: data.eggs[order.eggId],
-      sellerName: sellerNameOf(data, order.sellerAccountId),
-    }));
+    .map((order) => {
+      const egg = byId.get(order.eggId);
+      return {
+        order,
+        egg,
+        sellerName: egg ? sellerNameOf(egg, me) : '对方账号',
+      };
+    });
 }
 
-/** 挂单状态文案（我的挂单 / 集市行共用）。 */
-export function listingStatusText(state: MarketState, listing: MarketListing): string {
-  if (listing.status === 'sold') return '已售出';
-  if (listing.status === 'unlisted') return '已下架';
-  return activeOrderOf(state, listing.id) ? '已被下单' : '在售';
+/** 挂单状态文案（集市展开行 / 我的挂单共用）。 */
+export function listingStatusText(data: MarketData, egg: WorkflowEgg): string {
+  const order = activeOrderForEgg(data, egg.id);
+  if (order) return '已被下单';
+  if (isSold(data, egg.id)) return '已售出';
+  return priceOf(data, egg.id) ? '在售' : '待定价';
 }
 
 /** 订单状态文案（我的订单）。 */

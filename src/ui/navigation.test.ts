@@ -290,18 +290,15 @@ describe('legacyLocation：新页面写回旧键', () => {
     });
   });
 
-  test('集市 → dashboard（旧版不认识 market，别写进旧键）', () => {
-    expect(legacyLocation({ ...base, page: 'market' })).toEqual({
-      lastTab: 'dashboard',
-      swapView: 'eggs',
-    });
+  test('旧 market 书签回落到换蛋页（不再有顶层集市页签）', () => {
+    expect(initialNavigation('market', null).page).toBe('groups');
   });
 
   test('不把新 page 字符串写进旧 lastTab', () => {
-    for (const page of ['dashboard', 'collection', 'groups', 'market', 'profile', 'nearby'] as const) {
-      expect(['dashboard', 'myPets', 'coverage', 'swap', 'import']).toContain(
-        legacyLocation({ ...base, page }).lastTab,
-      );
+    for (const page of ['dashboard', 'collection', 'groups', 'profile', 'nearby'] as const) {
+      const legacy = legacyLocation({ ...base, page });
+      expect(['dashboard', 'myPets', 'coverage', 'swap', 'import']).toContain(legacy.lastTab);
+      expect(legacy.lastTab).not.toBe('market');
     }
   });
 });
