@@ -13,13 +13,29 @@ S10 最终版新增（2026-12-06 深夜）：左滑红块删除（`.ma-swipe-del
 复位真正还原（`applyAllMoves` / `resetMove`）、按钮文案「清空挪动并复位」。
 注入侧没有跟着改任何交互。
 
-## 胶水只做三件事（不改 S10 的标注交互）
+## 胶水只做四件事（不改 S10 的标注交互）
 
-1. `data-testid` → `data-ann`：S10 的脚本只认 `data-ann`，真页面只有 `data-testid`；
-   只补属性，不改布局、不改事件，React 重新渲染出的节点由 `MutationObserver` 补齐。
+1. **按需锚点，不预改写 DOM**：注入后不给全页 `data-testid` 预打 `data-ann`；
+   只有被标注的那个元素在保存时由 S10 调 `window.__ROCO_ANN_BRIDGE__.anchor(el[, selector])`
+   补一个唯一 `data-ann`（值 = 选择器哈希 id），并记进本机 `roco.annot.anchors.v1`。
+   刷新 / React 重渲染后 `rehydrate()` 按记录补回；旧版按 `data-testid` 存下的标注只给
+   那些被标注过的元素补一次，保证升级后旧列表还能定位。
 2. 样式改绝对路径 `/mobile-annotator.css`：S10 按相对路径注入，SPA 子路由下会 404。
 3. 真页面横竖屏：`requestFullscreen()` + `screen.orientation.lock('landscape'|'portrait')`，
    不支持时提示「请手动旋转手机」；按钮挂在 S10 抽屉标题栏里（`#ma-orient`）。
+4. `window.__ANN_KEY` 用独立的 `roco.annot.test.v1`，不和原型页混。
+
+不会做的事：不改 `document.body.innerHTML`、不替换页面 CSS、不改 class/style/文本；
+只给「被标注过的那几个元素」加一个 `data-ann` 属性。
+
+### 给 S10 的接口
+
+| API | 用途 |
+| --- | --- |
+| `selectorOf(el)` | 稳定 CSS 路径（最近的 `data-ann`/`data-testid` 祖先 + 子级 `nth-of-type`） |
+| `anchor(el[, selector])` | 保存时调用：补唯一 `data-ann` 并持久化，返回 `{ selector, ann }` |
+| `rehydrate()` | 刷新/重渲染后按记录把 `data-ann` 补回去 |
+| `anchors()` | 当前本机记录（`{ page, selector, ann, at }`） |
 
 ## S10 更新后怎么换
 
