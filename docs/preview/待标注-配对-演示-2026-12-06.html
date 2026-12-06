@@ -22,7 +22,7 @@
   h1{margin:3px 0 3px;font-size:20px;line-height:28px;letter-spacing:.2px}
   .hint{margin:0;font-size:10.5px;line-height:16px;color:var(--mut)}
   .meta{margin:3px 0 0;font-size:9.5px;color:var(--faint)}
-  .board{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:10px;align-items:start;margin-top:10px}
+  .board{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:10px;align-items:start;margin-top:10px}
   .col-head{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:0 1px 5px}
   .col-head strong{font-size:11.5px;color:var(--ink)}
   .col-head span{font-size:9.5px;color:var(--faint);font-variant-numeric:tabular-nums}
@@ -30,17 +30,18 @@
   .pair-card{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;background:#fff;padding:7px;margin-bottom:6px;cursor:pointer;transition:.12s}
   .pair-card:hover{border-color:#a7f3d0}
   .pair-card.on{border-color:var(--acc);background:var(--soft);box-shadow:0 0 0 2px rgba(5,150,105,.08)}
-  .pair-title{display:flex;align-items:center;justify-content:space-between;gap:4px}
-  .pair-title b{font-size:11px;color:var(--ink)}
-  .pair-tag{font-size:8px;line-height:13px;color:#047857;background:#d1fae5;border-radius:4px;padding:0 4px;white-space:nowrap}
-  .pair-species{margin:2px 0 3px;font-size:9px;color:var(--faint)}
-  .parent-line{font-size:9px;line-height:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .parent-line .role{display:inline-block;width:12px;color:var(--faint);font-size:8.5px}
-  .parent-line .nest{color:#94a3b8;font-size:8px}
-  .pair-foot{display:flex;justify-content:space-between;gap:4px;margin-top:5px;padding-top:4px;border-top:1px dashed var(--line);font-size:9px;color:var(--faint);font-variant-numeric:tabular-nums}
-  .pair-foot b{color:var(--acc2);font-size:10px}
-  .pair-foot .muted{color:var(--faint);font-weight:400}
-  .pair-auto{margin-top:3px;font-size:8px;line-height:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pair-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
+  .pair-head b{font-size:11px;color:var(--ink)}
+  .pair-history{font-size:8px;line-height:12px;color:var(--faint);white-space:nowrap}
+  .parent-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:start}
+  .parent-col{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .parent-card{position:relative;border:1px solid var(--line);border-radius:7px;background:#fff;padding:5px 4px 4px;min-width:0}
+  .parent-card .gender{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;font-size:7.5px;font-weight:700;flex:0 0 auto;background:#fce7f3;color:#be123c}
+  .parent-card .gender.male{background:#dbeafe;color:#1d4ed8}
+  .parent-name{display:block;margin-top:2px;font-size:8.5px;line-height:12px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:16px}
+  .nest-badge{position:absolute;right:3px;top:3px;font-size:6.5px;line-height:10px;color:#64748b;background:#f1f5f9;border-radius:3px;padding:0 2px;white-space:nowrap}
+  .parent-chips{display:flex;flex-wrap:wrap;gap:2px;margin-top:3px}
+  .parent-chips span{font-size:7px;line-height:10px;color:#64748b;background:#f8fafc;border:1px solid #f1f5f9;border-radius:3px;padding:0 2px;white-space:nowrap}
   .legend{margin:7px 1px 0;font-size:8px;line-height:12px;color:var(--faint)}
   .egg-card{position:relative;display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;background:#fff;padding:6px 6px 6px 5px;margin-bottom:6px;cursor:pointer;transition:.12s}
   .egg-card.on{border-color:var(--acc);background:var(--soft)}
@@ -74,8 +75,10 @@
     .app{padding-left:10px;padding-right:10px}
     .board{gap:8px}
     .pair-card{padding:6px}
-    .pair-species{font-size:8.5px}
-    .parent-line{font-size:8.5px}
+    .pair-head b{font-size:10.5px}
+    .parent-name{font-size:8px}
+    .parent-chips span{font-size:6.5px}
+    .nest-badge{font-size:6px}
     .egg-card{padding-right:5px}
     .egg-name{font-size:10px}
     .egg-metrics{font-size:8px}
@@ -89,18 +92,16 @@
 <script>
 const PAIRS = [
   {
-    id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1,
+    id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, possible: ['e3'],
     mothers: [{ name: '圣剑侍从', nest: '普窝' }], father: { name: '圣剑侍从', nest: '普窝' },
   },
   {
-    id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从', history: 1,
+    id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从', history: 1, possible: ['e4'],
     mothers: [{ name: '圣剑侍从', nest: '普窝' }], father: { name: '圣剑侍从', nest: '普窝' },
   },
   {
-    id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从', history: 3,
+    id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从', history: 3, possible: ['e5'],
     mothers: [
-      { name: '聪明白发懒人', nest: '普窝' },
-      { name: '踏实布是石', nest: '普窝' },
       { name: '踏实圣剑侍从', nest: '普窝' },
     ],
     father: { name: '圣剑侍从', nest: '绿窝' },
@@ -109,9 +110,9 @@ const PAIRS = [
 const EGGS = [
   { id: 'e1', name: '白发懒人的蛋', species: '白发懒人', heightCm: 28, weightGrams: 15200, at: '08:31', autoPair: 'C' },
   { id: 'e2', name: '布是石的蛋', species: '布是石', heightCm: 26, weightGrams: 14100, at: '08:33', autoPair: 'C' },
-  { id: 'e3', name: '圣剑侍从的蛋 · 1', species: '圣剑侍从', heightCm: 31, weightGrams: 18800, at: '08:41', possible: ['A', 'B', 'C'] },
-  { id: 'e4', name: '圣剑侍从的蛋 · 2', species: '圣剑侍从', heightCm: 30, weightGrams: 18200, at: '08:43', possible: ['A', 'C'] },
-  { id: 'e5', name: '圣剑侍从的蛋 · 3', species: '圣剑侍从', heightCm: 32, weightGrams: 19100, at: '08:45', possible: ['B'] },
+  { id: 'e3', name: '圣剑侍从的蛋 · 1', species: '圣剑侍从', heightCm: 31, weightGrams: 18800, at: '08:41' },
+  { id: 'e4', name: '圣剑侍从的蛋 · 2', species: '圣剑侍从', heightCm: 30, weightGrams: 18200, at: '08:43' },
+  { id: 'e5', name: '圣剑侍从的蛋 · 3', species: '圣剑侍从', heightCm: 32, weightGrams: 19100, at: '08:45' },
 ];
 const ALL_BODY = '大块头';
 const ALL_VOICE = '+100';
@@ -119,10 +120,6 @@ const S = {
   pair: null,
   selected: new Set(),
   pending: ['e3', 'e4', 'e5'],
-  assigned: [
-    { eggId: 'e1', pairId: 'C', auto: true },
-    { eggId: 'e2', pairId: 'C', auto: true },
-  ],
   result: null,
 };
 const $ = (s) => document.querySelector(s);
@@ -130,34 +127,37 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const eggById = (id) => EGGS.find((e) => e.id === id);
 const pairById = (id) => PAIRS.find((p) => p.id === id);
 const pendingEggs = () => S.pending.map(eggById);
-const pendingFor = (id) => pendingEggs().filter((e) => e.possible.includes(id));
-const assignedFor = (id) => S.assigned.filter((a) => a.pairId === id).length;
+const pendingFor = (id) => {
+  const pair = pairById(id);
+  return pendingEggs().filter((e) => pair.possible.includes(e.id));
+};
 const pairsLeft = () => PAIRS.filter((p) => pendingFor(p.id).length > 0);
 const heightText = (e) => (e.heightCm / 100).toFixed(2) + ' m';
 const weightText = (e) => (e.weightGrams / 1000).toFixed(3) + ' kg';
 const parentText = (p) => '母 ' + p.mothers.map((m) => m.name).join(' / ') + ' · 父 ' + p.father.name;
-const pairTag = (p) => p.nest + ' · ' + p.nature;
+
+function parentCard(parent, gender, p, index) {
+  const male = gender === '父';
+  return '<div class="parent-card" data-ann="pair-' + p.id + '-' + (male ? 'father' : 'mother') + '-' + index + '">'
+    + '<span class="nest-badge" data-ann="pair-' + p.id + '-' + (male ? 'father' : 'mother') + '-' + index + '-nest">' + esc(parent.nest) + '</span>'
+    + '<span class="gender ' + (male ? 'male' : '') + '">' + gender + '</span>'
+    + '<strong class="parent-name" title="' + esc(parent.name) + '">' + esc(parent.name) + '</strong>'
+    + '<div class="parent-chips"><span>' + esc(p.nature) + '</span><span>' + ALL_BODY + '</span><span>' + ALL_VOICE + '</span></div>'
+    + '</div>';
+}
 
 function pairCard(p) {
-  const remaining = pendingFor(p.id).length;
-  const assigned = assignedFor(p.id);
-  const autoNames = S.assigned
-    .filter((a) => a.pairId === p.id && a.auto)
-    .map((a) => eggById(a.eggId).name);
   return '<button type="button" class="pair-card ' + (S.pair === p.id ? 'on' : '') + '" data-pair="' + p.id + '" data-ann="pair-' + p.id + '" aria-pressed="' + (S.pair === p.id) + '">'
-    + '<div class="pair-title" data-ann="pair-' + p.id + '-title"><b>配对 ' + p.id + '</b><span class="pair-tag">' + esc(pairTag(p)) + '</span></div>'
-    + '<div class="pair-species" data-ann="pair-' + p.id + '-species">' + esc(p.species) + ' · ' + (p.mothers.length > 1 ? '1 父 × ' + p.mothers.length + ' 母' : '1 母 1 父') + '</div>'
-    + '<div data-ann="pair-' + p.id + '-parents">'
-    + p.mothers.map((m) => '<div class="parent-line"><span class="role">母</span>' + esc(m.name) + ' <span class="nest">· ' + esc(m.nest) + '</span></div>').join('')
-    + '<div class="parent-line"><span class="role">父</span>' + esc(p.father.name) + ' <span class="nest">· ' + esc(p.father.nest) + '</span></div>'
-    + '</div>'
-    + (autoNames.length ? '<div class="pair-auto" data-ann="pair-' + p.id + '-auto">已自动：' + autoNames.map(esc).join(' / ') + '</div>' : '')
-    + '<div class="pair-foot" data-ann="pair-' + p.id + '-counts"><span>已标 <b>' + assigned + '</b> · 历史 <b>' + p.history + '</b> 条</span><span>本批剩 <b>' + remaining + '</b></span></div>'
-    + '</button>';
+    + '<div class="pair-head" data-ann="pair-' + p.id + '-head"><b>配对 ' + p.id + '</b><span class="pair-history" data-ann="pair-' + p.id + '-history">历史 ' + p.history + ' 条</span></div>'
+    + '<div class="parent-grid" data-ann="pair-' + p.id + '-parents">'
+    + '<div class="parent-col" data-ann="pair-' + p.id + '-mothers">' + p.mothers.map((m, i) => parentCard(m, '母', p, i)).join('') + '</div>'
+    + '<div class="parent-col" data-ann="pair-' + p.id + '-father">' + parentCard(p.father, '父', p, 0) + '</div>'
+    + '</div></button>';
 }
 
 function eggCard(e) {
-  const canPick = S.pair && e.possible.includes(S.pair);
+  const pair = S.pair ? pairById(S.pair) : null;
+  const canPick = pair && pair.possible.includes(e.id);
   const disabled = !canPick;
   const on = S.selected.has(e.id);
   return '<label class="egg-card ' + (on ? 'on ' : '') + (disabled ? 'disabled' : '') + '" data-egg="' + e.id + '" data-ann="egg-' + e.id + '">'
@@ -189,7 +189,7 @@ function render() {
   app.innerHTML = '<div class="crumb"><button type="button" class="back" data-ann="back-to-stock">‹ 蛋仓</button><span class="sep">/</span><span class="now" data-ann="crumb-pending">待标注（' + pending.length + '）</span></div>'
     + '<h1 data-ann="page-title">待标注（' + pending.length + '）</h1>'
     + '<p class="hint" data-ann="why-hint">父母采集不到，只能靠家园记录配对；选左列配对，再勾右列蛋完成标注。</p>'
-    + '<p class="meta" data-ann="batch-meta">本批 5 颗 · 2 颗已自动标注</p>'
+    + '<p class="meta" data-ann="batch-meta">本批 5 颗 · 这里只列未标注 ' + pending.length + ' 颗</p>'
     + '<div class="board">'
     + '<section data-ann="pair-column"><div class="col-head" data-ann="pair-column-head"><strong>配对</strong><span>' + left.length + ' 组</span></div><div class="pair-list" data-ann="pair-list">'
     + (left.length ? left.map(pairCard).join('') : '<div class="pair-empty" data-ann="pair-empty">没有可配对的记录<br/>所有蛋都已标完</div>')
@@ -198,7 +198,7 @@ function render() {
     + (pending.length ? pending.map(eggCard).join('') : '<div class="egg-empty" data-ann="egg-empty">没有待标注的蛋<br/>本批都已完成</div>')
     + '</div></section>'
     + '</div>'
-    + '<p class="legend" data-ann="count-legend">「历史」= 家园生蛋记录条数；「本批剩」= 本批待标注里可归属颗数（同一颗可被多组命中）。</p>'
+    + '<p class="legend" data-ann="count-legend">「历史」= 家园生蛋记录条数；同一颗蛋可被多组配对命中，所以不显示每对还能标几颗。</p>'
     + resultHtml()
     + '<div class="actionbar" data-ann="actionbar"><div class="selected-count" data-ann="selected-count">已选 <b>' + selectedCount + '</b> 颗' + (S.pair ? '' : ' · 先选左侧配对') + '</div><button type="button" class="btn primary" id="complete" data-ann="complete-btn" ' + (!S.pair || !selectedCount ? 'disabled' : '') + '>完成标注</button></div>';
 }
@@ -217,8 +217,8 @@ $('#app').addEventListener('click', (e) => {
   if (eggEl) {
     e.preventDefault();
     const id = eggEl.dataset.egg;
-    const egg = eggById(id);
-    if (!S.pair || !egg.possible.includes(S.pair)) return;
+    const pair = S.pair ? pairById(S.pair) : null;
+    if (!pair || !pair.possible.includes(id)) return;
     if (S.selected.has(id)) S.selected.delete(id); else S.selected.add(id);
     render();
     return;
@@ -227,7 +227,6 @@ $('#app').addEventListener('click', (e) => {
     if (!S.pair || !S.selected.size) return;
     const moved = S.pending.filter((id) => S.selected.has(id));
     if (!moved.length) return;
-    moved.forEach((id) => S.assigned.push({ eggId: id, pairId: S.pair, auto: false }));
     S.pending = S.pending.filter((id) => !S.selected.has(id));
     S.result = { pairId: S.pair, eggs: moved };
     S.selected.clear();
