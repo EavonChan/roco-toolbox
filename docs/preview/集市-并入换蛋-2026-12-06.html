@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>集市并入换蛋 · 原型 v3 2026-12-06</title>
+<title>集市并入换蛋 · 原型 v4 2026-12-06</title>
 <style>
   :root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--acc:#059669;--acc2:#ecfdf5;--warn:#d97706;--warn2:#fffbeb;--bg:#eef2f7}
   *{box-sizing:border-box}
@@ -65,14 +65,19 @@
   .sort-row{display:flex;align-items:center;gap:4px}
   .sort-row .flabel{width:auto;font-size:9px;color:#94a3b8}
   .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-  .egg-card{border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px 3px 0;position:relative;text-align:center;overflow:hidden;min-width:0}
+  .egg-card{border:1px solid var(--line);border-radius:10px;background:#fff;padding:2px 3px 0;position:relative;text-align:center;overflow:hidden;min-width:0}
   .egg-card.on{border-color:#34d399}
+  .egg-card.green{border-color:#10b981}
+  .card-badges{display:flex;align-items:center;justify-content:space-between;height:15px;padding:0 1px}
+  .nest-icon{width:12px;height:12px;object-fit:contain;flex:0 0 auto}
+  .self-badge{display:inline-block;border-radius:3px;background:#ecfdf5;color:#047857;font-size:8px;font-weight:600;line-height:12px;padding:0 3px}
+  .card-status{display:block;width:100%;margin-top:1px;background:#ecfdf5;color:#047857;font-size:9.5px;line-height:16px;font-weight:600}
+  .card-sub{display:block;width:100%;background:#f8fafc;color:#94a3b8;font-size:8.5px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .egg{display:block;width:52px;height:52px;margin:5px auto 2px;border-radius:50% 50% 46% 46%/58% 58% 42% 42%;background:radial-gradient(circle at 35% 30%,#fde68a,#f59e0b 70%);position:relative}
   .egg.b{background:radial-gradient(circle at 35% 30%,#bfdbfe,#3b82f6 70%)}
   .egg.c{background:radial-gradient(circle at 35% 30%,#ddd6fe,#8b5cf6 70%)}
   .egg.d{background:radial-gradient(circle at 35% 30%,#fecdd3,#f43f5e 70%)}
   .egg.small{display:block;width:26px;height:26px;margin:0;flex:0 0 auto}
-  .count{position:absolute;right:-4px;bottom:-4px;background:var(--acc);color:#fff;font-size:9px;font-weight:700;border-radius:4px;padding:0 4px;line-height:15px;font-variant-numeric:tabular-nums}
   .egg-card strong{display:block;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
   .tag{display:block;font-size:9.5px;line-height:15px;color:#047857;background:var(--acc2);margin-top:1px}
   .tag.amber{color:#b45309;background:var(--warn2)}
@@ -83,6 +88,20 @@
   .row .grow{flex:1;min-width:0}
   .row strong{display:block;font-size:11px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .row small{display:block;font-size:9.5px;line-height:15px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .market-row{display:flex;align-items:center;gap:6px;padding:6px 4px;border-top:1px dashed #f1f5f9;border-radius:6px;cursor:pointer}
+  .market-row:first-of-type{border-top:0}
+  .market-row:hover{background:#f8fafc}
+  .row-main{flex:1;min-width:0}
+  .row-line1{display:flex;align-items:baseline;gap:5px;min-width:0}
+  .row-line1 strong{font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metric{font-size:9.5px;color:#475569;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .metric.missing{color:#94a3b8}
+  .row-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:2px;font-size:9px;line-height:14px;color:#64748b}
+  .voice{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+  .voice-icon{width:12px;height:12px;object-fit:contain;flex:0 0 auto}
+  .egggroup{white-space:nowrap}
+  .mini-badge{display:inline-flex;align-items:center;gap:1px;border-radius:3px;font-size:8.5px;line-height:13px;padding:0 3px;background:#ecfdf5;color:#047857}
+  .mini-badge.self{font-weight:600}
   .price{font-size:11.5px;font-weight:700;color:#047857;font-variant-numeric:tabular-nums;flex:0 0 auto}
   .list{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px}
   .list .row{border-top:1px dashed var(--line)}
@@ -129,6 +148,17 @@
   .order-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
   .admin-actions{display:flex;align-items:center;gap:5px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
   .admin-label{font-size:9px;color:#94a3b8;margin-right:2px}
+  /* 实际父母 */
+  .parent-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .parent-card{border:1px solid var(--line);border-radius:10px;background:#fff;padding:7px}
+  .parent-top{display:flex;align-items:center;gap:4px}
+  .parent-top strong{font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gender{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:999px;font-size:9px;font-weight:700;flex:0 0 auto}
+  .gender.mother{background:#fce7f3;color:#be185d}
+  .gender.father{background:#dbeafe;color:#1d4ed8}
+  .parent-line{font-size:9.5px;line-height:15px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .parent-line.voice{display:flex;align-items:center;gap:2px}
+  .parent-empty{padding:18px 0;text-align:center;color:#94a3b8;font-size:12px}
   /* 上架弹层 */
   .modal-mask{position:absolute;inset:0;background:rgba(15,23,42,.42);z-index:10;display:flex;align-items:flex-end}
   .modal{width:100%;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(15,23,42,.18);padding:0 0 10px}
@@ -189,12 +219,13 @@
   <div class="demo-body">
     <b>演示状态</b>
     <button data-state="browse">1 集市（筛选收起）</button>
-    <button data-state="filtered">2 筛选后</button>
-    <button data-state="listing">3 上架弹层</button>
-    <button data-state="profile">4 我的页（积分/签到）</button>
-    <button data-state="orders">5 我的订单（含管理员）</button>
-    <button data-state="shelf">6 我的货架</button>
-    <button data-state="compare">7 红点：两行 vs 一行</button>
+    <button data-state="collapsed">2 折叠卡（无展开）</button>
+    <button data-state="filtered">3 筛选后</button>
+    <button data-state="listing">4 上架弹层</button>
+    <button data-state="profile">5 我的页（积分/签到）</button>
+    <button data-state="orders">6 我的订单（含管理员）</button>
+    <button data-state="shelf">7 我的货架</button>
+    <button data-state="compare">8 红点：两行 vs 一行</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -202,14 +233,22 @@
 <script>
 /* ---------- 假数据（只用于原型） ---------- */
 const EGGS = [
-  { id:'e1', species:'恶魔叮', egg:'a', nature:'急躁', body:'大块头', voice:'+100', price:45, seller:'小号', account:'other', at:10, listed:true, eggGroups:[2,5] },
-  { id:'e2', species:'恶魔叮', egg:'a', nature:'平和', body:'大块头', voice:'婉转声', price:30, seller:'我', account:'me', at:8, listed:true, eggGroups:[2] },
-  { id:'e7', species:'恶魔叮', egg:'c', nature:'冷静', body:'小不点', voice:'粗嗓门', price:35, seller:'我', account:'me', at:6, listed:true, ordered:true, eggGroups:[2,5] },
-  { id:'e3', species:'火鸡', egg:'d', nature:'急躁', body:'大块头', voice:'+100', price:50, seller:'小号', account:'other', at:9, listed:true, eggGroups:[2] },
-  { id:'e8', species:'火鸡', egg:'d', nature:'冷静', body:'小不点', voice:'-100', price:40, seller:'大号', account:'other', at:7, listed:true, eggGroups:[12] },
-  { id:'e5', species:'地鼠', egg:'b', nature:'平和', body:'小不点', voice:'婉转声', price:70, seller:'我', account:'me', at:5, listed:true, eggGroups:[6] },
-  { id:'e6', species:'地鼠', egg:'b', nature:'平和', body:'小不点', voice:'粗嗓门', price:60, seller:'大号', account:'other', at:4, listed:true, eggGroups:[6,9] }
+  { id:'e1', species:'恶魔叮', egg:'a', nature:'急躁', body:'大块头', voice:'+100', price:45, seller:'小号', account:'other', at:10, listed:true, eggGroups:[2,5], heightCm:23, weightGrams:12886,
+    parents:{ mother:{ name:'恶魔叮', gender:'母', nature:'固执', body:'大块头', voice:'+100', nestName:'绿窝', academy:true }, fathers:[
+      { name:'恶魔叮', gender:'公', nature:'急躁', body:'大块头', voice:'婉转声', nestName:'普通窝', academy:false },
+      { name:'火鸡', gender:'公', nature:'冷静', body:'小不点', voice:'粗嗓门', nestName:'绿窝', academy:false }
+    ] } },
+  { id:'e2', species:'恶魔叮', egg:'a', nature:'平和', body:'大块头', voice:'婉转声', price:30, seller:'我', account:'me', at:8, listed:true, eggGroups:[2], heightCm:21, weightGrams:null, greenNest:true, selfProduced:true },
+  { id:'e7', species:'恶魔叮', egg:'c', nature:'冷静', body:'小不点', voice:'粗嗓门', price:35, seller:'我', account:'me', at:6, listed:true, ordered:true, eggGroups:[2,5], heightCm:null, weightGrams:9800, selfProduced:true },
+  { id:'e3', species:'火鸡', egg:'d', nature:'急躁', body:'大块头', voice:'+100', price:50, seller:'小号', account:'other', at:9, listed:true, eggGroups:[2], heightCm:25, weightGrams:15020, greenNest:true,
+    parents:{ mother:{ name:'火鸡', gender:'母', nature:'急躁', body:'大块头', voice:'+100', nestName:'绿窝', academy:true }, fathers:[
+      { name:'火鸡', gender:'公', nature:'冷静', body:'小不点', voice:'-100', nestName:'普通窝', academy:false }
+    ] } },
+  { id:'e8', species:'火鸡', egg:'d', nature:'冷静', body:'小不点', voice:'-100', price:40, seller:'大号', account:'other', at:7, listed:true, eggGroups:[12], heightCm:22, weightGrams:11000 },
+  { id:'e5', species:'地鼠', egg:'b', nature:'平和', body:'小不点', voice:'婉转声', price:70, seller:'我', account:'me', at:5, listed:true, eggGroups:[6], heightCm:null, weightGrams:null, selfProduced:true },
+  { id:'e6', species:'地鼠', egg:'b', nature:'平和', body:'小不点', voice:'粗嗓门', price:60, seller:'大号', account:'other', at:4, listed:true, eggGroups:[6,9], heightCm:24, weightGrams:13000 }
 ];
+const GROUP_EXTRA = { '恶魔叮': { pending:1, sold:0 }, '火鸡': { pending:0, sold:0 }, '地鼠': { pending:0, sold:1 } };
 const ORDERS = [
   { id:'o1', species:'恶魔叮', egg:'a', price:45, seller:'小号', status:'placed', time:'今天 09:12', note:'已下单 2h · 72h 未交付自动取消退款；每 4h 群内催卖家，第 3 天 @管理员。' },
   { id:'o2', species:'火鸡', egg:'d', price:50, seller:'小号', status:'handed', time:'今天 08:40', note:'系统看到卖家背包少了一颗匹配蛋 · 等买家采集；采集到自动结单。' },
@@ -220,7 +259,7 @@ const ORDERS = [
 const S = {
   state:'browse', hubTab:'market', view:'browse',
   filters:{ q:'', natures:[], bodies:[], voices:[], eggGroups:[], min:'', max:'' },
-  filtersOpen:false, activeDim:null,
+  filtersOpen:false, activeDim:null, parentEggId:null,
   sort:'price', expanded:'恶魔叮', signed:false, demo:true
 };
 
@@ -230,14 +269,6 @@ const listed = () => EGGS.filter(e => e.listed);
 const mine = () => listed().filter(e => e.account === 'me');
 const openOrders = () => ORDERS.filter(o => o.status !== 'done');
 const settling = () => openOrders().reduce((sum, o) => sum + o.price, 0);
-
-function cardCount(g){
-  const hit = g.hits.length, total = g.total;
-  return hit < total ? ('×' + hit + '/' + total) : ('×' + hit);
-}
-function footerText(g){
-  return g.hits.filter(e => e.price != null).length + ' 颗在售';
-}
 
 function filteredEggs(){
   const q = S.filters.q.trim();
@@ -265,7 +296,8 @@ function groups(){
     const rowHits = hits.filter(e => e.species === name);
     const minPrice = Math.min(...rowHits.map(e => e.price).concat([Infinity]));
     const latest = Math.max(...rowHits.map(e => e.at), 0);
-    return { name, hits: rowHits, total: all.length, minPrice, latest };
+    return { name, hits: rowHits, total: all.length, minPrice, latest,
+      green: rowHits.some(e => e.greenNest), self: rowHits.some(e => e.selfProduced) };
   }).filter(g => g.hits.length > 0);
   if (S.sort === 'price') out.sort((a,b) => a.minPrice - b.minPrice);
   else if (S.sort === 'listed') out.sort((a,b) => b.latest - a.latest);
@@ -406,23 +438,80 @@ function sortRow(){
     + '</div>';
 }
 
+const GREEN_NEST_ICON = '../../public/ui/nest/green-nest.png';
+const VOICE_ICONS = { '婉转声':'1026.png', '粗嗓门':'1025.png', '+100':'1026-max.png', '-100':'1025-max.png' };
+
+function heightText(e){
+  return typeof e.heightCm === 'number' && e.heightCm > 0 ? e.heightCm + ' cm' : '未采集';
+}
+function weightText(e){
+  return typeof e.weightGrams === 'number' && e.weightGrams > 0 ? (e.weightGrams / 1000).toFixed(3) + ' kg' : '未采集';
+}
+function missing(e, kind){
+  return kind === 'height' ? !(typeof e.heightCm === 'number' && e.heightCm > 0) : !(typeof e.weightGrams === 'number' && e.weightGrams > 0);
+}
+function voiceIcon(e){
+  const file = VOICE_ICONS[e.voice];
+  return file ? '<img class="voice-icon" src="../../public/ui/medals/' + file + '" alt=""/>' : '';
+}
+function groupText(e){
+  return e.eggGroups.map(g => '组 ' + g).join(' · ');
+}
+
 function cardRow(g){
   const eggClass = g.hits[0].egg || 'a';
-  return '<button type="button" class="egg-card ' + (S.expanded===g.name?'on':'') + '" data-expand="' + esc(g.name) + '" data-species="' + esc(g.name) + '">'
-    + '<span class="egg ' + eggClass + '"><span class="count">' + cardCount(g) + '</span></span>'
+  const extra = GROUP_EXTRA[g.name] || {};
+  const sub = [extra.pending ? extra.pending + ' 待成交' : '', extra.sold ? extra.sold + ' 已售出' : ''].filter(Boolean).join(' · ');
+  return '<button type="button" class="egg-card ' + (S.expanded===g.name?'on':'') + (g.green?' green':'') + '" data-expand="' + esc(g.name) + '" data-species="' + esc(g.name) + '">'
+    + '<span class="card-badges"><span>' + (g.green ? '<img class="nest-icon" src="' + GREEN_NEST_ICON + '" alt="绿窝"/>' : '') + '</span>'
+    + '<span>' + (g.self ? '<span class="self-badge">自产</span>' : '') + '</span></span>'
+    + '<span class="egg ' + eggClass + '"></span>'
     + '<strong>' + esc(g.name) + '</strong>'
-    + '<span class="tag">' + footerText(g) + '</span>'
+    + '<span class="card-status">' + g.total + ' 颗在售</span>'
+    + '<span class="card-sub">' + (sub || '&nbsp;') + '</span>'
     + '</button>';
 }
 
 function rowHtml(e){
   const own = e.account === 'me';
-  return '<div class="row" data-ann="market-row" data-egg-id="' + e.id + '">'
+  return '<div class="market-row" data-ann="market-row" data-egg-id="' + e.id + '" data-open-parents="' + e.id + '" role="button" tabindex="0">'
     + '<span class="egg small ' + e.egg + '"></span>'
-    + '<div class="grow"><strong>' + esc(e.species) + '</strong><small>' + esc(e.body) + ' · ' + esc(e.voice) + ' · ' + esc(e.seller) + ' · 蛋组 ' + e.eggGroups.join('/') + '</small></div>'
+    + '<div class="row-main">'
+    + '<div class="row-line1"><strong>' + esc(e.species) + '</strong>'
+    + '<span class="metric ' + (missing(e,'height')?'missing':'') + '">' + heightText(e) + '</span>'
+    + '<span class="metric ' + (missing(e,'weight')?'missing':'') + '">' + weightText(e) + '</span></div>'
+    + '<div class="row-meta"><span class="voice">' + voiceIcon(e) + esc(e.voice) + '</span>'
+    + '<span class="egggroup">' + groupText(e) + '</span>'
+    + (e.greenNest ? '<span class="mini-badge nest"><img class="nest-icon" src="' + GREEN_NEST_ICON + '" alt=""/>绿窝</span>' : '')
+    + (e.selfProduced ? '<span class="mini-badge self">自产</span>' : '')
+    + '</div></div>'
     + '<span class="price">' + e.price + '</span>'
-    + '<button type="button" class="btn small primary" ' + (own||e.ordered?'disabled':'') + ' title="' + (e.ordered?'已被下单':own?'自己的货架':'') + '">买</button>'
+    + '<button type="button" class="btn small primary" data-buy="' + e.id + '" ' + (own||e.ordered?'disabled':'') + ' title="' + (e.ordered?'已被下单':own?'自己的货架':'') + '">买</button>'
     + '</div>';
+}
+
+function parentCard(parent){
+  return '<div class="parent-card" data-ann="parent-card">'
+    + '<div class="parent-top"><span class="gender ' + (parent.gender==='母'?'mother':'father') + '">' + parent.gender + '</span><strong>' + esc(parent.name) + '</strong>'
+    + (parent.nestName === '绿窝' ? '<img class="nest-icon" src="' + GREEN_NEST_ICON + '" alt="绿窝"/>' : '') + '</div>'
+    + '<div class="parent-line">' + esc(parent.nature) + ' · ' + esc(parent.body) + '</div>'
+    + '<div class="parent-line voice">' + voiceIcon(parent) + esc(parent.voice) + '</div>'
+    + '<div class="parent-line">窝：' + esc(parent.nestName) + (parent.academy ? ' · 100% 性格' : '') + '</div>'
+    + '</div>';
+}
+
+function parentModal(){
+  const egg = EGGS.find(e => e.id === S.parentEggId);
+  if (!egg) return '';
+  const parents = egg.parents;
+  const body = parents
+    ? '<div class="parent-grid">' + parentCard(parents.mother) + (parents.fathers || []).map(parentCard).join('') + '</div>'
+    : '<p class="parent-empty">没有父母记录</p>';
+  return '<div class="modal-mask" data-ann="parents-modal"><div class="modal parent-modal">'
+    + '<div class="modal-head"><strong>实际父母 · ' + esc(egg.species) + '</strong><button type="button" data-close-parents aria-label="关闭">×</button></div>'
+    + '<div class="modal-body">' + body + '</div>'
+    + '<div class="modal-actions"><button type="button" class="btn" data-close-parents>关闭</button></div>'
+    + '</div></div>';
 }
 
 function expandBlock(){
@@ -560,7 +649,7 @@ function renderPage(){
   if (S.state === 'profile') { $('#page').innerHTML = profileView(); return; }
   if (S.state === 'listing') { $('#page').innerHTML = marketView() + listingModal(); return; }
   const body = S.hubTab === 'mine' ? collectionView() : marketView();
-  $('#page').innerHTML = body;
+  $('#page').innerHTML = body + (S.parentEggId ? parentModal() : '');
 }
 
 function render(){
@@ -574,10 +663,11 @@ function setState(name){
   S.state = name;
   S.hubTab = 'market';
   S.view = name === 'orders' ? 'orders' : name === 'shelf' ? 'shelf' : 'browse';
-  S.expanded = '恶魔叮';
+  S.expanded = name === 'collapsed' ? null : '恶魔叮';
+  S.parentEggId = null;
   S.filtersOpen = name === 'filtered';
   S.activeDim = name === 'filtered' ? 'eggGroups' : null;
-  if (name === 'browse' || name === 'listing') S.filters = { q:'', natures:[], bodies:[], voices:[], eggGroups:[], min:'', max:'' };
+  if (name === 'browse' || name === 'listing' || name === 'collapsed') S.filters = { q:'', natures:[], bodies:[], voices:[], eggGroups:[], min:'', max:'' };
   if (name === 'filtered') S.filters = { q:'', natures:[], bodies:[], voices:[], eggGroups:['2'], min:'', max:'' };
   if (name === 'shelf' || name === 'orders') S.filters = { q:'', natures:[], bodies:[], voices:[], eggGroups:[], min:'', max:'' };
   render();
@@ -609,8 +699,11 @@ function rerenderPreservingFocus(){
 }
 
 document.addEventListener('click', (event) => {
-  const target = event.target.closest('button, [data-state], [data-nav], [data-hub], [data-view], [data-expand], [data-sort], [data-filter-kind], [data-dim], [data-clear-dim], [data-close-listing]');
+  const target = event.target.closest('button, [data-state], [data-nav], [data-hub], [data-view], [data-expand], [data-sort], [data-filter-kind], [data-dim], [data-clear-dim], [data-open-parents], [data-buy], [data-close-parents], [data-close-listing]');
   if (!target) return;
+  if (target.dataset.buy) { toast('下单弹层（原型）'); return; }
+  if (target.hasAttribute('data-close-parents')) { S.parentEggId = null; render(); return; }
+  if (target.dataset.openParents) { S.parentEggId = target.dataset.openParents; render(); return; }
   if (target.id === 'demo-toggle') { $('#demo').classList.toggle('open'); return; }
   if (target.dataset.state) {
     $('#demo').classList.remove('open');
@@ -672,7 +765,7 @@ S.demo = params.get('demo') !== '0';
 S.signed = params.get('signed') === '1';
 if (!S.demo) $('#demo').style.display = 'none';
 const preset = params.get('state');
-setState(['browse','filtered','listing','profile','orders','shelf','mine','compare'].includes(preset) ? preset : 'browse');
+setState(['browse','collapsed','filtered','listing','profile','orders','shelf','mine','compare'].includes(preset) ? preset : 'browse');
 </script>
 </body>
 </html>
