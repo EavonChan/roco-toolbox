@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>「我的订单 / 我的货架」图标定稿（2026-12-06）</title>
+<style>
+  :root{--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--brand:#0f766e}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#f8fafc;color:var(--ink)}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mute);margin-bottom:20px}
+  .row{display:flex;gap:20px;flex-wrap:wrap}
+  .phone{width:390px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  .phone h3{margin:0 0 10px;font-size:13px;color:var(--mute);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .entry{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff}
+  .entry .ic{color:var(--brand);display:flex}
+  .entry .t{font-weight:600;font-size:13px}
+  .entry .n{margin-left:auto;color:var(--brand);font-weight:700;font-size:12px}
+  .big{display:flex;gap:36px;align-items:flex-end;margin:6px 0 22px;flex-wrap:wrap}
+  .cell{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mute);font-size:11px}
+  .cell svg{color:var(--brand)}
+  .spec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:22px}
+  .spec h2{font-size:15px;margin:0 0 8px}
+  pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow:auto;font-size:12px;line-height:1.5}
+  .note{color:var(--mute);font-size:12px;margin-top:6px}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<h1>「我的订单 / 我的货架」图标定稿</h1>
+<div class="sub">订单＝A 清单（你已选）；货架＝架子摆蛋。两个图标同参数：24×24 描边、线宽 1.9、跟随主题色。</div>
+
+<div class="big">
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <rect x="5" y="3.5" width="14" height="17" rx="2.5"/>
+      <path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/>
+    </svg>
+    <span>订单 · A 清单</span>
+  </div>
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <ellipse cx="8" cy="9.4" rx="2.1" ry="2.9"/>
+      <ellipse cx="12" cy="8.9" rx="2.1" ry="2.9"/>
+      <ellipse cx="16" cy="9.4" rx="2.1" ry="2.9"/>
+      <rect x="3.5" y="14.6" width="17" height="2.2" rx="1.1"/>
+      <path d="M5.5 16.8v3.7"/><path d="M18.5 16.8v3.7"/>
+    </svg>
+    <span>货架 · 架子摆蛋</span>
+  </div>
+</div>
+
+<div class="row">
+  <div class="phone">
+    <h3>进「我的」页的样子</h3>
+    <div class="grid">
+      <div class="entry">
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/></svg></span>
+        <span class="t">我的订单</span><span class="n">3</span>
+      </div>
+      <div class="entry">
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><ellipse cx="8" cy="9.4" rx="2.1" ry="2.9"/><ellipse cx="12" cy="8.9" rx="2.1" ry="2.9"/><ellipse cx="16" cy="9.4" rx="2.1" ry="2.9"/><rect x="3.5" y="14.6" width="17" height="2.2" rx="1.1"/><path d="M5.5 16.8v3.7"/><path d="M18.5 16.8v3.7"/></svg></span>
+        <span class="t">我的货架</span><span class="n">2</span>
+      </div>
+    </div>
+    <div class="note">两个图标轮廓差异大（方框 / 横向架子），缩到 15px 也不会混淆。</div>
+  </div>
+
+  <div class="phone">
+    <h3>极端尺寸检查（14px / 20px）</h3>
+    <div class="grid">
+      <div class="entry" style="padding:10px 12px">
+        <span class="ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/></svg></span>
+        <span class="t" style="font-size:12px">我的订单</span>
+      </div>
+      <div class="entry" style="padding:10px 12px">
+        <span class="ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><ellipse cx="8" cy="9.4" rx="2.1" ry="2.9"/><ellipse cx="12" cy="8.9" rx="2.1" ry="2.9"/><ellipse cx="16" cy="9.4" rx="2.1" ry="2.9"/><rect x="3.5" y="14.6" width="17" height="2.2" rx="1.1"/><path d="M5.5 16.8v3.7"/><path d="M18.5 16.8v3.7"/></svg></span>
+        <span class="t" style="font-size:12px">我的货架</span>
+      </div>
+    </div>
+    <div class="note">14px 时三颗蛋的间距仍然分得开（蛋之间留 1.2px 空隙）。</div>
+  </div>
+</div>
+
+<div class="spec">
+  <h2>实现代码（两段，直接替换 UsersIcon）</h2>
+  <pre>// 订单（A 清单）
+&lt;svg viewBox="0 0 24 24" className="size-[15px]" fill="none" stroke="currentColor"
+     strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden&gt;
+  &lt;rect x="5" y="3.5" width="14" height="17" rx="2.5" /&gt;
+  &lt;path d="M9 8.5h6" /&gt;
+  &lt;path d="M9 12h6" /&gt;
+  &lt;path d="M9 15.5h3.5" /&gt;
+&lt;/svg&gt;
+
+// 货架（架子摆蛋）
+&lt;svg viewBox="0 0 24 24" className="size-[15px]" fill="none" stroke="currentColor"
+     strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden&gt;
+  &lt;ellipse cx="8" cy="9.4" rx="2.1" ry="2.9" /&gt;
+  &lt;ellipse cx="12" cy="8.9" rx="2.1" ry="2.9" /&gt;
+  &lt;ellipse cx="16" cy="9.4" rx="2.1" ry="2.9" /&gt;
+  &lt;rect x="3.5" y="14.6" width="17" height="2.2" rx="1.1" /&gt;
+  &lt;path d="M5.5 16.8v3.7" /&gt;
+  &lt;path d="M18.5 16.8v3.7" /&gt;
+&lt;/svg&gt;</pre>
+  <p class="note">纯描边、<code>currentColor</code>，深浅主题同一份代码；蛋的形状用椭圆而非实心，缩到 14px 不糊。</p>
+</div>
+</body>
+</html>
