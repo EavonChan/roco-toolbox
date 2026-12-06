@@ -112,6 +112,56 @@ export interface MarketRow {
   sellerName: string;
 }
 
+/**
+ * 集市蛋卡片的展示模型（2026-12-06 卡片移植）。
+ *
+ * 蛋本身仍是蛋仓的 `WorkflowEgg`（同源、不复制一份蛋）；卡片只多解释三样东西：
+ * - 亲本：领域层 `parents` 是 `EggParentInfo` 对象，卡面与亲本弹窗只要「母 / 父」两行名字；
+ * - 蛋高 / 蛋重：领域层本来就有可选的 `heightCm` / `weightGrams`，缺就是没采集到；
+ * - 声音分贝：领域层只有档位字符串（婉转声 / 粗嗓门），分贝由调用方按 `eggDetails` 补。
+ *
+ * 「缺」是正常状态：卡面缺数据写「—」，两个亲本名字都缺就不渲染「查看亲本」。
+ */
+export interface MarketEggParents {
+  mother?: string;
+  father?: string;
+}
+
+/** 卡面额外展示数据（目前只有分贝）。 */
+export interface MarketEggDetail {
+  voiceDb?: number;
+}
+
+export type MarketEgg = Omit<WorkflowEgg, 'parents'> & {
+  /** 蛋高（厘米）；缺 = 未采集到。 */
+  heightCm?: number;
+  /** 蛋重（克）；缺 = 未采集到。 */
+  weightGrams?: number;
+  /** 亲本显示名；两项都缺 = 没有亲本数据。 */
+  parents?: MarketEggParents;
+  /** 声音分贝；缺 = 未知（档位仍在 `voice`）。 */
+  voiceDb?: number;
+};
+
+/** 领域蛋 → 卡面蛋：只换 `parents` 的表示，不编造缺的数据。 */
+export function marketEggOf(egg: WorkflowEgg, detail?: MarketEggDetail): MarketEgg {
+  const { parents: domainParents, ...rest } = egg;
+  const mother = domainParents?.mother?.name?.trim() || undefined;
+  const father = domainParents?.fathers?.[0]?.name?.trim() || undefined;
+  const voiceDb = detail?.voiceDb;
+  return {
+    ...rest,
+    ...(mother || father
+      ? { parents: { ...(mother ? { mother } : {}), ...(father ? { father } : {}) } }
+      : {}),
+    ...(typeof voiceDb === 'number' && Number.isFinite(voiceDb) ? { voiceDb } : {}),
+  };
+}
+
+/** 有亲本数据才出「查看亲本」：两个名字都缺 = 没有。 */
+export const hasParents = (egg: MarketEgg): boolean =>
+  Boolean(egg.parents?.mother || egg.parents?.father);
+
 export interface MarketGroup {
   group: EggGroup;
   rowById: Map<string, MarketRow>;
