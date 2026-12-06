@@ -117,12 +117,13 @@ function deployFixture({ annotator, text = 'RocoServer' }) {
   const dist = join(root, 'dist');
   mkdirSync(join(dist, 'assets'), { recursive: true });
   writeFileSync(join(dist, 'index.html'), '<script src="/assets/index-QA123.js"></script>');
+  const marker = 'window.MobileAnnotator = { count: 0 };\n';
   writeFileSync(
     join(dist, 'assets', 'index-QA123.js'),
-    text + (annotator ? '\nwindow.__ROCO_ANNOTATE_MOUNTED__ = true;\n' : ''),
+    text + (annotator ? '\n' + marker : ''),
   );
   if (annotator) {
-    writeFileSync(join(dist, 'annotator.js'), 'window.__ROCO_ANNOTATE_MOUNTED__ = true;\n');
+    writeFileSync(join(dist, 'annotator.js'), marker);
   }
   mkdirSync(join(dist, 'android'), { recursive: true });
   const manifest = JSON.stringify({ versionCode: 40, versionName: '1.5.6', apkUrl: PAGES_APK });
