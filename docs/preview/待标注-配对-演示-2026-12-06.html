@@ -51,6 +51,7 @@
   .egg-card.noise{opacity:1;background:#fffbeb;border-color:#fde68a;cursor:pointer}
   .noise-badge{position:absolute;right:6px;top:6px;font-size:7.5px;line-height:12px;color:#b45309;background:#fef3c7;border:1px solid #fde68a;border-radius:3px;padding:0 3px;white-space:nowrap}
   .egg-info.has-noise{padding-right:32px}
+  .noise-blocked{display:block;margin-top:1px;font-size:8px;line-height:12px;color:#b45309;font-weight:700}
   .manual-link{display:block;margin-top:2px;padding:0;border:0;background:none;color:#b45309;font-size:8px;line-height:12px;text-decoration:underline;font-family:inherit}
   .egg-check{position:absolute;right:6px;top:6px;width:13px;height:13px;accent-color:var(--acc);margin:0}
   .egg-icon{width:28px;height:34px;flex:0 0 auto;border-radius:50% 50% 45% 45%;box-shadow:inset -3px -4px 5px rgba(0,0,0,.08);margin-top:1px}
@@ -86,7 +87,7 @@
   .result-nest b{font-weight:700}
   .result-nest span{margin-left:4px;color:#92400e}
   .result-parents{margin-top:4px;font-size:9px;line-height:14px;color:#64748b}
-  .actionbar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.97);border-top:1px solid var(--line);padding:8px 0 7px;margin-top:10px;z-index:4}
+  .actionbar{position:static;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.97);border-top:1px solid var(--line);padding:8px 0 7px;margin-top:10px;z-index:4}
   .selected-count{flex:1;min-width:0;font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
   .selected-count b{color:var(--acc2);font-size:13px}
   .btn{min-height:32px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 11px;font-size:11px;color:var(--ink2);white-space:nowrap}
@@ -139,7 +140,7 @@ const PAIRS = [
   },
   {
     id: 'E', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, consistent: true,
-    resolvedNest: '普窝', nestReason: '多个父本且窝型不一致，绿窝不确定',
+    resolvedNest: '普窝', nestReason: '多个父本且窝型不一致，绿窝不确定 → 记普窝',
     mothers: [{ name: '圣剑侍从', nest: '普窝', db: -50 }],
     fathers: [
       { name: '白发懒人', nest: '绿窝', db: -50 },
@@ -219,7 +220,8 @@ function eggCard(e) {
     + '<span class="egg-info ' + (noise ? 'has-noise' : '') + '">'
     + '<strong class="egg-name" data-ann="egg-name-' + e.id + '">' + esc(e.name) + '</strong>'
     + '<span class="egg-metrics" data-ann="egg-metrics-' + e.id + '">' + heightText(e) + ' · ' + weightText(e) + '</span>'
-    + '<span class="egg-meta" data-ann="egg-meta-' + e.id + '">' + (noise ? e.at + ' · 不可上架' + manual : '今天 ' + e.at + ' · ' + ALL_BODY) + '</span>'
+    + '<span class="egg-meta" data-ann="egg-meta-' + e.id + '">' + (noise ? '今天 ' + e.at + ' · ' + ALL_BODY + manual : '今天 ' + e.at + ' · ' + ALL_BODY) + '</span>'
+    + (noise ? '<span class="noise-blocked" data-ann="egg-blocked-' + e.id + '">不可上架</span>' : '')
     + (noise ? '<button type="button" class="manual-link" data-manual="' + e.id + '" data-ann="egg-manual-' + e.id + '">手动标注</button>' : '')
     + '</span></label>';
 }
