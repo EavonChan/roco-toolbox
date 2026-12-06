@@ -5,8 +5,9 @@
  *
  * 用例都在 `os.tmpdir()` 里造临时 git 仓库，不改本仓库、不联网：
  *   - code：助理工作区改 src 拒绝；实现工作区带 --task 且台账有放行；台账没有 / 缺 --task 拒绝；无改动放行；
- *   - ui：缺原型 / 不可标注 / 缺确认拒绝；缺共用外壳 / 自制 CSS 子集 / 缺横屏稿 / 未登记台账拒绝；
- *     派实现缺验收用例表 / 用例表不全拒绝；真实 CSS / 横屏稿 / annotator / 外壳 / 台账 / 用例表 / 确认齐全放行；
+ *   - ui：缺原型 / 不可标注 / 缺确认拒绝；缺共用外壳 / 自制 CSS 子集 / 未登记台账拒绝；
+ *     缺横屏稿只警告（放行）；派实现缺验收用例表 / 用例表不全拒绝；
+ *     真实 CSS / annotator / 外壳 / 台账 / 用例表 / 确认齐全放行；
  *   - deploy：main 的 HEAD 不在 release 上拒绝；test 落后拒绝；正常放行；多个 index-* 拒绝；
  *   - --json 可被 JSON.parse（放行、拒绝两种）。
  */
@@ -305,7 +306,7 @@ test('ui：本地 CSS ≥100KB → 放行（真实构建产物）', () => {
   }
 });
 
-test('ui：缺横屏稿（没有 *844*.png，也没有 768px 分支）→ 拒绝', () => {
+test('ui：缺横屏稿（没有 *844*.png，也没有 768px 分支）→ 放行，只打印警告', () => {
   const { base, root } = makeRepo('wt-s12');
   try {
     const proto = prepareUiReady(root);
@@ -315,9 +316,33 @@ test('ui：缺横屏稿（没有 *844*.png，也没有 768px 分支）→ 拒绝
       ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
-    assert.equal(run.status, 1, run.stdout + run.stderr);
-    assert.match(run.stdout, /缺横屏稿/);
-    assert.match(run.stdout, /844/);
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /放行/);
+    assert.match(run.stdout, /没有横屏稿/);
+    assert.match(run.stdout, /⚠️ 没有横屏稿（不阻止本次派活）/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：缺横屏稿的警告进 --json warnings，不影响 ok', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const proto = prepareUiReady(root);
+    writePrototype(root, `${SHELL_LINK}${CSS_LINK}${ANNOTATOR}${ANCHORS}`);
+    const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
+    const run = gate(
+      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版', '--json'],
+      root,
+    );
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const parsed = JSON.parse(run.stdout);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.checks.find((item) => item.name === 'landscape')?.ok, true);
+    assert.ok(
+      parsed.warnings.some((warning) => warning.includes('没有横屏稿（不阻止本次派活）')),
+      `实际 warnings：${JSON.stringify(parsed.warnings)}`,
+    );
   } finally {
     cleanup(base);
   }

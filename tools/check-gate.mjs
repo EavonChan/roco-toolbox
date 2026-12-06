@@ -12,9 +12,10 @@
  *   node tools/check-gate.mjs deploy --branch test|main --receipt <回执.md>
  *
  * `ui` 不只看确认：原型要引用共用外壳、真实构建 CSS（≥100KB 或含 `.shadow-card`）、
- * 有横屏稿（同目录 `*844*.png` 或 `@media (min-width: 768px)`）、可标注（annotator 脚本 +
- * `data-ann` ≥ 40）、登记在 `docs/设计资产/registry.json`；派实现还要带验收用例表。
- * 以上缺一条都拒绝。`design-assets --check` 的全仓校验不在派活闸门里（独立台账修复任务）。
+ * 可标注（annotator 脚本 + `data-ann` ≥ 40）、登记在 `docs/设计资产/registry.json`；
+ * 横屏稿（同目录 `*844*.png` 或 `@media (min-width: 768px)`）只警告、不阻止；
+ * 派实现还要带验收用例表。以上硬检查缺一条都拒绝。
+ * `design-assets --check` 的全仓校验不在派活闸门里（独立台账修复任务）。
  *
  * 通用：
  *   - 退出码 0 = 放行，1 = 拒绝；拒绝时一条原因一行；
@@ -304,7 +305,11 @@ function evaluateCss(prototypePath, html) {
   };
 }
 
-/** 横屏稿：同目录有 `*844*.png`，或原型含 `@media (min-width: 768px)` 分支。 */
+/**
+ * 横屏稿（2026-12-06 降为警告）：同目录有 `*844*.png`，或原型含
+ * `@media (min-width: 768px)` 分支。用户已停掉横屏布局原型、改走
+ * 「测试站真页面 + 注入标注」，所以缺横屏不再拦派活。
+ */
 function evaluateLandscape(prototypePath, html) {
   const dir = dirname(prototypePath);
   const shots = isDir(dir) ? readdirSync(dir).filter((name) => /844.*\.png$/i.test(name)) : [];
@@ -313,8 +318,9 @@ function evaluateLandscape(prototypePath, html) {
     return { ok: true, detail: '原型含 @media (min-width: 768px) 横屏分支' };
   }
   return {
-    ok: false,
-    detail: '缺横屏稿：同目录没有 *844*.png，HTML 里也没有 @media (min-width: 768px) 分支',
+    ok: true,
+    detail: '没有横屏稿（警告，不阻止）：横屏布局原型已停用，改走测试站真页面 + 注入标注',
+    warning: '⚠️ 没有横屏稿（不阻止本次派活）：横屏布局原型已停用，改走测试站真页面 + 注入标注',
   };
 }
 
@@ -504,9 +510,7 @@ function evaluateUi(cwd, flags) {
 
     const landscape = evaluateLandscape(prototypePath, html);
     checks.push(check('landscape', landscape.ok, landscape.detail));
-    if (!landscape.ok) {
-      hints.push('补横屏稿：同目录放 `*844*.png`，或在原型里加 `@media (min-width: 768px)` 横屏分支。');
-    }
+    if (landscape.warning) warnings.push(landscape.warning);
 
     const annotator = evaluateAnnotator(html);
     checks.push(check('annotator', annotator.ok, annotator.detail));
