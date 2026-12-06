@@ -40,6 +40,8 @@
   .pair-foot{display:flex;justify-content:space-between;gap:4px;margin-top:5px;padding-top:4px;border-top:1px dashed var(--line);font-size:9px;color:var(--faint);font-variant-numeric:tabular-nums}
   .pair-foot b{color:var(--acc2);font-size:10px}
   .pair-foot .muted{color:var(--faint);font-weight:400}
+  .pair-auto{margin-top:3px;font-size:8px;line-height:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .legend{margin:7px 1px 0;font-size:8px;line-height:12px;color:var(--faint)}
   .egg-card{position:relative;display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;background:#fff;padding:6px 6px 6px 5px;margin-bottom:6px;cursor:pointer;transition:.12s}
   .egg-card.on{border-color:var(--acc);background:var(--soft)}
   .egg-card.disabled{opacity:.42;cursor:not-allowed}
@@ -87,15 +89,15 @@
 <script>
 const PAIRS = [
   {
-    id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从',
+    id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1,
     mothers: [{ name: '圣剑侍从', nest: '普窝' }], father: { name: '圣剑侍从', nest: '普窝' },
   },
   {
-    id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从',
+    id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从', history: 1,
     mothers: [{ name: '圣剑侍从', nest: '普窝' }], father: { name: '圣剑侍从', nest: '普窝' },
   },
   {
-    id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从',
+    id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从', history: 3,
     mothers: [
       { name: '聪明白发懒人', nest: '普窝' },
       { name: '踏实布是石', nest: '普窝' },
@@ -105,11 +107,11 @@ const PAIRS = [
   },
 ];
 const EGGS = [
-  { id: 'e1', name: '白发懒人的蛋', species: '白发懒人', nature: '聪明', heightCm: 28, weightGrams: 15200, at: '08:31', autoPair: 'C' },
-  { id: 'e2', name: '布是石的蛋', species: '布是石', nature: '踏实', heightCm: 26, weightGrams: 14100, at: '08:33', autoPair: 'C' },
-  { id: 'e3', name: '圣剑侍从的蛋 · 1', species: '圣剑侍从', nature: '急躁', heightCm: 31, weightGrams: 18800, at: '08:41', possible: ['A', 'B', 'C'] },
-  { id: 'e4', name: '圣剑侍从的蛋 · 2', species: '圣剑侍从', nature: '平和', heightCm: 30, weightGrams: 18200, at: '08:43', possible: ['A', 'C'] },
-  { id: 'e5', name: '圣剑侍从的蛋 · 3', species: '圣剑侍从', nature: '固执', heightCm: 32, weightGrams: 19100, at: '08:45', possible: ['B'] },
+  { id: 'e1', name: '白发懒人的蛋', species: '白发懒人', heightCm: 28, weightGrams: 15200, at: '08:31', autoPair: 'C' },
+  { id: 'e2', name: '布是石的蛋', species: '布是石', heightCm: 26, weightGrams: 14100, at: '08:33', autoPair: 'C' },
+  { id: 'e3', name: '圣剑侍从的蛋 · 1', species: '圣剑侍从', heightCm: 31, weightGrams: 18800, at: '08:41', possible: ['A', 'B', 'C'] },
+  { id: 'e4', name: '圣剑侍从的蛋 · 2', species: '圣剑侍从', heightCm: 30, weightGrams: 18200, at: '08:43', possible: ['A', 'C'] },
+  { id: 'e5', name: '圣剑侍从的蛋 · 3', species: '圣剑侍从', heightCm: 32, weightGrams: 19100, at: '08:45', possible: ['B'] },
 ];
 const ALL_BODY = '大块头';
 const ALL_VOICE = '+100';
@@ -139,7 +141,9 @@ const pairTag = (p) => p.nest + ' · ' + p.nature;
 function pairCard(p) {
   const remaining = pendingFor(p.id).length;
   const assigned = assignedFor(p.id);
-  const total = assigned + remaining;
+  const autoNames = S.assigned
+    .filter((a) => a.pairId === p.id && a.auto)
+    .map((a) => eggById(a.eggId).name);
   return '<button type="button" class="pair-card ' + (S.pair === p.id ? 'on' : '') + '" data-pair="' + p.id + '" data-ann="pair-' + p.id + '" aria-pressed="' + (S.pair === p.id) + '">'
     + '<div class="pair-title" data-ann="pair-' + p.id + '-title"><b>配对 ' + p.id + '</b><span class="pair-tag">' + esc(pairTag(p)) + '</span></div>'
     + '<div class="pair-species" data-ann="pair-' + p.id + '-species">' + esc(p.species) + ' · ' + (p.mothers.length > 1 ? '1 父 × ' + p.mothers.length + ' 母' : '1 母 1 父') + '</div>'
@@ -147,7 +151,8 @@ function pairCard(p) {
     + p.mothers.map((m) => '<div class="parent-line"><span class="role">母</span>' + esc(m.name) + ' <span class="nest">· ' + esc(m.nest) + '</span></div>').join('')
     + '<div class="parent-line"><span class="role">父</span>' + esc(p.father.name) + ' <span class="nest">· ' + esc(p.father.nest) + '</span></div>'
     + '</div>'
-    + '<div class="pair-foot" data-ann="pair-' + p.id + '-counts"><span>已标 <b>' + assigned + '</b></span><span>可产 <b>' + total + '</b> <span class="muted">· 剩 ' + remaining + '</span></span></div>'
+    + (autoNames.length ? '<div class="pair-auto" data-ann="pair-' + p.id + '-auto">已自动：' + autoNames.map(esc).join(' / ') + '</div>' : '')
+    + '<div class="pair-foot" data-ann="pair-' + p.id + '-counts"><span>已标 <b>' + assigned + '</b> · 历史 <b>' + p.history + '</b> 条</span><span>本批剩 <b>' + remaining + '</b></span></div>'
     + '</button>';
 }
 
@@ -171,7 +176,7 @@ function resultHtml() {
   const eggs = S.result.eggs.map(eggById);
   return '<div class="result" data-ann="result">'
     + '<div class="result-head"><span data-ann="result-title">已标注 ' + eggs.length + ' 颗 → 配对 ' + p.id + '</span><span>已写入父母</span></div>'
-    + '<div class="result-eggs">' + eggs.map((e) => '<span class="result-chip" data-ann="result-egg-' + e.id + '">' + esc(e.name) + ' · ' + esc(e.nature) + ' · ' + ALL_BODY + ' · ' + ALL_VOICE + '</span>').join('') + '</div>'
+    + '<div class="result-eggs">' + eggs.map((e) => '<span class="result-chip" data-ann="result-egg-' + e.id + '">' + esc(e.name) + ' · ' + esc(p.nature) + ' · ' + ALL_BODY + ' · ' + ALL_VOICE + '</span>').join('') + '</div>'
     + '<div class="result-parents" data-ann="result-parents">' + esc(parentText(p)) + '</div>'
     + '</div>';
 }
@@ -193,6 +198,7 @@ function render() {
     + (pending.length ? pending.map(eggCard).join('') : '<div class="egg-empty" data-ann="egg-empty">没有待标注的蛋<br/>本批都已完成</div>')
     + '</div></section>'
     + '</div>'
+    + '<p class="legend" data-ann="count-legend">「历史」= 家园生蛋记录条数；「本批剩」= 本批待标注里可归属颗数（同一颗可被多组命中）。</p>'
     + resultHtml()
     + '<div class="actionbar" data-ann="actionbar"><div class="selected-count" data-ann="selected-count">已选 <b>' + selectedCount + '</b> 颗' + (S.pair ? '' : ' · 先选左侧配对') + '</div><button type="button" class="btn primary" id="complete" data-ann="complete-btn" ' + (!S.pair || !selectedCount ? 'disabled' : '') + '>完成标注</button></div>';
 }
