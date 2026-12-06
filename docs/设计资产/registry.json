@@ -679,6 +679,75 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "market-merge-shelf-annotatable-2026-12-06",
+      "title": "集市并入换蛋 · 可标注原型（v5）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "v5 可标注版：在 v5 同一内容上加标注模式（hover 高亮、点击元素弹批注、localStorage、标注列表、定位/删除、导出文本 + JSON、375/390 宽度切换）；data-ann 跨状态 150 个可见锚点（展开态 64 个）；外壳与 v5 一致，不改 src。",
+      "remaining": "等用户用标注模式圈出问题后按批注改；v5 原文件保持不动，台账整本修复另开任务。",
+      "files": [
+        {
+          "path": "docs/preview/集市-并入换蛋-可标注-2026-12-06.html",
+          "sha256": "94906e70c162c0844e5d4a0c4d71ba2889989e4bbf337e6c5d0fdd879d1b72fa"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/annotator-ui.png",
+          "detail": "标注模式全貌：顶部开始标注/宽度/列表/导出，右侧标注列表，页面内编号 pin；1280 桌面。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-collapsed.png",
+          "detail": "390 折叠卡与入口行。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-expanded.png",
+          "detail": "390 卡行内联展开。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-filter.png",
+          "detail": "390 筛选展开（蛋组/双组）。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-shelf.png",
+          "detail": "390 我的货架。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-orders.png",
+          "detail": "390 我的订单。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-profile.png",
+          "detail": "390 我的页。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-collapsed.png",
+          "detail": "375 折叠卡与入口行。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-expanded.png",
+          "detail": "375 卡行内联展开。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-filter.png",
+          "detail": "375 筛选展开（蛋组/双组）。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-shelf.png",
+          "detail": "375 我的货架。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-orders.png",
+          "detail": "375 我的订单。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-profile.png",
+          "detail": "375 我的页。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],
