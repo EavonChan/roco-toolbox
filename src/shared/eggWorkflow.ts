@@ -1,4 +1,5 @@
 import type { LegacyEggHistory } from './eggMigration';
+import type { BirthRecord } from './birthLog';
 import type { PatrolTaskStatus } from './eggPatrol';
 import { isDemandBody, isDemandVoice } from './collectionGroups';
 import { canCirculateEgg, canMatchDemand, createDemand, type EggDemand, type EggParentInfo, type EggParentsInfo, type EggRecord } from './eggMatching';
@@ -52,6 +53,13 @@ export interface WorkflowEgg extends EggRecord {
   claimArrivedAt?: number;
   /** 认领合并前的家蛋侧标签，拆开时原样还原（背包值只覆盖这几项）。 */
   claimBackup?: { nature: string; body: EggRecord['body']; voice: EggRecord['voice'] };
+  /**
+   * 串窝标记（2026-12-06）：多亲本且性格 / 体型 / 声音任一项结论冲突。
+   * 带标记的蛋不能挂集市；手动标注后标记保留（只有多亲本冲突会被标，单亲本不标）。
+   */
+  chuanwo?: boolean;
+  /** 命中的生蛋记录 id；自动标注 / 手动标注时写入，用来回写「已标注归属」。 */
+  birthRecordId?: string;
 }
 export interface EggLine {
   eggGameId: number; nature: string; body: EggRecord['body']; voice: EggRecord['voice'];
@@ -94,6 +102,16 @@ export interface EggWorkflowState {
   gifts?: EggGift[];
   /** 免费领蛋次数余额（按成员）；GET 只下发自己的那一份。 */
   chances?: Record<string, EggChance>;
+  /**
+   * 生蛋记录（2026-12-06）：家园巡查看到过的蛋，独立于蛋仓、只增不减。
+   * 蛋仓只放背包快照；这一份是「家园历史上生过什么」。
+   */
+  birthLog?: BirthRecord[];
+  /**
+   * 上一次采集不完整（快照无效）的时间：蛋仓保留上一次内容，页面提示「数据可能过期」。
+   * 下一次完整采集成功后清掉。
+   */
+  bagSnapshotStale?: { at: number; reason: 'incomplete' };
 }
 export const emptyEggWorkflow = (): EggWorkflowState => ({ demands: [], eggs: [], trades: [], watermarks: {}, orders: {}, gifts: [], chances: {} });
 

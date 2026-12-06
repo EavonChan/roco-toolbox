@@ -30,6 +30,13 @@ export interface EggParentInfo {
   nestName?: string;
   /** 学院小窝那只：性格 100% 遗传。 */
   academy?: boolean;
+  /**
+   * 亲本声音分贝（巡查场景的原始值）。
+   *
+   * 子代声音 = 父母平均分贝的档位（见 `eggLabels.averageVoice`），只有档位字符串算不出平均值，
+   * 所以生蛋记录要把它留下来；抓包 / 手动标注拿不到分贝时不写。
+   */
+  voiceDb?: number | null;
   /** 个体三维（抓包 individualBonuses）；首页配窝卡与蛋详情父母卡底部三格用。 */
   individualBonuses?: readonly { name: string; value: number }[];
 }
