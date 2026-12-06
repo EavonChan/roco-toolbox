@@ -15,6 +15,8 @@
  * `ui` 不只看确认：原型要有 `data-ann`、引用 `toolbox-shell.css/js`、登记在
  * `docs/设计资产/registry.json`（这三条阻止）；`node scripts/design-assets.mjs --check`
  * 失败只警告、不阻止——全仓台账漂移是独立维护事项，不该卡住本次派活。
+ * 派实现时还必须带 `--acceptance <docs/验收/*.md>`：含「反向用例」与至少 3 条 AC- 编号；
+ * 待评审阶段（无 --approval）可以不带，只警告。
  *
  * 通用：
  *   - 退出码 0 = 放行，1 = 拒绝；拒绝时一条原因一行；
@@ -334,6 +336,70 @@ function evaluateCode(cwd, flags) {
   return { checks, hints };
 }
 
+/**
+ * 验收用例表检查（2026-12-06 补）。
+ * - 带 `--acceptance`：文件存在、在 docs/验收/ 下、含「反向用例」、至少 3 条 AC- 编号；
+ * - 没带：待评审阶段（无 --approval）只警告；带 --approval 要派实现，直接拒绝。
+ */
+function evaluateAcceptance(cwd, root, flags) {
+  const arg = typeof flags.acceptance === 'string' ? flags.acceptance.trim() : '';
+  const approval = readApproval(flags);
+
+  if (!arg) {
+    if (approval) {
+      return {
+        checks: [
+          check(
+            'acceptance',
+            false,
+            '缺少 --acceptance <docs/验收/*.md>：带 --approval 派实现必须附验收用例表（含「反向用例」与至少 3 条 AC- 编号）',
+          ),
+        ],
+      };
+    }
+    return {
+      checks: [check('acceptance', true, '未提供验收用例表（待评审阶段，仅警告）')],
+      warnings: ['⚠️ 待评审阶段未提供验收用例表：派实现前必须补 docs/验收/*.md 并重新跑闸门'],
+    };
+  }
+
+  const acceptancePath = canonicalPath(resolve(cwd, arg));
+  if (!isFile(acceptancePath)) {
+    return { checks: [check('acceptance', false, `验收用例表不存在：${arg}`)] };
+  }
+  const repoPath = relative(root, acceptancePath).split(sep).join('/');
+  if (repoPath.startsWith('..')) {
+    return { checks: [check('acceptance', false, `验收用例表不在仓库内：${repoPath}`)] };
+  }
+  if (!/^docs\/验收\/.+\.md$/i.test(repoPath)) {
+    return {
+      checks: [
+        check('acceptance', false, `验收用例表必须放在 docs/验收/ 下（当前：${repoPath}）`),
+      ],
+    };
+  }
+
+  const text = readFileSync(acceptancePath, 'utf8');
+  const hasReverse = text.includes('反向用例');
+  const acIds = new Set(text.match(/AC-[A-Za-z0-9_-]+/g) ?? []);
+  const enoughAc = acIds.size >= 3;
+  const problems = [];
+  if (!hasReverse) problems.push('缺「反向用例」字样');
+  if (!enoughAc) problems.push(`AC- 条目只有 ${acIds.size} 条（至少 3 条）`);
+
+  return {
+    checks: [
+      check(
+        'acceptance',
+        problems.length === 0,
+        problems.length === 0
+          ? `验收用例表齐全：反向用例 ✓，AC- 条目 ${acIds.size} 条：${repoPath}`
+          : `验收用例表不全（${repoPath}）：${problems.join('；')}`,
+      ),
+    ],
+  };
+}
+
 /** action = ui：准备派 UI 任务。 */
 function evaluateUi(cwd, flags) {
   const checks = [];
@@ -406,10 +472,20 @@ function evaluateUi(cwd, flags) {
   }
 
   checks.push(approvalCheck(flags));
+
+  const acceptance = evaluateAcceptance(cwd, root, flags);
+  checks.push(...acceptance.checks);
+  if (acceptance.warnings) warnings.push(...acceptance.warnings);
+
   if (checks.some((item) => !item.ok)) {
     hints.push(
       '先出原型、拿到用户确认：node tools/check-gate.mjs ui --prototype <原型.html> --approval "<用户确认的原话>"',
     );
+    if (checks.some((item) => item.name === 'acceptance' && !item.ok)) {
+      hints.push(
+        '按 docs/流程/开发流程-v2.md 第 2 步补验收用例表：结构用例从原型 data-ann 派生，反向用例必须有，S0/S1 各覆盖一次。',
+      );
+    }
   }
   return { checks, warnings, hints };
 }
