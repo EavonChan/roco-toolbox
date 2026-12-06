@@ -5,13 +5,18 @@
 
 | 文件 | 来源 | 大小 | SHA-256 |
 | --- | --- | --- | --- |
-| `annotator.js` | `docs/preview/mobile-annotator.js` @ `feat/market-1206` `93e379a`（S10 最终版） | 36,447 B | `41BDD2D86A6F66254FF3CF3FC3556FD66F009D913BC269BE4550349617F0AE20` |
-| `mobile-annotator.css` | `docs/preview/mobile-annotator.css` @ 同一提交 | 9,427 B | `102C3E4C7FD9D2466D308909998ABBCA44F4FF059BD95B61D1F0937D43D4BA1B` |
+| `annotator.js` | `docs/preview/mobile-annotator.js` @ `feat/market-1206` `d71dafa`（S10 精细选择版） | 40,915 B | `238172951861BFA5180C9BA114FABB25C7D6BC1C9BE70B9C95A77D5998B47182` |
+| `mobile-annotator.css` | `docs/preview/mobile-annotator.css` @ 同一提交 | 9,940 B | `8FEA2D64B47AE41410514D3D5AB7071D25F6F57AE73949F4AB7FAA6166EF7F97` |
 | `host-bridge.js` | 本会话新增（注入胶水，不属于 S10 交互） | — | 构建时随 bundle 生成 |
 
-S10 最终版新增（2026-12-06 深夜）：左滑红块删除（`.ma-swipe-del` / `#dc2626`）、
-复位真正还原（`applyAllMoves` / `resetMove`）、按钮文案「清空挪动并复位」。
-注入侧没有跟着改任何交互。
+S10 精细选择版（2026-12-06 深夜）：默认 `fineMode = true`，点最深元素，标题栏有「选中父级」
+（`#ma-parent`），选择器由脚本自己的 `selectorFor()` 生成、`resolveSel()` 用 `querySelector(sel)` 定位；
+另含左滑红块删除（`.ma-swipe-del` / `#dc2626`）、复位真正还原（`applyAllMoves` / `resetMove`）、
+按钮文案「清空挪动并复位」。注入侧没有改它的交互。
+
+**当前版本没有调用 `window.__ROCO_ANN_BRIDGE__.anchor()`**（`annotator.js` 内没有该调用，实测 grep
+无命中）：它用自己生成的选择器直接 `querySelector`，所以刷新后定位不依赖桥的 `data-ann`；
+桥的按需锚点仍保留，S10 若在后续版本加调用即可接上。
 
 ## 胶水只做四件事（不改 S10 的标注交互）
 

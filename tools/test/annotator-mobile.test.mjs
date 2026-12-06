@@ -120,11 +120,33 @@ test('无 data-testid 的 span：生成选择器 + 唯一 data-ann，刷新后�
   console.log(`    选择器=${selector} · 锚点=${anchorId} · 刷新后命中=true`);
 });
 
+test('手机端：精细选择直接点中小元素，S10 自己生成选择器', async () => {
+  const { window, page, close } = await boot();
+  try {
+    page.querySelector('#ma-mode').click();
+    // 点卡片里的 span（没有 data-testid），精细选择应保存 span 级别的选择器
+    page.querySelector('.price').dispatchEvent(
+      new window.MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }),
+    );
+    assert.equal(page.querySelector('#ma-drawer').classList.contains('ma-show'), true);
+    page.querySelector('#ma-note').value = '价格字号偏大';
+    page.querySelector('#ma-save').click();
+
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].note, '价格字号偏大');
+    assert.equal(saved[0].sel, '[data-testid="hero-card"] > span:nth-of-type(1)');
+    assert.equal(page.querySelector(saved[0].sel).textContent.trim(), '¥648');
+  } finally {
+    close();
+  }
+});
+
 test('手机端：有锚点后 S10 可写批注并保存', async () => {
   const { window, page, bridge, close } = await boot();
   try {
     const hero = page.querySelector('[data-testid="hero-card"]');
-    bridge.anchor(hero);
+    const record = bridge.anchor(hero);
     page.querySelector('#ma-mode').click();
     hero.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
 
@@ -136,27 +158,27 @@ test('手机端：有锚点后 S10 可写批注并保存', async () => {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
     assert.equal(saved.length, 1);
     assert.equal(saved[0].note, '标题太大');
-    assert.match(saved[0].sel, /^sel[0-9a-z]+$/);
+    assert.equal(saved[0].sel, `[data-ann="${record.ann}"]`);
   } finally {
     close();
   }
 });
 
-test('挪动：拖动已锚定元素 2px 吸附，dx/dy 入库，列表可重置', async () => {
-  const { window, page, bridge, close } = await boot();
+test('挪动：拖动小元素 2px 吸附，dx/dy 入库，列表可重置', async () => {
+  const { window, page, close } = await boot();
   try {
-    const hero = page.querySelector('[data-testid="hero-card"]');
-    bridge.anchor(hero);
+    const price = page.querySelector('.price');
     page.querySelector('#ma-move').click();
     assert.equal(page.documentElement.style.overflow, 'hidden', '挪动模式锁滚动');
 
-    hero.dispatchEvent(pointer(window, 'pointerdown', 100, 100));
-    hero.dispatchEvent(pointer(window, 'pointermove', 113, 96));
-    hero.dispatchEvent(pointer(window, 'pointerup', 113, 96));
+    price.dispatchEvent(pointer(window, 'pointerdown', 100, 100));
+    price.dispatchEvent(pointer(window, 'pointermove', 113, 96));
+    price.dispatchEvent(pointer(window, 'pointerup', 113, 96));
 
-    assert.equal(hero.style.transform, 'translate(14px,-4px)');
+    assert.equal(price.style.transform, 'translate(14px,-4px)');
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
     assert.deepEqual(saved[0].moves.p, { dx: 14, dy: -4 });
+    assert.equal(saved[0].sel, '[data-testid="hero-card"] > span:nth-of-type(1)');
 
     page.querySelector('#ma-list').click();
     assert.match(page.querySelector('#ma-body').textContent, /右移 14/);
@@ -170,9 +192,8 @@ test('挪动：拖动已锚定元素 2px 吸附，dx/dy 入库，列表可重置
 });
 
 test('导出：只有复制（文本 + JSON），没有下载文件', async () => {
-  const { window, page, bridge, close } = await boot();
+  const { window, page, close } = await boot();
   try {
-    bridge.anchor(page.querySelector('[data-testid="hero-card"]'));
     page.querySelector('#ma-mode').click();
     page.querySelector('[data-testid="hero-card"]').dispatchEvent(
       new window.MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }),
