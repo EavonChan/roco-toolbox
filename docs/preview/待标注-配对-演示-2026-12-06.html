@@ -51,6 +51,7 @@
   .egg-card.noise{opacity:1;background:#fffbeb;border-color:#fde68a;cursor:pointer}
   .noise-badge{position:absolute;right:6px;top:6px;font-size:7.5px;line-height:12px;color:#b45309;background:#fef3c7;border:1px solid #fde68a;border-radius:3px;padding:0 3px;white-space:nowrap}
   .egg-info.has-noise{padding-right:32px}
+  .manual-link{display:block;margin-top:2px;padding:0;border:0;background:none;color:#b45309;font-size:8px;line-height:12px;text-decoration:underline;font-family:inherit}
   .egg-check{position:absolute;right:6px;top:6px;width:13px;height:13px;accent-color:var(--acc);margin:0}
   .egg-icon{width:28px;height:34px;flex:0 0 auto;border-radius:50% 50% 45% 45%;box-shadow:inset -3px -4px 5px rgba(0,0,0,.08);margin-top:1px}
   .egg-icon.a{background:radial-gradient(circle at 34% 28%,#fde68a,#f59e0b 62%,#d97706)}
@@ -114,22 +115,22 @@
 <script>
 const PAIRS = [
   {
-    id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, possible: ['e3', 'e4'],
+    id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1,
     mothers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }], fathers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }],
   },
   {
-    id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从', history: 1, possible: ['e5'],
+    id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从', history: 1,
     mothers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }], fathers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }],
   },
   {
-    id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从', history: 3, possible: ['e6'],
+    id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从', history: 3,
     mothers: [
       { name: '踏实圣剑侍从', nest: '普窝', db: 100 },
     ],
     fathers: [{ name: '圣剑侍从', nest: '绿窝', db: 100 }],
   },
   {
-    id: 'D', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, possible: ['e6'], consistent: true,
+    id: 'D', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, consistent: true,
     mothers: [{ name: '圣剑侍从', nest: '普窝', db: -50 }],
     fathers: [
       { name: '白发懒人', nest: '普窝', db: -50 },
@@ -137,8 +138,8 @@ const PAIRS = [
     ],
   },
   {
-    id: 'E', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, possible: ['e8'], consistent: true,
-    resolvedNest: '普窝', nestReason: '多亲本窝型不一致，子代只能标普窝，不能标绿窝',
+    id: 'E', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, consistent: true,
+    resolvedNest: '普窝', nestReason: '多个父本且窝型不一致，绿窝不确定',
     mothers: [{ name: '圣剑侍从', nest: '普窝', db: -50 }],
     fathers: [
       { name: '白发懒人', nest: '绿窝', db: -50 },
@@ -178,11 +179,7 @@ const eggById = (id) => EGGS.find((e) => e.id === id);
 const pairById = (id) => PAIRS.find((p) => p.id === id);
 const pendingEggs = () => S.pending.map(eggById);
 const noiseEggs = () => EGGS.filter((e) => e.noise);
-const pendingFor = (id) => {
-  const pair = pairById(id);
-  return pendingEggs().filter((e) => pair.possible.includes(e.id));
-};
-const pairsLeft = () => PAIRS.filter((p) => pendingFor(p.id).length > 0);
+const pairsLeft = () => pendingEggs().length ? PAIRS : [];
 const heightText = (e) => (e.heightCm / 100).toFixed(2) + ' m';
 const weightText = (e) => (e.weightGrams / 1000).toFixed(3) + ' kg';
 const parentText = (p) => '母 ' + p.mothers.map((m) => m.name).join(' / ') + ' · 父 ' + p.fathers.map((f) => f.name).join(' / ');
@@ -211,18 +208,19 @@ function pairCard(p) {
 function eggCard(e) {
   const pair = S.pair ? pairById(S.pair) : null;
   const noise = !!e.noise;
-  const canPick = !noise && pair && pair.possible.includes(e.id);
+  const canPick = !noise && !!pair;
   const disabled = !canPick;
   const on = S.selected.has(e.id);
   const manual = e.manual ? ' · 已手动' : '';
-  return '<label class="egg-card ' + (on ? 'on ' : '') + (disabled ? 'disabled ' : '') + (noise ? 'noise' : '') + '" data-egg="' + e.id + '" data-ann="egg-' + e.id + '"' + (noise ? ' title="串窝 · 不可上架；点卡片可手动标注"' : '') + '>'
+  return '<label class="egg-card ' + (on ? 'on ' : '') + (disabled ? 'disabled ' : '') + (noise ? 'noise' : '') + '" data-egg="' + e.id + '" data-ann="egg-' + e.id + '"' + (noise ? ' title="串窝 · 不可上架；点卡片提示，点手动标注可编辑"' : '') + '>'
     + (noise ? '' : '<input class="egg-check" type="checkbox" data-ann="egg-check-' + e.id + '" ' + (on ? 'checked' : '') + ' ' + (disabled ? 'disabled' : '') + '/>')
-    + (noise ? '<span class="noise-badge" data-ann="egg-noise-' + e.id + '" title="父本结论不一致：60% 平和 / 30% 冷静 / 30% 冷静，不可上架；点卡片可手动标注">串窝</span>' : '')
+    + (noise ? '<span class="noise-badge" data-ann="egg-noise-' + e.id + '" title="父本结论不一致：60% 平和 / 30% 冷静 / 30% 冷静，不可上架">串窝</span>' : '')
     + '<span class="egg-icon ' + (e.id === 'e1' ? 'a' : e.id === 'e2' ? 'b' : 'c') + '" data-ann="egg-icon-' + e.id + '"></span>'
     + '<span class="egg-info ' + (noise ? 'has-noise' : '') + '">'
     + '<strong class="egg-name" data-ann="egg-name-' + e.id + '">' + esc(e.name) + '</strong>'
     + '<span class="egg-metrics" data-ann="egg-metrics-' + e.id + '">' + heightText(e) + ' · ' + weightText(e) + '</span>'
     + '<span class="egg-meta" data-ann="egg-meta-' + e.id + '">' + (noise ? e.at + ' · 不可上架' + manual : '今天 ' + e.at + ' · ' + ALL_BODY) + '</span>'
+    + (noise ? '<button type="button" class="manual-link" data-manual="' + e.id + '" data-ann="egg-manual-' + e.id + '">手动标注</button>' : '')
     + '</span></label>';
 }
 
@@ -285,6 +283,8 @@ function render() {
 $('#app').addEventListener('click', (e) => {
   const back = e.target.closest('[data-ann="back-to-stock"]');
   if (back) { toast('返回蛋仓（演示）'); return; }
+  const manualBtn = e.target.closest('[data-manual]');
+  if (manualBtn) { S.manualEggId = manualBtn.dataset.manual; render(); return; }
   if (e.target.closest('#manual-cancel') || e.target.classList.contains('manual-mask')) {
     S.manualEggId = null;
     render();
@@ -317,9 +317,9 @@ $('#app').addEventListener('click', (e) => {
     e.preventDefault();
     const id = eggEl.dataset.egg;
     const egg = eggById(id);
-    if (egg.noise) { S.manualEggId = id; render(); return; }
+    if (egg.noise) { toast('串窝蛋不能挂集市'); return; }
     const pair = S.pair ? pairById(S.pair) : null;
-    if (!pair || !pair.possible.includes(id)) return;
+    if (!pair) return;
     if (S.selected.has(id)) S.selected.delete(id); else S.selected.add(id);
     render();
     return;
