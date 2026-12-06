@@ -28,14 +28,26 @@ S10 最终版新增（2026-12-06 深夜）：左滑红块删除（`.ma-swipe-del
 不会做的事：不改 `document.body.innerHTML`、不替换页面 CSS、不改 class/style/文本；
 只给「被标注过的那几个元素」加一个 `data-ann` 属性。
 
-### 给 S10 的接口
+### 调用契约（S10 调用，`window.__ROCO_ANN_BRIDGE__`，version 1）
 
-| API | 用途 |
+| API | 契约 |
 | --- | --- |
-| `selectorOf(el)` | 稳定 CSS 路径（最近的 `data-ann`/`data-testid` 祖先 + 子级 `nth-of-type`） |
-| `anchor(el[, selector])` | 保存时调用：补唯一 `data-ann` 并持久化，返回 `{ selector, ann }` |
-| `rehydrate()` | 刷新/重渲染后按记录把 `data-ann` 补回去 |
-| `anchors()` | 当前本机记录（`{ page, selector, ann, at }`） |
+| `selectorOf(el)` → `string` | 算这个元素的稳定 CSS 路径（最近的 `data-ann`/`data-testid` 祖先 + 子级 `tag` / `nth-of-type`），只读、不碰 DOM。 |
+| `anchor(el, selector?)` → `{ selector, ann } \| null` | 保存时调用：给这个元素补唯一 `data-ann`（`ann` = `sel` + 选择器哈希；已有则不覆盖），把 `{ page, selector, ann }` 记进 `roco.annot.anchors.v1`；传了 `selector` 就用传入的。 |
+| `rehydrate()` → `number` | 按本机记录把当前页元素的 `data-ann` 补回去（桥会在刷新 / DOM 变化 / 路由变化时自动调，S10 也可手动调），返回命中条数。 |
+| `anchors()` → `Array<{ page, selector, ann, at }>` | 读当前本机全部锚点记录，只读。 |
+
+S10 保存一条标注时，最小接法：
+
+```js
+var bridge = window.__ROCO_ANN_BRIDGE__;
+if (bridge) {
+  var rec = bridge.anchor(targetEl); // 补 data-ann 并持久化，返回 { selector, ann }
+  // 需要自定义路径时：bridge.anchor(targetEl, mySelector)
+}
+```
+
+没有 `window.__ROCO_ANN_BRIDGE__`（例如直接在原型页引入 S10 脚本）时，S10 按原逻辑跑即可，不要强依赖桥。
 
 ## S10 更新后怎么换
 
