@@ -1,4 +1,4 @@
-﻿# 小布助手（小阿布）— 项目工作约定
+# 小布助手（小阿布）— 项目工作约定
 
 > 命名口径见 `docs/命名规范.md`：产品叫「小布助手」，QQ 机器人叫「小阿布」；仓库、域名、包名等技术标识保持 `roco-*` 不变。
 
@@ -74,7 +74,7 @@
    **发版权限只在助理会话（A / lead）**——见下节「只有助理能发版」，其他会话一律不发；
 4. **新增或改版界面**：先给可交互 HTML 或 375 / 390 截图，确认后再落代码。
 
-**动手前先跑 `node tools/check-gate.mjs <action>`**（`code` / `ui` / `deploy` / `claim`，见
+**动手前先跑 `node tools/check-gate.mjs <action>`**（`code` / `ui` / `deploy`，见
 `docs/流程/闸门检查.md`）：退出码 0 才动手，1 就按打印的原因补齐，不要绕过。
 
 配套：动手前先说明做什么、产出落在哪个路径；已产出的文件只报告、不自行清理；
@@ -148,9 +148,9 @@
 - **只有助理会话（A / lead）可以构建并执行 `deploy-web.mjs`**（`--branch test` 也不行）。
   实现 / 诊断 / 方案会话一律**只提交代码并推送分支**，把「可以发了」写进回执，由助理统一发版。
 - 其他会话如果确实需要联调，只能跑本地 `npm run dev`，不得碰线上两站。
-- 助理发版前必做：`git fetch` → 确认 HEAD 与 `origin/test` 一致 → `git rev-list --count HEAD..origin/test`
-  必须为 0 → 干净 worktree 构建 → 两站哈希回读。`deploy-web.mjs` 现在会打印构建源与领先/落后，
-  发 `main` 时若落后 `test` 会直接失败。
+- 助理发版前必做：`git fetch` → 发 `test` 确认 `git rev-list --count HEAD..origin/test` 为 0；
+  发 `main` 只看 release 血缘（`git rev-list --count origin/release..HEAD` 必须为 0，落后 test 只警告）
+  → 干净 worktree 构建 → 两站哈希回读。`deploy-web.mjs` 会打印构建源与领先/落后。
 
 
 ## 已淘汰的旧口径（2026-11-29，勿再引用）
