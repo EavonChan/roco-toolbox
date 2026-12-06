@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>「我的订单」图标 · 3 个方案（2026-12-06）</title>
+<style>
+  :root{--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--brand:#0f766e;--bg:#f1f5f9}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#f8fafc;color:var(--ink)}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mute);margin-bottom:20px}
+  .row{display:flex;gap:20px;flex-wrap:wrap}
+  .phone{width:390px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  .phone h3{margin:0 0 10px;font-size:13px;color:var(--mute);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .entry{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff}
+  .entry .ic{color:var(--brand);display:flex}
+  .entry .t{font-weight:600;font-size:13px}
+  .entry .n{margin-left:auto;color:var(--brand);font-weight:700;font-size:12px}
+  .spec{margin-top:22px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+  .spec h2{font-size:15px;margin:0 0 8px}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
+  pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow:auto;font-size:12px;line-height:1.5}
+  .big{display:flex;gap:28px;align-items:center;margin:14px 0}
+  .big .cell{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mute);font-size:11px}
+  .big svg{color:var(--brand)}
+  .note{color:var(--mute);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>「我的订单」图标 · 3 个方案</h1>
+<div class="sub">替换原来两个人头的「我的小组」图标。尺寸 15px（列表里）/ 20px（导航），线宽 1.9，跟现有图标同一套画法。</div>
+
+<div class="big">
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <rect x="5" y="3.5" width="14" height="17" rx="2.5"/>
+      <path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/>
+    </svg>
+    <span>A 清单</span>
+  </div>
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <path d="M8 4h8v3H8z"/>
+      <path d="M6 6.5H4.5v14h15v-14H18"/>
+      <path d="M8 11.5l1.5 1.5L12 10.5"/><path d="M15 12h2"/>
+      <path d="M8 16.5l1.5 1.5L12 15.5"/><path d="M15 17h2"/>
+    </svg>
+    <span>B 清单（带勾）</span>
+  </div>
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/>
+      <path d="M9.5 8.5h5"/><path d="M9.5 12h5"/>
+    </svg>
+    <span>C 单据</span>
+  </div>
+</div>
+
+<div class="row">
+  <div class="phone">
+    <h3>A · 清单（推荐）</h3>
+    <div class="grid">
+      <div class="entry">
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/></svg></span>
+        <span class="t">我的订单</span><span class="n">3</span>
+      </div>
+      <div class="entry">
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/></svg></span>
+        <span class="t">我的货架</span><span class="n">2</span>
+      </div>
+    </div>
+    <div class="note">同一行放「我的订单 / 我的货架」时，两个图标不会打架。</div>
+  </div>
+
+  <div class="phone">
+    <h3>B · 清单（带勾）</h3>
+    <div class="grid">
+      <div class="entry">
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M8 4h8v3H8z"/><path d="M6 6.5H4.5v14h15v-14H18"/><path d="M8 11.5l1.5 1.5L12 10.5"/><path d="M15 12h2"/><path d="M8 16.5l1.5 1.5L12 15.5"/><path d="M15 17h2"/></svg></span>
+        <span class="t">我的订单</span><span class="n">3</span>
+      </div>
+      <div class="entry">
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6"/><path d="M9 12h6"/></svg></span>
+        <span class="t">我的货架</span><span class="n">2</span>
+      </div>
+    </div>
+    <div class="note">更像「待办清单」，但和「货架」的方框图标有点撞。</div>
+  </div>
+
+  <div class="phone">
+    <h3>C · 单据</h3>
+    <div class="grid">
+      <div class="entry">
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5"/><path d="M9.5 12h5"/></svg></span>
+        <span class="t">我的订单</span><span class="n">3</span>
+      </div>
+      <div class="entry">
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6"/><path d="M9 12h6"/></svg></span>
+        <span class="t">我的货架</span><span class="n">2</span>
+      </div>
+    </div>
+    <div class="note">更像「小票/凭证」，跟订单最贴，但 15px 下锯齿边容易糊。</div>
+  </div>
+</div>
+
+<div class="spec">
+  <h2>实现用哪段代码（选定后直接替换 UsersIcon）</h2>
+  <pre>// A 清单（推荐）：24×24，stroke 1.9，与现有图标同参数
+&lt;svg viewBox="0 0 24 24" className="size-[15px]" fill="none" stroke="currentColor"
+     strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden&gt;
+  &lt;rect x="5" y="3.5" width="14" height="17" rx="2.5" /&gt;
+  &lt;path d="M9 8.5h6" /&gt;
+  &lt;path d="M9 12h6" /&gt;
+  &lt;path d="M9 15.5h3.5" /&gt;
+&lt;/svg&gt;</pre>
+  <p class="note">B、C 的 path 在页面上已渲染，选哪个我再给对应代码。图标是纯描边、跟随 <code>currentColor</code>，所以深色/浅色主题都不用另外做图。</p>
+</div>
+</body>
+</html>
