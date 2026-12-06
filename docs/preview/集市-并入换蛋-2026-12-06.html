@@ -111,7 +111,9 @@
   .status-pill{display:inline-block;border-radius:999px;padding:1px 7px;font-size:9.5px;line-height:16px;background:#f1f5f9;color:#475569;flex:0 0 auto}
   .status-pill.placed{background:#fffbeb;color:#b45309}
   .status-pill.handed{background:#ecfdf5;color:#047857}
+  .status-pill.disputed{background:#fff1f2;color:#be123c}
   .status-pill.done{background:#f1f5f9;color:#64748b}
+  .order-note{margin:6px 0 0;font-size:10px;line-height:1.5;color:#64748b}
   .order-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
   .admin-actions{display:flex;align-items:center;gap:5px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
   .admin-label{font-size:9px;color:#94a3b8;margin-right:2px}
@@ -197,9 +199,10 @@ const EGGS = [
   { id:'e6', species:'地鼠', egg:'b', nature:'平和', body:'小不点', voice:'粗嗓门', price:60, seller:'大号', account:'other', at:4, listed:true }
 ];
 const ORDERS = [
-  { id:'o1', species:'恶魔叮', egg:'a', price:45, seller:'小号', status:'placed', time:'今天 09:12' },
-  { id:'o2', species:'火鸡', egg:'d', price:50, seller:'小号', status:'handed', time:'今天 08:40' },
-  { id:'o3', species:'地鼠', egg:'b', price:30, seller:'大号', status:'done', time:'昨天 21:05' }
+  { id:'o1', species:'恶魔叮', egg:'a', price:45, seller:'小号', status:'placed', time:'今天 09:12', note:'已下单 2h · 72h 未交付自动取消退款；每 4h 群内催卖家，第 3 天 @管理员。' },
+  { id:'o2', species:'火鸡', egg:'d', price:50, seller:'小号', status:'handed', time:'今天 08:40', note:'系统看到卖家背包少了一颗匹配蛋 · 等买家采集；采集到自动结单。' },
+  { id:'o4', species:'地鼠', egg:'b', price:30, seller:'大号', status:'disputed', time:'昨天 18:20', note:'买家说没收到 · 钱停在结算中，已暂停自动结单与催单。' },
+  { id:'o3', species:'地鼠', egg:'b', price:20, seller:'大号', status:'done', time:'昨天 21:05', note:'已完成 · 结算中已转给卖家。' }
 ];
 
 const S = {
@@ -213,7 +216,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const listed = () => EGGS.filter(e => e.listed);
 const mine = () => listed().filter(e => e.account === 'me');
-const openOrders = () => ORDERS.filter(o => o.status === 'placed' || o.status === 'handed');
+const openOrders = () => ORDERS.filter(o => o.status !== 'done');
 const settling = () => openOrders().reduce((sum, o) => sum + o.price, 0);
 
 function cardCount(g){
@@ -397,23 +400,27 @@ function browseView(){
 function mineView(){
   const rows = mine().map(e => {
     const disabled = e.ordered;
+    const actions = disabled
+      ? '<button type="button" class="btn small" disabled title="已有订单，需先撤单">改价</button><button type="button" class="btn small" disabled title="已有订单，需先撤单">下架</button>'
+      : '<button type="button" class="btn small" data-toast="改价弹层（原型）">改价</button><button type="button" class="btn small" data-toast="已下架，保留价格 ' + e.price + '（原型）">下架</button>';
     return '<div class="row" data-ann="mine-row" data-egg-id="' + e.id + '" ' + (disabled?'data-ordered="true"':'') + '>'
       + '<span class="egg small ' + e.egg + '"></span>'
       + '<div class="grow"><strong>' + esc(e.species) + '</strong><small>' + esc(e.body) + ' · ' + esc(e.voice) + ' · ' + (e.ordered?'已被下单':'在售') + '</small></div>'
       + '<span class="price">' + e.price + '</span>'
-      + '<button type="button" class="btn small" ' + (disabled?'disabled title="已有订单，需先撤单"':'') + '>改价</button>'
-      + '<button type="button" class="btn small" ' + (disabled?'disabled title="已有订单，需先撤单"':'') + '>下架</button>'
+      + actions
       + '</div>';
   }).join('');
   const ordered = mine().some(e => e.ordered);
   return '<div class="subhead"><button type="button" class="back" data-view="browse">‹ 集市</button><strong>我的挂单</strong></div>'
     + '<div class="list" data-ann="mine-list">' + (rows || '<div class="empty">你还没有挂出蛋</div>') + '</div>'
-    + (ordered ? '<p class="warnline">已有人下单：改价与下架暂不可用，等买家撤单或单子结束。</p>' : '');
+    + (ordered ? '<p class="warnline">已有人下单：改价与下架暂不可用，等买家撤单或单子结束。</p>' : '')
+    + '<p class="hint">下架保留上次价格；重新上架时预填，可改。集市上架必须填价，蛋仓的「挂出」只是可换标记。</p>';
 }
 
 function orderStatus(o){
   if (o.status === 'placed') return ['已下单（结算中）','placed'];
-  if (o.status === 'handed') return ['卖家已交出（已交付）','handed'];
+  if (o.status === 'handed') return ['卖家已交出','handed'];
+  if (o.status === 'disputed') return ['争议（结算中）','disputed'];
   return ['已完成','done'];
 }
 
@@ -421,19 +428,27 @@ function orderCard(o){
   const [label, cls] = orderStatus(o);
   const active = o.status !== 'done';
   let actions = '';
-  if (o.status === 'placed') actions += '<button type="button" class="btn small" data-toast="撤单：退回可用（原型）">撤单</button>';
-  if (active) actions += '<button type="button" class="btn small primary" data-toast="我已收到：结算中 → 卖家（原型）">我已收到</button>';
-  if (active) actions += '<button type="button" class="btn small warn" data-toast="已提交争议：结算中暂停（原型）">没收到</button>';
-  const admin = active
-    ? '<div class="admin-actions" data-ann="admin-actions"><span class="admin-label">管理员</span>'
+  if (o.status === 'placed') actions += '<button type="button" class="btn small" data-toast="撤单：结算中退回可用（原型）">撤单</button>';
+  if (o.status === 'placed' || o.status === 'handed') {
+    actions += '<button type="button" class="btn small primary" data-toast="我已收到：结算中 → 卖家（原型）">我已收到</button>';
+    actions += '<button type="button" class="btn small warn" data-toast="已提交争议：结算中暂停（原型）">没收到</button>';
+  }
+  let admin = '';
+  if (o.status === 'disputed') {
+    admin = '<div class="admin-actions" data-ann="admin-actions"><span class="admin-label">管理员</span>'
       + '<button type="button" class="btn small warn" data-toast="强制结单：结算中 → 卖家（原型）">强制结单</button>'
-      + '<button type="button" class="btn small" data-toast="已暂停该单催单（原型）">暂停催单</button></div>'
-    : '';
+      + '<button type="button" class="btn small" data-toast="取消并退款：结算中 → 买家（原型）">取消退款</button></div>';
+  } else if (active) {
+    admin = '<div class="admin-actions" data-ann="admin-actions"><span class="admin-label">管理员</span>'
+      + '<button type="button" class="btn small warn" data-toast="强制结单：结算中 → 卖家（原型）">强制结单</button>'
+      + '<button type="button" class="btn small" data-toast="已暂停该单催单（原型）">暂停催单</button></div>';
+  }
   return '<div class="order-card" data-ann="my-order" data-status="' + o.status + '">'
     + '<div class="order-top"><span class="egg small ' + o.egg + '"></span>'
     + '<div class="grow"><strong>' + esc(o.species) + '</strong><small>' + esc(o.seller) + ' · ' + esc(o.time) + '</small></div>'
     + '<span class="status-pill ' + cls + '">' + esc(label) + '</span>'
     + '<span class="price">' + o.price + '</span></div>'
+    + '<p class="order-note">' + esc(o.note) + '</p>'
     + '<div class="order-actions">' + actions + '</div>'
     + admin + '</div>';
 }
@@ -441,7 +456,7 @@ function orderCard(o){
 function ordersView(){
   return '<div class="subhead"><button type="button" class="back" data-view="browse">‹ 集市</button><strong>我的订单</strong></div>'
     + ORDERS.map(orderCard).join('')
-    + '<p class="hint">卖家交付后系统靠采集自动结单；也可随时点「我已收到」。争议时钱停在「结算中」。</p>';
+    + '<p class="hint">时间锚点=订单创建时刻，按 Asia/Shanghai 自然小时；服务端读单时惰性结算，群机器人每 4h 催；7 天未匹配转人工。同一颗蛋同时只允许一笔进行中订单；价格按下单时快照。</p>';
 }
 
 /* ---------- 我的页 ---------- */
@@ -451,6 +466,7 @@ function ledgerRows(){
     ['+50','签到 · 昨天','昨天 09:20',''],
     ['-45','买蛋 · 恶魔叮（结算中）','今天 09:12','minus'],
     ['-50','买蛋 · 火鸡（结算中）','今天 08:40','minus'],
+    ['-30','买蛋 · 地鼠（争议，结算中）','昨天 18:20','minus'],
     ['+30','卖蛋 · 地鼠','昨天 21:05',''],
     ['+100','初始积分','12-01',''],
   ];
@@ -458,7 +474,7 @@ function ledgerRows(){
 }
 
 function profileView(){
-  const available = 105 + (S.signed ? 50 : 0);
+  const available = 75 + (S.signed ? 50 : 0);
   return '<h2 class="page-title" data-ann="profile-title">我的</h2>'
     + '<div class="points-card" data-ann="profile-points">'
     + '<div class="points-head"><strong>我的积分</strong><button type="button" class="btn small ' + (S.signed?'':'primary') + '" id="profile-signin" ' + (S.signed?'disabled':'') + '>' + (S.signed?'今日已签':'签到 +50') + '</button></div>'
@@ -477,6 +493,7 @@ function listingModal(){
     + '<div class="modal-egg"><span class="egg small a"></span><div class="grow"><strong>恶魔叮</strong><small>大块头 · +100 · 从蛋仓上架</small></div></div>'
     + '<label class="price-line">价格 <input id="listing-price" inputmode="numeric" value="50" aria-label="上架价格"/><span>积分</span></label>'
     + '<p class="hint">必须填 1~999；没填价格不会上架。</p>'
+    + '<p class="hint">蛋仓的「挂出」只表示可换，不等于上架；这里填价后才进集市。下架保留上次价格。</p>'
     + '</div>'
     + '<div class="modal-actions"><button type="button" class="btn" data-close-listing>取消</button><button type="button" class="btn primary" id="confirm-listing">确认上架</button></div>'
     + '</div></div>';
