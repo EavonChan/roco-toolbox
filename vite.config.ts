@@ -3,7 +3,7 @@ import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { build as esbuild } from 'esbuild';
 import { VitePWA } from 'vite-plugin-pwa';
-import { annotatorPlugin } from './tools/annotator/vite-plugin.mjs';
+import { annotatorBuildPlugin, annotatorPlugin } from './tools/annotator/vite-plugin.mjs';
 
 const DECODER_CORE = fileURLToPath(
   new URL('./src/pcap-decoder/tools/pcap-json-app/src/core.js', import.meta.url),
@@ -73,6 +73,8 @@ export default defineConfig({
     devDecoderBundle(),
     // 开发态注入页面内标注工具（仅 serve，生产构建不含）
     annotatorPlugin(),
+    // 构建期开关：VITE_ANNOTATOR=1 才把标注工具交给 main.tsx 动态加载（S22，2026-12-06）
+    annotatorBuildPlugin(),
     react(),
     VitePWA({
       registerType: 'autoUpdate',
