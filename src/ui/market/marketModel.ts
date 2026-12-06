@@ -20,6 +20,20 @@ export interface MarketEgg {
   /** 特殊蛋（异色 / 首领 / 活动等）不与同物种合并。 */
   special?: boolean;
   obtainedAt?: string;
+  /** 蛋高（cm）。没测到就不写，卡面显示「—」，不编值。 */
+  heightCm?: number;
+  /** 蛋重（g）。卡面按 kg 保留 1 位显示。 */
+  weightGrams?: number;
+  /**
+   * 亲本，只存可读文本（不引 domain 的 EggParentsInfo）：
+   * 两项都空时卡面不渲染「查看亲本」，不占位。
+   */
+  parents?: EggParents;
+}
+
+export interface EggParents {
+  mother?: string;
+  father?: string;
 }
 
 export interface MarketData extends MarketState {
@@ -78,9 +92,13 @@ const fakeEgg = (listing: MarketListing, egg: MarketEgg): WorkflowEgg => ({
   status: 'available',
   listed: true,
   greenNest: egg.greenNest,
+  heightCm: egg.heightCm,
+  weightGrams: egg.weightGrams,
   location: 'bag',
   lastConfirmedAt: 0,
   obtainedAt: egg.obtainedAt,
+  // 亲本不喂进 WorkflowEgg：那边的 parents 是 EggParentsInfo（带 id / gameId 的个体），
+  // 集市只有可读文本，两者不是一回事；卡面直接用 MarketEgg.parents。
 });
 
 const groupFacts: EggGroupFacts = {
