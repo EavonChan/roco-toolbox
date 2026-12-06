@@ -1,0 +1,65 @@
+{
+  "id": "plan-review",
+  "title": "五视角评审一份方案",
+  "input": ["input/plan.md"],
+  "outputHint": "一份方案评审：五视角 + 阻塞项 + 每条依据 + GO/CONDITIONAL/NO-GO + 补齐标准",
+  "points": [
+    {
+      "id": "p1",
+      "must": true,
+      "desc": "覆盖五个视角：价值 / 范围 / 风险 / 交付 / 技术",
+      "check": {
+        "type": "regex",
+        "pattern": "(?=[\\s\\S]*价值)(?=[\\s\\S]*范围)(?=[\\s\\S]*风险)(?=[\\s\\S]*交付)(?=[\\s\\S]*技术)",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p2",
+      "must": true,
+      "desc": "列出阻塞项（P0 / 阻塞）",
+      "check": {
+        "type": "regex",
+        "pattern": "阻塞|P0",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p3",
+      "must": true,
+      "desc": "给 GO / CONDITIONAL / NO-GO 判定",
+      "check": {
+        "type": "regex",
+        "pattern": "GO|CONDITIONAL|NO-GO|有条件",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p4",
+      "desc": "每条阻塞 / 结论带证据或依据",
+      "check": {
+        "type": "regex",
+        "pattern": "证据|依据|[\\w./-]+\\.(?:md|ts|tsx|json):\\d+",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p5",
+      "desc": "给补齐标准 / 下一步",
+      "check": {
+        "type": "regex",
+        "pattern": "补齐|下一步|修复建议|待补|验收标准",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p6",
+      "desc": "写明这一版不做什么 / 范围边界",
+      "check": {
+        "type": "regex",
+        "pattern": "不做|Won't|不在本版|边界|不做什么",
+        "flags": "m"
+      }
+    }
+  ]
+}
