@@ -60,7 +60,7 @@ export function EggGroupCard({ group, total, name, expanded, onToggle, footerTex
       {latest
         ? <span className="text-[10px] leading-4 tabular-nums text-slate-400" title="最新获得时间">{latest}</span>
         : latestConfirmed
-          ? <span className="text-[10px] leading-4 tabular-nums text-emerald-700" title="最后确认时间">{latestConfirmed}</span>
+          ? <span className="text-[10px] leading-4 tabular-nums text-emerald-700" title="最近确认">{latestConfirmed}</span>
           : null}
       <div className="mt-auto flex w-full flex-col pt-0.5">
         {footerText ? (
