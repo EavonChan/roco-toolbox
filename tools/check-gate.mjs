@@ -1,0 +1,527 @@
+#!/usr/bin/env node
+/**
+ * 动作闸门（2026-12-06，S12）。
+ *
+ * 背景：越权改 `src/`、跳过原型确认派 UI、从 test 构建发 main、未取证就把新口径写进方案——
+ * 这些规则写在 `AGENTS.md` 里，靠人记没用。这个脚本把「动手前」变成一次可执行的检查：
+ * 放行时说明依据，拦下时给出具体原因和下一步。
+ *
+ * 用法：
+ *   node tools/check-gate.mjs code   [--task "<代号>"]
+ *   node tools/check-gate.mjs ui     --prototype <原型.html> --approval "<用户原话>"
+ *   node tools/check-gate.mjs deploy --branch test|main --receipt <回执.md>
+ *   node tools/check-gate.mjs claim  --approval "<用户原话>"
+ *
+ * 通用：
+ *   - 退出码 0 = 放行，1 = 拒绝；拒绝时一条原因一行；
+ *   - 加 `--json` 输出 {action, ok, checks:[{name, ok, detail}], warnings:[...]}；
+ *   - **只读**：只跑 `git status` / `git rev-parse` / `git rev-list`、读文件与 dist 目录，
+ *     不联网、不写任何文件（需要 fetch / 构建时由人自己做，闸门只报缺什么）。
+ *
+ * 已知边界（不冒充的能力）：
+ *   - 只按 `git status` 的路径判断有没有碰业务代码，不分析改动内容；
+ *   - 工作区身份按目录名判断（`wt-phase15` / 主仓库 / `wt-*`），识别不出时**失败关闭**（拒绝）；
+ *   - 不覆盖「打包」「删除或覆盖」两类红线动作，也不替代 check-receipt / check-review 的细节校验；
+ *   - 防不住存心绕过（比如硬编码跳过），它的作用是让默认路径先撞一下。
+ */
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
+
+/** 助理常驻的两个工作区（目录名 / 绝对路径）。命中即不许改业务代码。 */
+const ASSISTANT_WORKSPACE_NAME = 'wt-phase15';
+const MAIN_REPO = 'D:\\desk\\洛克工具箱';
+
+/** 业务代码目录：改动落在这里就要过闸门。 */
+const GATED_DIRS = ['src', 'scripts', 'tools', 'functions'];
+
+const ACTIONS = ['code', 'ui', 'deploy', 'claim'];
+
+/** 解析 `--key value` / `--key=value` / `--flag`。 */
+export function parseArgs(argv) {
+  const flags = { _: [] };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--json') {
+      flags.json = true;
+      continue;
+    }
+    if (arg.startsWith('--')) {
+      const eq = arg.indexOf('=');
+      if (eq > 2) {
+        flags[arg.slice(2, eq)] = arg.slice(eq + 1);
+        continue;
+      }
+      const key = arg.slice(2);
+      const next = argv[i + 1];
+      if (next !== undefined && !next.startsWith('--')) {
+        flags[key] = next;
+        i += 1;
+      } else {
+        flags[key] = true;
+      }
+      continue;
+    }
+    flags._.push(arg);
+  }
+  return flags;
+}
+
+const check = (name, ok, detail) => ({ name, ok, detail });
+
+/** 跑一条 git 命令（不抛异常，结果交给调用方判断）。 */
+function git(args, cwd) {
+  const run = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
+  const failedToStart = run.error ? `无法执行 git：${run.error.message}` : '';
+  return {
+    status: run.status ?? 1,
+    stdout: run.stdout ?? '',
+    stderr: (run.stderr ?? '').trim() || failedToStart,
+  };
+}
+
+/** 仓库根目录；不是 git 仓库时退回当前目录（随后 git status 会失败并给出原因）。 */
+function repoRoot(cwd) {
+  const run = git(['rev-parse', '--show-toplevel'], cwd);
+  const top = run.stdout.trim();
+  return run.status === 0 && top ? resolve(top) : resolve(cwd);
+}
+
+function isFile(target) {
+  try {
+    return statSync(target).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function isDir(target) {
+  try {
+    return statSync(target).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** 取 `git status --porcelain -z` 的路径（含暂存 / 未暂存 / 未跟踪；重命名两侧都算）。 */
+function changedPaths(root) {
+  const run = git(['status', '--porcelain=v1', '-z', '--untracked-files=all'], root);
+  if (run.status !== 0) {
+    return { ok: false, detail: `git status 失败：${run.stderr || `退出码 ${run.status}`}` };
+  }
+  const parts = run.stdout.split('\0');
+  const paths = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const entry = parts[i];
+    if (!entry) continue;
+    const code = entry.slice(0, 2);
+    paths.push(entry.slice(3));
+    // 重命名 / 复制：`R  <新路径>\0<旧路径>\0`，旧路径也要算改动
+    if (code.startsWith('R') || code.startsWith('C')) {
+      const original = parts[i + 1];
+      if (original) {
+        paths.push(original);
+        i += 1;
+      }
+    }
+  }
+  return { ok: true, paths };
+}
+
+/** 路径落在哪个受管目录（`src/` 等）；不在受管目录返回 null。 */
+function gatedDirOf(path) {
+  const normalized = path.replace(/\\/g, '/').replace(/^\.\//, '');
+  const top = normalized.split('/')[0];
+  return GATED_DIRS.includes(top) ? top : null;
+}
+
+/** 判断当前工作区身份：assistant（不许改业务代码）/ impl（wt-*）/ unknown（失败关闭）。 */
+function workspaceKind(root) {
+  const name = basename(root);
+  if (resolve(root).toLowerCase() === resolve(MAIN_REPO).toLowerCase()) {
+    return { kind: 'assistant', reason: `主仓库 ${MAIN_REPO}` };
+  }
+  if (name.toLowerCase() === ASSISTANT_WORKSPACE_NAME) {
+    return { kind: 'assistant', reason: `工作区 ${name}` };
+  }
+  if (/^wt-/i.test(name)) {
+    return { kind: 'impl', reason: `实现工作区 ${name}` };
+  }
+  return { kind: 'unknown', reason: `工作区 ${root}` };
+}
+
+/** 在 `docs/会话台账.md` 里按「独立代号」找一行，避免 S1 命中 S12。 */
+function ledgerHasTask(root, code) {
+  const ledger = join(root, 'docs', '会话台账.md');
+  if (!isFile(ledger)) {
+    return { ok: false, detail: '找不到 docs/会话台账.md，无法核对代号' };
+  }
+  const text = readFileSync(ledger, 'utf8');
+  const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(^|[^0-9A-Za-z_-])${escaped}(?=[^0-9A-Za-z_-]|$)`, 'i');
+  if (!pattern.test(text)) {
+    return { ok: false, detail: `docs/会话台账.md 里没有代号「${code}」` };
+  }
+  return { ok: true, detail: `docs/会话台账.md 里有代号「${code}」` };
+}
+
+function excerpt(text, max = 24) {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+function readApproval(flags) {
+  return typeof flags.approval === 'string' ? flags.approval.trim() : '';
+}
+
+function approvalCheck(flags) {
+  const approval = readApproval(flags);
+  const ok = approval.length >= 4;
+  return check(
+    'approval',
+    ok,
+    ok
+      ? `带用户原话（${approval.length} 字）：${excerpt(approval)}`
+      : '缺少 --approval "<用户原话>" 或不足 4 字：没有用户明确确认，不许当作已确认',
+  );
+}
+
+/** action = code：准备改 src/ scripts/ tools/ functions/。 */
+function evaluateCode(cwd, flags) {
+  const checks = [];
+  const hints = [];
+  const root = repoRoot(cwd);
+  const status = changedPaths(root);
+
+  if (!status.ok) {
+    checks.push(check('git-status', false, status.detail));
+    hints.push('在 git 仓库根目录里跑闸门；仓库坏了先修 git，不靠猜。');
+    return { checks, hints };
+  }
+
+  const gated = new Map();
+  for (const path of status.paths) {
+    const dir = gatedDirOf(path);
+    if (!dir) continue;
+    if (!gated.has(dir)) gated.set(dir, []);
+    gated.get(dir).push(path);
+  }
+
+  if (gated.size === 0) {
+    checks.push(check('code-changes', true, '无业务代码改动（src/ scripts/ tools/ functions/ 均干净）'));
+    return { checks, hints };
+  }
+
+  const summary = [...gated.entries()].map(([dir, paths]) => `${dir}/（${paths.length} 个）`).join('、');
+  checks.push(check('code-changes', true, `检测到业务代码改动：${summary}`));
+
+  const workspace = workspaceKind(root);
+  if (workspace.kind === 'assistant') {
+    checks.push(
+      check('workspace', false, `${workspace.reason} 属于助理工作区：助理工作区不得改业务代码，交给实现会话`),
+    );
+    hints.push('把这段改动派给实现会话（工作区与代号见 docs/会话台账.md），或撤回改动后再动手。');
+    return { checks, hints };
+  }
+  if (workspace.kind === 'unknown') {
+    checks.push(
+      check('workspace', false, `识别不出工作区类型（${workspace.reason}）：只允许 wt-* 实现工作区改业务代码`),
+    );
+    hints.push('业务代码改动请在 `D:\\roco-build\\wt-<用途>-<日期>` 这类实现工作区里做，并先记台账。');
+    return { checks, hints };
+  }
+  checks.push(check('workspace', true, `${workspace.reason}，允许改业务代码`));
+
+  const task = typeof flags.task === 'string' ? flags.task.trim() : '';
+  if (!task) {
+    checks.push(check('task', false, '缺少 --task "<代号>"：实现工作区改业务代码必须报出会话代号'));
+    hints.push('用法：node tools/check-gate.mjs code --task "S12"');
+    return { checks, hints };
+  }
+  const ledger = ledgerHasTask(root, task);
+  checks.push(check('task-ledger', ledger.ok, ledger.detail));
+  if (!ledger.ok) {
+    hints.push(`先在 docs/会话台账.md 记一行「${task}」（代号 / 工作区 / 产出），再回来跑闸门。`);
+  }
+  return { checks, hints };
+}
+
+/** action = ui：准备派 UI 任务。 */
+function evaluateUi(cwd, flags) {
+  const checks = [];
+  const hints = [];
+  const prototypeArg = typeof flags.prototype === 'string' ? flags.prototype.trim() : '';
+
+  if (!prototypeArg) {
+    checks.push(check('prototype', false, '缺少 --prototype <路径>：派 UI 任务必须指定已确认的原型文件'));
+  } else {
+    const prototypePath = resolve(cwd, prototypeArg);
+    if (!isFile(prototypePath)) {
+      checks.push(check('prototype', false, `原型文件不存在：${prototypeArg}`));
+    } else {
+      checks.push(check('prototype', true, `原型存在：${prototypeArg}`));
+      const html = readFileSync(prototypePath, 'utf8');
+      const anchors = (html.match(/data-ann\s*=/g) ?? []).length;
+      checks.push(
+        check(
+          'data-ann',
+          anchors > 0,
+          anchors > 0
+            ? `原型有 ${anchors} 处 data-ann 锚点`
+            : `原型里没有 data-ann：区块/控件没有稳定锚点，实现无法逐项对齐（${prototypeArg}）`,
+        ),
+      );
+    }
+  }
+
+  checks.push(approvalCheck(flags));
+  if (checks.some((item) => !item.ok)) {
+    hints.push(
+      '先出原型、拿到用户确认：node tools/check-gate.mjs ui --prototype <原型.html> --approval "<用户确认的原话>"',
+    );
+  }
+  return { checks, hints };
+}
+
+/** action = claim：准备把新口径写进方案 / 决策。 */
+function evaluateClaim(flags) {
+  const approval = readApproval(flags);
+  const ok = approval.length >= 4;
+  const checks = [
+    check(
+      'approval',
+      ok,
+      ok
+        ? `带用户原话（${approval.length} 字）：${excerpt(approval)}`
+        : '缺少 --approval "<用户原话>"（至少 4 字）：新口径没有用户明确确认，不能当作已定',
+    ),
+  ];
+  const hints = ok ? [] : ['写进 docs/待决策.md，不要写进方案定稿。'];
+  return { checks, hints };
+}
+
+/** action = deploy：准备发版。 */
+function evaluateDeploy(cwd, flags) {
+  const checks = [];
+  const warnings = [];
+  const hints = [];
+
+  const branch = typeof flags.branch === 'string' ? flags.branch.trim() : '';
+  const branchOk = branch === 'test' || branch === 'main';
+  checks.push(
+    check(
+      'branch',
+      branchOk,
+      branchOk
+        ? `目标分支：${branch}`
+        : `必须显式带 --branch test 或 --branch main（当前：${branch || '未提供'}），避免误发正式`,
+    ),
+  );
+
+  const headRun = git(['rev-parse', 'HEAD'], cwd);
+  const head = headRun.stdout.trim();
+  const headOk = headRun.status === 0 && head.length > 0;
+  checks.push(
+    check('head', headOk, headOk ? `HEAD = ${head.slice(0, 12)}` : `读不到 HEAD：${headRun.stderr || '不是 git 仓库'}`),
+  );
+
+  const readRef = (ref) => {
+    const run = git(['rev-parse', '--verify', '--quiet', ref], cwd);
+    return run.status === 0 ? run.stdout.trim() : '';
+  };
+  const count = (range) => {
+    const run = git(['rev-list', '--count', range], cwd);
+    const text = run.stdout.trim();
+    return run.status === 0 && /^\d+$/.test(text) ? Number(text) : null;
+  };
+
+  if (headOk && branchOk) {
+    const testSha = readRef('origin/test');
+    const releaseSha = readRef('origin/release');
+
+    if (branch === 'test') {
+      if (!testSha) {
+        checks.push(check('test-relation', false, '本地没有 origin/test：先 git fetch origin test'));
+      } else {
+        const behind = count('HEAD..origin/test');
+        const ahead = count('origin/test..HEAD');
+        checks.push(
+          check(
+            'test-relation',
+            behind === 0,
+            behind === 0
+              ? `HEAD 不落后 origin/test（落后 0，领先 ${ahead ?? '?'} 个提交）`
+              : `HEAD 落后 origin/test ${behind} 个提交：从旧分支发 test 会把线上已有的改动回退，先合并 origin/test`,
+          ),
+        );
+      }
+    } else {
+      if (!releaseSha) {
+        checks.push(check('release-relation', false, '本地没有 origin/release：先 git fetch origin release'));
+      } else {
+        const aheadRelease = count('origin/release..HEAD');
+        checks.push(
+          check(
+            'release-relation',
+            aheadRelease === 0,
+            aheadRelease === 0
+              ? 'HEAD 在 origin/release 上（origin/release..HEAD = 0）'
+              : `HEAD 有 ${aheadRelease} 个 origin/release 没有的提交：正式站必须从 release 构建，先把改动合进 release 再发`,
+          ),
+        );
+      }
+
+      if (!testSha) {
+        checks.push(check('test-relation', false, '本地没有 origin/test：无法核对落后多少（先 git fetch origin test）'));
+      } else {
+        const behindTest = count('HEAD..origin/test');
+        if (behindTest > 0) {
+          warnings.push(
+            `HEAD 落后 origin/test ${behindTest} 个提交：发 main 会把 test 上这些改动从线上回退（与 deploy-web 规则一致，只允许从 release 发）`,
+          );
+        }
+      }
+    }
+  }
+
+  const receiptArg = typeof flags.receipt === 'string' ? flags.receipt.trim() : '';
+  if (!receiptArg) {
+    checks.push(check('receipt', false, '缺少 --receipt <文件>：发版必须带一份回执'));
+  } else {
+    const receiptPath = resolve(cwd, receiptArg);
+    if (!isFile(receiptPath)) {
+      checks.push(check('receipt', false, `回执文件不存在：${receiptArg}`));
+    } else {
+      const run = spawnSync(process.execPath, [join(TOOLS_DIR, 'check-receipt.mjs'), receiptPath], {
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      const ok = run.status === 0;
+      const issue = (run.stdout ?? '')
+        .split(/\r?\n/)
+        .find((line) => line.trim().startsWith('- '));
+      checks.push(
+        check(
+          'receipt',
+          ok,
+          ok
+            ? `回执通过 tools/check-receipt.mjs：${receiptArg}`
+            : `回执没通过 tools/check-receipt.mjs（退出码 ${run.status}）${issue ? `：${issue.trim()}` : ''}`,
+        ),
+      );
+    }
+  }
+
+  const distDir = resolve(cwd, 'dist');
+  const built = isDir(distDir)
+    ? readdirSync(distDir).filter((name) => /^index-.+\.js$/.test(name) && isFile(join(distDir, name)))
+    : [];
+  checks.push(
+    check(
+      'dist',
+      built.length === 1,
+      built.length === 1
+        ? `dist/index-*.js 唯一：${built[0]}`
+        : built.length === 0
+          ? 'dist/index-*.js 不存在：还没构建，先 npm run build'
+          : `dist 里有 ${built.length} 个 index-*.js（${built.join('、')}）：旧产物混杂，先清 dist 再构建（闸门只读，不替你删）`,
+    ),
+  );
+
+  if (checks.some((item) => !item.ok)) {
+    if (!branchOk) hints.push('用法：node tools/check-gate.mjs deploy --branch test --receipt docs/汇报/<日期>.md');
+    if (!headOk || !readRef('origin/test')) hints.push('先 `git fetch origin test release`，再跑闸门。');
+    if (branch === 'main' && checks.some((item) => item.name === 'release-relation' && !item.ok)) {
+      hints.push('正式站只能从 origin/release 的祖先提交构建：先把改动合进 release，再从 release 构建。');
+    }
+    if (branch === 'test' && checks.some((item) => item.name === 'test-relation' && !item.ok)) {
+      hints.push('先把 origin/test 合进来（或从 origin/test 重新开工），再发 test。');
+    }
+    if (checks.some((item) => item.name === 'receipt' && !item.ok)) {
+      hints.push('回执先过 `node tools/check-receipt.mjs <回执>` 再来发版；没取证不发。');
+    }
+    if (checks.some((item) => item.name === 'dist' && !item.ok)) {
+      hints.push('干净构建一次（npm run build），dist 只留一个 index-*.js。');
+    }
+  }
+  return { checks, warnings, hints };
+}
+
+/** 跑一次闸门，返回结构化结果（供 CLI 与自测共用）。 */
+export function runGate(argv, options = {}) {
+  const flags = parseArgs(argv);
+  const cwd = resolve(options.cwd ?? process.cwd());
+  const action = flags._[0] ?? '';
+
+  let result;
+  switch (action) {
+    case 'code':
+      result = evaluateCode(cwd, flags);
+      break;
+    case 'ui':
+      result = evaluateUi(cwd, flags);
+      break;
+    case 'deploy':
+      result = evaluateDeploy(cwd, flags);
+      break;
+    case 'claim':
+      result = evaluateClaim(flags);
+      break;
+    default:
+      result = {
+        checks: [
+          check(
+            'action',
+            false,
+            action
+              ? `未知动作「${action}」：只支持 ${ACTIONS.join(' / ')}`
+              : `缺少动作：node tools/check-gate.mjs <${ACTIONS.join('|')}>`,
+          ),
+        ],
+        hints: ['用法与场景见 docs/流程/闸门检查.md'],
+      };
+  }
+
+  return {
+    action,
+    ok: result.checks.every((item) => item.ok),
+    checks: result.checks,
+    warnings: result.warnings ?? [],
+    hints: result.hints ?? [],
+  };
+}
+
+/** 人类可读输出：一条原因一行。 */
+export function formatHuman(result) {
+  const lines = [result.ok ? `✅ 放行：${result.action}` : `❌ 拒绝：${result.action}`];
+  for (const item of result.checks) {
+    lines.push(`  ${item.ok ? '✓' : '✗'} [${item.name}] ${item.detail}`);
+  }
+  for (const warning of result.warnings) lines.push(`  ⚠ ${warning}`);
+  for (const hint of result.hints) lines.push(`  → ${hint}`);
+  if (!result.ok) lines.push('  被拦下不等于可以绕过：按上面的原因补齐证据，再跑一次。');
+  return lines.join('\n');
+}
+
+/** 结构化输出（--json）。 */
+export function formatJson(result) {
+  return JSON.stringify(
+    { action: result.action, ok: result.ok, checks: result.checks, warnings: result.warnings },
+    null,
+    2,
+  );
+}
+
+/** CLI 入口。 */
+export function main(argv = process.argv.slice(2)) {
+  const asJson = argv.includes('--json');
+  const result = runGate(argv);
+  process.stdout.write(`${asJson ? formatJson(result) : formatHuman(result)}\n`);
+  return result.ok ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  process.exitCode = main();
+}
