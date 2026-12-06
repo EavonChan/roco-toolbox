@@ -331,7 +331,7 @@ export default function App() {
             }
           />
         ) : navigation.page === 'market' ? (
-          <MarketScreen />
+          <MarketScreen snapshots={snapshots} />
         ) : (
           <Collection
             location={collection}
