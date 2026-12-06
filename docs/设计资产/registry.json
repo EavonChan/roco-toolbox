@@ -748,6 +748,55 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "pairing-pending-2026-12-06",
+      "title": "待标注 · 配对演示（2026-12-06）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "蛋仓待标注入口的交互演示：左列家园配对（A/B/C，C 为 1 父×3 母），右列待标注蛋（3 颗，2 颗已自动标注）；点配对→多选蛋→完成标注→结果写入父母/性格/体型/声音；配对按剩余蛋保留或消失，全部完成进入空态；375/390 两列布局，data-ann 47 个可见锚点。",
+      "remaining": "等用户确认交互与计数口径；演示原型，不接 src/真实采集，不做蛋仓其他页面。",
+      "files": [
+        {
+          "path": "docs/preview/待标注-配对-演示-2026-12-06.html",
+          "sha256": "7c0c2f88ec1904e8422e8120110e93d76352a397fe9a910ad7991f089822569d"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-initial.png",
+          "detail": "390 初始：左 3 配对，右 3 颗待标注；配对 A 普窝平和，B 普窝固执，C 绿窝固执 1 父×3 母。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-selected.png",
+          "detail": "390 选中：配对 A 高亮，勾选 2 颗可产蛋，完成标注可点。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-done.png",
+          "detail": "390 完成：2 颗写入配对 A，显示性格/体型/声音与父母；A 与 C 消失，B 保留剩 1。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/390-pair-empty.png",
+          "detail": "390 空态：右列没有待标注的蛋，左列无可配对记录，最后结果仍显示。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-initial.png",
+          "detail": "375 初始两列布局。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-selected.png",
+          "detail": "375 选中两列布局。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-done.png",
+          "detail": "375 完成与结果条。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/375-pair-empty.png",
+          "detail": "375 空态。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],

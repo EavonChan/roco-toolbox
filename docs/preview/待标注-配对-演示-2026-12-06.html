@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>待标注 · 配对演示</title>
+<style>
+  :root{
+    --ink:#1e293b;--ink2:#475569;--mut:#64748b;--faint:#94a3b8;
+    --line:#e2e8f0;--line2:#f1f5f9;--acc:#059669;--acc2:#047857;--soft:#ecfdf5;
+    --warn:#b45309;--warn2:#fffbeb;--warnline:#fde68a;
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#eef2f7;color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  button{font-family:inherit}
+  .app{max-width:720px;min-height:100vh;margin:0 auto;background:#fff;padding:0 12px 76px}
+  .crumb{display:flex;align-items:center;gap:8px;padding:10px 0 2px;font-size:11px;color:var(--mut)}
+  .back{border:0;background:transparent;padding:0;color:var(--ink2);font-size:11px}
+  .crumb .sep{color:#cbd5e1}
+  .crumb .now{color:var(--acc2);font-weight:600}
+  h1{margin:3px 0 3px;font-size:20px;line-height:28px;letter-spacing:.2px}
+  .hint{margin:0;font-size:10.5px;line-height:16px;color:var(--mut)}
+  .meta{margin:3px 0 0;font-size:9.5px;color:var(--faint)}
+  .board{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:10px;align-items:start;margin-top:10px}
+  .col-head{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:0 1px 5px}
+  .col-head strong{font-size:11.5px;color:var(--ink)}
+  .col-head span{font-size:9.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .pair-list,.egg-list{min-width:0}
+  .pair-card{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;background:#fff;padding:7px;margin-bottom:6px;cursor:pointer;transition:.12s}
+  .pair-card:hover{border-color:#a7f3d0}
+  .pair-card.on{border-color:var(--acc);background:var(--soft);box-shadow:0 0 0 2px rgba(5,150,105,.08)}
+  .pair-title{display:flex;align-items:center;justify-content:space-between;gap:4px}
+  .pair-title b{font-size:11px;color:var(--ink)}
+  .pair-tag{font-size:8px;line-height:13px;color:#047857;background:#d1fae5;border-radius:4px;padding:0 4px;white-space:nowrap}
+  .pair-species{margin:2px 0 3px;font-size:9px;color:var(--faint)}
+  .parent-line{font-size:9px;line-height:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .parent-line .role{display:inline-block;width:12px;color:var(--faint);font-size:8.5px}
+  .parent-line .nest{color:#94a3b8;font-size:8px}
+  .pair-foot{display:flex;justify-content:space-between;gap:4px;margin-top:5px;padding-top:4px;border-top:1px dashed var(--line);font-size:9px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .pair-foot b{color:var(--acc2);font-size:10px}
+  .pair-foot .muted{color:var(--faint);font-weight:400}
+  .egg-card{position:relative;display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;background:#fff;padding:6px 6px 6px 5px;margin-bottom:6px;cursor:pointer;transition:.12s}
+  .egg-card.on{border-color:var(--acc);background:var(--soft)}
+  .egg-card.disabled{opacity:.42;cursor:not-allowed}
+  .egg-check{position:absolute;right:6px;top:6px;width:13px;height:13px;accent-color:var(--acc);margin:0}
+  .egg-icon{width:28px;height:34px;flex:0 0 auto;border-radius:50% 50% 45% 45%;box-shadow:inset -3px -4px 5px rgba(0,0,0,.08);margin-top:1px}
+  .egg-icon.a{background:radial-gradient(circle at 34% 28%,#fde68a,#f59e0b 62%,#d97706)}
+  .egg-icon.b{background:radial-gradient(circle at 34% 28%,#fecdd3,#f43f5e 62%,#be123c)}
+  .egg-icon.c{background:radial-gradient(circle at 34% 28%,#bfdbfe,#3b82f6 62%,#1d4ed8)}
+  .egg-info{min-width:0;flex:1;padding-right:12px}
+  .egg-name{display:block;font-size:10.5px;line-height:15px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .egg-metrics{display:block;font-size:8.5px;line-height:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .egg-meta{display:block;margin-top:1px;font-size:8px;line-height:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .egg-empty{border:1px dashed var(--line);border-radius:9px;padding:22px 8px;text-align:center;font-size:11px;color:var(--faint);line-height:17px}
+  .pair-empty{border:1px dashed var(--line);border-radius:9px;padding:16px 8px;text-align:center;font-size:10px;color:var(--faint);line-height:16px}
+  .result{border:1px solid #a7f3d0;background:#f0fdf4;border-radius:9px;padding:7px 8px;margin-top:10px}
+  .result-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;color:#047857;font-weight:700}
+  .result-head span{font-size:9px;color:#059669;font-weight:400}
+  .result-eggs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .result-chip{font-size:8.5px;line-height:14px;background:#fff;border:1px solid #bbf7d0;border-radius:5px;padding:0 5px;color:#334155}
+  .result-parents{margin-top:4px;font-size:9px;line-height:14px;color:#64748b}
+  .actionbar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.97);border-top:1px solid var(--line);padding:8px 0 7px;margin-top:10px;z-index:4}
+  .selected-count{flex:1;min-width:0;font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .selected-count b{color:var(--acc2);font-size:13px}
+  .btn{min-height:32px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 11px;font-size:11px;color:var(--ink2);white-space:nowrap}
+  .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+  .btn[disabled]{opacity:.38}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(15,23,42,.88);color:#fff;border-radius:999px;padding:6px 12px;font-size:11px;opacity:0;pointer-events:none;transition:.18s;z-index:20;white-space:nowrap}
+  .toast.on{opacity:1}
+  @media (max-width:430px){
+    .app{padding-left:10px;padding-right:10px}
+    .board{gap:8px}
+    .pair-card{padding:6px}
+    .pair-species{font-size:8.5px}
+    .parent-line{font-size:8.5px}
+    .egg-card{padding-right:5px}
+    .egg-name{font-size:10px}
+    .egg-metrics{font-size:8px}
+    .egg-meta{font-size:7.5px}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="toast" id="toast"></div>
+<script>
+const PAIRS = [
+  {
+    id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从',
+    mothers: [{ name: '圣剑侍从', nest: '普窝' }], father: { name: '圣剑侍从', nest: '普窝' },
+  },
+  {
+    id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从',
+    mothers: [{ name: '圣剑侍从', nest: '普窝' }], father: { name: '圣剑侍从', nest: '普窝' },
+  },
+  {
+    id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从',
+    mothers: [
+      { name: '聪明白发懒人', nest: '普窝' },
+      { name: '踏实布是石', nest: '普窝' },
+      { name: '踏实圣剑侍从', nest: '普窝' },
+    ],
+    father: { name: '圣剑侍从', nest: '绿窝' },
+  },
+];
+const EGGS = [
+  { id: 'e1', name: '白发懒人的蛋', species: '白发懒人', nature: '聪明', heightCm: 28, weightGrams: 15200, at: '08:31', autoPair: 'C' },
+  { id: 'e2', name: '布是石的蛋', species: '布是石', nature: '踏实', heightCm: 26, weightGrams: 14100, at: '08:33', autoPair: 'C' },
+  { id: 'e3', name: '圣剑侍从的蛋 · 1', species: '圣剑侍从', nature: '急躁', heightCm: 31, weightGrams: 18800, at: '08:41', possible: ['A', 'B', 'C'] },
+  { id: 'e4', name: '圣剑侍从的蛋 · 2', species: '圣剑侍从', nature: '平和', heightCm: 30, weightGrams: 18200, at: '08:43', possible: ['A', 'C'] },
+  { id: 'e5', name: '圣剑侍从的蛋 · 3', species: '圣剑侍从', nature: '固执', heightCm: 32, weightGrams: 19100, at: '08:45', possible: ['B'] },
+];
+const ALL_BODY = '大块头';
+const ALL_VOICE = '+100';
+const S = {
+  pair: null,
+  selected: new Set(),
+  pending: ['e3', 'e4', 'e5'],
+  assigned: [
+    { eggId: 'e1', pairId: 'C', auto: true },
+    { eggId: 'e2', pairId: 'C', auto: true },
+  ],
+  result: null,
+};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const eggById = (id) => EGGS.find((e) => e.id === id);
+const pairById = (id) => PAIRS.find((p) => p.id === id);
+const pendingEggs = () => S.pending.map(eggById);
+const pendingFor = (id) => pendingEggs().filter((e) => e.possible.includes(id));
+const assignedFor = (id) => S.assigned.filter((a) => a.pairId === id).length;
+const pairsLeft = () => PAIRS.filter((p) => pendingFor(p.id).length > 0);
+const heightText = (e) => (e.heightCm / 100).toFixed(2) + ' m';
+const weightText = (e) => (e.weightGrams / 1000).toFixed(3) + ' kg';
+const parentText = (p) => '母 ' + p.mothers.map((m) => m.name).join(' / ') + ' · 父 ' + p.father.name;
+const pairTag = (p) => p.nest + ' · ' + p.nature;
+
+function pairCard(p) {
+  const remaining = pendingFor(p.id).length;
+  const assigned = assignedFor(p.id);
+  const total = assigned + remaining;
+  return '<button type="button" class="pair-card ' + (S.pair === p.id ? 'on' : '') + '" data-pair="' + p.id + '" data-ann="pair-' + p.id + '" aria-pressed="' + (S.pair === p.id) + '">'
+    + '<div class="pair-title" data-ann="pair-' + p.id + '-title"><b>配对 ' + p.id + '</b><span class="pair-tag">' + esc(pairTag(p)) + '</span></div>'
+    + '<div class="pair-species" data-ann="pair-' + p.id + '-species">' + esc(p.species) + ' · ' + (p.mothers.length > 1 ? '1 父 × ' + p.mothers.length + ' 母' : '1 母 1 父') + '</div>'
+    + '<div data-ann="pair-' + p.id + '-parents">'
+    + p.mothers.map((m) => '<div class="parent-line"><span class="role">母</span>' + esc(m.name) + ' <span class="nest">· ' + esc(m.nest) + '</span></div>').join('')
+    + '<div class="parent-line"><span class="role">父</span>' + esc(p.father.name) + ' <span class="nest">· ' + esc(p.father.nest) + '</span></div>'
+    + '</div>'
+    + '<div class="pair-foot" data-ann="pair-' + p.id + '-counts"><span>已标 <b>' + assigned + '</b></span><span>可产 <b>' + total + '</b> <span class="muted">· 剩 ' + remaining + '</span></span></div>'
+    + '</button>';
+}
+
+function eggCard(e) {
+  const canPick = S.pair && e.possible.includes(S.pair);
+  const disabled = !canPick;
+  const on = S.selected.has(e.id);
+  return '<label class="egg-card ' + (on ? 'on ' : '') + (disabled ? 'disabled' : '') + '" data-egg="' + e.id + '" data-ann="egg-' + e.id + '">'
+    + '<input class="egg-check" type="checkbox" data-ann="egg-check-' + e.id + '" ' + (on ? 'checked' : '') + ' ' + (disabled ? 'disabled' : '') + '/>'
+    + '<span class="egg-icon ' + (e.id === 'e1' ? 'a' : e.id === 'e2' ? 'b' : 'c') + '" data-ann="egg-icon-' + e.id + '"></span>'
+    + '<span class="egg-info">'
+    + '<strong class="egg-name" data-ann="egg-name-' + e.id + '">' + esc(e.name) + '</strong>'
+    + '<span class="egg-metrics" data-ann="egg-metrics-' + e.id + '">' + heightText(e) + ' · ' + weightText(e) + '</span>'
+    + '<span class="egg-meta" data-ann="egg-meta-' + e.id + '">今天 ' + e.at + ' · ' + ALL_BODY + ' · ' + ALL_VOICE + '</span>'
+    + '</span></label>';
+}
+
+function resultHtml() {
+  if (!S.result) return '';
+  const p = pairById(S.result.pairId);
+  const eggs = S.result.eggs.map(eggById);
+  return '<div class="result" data-ann="result">'
+    + '<div class="result-head"><span data-ann="result-title">已标注 ' + eggs.length + ' 颗 → 配对 ' + p.id + '</span><span>已写入父母</span></div>'
+    + '<div class="result-eggs">' + eggs.map((e) => '<span class="result-chip" data-ann="result-egg-' + e.id + '">' + esc(e.name) + ' · ' + esc(e.nature) + ' · ' + ALL_BODY + ' · ' + ALL_VOICE + '</span>').join('') + '</div>'
+    + '<div class="result-parents" data-ann="result-parents">' + esc(parentText(p)) + '</div>'
+    + '</div>';
+}
+
+function render() {
+  const left = pairsLeft();
+  const pending = pendingEggs();
+  const selectedCount = S.selected.size;
+  const app = $('#app');
+  app.innerHTML = '<div class="crumb"><button type="button" class="back" data-ann="back-to-stock">‹ 蛋仓</button><span class="sep">/</span><span class="now" data-ann="crumb-pending">待标注（' + pending.length + '）</span></div>'
+    + '<h1 data-ann="page-title">待标注（' + pending.length + '）</h1>'
+    + '<p class="hint" data-ann="why-hint">父母采集不到，只能靠家园记录配对；选左列配对，再勾右列蛋完成标注。</p>'
+    + '<p class="meta" data-ann="batch-meta">本批 5 颗 · 2 颗已自动标注</p>'
+    + '<div class="board">'
+    + '<section data-ann="pair-column"><div class="col-head" data-ann="pair-column-head"><strong>配对</strong><span>' + left.length + ' 组</span></div><div class="pair-list" data-ann="pair-list">'
+    + (left.length ? left.map(pairCard).join('') : '<div class="pair-empty" data-ann="pair-empty">没有可配对的记录<br/>所有蛋都已标完</div>')
+    + '</div></section>'
+    + '<section data-ann="egg-column"><div class="col-head" data-ann="egg-column-head"><strong>待标注的蛋</strong><span>' + pending.length + ' 颗</span></div><div class="egg-list" data-ann="egg-list">'
+    + (pending.length ? pending.map(eggCard).join('') : '<div class="egg-empty" data-ann="egg-empty">没有待标注的蛋<br/>本批都已完成</div>')
+    + '</div></section>'
+    + '</div>'
+    + resultHtml()
+    + '<div class="actionbar" data-ann="actionbar"><div class="selected-count" data-ann="selected-count">已选 <b>' + selectedCount + '</b> 颗' + (S.pair ? '' : ' · 先选左侧配对') + '</div><button type="button" class="btn primary" id="complete" data-ann="complete-btn" ' + (!S.pair || !selectedCount ? 'disabled' : '') + '>完成标注</button></div>';
+}
+
+$('#app').addEventListener('click', (e) => {
+  const back = e.target.closest('[data-ann="back-to-stock"]');
+  if (back) { toast('返回蛋仓（演示）'); return; }
+  const pairEl = e.target.closest('[data-pair]');
+  if (pairEl) {
+    S.pair = pairEl.dataset.pair;
+    S.selected.clear();
+    render();
+    return;
+  }
+  const eggEl = e.target.closest('[data-egg]');
+  if (eggEl) {
+    e.preventDefault();
+    const id = eggEl.dataset.egg;
+    const egg = eggById(id);
+    if (!S.pair || !egg.possible.includes(S.pair)) return;
+    if (S.selected.has(id)) S.selected.delete(id); else S.selected.add(id);
+    render();
+    return;
+  }
+  if (e.target.closest('#complete')) {
+    if (!S.pair || !S.selected.size) return;
+    const moved = S.pending.filter((id) => S.selected.has(id));
+    if (!moved.length) return;
+    moved.forEach((id) => S.assigned.push({ eggId: id, pairId: S.pair, auto: false }));
+    S.pending = S.pending.filter((id) => !S.selected.has(id));
+    S.result = { pairId: S.pair, eggs: moved };
+    S.selected.clear();
+    S.pair = null;
+    render();
+    toast('已标注 ' + moved.length + ' 颗');
+  }
+});
+
+let toastTimer = null;
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 1500);
+}
+
+render();
+</script>
+</body>
+</html>
