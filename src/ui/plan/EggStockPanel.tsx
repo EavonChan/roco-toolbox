@@ -77,14 +77,21 @@ function formatEggWeight(weightGrams?:number):string {
   return `${Number((weightGrams/1000).toFixed(3))} kg`;
 }
 /**
- * 详情里「没有获得时间」的原因要分开说（2026-12-02）：
- * - 家园蛋：抓包协议本来就没有这个字段，收进背包 / 认领后才有；
- * - 背包蛋：这次采集包里没有这颗蛋的时间，不能从「最后确认」推断。
+ * 详情里的时间文案（2026-12-06 用户口径）：
+ * - 家园蛋没有「获得时间」（协议里就没有），只显示「首次巡查到」与「最近确认」；
+ * - 「首次巡查到」优先 `firstSeenAt`，升级前的旧行没有这个字段就退回 `lastConfirmedAt`；
+ * - 「最近确认」只表示「最近一次还看到它在」，不代表新蛋。
  */
-function missingObtainedAtText(egg:WorkflowEgg):string {
-  return egg.location==='home'
-    ? '家园蛋协议没有获得时间，收进背包后才有'
-    : '采集数据里没有获得时间';
+function firstSeenText(egg:WorkflowEgg):string {
+  const at=egg.firstSeenAt??egg.lastConfirmedAt;
+  return at?formatEggObtainedAtFull(new Date(at).toISOString()):'暂无';
+}
+function confirmedText(egg:WorkflowEgg):string {
+  return egg.lastConfirmedAt?formatEggObtainedAtFull(new Date(egg.lastConfirmedAt).toISOString()):'暂无';
+}
+/** 背包蛋没有获得时间时的原因：这次采集包里没有这颗蛋的时间，不能从「最近确认」推断。 */
+function missingObtainedAtText():string {
+  return '采集数据里没有获得时间';
 }
 interface EggGuideEntry {
   tier:number; eggGroups:string[]; genderRatio:string;
@@ -512,13 +519,18 @@ export function EggStockPanel({ eggs, species, busy, mutate, collapsibleFilterRa
 
         {/* 关键数值；横屏左栏两列，竖屏三列；时间保留完整值，长文本截断但悬停可看全 */}
         <div className={`grid ${landscape ? 'grid-cols-2' : 'grid-cols-3'} gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-2 py-1.5`}>
-          <div className="col-span-2 min-w-0">
-            <span className="block text-[9px] leading-3 text-slate-400">获得时间</span>
-            <span className="block truncate text-[11px] leading-4 tabular-nums text-slate-700" title={formatEggObtainedAtFull(egg.obtainedAt)||missingObtainedAtText(egg)} data-testid="detail-obtained-at">{formatEggObtainedAtFull(egg.obtainedAt)||missingObtainedAtText(egg)}</span>
-          </div>
-          {egg.location==='home'?<div className="min-w-0">
-            <span className="block text-[9px] leading-3 text-slate-400">最后确认</span>
-            <span className="block truncate text-[11px] leading-4 tabular-nums text-slate-700" title={egg.lastConfirmedAt?formatEggObtainedAtFull(new Date(egg.lastConfirmedAt).toISOString()):'暂无'} data-testid="detail-confirmed-at">{egg.lastConfirmedAt?formatEggObtainedAtFull(new Date(egg.lastConfirmedAt).toISOString()):'暂无'}</span>
+          {egg.location==='home'
+            ? <div className="col-span-2 min-w-0">
+              <span className="block text-[9px] leading-3 text-slate-400">首次巡查到</span>
+              <span className="block truncate text-[11px] leading-4 tabular-nums text-slate-700" title={firstSeenText(egg)} data-testid="detail-first-seen">{firstSeenText(egg)}</span>
+            </div>
+            : <div className="col-span-2 min-w-0">
+              <span className="block text-[9px] leading-3 text-slate-400">获得时间</span>
+              <span className="block truncate text-[11px] leading-4 tabular-nums text-slate-700" title={formatEggObtainedAtFull(egg.obtainedAt)||missingObtainedAtText()} data-testid="detail-obtained-at">{formatEggObtainedAtFull(egg.obtainedAt)||missingObtainedAtText()}</span>
+            </div>}
+          {egg.location==='home'||egg.lastConfirmedAt?<div className="min-w-0">
+            <span className="block text-[9px] leading-3 text-slate-400">最近确认</span>
+            <span className="block truncate text-[11px] leading-4 tabular-nums text-slate-700" title={confirmedText(egg)} data-testid="detail-confirmed-at">{confirmedText(egg)}</span>
           </div>:null}
           <div className="min-w-0">
             <span className="block text-[9px] leading-3 text-slate-400">蛋高</span>

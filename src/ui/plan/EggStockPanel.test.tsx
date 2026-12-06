@@ -1,4 +1,4 @@
-﻿import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { EggStockPanel, EggArt } from './EggStockPanel';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
@@ -166,11 +166,41 @@ test('eggs without a captured time omit the card row and say so in the detail',(
   expect(screen.getByTestId('detail-obtained-at').textContent).toBe('采集数据里没有获得时间');
 });
 
-test('家园蛋详情说明协议本身没有获得时间，不让人以为是采集漏了',()=>{
-  const home={...ordinary,id:'h',location:'home' as const};
+test('家园蛋详情显示「首次巡查到」与「最近确认」，不再出现「获得时间」（2026-12-06 口径）',()=>{
+  const home={...ordinary,id:'h',location:'home' as const,
+    firstSeenAt:Date.parse('2026-12-05T21:30:00+08:00'),
+    lastConfirmedAt:Date.parse('2026-12-06T09:00:00+08:00')};
   render(<EggStockPanel eggs={[home]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]}]} busy={false} mutate={vi.fn()}/>);
   fireEvent.click(screen.getByTestId('stock-card'));
-  expect(screen.getByTestId('detail-obtained-at').textContent).toBe('家园蛋协议没有获得时间，收进背包后才有');
+  const dialog=screen.getByRole('dialog',{name:'蛋详情'});
+  expect(within(dialog).getByText('首次巡查到')).toBeTruthy();
+  expect(within(dialog).getByText('最近确认')).toBeTruthy();
+  expect(within(dialog).queryByText('获得时间')).toBeNull();
+  expect(within(dialog).queryByTestId('detail-obtained-at')).toBeNull();
+  expect(screen.getByTestId('detail-first-seen').textContent).toBe('2026-12-05 21:30');
+  expect(screen.getByTestId('detail-confirmed-at').textContent).toBe('2026-12-06 09:00');
+});
+
+test('家园蛋旧行没有 firstSeenAt 时，「首次巡查到」退回 lastConfirmedAt',()=>{
+  const home={...ordinary,id:'h',location:'home' as const,
+    lastConfirmedAt:Date.parse('2026-11-17T23:02:00+08:00')};
+  render(<EggStockPanel eggs={[home]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]}]} busy={false} mutate={vi.fn()}/>);
+  fireEvent.click(screen.getByTestId('stock-card'));
+  expect(screen.getByTestId('detail-first-seen').textContent).toBe('2026-11-17 23:02');
+  expect(screen.getByTestId('detail-confirmed-at').textContent).toBe('2026-11-17 23:02');
+});
+
+test('背包蛋详情仍用「获得时间」，有最近确认时一起显示',()=>{
+  const bag={...ordinary,id:'b',obtainedAt:'2026-11-17T22:31:00',
+    lastConfirmedAt:Date.parse('2026-11-18T08:05:00+08:00')};
+  render(<EggStockPanel eggs={[bag]} species={[{gameId:3227,key:'p',name:'菊花梨',number:'1',eggGroups:[2]}]} busy={false} mutate={vi.fn()}/>);
+  fireEvent.click(screen.getByTestId('stock-card'));
+  const dialog=screen.getByRole('dialog',{name:'蛋详情'});
+  expect(within(dialog).getByText('获得时间')).toBeTruthy();
+  expect(within(dialog).getByText('最近确认')).toBeTruthy();
+  expect(within(dialog).queryByText('首次巡查到')).toBeNull();
+  expect(screen.getByTestId('detail-obtained-at').textContent).toBe('2026-11-17 22:31');
+  expect(screen.getByTestId('detail-confirmed-at').textContent).toBe('2026-11-18 08:05');
 });
 
 test('目前还在家园的蛋也标自产，不再出现「在地家园」说法',()=>{
