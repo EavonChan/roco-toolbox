@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useLockBodyScroll } from './primitives/useLockBodyScroll';
 import { species } from '../data/catalog';
 import { pendingMothersForStuds } from '../domain/pendingMothers';
 import { speciesDisplayName } from '../domain/speciesName';
@@ -87,6 +88,7 @@ export function HomeMotherDetailDialog({
   currentAccount,
   onClose,
 }: HomeMotherDetailDialogProps) {
+  useLockBodyScroll(true);
   // 手机没有键盘，桌面 / 网页端用 Esc 关
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -175,7 +177,7 @@ export function HomeMotherDetailDialog({
     >
       <button
         type="button"
-        className="absolute inset-0 bg-slate-900/50"
+        className="absolute inset-0 bg-[var(--color-scrim)]"
         aria-label="关闭悬浮窗"
         onClick={onClose}
         data-testid="home-mother-dialog-backdrop"
@@ -184,18 +186,25 @@ export function HomeMotherDetailDialog({
         role="dialog"
         aria-modal="true"
         aria-label="母本详情"
-        className="relative flex max-h-[62%] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
+        className="relative flex max-h-[62%] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[color:var(--color-hero-line)] bg-white"
+        style={{ boxShadow: 'var(--shadow-sheet)' }}
         data-testid="home-mother-dialog"
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="关闭"
-          data-testid="home-mother-dialog-close"
-          className="absolute right-2 top-2 z-20 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-500"
+        <div
+          className="relative flex h-9 shrink-0 items-center justify-end border-b border-[color:var(--color-hero-line)]"
+          data-testid="home-mother-dialog-head"
         >
-          ×
-        </button>
+          <span aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--color-sheet-rule)]" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭"
+            data-testid="home-mother-dialog-close"
+            className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[color:var(--color-hero-line)] bg-transparent text-sm text-[color:var(--color-hero-sub)]"
+          >
+            ×
+          </button>
+        </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3 pt-3">
           {/* 上方：实际配窝卡片（母本 + 她的种公）；卡头只占母本列，两张卡同一行起，顶边对齐 */}
