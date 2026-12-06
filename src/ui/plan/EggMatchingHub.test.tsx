@@ -73,7 +73,9 @@ test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的�
     expect(screen.getByTestId('market-search')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('market-entry-mine'));
-    expect(screen.getByTestId('market-back-browse')).toBeInTheDocument();
+    expect(screen.getByTestId('market-entries-overlay')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '我的货架' })).toBeInTheDocument();
+    expect(screen.getByTestId('market-grid')).toBeInTheDocument();
   } finally {
     state.eggs = previous;
     resetMarketStoreForTest();
