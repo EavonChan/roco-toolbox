@@ -327,6 +327,11 @@ export function formatReport(result) {
   if (result.issues.length > shown.length) {
     lines.push(`  …还有 ${result.issues.length - shown.length} 条，见上方文件`);
   }
+  if (result.notes.length > 0) {
+    lines.push('');
+    lines.push('统计：');
+    for (const note of result.notes) lines.push(`   · ${note}`);
+  }
   lines.push('');
   lines.push('修法：给每条结论补「文件:行号」（首选）或一条能复跑的命令输出；');
   lines.push('      并补「漏审自评」段，写清这轮没审到什么。');
