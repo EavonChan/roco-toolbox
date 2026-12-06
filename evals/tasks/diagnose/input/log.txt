@@ -1,0 +1,28 @@
+# 采集会话日志（测试站 1.6.4/49，2026-12-05 21:14，节选）
+
+> 用户导出的是本机采集器的调试日志，不是完整 pcap。时间轴按毫秒截断。
+
+```
+[21:14:03.112] collector.start mode=battle account=自用
+[21:14:03.980] scene.enter map=秘境 formId=1646
+[21:14:07.421] op=4886 seasonEncounterUnit formId=1646 unitId=778812
+              raw fields: { 1: 43, 7: 30, 12: -97, ... }   # field7=30
+[21:14:07.422] decoded unit { name:"小翼龙", gender:"♂", level:43, voiceDb:-97,
+              natureId:30, natureConfirmed:false, source:"seasonEncounter" }
+[21:14:09.006] op=4890 seasonEncounterRepeat formId=1646 unitId=778812
+              raw fields: { 1: 43, 7: 30, 12: -97, ... }
+[21:14:12.770] battle.ui.render { slot:1, name:"小翼龙", gender:"♂", level:43,
+              voiceDb:-97, nature:"", natureChip:false }
+[21:14:29.330] op=579 captureSucceeded unitId=778812 -> petId=2094417
+              raw fields: { 1: 43, 7: 30, 9: 1.42, 10: 36.5, 15: 2094417, ... }
+[21:14:29.331] mergeEncounterDetail petId=2094417 detail={ level:43, heightCm:1.42,
+              weightGrams:36.5, natureId:30 } -> natureConfirmed 仍为 false
+[21:14:30.004] op=4934 backpackSync pets=118 (未匹配到 petId=2094417，延迟下发)
+[21:14:30.900] hud.render { cards:[{ name:"小翼龙", gender:"♂", level:43, db:-97,
+              nature:"", confirmed:false }] }
+[21:14:40.551] collector.stop reason=user
+[21:14:41.002] nearby.list { name:"小翼龙", nature:"踏实", natureId:30 }   # 附近页同一只
+```
+
+用户补充：隔壁群里另一只「固执」的精灵性格显示正常，只有「踏实」这只不显示；
+重新打开采集后日志与上面完全一致（重放同一份快照）。

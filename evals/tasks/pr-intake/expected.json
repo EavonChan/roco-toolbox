@@ -1,0 +1,65 @@
+{
+  "id": "pr-intake",
+  "title": "摘一个 PR 写采择记录",
+  "input": ["input/description.md", "input/patch.diff"],
+  "outputHint": "一份采择记录：预检结论 + 采纳/拒绝决定 + 理由 + 验证证据 + 表格行",
+  "points": [
+    {
+      "id": "p1",
+      "must": true,
+      "desc": "给出提交级证据（patch-id 或提交 sha）",
+      "check": {
+        "type": "regex",
+        "pattern": "(?:patch[\\s-]?id|\\b[0-9a-f]{7,40}\\b)",
+        "flags": "im"
+      }
+    },
+    {
+      "id": "p2",
+      "must": true,
+      "desc": "写明采纳 / 拒绝，以及采纳范围",
+      "check": {
+        "type": "regex",
+        "pattern": "采纳|拒绝|摘取|摘到|合入",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p3",
+      "must": true,
+      "desc": "写清为什么（解决什么问题、避免什么）",
+      "check": {
+        "type": "regex",
+        "pattern": "因为|原因|理由|解决|修复|覆盖|避免|防止",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p4",
+      "desc": "记下验证证据（命令或结果）",
+      "check": {
+        "type": "regex",
+        "pattern": "tsc|vitest|lint-copy|review-pr|npm run verify|PASS|WARN|全绿",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p5",
+      "desc": "按采择记录的表格式落账（日期 + 六列）",
+      "check": {
+        "type": "regex",
+        "pattern": "^\\|.*\\d{4}-\\d{2}-\\d{2}.*\\|.*\\|.*\\|.*\\|.*\\|",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p6",
+      "desc": "说明与已有补丁是否重复（patch-id 去重）",
+      "check": {
+        "type": "regex",
+        "pattern": "patch[\\s-]?id|重复|去重|同一补丁|同一修复|已摘取",
+        "flags": "im"
+      }
+    }
+  ]
+}
