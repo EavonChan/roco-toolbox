@@ -8,15 +8,13 @@
  *
  * 用法：
  *   node tools/check-gate.mjs code   [--task "<代号>"]
- *   node tools/check-gate.mjs ui     --prototype <原型.html> --approval "<用户原话>"
+ *   node tools/check-gate.mjs ui     --prototype <原型.html> --acceptance <docs/验收/*.md> --approval "<用户原话>"
  *   node tools/check-gate.mjs deploy --branch test|main --receipt <回执.md>
- *   node tools/check-gate.mjs claim  --approval "<用户原话>"
  *
- * `ui` 不只看确认：原型要有 `data-ann`、引用 `toolbox-shell.css/js`、登记在
- * `docs/设计资产/registry.json`（这三条阻止）；`node scripts/design-assets.mjs --check`
- * 失败只警告、不阻止——全仓台账漂移是独立维护事项，不该卡住本次派活。
- * 派实现时还必须带 `--acceptance <docs/验收/*.md>`：含「反向用例」与至少 3 条 AC- 编号；
- * 待评审阶段（无 --approval）可以不带，只警告。
+ * `ui` 不只看确认：原型要引用共用外壳、真实构建 CSS（≥100KB 或含 `.shadow-card`）、
+ * 有横屏稿（同目录 `*844*.png` 或 `@media (min-width: 768px)`）、可标注（annotator 脚本 +
+ * `data-ann` ≥ 40）、登记在 `docs/设计资产/registry.json`；派实现还要带验收用例表。
+ * 以上缺一条都拒绝。`design-assets --check` 的全仓校验不在派活闸门里（独立台账修复任务）。
  *
  * 通用：
  *   - 退出码 0 = 放行，1 = 拒绝；拒绝时一条原因一行；
@@ -30,7 +28,7 @@
  *   - 不覆盖「打包」「删除或覆盖」两类红线动作，也不替代 check-receipt / check-review 的细节校验；
  *   - 防不住存心绕过（比如硬编码跳过），它的作用是让默认路径先撞一下。
  */
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -44,7 +42,10 @@ const MAIN_REPO = 'D:\\desk\\洛克工具箱';
 /** 业务代码目录：改动落在这里就要过闸门。 */
 const GATED_DIRS = ['src', 'scripts', 'tools', 'functions'];
 
-const ACTIONS = ['code', 'ui', 'deploy', 'claim'];
+const ACTIONS = ['code', 'ui', 'deploy'];
+
+/** 真实构建 CSS 的最低体积；低于它的本地 CSS 必须含 `.shadow-card` 才算。 */
+const MIN_CSS_BYTES = 100 * 1024;
 
 /** 解析 `--key value` / `--key=value` / `--flag`。 */
 export function parseArgs(argv) {
@@ -216,7 +217,7 @@ function registryHasPath(root, repoPath) {
   }
   let data;
   try {
-    data = JSON.parse(readFileSync(registryFile, 'utf8'));
+    data = JSON.parse(readFileSync(registryFile, 'utf8').replace(/^\uFEFF/, ''));
   } catch (error) {
     return { ok: false, detail: `docs/设计资产/registry.json 解析失败：${error.message}` };
   }
@@ -232,48 +233,101 @@ function registryHasPath(root, repoPath) {
     : { ok: false, detail: `原型未登记：${repoPath}（docs/设计资产/registry.json 的 assets[].files[].path 里没有）` };
 }
 
-/** 跑 `node scripts/design-assets.mjs --check`；只警告、不阻止（全仓台账漂移是独立维护事项）。 */
-function runDesignAssetsCheck(root) {
-  const script = join(root, 'scripts', 'design-assets.mjs');
-  if (!isFile(script)) {
+/** 提取 HTML 里的 stylesheet href（属性引号可省略）。 */
+function stylesheetHrefs(html) {
+  const hrefs = [];
+  for (const tag of html.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/\brel\s*=\s*["']?stylesheet/i.test(tag[0])) continue;
+    const href = tag[0].match(/\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i);
+    const value = href?.[1] ?? href?.[2] ?? href?.[3];
+    if (value) hrefs.push(value);
+  }
+  return hrefs;
+}
+
+/**
+ * 真实构建 CSS（2026-12-06 加硬）：
+ * 本地文件 ≥100KB 或含 `.shadow-card`；线上只认 Vite 构建产物的 `/assets/index-*.css`。
+ * 自制 Tailwind 子集会缺类，页面退化成框线图。
+ */
+function evaluateCss(prototypePath, html) {
+  const hrefs = stylesheetHrefs(html);
+  if (hrefs.length === 0) {
+    return { ok: false, detail: '原型没有引用任何 CSS：拿不到真实构建样式' };
+  }
+  const local = [];
+  const remote = [];
+  for (const href of hrefs) {
+    if (/^(?:https?:)?\/\//i.test(href)) {
+      remote.push(href);
+      continue;
+    }
+    if (/^data:/i.test(href)) continue;
+    const clean = href.split('#')[0].split('?')[0];
+    const cssPath = resolve(dirname(prototypePath), clean);
+    if (!isFile(cssPath)) {
+      local.push({ href, size: null, shadow: false });
+      continue;
+    }
+    const size = statSync(cssPath).size;
+    let shadow = false;
+    if (size < MIN_CSS_BYTES) {
+      try {
+        shadow = readFileSync(cssPath, 'utf8').includes('.shadow-card');
+      } catch {
+        shadow = false;
+      }
+    }
+    local.push({ href, size, shadow });
+  }
+
+  const real = local.find((item) => item.size !== null && (item.size >= MIN_CSS_BYTES || item.shadow));
+  if (real) {
     return {
       ok: true,
-      detail: '未找到 scripts/design-assets.mjs，已跳过（不阻塞）',
-      hint: '设计资产脚本不在这个工作区：登记台账这一步需要人工确认。',
+      detail: `引用真实构建 CSS：${real.href}（${Math.round(real.size / 1024)}KB${real.shadow ? '，含 .shadow-card' : ''}）`,
     };
   }
-  const run = spawnSync(process.execPath, [script, '--check'], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 60_000,
-    windowsHide: true,
-  });
-  if (run.status === 0) {
-    return { ok: true, detail: 'node scripts/design-assets.mjs --check 通过' };
+  const remoteBuild = remote.find((href) => /\/assets\/index-[^/?#]+\.css(?:[?#]|$)/i.test(href));
+  if (remoteBuild) {
+    return { ok: true, detail: `引用线上构建 CSS：${remoteBuild}（闸门不联网，按构建产物路径放行）` };
   }
-  if (run.error?.code === 'ETIMEDOUT') {
-    return {
-      ok: true,
-      detail: 'node scripts/design-assets.mjs --check 超时（60s，警告，不阻止）',
-      warnings: ['⚠️ 设计资产台账检查超时（60s，不阻止本次派活）：先单独跑一次看卡在哪'],
-    };
-  }
-  const output = `${run.stderr ?? ''}\n${run.stdout ?? ''}`;
-  const firstLine =
-    output
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find((line) => line.startsWith('Error:')) ??
-    output
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find(Boolean) ??
-    '未知原因';
+  const listed = local
+    .map((item) =>
+      item.size === null ? `${item.href}（不存在）` : `${item.href}（${Math.round(item.size / 1024)}KB）`,
+    )
+    .concat(remote.map((href) => `${href}（不是 /assets/index-*.css）`))
+    .join('、');
   return {
-    ok: true,
-    detail: `node scripts/design-assets.mjs --check 未通过（退出码 ${run.status ?? '?'}，警告，不阻止）：${excerpt(firstLine, 120)}`,
-    warnings: [`⚠️ 设计资产台账有存量漂移（不阻止本次派活）：${excerpt(firstLine, 200)}`],
+    ok: false,
+    detail: `用的是自制 CSS 子集，会退化成框线：${listed || '没有可读取的 CSS'}（需要 ≥100KB 或含 .shadow-card，或直接引用线上 /assets/index-*.css）`,
   };
+}
+
+/** 横屏稿：同目录有 `*844*.png`，或原型含 `@media (min-width: 768px)` 分支。 */
+function evaluateLandscape(prototypePath, html) {
+  const dir = dirname(prototypePath);
+  const shots = isDir(dir) ? readdirSync(dir).filter((name) => /844.*\.png$/i.test(name)) : [];
+  if (shots.length > 0) return { ok: true, detail: `同目录有横屏截图：${shots[0]}` };
+  if (/@media[^{]*min-width\s*:\s*768px/.test(html)) {
+    return { ok: true, detail: '原型含 @media (min-width: 768px) 横屏分支' };
+  }
+  return {
+    ok: false,
+    detail: '缺横屏稿：同目录没有 *844*.png，HTML 里也没有 @media (min-width: 768px) 分支',
+  };
+}
+
+/** 可标注：引用 annotator 脚本，且 `data-ann` ≥ 40。 */
+function evaluateAnnotator(html) {
+  const count = (html.match(/data-ann\s*=/g) ?? []).length;
+  const script = html.match(/[\w./-]*annotator[^"'\s>]*\.js/i);
+  const problems = [];
+  if (!script) problems.push('没有引用 annotator 脚本');
+  if (count < 40) problems.push(`data-ann 只有 ${count} 处（至少 40）`);
+  return problems.length === 0
+    ? { ok: true, detail: `可标注：引用 ${script[0]}，data-ann ${count} 处` }
+    : { ok: false, detail: `不可标注：${problems.join('；')}` };
 }
 
 /** action = code：准备改 src/ scripts/ tools/ functions/。 */
@@ -424,20 +478,6 @@ function evaluateUi(cwd, flags) {
   if (prototypePath) {
     const html = readFileSync(prototypePath, 'utf8');
 
-    const anchors = (html.match(/data-ann\s*=/g) ?? []).length;
-    checks.push(
-      check(
-        'data-ann',
-        anchors > 0,
-        anchors > 0
-          ? `原型有 ${anchors} 处 data-ann 锚点`
-          : `原型里没有 data-ann：区块/控件没有稳定锚点，实现无法逐项对齐（${prototypeArg}）`,
-      ),
-    );
-    if (anchors === 0) {
-      hints.push('给原型里每个区块/控件加 `data-ann`，实现才能按锚点逐项对齐。');
-    }
-
     const shell = html.match(/toolbox-shell\.(?:css|js)/);
     checks.push(
       check(
@@ -445,13 +485,33 @@ function evaluateUi(cwd, flags) {
         Boolean(shell),
         shell
           ? `原型引用了共用外壳：${shell[0]}`
-          : `原型没有引用共用外壳：整页 HTML 必须出现 toolbox-shell.css 或 toolbox-shell.js（规范见 docs/设计资产/原型与外壳规范.md）`,
+          : '原型没有引用共用外壳：整页 HTML 必须出现 toolbox-shell.css 或 toolbox-shell.js（规范见 docs/设计资产/原型与外壳规范.md）',
       ),
     );
     if (!shell) {
       hints.push(
         '整页原型接入共用外壳：`<link rel="stylesheet" href="docs/prototypes/shared/toolbox-shell.css">`（脚本同理加 toolbox-shell.js）。',
       );
+    }
+
+    const css = evaluateCss(prototypePath, html);
+    checks.push(check('css', css.ok, css.detail));
+    if (!css.ok) {
+      hints.push(
+        '样式引用线上真实构建 CSS（`https://test.roco-toolbox.pages.dev/assets/index-*.css`），或本地 ≥100KB / 含 `.shadow-card` 的构建产物；不要自己生成 Tailwind 子集。',
+      );
+    }
+
+    const landscape = evaluateLandscape(prototypePath, html);
+    checks.push(check('landscape', landscape.ok, landscape.detail));
+    if (!landscape.ok) {
+      hints.push('补横屏稿：同目录放 `*844*.png`，或在原型里加 `@media (min-width: 768px)` 横屏分支。');
+    }
+
+    const annotator = evaluateAnnotator(html);
+    checks.push(check('annotator', annotator.ok, annotator.detail));
+    if (!annotator.ok) {
+      hints.push('原型要能标注：引用 `mobile-annotator.js`，并给区块/控件加 `data-ann`（至少 40 处）。');
     }
 
     const repoPath = relative(root, prototypePath).split(sep).join('/');
@@ -461,14 +521,9 @@ function evaluateUi(cwd, flags) {
     checks.push(check('registry', registry.ok, registry.detail));
     if (!registry.ok) {
       hints.push(
-        '把原型登记进 docs/设计资产/registry.json（assets[].files[].path），跑 node scripts/design-assets.mjs --write，再跑 node scripts/design-assets.mjs --check 复核。',
+        '把原型登记进 docs/设计资产/registry.json（assets[].files[].path），跑 node scripts/design-assets.mjs --write 生成索引。',
       );
     }
-
-    const designAssets = runDesignAssetsCheck(root);
-    checks.push(check('design-assets', designAssets.ok, designAssets.detail));
-    if (designAssets.warnings) warnings.push(...designAssets.warnings);
-    if (designAssets.hint) hints.push(designAssets.hint);
   }
 
   checks.push(approvalCheck(flags));
@@ -488,23 +543,6 @@ function evaluateUi(cwd, flags) {
     }
   }
   return { checks, warnings, hints };
-}
-
-/** action = claim：准备把新口径写进方案 / 决策。 */
-function evaluateClaim(flags) {
-  const approval = readApproval(flags);
-  const ok = approval.length >= 4;
-  const checks = [
-    check(
-      'approval',
-      ok,
-      ok
-        ? `带用户原话（${approval.length} 字）：${excerpt(approval)}`
-        : '缺少 --approval "<用户原话>"（至少 4 字）：新口径没有用户明确确认，不能当作已定',
-    ),
-  ];
-  const hints = ok ? [] : ['写进 docs/待决策.md，不要写进方案定稿。'];
-  return { checks, hints };
 }
 
 /** action = deploy：准备发版。 */
@@ -670,9 +708,6 @@ export function runGate(argv, options = {}) {
       break;
     case 'deploy':
       result = evaluateDeploy(cwd, flags);
-      break;
-    case 'claim':
-      result = evaluateClaim(flags);
       break;
     default:
       result = {

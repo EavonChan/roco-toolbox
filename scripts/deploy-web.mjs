@@ -37,6 +37,9 @@ const dryRun = flag('--dry-run');
 const approveProduction = flag('--approve-production');
 const allowBehindTest = flag('--allow-behind-test');
 const expectHash = value('--expect-hash');
+if (allowBehindTest) {
+  console.warn('[提示] --allow-behind-test 已不再需要：正式发版只看 release 血缘，落后 test 只警告（2026-12-06 起）。');
+}
 
 const fail = (message) => {
   console.error(`\n[发版中止] ${message}\n`);
@@ -160,23 +163,21 @@ if (headSha) {
     const ahead = git(['rev-list', '--count', `${ref}..HEAD`]);
     const behind = git(['rev-list', '--count', `HEAD..${ref}`]);
     if (ahead === null || behind === null) continue;
-    const warn = ref === 'origin/test' && Number(behind) > 0
-      ? `  ← 落后 test ${behind} 个提交，可能把别人的改动回退掉`
+    const note = ref === 'origin/test' && Number(behind) > 0
+      ? '  ← 落后 test（只警告；正式只按 release 血缘放行）'
       : '';
-    console.log(`${ref.padEnd(14)}: 领先 ${ahead} / 落后 ${behind}${warn}`);
+    console.log(`${ref.padEnd(14)}: 领先 ${ahead} / 落后 ${behind}${note}`);
   }
+  // 正式发版只认 release 血缘（2026-12-06 收窄）：HEAD 必须在 origin/release 上。
+  // 落后 test 只警告——release 线本来就落后 test，旧规则会把正常发版逼成「加 --allow-behind-test 绕过」。
   if (branch === 'main') {
     const behindTest = git(['rev-list', '--count', `HEAD..origin/test`]);
     if (behindTest && Number(behindTest) > 0) {
-      if (!allowBehindTest) {
-        fail(`这份产物落后 origin/test ${behindTest} 个提交：用旧分支发正式会把已经上线的改动回退。先合回 test 再发（或加 --allow-behind-test 恢复已知良好构建）。`);
-      } else {
-        console.warn(`[警告] --allow-behind-test：允许落后 origin/test ${behindTest} 个提交发正式，仅用于恢复已知良好构建，事后必须说明原因。`);
+      console.warn(`[警告] HEAD 落后 origin/test ${behindTest} 个提交：正式站按 release 血缘放行，test 上这些改动不会随本次上线；请确认构建源没拿错。`);
     }
     const aheadRelease = git(['rev-list', '--count', `origin/release..HEAD`]);
-    if (aheadRelease && Number(aheadRelease) > 0 && !allowBehindTest) {
+    if (aheadRelease && Number(aheadRelease) > 0) {
       fail(`HEAD 有 ${aheadRelease} 个 origin/release 没有的提交：正式站必须从 release 构建，先把改动合进 release 再发。`);
-      }
     }
   }
 } else {
