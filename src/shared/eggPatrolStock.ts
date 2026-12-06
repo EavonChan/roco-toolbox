@@ -118,11 +118,13 @@ function parentInfo(parent: PatrolParent, index?: EggLabelIndex): EggParentInfo 
     nature: natureOf(parent, index),
     body: bodyOf(parent, index),
     voice: voiceLabelOf(parent.voiceDb),
+    ...(parent.voiceDb != null ? { voiceDb: parent.voiceDb } : {}),
     ...(academy ? { nestName: '学院小窝', academy: true } : ordinary ? { nestName: '普通小窝' } : {}),
   };
 }
 
-function parentsInfo(egg: PatrolEgg, index?: EggLabelIndex): EggParentsInfo | undefined {
+/** 家园蛋 → 蛋仓父母信息（巡查 / 机器人入库共用）；生蛋记录也用它，口径只有这一份。 */
+export function parentsInfo(egg: PatrolEgg, index?: EggLabelIndex): EggParentsInfo | undefined {
   const mother = egg.mother ? parentInfo(egg.mother, index) : undefined;
   const fathers = egg.fathers.map(father => parentInfo(father, index));
   if (!mother && fathers.length === 0) return undefined;
@@ -146,7 +148,7 @@ export interface InferredLabels {
  * `greenNest`。判定与展示/合并共用 `hasAcademyParent`（父母里有 `academy: true` 即可，
  * 不要求恰好一只、也不要求它有性格）。
  */
-function isGreenNestEgg(egg: PatrolEgg, parents?: EggParentsInfo): boolean {
+export function isGreenNestEgg(egg: PatrolEgg, parents?: EggParentsInfo): boolean {
   return egg.nestConfigId === ACADEMY_NEST_CONFIG_ID || hasAcademyParent(parents);
 }
 
