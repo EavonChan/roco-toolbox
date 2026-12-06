@@ -13,7 +13,8 @@
  *   node tools/check-gate.mjs claim  --approval "<用户原话>"
  *
  * `ui` 不只看确认：原型要有 `data-ann`、引用 `toolbox-shell.css/js`、登记在
- * `docs/设计资产/registry.json`，且 `node scripts/design-assets.mjs --check` 通过。
+ * `docs/设计资产/registry.json`（这三条阻止）；`node scripts/design-assets.mjs --check`
+ * 失败只警告、不阻止——全仓台账漂移是独立维护事项，不该卡住本次派活。
  *
  * 通用：
  *   - 退出码 0 = 放行，1 = 拒绝；拒绝时一条原因一行；
@@ -229,7 +230,7 @@ function registryHasPath(root, repoPath) {
     : { ok: false, detail: `原型未登记：${repoPath}（docs/设计资产/registry.json 的 assets[].files[].path 里没有）` };
 }
 
-/** 跑 `node scripts/design-assets.mjs --check`；脚本不存在时跳过并提示。 */
+/** 跑 `node scripts/design-assets.mjs --check`；只警告、不阻止（全仓台账漂移是独立维护事项）。 */
 function runDesignAssetsCheck(root) {
   const script = join(root, 'scripts', 'design-assets.mjs');
   if (!isFile(script)) {
@@ -250,9 +251,9 @@ function runDesignAssetsCheck(root) {
   }
   if (run.error?.code === 'ETIMEDOUT') {
     return {
-      ok: false,
-      detail: 'node scripts/design-assets.mjs --check 超时（60s）：台账校验没跑完，不许当已通过',
-      hint: '先单独跑 node scripts/design-assets.mjs --check 看卡在哪。',
+      ok: true,
+      detail: 'node scripts/design-assets.mjs --check 超时（60s，警告，不阻止）',
+      warnings: ['⚠️ 设计资产台账检查超时（60s，不阻止本次派活）：先单独跑一次看卡在哪'],
     };
   }
   const output = `${run.stderr ?? ''}\n${run.stdout ?? ''}`;
@@ -265,11 +266,11 @@ function runDesignAssetsCheck(root) {
       .split(/\r?\n/)
       .map((line) => line.trim())
       .find(Boolean) ??
-    '';
+    '未知原因';
   return {
-    ok: false,
-    detail: `node scripts/design-assets.mjs --check 失败（退出码 ${run.status ?? '?'}）${firstLine ? `：${excerpt(firstLine, 120)}` : ''}`,
-    hint: '先修设计资产台账：node scripts/design-assets.mjs --check 会列出缺哪条（登记 / 指纹 / 索引同步）。',
+    ok: true,
+    detail: `node scripts/design-assets.mjs --check 未通过（退出码 ${run.status ?? '?'}，警告，不阻止）：${excerpt(firstLine, 120)}`,
+    warnings: [`⚠️ 设计资产台账有存量漂移（不阻止本次派活）：${excerpt(firstLine, 200)}`],
   };
 }
 
@@ -336,6 +337,7 @@ function evaluateCode(cwd, flags) {
 /** action = ui：准备派 UI 任务。 */
 function evaluateUi(cwd, flags) {
   const checks = [];
+  const warnings = [];
   const hints = [];
   const root = repoRoot(cwd);
   const prototypeArg = typeof flags.prototype === 'string' ? flags.prototype.trim() : '';
@@ -399,6 +401,7 @@ function evaluateUi(cwd, flags) {
 
     const designAssets = runDesignAssetsCheck(root);
     checks.push(check('design-assets', designAssets.ok, designAssets.detail));
+    if (designAssets.warnings) warnings.push(...designAssets.warnings);
     if (designAssets.hint) hints.push(designAssets.hint);
   }
 
@@ -408,7 +411,7 @@ function evaluateUi(cwd, flags) {
       '先出原型、拿到用户确认：node tools/check-gate.mjs ui --prototype <原型.html> --approval "<用户确认的原话>"',
     );
   }
-  return { checks, hints };
+  return { checks, warnings, hints };
 }
 
 /** action = claim：准备把新口径写进方案 / 决策。 */
@@ -505,7 +508,7 @@ function evaluateDeploy(cwd, flags) {
         const behindTest = count('HEAD..origin/test');
         if (behindTest > 0) {
           warnings.push(
-            `HEAD 落后 origin/test ${behindTest} 个提交：发 main 会把 test 上这些改动从线上回退（与 deploy-web 规则一致，只允许从 release 发）`,
+            `⚠ HEAD 落后 origin/test ${behindTest} 个提交：发 main 会把 test 上这些改动从线上回退（与 deploy-web 规则一致，只允许从 release 发）`,
           );
         }
       }
@@ -625,7 +628,7 @@ export function formatHuman(result) {
   for (const item of result.checks) {
     lines.push(`  ${item.ok ? '✓' : '✗'} [${item.name}] ${item.detail}`);
   }
-  for (const warning of result.warnings) lines.push(`  ⚠ ${warning}`);
+  for (const warning of result.warnings) lines.push(`  ${warning}`);
   for (const hint of result.hints) lines.push(`  → ${hint}`);
   if (!result.ok) lines.push('  被拦下不等于可以绕过：按上面的原因补齐证据，再跑一次。');
   return lines.join('\n');

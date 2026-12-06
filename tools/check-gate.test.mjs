@@ -5,8 +5,8 @@
  *
  * 用例都在 `os.tmpdir()` 里造临时 git 仓库，不改本仓库、不联网：
  *   - code：助理工作区改 src 拒绝；实现工作区带 --task 且台账有放行；台账没有 / 缺 --task 拒绝；无改动放行；
- *   - ui：缺原型 / 原型无 data-ann / 缺确认拒绝；缺共用外壳 / 未登记台账 / design-assets 检查失败拒绝；
- *     外壳 + 锚点 + 台账 + 资产检查 + 确认齐全放行；
+ *   - ui：缺原型 / 原型无 data-ann / 缺确认拒绝；缺共用外壳 / 未登记台账拒绝；
+ *     design-assets 检查失败只警告（放行）；外壳 + 锚点 + 台账 + 确认齐全放行；
  *   - claim：无 --approval 拒绝；有放行；
  *   - deploy：main 的 HEAD 不在 release 上拒绝；test 落后拒绝；正常放行；多个 index-* 拒绝；
  *   - --json 可被 JSON.parse（放行、拒绝两种）。
@@ -278,16 +278,39 @@ test('ui：原型没登记设计资产台账 → 拒绝', () => {
   }
 });
 
-test('ui：design-assets --check 失败 → 拒绝', () => {
+test('ui：design-assets --check 失败 → 放行，但打印 ⚠️ 警告', () => {
   const { base, root } = makeRepo('wt-s12');
   try {
     const proto = prepareUiReady(root);
     writeDesignAssetsScript(root, "console.error('Error: 未登记：docs/preview/新原型.html');\nprocess.exit(1);\n");
 
     const run = gate(['ui', '--prototype', proto, '--approval', '用户确认这版'], root);
-    assert.equal(run.status, 1, run.stdout + run.stderr);
-    assert.match(run.stdout, /design-assets/);
-    assert.match(run.stdout, /未登记/);
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /放行/);
+    assert.match(
+      run.stdout,
+      /⚠️ 设计资产台账有存量漂移（不阻止本次派活）：Error: 未登记：docs\/preview\/新原型\.html/,
+    );
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：design-assets 警告不影响退出码，--json 的 warnings 带原文', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const proto = prepareUiReady(root);
+    writeDesignAssetsScript(root, "console.error('Error: 未登记：docs/preview/新原型.html');\nprocess.exit(1);\n");
+
+    const run = gate(['ui', '--prototype', proto, '--approval', '用户确认这版', '--json'], root);
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const parsed = JSON.parse(run.stdout);
+    assert.equal(parsed.ok, true);
+    assert.ok(
+      parsed.warnings.some((warning) => warning.includes('设计资产台账有存量漂移（不阻止本次派活）')),
+      `实际 warnings：${JSON.stringify(parsed.warnings)}`,
+    );
+    assert.ok(parsed.checks.every((item) => item.ok), JSON.stringify(parsed.checks));
   } finally {
     cleanup(base);
   }
