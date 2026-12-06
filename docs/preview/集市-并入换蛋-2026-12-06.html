@@ -33,9 +33,6 @@
   .view-tabs{display:grid;grid-template-columns:1fr 1fr;gap:0;flex:1;min-width:0;background:#f1f5f9;border-radius:9px;padding:3px}
   .view-tabs button{min-height:32px;border:0;background:transparent;border-radius:7px;font-size:12px;color:var(--mut);white-space:nowrap}
   .view-tabs button.on{background:#fff;color:var(--acc);font-weight:700;box-shadow:0 1px 2px rgba(15,23,42,.08)}
-  .mini{min-height:32px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:0 7px;font-size:10.5px;color:#475569;white-space:nowrap;flex:0 0 auto}
-  .mini b{font-weight:600;color:var(--mut);margin-left:2px}
-  .mini b.amber{color:#d97706}
   .btn{min-height:30px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 10px;font-size:11.5px;color:#475569;white-space:nowrap}
   .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
   .btn.small{min-height:27px;padding:0 8px;font-size:10.5px}
@@ -380,8 +377,6 @@ function hubRow(){
     + '<button type="button" data-hub="mine" class="' + (S.hubTab==='mine'?'on':'') + '">我的收集</button>'
     + '<button type="button" data-hub="market" class="' + (S.hubTab==='market'?'on':'') + '">集市</button>'
     + '</div>'
-    + '<button type="button" class="mini">蛋仓 <b>3</b></button>'
-    + '<button type="button" class="mini">我的换蛋 <b class="amber">4</b></button>'
     + '</div>';
 }
 
@@ -396,6 +391,8 @@ function collectionView(){
 
 function entriesRow(){
   return '<div class="entries-row" data-ann="market-entries">'
+    + '<button type="button" class="entry-link" data-view="stock">蛋仓<b>' + mine().length + '</b></button>'
+    + '<span class="dot">·</span>'
     + '<button type="button" class="entry-link" data-view="shelf">我的货架<b>' + mine().length + '</b></button>'
     + '<span class="dot">·</span>'
     + '<button type="button" class="entry-link" data-view="orders">我的订单<b>' + ORDERS.length + '</b></button>'
@@ -631,6 +628,18 @@ function browseView(){
     + content;
 }
 
+function stockView(){
+  const rows = mine().map(e => '<div class="row" data-ann="stock-row" data-egg-id="' + e.id + '">'
+    + '<span class="egg small ' + e.egg + '"></span>'
+    + '<div class="grow"><strong>' + esc(e.species) + '</strong><small>' + esc(e.body) + ' · ' + esc(e.voice) + ' · 在售</small></div>'
+    + '<span class="price">' + e.price + '</span>'
+    + '<button type="button" class="btn small" data-state="' + (e.parents ? 'listing' : 'listing-noparents') + '">上架</button>'
+    + '</div>').join('');
+  return '<div class="subhead"><button type="button" class="back" data-state="browse">‹ 集市</button><strong>我的蛋仓</strong></div>'
+    + '<div class="list" data-ann="stock-list">' + (rows || '<div class="empty">你的蛋仓还空着</div>') + '</div>'
+    + '<p class="hint">从蛋仓点「上架」→ 必填价格；没有父母记录的蛋先标父母。</p>';
+}
+
 function mineView(){
   const rows = mine().map(e => {
     const disabled = e.ordered;
@@ -746,6 +755,7 @@ function renderPage(){
   if (S.state === 'profile') { $('#page').innerHTML = profileView(); return; }
   if (S.state === 'listing') { $('#page').innerHTML = marketView() + listingModal(); return; }
   if (S.state === 'listing-noparents') { $('#page').innerHTML = marketView() + listingModal(true); return; }
+  if (S.state === 'stock') { $('#page').innerHTML = stockView(); return; }
   const body = S.hubTab === 'mine' ? collectionView() : marketView();
   $('#page').innerHTML = body + (S.parentEggId ? parentModal() : '');
 }
@@ -766,7 +776,7 @@ function setState(name){
   S.filtersOpen = name === 'filtered';
   S.activeDim = name === 'filtered' ? 'eggGroups' : null;
   S.eggMode = name === 'filtered' ? 'dual' : 'multi';
-  if (name === 'browse' || name === 'listing' || name === 'listing-noparents' || name === 'collapsed') S.filters = { q:'', natures:[], bodies:[], voices:[], eggGroups:[], min:'', max:'' };
+  if (name === 'browse' || name === 'listing' || name === 'listing-noparents' || name === 'collapsed' || name === 'stock') S.filters = { q:'', natures:[], bodies:[], voices:[], eggGroups:[], min:'', max:'' };
   if (name === 'filtered') S.filters = { q:'', natures:[], bodies:[], voices:[], eggGroups:['2','5'], min:'', max:'' };
   if (name === 'shelf' || name === 'orders') S.filters = { q:'', natures:[], bodies:[], voices:[], eggGroups:[], min:'', max:'' };
   render();
@@ -820,6 +830,7 @@ document.addEventListener('click', (event) => {
   }
   if (target.dataset.hub) { S.hubTab = target.dataset.hub; S.state = 'browse'; render(); return; }
   if (target.dataset.view) {
+    if (target.dataset.view === 'stock') { setState('stock'); return; }
     if (S.state === 'profile') { S.state = 'orders'; S.hubTab = 'market'; S.view = 'orders'; render(); return; }
     S.view = target.dataset.view; render(); return;
   }
@@ -874,7 +885,7 @@ S.demo = params.get('demo') !== '0';
 S.signed = params.get('signed') === '1';
 if (!S.demo) $('#demo').style.display = 'none';
 const preset = params.get('state');
-setState(['browse','collapsed','filtered','listing','listing-noparents','profile','orders','shelf','mine','compare'].includes(preset) ? preset : 'browse');
+setState(['browse','collapsed','filtered','listing','listing-noparents','profile','orders','shelf','stock','mine','compare'].includes(preset) ? preset : 'browse');
 </script>
 </body>
 </html>
