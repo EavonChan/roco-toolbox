@@ -30,7 +30,7 @@
 </head>
 <body>
 <h1>「我的订单 / 我的货架」图标定稿</h1>
-<div class="sub">订单＝A 清单（你已选）；货架＝两层架子（上左一颗、下两颗）。两个图标同参数：24×24 描边、线宽 1.9、跟随主题色。</div>
+<div class="sub">订单＝A 清单（你已选）；货架＝两根竖杆 + 三根横杆（两层，上左一颗、下两颗）。两个图标同参数：24×24 描边、线宽 1.9、跟随主题色。</div>
 
 <div class="big">
   <div class="cell">
@@ -42,14 +42,16 @@
   </div>
   <div class="cell">
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
-      <ellipse cx="8" cy="7.2" rx="2" ry="2.8"/>
-      <rect x="3.5" y="10" width="17" height="2" rx="1"/>
-      <ellipse cx="8.8" cy="13" rx="2" ry="2.8"/>
-      <ellipse cx="15.2" cy="13" rx="2" ry="2.8"/>
-      <rect x="3.5" y="15.8" width="17" height="2" rx="1"/>
-      <path d="M5.5 17.8v3"/><path d="M18.5 17.8v3"/>
+      <path d="M6 4v16"/>
+      <path d="M18 4v16"/>
+      <path d="M5 4h14"/>
+      <path d="M5 12h14"/>
+      <path d="M5 20h14"/>
+      <ellipse cx="9" cy="9.2" rx="2" ry="2.8"/>
+      <ellipse cx="8.5" cy="17.2" rx="2" ry="2.8"/>
+      <ellipse cx="14.5" cy="17.2" rx="2" ry="2.8"/>
     </svg>
-    <span>货架 · 两层两蛋</span>
+    <span>货架 · 双杆三层</span>
   </div>
 </div>
 
@@ -62,7 +64,7 @@
         <span class="t">我的订单</span><span class="n">3</span>
       </div>
       <div class="entry">
-        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><ellipse cx="8" cy="7.2" rx="2" ry="2.8"/><rect x="3.5" y="10" width="17" height="2" rx="1"/><ellipse cx="8.8" cy="13" rx="2" ry="2.8"/><ellipse cx="15.2" cy="13" rx="2" ry="2.8"/><rect x="3.5" y="15.8" width="17" height="2" rx="1"/><path d="M5.5 17.8v3"/><path d="M18.5 17.8v3"/></svg></span>
+        <span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M6 4v16"/><path d="M18 4v16"/><path d="M5 4h14"/><path d="M5 12h14"/><path d="M5 20h14"/><ellipse cx="9" cy="9.2" rx="2" ry="2.8"/><ellipse cx="8.5" cy="17.2" rx="2" ry="2.8"/><ellipse cx="14.5" cy="17.2" rx="2" ry="2.8"/></svg></span>
         <span class="t">我的货架</span><span class="n">2</span>
       </div>
     </div>
@@ -77,11 +79,11 @@
         <span class="t" style="font-size:12px">我的订单</span>
       </div>
       <div class="entry" style="padding:10px 12px">
-        <span class="ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><ellipse cx="8" cy="7.2" rx="2" ry="2.8"/><rect x="3.5" y="10" width="17" height="2" rx="1"/><ellipse cx="8.8" cy="13" rx="2" ry="2.8"/><ellipse cx="15.2" cy="13" rx="2" ry="2.8"/><rect x="3.5" y="15.8" width="17" height="2" rx="1"/><path d="M5.5 17.8v3"/><path d="M18.5 17.8v3"/></svg></span>
+        <span class="ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M6 4v16"/><path d="M18 4v16"/><path d="M5 4h14"/><path d="M5 12h14"/><path d="M5 20h14"/><ellipse cx="9" cy="9.2" rx="2" ry="2.8"/><ellipse cx="8.5" cy="17.2" rx="2" ry="2.8"/><ellipse cx="14.5" cy="17.2" rx="2" ry="2.8"/></svg></span>
         <span class="t" style="font-size:12px">我的货架</span>
       </div>
     </div>
-    <div class="note">两层板之间留 3.8px，14px 下不会糊成一片。</div>
+    <div class="note">两根竖杆贯通、三根横杆分层，14px 下蛋与杆之间仍留得开。</div>
   </div>
 </div>
 
@@ -99,13 +101,14 @@
 // 货架（架子摆蛋）
 &lt;svg viewBox="0 0 24 24" className="size-[15px]" fill="none" stroke="currentColor"
      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden&gt;
-  &lt;ellipse cx="8" cy="7.2" rx="2" ry="2.8" /&gt;
-  &lt;rect x="3.5" y="10" width="17" height="2" rx="1" /&gt;
-  &lt;ellipse cx="8.8" cy="13" rx="2" ry="2.8" /&gt;
-  &lt;ellipse cx="15.2" cy="13" rx="2" ry="2.8" /&gt;
-  &lt;rect x="3.5" y="15.8" width="17" height="2" rx="1" /&gt;
-  &lt;path d="M5.5 17.8v3" /&gt;
-  &lt;path d="M18.5 17.8v3" /&gt;
+  &lt;path d="M6 4v16" /&gt;
+  &lt;path d="M18 4v16" /&gt;
+  &lt;path d="M5 4h14" /&gt;
+  &lt;path d="M5 12h14" /&gt;
+  &lt;path d="M5 20h14" /&gt;
+  &lt;ellipse cx="9" cy="9.2" rx="2" ry="2.8" /&gt;
+  &lt;ellipse cx="8.5" cy="17.2" rx="2" ry="2.8" /&gt;
+  &lt;ellipse cx="14.5" cy="17.2" rx="2" ry="2.8" /&gt;
 &lt;/svg&gt;</pre>
   <p class="note">纯描边、<code>currentColor</code>，深浅主题同一份代码；蛋的形状用椭圆而非实心，缩到 14px 不糊。</p>
 </div>
