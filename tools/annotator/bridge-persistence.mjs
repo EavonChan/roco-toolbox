@@ -77,22 +77,32 @@ const anchored = await page.evaluate(({ testid, text }) => {
 }, { testid: picked.testid, text: picked.text });
 if (!anchored) throw new Error('找不到选中的 span');
 console.log(`选择器：${anchored.selector}`);
-console.log(`锚点：${anchored.ann} · 当前 DOM data-ann=${anchored.liveAnn} · querySelector 命中=${anchored.located}`);
+console.log(
+  `锚点：${anchored.ann} · 当前 DOM data-ann=${anchored.liveAnn === null ? '未写（桥当前只记录，见 SOURCE.md）' : anchored.liveAnn} · querySelector 命中=${anchored.located}`,
+);
 
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(1800);
 
 const after = await page.evaluate((selector) => {
   if (!window.__ROCO_ANN_BRIDGE__) return { bridge: false };
-  window.__ROCO_ANN_BRIDGE__.rehydrate();
+  const resolved = window.__ROCO_ANN_BRIDGE__.rehydrate();
   const el = document.querySelector(selector);
-  return { bridge: true, hit: !!el, ann: el ? el.getAttribute('data-ann') : null, stamped: document.querySelectorAll('[data-testid][data-ann]').length };
+  return {
+    bridge: true,
+    resolved,
+    hit: !!el,
+    ann: el ? el.getAttribute('data-ann') : null,
+    stamped: document.querySelectorAll('[data-testid][data-ann]').length,
+  };
 }, anchored.selector);
 
-console.log(`刷新后：bridge=${after.bridge} · querySelector 命中=${after.hit} · data-ann=${after.ann} · 预打属性=${after.stamped} 个`);
+console.log(
+  `刷新后：bridge=${after.bridge} · rehydrate 解析=${after.resolved} · querySelector 命中=${after.hit} · data-ann=${after.ann === null ? '未写' : after.ann} · 预打属性=${after.stamped} 个`,
+);
 await browser.close();
 
-if (!after.hit || after.ann !== anchored.ann) {
-  throw new Error(`刷新后定位失败：命中=${after.hit} ann=${after.ann} 期望=${anchored.ann}`);
+if (!after.hit || after.resolved < 1) {
+  throw new Error(`刷新后定位失败：命中=${after.hit} 解析=${after.resolved}`);
 }
-console.log('PASS：刷新后仍能按选择器定位，且 data-ann 已补回');
+console.log('PASS：选择器刷新后仍能定位；桥只记录锚点，不改写原始 DOM');

@@ -26,6 +26,16 @@
   var CSS_HREF = '/mobile-annotator.css';
   var toastTimer = null;
 
+  /**
+   * 是否把锚点写成 DOM 属性。当前固定 false：
+   * S10（3dd7c71）的 applyAllMoves() 会遍历 [data-ann] 元素，按 selectorFor(el) 反查
+   * 挪动记录；桥一旦给元素打上 data-ann，selectorFor 就变成 [data-ann="…"]，和保存时
+   * 记录的 sel 对不上，于是把刚挪动的位移复位成 0（实测：拖动后 transform 变回空）。
+   * 所以本版只记录 selector → ann，不写 DOM；等 S10 修好 applyAllMoves 的按 id 匹配
+   * （或改成用 resolveSel 比对）再打开这里即可，其余代码不用动。
+   */
+  var STAMP_ANCHORS = false;
+
   // 注入在模块里执行，S10 的脚本要读 window.__ANN_KEY 决定 localStorage 键，必须先设
   window.__ANN_KEY = STORAGE_KEY;
 
@@ -141,27 +151,27 @@
     return null;
   }
 
-  /** 保存时调用：给这个元素补唯一 data-ann，并把映射记进本机。 */
+  /** 保存时调用：记录 selector → 唯一 ann；默认不写 DOM（见 STAMP_ANCHORS 注释）。 */
   function ensureAnchor(el, selector) {
     if (!el || el.nodeType !== 1) return null;
     var sel = selector || selectorOf(el);
     if (!sel) return null;
     var record = findRecord(sel);
     var id = record ? record.ann : anchorId(sel);
-    if (!el.hasAttribute('data-ann')) el.setAttribute('data-ann', id);
+    if (STAMP_ANCHORS && !el.hasAttribute('data-ann')) el.setAttribute('data-ann', id);
     if (!record) {
       anchors.push({
         page: pageKey(),
         selector: sel,
-        ann: el.getAttribute('data-ann'),
+        ann: id,
         at: new Date().toISOString(),
       });
       saveAnchors();
     }
-    return { selector: sel, ann: el.getAttribute('data-ann') };
+    return { selector: sel, ann: id };
   }
 
-  /** 刷新 / 重渲染后按记录把 data-ann 补回去；只碰记录里的元素。 */
+  /** 统计本页记录里还能用选择器定位到的条数；默认不写 DOM（见 STAMP_ANCHORS）。 */
   function rehydrate() {
     var page = pageKey();
     var hit = 0;
@@ -174,7 +184,7 @@
         return;
       }
       if (!el) return;
-      if (!el.hasAttribute('data-ann')) el.setAttribute('data-ann', record.ann);
+      if (STAMP_ANCHORS && !el.hasAttribute('data-ann')) el.setAttribute('data-ann', record.ann);
       hit++;
     });
     return hit;

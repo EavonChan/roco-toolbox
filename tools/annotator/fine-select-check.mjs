@@ -35,11 +35,11 @@ await page.waitForTimeout(1500);
 const boot = await page.evaluate(() => ({
   root: !!document.querySelector('#ma-root'),
   stamped: document.querySelectorAll('[data-testid][data-ann]').length,
-  fine: (document.querySelector('#ma-fine') || {}).textContent || '',
+  settings: !!document.querySelector('#ma-settings'),
   parentBtn: !!document.querySelector('#ma-parent'),
 }));
 if (!boot.root) throw new Error('S10 没有挂载');
-console.log(`注入后：S10 已挂载 · 预打 data-ann=${boot.stamped} 个 · 精细按钮「${boot.fine}」· 选中父级按钮=${boot.parentBtn}`);
+console.log(`注入后：S10 已挂载 · 预打 data-ann=${boot.stamped} 个 · 设置按钮=${boot.settings} · 选中父级按钮=${boot.parentBtn}`);
 
 const picked = await page.evaluate(() => {
   const spans = Array.from(document.querySelectorAll('span:not([data-testid])'));
