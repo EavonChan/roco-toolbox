@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildEggSearchIndex } from '../domain/petFilters';
 import type { OwnedPet } from '../domain/types';
 import { eggGroupNames, species } from '../data/catalog';
 import type { CollectionLocation, NavigationIntent } from './navigation';
 import { MyPets } from './MyPets';
 import { SimulatedBackpack } from './SimulatedBackpack';
+import { SimAccountSwitch } from './SimAccountSwitch';
 import { MotherView } from './MotherView';
 import { StudCollection } from './StudCollection';
 import { useCollectionSummary } from './useCollectionSummary';
 import { useMotherSuggestions } from './useMotherSuggestions';
 import { useAccountFilter } from './accountFilterStore';
 import { AccountFilterBar } from './AccountFilterBar';
+import { sortAccountNames } from './accountOrder';
 import { useOwnedPets } from './useOwnedPets';
 import {
   clearInventoryFilters,
@@ -132,11 +134,90 @@ export function Collection({
   const [simBagOpen, setSimBagOpen] = useState(false);
   /** 右侧筛选栏回传的精灵；null = 还没算，先用全量 */
   const [simFilteredPets, setSimFilteredPets] = useState<OwnedPet[] | null>(null);
-  // 仿真背包只在横屏提供；转到竖屏时直接收起，避免 6×5 网格被挤扁
+  /** 仿真背包当前账号：由右侧标题栏的账号切换控制（2026-12-06 用户口径） */
+  const [simAccount, setSimAccount] = useState('');
+  const { accounts } = useOwnedPets();
+  const { excluded, toggleAccount } = useAccountFilter();
+  const sortedAccounts = useMemo(() => sortAccountNames(accounts), [accounts]);
+  const visibleAccounts = useMemo(
+    () => accounts.filter((account) => !excluded.has(account)),
+    [accounts, excluded],
+  );
+  const activeSimAccount = visibleAccounts.includes(simAccount)
+    ? simAccount
+    : (visibleAccounts[0] ?? '');
+  /** 切号时如果这个号被右侧账号筛选排除了，顺手纳入：否则切过去是空背包（2026-12-06 用户反馈） */
+  const switchSimAccount = useCallback(
+    (account: string) => {
+      setSimAccount(account);
+      if (excluded.has(account)) toggleAccount(account);
+    },
+    [excluded, toggleAccount],
+  );
+  // 仿真背包只在横屏提供；转到竖屏时直接收起，回到精灵背包（2026-12-06 用户口径）
   const landscape = useLandscape();
   useEffect(() => {
     if (!landscape) setSimBagOpen(false);
   }, [landscape]);
+
+  /** 仿真页外壳：聚焦筛选输入框时锁住高度，输入法不压扁 30 格（2026-12-06） */
+  const simShellRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!simBagOpen) return;
+    const shell = simShellRef.current;
+    if (!shell) return;
+    const lockHeight = () => {
+      if (shell.dataset.imeLock === '1') return;
+      const height = shell.getBoundingClientRect().height;
+      // jsdom / 尚未排版时高度为 0，不锁
+      if (height < 200) return;
+      shell.dataset.imeLock = '1';
+      shell.style.height = `${Math.round(height)}px`;
+    };
+    const unlockHeight = () => {
+      if (shell.dataset.imeLock !== '1') return;
+      delete shell.dataset.imeLock;
+      shell.style.height = '';
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) lockHeight();
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', unlockHeight);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', unlockHeight);
+      unlockHeight();
+    };
+  }, [simBagOpen]);
+
+  const toggleSimBag = useCallback(() => {
+    setSimBagOpen((open) => {
+      if (!open) setSimFilteredPets(null);
+      return !open;
+    });
+  }, []);
+
+  /** 竖屏点入口时的提示：仿真背包需要横屏（2026-12-06 用户口径） */
+  const [orientationHint, setOrientationHint] = useState(false);
+  useEffect(() => {
+    if (!orientationHint) return;
+    const timer = window.setTimeout(() => setOrientationHint(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, [orientationHint]);
+
+  /** 竖屏入口：放在精灵背包筛选头部「百分比 / 数值」左侧；竖屏点它只提示横屏，人留在精灵背包 */
+  const simEntry = !landscape ? (
+    <button
+      type="button"
+      onClick={() => setOrientationHint(true)}
+      data-testid="collection-sim-backpack"
+      className="inventory-sim-entry"
+    >
+      仿真背包
+    </button>
+  ) : undefined;
   const toggleRail = useCallback(() => {
     setRailCollapsed((collapsed) => {
       saveRailCollapsed(!collapsed);
@@ -171,7 +252,15 @@ export function Collection({
           data-testid="collection-kinds"
           data-tour="collection-kinds"
         >
-          <CollectionAccountSlot />
+          {simBagOpen ? (
+            <SimAccountSwitch
+              accounts={sortedAccounts}
+              value={activeSimAccount}
+              onChange={switchSimAccount}
+            />
+          ) : (
+            <CollectionAccountSlot />
+          )}
           {KINDS.map((item) => {
             const active = !simBagOpen && item.value === kind;
             return (
@@ -202,13 +291,11 @@ export function Collection({
               </button>
             );
           })}
+          {/* 横屏入口留在右侧视图栏；竖屏挪到精灵背包筛选头部（2026-12-06 用户口径） */}
           {landscape ? (
             <button
               type="button"
-              onClick={() => {
-                if (!simBagOpen) setSimFilteredPets(null);
-                setSimBagOpen((open) => !open);
-              }}
+              onClick={toggleSimBag}
               aria-pressed={simBagOpen}
               data-testid="collection-sim-backpack"
               className="collection-sim-bag-toggle"
@@ -234,10 +321,12 @@ export function Collection({
         <div
           className={`sim-shell${railCollapsed ? ' is-expanded' : ''}`}
           data-testid="sim-shell"
+          ref={simShellRef}
         >
           <SimulatedBackpack
             pets={simFilteredPets ?? undefined}
             standardCards={railCollapsed}
+            activeAccount={activeSimAccount}
           />
           {!railCollapsed ? (
             <div className="sim-shell-filters" data-testid="sim-filter-rail">
@@ -264,9 +353,16 @@ export function Collection({
             onGoImport={() => onNavigate({ type: 'open-profile', section: 'data' })}
             onTotalCountChange={reportInventoryCount}
             railCollapsed={railCollapsed}
+            simEntry={simEntry}
           />
         </>
       )}
+
+      {orientationHint ? (
+        <p className="sim-orientation-hint" role="status" data-testid="sim-orientation-hint">
+          仿真背包需要横屏，把手机横过来
+        </p>
+      ) : null}
     </div>
   );
 }

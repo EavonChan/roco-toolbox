@@ -374,6 +374,8 @@ export interface MyPetsProps {
   filtersOnly?: boolean;
   /** filtersOnly 模式下，把筛选后的精灵回传给父层 */
   onFilteredPetsChange?: (pets: OwnedPet[]) => void;
+  /** 筛选面板头部、百分比/数值左侧的额外入口（竖屏收集页放「仿真背包」，2026-12-06） */
+  simEntry?: ReactNode;
 }
 
 /**
@@ -388,6 +390,7 @@ export function MyPets({
   railCollapsed = false,
   filtersOnly = false,
   onFilteredPetsChange,
+  simEntry,
 }: MyPetsProps) {
   const { owned, accounts, all } = useOwnedPets();
   // 本机全部精灵（不受账号筛选影响）：用来区分「真没数据」和「筛选后为空」
@@ -840,6 +843,7 @@ export function MyPets({
         summaryTestId="pet-filters-selected"
         headerExtra={
           <>
+            {simEntry}
             {/* 卡片显示方式：身高和体重共用一个「百分比 / 数值」开关（只改卡片写法，不参与筛选） */}
             <div
               className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap"

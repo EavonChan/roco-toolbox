@@ -1,7 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 import type { OwnedPet } from '../domain/types';
 import { SimulatedBackpackView } from './SimulatedBackpack';
+import { setMyPetsCardDetail } from './myPetsFilterStore';
+
+afterEach(() => {
+  act(() => setMyPetsCardDetail('height'));
+});
 
 function pet(overrides: Partial<OwnedPet> & { name: string; account: string }): OwnedPet {
   return {
@@ -121,15 +126,18 @@ describe('SimulatedBackpackView（仿真背包）', () => {
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('1/2');
   });
 
-  test('多账号从顶部切换，盒外精灵排在最后', () => {
-    renderBag(
-      [
-        pet({ name: '甲精灵', account: '账号甲', boxGroup: '盒子01', boxNumber: 1, slotOrder: 1 }),
-        pet({ name: '乙精灵', account: '账号乙', boxGroup: '盒子03', boxNumber: 3, slotOrder: 1 }),
-        pet({ name: '甲外一', account: '账号甲', boxGroup: '盒外精灵' }),
-      ],
-      ['账号甲', '账号乙'],
-    );
+  test('多账号：当前账号由收集页右侧标题栏传入，切号回到第一页', () => {
+    const pets = [
+      pet({ name: '甲精灵', account: '账号甲', boxGroup: '盒子01', boxNumber: 1, slotOrder: 1 }),
+      pet({ name: '乙精灵', account: '账号乙', boxGroup: '盒子03', boxNumber: 3, slotOrder: 1 }),
+      pet({ name: '甲外一', account: '账号甲', boxGroup: '盒外精灵' }),
+    ];
+    const base = {
+      pets,
+      accounts: ['账号甲', '账号乙'] as string[],
+      excludedAccounts: new Set<string>(),
+    };
+    const view = render(<SimulatedBackpackView {...base} activeAccount="账号甲" />);
 
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('1/2');
     expect(screen.getByTestId('sim-backpack-page-1')).toHaveTextContent('外');
@@ -137,9 +145,51 @@ describe('SimulatedBackpackView（仿真背包）', () => {
     fireEvent.click(screen.getByTestId('sim-backpack-page-1'));
     expect(screen.getByTestId('sim-backpack-pet')).toHaveTextContent('甲外一');
 
-    fireEvent.click(screen.getByRole('button', { name: '账号乙' }));
+    // 2026-12-06 用户口径：仿真页不再有自己的账号栏，右侧标题栏切号后回到第一页
+    view.rerender(<SimulatedBackpackView {...base} activeAccount="账号乙" />);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('1/1');
     expect(screen.getByTestId('sim-backpack-pet')).toHaveTextContent('乙精灵');
+  });
+
+  test('顶部账号整栏已移除：盒子进度在页脚', () => {
+    renderBag([pet({ name: '独角兽', account: '账号甲' })]);
+    expect(screen.queryByTestId('sim-backpack-account')).toBeNull();
+    expect(screen.queryByTestId('sim-backpack-account-btn')).toBeNull();
+    expect(screen.queryByTestId('sim-backpack-account-menu')).toBeNull();
+    expect(screen.getByTestId('sim-backpack-box')).toHaveTextContent('盒子01 · 1/30');
+    expect(screen.getByTestId('sim-backpack-footer')).toBeInTheDocument();
+  });
+
+  test('精灵小卡只显示当前选中的成长数据（默认身高，可切体重）', () => {
+    setMyPetsCardDetail('height');
+    renderBag([
+      pet({
+        name: '尺寸精灵',
+        account: '账号甲',
+        heightPercent: 80,
+        weightPercent: 60,
+        slotOrder: 1,
+      }),
+    ]);
+
+    const card = screen.getByTestId('sim-backpack-pet');
+    expect(within(card).getByTestId('sim-backpack-size')).toHaveTextContent('高80%');
+  });
+
+  test('切到体重时小卡只显示体重', () => {
+    setMyPetsCardDetail('weight');
+    renderBag([
+      pet({
+        name: '尺寸精灵',
+        account: '账号甲',
+        heightPercent: 80,
+        weightPercent: 60,
+        slotOrder: 1,
+      }),
+    ]);
+
+    const card = screen.getByTestId('sim-backpack-pet');
+    expect(within(card).getByTestId('sim-backpack-size')).toHaveTextContent('重60%');
   });
 
   test('账号筛选会排除对应账号', () => {
