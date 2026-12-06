@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>「我的积分」图标 · 4 个方案（2026-12-06）</title>
+<style>
+  :root{--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--brand:#0f766e}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#f8fafc;color:var(--ink)}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mute);margin-bottom:18px}
+  .row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+  .cell{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center;width:150px}
+  .cell .name{margin-top:8px;font-size:12px;color:var(--mute)}
+  .cell svg{color:var(--brand)}
+  .phone{width:390px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  .phone h3{margin:0 0 10px;font-size:12px;color:var(--mute);font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{display:flex;flex-direction:column;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:58px}
+  .top{display:flex;align-items:center;gap:6px}
+  .ic{width:26px;height:26px;border-radius:8px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:var(--brand);flex:none}
+  .t{font-weight:600;font-size:13px;min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{margin-left:auto;font-size:11px;font-weight:700;color:var(--brand);background:#ecfdf5;border-radius:999px;padding:1px 6px}
+  .badge.amber{color:#b45309;background:#fffbeb}
+  .sub2{margin-top:2px;font-size:10.5px;color:var(--mute);padding-left:32px}
+  .note{color:var(--mute);font-size:11px;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>「我的积分」用哪个图标</h1>
+<div class="sub">四个候选，都是 24×24 描边、线宽 1.9、跟随主题色，和蛋仓/订单/货架同一套画法。下面还放了四入口的实际排版。</div>
+
+<div class="row">
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <circle cx="12" cy="12" r="8.4"/>
+      <circle cx="12" cy="12" r="4.2"/>
+      <path d="M12 9.4v5.2"/>
+    </svg>
+    <div class="name">A 硬币（推荐）</div>
+  </div>
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <circle cx="12" cy="12" r="8.4"/>
+      <path d="M12 6.6l1.7 3.5 3.8.5-2.8 2.7.7 3.8-3.4-1.8-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z"/>
+    </svg>
+    <div class="name">B 星章</div>
+  </div>
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <path d="M4.5 7.5h15v9h-15z"/>
+      <path d="M8 7.5v9"/><path d="M12 10.5h4.5"/><path d="M12 13.5h4.5"/>
+    </svg>
+    <div class="name">C 券</div>
+  </div>
+  <div class="cell">
+    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden>
+      <path d="M12 4.2l7 5.1-7 10.5-7-10.5z"/>
+      <path d="M5 9.3h14"/>
+    </svg>
+    <div class="name">D 钻石</div>
+  </div>
+</div>
+
+<div class="row" style="margin-top:22px">
+  <div class="phone">
+    <h3>四个入口一起看（A 硬币）</h3>
+    <div class="grid">
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><path d="M12 9.4v5.2"/></svg></span><span class="t">我的蛋仓</span><span class="badge amber">待标注 5</span></div>
+        <div class="sub2">采集覆盖 · 标注</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/></svg></span><span class="t">我的订单</span><span class="badge">3</span></div>
+        <div class="sub2">待发货 1 · 待确认 2</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M6 4v16"/><path d="M18 4v16"/><path d="M5 4h14"/><path d="M5 12h14"/><path d="M5 20h14"/><ellipse cx="9" cy="9.2" rx="2" ry="2.8"/><ellipse cx="8.5" cy="17.2" rx="2" ry="2.8"/><ellipse cx="14.5" cy="17.2" rx="2" ry="2.8"/></svg></span><span class="t">我的货架</span><span class="badge">2</span></div>
+        <div class="sub2">在售 2 颗</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><path d="M12 9.4v5.2"/></svg></span><span class="t">我的积分</span></div>
+        <div class="sub2">1,240 · 今日已签</div>
+      </div>
+    </div>
+    <div class="note">四个图标轮廓差异明显：圆（蛋/积分）→ 方（订单）→ 架子（货架）；蛋仓和积分都是圆，靠内部结构区分（蛋是椭圆，积分是同心圆）。</div>
+  </div>
+
+  <div class="phone">
+    <h3>换成 D 钻石的对比</h3>
+    <div class="grid">
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><path d="M12 9.4v5.2"/></svg></span><span class="t">我的蛋仓</span><span class="badge amber">待标注 5</span></div>
+        <div class="sub2">采集覆盖 · 标注</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/></svg></span><span class="t">我的订单</span><span class="badge">3</span></div>
+        <div class="sub2">待发货 1 · 待确认 2</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M6 4v16"/><path d="M18 4v16"/><path d="M5 4h14"/><path d="M5 12h14"/><path d="M5 20h14"/><ellipse cx="9" cy="9.2" rx="2" ry="2.8"/><ellipse cx="8.5" cy="17.2" rx="2" ry="2.8"/><ellipse cx="14.5" cy="17.2" rx="2" ry="2.8"/></svg></span><span class="t">我的货架</span><span class="badge">2</span></div>
+        <div class="sub2">在售 2 颗</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M12 4.2l7 5.1-7 10.5-7-10.5z"/><path d="M5 9.3h14"/></svg></span><span class="t">我的积分</span></div>
+        <div class="sub2">1,240 · 今日已签</div>
+      </div>
+    </div>
+    <div class="note">钻石更「值钱」，但和「集市/货币」的联想不如硬币直接。</div>
+  </div>
+</div>
+
+<div class="row" style="margin-top:22px">
+  <div class="phone">
+    <h3>B 星章</h3>
+    <div class="grid">
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><circle cx="12" cy="12" r="8.4"/><path d="M12 6.6l1.7 3.5 3.8.5-2.8 2.7.7 3.8-3.4-1.8-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z"/></svg></span><span class="t">我的积分</span></div>
+        <div class="sub2">1,240 · 今日已签</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M4.5 7.5h15v9h-15z"/><path d="M8 7.5v9"/><path d="M12 10.5h4.5"/><path d="M12 13.5h4.5"/></svg></span><span class="t">我的积分（C 券）</span></div>
+        <div class="sub2">1,240 · 今日已签</div>
+      </div>
+    </div>
+    <div class="note">星章像「成就」，券像「优惠券」，都不如硬币直白。</div>
+  </div>
+</div>
+</body>
+</html>
