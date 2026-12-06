@@ -56,6 +56,11 @@ export interface MarketPageProps {
   me: string;
   now: number;
   busy: boolean;
+  /**
+   * 嵌在「换蛋」页里（2026-12-06 入口改版）：不画自己的大标题和二级 tab，
+   * 只留积分条 + 筛选 + 蛋卡 + 我的挂单 / 我的订单入口。
+   */
+  embedded?: boolean;
   onChange: (next: MarketData) => void;
   /** 蛋仓「下架」：与 EggStockPanel 的 `{type:'list', id, listed}` 同一个 action。 */
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
@@ -79,6 +84,7 @@ export function MarketPage({
   me,
   now,
   busy,
+  embedded = false,
   onChange,
   onToggleListed,
 }: MarketPageProps) {
@@ -578,14 +584,20 @@ export function MarketPage({
         : '';
 
   return (
-    <section className={CARD} data-testid="market-page">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] font-semibold leading-6 text-slate-900">集市</h2>
-          <p className="text-[11px] leading-4 text-slate-500">全服 · 不分组 · 只做上架与购买</p>
+    <section
+      className={embedded ? 'flex min-w-0 flex-col' : CARD}
+      data-testid="market-page"
+      data-embedded={embedded ? 'true' : undefined}
+    >
+      {embedded ? null : (
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[17px] font-semibold leading-6 text-slate-900">集市</h2>
+            <p className="text-[11px] leading-4 text-slate-500">全服 · 不分组 · 只做上架与购买</p>
+          </div>
         </div>
-      </div>
-      <div className="mt-1 flex items-center justify-between gap-2">
+      )}
+      <div className={embedded ? 'flex items-center justify-between gap-2' : 'mt-1 flex items-center justify-between gap-2'}>
         <span
           data-testid="market-balance"
           data-tour="market-balance"
@@ -603,29 +615,79 @@ export function MarketPage({
           {signed ? '今日已签' : `签到 +${SIGN_IN_POINTS}`}
         </Button>
       </div>
-      <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            data-testid={item.testId}
-            onClick={() => {
-              setTab(item.id);
-              setError('');
-              setNotice('');
-            }}
-            className={`min-h-[30px] flex-1 rounded-lg border px-1 text-[12px] ${
-              tab === item.id
-                ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
-                : 'border-transparent bg-slate-100 text-slate-500'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+
+      {embedded ? (
+        tab === 'browse' ? (
+          <div className="mt-2 flex items-center gap-1.5" data-testid="market-entries">
+            <button
+              type="button"
+              data-testid="market-entry-mine"
+              onClick={() => {
+                setTab('mine');
+                setError('');
+                setNotice('');
+              }}
+              className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
+            >
+              我的挂单<span className="ml-1 tabular-nums text-emerald-700">{myListings.length}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="market-entry-orders"
+              onClick={() => {
+                setTab('orders');
+                setError('');
+                setNotice('');
+              }}
+              className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
+            >
+              我的订单<span className="ml-1 tabular-nums text-emerald-700">{myOrders.length}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="mt-2 flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="text"
+              data-testid="market-back-browse"
+              onClick={() => {
+                setTab('browse');
+                setError('');
+                setNotice('');
+              }}
+            >
+              ‹ 集市
+            </Button>
+            <strong className="text-sm font-semibold text-slate-900">
+              {tab === 'mine' ? '我的挂单' : '我的订单'}
+            </strong>
+          </div>
+        )
+      ) : (
+        <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              data-testid={item.testId}
+              onClick={() => {
+                setTab(item.id);
+                setError('');
+                setNotice('');
+              }}
+              className={`min-h-[30px] flex-1 rounded-lg border px-1 text-[12px] ${
+                tab === item.id
+                  ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
+                  : 'border-transparent bg-slate-100 text-slate-500'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {tab === 'browse' ? (
         <div className="mt-2 space-y-1.5" data-testid="market-browse-filters">

@@ -45,7 +45,7 @@ export const TOUR_HINT_STEP_ID = 'tour-hint';
  * 这里刻意不 import `navigation.ts`：本文件要被 e2e 工程直接引用（读版本号/步骤），
  * 而 e2e 的 TS 工程只收自包含模块。下列字面量类型与导航合同结构兼容，由 App 转成意图。
  */
-export type TourPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'market' | 'profile';
+export type TourPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'profile';
 export type TourCollection =
   | { kind: 'mothers'; status: 'missing' | 'collecting' | 'collected' }
   | { kind: 'studs'; view: 'coverage' }
@@ -308,35 +308,18 @@ export const TOUR_SEGMENTS: Record<TourSegment, TourStep[]> = {
     },
     {
       id: 'group-plaza',
-      title: '广场在哪',
-      body: '切「组内广场」看别人的需求（可「只看我能接」）；「我的收集」是你自己发的需求；右边「蛋仓」和家园里的蛋仓是同一份。',
+      title: '集市在哪',
+      body: '切「集市」看挂出的蛋：同物种合成一张 ×N 卡，点开看价格和卖家，再点「买」。',
       page: 'groups',
-      anchor: 'egg-matching-hub',
+      anchor: 'egg-hub-market-tab',
       skipWhenMissing: true,
     },
     {
       id: 'group-trade',
-      title: '发起与成交',
-      body: '点一张广场卡 → 选「我能给蛋」或「我能孵」→ 确认发起；对方确认后，进度和成交都在「我的换蛋」。',
+      title: '签到与积分',
+      body: '集市顶部是可用 / 冻结；每天点「签到 +50」，买蛋先冻结，卖家交付后确认才归卖家。',
       page: 'groups',
-      anchor: 'egg-matching-hub',
-      skipWhenMissing: true,
-    },
-  ],
-  market: [
-    {
-      id: 'market-balance',
-      title: '积分与签到',
-      body: '顶部是可用 / 冻结：每天点一次「签到 +50」；买蛋先冻结，卖家交付、你确认后才归卖家。',
-      page: 'market',
       anchor: 'market-balance',
-    },
-    {
-      id: 'market-browse',
-      title: '集市按蛋排开',
-      body: '同物种合成一张 ×N 卡，点开看每一颗的价格和卖家，再点「买」。',
-      page: 'market',
-      anchor: 'market-grid',
       skipWhenMissing: true,
     },
   ],
@@ -433,7 +416,6 @@ export const TOUR_SEGMENT_ORDER: TourSegment[] = [
   'collection',
   'nearby',
   'groups',
-  'market',
   'home',
   'profile',
 ];

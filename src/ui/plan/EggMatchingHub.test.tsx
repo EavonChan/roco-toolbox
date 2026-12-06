@@ -4,6 +4,7 @@ import { EggMatchingHub } from './EggMatchingHub';
 import { createDemand } from '../../shared/eggMatching';
 import { act } from '@testing-library/react';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
+import { resetMarketStoreForTest } from '../market/marketStore';
 const mutate = vi.fn().mockResolvedValue(undefined);
 const state = { ...emptyEggWorkflow(), demands: [createDemand({ id: 'd', groupId: 'g', demanderAccountId: 'a',
   eggGameId: 3227, natures: ['固执','保守'], body: '大块头', voice: '婉转声', quantity: 2 })] };
@@ -15,7 +16,7 @@ test('uses approved hub levels and species names, with stock and tasks as utilit
   const onGoPlan = vi.fn();
   render(<EggMatchingHub {...props} onGoPlan={onGoPlan} />);
   expect(screen.getByText('我的收集')).toBeTruthy();
-  expect(screen.getByText('组内广场')).toBeTruthy();
+  expect(screen.getByText('集市')).toBeTruthy();
   expect(screen.getByText('蛋仓')).toBeTruthy();
   expect(screen.getByText('菊花梨')).toBeTruthy();
   expect(screen.queryByText('＋ 添加想收')).toBeNull();
@@ -28,6 +29,49 @@ test('uses approved hub levels and species names, with stock and tasks as utilit
   expect(screen.getByRole('button', { name: '撤回' })).toBeTruthy();
   expect(screen.queryByText('去旧需求中心')).toBeNull();
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
+});
+
+test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的挂单入口（不再有组内广场）', async () => {
+  const previous = state.eggs;
+  state.eggs = [{
+    id: 'market-egg',
+    accountId: 'a',
+    gameAccountKey: 'uid:a',
+    accountName: '我',
+    eggGameId: 3227,
+    nature: '固执',
+    body: '大块头',
+    voice: '婉转声',
+    kind: 'ordinary',
+    status: 'available',
+    listed: true,
+    location: 'bag',
+    provenance: 'unknown',
+    confidence: 'manual',
+    lastConfirmedAt: 0,
+  }];
+  window.localStorage.clear();
+  resetMarketStoreForTest();
+  try {
+    render(<EggMatchingHub {...props} />);
+    expect(screen.getByTestId('egg-hub-tab-mine')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('market-page')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('egg-hub-tab-market'));
+    expect(await screen.findByTestId('market-page')).toHaveAttribute('data-embedded', 'true');
+    // 不重复大标题和二级 tab
+    expect(screen.queryByRole('heading', { name: '集市' })).toBeNull();
+    expect(screen.queryByTestId('market-tab-browse')).toBeNull();
+    expect(screen.getByTestId('market-entry-mine')).toBeInTheDocument();
+    expect(screen.getByTestId('market-entry-orders')).toBeInTheDocument();
+    expect(screen.getByTestId('market-grid')).toBeInTheDocument();
+    expect(screen.getByTestId('market-search')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('market-entry-mine'));
+    expect(screen.getByTestId('market-back-browse')).toBeInTheDocument();
+  } finally {
+    state.eggs = previous;
+  }
 });
 
 test('收到别人意向时卡片写明谁想换，不使用模糊占用提示', () => {
@@ -107,40 +151,6 @@ test('my demand lists who has eggs and who can hatch, then opens their needs',()
   expect(screen.getByRole('dialog',{name:'我能满足他的需求'})).toBeTruthy();
   expect(screen.getByRole('button',{name:'我的收集'}).getAttribute('aria-pressed')).toBe('true');
   data.lines=[];
-});
-
-test('square cards show whether I can supply and can be filtered to affordable only',()=>{
-  state.demands.push({...createDemand({id:'d2',groupId:'g',demanderAccountId:'b',eggGameId:3227,natures:['固执'],body:'大块头',voice:'婉转声',quantity:1}),});
-  state.demands.push(createDemand({id:'d3',groupId:'g',demanderAccountId:'b',eggGameId:9999,natures:['固执'],body:'',voice:'',quantity:1}));
-  const egg={id:'e1',accountId:'a',gameAccountKey:'uid:1',eggGameId:3227,nature:'固执',body:'大块头' as const,voice:'婉转声' as const,
-    kind:'ordinary' as const,status:'available' as const,listed:true,provenance:'unknown' as const,confidence:'manual' as const,labelSource:'unknown' as const};
-  const data=state as typeof state & {eggs:(typeof egg)[]};data.eggs=[egg];
-  render(<EggMatchingHub {...props} members={[...props.members,{accountId:'b',displayName:'乙'}]}/>);
-  fireEvent.click(screen.getByText('组内广场'));
-  expect(screen.getAllByText('我能给蛋').length).toBeGreaterThan(0);
-  expect(screen.getByText('接不了')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'只看我能接'}));
-  expect(screen.getByRole('button',{name:'只看我能接'}).getAttribute('aria-pressed')).toBe('true');
-  expect(screen.queryByText('接不了')).toBeNull();
-  data.eggs=[];state.demands.length=1;
-});
-
-test('a home egg does not make a demand immediately fulfillable',()=>{
-  state.demands.push(createDemand({id:'home-only',groupId:'g',demanderAccountId:'b',eggGameId:3227,natures:['固执'],body:'',voice:'',quantity:1}));
-  const egg={id:'home-egg',accountId:'a',gameAccountKey:'uid:1',eggGameId:3227,nature:'固执',body:'大块头' as const,voice:'婉转声' as const,
-    location:'home' as const,kind:'ordinary' as const,status:'available' as const,listed:true,provenance:'unknown' as const,confidence:'manual' as const,labelSource:'unknown' as const};
-  const data=state as typeof state & {eggs:(typeof egg)[]};
-  data.eggs=[egg];
-  try {
-    render(<EggMatchingHub {...props} members={[...props.members,{accountId:'b',displayName:'乙'}]}/>);
-    fireEvent.click(screen.getByText('组内广场'));
-    expect(screen.queryByText('我能给蛋')).toBeNull();
-    expect(screen.getByText('接不了')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button',{name:'只看我能接'}));
-    expect(document.querySelector('[data-demand-id="home-only"]')).toBeNull();
-  } finally {
-    data.eggs=[];state.demands.length=1;
-  }
 });
 
 test('demander picks my own egg for the peer and confirms before the trade is sent',()=>{
@@ -238,10 +248,10 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     const rail = screen.getByTestId('egg-hub-rail');
     expect(within(rail).queryByTestId('egg-hub-rail-title')).toBeNull();
     expect(within(rail).getByTestId('egg-hub-tab-mine')).toHaveAttribute('aria-pressed', 'true');
-    expect(within(rail).getByTestId('egg-hub-tab-square')).toHaveTextContent('组内广场');
+    expect(within(rail).getByTestId('egg-hub-tab-market')).toHaveTextContent('集市');
     const filters = screen.getByTestId('egg-hub-filters');
     expect(within(filters).getByRole('searchbox')).toBeTruthy();
-    expect(within(filters).queryByText('组内广场')).toBeNull();
+    expect(within(filters).queryByText('集市')).toBeNull();
     expect(within(rail).getByTestId('egg-hub-page-stock')).toBeTruthy();
     expect(within(rail).getByTestId('egg-hub-page-tasks')).toBeTruthy();
     expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();

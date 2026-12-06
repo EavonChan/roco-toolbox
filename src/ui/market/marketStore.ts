@@ -5,8 +5,8 @@ import { emptyMarketData, type MarketData } from './marketModel';
 /**
  * 集市本地状态（2026-12-06 第 2 段）。
  *
- * 只存「价格 / 订单 / 积分」；**蛋本身不复制**——集市与蛋仓读同一份
- * `egg-matching` 数据（见 `useMarketEggStock`）。服务端落地后把这里换成
+ * 只存「价格 / 订单 / 积分」；**蛋本身不复制**——集市嵌在换蛋页里，
+ * 直接吃 `EggMatchingHub` 的 `egg-matching` 数据。服务端落地后把这里换成
  * listing / ledger 接口，页面与聚合不用改。
  */
 const PERSIST_KEY = 'roco.market.v2';

@@ -18,6 +18,7 @@ import { newUuid } from '../../shared/uuid';
 import { EggTasksPanel } from './EggTasksPanel';
 import { useEggStockSync } from './useEggStockSync';
 import { useLandscape } from '../useWideLandscape';
+import { MarketPane } from '../market/MarketPane';
 import { RailLayout, RailAside, RailNav, RailNavItem, useRailCollapsed } from '../primitives/RailLayout';
 
 /** 换蛋页右侧筛选列是否收起（2026-11-22 规范：按设备记，收起后主区变宽）。 */
@@ -58,7 +59,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
   // 横屏三栏：需求卡在左、搜索与条件收进右侧可折叠栏、最右纵向标题栏（2026-11-22 规范）
   const landscape = useLandscape();
   const swapRail = useRailCollapsed(SWAP_RAIL_KEY);
-  const [tab, setTab] = useState<'mine' | 'square'>('mine');
+  const [tab, setTab] = useState<'mine' | 'market'>('mine');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<'stock' | 'tasks' | null>(null);
   /** 「我的」页蛋仓入口的直达请求：打开一次就回报，避免返回后被弹回来（2026-11-25 U2） */
@@ -73,8 +74,6 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
   const [editor, setEditor] = useState<EggDemand | null>(null);
   const [withdraw, setWithdraw] = useState(false);
   const [proposal, setProposal] = useState<{ give?: WorkflowEgg; line?: EggLine; lineId?:string; supplier?: string } | null>(null);
-  /** 组内广场：只看我能接（有现蛋或能代孵）。 */
-  const [onlyAffordable, setOnlyAffordable] = useState(false);
   /** 需求方点「看他的需求」：列出对方需求里我能提供的蛋。 */
   const [peer, setPeer] = useState<string | null>(null);
   /** 发起前的确认（原型「发起换蛋」弹窗）；换回的一侧由系统自动带入。 */
@@ -134,17 +133,13 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     (mine ? e.accountId !== me && e.listed : e.accountId === me)) : [];
   const groupLines=demand&&mine?(state.lines??[]).filter(l=>l.accountId!==me&&canMatchDemand(demand,l)&&(!demand.greenNest||l.greenParentId)):[];
   const lines=useMemo(()=>demand&&demand.demanderAccountId!==me?localLinesForDemand(demand,snapshots,species).map(line=>({line})):[],[demand,me,snapshots,species]);
-  /** 我这一侧能提供的现蛋 / 产线：广场卡片和「看他的需求」共用同一份索引。 */
+  /** 我这一侧能提供的现蛋 / 产线：需求详情里的「组内现蛋」用。 */
   const myEggs=useMemo(()=>state.eggs.filter(e=>e.accountId===me&&e.location!=='home'&&canCirculateEgg(e)),[state.eggs,me]);
   const myLines=useMemo(()=>(state.lines??[]).filter(l=>l.accountId===me),[state.lines,me]);
-  const supplyOf=(value:EggDemand):'give'|'hatch'|'none'=>
-    myEggs.some(egg=>canMatchDemand(value,egg))?'give'
-      :myLines.some(l=>canMatchDemand(value,l)&&(!value.greenNest||l.greenParentId))?'hatch':'none';
-  const visible=useMemo(()=>state.demands.filter(d => (tab === 'mine' ? d.demanderAccountId === me : d.demanderAccountId !== me) &&
-    d.status === 'open' && (!query || name(d.eggGameId).includes(query) || owner(d.demanderAccountId).includes(query)) &&
-    (tab !== 'square' || !onlyAffordable || supplyOf(d) !== 'none')),
-    // eslint 会提示 supplyOf 每次都是新函数，但索引来自上面两个 memo，这里是纯判断，不会引发重复计算
-    [state.demands,tab,me,query,onlyAffordable,myEggs,myLines]);
+  /** 我的收集：只列自己发的需求（组内广场已换成集市）。 */
+  const visible=useMemo(()=>state.demands.filter(d => d.demanderAccountId === me &&
+    d.status === 'open' && (!query || name(d.eggGameId).includes(query) || owner(d.demanderAccountId).includes(query))),
+    [state.demands,me,query]);
   const completed=state.demands.filter(d=>d.demanderAccountId===me&&d.status==='fulfilled');
   const propose = (back: WorkflowEgg | {line:EggLine;id?:string}, returnDemandId?: string) => {
     if (!proposal || !demand) return;
@@ -203,34 +198,31 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     </div>;
   };
 
-  const tabBar = <div className="grid min-w-0 flex-1 grid-cols-2 rounded-lg bg-slate-100 p-1">{(['mine','square'] as const).map(t => <button key={t} type="button" aria-pressed={tab === t} onClick={() => { setTab(t); setQuery(''); }} className={'min-h-8 rounded-md text-xs ' + (tab === t ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>{t === 'mine' ? '我的收集' : '组内广场'}</button>)}</div>;
+  // 2026-12-06 入口改版：原来的「组内广场」位置直接换成「集市」，不再有第三个 tab。
+  const tabBar = <div className="grid min-w-0 flex-1 grid-cols-2 rounded-lg bg-slate-100 p-1">
+    <button type="button" aria-pressed={tab === 'mine'} data-testid="egg-hub-tab-mine" onClick={() => { setTab('mine'); setQuery(''); }} className={'min-h-8 rounded-md text-xs ' + (tab === 'mine' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>我的收集</button>
+    <button type="button" aria-pressed={tab === 'market'} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => { setTab('market'); setQuery(''); }} className={'min-h-8 rounded-md text-xs ' + (tab === 'market' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>集市</button>
+  </div>;
   const pageButtons = <>
     <Button variant="secondary" size="sm" className="shrink-0 px-2" onClick={() => setPage('stock')}>蛋仓 <span className="ml-1 text-slate-400">{ownEggs.length}</span></Button>
     <Button variant="secondary" size="sm" className="shrink-0 px-2" onClick={() => setPage('tasks')}>我的换蛋 <span className="ml-1 text-amber-600">{state.trades.filter(t => ['proposed','accepted'].includes(t.status)).length}</span></Button>
   </>;
   const searchField = <SearchField label="搜索需求" value={query} onValueChange={setQuery} placeholder="搜索精灵名" className="text-left [&_input]:text-left" />;
-  const onlyAfford = tab === 'square' ? <div className="flex flex-wrap gap-1"><button type="button" aria-pressed={onlyAffordable} onClick={() => setOnlyAffordable(v => !v)} className={'min-h-7 rounded-md px-2 text-[11px] ' + (onlyAffordable ? 'bg-emerald-50 font-semibold text-emerald-700' : 'text-slate-500')}>只看我能接</button></div> : null;
-  // 「想收」不再占一行：我的收集直接铺卡；组内广场保留标题与数量
-  const headingRow = tab === 'square'
-    ? <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">组内需求</h3><span className="text-[10px] text-slate-400">{visible.length} 项</span></div>
-    : null;
-  // 去计划添加放在搜索框右下方；我的收集才有，组内广场不显示
-  const planAction = tab === 'mine'
-    ? <div className="flex items-center justify-end"><Button variant="text" size="sm" disabled={!onGoPlan} onClick={onGoPlan}>去计划添加</Button></div>
-    : null;
-  const cardList = api.loading ? <div className={empty}>正在读取…</div> : visible.length ? <div className="egg-demand-grid grid grid-cols-3 gap-[7px]">{visible.map(d => <EggDemandCard key={d.id} demand={d} name={name(d.eggGameId)} ownerLabel={tab === 'square' ? owner(d.demanderAccountId) : undefined}
-    statusLabel={tab === 'square' ? (supplyOf(d) === 'give' ? '我能给蛋' : supplyOf(d) === 'hatch' ? '我能孵' : '接不了') : statusOfMine(d)}
-    onOpen={d => { setDetailId(d.id); setError(''); }} />)}</div> : <div className={empty}>{tab === 'mine' ? '还没有想收的精灵' : '暂无组内需求'}</div>;
-  const completedList = tab==='mine'&&completed.length?<details className="rounded-xl border border-slate-200 p-2"><summary className="cursor-pointer text-xs text-slate-500">已完成 · {completed.length}</summary><div className="egg-demand-grid mt-2 grid grid-cols-3 gap-[7px]">{completed.map(d=><EggDemandCard key={d.id} demand={d} name={name(d.eggGameId)} statusLabel="已完成" onOpen={d=>setDetailId(d.id)}/>)}</div></details>:null;
-  // 我的收集 / 组内广场是换蛋页的两个视角，横屏进纵向标题栏（2026-11-22 规范）
+  // 我的收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
+  const planAction = <div className="flex items-center justify-end"><Button variant="text" size="sm" disabled={!onGoPlan} onClick={onGoPlan}>去计划添加</Button></div>;
+  const cardList = api.loading ? <div className={empty}>正在读取…</div> : visible.length ? <div className="egg-demand-grid grid grid-cols-3 gap-[7px]">{visible.map(d => <EggDemandCard key={d.id} demand={d} name={name(d.eggGameId)}
+    statusLabel={statusOfMine(d)}
+    onOpen={d => { setDetailId(d.id); setError(''); }} />)}</div> : <div className={empty}>还没有想收的精灵</div>;
+  const completedList = completed.length?<details className="rounded-xl border border-slate-200 p-2"><summary className="cursor-pointer text-xs text-slate-500">已完成 · {completed.length}</summary><div className="egg-demand-grid mt-2 grid grid-cols-3 gap-[7px]">{completed.map(d=><EggDemandCard key={d.id} demand={d} name={name(d.eggGameId)} statusLabel="已完成" onOpen={d=>setDetailId(d.id)}/>)}</div></details>:null;
+  // 我的收集 / 集市是换蛋页的两个视角，横屏进纵向标题栏（2026-11-22 规范）
   const railTabs = <RailNav label="换蛋视图">
-    {(['mine','square'] as const).map(t => <RailNavItem
+    {(['mine','market'] as const).map(t => <RailNavItem
       key={t}
       active={tab === t}
-      title={t === 'mine' ? '我的收集' : '组内广场'}
+      title={t === 'mine' ? '我的收集' : '集市'}
       testId={`egg-hub-tab-${t}`}
       onClick={() => { setTab(t); setQuery(''); }}
-    >{t === 'mine' ? '我的收集' : '组内广场'}</RailNavItem>)}
+    >{t === 'mine' ? '我的收集' : '集市'}</RailNavItem>)}
   </RailNav>;
   // 蛋仓 / 我的换蛋也是换蛋页的一级入口，横屏同样进标题栏（纯文本，不画按钮）
   const railPages = <RailNav label="换蛋页面">
@@ -272,23 +264,45 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     {api.error || error ? <div role="alert" className="flex items-center justify-between rounded-lg bg-rose-50 p-2 text-xs text-rose-700"><span>{error || api.error}</span><Button variant="text" size="sm" onClick={() => void api.refresh()}>重试</Button></div> : null}
     {notice ? <div role="status" className="text-xs text-emerald-700">{notice}<button type="button" aria-label="关闭提示" onClick={() => setNotice('')} className="ml-2 min-h-7 px-2">×</button></div> : null}
     {page ? (landscape && page === 'stock' ? null : <div className="flex items-center gap-2"><Button variant="text" size="sm" onClick={() => (page === 'stock' ? leaveStock() : setPage(null))}>‹ 返回</Button><h3 className="text-sm font-semibold">{page === 'stock' ? '我的蛋仓' : '我的换蛋'}</h3></div>) : landscape ? (
-      <RailLayout
-        collapsed={swapRail.collapsed}
-        filters={<>{searchField}{planAction}{onlyAfford}</>}
-        aside={rail}
-        testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main', filters: 'egg-hub-filters' }}
-      >
-        {headingRow}
-        {cardList}
-        {completedList}
-      </RailLayout>
+      tab === 'market' ? (
+        <RailLayout
+          collapsed={swapRail.collapsed}
+          aside={rail}
+          testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
+        >
+          <MarketPane
+            eggs={state.eggs}
+            me={me}
+            busy={api.busy}
+            onToggleListed={async (eggId, listed) => { await api.mutate({ type: 'list', id: eggId, listed }); }}
+          />
+        </RailLayout>
+      ) : (
+        <RailLayout
+          collapsed={swapRail.collapsed}
+          filters={<>{searchField}{planAction}</>}
+          aside={rail}
+          testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main', filters: 'egg-hub-filters' }}
+        >
+          {cardList}
+          {completedList}
+        </RailLayout>
+      )
+    ) : tab === 'market' ? (
+      <>
+        <div className="flex items-center gap-2">{tabBar}{pageButtons}</div>
+        <MarketPane
+          eggs={state.eggs}
+          me={me}
+          busy={api.busy}
+          onToggleListed={async (eggId, listed) => { await api.mutate({ type: 'list', id: eggId, listed }); }}
+        />
+      </>
     ) : <>
-      {/* 2026-11-21：蛋仓 / 我的换蛋 挪到「组内广场」右边，和视图切换同一行 */}
+      {/* 蛋仓 / 我的换蛋 和视图切换同一行（2026-11-21；2026-12-06 集市接替组内广场） */}
       <div className="flex items-center gap-2">{tabBar}{pageButtons}</div>
       {searchField}
-      {headingRow}
       {planAction}
-      {onlyAfford}
       {cardList}
       {completedList}
     </>}

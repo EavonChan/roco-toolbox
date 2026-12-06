@@ -51,7 +51,6 @@ describe('新手引导', () => {
       'collection',
       'nearby',
       'groups',
-      'market',
       'home',
       'profile',
     ]);
@@ -65,8 +64,7 @@ describe('新手引导', () => {
     expect(TOUR_SEGMENTS.collection.map((step) => step.title).join('|')).toContain('视图');
     expect(TOUR_SEGMENTS.collection.map((step) => step.title).join('|')).toContain('矩阵');
     expect(TOUR_SEGMENTS.nearby.map((step) => step.title).join('|')).toContain('雷达');
-    expect(TOUR_SEGMENTS.groups.map((step) => step.title).join('|')).toContain('广场');
-    expect(TOUR_SEGMENTS.market.map((step) => step.title).join('|')).toContain('积分');
+    expect(TOUR_SEGMENTS.groups.map((step) => step.title).join('|')).toContain('集市');
     expect(TOUR_SEGMENTS.home.map((step) => step.title).join('|')).toContain('三块');
     expect(TOUR_SEGMENTS.profile.map((step) => step.title).join('|')).toContain('身份卡');
 
@@ -81,9 +79,9 @@ describe('新手引导', () => {
     }
   });
 
-  test('28 步逐条走通：标题都不为空，最后一步「开始用」并关闭', () => {
+  test('26 步逐条走通：标题都不为空，最后一步「开始用」并关闭', () => {
     const steps = TOUR_SEGMENT_ORDER.flatMap((segment) => TOUR_SEGMENTS[segment]);
-    expect(steps).toHaveLength(28);
+    expect(steps).toHaveLength(26);
     const onClose = vi.fn();
     render(<TourOverlay steps={steps} onClose={onClose} importReady />);
 
@@ -93,7 +91,7 @@ describe('新手引导', () => {
       expect(screen.getByTestId('tour-progress')).toHaveTextContent(`${index + 1} / ${steps.length}`);
       if (index < steps.length - 1) fireEvent.click(screen.getByTestId('tour-next'));
     }
-    expect(titles).toHaveLength(28);
+    expect(titles).toHaveLength(26);
     expect(titles.every((title) => title.trim().length > 0)).toBe(true);
     // 整条链路的最后一步是「我的」（个人页，本轮不动），所以按钮是「开始用」而不是「知道了」
     expect(screen.getByTestId('tour-done')).toHaveTextContent('开始用');

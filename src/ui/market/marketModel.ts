@@ -6,8 +6,8 @@ import { groupEggStock, type EggGroup, type EggGroupFacts } from '../plan/eggSto
 /**
  * 集市页的展示模型（2026-12-06 第 2 段；2026-12-06 下午改为吃蛋仓真实蛋）。
  *
- * 蛋本身来自蛋仓（`useMarketEggStock` 读的是和 `EggStockPanel` 同一份
- * `egg-matching` 数据），这里只把「价格 / 单据 / 账本」拼上去，**不再复制一份蛋**。
+ * 蛋本身来自蛋仓（`EggMatchingHub` 把同一份 `egg-matching` 的 `state.eggs` 传进来，
+ * 与 `EggStockPanel` 同源），这里只把「价格 / 单据 / 账本」拼上去，**不再复制一份蛋**。
  * 「挂出」以蛋仓的 `egg.listed` 为准；价格是本地状态，服务端落地后换成 listing 表。
  */
 export interface MarketPrice {

@@ -87,11 +87,13 @@ function Harness({
   initial,
   eggs,
   me = 'me',
+  embedded = false,
   onToggleListed = async () => undefined,
 }: {
   initial: MarketData;
   eggs: readonly WorkflowEgg[];
   me?: string;
+  embedded?: boolean;
   onToggleListed?: (eggId: string, listed: boolean) => Promise<void>;
 }) {
   const [data, setData] = useState(initial);
@@ -102,6 +104,7 @@ function Harness({
       me={me}
       now={T}
       busy={false}
+      embedded={embedded}
       onChange={setData}
       onToggleListed={onToggleListed}
     />
@@ -131,6 +134,22 @@ describe('集市页（吃蛋仓真实蛋）', () => {
 
     fireEvent.click(screen.getByTestId('market-tab-orders'));
     expect(screen.getByTestId('market-empty-orders')).toHaveTextContent('还没有订单');
+  });
+
+  test('嵌在换蛋页：不重复大标题和二级 tab，只留筛选 + 蛋卡 + 挂单/订单入口', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} embedded />);
+    expect(screen.queryByRole('heading', { name: '集市' })).toBeNull();
+    expect(screen.queryByTestId('market-tab-browse')).toBeNull();
+    expect(screen.getByTestId('market-balance')).toBeInTheDocument();
+    expect(screen.getByTestId('market-search')).toBeInTheDocument();
+    expect(screen.getByTestId('market-grid')).toBeInTheDocument();
+    expect(screen.getByTestId('market-entry-mine')).toBeInTheDocument();
+    expect(screen.getByTestId('market-entry-orders')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('market-entry-mine'));
+    expect(screen.getByTestId('market-back-browse')).toBeInTheDocument();
+    expect(screen.getByText('我的挂单')).toBeInTheDocument();
   });
 
   test('蛋仓挂出后集市才出现；没挂出的蛋不出现', () => {

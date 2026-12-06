@@ -13,7 +13,7 @@ const { entries: changelogEntries } = JSON.parse(
  *
  * 分段名要与 `src/ui/tour.ts` 的 `TOUR_SEGMENT_ORDER` 保持一致（那边加段要同步这里）。
  */
-const TOUR_SEGMENT_IDS = ['start', 'dashboard', 'collection', 'groups', 'market', 'home', 'profile'] as const;
+const TOUR_SEGMENT_IDS = ['start', 'dashboard', 'collection', 'groups', 'home', 'profile'] as const;
 const tourVersion: string = (() => {
   const source = readFileSync(join(process.cwd(), 'src', 'ui', 'tour.ts'), 'utf8');
   const matched = source.match(/TOUR_VERSION\s*=\s*'([^']+)'/);
