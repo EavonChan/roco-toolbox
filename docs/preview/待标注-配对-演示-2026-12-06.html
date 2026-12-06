@@ -31,8 +31,9 @@
   .pair-card{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;background:#fff;padding:7px;margin-bottom:6px;cursor:pointer;transition:.12s}
   .pair-card:hover{border-color:#a7f3d0}
   .pair-card.on{border-color:var(--acc);background:var(--soft);box-shadow:0 0 0 2px rgba(5,150,105,.08)}
-  .pair-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
+  .pair-head{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:5px}
   .pair-head b{font-size:11px;color:var(--ink)}
+  .pair-total{font-size:7px;line-height:11px;color:#047857;background:#d1fae5;border-radius:3px;padding:0 3px;white-space:nowrap}
   .pair-history{font-size:8px;line-height:12px;color:var(--faint);white-space:nowrap}
   .parent-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:start}
   .parent-col{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -47,6 +48,9 @@
   .egg-card{position:relative;display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;background:#fff;padding:6px 6px 6px 5px;margin-bottom:6px;cursor:pointer;transition:.12s}
   .egg-card.on{border-color:var(--acc);background:var(--soft)}
   .egg-card.disabled{opacity:.42;cursor:not-allowed}
+  .egg-card.noise{opacity:1;background:#fffbeb;border-color:#fde68a;cursor:not-allowed}
+  .noise-badge{position:absolute;right:23px;top:6px;font-size:7.5px;line-height:12px;color:#b45309;background:#fef3c7;border:1px solid #fde68a;border-radius:3px;padding:0 3px;white-space:nowrap}
+  .egg-info.has-noise{padding-right:36px}
   .egg-check{position:absolute;right:6px;top:6px;width:13px;height:13px;accent-color:var(--acc);margin:0}
   .egg-icon{width:28px;height:34px;flex:0 0 auto;border-radius:50% 50% 45% 45%;box-shadow:inset -3px -4px 5px rgba(0,0,0,.08);margin-top:1px}
   .egg-icon.a{background:radial-gradient(circle at 34% 28%,#fde68a,#f59e0b 62%,#d97706)}
@@ -57,6 +61,10 @@
   .egg-metrics{display:block;font-size:8.5px;line-height:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
   .egg-meta{display:block;margin-top:1px;font-size:8px;line-height:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .egg-empty{border:1px dashed var(--line);border-radius:9px;padding:22px 8px;text-align:center;font-size:11px;color:var(--faint);line-height:17px}
+  .noise-block{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}
+  .noise-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin:0 1px 5px;font-size:9px;color:#b45309}
+  .noise-head strong{font-size:9.5px}
+  .noise-head span{font-size:8px;color:#d97706}
   .pair-empty{border:1px dashed var(--line);border-radius:9px;padding:16px 8px;text-align:center;font-size:10px;color:var(--faint);line-height:16px}
   .result{border:1px solid #a7f3d0;background:#f0fdf4;border-radius:9px;padding:7px 8px;margin-top:10px}
   .result-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;color:#047857;font-weight:700}
@@ -94,18 +102,26 @@
 const PAIRS = [
   {
     id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, possible: ['e3'],
-    mothers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }], father: { name: '圣剑侍从', nest: '普窝', db: 100 },
+    mothers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }], fathers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }],
   },
   {
     id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从', history: 1, possible: ['e4'],
-    mothers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }], father: { name: '圣剑侍从', nest: '普窝', db: 100 },
+    mothers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }], fathers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }],
   },
   {
     id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从', history: 3, possible: ['e5'],
     mothers: [
       { name: '踏实圣剑侍从', nest: '普窝', db: 100 },
     ],
-    father: { name: '圣剑侍从', nest: '绿窝', db: 100 },
+    fathers: [{ name: '圣剑侍从', nest: '绿窝', db: 100 }],
+  },
+  {
+    id: 'D', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, possible: ['e6'], consistent: true,
+    mothers: [{ name: '圣剑侍从', nest: '普窝', db: -50 }],
+    fathers: [
+      { name: '白发懒人', nest: '普窝', db: -50 },
+      { name: '可爱猿', nest: '普窝', db: -50 },
+    ],
   },
 ];
 const EGGS = [
@@ -114,20 +130,22 @@ const EGGS = [
   { id: 'e3', name: '圣剑侍从的蛋 · 1', species: '圣剑侍从', heightCm: 31, weightGrams: 18800, at: '08:41' },
   { id: 'e4', name: '圣剑侍从的蛋 · 2', species: '圣剑侍从', heightCm: 30, weightGrams: 18200, at: '08:43' },
   { id: 'e5', name: '圣剑侍从的蛋 · 3', species: '圣剑侍从', heightCm: 32, weightGrams: 19100, at: '08:45' },
+  { id: 'e6', name: '圣剑侍从的蛋 · 4', species: '圣剑侍从', heightCm: 29, weightGrams: 17600, at: '08:47' },
+  { id: 'e7', name: '圣剑侍从的蛋 · 5', species: '圣剑侍从', heightCm: 30, weightGrams: 18000, at: '08:49', noise: true },
 ];
 const ALL_BODY = '大块头';
 const voiceLabel = (db) => db == null ? '' : db >= 100 ? '+100' : db <= -100 ? '-100' : db >= 0 ? '粗嗓门' : '婉转声';
 function voiceFor(pair, egg) {
   if (egg.manualVoice) return egg.manualVoice;
-  if (!pair.mothers.length || !pair.father) return '';
-  const dbs = [...pair.mothers.map((m) => m.db), pair.father.db].filter(Number.isFinite);
+  if (!pair.mothers.length || !pair.fathers.length) return '';
+  const dbs = [...pair.mothers.map((m) => m.db), ...pair.fathers.map((f) => f.db)].filter(Number.isFinite);
   if (!dbs.length) return '';
   return voiceLabel(dbs.reduce((sum, db) => sum + db, 0) / dbs.length);
 }
 const S = {
   pair: null,
   selected: new Set(),
-  pending: ['e3', 'e4', 'e5'],
+  pending: ['e3', 'e4', 'e5', 'e6'],
   result: null,
 };
 const $ = (s) => document.querySelector(s);
@@ -135,6 +153,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const eggById = (id) => EGGS.find((e) => e.id === id);
 const pairById = (id) => PAIRS.find((p) => p.id === id);
 const pendingEggs = () => S.pending.map(eggById);
+const noiseEggs = () => EGGS.filter((e) => e.noise);
 const pendingFor = (id) => {
   const pair = pairById(id);
   return pendingEggs().filter((e) => pair.possible.includes(e.id));
@@ -142,7 +161,7 @@ const pendingFor = (id) => {
 const pairsLeft = () => PAIRS.filter((p) => pendingFor(p.id).length > 0);
 const heightText = (e) => (e.heightCm / 100).toFixed(2) + ' m';
 const weightText = (e) => (e.weightGrams / 1000).toFixed(3) + ' kg';
-const parentText = (p) => '母 ' + p.mothers.map((m) => m.name).join(' / ') + ' · 父 ' + p.father.name;
+const parentText = (p) => '母 ' + p.mothers.map((m) => m.name).join(' / ') + ' · 父 ' + p.fathers.map((f) => f.name).join(' / ');
 
 function parentCard(parent, gender, p, index) {
   const male = gender === '父';
@@ -155,23 +174,27 @@ function parentCard(parent, gender, p, index) {
 }
 
 function pairCard(p) {
+  const total = p.mothers.length + p.fathers.length;
+  const totalLabel = total + ' 亲本' + (p.consistent ? ' · 一致' : '');
   return '<button type="button" class="pair-card ' + (S.pair === p.id ? 'on' : '') + '" data-pair="' + p.id + '" data-ann="pair-' + p.id + '" aria-pressed="' + (S.pair === p.id) + '">'
-    + '<div class="pair-head" data-ann="pair-' + p.id + '-head"><b>配对 ' + p.id + '</b><span class="pair-history" data-ann="pair-' + p.id + '-history">历史 ' + p.history + ' 条</span></div>'
+    + '<div class="pair-head" data-ann="pair-' + p.id + '-head"><b>配对 ' + p.id + '</b><span class="pair-total" data-ann="pair-' + p.id + '-total">' + totalLabel + '</span><span class="pair-history" data-ann="pair-' + p.id + '-history">历史 ' + p.history + ' 条</span></div>'
     + '<div class="parent-grid" data-ann="pair-' + p.id + '-parents">'
     + '<div class="parent-col" data-ann="pair-' + p.id + '-mothers">' + p.mothers.map((m, i) => parentCard(m, '母', p, i)).join('') + '</div>'
-    + '<div class="parent-col" data-ann="pair-' + p.id + '-father">' + parentCard(p.father, '父', p, 0) + '</div>'
+    + '<div class="parent-col" data-ann="pair-' + p.id + '-fathers">' + p.fathers.map((f, i) => parentCard(f, '父', p, i)).join('') + '</div>'
     + '</div></button>';
 }
 
 function eggCard(e) {
   const pair = S.pair ? pairById(S.pair) : null;
-  const canPick = pair && pair.possible.includes(e.id);
+  const noise = !!e.noise;
+  const canPick = !noise && pair && pair.possible.includes(e.id);
   const disabled = !canPick;
   const on = S.selected.has(e.id);
-  return '<label class="egg-card ' + (on ? 'on ' : '') + (disabled ? 'disabled' : '') + '" data-egg="' + e.id + '" data-ann="egg-' + e.id + '">'
+  return '<label class="egg-card ' + (on ? 'on ' : '') + (disabled ? 'disabled ' : '') + (noise ? 'noise' : '') + '" data-egg="' + e.id + '" data-ann="egg-' + e.id + '">'
     + '<input class="egg-check" type="checkbox" data-ann="egg-check-' + e.id + '" ' + (on ? 'checked' : '') + ' ' + (disabled ? 'disabled' : '') + '/>'
+    + (noise ? '<span class="noise-badge" data-ann="egg-noise-' + e.id + '" title="父本结论不一致：60% 平和 / 30% 冷静 / 30% 冷静，不能标注">串窝</span>' : '')
     + '<span class="egg-icon ' + (e.id === 'e1' ? 'a' : e.id === 'e2' ? 'b' : 'c') + '" data-ann="egg-icon-' + e.id + '"></span>'
-    + '<span class="egg-info">'
+    + '<span class="egg-info ' + (noise ? 'has-noise' : '') + '">'
     + '<strong class="egg-name" data-ann="egg-name-' + e.id + '">' + esc(e.name) + '</strong>'
     + '<span class="egg-metrics" data-ann="egg-metrics-' + e.id + '">' + heightText(e) + ' · ' + weightText(e) + '</span>'
     + '<span class="egg-meta" data-ann="egg-meta-' + e.id + '">今天 ' + e.at + ' · ' + ALL_BODY + '</span>'
@@ -195,12 +218,13 @@ function resultHtml() {
 function render() {
   const left = pairsLeft();
   const pending = pendingEggs();
+  const noise = noiseEggs();
   const selectedCount = S.selected.size;
   const app = $('#app');
   app.innerHTML = '<div class="crumb"><button type="button" class="back" data-ann="back-to-stock">‹ 蛋仓</button><span class="sep">/</span><span class="now" data-ann="crumb-pending">待标注（' + pending.length + '）</span></div>'
     + '<h1 data-ann="page-title">待标注（' + pending.length + '）</h1>'
     + '<p class="hint" data-ann="why-hint">父母采集不到，只能靠家园记录配对；选左列配对，再勾右列蛋完成标注。</p>'
-    + '<p class="meta" data-ann="batch-meta">本批 5 颗 · 这里只列未标注 ' + pending.length + ' 颗</p>'
+    + '<p class="meta" data-ann="batch-meta">本批 7 颗 · 2 颗自动 · 1 颗串窝</p>'
     + '<p class="candidate" data-ann="candidate-rule">候选只看：母物种=蛋物种、共蛋组、父母体型=蛋体型（由身高/体重推）、有家园记录；声音不参与候选。</p>'
     + '<div class="board">'
     + '<section data-ann="pair-column"><div class="col-head" data-ann="pair-column-head"><strong>配对</strong><span>' + left.length + ' 组</span></div><div class="pair-list" data-ann="pair-list">'
@@ -208,7 +232,9 @@ function render() {
     + '</div></section>'
     + '<section data-ann="egg-column"><div class="col-head" data-ann="egg-column-head"><strong>待标注的蛋</strong><span>' + pending.length + ' 颗</span></div><div class="egg-list" data-ann="egg-list">'
     + (pending.length ? pending.map(eggCard).join('') : '<div class="egg-empty" data-ann="egg-empty">没有待标注的蛋<br/>本批都已完成</div>')
-    + '</div></section>'
+    + '</div>'
+    + (noise.length ? '<div class="noise-block" data-ann="noise-block"><div class="noise-head" data-ann="noise-head"><strong>串窝</strong><span>' + noise.length + ' 颗 · 不可标</span></div><div class="noise-list" data-ann="noise-list">' + noise.map(eggCard).join('') + '</div></div>' : '')
+    + '</section>'
     + '</div>'
     + '<p class="legend" data-ann="count-legend">「历史」= 家园生蛋记录条数；同一颗蛋可被多组配对命中，所以不显示每对还能标几颗。完成时按父母分贝写入声音，已手动标过的不覆盖。</p>'
     + resultHtml()
