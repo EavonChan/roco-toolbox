@@ -4,11 +4,20 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>集市并入换蛋 · 原型 v4 2026-12-06</title>
+<link rel="stylesheet" href="../prototypes/shared/toolbox-shell.css"/>
 <style>
   :root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--acc:#059669;--acc2:#ecfdf5;--warn:#d97706;--warn2:#fffbeb;--bg:#eef2f7}
   *{box-sizing:border-box}
   body{margin:0;font:14px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);display:flex;justify-content:center;padding:24px 12px}
   .phone{position:relative;width:390px;background:#fff;border-radius:22px;box-shadow:0 18px 50px rgba(15,23,42,.18);overflow:hidden;min-height:844px;display:flex;flex-direction:column}
+  /* 共用外壳：只复用 header + 5 页签，业务内容仍由本页渲染 */
+  .shell-mount{height:88px;flex:0 0 auto}
+  .shell-mount .toolbox{height:auto;overflow:visible;background:#fff;color:inherit;font:inherit}
+  .shell-mount .toolbox-top{height:auto}
+  .shell-mount .toolbox-root,.shell-mount .toolbox-detail,.shell-mount .toolbox-modal-layer{display:none!important}
+  .shell-mount .toolbox-nav{grid-template-columns:repeat(5,minmax(0,1fr));padding:0 8px}
+  .shell-mount .toolbox-nav button{font-size:13px}
+  .shell-mount .tab-inner{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
   .status{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:11px;color:var(--mut);background:#fff}
   .app-head{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #f1f5f9}
   .app-head h1{margin:0;font-size:16px}
@@ -206,11 +215,7 @@
 <body>
 <div class="phone" id="phone" data-ann="prototype-phone">
   <div class="status"><span>9:41</span><span>小布助手</span><span>100%</span></div>
-  <div class="app-head">
-    <h1>小布助手</h1>
-    <div class="tools"><button type="button">刷新</button><button type="button">教程</button></div>
-  </div>
-  <nav class="main-nav" id="main-nav" data-ann="app-nav"></nav>
+  <div class="shell-mount" id="shell-mount"></div>
   <main class="page" id="page"></main>
 </div>
 
@@ -230,6 +235,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="../prototypes/shared/toolbox-shell.js"></script>
 <script>
 /* ---------- 假数据（只用于原型） ---------- */
 const EGGS = [
@@ -319,10 +325,13 @@ function renderNav(){
     ['看板','dashboard'], ['家园','home'], ['收集','collection'], ['换蛋','groups'], ['我的','profile']
   ];
   const active = S.state === 'profile' ? 'profile' : 'groups';
-  $('#main-nav').innerHTML = tabs.map(([label,key]) => {
+  const nav = document.querySelector('#shell-mount .toolbox-nav');
+  if (!nav) return;
+  nav.setAttribute('data-ann', 'app-nav');
+  nav.innerHTML = tabs.map(([label,key]) => {
     const on = key === active;
     const badge = key === 'groups' ? '<span class="badge" data-testid="tab-badge-groups">3</span>' : '';
-    return '<button type="button" class="tab ' + (on?'on':'') + '" aria-label="' + label + '" data-nav="' + key + '"><span class="tab-inner">' + label + badge + '</span></button>';
+    return '<button type="button" data-nav="' + key + '" aria-label="' + label + '" ' + (on ? 'aria-current="page"' : '') + '><span class="tab-inner">' + label + badge + '</span></button>';
   }).join('');
 }
 
@@ -758,6 +767,15 @@ document.addEventListener('input', (event) => {
   else if (t.id === 'min-price') { S.filters.min = t.value; rerenderPreservingFocus(); }
   else if (t.id === 'max-price') { S.filters.max = t.value; rerenderPreservingFocus(); }
 });
+
+/* ---------- 共用外壳：header + 5 页签；业务内容由本页渲染 ---------- */
+ToolboxShell.mount('#shell-mount', {
+  groupName: '周末互换',
+  memberCount: 3,
+  renderHub: () => '',
+});
+const shellTitle = document.querySelector('#shell-mount .toolbox-header h1');
+if (shellTitle) shellTitle.textContent = '小布助手';
 
 /* ---------- 启动：支持 ?state= / ?demo=0 ---------- */
 const params = new URLSearchParams(location.search);

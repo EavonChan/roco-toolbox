@@ -630,6 +630,43 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "market-merge-shelf",
+      "title": "集市并入换蛋 · 蛋卡与展开行（v4）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "集市并入换蛋页：5 页签 + 红点同行、我的货架、蛋卡（无 ×N）、展开行（蛋高/蛋重/声音/蛋组/绿窝/自产/价格+买）、点行看实际父母、蛋组筛选与 FilterPanel 手风琴；复用 toolbox-shell 外壳。",
+      "remaining": "待用户确认 v4；确认前不改 src；服务端 listing、交付结算未实现。",
+      "files": [
+        {
+          "path": "docs/preview/集市-并入换蛋-2026-12-06.html",
+          "sha256": "495bdf4331ca6313beaee1f107e83182c01c7a77e9f8a1c362879705c7d48137"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-collapsed.png",
+          "detail": "折叠卡：去掉蛋图 ×N，保留蛋图/蛋名/绿窝/自产，底部在售颗数与待成交/已售出小字；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-expanded.png",
+          "detail": "展开行按蛋名/蛋高/蛋重/声音/蛋组/绿窝/自产/价格+买排列；未采集灰字，蛋重 3 位；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-parents.png",
+          "detail": "点行弹出的实际父母：母 + 多个公，含名字/性格/体型/声音/绿窝与关闭；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-shelf.png",
+          "detail": "我的货架入口与子页；已下单行禁用改价/下架；390 宽。"
+        },
+        {
+          "path": "docs/preview/market-2026-12-06/390-merge-filter-egggroup.png",
+          "detail": "蛋组 1~15 多选、FilterPanel 手风琴展开、价格/时间/物种排序在面板外；390 宽。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],
