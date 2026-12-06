@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的页 · 入口排版 A / B（2026-12-06）</title>
+<style>
+  :root{--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--brand:#0f766e;--amber:#b45309}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#f8fafc;color:var(--ink)}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mute);margin-bottom:18px}
+  .row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+  .phone{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  .w390{width:390px}.w375{width:375px}
+  .phone h3{margin:0 0 10px;font-size:12px;color:var(--mute);font-weight:600}
+  .card{display:flex;flex-direction:column;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;min-height:56px}
+  .top{display:flex;align-items:center;gap:6px}
+  .ic{width:26px;height:26px;border-radius:8px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:var(--brand);flex:none}
+  .t{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+  .badge{margin-left:auto;flex:none;font-size:11px;font-weight:700;color:var(--brand);background:#ecfdf5;border-radius:999px;padding:1px 6px}
+  .badge.amber{color:var(--amber);background:#fffbeb}
+  .sub2{margin-top:2px;font-size:10.5px;color:var(--mute);padding-left:32px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .grid3 .t{font-size:12px}
+  .grid3 .sub2{padding-left:0;font-size:10px}
+  .grid3 .card{padding:10px}
+  .note{color:var(--mute);font-size:11px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>我的页 · 三个入口怎么排</h1>
+<div class="sub">去掉「我的小组」后：蛋仓（看有什么）· 我的订单（要发货 + 我买的）· 我的积分。货架入口留在集市页内，不再上我的页。</div>
+
+<div class="row">
+  <div class="phone w390">
+    <h3>方案 A · 一行三格（390）</h3>
+    <div class="grid3">
+      <div class="card">
+        <div class="top"><span class="ic">🥚</span><span class="t">我的蛋仓</span></div>
+        <div class="sub2">待标注 5</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic">📋</span><span class="t">我的订单</span><span class="badge">3</span></div>
+        <div class="sub2">待发货 1</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic">◉</span><span class="t">我的积分</span></div>
+        <div class="sub2">1,240</div>
+      </div>
+    </div>
+    <div class="note">三格等宽，字号压到 12px；「我的订单」四个字正好，加号徽标会挤。</div>
+  </div>
+
+  <div class="phone w375">
+    <h3>方案 A · 一行三格（375）</h3>
+    <div class="grid3">
+      <div class="card">
+        <div class="top"><span class="ic">🥚</span><span class="t">我的蛋仓</span></div>
+        <div class="sub2">待标注 5</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic">📋</span><span class="t">我的订单</span><span class="badge">3</span></div>
+        <div class="sub2">待发货 1</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic">◉</span><span class="t">我的积分</span></div>
+        <div class="sub2">1,240</div>
+      </div>
+    </div>
+    <div class="note">375 下每格约 108px，标题已经贴边。</div>
+  </div>
+</div>
+
+<div class="row" style="margin-top:24px">
+  <div class="phone w390">
+    <h3>方案 B · 蛋仓通栏 + 订单/积分两格（390）</h3>
+    <div style="display:grid;gap:10px">
+      <div class="card" style="min-height:64px">
+        <div class="top"><span class="ic">🥚</span><span class="t">我的蛋仓</span><span class="badge amber">待标注 5</span></div>
+        <div class="sub2">采集覆盖 · 标注 · 批量挂出</div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="top"><span class="ic">📋</span><span class="t">我的订单</span><span class="badge">3</span></div>
+          <div class="sub2">待发货 1 · 待确认 2</div>
+        </div>
+        <div class="card">
+          <div class="top"><span class="ic">◉</span><span class="t">我的积分</span></div>
+          <div class="sub2">1,240 · 今日已签</div>
+        </div>
+      </div>
+    </div>
+    <div class="note">蛋仓主入口更突出；订单/积分各占一半，字不缩。</div>
+  </div>
+
+  <div class="phone w375">
+    <h3>方案 B · 蛋仓通栏 + 订单/积分两格（375）</h3>
+    <div style="display:grid;gap:10px">
+      <div class="card" style="min-height:64px">
+        <div class="top"><span class="ic">🥚</span><span class="t">我的蛋仓</span><span class="badge amber">待标注 5</span></div>
+        <div class="sub2">采集覆盖 · 标注 · 批量挂出</div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="top"><span class="ic">📋</span><span class="t">我的订单</span><span class="badge">3</span></div>
+          <div class="sub2">待发货 1 · 待确认 2</div>
+        </div>
+        <div class="card">
+          <div class="top"><span class="ic">◉</span><span class="t">我的积分</span></div>
+          <div class="sub2">1,240 · 今日已签</div>
+        </div>
+      </div>
+    </div>
+    <div class="note">375 下两格各约 165px，容得下副标题。</div>
+  </div>
+</div>
+
+<div class="row" style="margin-top:24px">
+  <div class="phone w390">
+    <h3>对照 · 现在线上的排法（蛋仓 + 我的小组，两格）</h3>
+    <div class="grid2">
+      <div class="card">
+        <div class="top"><span class="ic">🥚</span><span class="t">我的蛋仓</span><span class="badge amber">待认领 2</span></div>
+        <div class="sub2">换蛋 · 蛋仓</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="ic">👥</span><span class="t">我的小组</span><span class="badge">1</span></div>
+        <div class="sub2">换蛋与共享</div>
+      </div>
+    </div>
+    <div class="note">这就是要被替换掉的两格。</div>
+  </div>
+</div>
+</body>
+</html>
