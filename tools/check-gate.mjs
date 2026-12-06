@@ -12,6 +12,10 @@
  *   node tools/check-gate.mjs deploy --branch test|main --receipt <回执.md>
  *   node tools/check-gate.mjs claim  --approval "<用户原话>"
  *
+ * `ui` 不只看确认：原型要有 `data-ann`、引用 `toolbox-shell.css/js`、登记在
+ * `docs/设计资产/registry.json`（这三条阻止）；`node scripts/design-assets.mjs --check`
+ * 失败只警告、不阻止——全仓台账漂移是独立维护事项，不该卡住本次派活。
+ *
  * 通用：
  *   - 退出码 0 = 放行，1 = 拒绝；拒绝时一条原因一行；
  *   - 加 `--json` 输出 {action, ok, checks:[{name, ok, detail}], warnings:[...]}；
@@ -24,9 +28,9 @@
  *   - 不覆盖「打包」「删除或覆盖」两类红线动作，也不替代 check-receipt / check-review 的细节校验；
  *   - 防不住存心绕过（比如硬编码跳过），它的作用是让默认路径先撞一下。
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
@@ -83,11 +87,20 @@ function git(args, cwd) {
   };
 }
 
+/** 解析短路径（Windows 8.3）与符号链接，保证和命令行传入的路径能按同一形式比较。 */
+function canonicalPath(target) {
+  try {
+    return realpathSync.native(target);
+  } catch {
+    return resolve(target);
+  }
+}
+
 /** 仓库根目录；不是 git 仓库时退回当前目录（随后 git status 会失败并给出原因）。 */
 function repoRoot(cwd) {
   const run = git(['rev-parse', '--show-toplevel'], cwd);
   const top = run.stdout.trim();
-  return run.status === 0 && top ? resolve(top) : resolve(cwd);
+  return run.status === 0 && top ? canonicalPath(top) : resolve(cwd);
 }
 
 function isFile(target) {
@@ -188,6 +201,79 @@ function approvalCheck(flags) {
   );
 }
 
+/** 归一化路径，用于跟 registry 里的 path 比对（Windows 大小写不敏感）。 */
+function normalizeRepoPath(value) {
+  return value.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+}
+
+/** 原型是否登记在 `docs/设计资产/registry.json` 的 assets[].files[].path 里。 */
+function registryHasPath(root, repoPath) {
+  const registryFile = join(root, 'docs', '设计资产', 'registry.json');
+  if (!isFile(registryFile)) {
+    return { ok: false, detail: '找不到 docs/设计资产/registry.json：原型没有登记进设计资产台账' };
+  }
+  let data;
+  try {
+    data = JSON.parse(readFileSync(registryFile, 'utf8'));
+  } catch (error) {
+    return { ok: false, detail: `docs/设计资产/registry.json 解析失败：${error.message}` };
+  }
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+  const target = normalizeRepoPath(repoPath);
+  const registered = assets.some(
+    (asset) =>
+      Array.isArray(asset?.files) &&
+      asset.files.some((file) => typeof file?.path === 'string' && normalizeRepoPath(file.path) === target),
+  );
+  return registered
+    ? { ok: true, detail: `已在 docs/设计资产/registry.json 登记：${repoPath}` }
+    : { ok: false, detail: `原型未登记：${repoPath}（docs/设计资产/registry.json 的 assets[].files[].path 里没有）` };
+}
+
+/** 跑 `node scripts/design-assets.mjs --check`；只警告、不阻止（全仓台账漂移是独立维护事项）。 */
+function runDesignAssetsCheck(root) {
+  const script = join(root, 'scripts', 'design-assets.mjs');
+  if (!isFile(script)) {
+    return {
+      ok: true,
+      detail: '未找到 scripts/design-assets.mjs，已跳过（不阻塞）',
+      hint: '设计资产脚本不在这个工作区：登记台账这一步需要人工确认。',
+    };
+  }
+  const run = spawnSync(process.execPath, [script, '--check'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 60_000,
+    windowsHide: true,
+  });
+  if (run.status === 0) {
+    return { ok: true, detail: 'node scripts/design-assets.mjs --check 通过' };
+  }
+  if (run.error?.code === 'ETIMEDOUT') {
+    return {
+      ok: true,
+      detail: 'node scripts/design-assets.mjs --check 超时（60s，警告，不阻止）',
+      warnings: ['⚠️ 设计资产台账检查超时（60s，不阻止本次派活）：先单独跑一次看卡在哪'],
+    };
+  }
+  const output = `${run.stderr ?? ''}\n${run.stdout ?? ''}`;
+  const firstLine =
+    output
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line.startsWith('Error:')) ??
+    output
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find(Boolean) ??
+    '未知原因';
+  return {
+    ok: true,
+    detail: `node scripts/design-assets.mjs --check 未通过（退出码 ${run.status ?? '?'}，警告，不阻止）：${excerpt(firstLine, 120)}`,
+    warnings: [`⚠️ 设计资产台账有存量漂移（不阻止本次派活）：${excerpt(firstLine, 200)}`],
+  };
+}
+
 /** action = code：准备改 src/ scripts/ tools/ functions/。 */
 function evaluateCode(cwd, flags) {
   const checks = [];
@@ -251,29 +337,72 @@ function evaluateCode(cwd, flags) {
 /** action = ui：准备派 UI 任务。 */
 function evaluateUi(cwd, flags) {
   const checks = [];
+  const warnings = [];
   const hints = [];
+  const root = repoRoot(cwd);
   const prototypeArg = typeof flags.prototype === 'string' ? flags.prototype.trim() : '';
+  let prototypePath = '';
 
   if (!prototypeArg) {
     checks.push(check('prototype', false, '缺少 --prototype <路径>：派 UI 任务必须指定已确认的原型文件'));
   } else {
-    const prototypePath = resolve(cwd, prototypeArg);
+    prototypePath = canonicalPath(resolve(cwd, prototypeArg));
     if (!isFile(prototypePath)) {
       checks.push(check('prototype', false, `原型文件不存在：${prototypeArg}`));
+      prototypePath = '';
     } else {
       checks.push(check('prototype', true, `原型存在：${prototypeArg}`));
-      const html = readFileSync(prototypePath, 'utf8');
-      const anchors = (html.match(/data-ann\s*=/g) ?? []).length;
-      checks.push(
-        check(
-          'data-ann',
-          anchors > 0,
-          anchors > 0
-            ? `原型有 ${anchors} 处 data-ann 锚点`
-            : `原型里没有 data-ann：区块/控件没有稳定锚点，实现无法逐项对齐（${prototypeArg}）`,
-        ),
+    }
+  }
+
+  if (prototypePath) {
+    const html = readFileSync(prototypePath, 'utf8');
+
+    const anchors = (html.match(/data-ann\s*=/g) ?? []).length;
+    checks.push(
+      check(
+        'data-ann',
+        anchors > 0,
+        anchors > 0
+          ? `原型有 ${anchors} 处 data-ann 锚点`
+          : `原型里没有 data-ann：区块/控件没有稳定锚点，实现无法逐项对齐（${prototypeArg}）`,
+      ),
+    );
+    if (anchors === 0) {
+      hints.push('给原型里每个区块/控件加 `data-ann`，实现才能按锚点逐项对齐。');
+    }
+
+    const shell = html.match(/toolbox-shell\.(?:css|js)/);
+    checks.push(
+      check(
+        'shell',
+        Boolean(shell),
+        shell
+          ? `原型引用了共用外壳：${shell[0]}`
+          : `原型没有引用共用外壳：整页 HTML 必须出现 toolbox-shell.css 或 toolbox-shell.js（规范见 docs/设计资产/原型与外壳规范.md）`,
+      ),
+    );
+    if (!shell) {
+      hints.push(
+        '整页原型接入共用外壳：`<link rel="stylesheet" href="docs/prototypes/shared/toolbox-shell.css">`（脚本同理加 toolbox-shell.js）。',
       );
     }
+
+    const repoPath = relative(root, prototypePath).split(sep).join('/');
+    const registry = repoPath.startsWith('..')
+      ? { ok: false, detail: `原型不在仓库内（${repoPath}），无法登记到设计资产台账` }
+      : registryHasPath(root, repoPath);
+    checks.push(check('registry', registry.ok, registry.detail));
+    if (!registry.ok) {
+      hints.push(
+        '把原型登记进 docs/设计资产/registry.json（assets[].files[].path），跑 node scripts/design-assets.mjs --write，再跑 node scripts/design-assets.mjs --check 复核。',
+      );
+    }
+
+    const designAssets = runDesignAssetsCheck(root);
+    checks.push(check('design-assets', designAssets.ok, designAssets.detail));
+    if (designAssets.warnings) warnings.push(...designAssets.warnings);
+    if (designAssets.hint) hints.push(designAssets.hint);
   }
 
   checks.push(approvalCheck(flags));
@@ -282,7 +411,7 @@ function evaluateUi(cwd, flags) {
       '先出原型、拿到用户确认：node tools/check-gate.mjs ui --prototype <原型.html> --approval "<用户确认的原话>"',
     );
   }
-  return { checks, hints };
+  return { checks, warnings, hints };
 }
 
 /** action = claim：准备把新口径写进方案 / 决策。 */
@@ -379,7 +508,7 @@ function evaluateDeploy(cwd, flags) {
         const behindTest = count('HEAD..origin/test');
         if (behindTest > 0) {
           warnings.push(
-            `HEAD 落后 origin/test ${behindTest} 个提交：发 main 会把 test 上这些改动从线上回退（与 deploy-web 规则一致，只允许从 release 发）`,
+            `⚠ HEAD 落后 origin/test ${behindTest} 个提交：发 main 会把 test 上这些改动从线上回退（与 deploy-web 规则一致，只允许从 release 发）`,
           );
         }
       }
@@ -499,7 +628,7 @@ export function formatHuman(result) {
   for (const item of result.checks) {
     lines.push(`  ${item.ok ? '✓' : '✗'} [${item.name}] ${item.detail}`);
   }
-  for (const warning of result.warnings) lines.push(`  ⚠ ${warning}`);
+  for (const warning of result.warnings) lines.push(`  ${warning}`);
   for (const hint of result.hints) lines.push(`  → ${hint}`);
   if (!result.ok) lines.push('  被拦下不等于可以绕过：按上面的原因补齐证据，再跑一次。');
   return lines.join('\n');
