@@ -22,6 +22,7 @@
   h1{margin:3px 0 3px;font-size:20px;line-height:28px;letter-spacing:.2px}
   .hint{margin:0;font-size:10.5px;line-height:16px;color:var(--mut)}
   .meta{margin:3px 0 0;font-size:9.5px;color:var(--faint)}
+  .candidate{margin:2px 0 0;font-size:8.5px;line-height:13px;color:var(--faint)}
   .board{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:10px;align-items:start;margin-top:10px}
   .col-head{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:0 1px 5px}
   .col-head strong{font-size:11.5px;color:var(--ink)}
@@ -93,18 +94,18 @@
 const PAIRS = [
   {
     id: 'A', nest: '普窝', nature: '平和', species: '圣剑侍从', history: 1, possible: ['e3'],
-    mothers: [{ name: '圣剑侍从', nest: '普窝' }], father: { name: '圣剑侍从', nest: '普窝' },
+    mothers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }], father: { name: '圣剑侍从', nest: '普窝', db: 100 },
   },
   {
     id: 'B', nest: '普窝', nature: '固执', species: '圣剑侍从', history: 1, possible: ['e4'],
-    mothers: [{ name: '圣剑侍从', nest: '普窝' }], father: { name: '圣剑侍从', nest: '普窝' },
+    mothers: [{ name: '圣剑侍从', nest: '普窝', db: 100 }], father: { name: '圣剑侍从', nest: '普窝', db: 100 },
   },
   {
     id: 'C', nest: '绿窝', nature: '固执', species: '圣剑侍从', history: 3, possible: ['e5'],
     mothers: [
-      { name: '踏实圣剑侍从', nest: '普窝' },
+      { name: '踏实圣剑侍从', nest: '普窝', db: 100 },
     ],
-    father: { name: '圣剑侍从', nest: '绿窝' },
+    father: { name: '圣剑侍从', nest: '绿窝', db: 100 },
   },
 ];
 const EGGS = [
@@ -115,7 +116,14 @@ const EGGS = [
   { id: 'e5', name: '圣剑侍从的蛋 · 3', species: '圣剑侍从', heightCm: 32, weightGrams: 19100, at: '08:45' },
 ];
 const ALL_BODY = '大块头';
-const ALL_VOICE = '+100';
+const voiceLabel = (db) => db == null ? '' : db >= 100 ? '+100' : db <= -100 ? '-100' : db >= 0 ? '粗嗓门' : '婉转声';
+function voiceFor(pair, egg) {
+  if (egg.manualVoice) return egg.manualVoice;
+  if (!pair.mothers.length || !pair.father) return '';
+  const dbs = [...pair.mothers.map((m) => m.db), pair.father.db].filter(Number.isFinite);
+  if (!dbs.length) return '';
+  return voiceLabel(dbs.reduce((sum, db) => sum + db, 0) / dbs.length);
+}
 const S = {
   pair: null,
   selected: new Set(),
@@ -142,7 +150,7 @@ function parentCard(parent, gender, p, index) {
     + '<span class="nest-badge" data-ann="pair-' + p.id + '-' + (male ? 'father' : 'mother') + '-' + index + '-nest">' + esc(parent.nest) + '</span>'
     + '<span class="gender ' + (male ? 'male' : '') + '">' + gender + '</span>'
     + '<strong class="parent-name" title="' + esc(parent.name) + '">' + esc(parent.name) + '</strong>'
-    + '<div class="parent-chips"><span>' + esc(p.nature) + '</span><span>' + ALL_BODY + '</span><span>' + ALL_VOICE + '</span></div>'
+    + '<div class="parent-chips"><span>' + esc(p.nature) + '</span><span>' + ALL_BODY + '</span><span>' + esc(voiceLabel(parent.db)) + '</span></div>'
     + '</div>';
 }
 
@@ -166,7 +174,7 @@ function eggCard(e) {
     + '<span class="egg-info">'
     + '<strong class="egg-name" data-ann="egg-name-' + e.id + '">' + esc(e.name) + '</strong>'
     + '<span class="egg-metrics" data-ann="egg-metrics-' + e.id + '">' + heightText(e) + ' · ' + weightText(e) + '</span>'
-    + '<span class="egg-meta" data-ann="egg-meta-' + e.id + '">今天 ' + e.at + ' · ' + ALL_BODY + ' · ' + ALL_VOICE + '</span>'
+    + '<span class="egg-meta" data-ann="egg-meta-' + e.id + '">今天 ' + e.at + ' · ' + ALL_BODY + '</span>'
     + '</span></label>';
 }
 
@@ -176,7 +184,10 @@ function resultHtml() {
   const eggs = S.result.eggs.map(eggById);
   return '<div class="result" data-ann="result">'
     + '<div class="result-head"><span data-ann="result-title">已标注 ' + eggs.length + ' 颗 → 配对 ' + p.id + '</span><span>已写入父母</span></div>'
-    + '<div class="result-eggs">' + eggs.map((e) => '<span class="result-chip" data-ann="result-egg-' + e.id + '">' + esc(e.name) + ' · ' + esc(p.nature) + ' · ' + ALL_BODY + ' · ' + ALL_VOICE + '</span>').join('') + '</div>'
+    + '<div class="result-eggs">' + eggs.map((e) => {
+      const voice = voiceFor(p, e);
+      return '<span class="result-chip" data-ann="result-egg-' + e.id + '">' + esc(e.name) + ' · ' + esc(p.nature) + ' · ' + ALL_BODY + (voice ? ' · ' + esc(voice) : '') + '</span>';
+    }).join('') + '</div>'
     + '<div class="result-parents" data-ann="result-parents">' + esc(parentText(p)) + '</div>'
     + '</div>';
 }
@@ -190,6 +201,7 @@ function render() {
     + '<h1 data-ann="page-title">待标注（' + pending.length + '）</h1>'
     + '<p class="hint" data-ann="why-hint">父母采集不到，只能靠家园记录配对；选左列配对，再勾右列蛋完成标注。</p>'
     + '<p class="meta" data-ann="batch-meta">本批 5 颗 · 这里只列未标注 ' + pending.length + ' 颗</p>'
+    + '<p class="candidate" data-ann="candidate-rule">候选只看：母物种=蛋物种、共蛋组、父母体型=蛋体型（由身高/体重推）、有家园记录；声音不参与候选。</p>'
     + '<div class="board">'
     + '<section data-ann="pair-column"><div class="col-head" data-ann="pair-column-head"><strong>配对</strong><span>' + left.length + ' 组</span></div><div class="pair-list" data-ann="pair-list">'
     + (left.length ? left.map(pairCard).join('') : '<div class="pair-empty" data-ann="pair-empty">没有可配对的记录<br/>所有蛋都已标完</div>')
@@ -198,7 +210,7 @@ function render() {
     + (pending.length ? pending.map(eggCard).join('') : '<div class="egg-empty" data-ann="egg-empty">没有待标注的蛋<br/>本批都已完成</div>')
     + '</div></section>'
     + '</div>'
-    + '<p class="legend" data-ann="count-legend">「历史」= 家园生蛋记录条数；同一颗蛋可被多组配对命中，所以不显示每对还能标几颗。</p>'
+    + '<p class="legend" data-ann="count-legend">「历史」= 家园生蛋记录条数；同一颗蛋可被多组配对命中，所以不显示每对还能标几颗。完成时按父母分贝写入声音，已手动标过的不覆盖。</p>'
     + resultHtml()
     + '<div class="actionbar" data-ann="actionbar"><div class="selected-count" data-ann="selected-count">已选 <b>' + selectedCount + '</b> 颗' + (S.pair ? '' : ' · 先选左侧配对') + '</div><button type="button" class="btn primary" id="complete" data-ann="complete-btn" ' + (!S.pair || !selectedCount ? 'disabled' : '') + '>完成标注</button></div>';
 }
