@@ -5,7 +5,8 @@
  *
  * 用例都在 `os.tmpdir()` 里造临时 git 仓库，不改本仓库、不联网：
  *   - code：助理工作区改 src 拒绝；实现工作区带 --task 且台账有放行；台账没有 / 缺 --task 拒绝；无改动放行；
- *   - ui：缺原型 / 原型无 data-ann / 缺确认拒绝；齐全放行；
+ *   - ui：缺原型 / 原型无 data-ann / 缺确认拒绝；缺共用外壳 / 未登记台账 / design-assets 检查失败拒绝；
+ *     外壳 + 锚点 + 台账 + 资产检查 + 确认齐全放行；
  *   - claim：无 --approval 拒绝；有放行；
  *   - deploy：main 的 HEAD 不在 release 上拒绝；test 落后拒绝；正常放行；多个 index-* 拒绝；
  *   - --json 可被 JSON.parse（放行、拒绝两种）。
@@ -77,6 +78,43 @@ function writePrototype(root, html) {
   mkdirSync(path.join(root, '原型'), { recursive: true });
   writeFileSync(path.join(root, '原型', '页面.html'), html, 'utf8');
   return '原型/页面.html';
+}
+
+/** 造一份最小 registry.json：只把给定路径登记进 assets[].files[]。 */
+function writeRegistry(root, prototypePaths) {
+  mkdirSync(path.join(root, 'docs', '设计资产'), { recursive: true });
+  const assets = prototypePaths.map((prototypePath, index) => ({
+    id: `fixture-${index}`,
+    title: `夹具 ${index}`,
+    status: '评审中',
+    releaseScope: '仅原型',
+    scope: '测试夹具',
+    files: [{ path: prototypePath, sha256: '0'.repeat(64) }],
+    evidence: [{ path: prototypePath, detail: '测试夹具' }],
+    supersededBy: [],
+  }));
+  writeFileSync(
+    path.join(root, 'docs', '设计资产', 'registry.json'),
+    JSON.stringify({ schemaVersion: 1, reviewedOn: '2026-12-06', assets }, null, 2),
+    'utf8',
+  );
+}
+
+/** 造一个假的 design-assets 脚本：exit 0 表示检查通过，exit 1 表示台账未同步。 */
+function writeDesignAssetsScript(root, source) {
+  mkdirSync(path.join(root, 'scripts'), { recursive: true });
+  writeFileSync(path.join(root, 'scripts', 'design-assets.mjs'), source, 'utf8');
+}
+
+const SHELL_LINK = '<link rel="stylesheet" href="docs/prototypes/shared/toolbox-shell.css">';
+const GOOD_PROTOTYPE = `${SHELL_LINK}<div data-ann="header"></div><div data-ann="card"></div>`;
+
+/** 把 ui 的五项前置条件都备齐（外壳 / 锚点 / 台账 / 资产检查），返回原型路径。 */
+function prepareUiReady(root) {
+  const prototypePath = writePrototype(root, GOOD_PROTOTYPE);
+  writeRegistry(root, [prototypePath]);
+  writeDesignAssetsScript(root, 'process.exit(0);\n');
+  return prototypePath;
 }
 
 // ---------------------------------------------------------------- code
@@ -193,14 +231,63 @@ test('ui：缺用户确认原话 → 拒绝', () => {
   }
 });
 
-test('ui：原型含 data-ann + 有用户确认 → 放行', () => {
+test('ui：原型含 data-ann + 共用外壳 + 已登记 + 资产检查通过 + 有用户确认 → 放行', () => {
   const { base, root } = makeRepo('wt-s12');
   try {
-    const proto = writePrototype(root, '<div data-ann="header"></div><div data-ann="card"></div>');
+    const proto = prepareUiReady(root);
     const run = gate(['ui', '--prototype', proto, '--approval', '用户确认这版，可以落代码'], root);
     assert.equal(run.status, 0, run.stdout + run.stderr);
     assert.match(run.stdout, /放行/);
     assert.match(run.stdout, /2 处 data-ann/);
+    assert.match(run.stdout, /toolbox-shell/);
+    assert.match(run.stdout, /registry\.json 登记/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：原型没引用共用外壳 → 拒绝', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const proto = writePrototype(root, '<div data-ann="header"></div>');
+    writeRegistry(root, [proto]);
+    writeDesignAssetsScript(root, 'process.exit(0);\n');
+
+    const run = gate(['ui', '--prototype', proto, '--approval', '用户确认这版'], root);
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /toolbox-shell/);
+    assert.match(run.stdout, /共用外壳/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：原型没登记设计资产台账 → 拒绝', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const proto = writePrototype(root, GOOD_PROTOTYPE);
+    writeRegistry(root, []);
+    writeDesignAssetsScript(root, 'process.exit(0);\n');
+
+    const run = gate(['ui', '--prototype', proto, '--approval', '用户确认这版'], root);
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /registry\.json/);
+    assert.match(run.stdout, /未登记/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：design-assets --check 失败 → 拒绝', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const proto = prepareUiReady(root);
+    writeDesignAssetsScript(root, "console.error('Error: 未登记：docs/preview/新原型.html');\nprocess.exit(1);\n");
+
+    const run = gate(['ui', '--prototype', proto, '--approval', '用户确认这版'], root);
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /design-assets/);
+    assert.match(run.stdout, /未登记/);
   } finally {
     cleanup(base);
   }
