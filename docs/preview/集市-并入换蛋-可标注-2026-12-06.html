@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>集市并入换蛋 · 原型 v4 2026-12-06</title>
+<title>集市 · 确认版 2026-12-06</title>
 <link rel="stylesheet" href="../prototypes/shared/toolbox-shell.css"/>
 <style>
   :root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--acc:#059669;--acc2:#ecfdf5;--warn:#d97706;--warn2:#fffbeb;--bg:#eef2f7}
@@ -24,6 +24,17 @@
   .app-head .tools{display:flex;gap:6px}
   .app-head .tools button{min-height:28px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 9px;font-size:11px;color:var(--mut)}
   .main-nav{display:flex;border-bottom:1px solid var(--line);padding:0 8px;background:#fff}
+  .app-title-row{display:flex;align-items:center;gap:7px;padding:9px 12px 0;background:#fff}
+  .app-title-row h1{margin:0;font-size:16px;line-height:24px;color:var(--ink)}
+  .app-title-row .back{border:0;background:transparent;padding:0;font-size:11px;color:var(--mut)}
+  .app-title-row .sub{margin-left:auto;font-size:10px;color:var(--faint)}
+  .hub-wrap{padding:0 12px;background:#fff;border-bottom:1px solid var(--line);margin:0 -12px}
+  .hub-wrap .hub-row{padding:8px 0 6px}
+  .hub-wrap .entries-row{padding:0 0 8px}
+  .eligibility{display:block;margin-top:2px;font-size:9px;line-height:13px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:4px;padding:0 4px;text-align:left}
+  .row.ineligible{background:#fffdf5}
+  .row.ineligible .price{color:#94a3b8}
+  .row .btn[disabled]{opacity:.4}
   .main-nav .tab{position:relative;flex:1;min-height:40px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mut);font-size:13px;font-weight:500;padding:0 4px;white-space:nowrap}
   .main-nav .tab.on{border-bottom-color:var(--acc);color:var(--ink);font-weight:600}
   .main-nav .tab-inner{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
@@ -93,10 +104,10 @@
   .nest-icon{width:12px;height:12px;object-fit:contain;flex:0 0 auto}
   .self-badge{display:inline-block;border-radius:3px;background:#ecfdf5;color:#047857;font-size:8px;font-weight:600;line-height:12px;padding:0 3px}
   .card-status{display:block;width:100%;margin-top:1px;background:#ecfdf5;color:#047857;font-size:9.5px;line-height:16px;font-weight:600}
-  .egg{display:block;width:52px;height:52px;margin:5px auto 2px;border-radius:50% 50% 46% 46%/58% 58% 42% 42%;background:radial-gradient(circle at 35% 30%,#fde68a,#f59e0b 70%);position:relative}
-  .egg.b{background:radial-gradient(circle at 35% 30%,#bfdbfe,#3b82f6 70%)}
-  .egg.c{background:radial-gradient(circle at 35% 30%,#ddd6fe,#8b5cf6 70%)}
-  .egg.d{background:radial-gradient(circle at 35% 30%,#fecdd3,#f43f5e 70%)}
+  .egg{display:block;width:52px;height:52px;margin:5px auto 2px;background:url('market-eggs/egg-a.png') center/contain no-repeat;position:relative}
+  .egg.b{background-image:url('market-eggs/egg-b.png')}
+  .egg.c{background-image:url('market-eggs/egg-a.png')}
+  .egg.d{background-image:url('market-eggs/egg-d.png')}
   .egg.small{display:block;width:26px;height:26px;margin:0;flex:0 0 auto}
   .egg-card strong{display:block;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
   .tag{display:block;font-size:9.5px;line-height:15px;color:#047857;background:var(--acc2);margin-top:1px}
@@ -284,7 +295,7 @@
 </head>
 <body>
 <div class="annbar">
-  <b>集市并入换蛋 · 可标注原型</b>
+  <b>集市 · 可标注原型</b>
   <span style="font-size:11px;color:#94a3b8">点「标注模式」后点页面元素留批注</span>
   <span class="grow"></span>
   <button class="tb" id="w375">375</button>
@@ -296,9 +307,8 @@
 <div class="ann-shell">
   <div class="ann-center">
     <div class="phone" id="phone" data-w="390" data-ann="prototype-phone">
-      <div class="status"><span>9:41</span><span>小布助手</span><span>100%</span></div>
-      <div class="shell-mount" id="shell-mount"></div>
-      <main class="page" id="page"></main>
+      <div class="status" data-ann="phone-status"><span data-ann="phone-time">9:41</span><span data-ann="phone-brand">小布助手</span><span data-ann="phone-battery">100%</span></div>
+      <main class="page" id="page" data-ann="page-root"></main>
     </div>
   </div>
   <aside class="ann-side">
@@ -316,24 +326,8 @@
   </div>
 </div>
 
-<div class="demo" id="demo">
-  <button type="button" class="demo-toggle" id="demo-toggle">演示</button>
-  <div class="demo-body">
-    <b>演示状态</b>
-    <button data-state="browse">1 集市（筛选收起）</button>
-    <button data-state="collapsed">2 折叠卡（无展开）</button>
-    <button data-state="filtered">3 筛选后</button>
-    <button data-state="listing">4 上架弹层</button>
-    <button data-state="listing-noparents">5 上架·未标父母</button>
-    <button data-state="profile">6 我的页（积分/签到）</button>
-    <button data-state="orders">7 我的订单（含管理员）</button>
-    <button data-state="shelf">8 我的货架</button>
-    <button data-state="compare">9 红点：两行 vs 一行</button>
-  </div>
-</div>
 <div class="toast" id="toast"></div>
 
-<script src="../prototypes/shared/toolbox-shell.js"></script>
 <script>
 /* ---------- 假数据（只用于原型） ---------- */
 const EGGS = [
@@ -353,7 +347,10 @@ const EGGS = [
     parents:{ mother:{ name:'地鼠', gender:'母', nature:'平和', body:'小不点', voice:'婉转声', nestName:'普通窝', academy:true }, fathers:[
       { name:'地鼠', gender:'公', nature:'固执', body:'大块头', voice:'粗嗓门', nestName:'绿窝', academy:false }
     ] } },
-  { id:'e6', species:'地鼠', egg:'b', nature:'平和', body:'小不点', voice:'粗嗓门', price:60, seller:'大号', account:'other', at:4, listed:true, eggGroups:[6,9], heightCm:24, weightGrams:13000 }
+  { id:'e6', species:'地鼠', egg:'b', nature:'平和', body:'小不点', voice:'粗嗓门', price:60, seller:'大号', account:'other', at:4, listed:true, eggGroups:[6,9], heightCm:24, weightGrams:13000 },
+  { id:'e9', species:'恶魔叮', egg:'a', nature:'平和', body:'大块头', voice:'+100', price:null, seller:'我', account:'me', at:3, listed:false, noise:true, eggGroups:[2], heightCm:22, weightGrams:13200, selfProduced:true },
+  { id:'e10', species:'火鸡', egg:'d', nature:'急躁', body:'小不点', voice:'+100', price:null, seller:'我', account:'me', at:2, listed:false, eggGroups:[2], heightCm:24, weightGrams:14600, selfProduced:true },
+  { id:'e11', species:'地鼠', egg:'b', nature:'平和', body:'大块头', voice:null, price:null, seller:'我', account:'me', at:1, listed:false, eggGroups:[6], heightCm:20, weightGrams:11800, selfProduced:true },
 ];
 
 const ORDERS = [
@@ -373,9 +370,19 @@ const S = {
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const listed = () => EGGS.filter(e => e.listed);
-const mine = () => listed().filter(e => e.account === 'me');
+const myStock = () => EGGS.filter(e => e.account === 'me' && !e.listed);
+const myShelf = () => listed().filter(e => e.account === 'me');
+const mine = () => myShelf();
 const openOrders = () => ORDERS.filter(o => o.status !== 'done');
 const settling = () => openOrders().reduce((sum, o) => sum + o.price, 0);
+
+/** 上架资格：串窝 / 声音未标 / 非双奖牌，三类原因必须写清楚 */
+function unlistableReason(e){
+  if (e.noise) return '串窝蛋不能上架';
+  if (!e.voice) return '声音未标注，先标注';
+  if (e.body !== '大块头' || e.voice !== '+100') return '非双奖牌（体型或声音未达标）';
+  return '';
+}
 
 function filteredEggs(){
   const q = S.filters.q.trim();
@@ -455,7 +462,7 @@ function compareBlock(){
     + '</div>';
 }
 
-/* ---------- 换蛋页 ---------- */
+/* ---------- 集市页 ---------- */
 function hubRow(){
   return '<div class="hub-row" data-ann="hub-tabs">'
     + '<div class="view-tabs">'
@@ -465,22 +472,29 @@ function hubRow(){
     + '</div>';
 }
 
-function collectionView(){
-  return hubRow()
-    + '<div class="list" data-ann="my-collection">'
-    + '<div class="row"><div class="grow"><strong>想收 · 菊花梨</strong><small>平和 · 2 只 · 等待组员回应</small></div><span class="price">2</span></div>'
-    + '<div class="row"><div class="grow"><strong>想收 · 火鸡</strong><small>急躁 · 大块头 · 1 只 · 已有匹配</small></div><span class="price">1</span></div>'
+function topHeader(){
+  return '<div class="app-title-row" data-ann="app-title-row">'
+    + '<button type="button" class="back" data-state="browse" data-ann="top-back">‹ 蛋仓</button>'
+    + '<h1 data-ann="page-title">集市</h1>'
+    + '<span class="sub" data-ann="page-sub">蛋仓 / 货架 / 订单</span>'
     + '</div>'
-    + '<p class="hint">（原型只展开集市；这里保留「我的收集」入口）</p>';
+    + '<div class="hub-wrap" data-ann="hub-wrap">' + hubRow() + entriesRow() + '</div>';
+}
+function collectionView(){
+  return '<div class="list" data-ann="my-collection">'
+    + '<div class="row" data-ann="collection-row-1"><div class="grow"><strong>想收 · 菊花梨</strong><small>平和 · 2 只 · 等待组员回应</small></div><span class="price">2</span></div>'
+    + '<div class="row" data-ann="collection-row-2"><div class="grow"><strong>想收 · 火鸡</strong><small>急躁 · 大块头 · 1 只 · 已有匹配</small></div><span class="price">1</span></div>'
+    + '</div>'
+    + '<p class="hint" data-ann="collection-hint">（原型只展开集市；这里保留「我的收集」入口）</p>';
 }
 
 function entriesRow(){
   return '<div class="entries-row" data-ann="market-entries">'
-    + '<button type="button" class="entry-link" data-view="stock" data-ann="entry-stock">蛋仓<b>' + mine().length + '</b></button>'
+    + '<button type="button" class="entry-link" data-view="stock" data-ann="entry-stock">蛋仓<b data-ann="entry-stock-count">' + myStock().length + '</b></button>'
     + '<span class="dot">·</span>'
-    + '<button type="button" class="entry-link" data-view="shelf" data-ann="entry-shelf">我的货架<b>' + mine().length + '</b></button>'
+    + '<button type="button" class="entry-link" data-view="shelf" data-ann="entry-shelf">我的货架<b data-ann="entry-shelf-count">' + myShelf().length + '</b></button>'
     + '<span class="dot">·</span>'
-    + '<button type="button" class="entry-link" data-view="orders" data-ann="entry-orders">我的订单<b>' + ORDERS.length + '</b></button>'
+    + '<button type="button" class="entry-link" data-view="orders" data-ann="entry-orders">我的订单<b data-ann="entry-orders-count">' + ORDERS.length + '</b></button>'
     + '</div>';
 }
 
@@ -537,7 +551,7 @@ function selectedSummary(){
 function filterPanel(){
   const count = filterCount();
   const open = S.filtersOpen;
-  const head = '<div class="fp-head">'
+  const head = '<div class="fp-head" data-ann="filter-head">'
     + '<button type="button" class="fp-title" id="filters-toggle" data-ann="filter-toggle">筛选' + (count ? '（' + count + '）' : '') + ' <span aria-hidden="true">' + (open ? '▲' : '▼') + '</span></button>'
     + '<button type="button" class="fp-reset" id="filters-reset" data-ann="filter-reset">重置' + (count ? '（' + count + '）' : '') + '</button>'
     + '</div>';
@@ -636,8 +650,8 @@ function groupText(e){
 function cardRow(g){
   const eggClass = g.hits[0].egg || 'a';
   return '<button type="button" class="egg-card ' + (S.expanded===g.name?'on':'') + (g.green?' green':'') + '" data-expand="' + esc(g.name) + '" data-ann="egg-card-' + esc(g.name) + '" data-species="' + esc(g.name) + '">'
-    + '<span class="card-badges" data-ann="card-badges-' + esc(g.name) + '"><span>' + (g.green ? '<img class="nest-icon" src="' + GREEN_NEST_ICON + '" alt="绿窝"/>' : '') + '</span>'
-    + '<span>' + (g.self ? '<span class="self-badge">自产</span>' : '') + '</span></span>'
+    + '<span class="card-badges" data-ann="card-badges-' + esc(g.name) + '"><span data-ann="card-badges-left-' + esc(g.name) + '">' + (g.green ? '<img class="nest-icon" data-ann="card-nest-' + esc(g.name) + '" src="' + GREEN_NEST_ICON + '" alt="绿窝"/>' : '') + '</span>'
+    + '<span data-ann="card-badges-right-' + esc(g.name) + '">' + (g.self ? '<span class="self-badge" data-ann="card-self-' + esc(g.name) + '">自产</span>' : '') + '</span></span>'
     + '<span class="egg ' + eggClass + '" data-ann="card-egg-' + esc(g.name) + '"></span>'
     + '<strong data-ann="card-name-' + esc(g.name) + '">' + esc(g.name) + '</strong>'
     + '<span class="card-status" data-ann="card-status-' + esc(g.name) + '">' + g.hits.length + ' 颗在售</span>'
@@ -701,32 +715,39 @@ function browseView(){
   for (let i = 0; i < gs.length; i += 4) rows.push(gs.slice(i, i + 4));
   const grid = rows.map(row => {
     const expanded = row.find(g => g.name === S.expanded);
-    return '<div class="card-row">' + row.map(cardRow).join('') + '</div>' + (expanded ? expandPanel(expanded) : '');
+    return '<div class="card-row" data-ann="card-row-' + row.map((g) => esc(g.name)).join('-') + '">' + row.map(cardRow).join('') + '</div>' + (expanded ? expandPanel(expanded) : '');
   }).join('');
   const content = gs.length
     ? '<div class="market-cards" data-ann="market-grid">' + grid + '</div>'
     : '<div class="empty" data-ann="market-empty"><strong>没有符合的蛋</strong>换个筛选条件试试。</div>';
-  return entriesRow()
+  return '<div data-ann="market-browse">'
     + '<input class="search" id="m-search" placeholder="搜索蛋名" value="' + esc(S.filters.q) + '" data-ann="market-search"/>'
     + filterPanel()
     + sortRow()
-    + content;
+    + content
+    + '</div>';
 }
 
 function stockView(){
-  const rows = mine().map(e => '<div class="row" data-ann="stock-row-' + e.id + '" data-egg-id="' + e.id + '">'
-    + '<span class="egg small ' + e.egg + '"></span>'
-    + '<div class="grow"><strong>' + esc(e.species) + '</strong><small>' + esc(e.body) + ' · ' + esc(e.voice) + ' · 在售</small></div>'
-    + '<span class="price">' + e.price + '</span>'
-    + '<button type="button" class="btn small" data-ann="stock-list-' + e.id + '" ' + (e.parents ? 'data-list-egg="' + e.id + '"' : 'data-state="listing-noparents"') + '>上架</button>'
-    + '</div>').join('');
+  const rows = myStock().map(e => {
+    const reason = unlistableReason(e);
+    const voice = e.voice || '声音未标注';
+    return '<div class="row ' + (reason ? 'ineligible' : '') + '" data-ann="stock-row-' + e.id + '" data-egg-id="' + e.id + '">'
+      + '<span class="egg small ' + e.egg + '"></span>'
+      + '<div class="grow"><strong>' + esc(e.species) + '</strong><small>' + esc(e.body) + ' · ' + esc(voice) + (reason ? '' : ' · 可上架') + '</small>'
+      + (reason ? '<span class="eligibility" data-ann="stock-blocked-' + e.id + '">' + esc(reason) + '</span>' : '')
+      + '</div>'
+      + '<span class="price">' + (e.price == null ? '—' : e.price) + '</span>'
+      + '<button type="button" class="btn small" data-ann="stock-list-' + e.id + '" ' + (reason ? 'disabled title="' + esc(reason) + '"' : (e.parents ? 'data-list-egg="' + e.id + '"' : 'data-state="listing-noparents"')) + '>上架</button>'
+      + '</div>';
+  }).join('');
   return '<div class="subhead"><button type="button" class="back" data-state="browse" data-ann="stock-back">‹ 集市</button><strong data-ann="stock-title">我的蛋仓</strong></div>'
     + '<div class="list" data-ann="stock-list">' + (rows || '<div class="empty">你的蛋仓还空着</div>') + '</div>'
-    + '<p class="hint">从蛋仓点「上架」→ 必填价格；没有父母记录的蛋先标父母。</p>';
+    + '<p class="hint" data-ann="stock-hint">上架前先看资格：串窝、非双奖牌、声音未标注都会写明原因，不能点「上架」。</p>';
 }
 
 function mineView(){
-  const rows = mine().map(e => {
+  const rows = myShelf().map(e => {
     const disabled = e.ordered;
     const actions = disabled
       ? '<button type="button" class="btn small" data-ann="shelf-edit-' + e.id + '" disabled title="已有订单，需先撤单">改价</button><button type="button" class="btn small" data-ann="shelf-unlist-' + e.id + '" disabled title="已有订单，需先撤单">下架</button>'
@@ -816,38 +837,43 @@ function profileView(){
 function listingModal(noParents = false){
   const wanted = noParents ? 'e2' : (S.listingEggId || 'e1');
   const egg = EGGS.find(e => e.id === wanted) || EGGS.find(e => e.id === 'e1');
+  const blocked = unlistableReason(egg);
+  const canList = !noParents && !blocked;
   return '<div class="modal-mask" data-ann="listing-modal">'
     + '<div class="modal">'
     + '<div class="modal-head"><strong data-ann="listing-title">上架到集市</strong><button type="button" data-close-listing data-ann="listing-close" aria-label="关闭">×</button></div>'
     + '<div class="modal-body">'
-    + '<div class="modal-egg"><span class="egg small ' + egg.egg + '"></span><div class="grow"><strong>' + esc(egg.species) + '</strong><small>' + esc(egg.body) + ' · ' + esc(egg.voice) + ' · 从蛋仓上架</small></div></div>'
+    + '<div class="modal-egg"><span class="egg small ' + egg.egg + '"></span><div class="grow"><strong>' + esc(egg.species) + '</strong><small>' + esc(egg.body) + ' · ' + (egg.voice || '声音未标注') + ' · 从蛋仓上架</small></div></div>'
     + '<label class="price-line">价格 <input id="listing-price" data-ann="listing-price" inputmode="numeric" value="50" aria-label="上架价格"/><span>积分</span></label>'
     + '<p class="hint">必须填 1~999；没填价格不会上架。</p>'
     + (noParents
       ? '<p class="warnline" data-ann="listing-no-parents">先标父母：这颗蛋没有实际父母记录，不能上架。</p>'
-      : '<p class="hint">蛋仓的「挂出」只表示可换，不等于上架；这里填价后才进集市。下架保留上次价格。</p>')
+      : blocked
+        ? '<p class="warnline" data-ann="listing-blocked">' + esc(blocked) + '</p>'
+        : '<p class="hint">蛋仓的「挂出」只表示可换，不等于上架；这里填价后才进集市。下架保留上次价格。</p>')
     + '</div>'
-    + '<div class="modal-actions"><button type="button" class="btn" data-close-listing data-ann="listing-cancel">取消</button><button type="button" class="btn primary" id="confirm-listing" data-ann="listing-confirm" ' + (noParents ? 'disabled' : '') + '>' + (noParents ? '先标父母' : '确认上架') + '</button></div>'
+    + '<div class="modal-actions"><button type="button" class="btn" data-close-listing data-ann="listing-cancel">取消</button><button type="button" class="btn primary" id="confirm-listing" data-ann="listing-confirm" ' + (!canList ? 'disabled' : '') + '>' + (noParents ? '先标父母' : blocked ? '不能上架' : '确认上架') + '</button></div>'
     + '</div></div>';
 }
 
 function marketView(){
-  const body = S.view === 'shelf' ? mineView() : S.view === 'orders' ? ordersView() : browseView();
-  return hubRow() + body;
+  return S.view === 'shelf' ? mineView() : S.view === 'orders' ? ordersView() : browseView();
 }
 
 function renderPage(){
-  if (S.state === 'compare') { $('#page').innerHTML = compareBlock(); return; }
-  if (S.state === 'profile') { $('#page').innerHTML = profileView(); return; }
-  if (S.state === 'listing') { $('#page').innerHTML = marketView() + listingModal(); return; }
-  if (S.state === 'listing-noparents') { $('#page').innerHTML = marketView() + listingModal(true); return; }
-  if (S.state === 'stock') { $('#page').innerHTML = stockView(); return; }
+  const header = topHeader();
+  if (S.state === 'compare') { $('#page').innerHTML = header + compareBlock(); return; }
+  if (S.state === 'profile') { $('#page').innerHTML = header + profileView(); return; }
+  if (S.state === 'listing') { $('#page').innerHTML = header + marketView() + listingModal(); return; }
+  if (S.state === 'listing-noparents') { $('#page').innerHTML = header + marketView() + listingModal(true); return; }
+  if (S.state === 'stock') { $('#page').innerHTML = header + stockView(); return; }
+  if (S.state === 'shelf') { $('#page').innerHTML = header + mineView(); return; }
+  if (S.state === 'orders') { $('#page').innerHTML = header + ordersView(); return; }
   const body = S.hubTab === 'mine' ? collectionView() : marketView();
-  $('#page').innerHTML = body + (S.parentEggId ? parentModal() : '');
+  $('#page').innerHTML = header + body + (S.parentEggId ? parentModal() : '');
 }
 
 function render(){
-  renderNav();
   renderPage();
   if (typeof repositionPins === 'function') repositionPins();
 }
@@ -906,9 +932,8 @@ document.addEventListener('click', (event) => {
   if (target.dataset.buy) { toast('下单弹层（原型）'); return; }
   if (target.hasAttribute('data-close-parents')) { S.parentEggId = null; render(); return; }
   if (target.dataset.openParents) { S.parentEggId = target.dataset.openParents; render(); return; }
-  if (target.id === 'demo-toggle') { $('#demo').classList.toggle('open'); return; }
+  if (target.id === 'demo-toggle') { return; }
   if (target.dataset.state) {
-    $('#demo').classList.remove('open');
     setState(target.dataset.state);
     return;
   }
@@ -924,7 +949,8 @@ document.addEventListener('click', (event) => {
   if (target.dataset.hub) { S.hubTab = target.dataset.hub; S.state = 'browse'; render(); return; }
   if (target.dataset.view) {
     if (target.dataset.view === 'stock') { setState('stock'); return; }
-    if (S.state === 'profile') { S.state = 'orders'; S.hubTab = 'market'; S.view = 'orders'; render(); return; }
+    if (target.dataset.view === 'shelf') { setState('shelf'); return; }
+    if (target.dataset.view === 'orders') { setState('orders'); return; }
     S.view = target.dataset.view; render(); return;
   }
   if (target.dataset.expand) { S.expanded = S.expanded === target.dataset.expand ? '' : target.dataset.expand; render(); return; }
@@ -963,20 +989,9 @@ document.addEventListener('input', (event) => {
   else if (t.id === 'max-price') { S.filters.max = t.value; rerenderPreservingFocus(); }
 });
 
-/* ---------- 共用外壳：header + 5 页签；业务内容由本页渲染 ---------- */
-ToolboxShell.mount('#shell-mount', {
-  groupName: '周末互换',
-  memberCount: 3,
-  renderHub: () => '',
-});
-const shellTitle = document.querySelector('#shell-mount .toolbox-header h1');
-if (shellTitle) shellTitle.textContent = '小布助手';
-
-/* ---------- 启动：支持 ?state= / ?demo=0 ---------- */
+/* ---------- 启动：支持 ?state= ---------- */
 const params = new URLSearchParams(location.search);
-S.demo = params.get('demo') !== '0';
 S.signed = params.get('signed') === '1';
-if (!S.demo) $('#demo').style.display = 'none';
 const preset = params.get('state');
 setState(['browse','collapsed','filtered','listing','listing-noparents','profile','orders','shelf','stock','mine','compare'].includes(preset) ? preset : 'browse');
 </script>

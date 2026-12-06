@@ -682,69 +682,45 @@
     },
     {
       "id": "market-merge-shelf-annotatable-2026-12-06",
-      "title": "集市并入换蛋 · 可标注原型（v5）",
+      "title": "集市 · 确认版（2026-12-06）",
       "status": "评审中",
       "releaseScope": "仅原型",
-      "scope": "v5 可标注版：在 v5 同一内容上加标注模式（hover 高亮、点击元素弹批注、localStorage、标注列表、定位/删除、导出文本 + JSON、375/390 宽度切换）；data-ann 跨状态 150 个可见锚点（展开态 64 个）；外壳与 v5 一致，不改 src。",
-      "remaining": "等用户用标注模式圈出问题后按批注改；v5 原文件保持不动，台账整本修复另开任务。",
+      "scope": "集市确认版：顶部只两个内层 tab「我的收集｜集市」；第二行「蛋仓 N · 我的货架 N · 我的订单 N」（无「我的换蛋」）；折叠卡在售数量只写「N 颗在售」，不出现 ×N；蛋名不编号，用蛋图/性格/体型/声音/蛋高/蛋重区分；蛋仓上架资格逐条写原因（串窝蛋不能上架 / 非双奖牌（体型或声音未达标） / 声音未标注，先标注），不可上架按钮置灰；上架弹层同样拦截并写原因；复用集市 annotator（开始标注/批注/编号 pin/标注列表/导出文本+JSON+下载，localStorage roco.market.ann.v6），data-ann 60 个唯一锚点；375/390 初始/蛋仓/标注模式截图。",
+      "remaining": "等用户按「集市确认清单」拍板 5 条（双奖牌标识位置、不可上架提示样式、我的订单入口位置、我的收集 tab、蛋仓/货架计数口径）；确认前不改 src。",
       "files": [
         {
           "path": "docs/preview/集市-并入换蛋-可标注-2026-12-06.html",
-          "sha256": "94906e70c162c0844e5d4a0c4d71ba2889989e4bbf337e6c5d0fdd879d1b72fa"
+          "sha256": "facf172d0938e73bff0063f4ccd216e2ddd6332864166455e5eb28422a515083"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/集市确认清单.md",
+          "sha256": "94cd3e9ac9190d3d22f4f0a39bebd4b68e3fce99fe4c63d54b47b1cd45a74edf"
         }
       ],
       "evidence": [
         {
-          "path": "docs/preview/market-2026-12-06-annotatable/annotator-ui.png",
-          "detail": "标注模式全貌：顶部开始标注/宽度/列表/导出，右侧标注列表，页面内编号 pin；1280 桌面。"
+          "path": "docs/preview/pairing-2026-12-06/390-market-initial.png",
+          "detail": "390 集市初始：只两个内层 tab；第二行蛋仓3/货架3/订单4；折叠卡只写 N 颗在售，无 ×N。"
         },
         {
-          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-collapsed.png",
-          "detail": "390 折叠卡与入口行。"
+          "path": "docs/preview/pairing-2026-12-06/375-market-initial.png",
+          "detail": "375 集市初始。"
         },
         {
-          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-expanded.png",
-          "detail": "390 卡行内联展开。"
+          "path": "docs/preview/pairing-2026-12-06/390-market-stock.png",
+          "detail": "390 蛋仓资格：串窝/非双奖牌/声音未标注三类原因逐条写，上架按钮置灰。"
         },
         {
-          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-filter.png",
-          "detail": "390 筛选展开（蛋组/双组）。"
+          "path": "docs/preview/pairing-2026-12-06/375-market-stock.png",
+          "detail": "375 蛋仓资格。"
         },
         {
-          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-shelf.png",
-          "detail": "390 我的货架。"
+          "path": "docs/preview/pairing-2026-12-06/390-market-annotation.png",
+          "detail": "390 标注模式：批注、编号 pin、右侧列表、导出。"
         },
         {
-          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-orders.png",
-          "detail": "390 我的订单。"
-        },
-        {
-          "path": "docs/preview/market-2026-12-06-annotatable/390-annot-profile.png",
-          "detail": "390 我的页。"
-        },
-        {
-          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-collapsed.png",
-          "detail": "375 折叠卡与入口行。"
-        },
-        {
-          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-expanded.png",
-          "detail": "375 卡行内联展开。"
-        },
-        {
-          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-filter.png",
-          "detail": "375 筛选展开（蛋组/双组）。"
-        },
-        {
-          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-shelf.png",
-          "detail": "375 我的货架。"
-        },
-        {
-          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-orders.png",
-          "detail": "375 我的订单。"
-        },
-        {
-          "path": "docs/preview/market-2026-12-06-annotatable/375-annot-profile.png",
-          "detail": "375 我的页。"
+          "path": "docs/preview/pairing-2026-12-06/375-market-annotation.png",
+          "detail": "375 标注模式。"
         }
       ],
       "supersededBy": []
