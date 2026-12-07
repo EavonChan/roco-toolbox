@@ -5,7 +5,8 @@
  *
  * 用例都在 `os.tmpdir()` 里造临时 git 仓库，不改本仓库、不联网：
  *   - code：助理工作区改 src 拒绝；实现工作区带 --task 且台账有放行；台账没有 / 缺 --task 拒绝；无改动放行；
- *   - ui：缺原型 / 不可标注 / 缺确认拒绝；缺共用外壳 / 自制 CSS 子集 / 未登记台账拒绝；
+ *   - ui：默认 existing（改已有页面）不要求原型，要测试站地址 + annotator 标记 + 用例表 + 确认；
+ *     prototype 模式缺原型 / 不可标注 / 缺确认拒绝；缺共用外壳 / 自制 CSS 子集 / 未登记台账拒绝；
  *     缺横屏稿只警告（放行）；派实现缺验收用例表 / 用例表不全拒绝；
  *     真实 CSS / annotator / 外壳 / 台账 / 用例表 / 确认齐全放行；
  *   - deploy：main 的 HEAD 不在 release 上拒绝；test 落后拒绝；正常放行；多个 index-* 拒绝；
@@ -224,13 +225,108 @@ test('code：没有任何业务代码改动 → 放行', () => {
 
 // ---------------------------------------------------------------- ui
 
-test('ui：缺原型 → 拒绝，并提示先出原型', () => {
+test('ui：prototype 模式缺原型 → 拒绝，并提示先出原型', () => {
   const { base, root } = makeRepo('wt-s12');
   try {
-    const run = gate(['ui', '--approval', '用户确认这版'], root);
+    const run = gate(['ui', '--target=prototype', '--approval', '用户确认这版'], root);
     assert.equal(run.status, 1, run.stdout + run.stderr);
     assert.match(run.stdout, /--prototype/);
     assert.match(run.stdout, /先出原型、拿到用户确认/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：默认 existing 模式不要求原型（测试站 + 标注 + 用例 + 确认）→ 放行', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
+    const run = gate(
+      [
+        'ui',
+        '--test-url',
+        'https://test.roco-toolbox.pages.dev/my-page',
+        '--annotator',
+        '--acceptance',
+        acceptance,
+        '--approval',
+        '用户确认这版',
+        '--json',
+      ],
+      root,
+    );
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const parsed = JSON.parse(run.stdout);
+    assert.equal(parsed.ok, true);
+    const names = parsed.checks.map((item) => item.name);
+    assert.ok(names.includes('test-url'), `缺少 test-url：${names.join(',')}`);
+    assert.ok(names.includes('annotator'), `缺少 annotator：${names.join(',')}`);
+    assert.ok(!names.includes('prototype'), `existing 模式不应要求原型：${names.join(',')}`);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：existing 模式缺 --test-url → 拒绝', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
+    const run = gate(
+      ['ui', '--target=existing', '--annotator', '--acceptance', acceptance, '--approval', '用户确认这版'],
+      root,
+    );
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /--test-url/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：existing 模式 --test-url 指向正式站 → 拒绝', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
+    const run = gate(
+      [
+        'ui',
+        '--target=existing',
+        '--test-url',
+        'https://roco-toolbox.pages.dev/my-page',
+        '--annotator',
+        '--acceptance',
+        acceptance,
+        '--approval',
+        '用户确认这版',
+      ],
+      root,
+    );
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /不是测试站/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('ui：existing 模式没有 --annotator 标记 → 拒绝', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
+    const run = gate(
+      [
+        'ui',
+        '--target=existing',
+        '--test-url',
+        'https://test.roco-toolbox.pages.dev/my-page',
+        '--acceptance',
+        acceptance,
+        '--approval',
+        '用户确认这版',
+      ],
+      root,
+    );
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /--annotator/);
+    assert.match(run.stdout, /VITE_ANNOTATOR/);
   } finally {
     cleanup(base);
   }
@@ -243,7 +339,7 @@ test('ui：原型不可标注（无 annotator / data-ann 不足 40）→ 拒绝'
     writePrototype(root, `${SHELL_LINK}${CSS_LINK}${LANDSCAPE_MEDIA}<div data-ann="only"></div>`);
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 1, run.stdout + run.stderr);
@@ -261,7 +357,7 @@ test('ui：可标注（annotator 脚本 + 40 处 data-ann）→ 放行', () => {
     const proto = prepareUiReady(root);
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -279,7 +375,7 @@ test('ui：本地 CSS 不足 100KB 且没有 .shadow-card → 拒绝（自制子
     writeFileSync(path.join(root, '原型', '真实构建.css'), '.card{color:red}\n', 'utf8');
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 1, run.stdout + run.stderr);
@@ -296,7 +392,7 @@ test('ui：本地 CSS ≥100KB → 放行（真实构建产物）', () => {
     writeFileSync(path.join(root, '原型', '真实构建.css'), `.pad{content:"${'x'.repeat(100 * 1024)}"}\n`, 'utf8');
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -313,7 +409,7 @@ test('ui：缺横屏稿（没有 *844*.png，也没有 768px 分支）→ 放行
     writePrototype(root, `${SHELL_LINK}${CSS_LINK}${ANNOTATOR}${ANCHORS}`);
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -332,7 +428,7 @@ test('ui：缺横屏稿的警告进 --json warnings，不影响 ok', () => {
     writePrototype(root, `${SHELL_LINK}${CSS_LINK}${ANNOTATOR}${ANCHORS}`);
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版', '--json'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版', '--json'],
       root,
     );
     assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -356,7 +452,7 @@ test('ui：同目录有 *844*.png 横屏稿 → 放行', () => {
     writeFileSync(path.join(root, '原型', '页面-844.png'), 'png\n', 'utf8');
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -370,7 +466,7 @@ test('ui：缺用户确认原话 → 拒绝；待评审阶段用例表只警告'
   const { base, root } = makeRepo('wt-s12');
   try {
     const proto = writePrototype(root, '<div data-ann="header"></div>');
-    const run = gate(['ui', '--prototype', proto, '--json'], root);
+    const run = gate(['ui', '--target=prototype', '--prototype', proto, '--json'], root);
     assert.equal(run.status, 1, run.stdout + run.stderr);
     const parsed = JSON.parse(run.stdout);
     const approval = parsed.checks.find((item) => item.name === 'approval');
@@ -393,7 +489,7 @@ test('ui：真实 CSS + 横屏 + 可标注 + 外壳 + 已登记 + 用例表 + �
     const proto = prepareUiReady(root);
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版，可以落代码'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版，可以落代码'],
       root,
     );
     assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -412,7 +508,7 @@ test('ui：带 --approval 但缺验收用例表 → 拒绝', () => {
   const { base, root } = makeRepo('wt-s12');
   try {
     const proto = prepareUiReady(root);
-    const run = gate(['ui', '--prototype', proto, '--approval', '用户确认这版'], root);
+    const run = gate(['ui', '--target=prototype', '--prototype', proto, '--approval', '用户确认这版'], root);
     assert.equal(run.status, 1, run.stdout + run.stderr);
     assert.match(run.stdout, /--acceptance/);
     assert.match(run.stdout, /验收用例表/);
@@ -427,7 +523,7 @@ test('ui：验收用例表缺反向用例 / AC- 不足 3 条 → 拒绝', () => 
     const proto = prepareUiReady(root);
     const acceptance = writeAcceptance(root, '# 用例\n\n| AC-01 | a |\n| AC-02 | b |\n');
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 1, run.stdout + run.stderr);
@@ -444,7 +540,7 @@ test('ui：验收用例表含反向用例 + 3 条以上 AC- → 放行', () => {
     const proto = prepareUiReady(root);
     const acceptance = writeAcceptance(root, GOOD_ACCEPTANCE);
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', acceptance, '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -462,7 +558,7 @@ test('ui：原型没引用共用外壳 → 拒绝', () => {
     const proto = prepareUiReady(root);
     writePrototype(root, GOOD_BODY);
 
-    const run = gate(['ui', '--prototype', proto, '--acceptance', writeAcceptance(root, GOOD_ACCEPTANCE), '--approval', '用户确认这版'], root);
+    const run = gate(['ui', '--target=prototype', '--prototype', proto, '--acceptance', writeAcceptance(root, GOOD_ACCEPTANCE), '--approval', '用户确认这版'], root);
     assert.equal(run.status, 1, run.stdout + run.stderr);
     assert.match(run.stdout, /toolbox-shell/);
     assert.match(run.stdout, /共用外壳/);
@@ -478,7 +574,7 @@ test('ui：原型没登记设计资产台账 → 拒绝', () => {
     writeRegistry(root, []);
 
     const run = gate(
-      ['ui', '--prototype', proto, '--acceptance', writeAcceptance(root, GOOD_ACCEPTANCE), '--approval', '用户确认这版'],
+      ['ui', '--target=prototype', '--prototype', proto, '--acceptance', writeAcceptance(root, GOOD_ACCEPTANCE), '--approval', '用户确认这版'],
       root,
     );
     assert.equal(run.status, 1, run.stdout + run.stderr);
