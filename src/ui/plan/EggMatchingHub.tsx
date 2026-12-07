@@ -207,8 +207,8 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
 
   // 2026-12-06 入口改版：原来的「组内广场」位置直接换成「集市」，不再有第三个 tab。
   const tabBar = <div className="grid min-w-0 flex-1 grid-cols-2 rounded-lg bg-slate-100 p-1">
-    <button type="button" aria-pressed={tab === 'mine'} data-testid="egg-hub-tab-mine" onClick={() => { setTab('mine'); setQuery(''); }} className={'min-h-8 rounded-md text-xs ' + (tab === 'mine' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>我的收集</button>
-    <button type="button" aria-pressed={tab === 'market'} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => { setTab('market'); setQuery(''); }} className={'min-h-8 rounded-md text-xs ' + (tab === 'market' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>集市</button>
+    <button type="button" aria-pressed={tab === 'mine'} data-testid="egg-hub-tab-mine" onClick={() => { setPage(null); setTab('mine'); setQuery(''); }} className={'min-h-8 rounded-md text-xs ' + (tab === 'mine' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>我的收集</button>
+    <button type="button" aria-pressed={tab === 'market'} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => { setPage(null); setTab('market'); setQuery(''); }} className={'min-h-8 rounded-md text-xs ' + (tab === 'market' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>集市</button>
   </div>;
   const pageButtons = <>
     <Button variant="secondary" size="sm" className="shrink-0 px-2" onClick={() => setPage('stock')}>蛋仓 <span className="ml-1 text-slate-400">{ownEggs.length}</span></Button>
@@ -263,7 +263,13 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     {stock.syncError||lineError?<div role="alert" className="flex items-center justify-between rounded-lg bg-amber-50 p-2 text-xs text-amber-800"><span>{stock.syncError?`蛋仓同步失败：${stock.syncError}`:`产线同步失败：${lineError}`}</span><Button size="sm" variant="text" disabled={api.busy} onClick={()=>{lineAttempt.current='';setLineError('');setRetryTick(n=>n+1);stock.retrySync();}}>重试同步</Button></div>:null}
     {api.error || error ? <div role="alert" className="flex items-center justify-between rounded-lg bg-rose-50 p-2 text-xs text-rose-700"><span>{error || api.error}</span><Button variant="text" size="sm" onClick={() => void api.refresh()}>重试</Button></div> : null}
     {notice ? <div role="status" className="text-xs text-emerald-700">{notice}<button type="button" aria-label="关闭提示" onClick={() => setNotice('')} className="ml-2 min-h-7 px-2">×</button></div> : null}
-    {page ? (landscape && page === 'stock' ? null : <div className="flex items-center gap-2"><Button variant="text" size="sm" onClick={() => (page === 'stock' ? leaveStock() : setPage(null))}>‹ 返回</Button><h3 className="text-sm font-semibold">{page === 'stock' ? '我的蛋仓' : '换蛋记录'}</h3></div>) : landscape ? (
+    {page ? (
+      landscape && page === 'stock' ? null : page === 'stock' && !onStockBack ? (
+        <div className="flex items-center gap-2">{tabBar}</div>
+      ) : (
+        <div className="flex items-center gap-2"><Button variant="text" size="sm" onClick={() => (page === 'stock' ? leaveStock() : setPage(null))}>‹ 返回</Button><h3 className="text-sm font-semibold">{page === 'stock' ? '我的蛋仓' : '换蛋记录'}</h3></div>
+      )
+    ) : landscape ? (
       tab === 'market' ? (
         <RailLayout
           collapsed={swapRail.collapsed}
@@ -305,8 +311,11 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     ) : <>
       {/* 蛋仓和视图切换同一行（2026-11-21；2026-12-06 集市接替组内广场） */}
       <div className="flex items-center gap-2">{tabBar}{pageButtons}</div>
-      {searchField}
-      {planAction}
+      {/* 2026-12-07 用户批注：搜索框与「去计划添加」同一行，省掉一整行高度。 */}
+      <div className="flex items-center gap-1.5" data-testid="egg-hub-search-row">
+        <div className="min-w-0 flex-1">{searchField}</div>
+        <div className="shrink-0">{planAction}</div>
+      </div>
       {cardList}
       {completedList}
     </>}

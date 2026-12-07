@@ -32,6 +32,13 @@ test('uses approved hub levels and species names, with stock as a utility entry'
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
 });
 
+test('竖屏搜索框与「去计划添加」在同一行', () => {
+  render(<EggMatchingHub {...props} onGoPlan={() => {}} />);
+  const row = screen.getByTestId('egg-hub-search-row');
+  expect(within(row).getByRole('searchbox')).toBeTruthy();
+  expect(within(row).getByRole('button', { name: '去计划添加' })).toBeTruthy();
+});
+
 test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的货架入口（不再有组内广场）', async () => {
   const previous = state.eggs;
   state.eggs = [{
@@ -198,13 +205,16 @@ test('retry also retries a failed published-line sync',async()=>{
   view.unmount();data.lines=[];
 });
 
-test('openStock：从「我的」直达到蛋仓时直接打开蛋仓屏，并回报已消费',()=>{
+test('openStock：打开蛋仓屏、无「‹ 返回」，点页头可切回',()=>{
   const onStockOpened=vi.fn();
   const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened}/>);
-  expect(screen.getByText('‹ 返回')).toBeTruthy();
-  expect(screen.getByRole('heading',{name:'我的蛋仓'})).toBeTruthy();
+  // 2026-12-07 口径：普通入口不再有「‹ 返回」，页头常驻，点「我的收集」切回
+  expect(screen.queryByText('‹ 返回')).toBeNull();
+  expect(screen.getByTestId('egg-hub-tab-mine')).toBeTruthy();
   expect(screen.getByTestId('egg-stock-filter-chips')).toBeTruthy();
   expect(onStockOpened).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
+  expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
   view.unmount();
 });
 
