@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { EggMatchingHub } from './EggMatchingHub';
+import { EggStorePage } from './EggStorePage';
+import { deriveEggStoreState } from './eggStoreView';
 import { createDemand } from '../../shared/eggMatching';
 import { act } from '@testing-library/react';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
@@ -40,6 +42,47 @@ test('第二行三个入口：蛋仓 / 我的货架 / 我的订单', () => {
   expect(screen.getByTestId('egg-hub-entry-orders')).toHaveTextContent('我的订单');
   fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
   expect(screen.getByRole('heading', { name: '我的蛋仓' })).toBeTruthy();
+});
+
+test('蛋仓徽标 = 快照总颗数，与蛋仓页列表条数一致', () => {
+  const previous = state.eggs;
+  state.eggs = [];
+  const snapshots = [{
+    accountName: '我',
+    gameId: 1,
+    accountKey: 'uid:1',
+    exportedAt: '2026-12-08T00:00:00.000Z',
+    importedAt: '2026-12-08T00:00:00.000Z',
+    pets: [],
+    eggInventoryComplete: true,
+    eggs: [
+      { petName: '菊花梨', weightGrams: 40_000, obtainedAt: '2026-12-08T00:00:00.000Z', externalEggId: 'e1', speciesPetId: 3227 },
+      { petName: '菊花梨', weightGrams: 40_000, obtainedAt: '2026-12-08T00:00:00.000Z', externalEggId: 'e2', speciesPetId: 3227 },
+      { petName: '菊花梨', weightGrams: 40_000, obtainedAt: '2026-12-08T00:00:00.000Z', externalEggId: 'e3', speciesPetId: 3227 },
+    ],
+  }];
+  try {
+    const derivedForTest = deriveEggStoreState(state, snapshots, 'a');
+    expect(derivedForTest.state.eggs).toHaveLength(3);
+    expect(derivedForTest.state.eggs[0]).toMatchObject({ accountId: 'a', gameAccountKey: 'uid:1', location: 'bag' });
+    const hub = render(<EggMatchingHub {...props} snapshots={snapshots} />);
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓3');
+    hub.unmount();
+
+    render(
+      <EggStorePage
+        state={deriveEggStoreState(state, snapshots, 'a').state}
+        accountId="a"
+        gameAccountKey="uid:1"
+        species={props.species}
+        busy={false}
+        onChange={() => undefined}
+      />,
+    );
+    expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(3);
+  } finally {
+    state.eggs = previous;
+  }
 });
 
 test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的货架入口（不再有组内广场）', async () => {

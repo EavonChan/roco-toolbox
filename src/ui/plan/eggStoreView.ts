@@ -112,6 +112,15 @@ export function statusTextOf(egg: WorkflowEgg): '已上架' | '未上架' {
   return egg.listed ? '已上架' : '未上架';
 }
 
+/** 蛋仓徽标 / 页面标题共用：当前角色在蛋仓里的总颗数（快照派生后的背包蛋）。 */
+export function eggStockCountOf(
+  state: EggWorkflowState,
+  accountId: string,
+  gameAccountKey: string,
+): number {
+  return stockEggsOf(state, accountId, gameAccountKey).length;
+}
+
 export function pendingEggsOf(
   state: EggWorkflowState,
   accountId: string,
