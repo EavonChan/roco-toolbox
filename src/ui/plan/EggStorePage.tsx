@@ -1,0 +1,817 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import type { SpeciesEntry } from '../../domain/types';
+import { bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
+import { allNatureNames, targetNatureNames } from '../../data/catalog';
+import { deleteBirthRecord, type BirthRecord } from '../../shared/birthLog';
+import { DEMAND_NATURE_MAX, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
+import { batchLabelEggs, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
+import type { EggParentInfo } from '../../shared/eggMatching';
+import { batchListEggs } from '../../shared/eggStore';
+import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
+import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
+import { PairingPetCard, type PairCardPet } from '../NestPlanCard';
+import { Button } from '../primitives/Button';
+import { ModalSurface } from '../primitives/ModalSurface';
+import { useLandscape } from '../useWideLandscape';
+import { EggArt } from './EggStockPanel';
+import { formatEggObtainedAtFull } from './eggTime';
+import {
+  batchLabelConfirmOf,
+  batchListConfirmOf,
+  candidatePairsOf,
+  chuanwoEggsOf,
+  formatHeight,
+  formatWeight,
+  labelInputOfPair,
+  pendingEggsOf,
+  sourceLabelsOf,
+  statusTextOf,
+  stockEggsOf,
+  type CandidatePair,
+} from './eggStoreView';
+
+/**
+ * 蛋仓（背包快照）· 生蛋记录 · 待标注三页（2026-12-07，S30）。
+ *
+ * 一个页面组件里放三个 tab：Home 的「蛋仓」入口进来先落在蛋仓；生蛋记录与待标注
+ * 都是它的同级页。数据全部来自 `state`（已叠过本地采集快照），操作只调用共享纯函数，
+ * 通过 `onChange(next)` 交回容器落库 / 叠本地。
+ *
+ * 口径见 `docs/验收/蛋仓-生蛋记录-待标注-验收用例-2026-12-06.md`。
+ */
+export type EggStoreTab = 'stock' | 'birth' | 'pending';
+
+export interface EggStorePageProps {
+  state: EggWorkflowState;
+  accountId: string;
+  gameAccountKey: string;
+  species: readonly SpeciesEntry[];
+  onChange: (next: EggWorkflowState) => void;
+  /** 采集快照无效：页面提示「数据可能过期」。 */
+  stale?: boolean;
+  initialTab?: EggStoreTab;
+  busy?: boolean;
+  /** 横屏标题栏的返回（家园页传入）。 */
+  railBack?: { label?: string; onClick: () => void };
+  /** 角色筛选节点（竖屏由家园页 portal 到标题行；横屏放筛选栏）。 */
+  characterSelect?: ReactNode;
+  /** 批量挂出的服务端接口位（S29）；未接时只走本地叠加层。 */
+  onPublishListings?: (eggIds: readonly string[]) => void;
+}
+
+const NO_GROUPS = new Set<number>();
+
+const nameOf = (species: readonly SpeciesEntry[], gameId: number): string =>
+  species.find((entry) => entry.gameId === gameId)?.name ?? '未收录精灵';
+
+const timeText = (at?: number): string =>
+  at ? formatEggObtainedAtFull(new Date(at).toISOString()) : '—';
+
+const labelSourceText = (egg: WorkflowEgg): string =>
+  egg.labelSource === 'manual' ? '手动标注' : egg.labelSource === 'system' ? '系统标注' : '未标注';
+
+const voiceDbOf = (voice: string): number | null =>
+  voice === '+100' ? 100 : voice === '-100' ? -100 : voice === '婉转声' ? 96 : voice === '粗嗓门' ? -96 : null;
+
+function pairPetOf(parent: EggParentInfo, gender: '母' | '公'): PairCardPet {
+  return {
+    key: `${gender}-${parent.id}`,
+    gameId: parent.gameId > 0 ? parent.gameId : null,
+    name: parent.name || `精灵 ${parent.id}`,
+    gender,
+    nature: parent.nature,
+    voiceDb: parent.voiceDb ?? voiceDbOf(parent.voice),
+    medalBody: parent.body === '满体重' ? '大块头' : parent.body === '零体重' ? '小不点' : parent.body,
+    weightPercent: parent.body === '满体重' ? 100 : parent.body === '零体重' ? 0 : null,
+  };
+}
+
+export function EggStorePage({
+  state,
+  accountId,
+  gameAccountKey,
+  species,
+  onChange,
+  stale = false,
+  initialTab = 'stock',
+  busy = false,
+  railBack,
+  characterSelect,
+  onPublishListings,
+}: EggStorePageProps) {
+  const [tab, setTab] = useState<EggStoreTab>(initialTab);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<'list' | 'batch-label' | null>(null);
+  const [batchInput, setBatchInput] = useState<BatchLabelInput | null>(null);
+  const [notice, setNotice] = useState('');
+  const landscape = useLandscape();
+
+  const stock = useMemo(() => stockEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const pending = useMemo(() => pendingEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const chuanwo = useMemo(() => chuanwoEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const pairs = useMemo(
+    () => candidatePairsOf(state, accountId, gameAccountKey, species),
+    [state, accountId, gameAccountKey, species],
+  );
+  const birth = useMemo(() => (state.birthLog ?? [])
+    .filter((record) => record.accountId === accountId && record.gameAccountKey === gameAccountKey)
+    .sort((a, b) => b.firstSeenAt - a.firstSeenAt), [state, accountId, gameAccountKey]);
+  const selected = state.eggs.find((egg) => egg.id === selectedId) ?? null;
+  const listConfirm = batchListConfirmOf(stock);
+
+  const change = (next: EggWorkflowState) => {
+    setNotice('');
+    onChange(next);
+  };
+
+  const tabs: Array<{ id: EggStoreTab; label: string; count?: number }> = [
+    { id: 'stock', label: '蛋仓', count: stock.length },
+    { id: 'birth', label: '生蛋记录', count: birth.length },
+    { id: 'pending', label: '待标注', count: pending.length },
+  ];
+
+  const tabBar = (
+    <div role="tablist" aria-label="蛋仓分区" data-testid="egg-store-tabs" className="flex flex-wrap items-center gap-1 border-b border-slate-200 pb-1">
+      {tabs.map((item) => {
+        const active = tab === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => { setTab(item.id); setNotice(''); }}
+            data-testid={`egg-store-tab-${item.id}`}
+            className={`min-h-[30px] rounded-md px-2 text-[11px] ${
+              active ? 'bg-emerald-50 font-semibold text-emerald-700' : 'text-slate-500'
+            }`}
+          >
+            {item.label}
+            {item.count !== undefined ? <span className="ml-0.5 tabular-nums text-[10px] text-slate-400">{item.count}</span> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const page = (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="egg-store-page" data-tab={tab}>
+      {characterSelect ? <div className="flex min-w-0 items-center" data-testid="egg-store-character">{characterSelect}</div> : null}
+      {tabBar}
+      {stale ? (
+        <p role="status" data-testid="egg-store-stale" className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] leading-4 text-amber-800">
+          数据可能过期，建议重新采集
+        </p>
+      ) : null}
+      {notice ? <p role="status" data-testid="egg-store-notice" className="text-[11px] leading-4 text-emerald-700">{notice}</p> : null}
+      {tab === 'stock' ? (
+        <StockTab
+          eggs={stock}
+          pendingCount={pending.length}
+          species={species}
+          onOpen={(id) => setSelectedId(id)}
+          onPending={() => setTab('pending')}
+          onBatchList={() => setConfirm('list')}
+          busy={busy}
+        />
+      ) : tab === 'birth' ? (
+        <BirthTab
+          records={birth}
+          species={species}
+          onDelete={(id) => change(deleteBirthRecord(state, accountId, id))}
+        />
+      ) : (
+        <PendingTab
+          pairs={pairs}
+          eggs={pending}
+          chuanwo={chuanwo}
+          species={species}
+          onOpenEgg={(id) => setSelectedId(id)}
+          onComplete={(pair, eggIds) => {
+            let next = state;
+            for (const eggId of eggIds) {
+              const egg = next.eggs.find((item) => item.id === eggId);
+              if (!egg) continue;
+              next = labelEggManually(next, accountId, eggId, labelInputOfPair(pair, egg));
+            }
+            change(next);
+            setNotice(`已标注 ${eggIds.length} 颗：${pair.mother.name || '母本'} × ${pair.fathers.map((father) => father.name || '父本').join('、')}`);
+          }}
+        />
+      )}
+    </div>
+  );
+
+  const body = railBack && landscape ? (
+    <div className="egg-stock-layout" data-collapsed="true">
+      <div className="egg-stock-main flex min-w-0 flex-col gap-2">{page}</div>
+      <aside className="egg-stock-rail" data-testid="egg-stock-rail" aria-label="蛋仓标题栏">
+        <button type="button" onClick={railBack.onClick} title={railBack.label ?? '返回家园'} className="egg-stock-rail-back" data-testid="egg-stock-rail-back">
+          {railBack.label ?? '返回家园'}
+        </button>
+        <h2 className="egg-stock-rail-title" data-testid="egg-stock-rail-title">我的蛋仓</h2>
+      </aside>
+    </div>
+  ) : page;
+
+  return (
+    <>
+      {body}
+      {selected ? (
+        <EggDetail
+          state={state}
+          egg={selected}
+          species={species}
+          busy={busy}
+          onChange={change}
+          onBatchLabel={(input) => { setBatchInput(input); setConfirm('batch-label'); }}
+          onClose={() => setSelectedId(null)}
+        />
+      ) : null}
+      <ModalSurface
+        open={confirm === 'list'}
+        title="批量挂出"
+        onClose={() => setConfirm(null)}
+        footer={(
+          <div className="flex gap-1.5">
+            <Button
+              size="sm"
+              busy={busy}
+              disabled={listConfirm.listable.length === 0}
+              data-testid="egg-batch-list-confirm"
+              onClick={() => {
+                const result = batchListEggs(state, accountId, gameAccountKey);
+                change(result.state);
+                onPublishListings?.(result.listed);
+                setConfirm(null);
+                setNotice(`已挂出 ${result.listed.length} 颗，跳过 ${result.skipped.chuanwo + result.skipped.unlabeled + result.skipped.medal + result.skipped.unavailable} 颗`);
+              }}
+            >
+              确认挂出 {listConfirm.listable.length} 颗
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setConfirm(null)}>取消</Button>
+          </div>
+        )}
+      >
+        <div className="flex flex-col gap-2 p-3 text-sm" data-testid="egg-batch-list-sheet">
+          <p data-testid="egg-batch-list-text">
+            {`将挂出 ${listConfirm.listable.length} 颗，跳过 ${listConfirm.skipped} 颗（已标注 ${listConfirm.annotated} / 待标注 ${listConfirm.pending}）`}
+          </p>
+          <p className="text-[11px] leading-4 text-slate-500">
+            跳过原因：串窝 {listConfirm.chuanwo} · 奖牌不齐 {listConfirm.medal} · 已上架 {listConfirm.alreadyListed} · 其它 {listConfirm.unavailable}
+          </p>
+          <p className="text-[11px] leading-4 text-slate-500">条件：非串窝 + 双奖牌 + 已标注。</p>
+        </div>
+      </ModalSurface>
+      <BatchLabelConfirm
+        open={confirm === 'batch-label' && batchInput !== null}
+        state={state}
+        accountId={accountId}
+        gameAccountKey={gameAccountKey}
+        input={batchInput}
+        busy={busy}
+        onClose={() => setConfirm(null)}
+        onNotice={(text) => { setConfirm(null); setNotice(text); }}
+        onChange={change}
+      />
+    </>
+  );
+}
+
+/* ───────────────────────── 蛋仓 tab ───────────────────────── */
+
+function StockTab({
+  eggs,
+  pendingCount,
+  species,
+  onOpen,
+  onPending,
+  onBatchList,
+  busy,
+}: {
+  eggs: readonly WorkflowEgg[];
+  pendingCount: number;
+  species: readonly SpeciesEntry[];
+  onOpen: (id: string) => void;
+  onPending: () => void;
+  onBatchList: () => void;
+  busy: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="egg-stock-page">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onPending}
+          data-testid="egg-pending-link"
+          className="min-h-[30px] rounded-lg border border-amber-200 bg-amber-50 px-2 text-[11px] font-medium text-amber-800"
+        >
+          待标注 <strong className="tabular-nums">{pendingCount}</strong> 颗
+        </button>
+        <Button size="sm" variant="secondary" busy={busy} data-testid="egg-batch-list" onClick={onBatchList}>
+          批量挂出
+        </Button>
+      </div>
+      {eggs.length ? (
+        <div className="egg-stock-grid grid grid-cols-4 gap-1.5" data-testid="egg-stock-grid">
+          {eggs.map((egg) => (
+            <StockCard key={egg.id} egg={egg} species={species} onOpen={onOpen} />
+          ))}
+        </div>
+      ) : (
+        <p data-testid="egg-stock-empty" className="py-6 text-center text-xs text-slate-500">
+          还没有采集到背包蛋
+        </p>
+      )}
+    </div>
+  );
+}
+
+function StockCard({ egg, species, onOpen }: { egg: WorkflowEgg; species: readonly SpeciesEntry[]; onOpen: (id: string) => void }) {
+  const bodyIcon = bodyMedalIconByLabel(egg.body);
+  const voiceIcon = voiceMedalIconByLabel(egg.voice);
+  const sources = sourceLabelsOf(egg);
+  return (
+    <button
+      type="button"
+      data-testid="egg-stock-card"
+      data-egg-id={egg.id}
+      onClick={() => onOpen(egg.id)}
+      className="relative flex min-w-0 flex-col items-center overflow-hidden rounded-lg border border-slate-200 bg-white text-left"
+    >
+      <div className="flex h-4 w-full shrink-0 items-center justify-between gap-1 px-1">
+        <span className="flex min-w-0 items-center gap-0.5">
+          {egg.chuanwo ? (
+            <span data-testid="egg-card-chuanwo" className="shrink-0 rounded bg-amber-50 px-1 text-[8.5px] font-semibold leading-none text-amber-700">串窝</span>
+          ) : null}
+        </span>
+        <span data-testid="egg-card-source" className="ml-auto shrink-0 whitespace-nowrap text-right text-[8px] leading-none text-emerald-700">
+          {sources.join('/') || '—'}
+        </span>
+      </div>
+      <div className="flex w-full min-w-0 flex-col items-center px-0.5 pb-0.5">
+        <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} kind={egg.kind} itemConfId={egg.itemConfId} />
+        <strong className="w-full truncate px-0.5 text-center text-[10.5px]">{nameOf(species, egg.eggGameId)}</strong>
+        <span data-testid="egg-card-measure" className="flex w-full flex-col items-center text-[8.5px] leading-3 text-slate-500">
+          <span>{formatHeight(egg.heightCm)}</span>
+          <span>{formatWeight(egg.weightGrams)}</span>
+        </span>
+        <span className="flex h-5 items-center justify-center gap-1">
+          {bodyIcon ? (
+            <img src={bodyIcon} alt={egg.body} title={egg.body} className="size-3.5 object-contain" data-testid="egg-body-medal" />
+          ) : (
+            <span data-testid="egg-body-unlabeled" className="text-[8px] leading-none text-slate-400">体型未标注</span>
+          )}
+          {voiceIcon ? (
+            <img src={voiceIcon} alt={egg.voice} title={egg.voice} className="size-3.5 object-contain" data-testid="egg-voice-medal" />
+          ) : (
+            <span data-testid="egg-voice-unlabeled" className="text-[8px] leading-none text-slate-400">声音未标注</span>
+          )}
+        </span>
+        <span
+          data-testid="egg-card-status"
+          className={`mt-0.5 w-full text-center text-[9.5px] leading-5 ${egg.listed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-50 text-slate-500'}`}
+        >
+          {statusTextOf(egg)}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+/* ───────────────────────── 生蛋记录 tab ───────────────────────── */
+
+function BirthTab({
+  records,
+  species,
+  onDelete,
+}: {
+  records: readonly BirthRecord[];
+  species: readonly SpeciesEntry[];
+  onDelete: (id: string) => void;
+}) {
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  if (!records.length) {
+    return <p data-testid="birth-log-empty" className="py-6 text-center text-xs text-slate-500">还没有生蛋记录</p>;
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid="birth-log-page">
+      {records.map((record) => {
+        const mothers = record.parents.mother ? [record.parents.mother] : [];
+        const fathers = record.parents.fathers ?? [];
+        const taken = record.takenAt
+          ? `${record.takenAtApprox ? '约 ' : ''}${timeText(record.takenAt)}（${record.takenAtSource === 'capture' ? '采集' : '巡查发现'}）`
+          : '—';
+        return (
+          <article key={record.id} data-testid="birth-record" data-record-id={record.id} className="flex min-w-0 items-start gap-1.5 rounded-lg border border-slate-200 bg-white p-1.5">
+            <EggArt eggGameId={record.eggGameId} name={nameOf(species, record.eggGameId)} size={30} />
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1">
+                <strong className="min-w-0 truncate text-[11px] leading-4">{nameOf(species, record.eggGameId)}的蛋</strong>
+                <span data-testid="birth-nest" className="shrink-0 rounded bg-slate-50 px-1 text-[8.5px] leading-4 text-slate-500">
+                  {record.greenNest === true ? '绿窝' : record.greenNest === false ? '普窝' : '窝型未知'}
+                </span>
+              </div>
+              <p className="truncate text-[9.5px] leading-3 text-slate-500" data-testid="birth-parents">
+                父母：{[...mothers, ...fathers].map((parent) => `${parent.name || '未知名'}`).join(' × ') || '没有记录'}
+              </p>
+              <p className="truncate text-[9.5px] leading-3 text-slate-500" data-testid="birth-first-seen">
+                发现 {timeText(record.firstSeenAt)}
+              </p>
+              <p className="truncate text-[9.5px] leading-3 text-slate-600" data-testid="birth-taken-at">
+                取蛋 {taken}
+              </p>
+            </div>
+            {confirmId === record.id ? (
+              <span className="flex shrink-0 flex-col gap-1">
+                <Button size="sm" variant="danger" data-testid="birth-delete-confirm" onClick={() => { onDelete(record.id); setConfirmId(null); }}>确认删除</Button>
+                <Button size="sm" variant="secondary" onClick={() => setConfirmId(null)}>取消</Button>
+              </span>
+            ) : (
+              <Button size="sm" variant="text" data-testid="birth-delete" onClick={() => setConfirmId(record.id)}>删除</Button>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ───────────────────────── 待标注 tab ───────────────────────── */
+
+function PendingTab({
+  pairs,
+  eggs,
+  chuanwo,
+  species,
+  onOpenEgg,
+  onComplete,
+}: {
+  pairs: readonly CandidatePair[];
+  eggs: readonly WorkflowEgg[];
+  chuanwo: readonly WorkflowEgg[];
+  species: readonly SpeciesEntry[];
+  onOpenEgg: (id: string) => void;
+  onComplete: (pair: CandidatePair, eggIds: string[]) => void;
+}) {
+  const [pairKey, setPairKey] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const pair = pairs.find((item) => item.key === pairKey) ?? null;
+  const pairIndex = pair ? pairs.indexOf(pair) : -1;
+  const toggleEgg = (id: string) => setSelected((current) =>
+    current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+
+  if (!eggs.length && !chuanwo.length) {
+    return <p data-testid="pending-empty" className="py-6 text-center text-xs text-slate-500">现在没有待标注的蛋</p>;
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="pending-page">
+      <div className="grid min-w-0 grid-cols-2 items-start gap-2">
+        <section className="flex min-w-0 flex-col gap-1.5" data-testid="pending-candidate-column">
+          <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+            <span>候选父母</span><em className="font-normal not-italic text-slate-400">{pairs.length}</em>
+          </div>
+          {pairs.map((item, index) => {
+            const active = item.key === pairKey;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                data-testid="pending-pair"
+                data-pair-key={item.key}
+                aria-pressed={active}
+                onClick={() => { setPairKey(active ? null : item.key); setSelected([]); }}
+                className={`flex min-w-0 flex-col gap-1 rounded-lg border bg-white p-1.5 text-left ${active ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200'}`}
+              >
+                <span className="flex min-w-0 items-center gap-1 text-[9.5px] leading-4">
+                  <strong className="shrink-0 text-slate-700">配对 {String.fromCharCode(65 + index)}</strong>
+                  <span className="shrink-0 text-slate-400">历史 {item.records.length} 条</span>
+                  <span className="ml-auto shrink-0 rounded bg-slate-50 px-1 text-slate-500">{item.greenNest === true ? '绿窝' : item.greenNest === false ? '普窝' : '窝型未知'}</span>
+                </span>
+                <span className="flex min-w-0 flex-wrap gap-1">
+                  {[item.mother, ...item.fathers].map((parent, parentIndex) => {
+                    const gender: '母' | '公' = parentIndex === 0 ? '母' : '公';
+                    return (
+                      <span key={`${gender}-${parent.id}`} className="w-[96px] shrink-0">
+                        <PairingPetCard
+                          pet={pairPetOf(parent, gender)}
+                          collectedGroupIds={NO_GROUPS}
+                          academy={parent.academy}
+                          hideMeasurements
+                        />
+                      </span>
+                    );
+                  })}
+                </span>
+              </button>
+            );
+          })}
+          {!pairs.length ? <p className="rounded-lg border border-dashed border-slate-200 p-2 text-[10px] text-slate-400">没有匹配到有家园记录的配对</p> : null}
+        </section>
+        <section className="flex min-w-0 flex-col gap-1.5" data-testid="pending-egg-column">
+          <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+            <span>待标注蛋</span><em className="font-normal not-italic text-slate-400">{eggs.length}</em>
+          </div>
+          <div className="grid min-w-0 grid-cols-2 gap-1.5">
+            {eggs.map((egg) => {
+              const checked = selected.includes(egg.id);
+              return (
+                <label
+                  key={egg.id}
+                  data-testid="pending-egg"
+                  data-egg-id={egg.id}
+                  className={`relative flex min-w-0 cursor-pointer flex-col items-center rounded-lg border bg-white p-1 ${checked ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200'}`}
+                >
+                  <input
+                    type="checkbox"
+                    className="absolute right-0.5 top-0.5 size-3.5 accent-emerald-600"
+                    checked={checked}
+                    onChange={() => toggleEgg(egg.id)}
+                    aria-label={`选择 ${nameOf(species, egg.eggGameId)}的蛋`}
+                  />
+                  <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={32} />
+                  <strong className="w-full truncate text-center text-[10px]">{nameOf(species, egg.eggGameId)}</strong>
+                  <span className="flex w-full flex-col items-center text-[8.5px] leading-3 text-slate-500">
+                    <span>{formatHeight(egg.heightCm)}</span>
+                    <span>{formatWeight(egg.weightGrams)}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {!eggs.length ? <p className="rounded-lg border border-dashed border-slate-200 p-2 text-[10px] text-slate-400">没有待标注的蛋</p> : null}
+        </section>
+      </div>
+      {chuanwo.length ? (
+        <section className="flex min-w-0 flex-col gap-1.5" data-testid="pending-chuanwo">
+          <h3 className="text-[10px] font-semibold text-slate-600">串窝蛋 · 不可勾选</h3>
+          <div className="grid min-w-0 grid-cols-4 gap-1.5">
+            {chuanwo.map((egg) => (
+              <button
+                key={egg.id}
+                type="button"
+                data-testid="pending-chuanwo-egg"
+                data-egg-id={egg.id}
+                onClick={() => onOpenEgg(egg.id)}
+                className="flex min-w-0 flex-col items-center rounded-lg border border-amber-300 bg-amber-50/60 p-1"
+              >
+                <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={30} />
+                <strong className="w-full truncate text-center text-[10px]">{nameOf(species, egg.eggGameId)}</strong>
+                <span className="rounded bg-amber-100 px-1 text-[8.5px] leading-4 text-amber-800">串窝</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      <div className="sticky bottom-0 flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-2 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]" data-testid="pending-footer">
+        <p className="min-w-0 flex-1 truncate text-[10px] leading-4 text-slate-600">
+          {pair ? `配对 ${String.fromCharCode(65 + Math.max(0, pairIndex))} · 已选 ${selected.length} 颗` : '先选左边一对父母，再勾右边的蛋'}
+        </p>
+        <Button
+          size="sm"
+          data-testid="pending-complete"
+          disabled={!pair || selected.length === 0}
+          onClick={() => {
+            if (!pair || !selected.length) return;
+            onComplete(pair, selected);
+            setSelected([]);
+          }}
+        >
+          完成
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── 蛋详情 / 标注 ───────────────────────── */
+
+function EggDetail({
+  state,
+  egg,
+  species,
+  busy,
+  onChange,
+  onBatchLabel,
+  onClose,
+}: {
+  state: EggWorkflowState;
+  egg: WorkflowEgg;
+  species: readonly SpeciesEntry[];
+  busy: boolean;
+  onChange: (next: EggWorkflowState) => void;
+  onBatchLabel: (input: BatchLabelInput) => void;
+  onClose: () => void;
+}) {
+  const [labeling, setLabeling] = useState(false);
+  const [natures, setNatures] = useState<string[]>([]);
+  const [moreNatures, setMoreNatures] = useState(false);
+  const [body, setBody] = useState<DemandBody>('大块头');
+  const [voice, setVoice] = useState<DemandVoice>('婉转声');
+  const [greenNest, setGreenNest] = useState(false);
+  const [error, setError] = useState('');
+  const parents = egg.parents;
+  const allParents = [parents?.mother, ...(parents?.fathers ?? [])].filter((parent): parent is EggParentInfo => !!parent);
+  const visibleNatures = moreNatures ? allNatureNames : targetNatureNames;
+  const moreCount = allNatureNames.length - targetNatureNames.length;
+  const extraNatures = natures.filter((value) => !targetNatureNames.includes(value));
+
+  const begin = () => {
+    setNatures(egg.nature.split(/[·/、,，]+/).map((part) => part.trim()).filter(Boolean));
+    setBody(egg.body !== 'unknown' && egg.body !== '' ? egg.body : '大块头');
+    setVoice(egg.voice !== 'unknown' && egg.voice !== '' ? egg.voice : '婉转声');
+    setGreenNest(egg.greenNest === true);
+    setError('');
+    setLabeling(true);
+  };
+  const toggleNature = (value: string) => setNatures((current) =>
+    current.includes(value) ? current.filter((item) => item !== value)
+      : current.length >= DEMAND_NATURE_MAX ? current : [...current, value]);
+  const save = () => {
+    try {
+      onChange(labelEggManually(state, egg.accountId, egg.id, {
+        nature: natures.join(' / '), body, voice, greenNest,
+      }));
+      setLabeling(false);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : '标注失败');
+    }
+  };
+  /** 批量标注用「当前编辑器里的值」；没打开编辑器就用这颗蛋已有的值。 */
+  const batchValues = (): BatchLabelInput => ({
+    eggGameId: egg.eggGameId,
+    nature: labeling ? natures.join(' / ') : egg.nature,
+    body: labeling ? body : (egg.body !== 'unknown' && egg.body !== '' ? egg.body : '大块头'),
+    voice: labeling ? voice : (egg.voice !== 'unknown' && egg.voice !== '' ? egg.voice : '婉转声'),
+  });
+
+  return (
+    <ModalSurface
+      open
+      title="蛋详情"
+      size="xl"
+      onClose={onClose}
+      footer={(
+        <div className="flex flex-wrap gap-1.5">
+          {egg.listed ? (
+            <span className="text-[11px] leading-5 text-slate-500">已上架，标注只读</span>
+          ) : (
+            <>
+              <Button size="sm" variant="secondary" busy={busy} data-testid="egg-detail-label" onClick={() => (labeling ? save() : begin())}>
+                {labeling ? '保存标注' : '标注此蛋'}
+              </Button>
+              <Button size="sm" variant="secondary" busy={busy} data-testid="egg-detail-batch-label" onClick={() => onBatchLabel(batchValues())}>
+                批量标注同类蛋
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant="text" onClick={onClose}>关闭</Button>
+        </div>
+      )}
+    >
+      <div className="flex flex-col gap-2 p-3 text-sm" data-testid="egg-detail">
+        <div className="flex items-center gap-2">
+          <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={56} kind={egg.kind} itemConfId={egg.itemConfId} />
+          <div className="min-w-0 flex-1">
+            <strong className="block truncate text-sm">{nameOf(species, egg.eggGameId)}的蛋</strong>
+            <span className="flex flex-wrap items-center gap-1 text-[10px] leading-4">
+              {egg.chuanwo ? <span data-testid="egg-detail-chuanwo" className="rounded bg-amber-50 px-1 text-amber-700">串窝</span> : null}
+              {sourceLabelsOf(egg).map((label) => (
+                <span key={label} className="rounded bg-emerald-50 px-1 text-emerald-700">{label}</span>
+              ))}
+              <span className={`rounded px-1 ${egg.listed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-50 text-slate-500'}`}>{statusTextOf(egg)}</span>
+            </span>
+          </div>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[10px] leading-4">
+          <div><dt className="text-slate-400">蛋高</dt><dd data-testid="egg-detail-height" className="tabular-nums text-slate-700">{formatHeight(egg.heightCm)}</dd></div>
+          <div><dt className="text-slate-400">蛋重</dt><dd data-testid="egg-detail-weight" className="tabular-nums text-slate-700">{formatWeight(egg.weightGrams)}</dd></div>
+          <div><dt className="text-slate-400">获得时间</dt><dd className="truncate tabular-nums text-slate-700" title={egg.obtainedAt}>{egg.obtainedAt ? timeText(Date.parse(egg.obtainedAt)) : '采集没有提供'}</dd></div>
+          <div><dt className="text-slate-400">标注来源</dt><dd data-testid="egg-detail-label-source" className="text-slate-700">{labelSourceText(egg)}</dd></div>
+          <div><dt className="text-slate-400">性格</dt><dd data-testid="egg-detail-nature" className="text-slate-700">{egg.nature || '未标注'}</dd></div>
+          <div><dt className="text-slate-400">体型 / 声音</dt><dd className="text-slate-700">{egg.body === 'unknown' ? '未标注' : egg.body} / {egg.voice === 'unknown' ? '未标注' : egg.voice}</dd></div>
+        </dl>
+        {allParents.length ? (
+          <div data-testid="egg-detail-parents" className="flex flex-col gap-1">
+            <h4 className="text-[11px] font-semibold text-slate-700">实际父母</h4>
+            <div className="flex flex-wrap gap-1">
+              {allParents.map((parent, index) => (
+                <PairingPetCard
+                  key={`${parent.id}-${index}`}
+                  pet={pairPetOf(parent, index === 0 ? '母' : '公')}
+                  collectedGroupIds={NO_GROUPS}
+                  academy={parent.academy}
+                  hideMeasurements
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {labeling ? (
+          <div className="flex flex-col gap-1 rounded-lg bg-slate-50 p-2" data-testid="egg-label-editor">
+            <div className="flex items-center justify-between text-[10px] text-slate-500">
+              <span>性格</span><span>最多选 {DEMAND_NATURE_MAX} 个</span>
+            </div>
+            <div className="grid grid-cols-4 gap-0.5">
+              {visibleNatures.map((value) => (
+                <button key={value} type="button" aria-pressed={natures.includes(value)} onClick={() => toggleNature(value)}
+                  className={`min-h-[26px] rounded border px-0.5 text-[10px] leading-tight ${natures.includes(value) ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-700' : 'border-slate-200 bg-white text-slate-500'}`}>
+                  {value}
+                </button>
+              ))}
+              {moreCount > 0 ? (
+                <button type="button" aria-expanded={moreNatures} onClick={() => setMoreNatures((value) => !value)}
+                  className={`min-h-[26px] rounded border border-dashed px-0.5 text-[10px] ${extraNatures.length || moreNatures ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-white text-slate-500'}`}>
+                  {moreNatures ? `收起 +${moreCount}` : `更多 +${moreCount}`}
+                </button>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-0.5">
+              <span className="w-7 shrink-0 text-[9px] text-slate-400">体型</span>
+              {PICKABLE_BODIES.map((value) => (
+                <button key={value} type="button" aria-pressed={body === value} onClick={() => setBody(value)}
+                  className={`min-h-[26px] rounded border px-1 text-[10px] ${body === value ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-700' : 'border-slate-200 bg-white text-slate-500'}`}>
+                  {BODY_LABELS[value]}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-0.5">
+              <span className="w-7 shrink-0 text-[9px] text-slate-400">声音</span>
+              {PICKABLE_VOICES.map((value) => (
+                <button key={value} type="button" aria-pressed={voice === value} onClick={() => setVoice(value)}
+                  className={`min-h-[26px] rounded border px-1 text-[10px] ${voice === value ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-700' : 'border-slate-200 bg-white text-slate-500'}`}>
+                  {VOICE_LABELS[value]}
+                </button>
+              ))}
+            </div>
+            <label className="flex min-h-[24px] items-center gap-1.5 text-[11px] text-slate-500">
+              <input type="checkbox" checked={greenNest} onChange={(event) => setGreenNest(event.target.checked)} className="size-3.5 accent-emerald-600" />
+              绿窝蛋
+            </label>
+          </div>
+        ) : null}
+        {error ? <p role="alert" className="text-xs text-rose-600">{error}</p> : null}
+      </div>
+    </ModalSurface>
+  );
+}
+
+/* ───────────────────────── 批量标注确认 ───────────────────────── */
+
+function BatchLabelConfirm({
+  open,
+  state,
+  accountId,
+  gameAccountKey,
+  input,
+  busy,
+  onClose,
+  onNotice,
+  onChange,
+}: {
+  open: boolean;
+  state: EggWorkflowState;
+  accountId: string;
+  gameAccountKey: string;
+  input: BatchLabelInput | null;
+  busy: boolean;
+  onClose: () => void;
+  onNotice: (notice: string) => void;
+  onChange: (next: EggWorkflowState) => void;
+}) {
+  const confirm = batchLabelConfirmOf(state, accountId, gameAccountKey, input?.eggGameId ?? 0);
+  return (
+    <ModalSurface
+      open={open}
+      title="批量标注"
+      onClose={onClose}
+      footer={(
+        <div className="flex gap-1.5">
+          <Button
+            size="sm"
+            busy={busy}
+            data-testid="egg-batch-label-confirm"
+            disabled={!input || confirm.editable === 0}
+            onClick={() => {
+              if (!input) return;
+              const result = batchLabelEggs(state, accountId, gameAccountKey, input);
+              onChange(result.state);
+              const skipped = result.skipped.labeled + result.skipped.pending;
+              onNotice(`已更新 ${result.changed} 颗，跳过 ${skipped} 颗（已标注 ${result.skipped.labeled} / 待标注 ${result.skipped.pending}）`);
+            }}
+          >
+            确认修改 {confirm.editable} 颗
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onClose}>取消</Button>
+        </div>
+      )}
+    >
+      <div className="flex flex-col gap-2 p-3 text-sm" data-testid="egg-batch-label-sheet">
+        <p data-testid="egg-batch-label-text">
+          {`将改 ${confirm.editable} 颗，跳过 ${confirm.skipped} 颗（已标注 ${confirm.annotated} / 待标注 ${confirm.pending}）`}
+        </p>
+        <p className="text-[11px] leading-4 text-slate-500">只改未标注 / 系统标注；手动标注与待标注清单里的蛋不动。</p>
+      </div>
+    </ModalSurface>
+  );
+}
