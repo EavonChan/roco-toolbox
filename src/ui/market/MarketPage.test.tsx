@@ -223,7 +223,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     const { container } = render(<Harness initial={data} eggs={eggs} />);
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 40 · 结算中 60');
     expect(container.querySelectorAll('[data-testid="stock-group-card"]')).toHaveLength(3);
-    expect(screen.getByText('3 颗在售')).toBeInTheDocument();
+    expect(screen.getByText('2 颗在售')).toBeInTheDocument();
     expect(screen.queryByText('未上架')).toBeNull();
     // 不再有行内展开块
     expect(screen.queryByTestId('market-group-expanded')).toBeNull();
@@ -232,10 +232,9 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByRole('dialog', { name: `集市 · ${nameOf(3227)}` })).toBeInTheDocument();
     expect(screen.getByTestId('market-egg-grid')).toHaveClass('grid', 'grid-cols-2');
     const cards = openedCards();
-    expect(cards).toHaveLength(3);
+    expect(cards).toHaveLength(2);
     expect(within(cards[0]).getByText('30')).toBeInTheDocument();
     expect(within(cards[0]).getByText(/我/)).toBeInTheDocument();
-    expect(within(cardOf('e4')!).getByText(/阿甲/)).toBeInTheDocument();
 
     // 阿甲的柴渣虫 30 分：余额 40 可买
     fireEvent.click(groupCard('species:3436'));
@@ -271,16 +270,16 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(groupCard('species:3227'));
-    expect(openedCards()).toHaveLength(3);
+    expect(openedCards()).toHaveLength(2);
     fireEvent.click(screen.getByTestId('market-filters-toggle'));
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
 
-    // 性格：只留平和（e1/e4）
+    // 性格：只留平和（e1；e4 已被下单，不在集市）
     fireEvent.click(screen.getByTestId('market-nature-平和'));
-    expect(openedCards()).toHaveLength(2);
+    expect(openedCards()).toHaveLength(1);
     expect(cardOf('e2')).toBeNull();
-    expect(groupCard('species:3227')).toHaveAttribute('data-egg-count', '2');
-    expect(within(groupCard('species:3227')).getByText(/×2\/3/)).toBeInTheDocument();
+    expect(groupCard('species:3227')).toHaveAttribute('data-egg-count', '1');
+    expect(within(groupCard('species:3227')).getByText(/×1\/2/)).toBeInTheDocument();
 
     // 价格区间 44~46：只剩 45 分的 e2
     fireEvent.click(screen.getByTestId('market-nature-平和'));
@@ -288,7 +287,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.change(screen.getByTestId('market-price-max'), { target: { value: '46' } });
     expect(openedCards()).toHaveLength(1);
     expect(cardOf('e2')).not.toBeNull();
-    expect(within(groupCard('species:3227')).getByText(/×1\/3/)).toBeInTheDocument();
+    expect(within(groupCard('species:3227')).getByText(/×1\/2/)).toBeInTheDocument();
 
     // 跟蛋无关的筛选不再出现（卡面的「尺寸 / 重量 / 声音」是蛋的数据列，不算筛选维度）
     for (const text of ['公母', '炫彩', '异色', '身高', '体重', '月龄', '亲密度']) {
@@ -309,7 +308,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     // 同一时刻只开一个维度：先开性格，再开物种，性格面板收起
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
-    expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(4)');
+    expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(2)');
     fireEvent.click(screen.getByTestId('filter-tile-species'));
     expect(screen.queryByTestId('filter-panel-nature')).toBeNull();
     expect(screen.getByTestId('filter-panel-species')).toBeInTheDocument();
@@ -335,7 +334,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(first()).toHaveAttribute('data-egg-id', 'e1');
 
     fireEvent.click(screen.getByTestId('market-sort-listed'));
-    expect(first()).toHaveAttribute('data-egg-id', 'e4');
+    expect(first()).toHaveAttribute('data-egg-id', 'e2');
   });
 
   test('我的货架：未上架可填价；已有订单的改价/下架都禁用；下架走蛋仓 action', async () => {
@@ -369,12 +368,15 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(screen.getByTestId('market-tab-orders'));
-    const order = screen.getByTestId('market-my-order');
+    const order = screen.getAllByTestId('market-my-order')
+      .find((row) => row.getAttribute('data-side') === 'buy')!;
     expect(order).toHaveAttribute('data-status', 'placed');
     expect(order).toHaveTextContent('阿甲');
     fireEvent.click(within(order).getByTestId('market-cancel-order'));
     expect(screen.getByRole('status')).toHaveTextContent('已撤单：60 分退回');
-    expect(screen.getByTestId('market-my-order')).toHaveAttribute('data-status', 'cancelled');
+    const after = screen.getAllByTestId('market-my-order')
+      .find((row) => row.getAttribute('data-side') === 'buy')!;
+    expect(after).toHaveAttribute('data-status', 'cancelled');
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 100 · 结算中 0');
   });
 

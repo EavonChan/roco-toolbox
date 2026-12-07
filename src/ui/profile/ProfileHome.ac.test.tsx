@@ -52,7 +52,13 @@ function seedMarketForS1(): void {
   marketStore.set({
     ...emptyMarketData(),
     ledger: [{ id: 'init-1', accountId: 'acc-1', delta: 1240, reason: 'init', at: NOW }],
-    orders: [order('placed-1', 'placed'), order('delivered-1', 'delivered'), order('delivered-2', 'delivered')],
+    orders: [
+      // 我是卖家、settling → 待发货 1
+      { ...order('placed-1', 'placed'), sellerAccountId: 'acc-1', buyerAccountId: 'buyer' },
+      // 我是买家、shipped → 待确认 2
+      order('delivered-1', 'delivered'),
+      order('delivered-2', 'delivered'),
+    ],
   });
 }
 
