@@ -4,6 +4,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { placeOrder } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { MarketPage } from './MarketPage';
+import { countOnShelf, pricedEggIdsOf } from './shelfSelector';
+import { QuickEntriesSection } from '../profile/sections/QuickEntriesSection';
+import { makeCtx } from '../profile/testContext';
 import { ensureAccountInit } from './marketActions';
 import { MARKET_DEMO_DETAILS, marketDemoEggs, marketDemoMarketData } from './marketDemo';
 import {
@@ -241,6 +244,27 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.click(screen.getByTestId('market-sheet-ok'));
     expect(screen.getByRole('status')).toHaveTextContent('已下单：结算中 30 分');
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 10 · 结算中 90');
+  });
+
+  test('集市「我的货架」入口 = 我的页货架卡：同一个在售 selector', () => {
+    const { data, eggs } = s1States();
+    const count = countOnShelf(eggs, pricedEggIdsOf(data.prices), 'me');
+    expect(count).toBe(3);
+
+    const market = render(<Harness initial={data} eggs={eggs} embedded />);
+    expect(screen.getByTestId('market-entry-mine')).toHaveTextContent(String(count));
+    market.unmount();
+
+    render(
+      <QuickEntriesSection
+        ctx={makeCtx({
+          accountId: 'me',
+          todos: { ...makeCtx().todos, eggPending: 0, eggListed: count },
+        })}
+      />,
+    );
+    expect(screen.getByTestId('profile-shelf-badge')).toHaveTextContent(String(count));
+    expect(screen.getByTestId('profile-shelf-sub')).toHaveTextContent(`在售 ${count} 颗`);
   });
 
   test('筛选：性格 / 价格区间作用在悬浮窗卡上，×N 显示命中数；无关维度不出现', () => {

@@ -171,11 +171,14 @@ describe('Profile（我的）', () => {
     }
   });
 
-  test('积分明细是「我的」的二级页：出现明细，返回回首页分区', () => {
+  test('积分明细是「我的」的二级页：出现明细，返回回首页分区；不渲染更新卡', () => {
+    window.RocoUpdate = { check: vi.fn(), version: () => '1.3.6' };
     const onNavigate = vi.fn();
     render(<Profile section="points" returnToGroups={false} onNavigate={onNavigate} />);
 
     expect(screen.getByTestId('profile-points-detail')).toBeTruthy();
+    // 更新卡只属于「我的」主页（2026-12-07 标注 1）
+    expect(screen.queryByTestId('app-update-card')).toBeNull();
     expect(screen.getByTestId('profile-points-title')).toHaveTextContent('积分明细');
     const cards = ['points-available', 'points-settling', 'points-ledger', 'signin-records'];
     for (const testId of cards) expect(screen.getByTestId(testId)).toBeTruthy();
@@ -338,7 +341,8 @@ describe('Profile（我的）', () => {
 
   test('环境角标跟在「检查更新」卡里，不再单独占右上角', () => {
     window.RocoUpdate = { check: vi.fn(), version: () => '1.3.6' };
-    renderProfile('identity');
+    // 更新卡只属于「我的」主页；二级页（身份 / 积分明细）不渲染。
+    renderProfile('data');
 
     const card = screen.getByTestId('app-update-card');
     expect(card.contains(screen.getByTestId('env-badge'))).toBe(true);

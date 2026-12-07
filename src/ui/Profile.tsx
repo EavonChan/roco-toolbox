@@ -12,6 +12,8 @@ import { ProfileAvatarPicker } from './ProfileAvatarPicker';
 import { ProfileHome } from './profile/ProfileHome';
 import { PointsDetail } from './profile/points/PointsDetail';
 import { useProfileTodos } from './profile/useProfileTodos';
+import { pricedEggIdsOf } from './market/shelfSelector';
+import { marketStore } from './market/marketStore';
 import type { ProfilePageContext } from './profile/types';
 import { useProfileAvatar } from './useProfileAvatar';
 import { Button } from './primitives/Button';
@@ -69,8 +71,11 @@ export function Profile({
   // 头像（2026-11-28）：A 图鉴精灵 + 云端；点头像直接换
   const avatarState = useProfileAvatar(accountId);
   const avatarCandidates = useMemo(() => collectAvatarCandidates(snapshots), [snapshots]);
+  // 在售价唯一口径：本机市场价 + 蛋仓快照（与集市「我的货架」入口共用，2026-12-07 标注 3/5）
+  const market = marketStore.use();
+  const pricedEggIds = useMemo(() => pricedEggIdsOf(market.prices), [market.prices]);
   // 首屏待办数字（2026-11-28 用户口径：待认领 / 待确认 / 附近目标；收集进度归看板）
-  const todos = useProfileTodos(accountId);
+  const todos = useProfileTodos(accountId, pricedEggIds);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   useEffect(() => {
     if (!accountId) setAvatarPickerOpen(false);
@@ -247,8 +252,8 @@ export function Profile({
       ) : null}
       </div>
 
-      {/* 更新入口 A：左「检查更新 / 当前版本」右按钮；有新版变「更新」并显示新版本号 */}
-      {updateSupported ? (
+      {/* 更新入口只属于「我的」主页（data / import）；积分明细等二级页不渲染（2026-12-07 标注 1）。 */}
+      {updateSupported && section === 'data' && dataView === 'import' ? (
         <section className="flex items-center justify-between gap-2 rounded-2xl bg-white p-4 shadow-sm" data-testid="app-update-card">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">

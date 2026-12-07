@@ -100,6 +100,21 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
         data-tour="profile-settings-list"
         className="rounded-card border border-line bg-surface px-s3 shadow-card"
       >
+        {/* 2026-12-07 真页面标注 4：外观画风移到设置第一行 */}
+        <SettingsRow
+          testId="profile-settings-theme"
+          label="外观画风"
+          value={themeName(theme)}
+          onClick={() => setThemeOpen(true)}
+        />
+        {showServerAddress ? (
+          <SettingsRow
+            testId="profile-settings-server"
+            label="服务器地址"
+            value={storedApiBase() ? '自定义' : '默认'}
+            onClick={() => setServerOpen(true)}
+          />
+        ) : null}
         <SettingsRow testId="profile-guide" label="新手引导" value="重看一遍" onClick={ctx.onStartTour} />
         <SettingsRow
           testId="profile-settings-more"
@@ -130,20 +145,6 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
             {analyticsOn ? '已开启' : '已关闭'}
           </button>
         </div>
-        <SettingsRow
-          testId="profile-settings-theme"
-          label="外观画风"
-          value={themeName(theme)}
-          onClick={() => setThemeOpen(true)}
-        />
-        {showServerAddress ? (
-          <SettingsRow
-            testId="profile-settings-server"
-            label="服务器地址"
-            value={storedApiBase() ? '自定义' : '默认'}
-            onClick={() => setServerOpen(true)}
-          />
-        ) : null}
         <SettingsRow
           testId="profile-settings-clear"
           label="清空本机数据"

@@ -55,6 +55,8 @@ describe('积分明细页', () => {
     expect(screen.getByTestId('profile-points-title')).toHaveTextContent('积分明细');
     expect(screen.getByTestId('points-available')).toHaveTextContent('185');
     expect(screen.getByTestId('points-settling')).toHaveTextContent('75');
+    expect(screen.getByTestId('points-ledger')).toHaveTextContent('积分流水');
+    expect(screen.getByTestId('points-ledger')).not.toHaveTextContent('流水列表');
 
     const rows = screen.getAllByTestId('points-ledger-row');
     expect(rows).toHaveLength(5);
