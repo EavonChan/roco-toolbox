@@ -239,6 +239,11 @@ public class MainActivity extends Activity {
         }
     };
     private boolean captureBridgeInstalled;
+    /**
+     * 服务自持解码接管期间被忽略的主页面战斗球推送次数（2026-12-07 S31）。
+     * 只用于第一条日志 / 排障：说明防双推真的走到了，不是靠「主页面刚好没推」。
+     */
+    private int suppressedBattlePushes;
     private String collectedCaptureUrl;
     /** 等文件选择器回结果的回调；WebView 只认一次，回完必须置空 */
     private ValueCallback<Uri[]> filePathCallback;
@@ -499,7 +504,19 @@ public class MainActivity extends Activity {
                     else if ("notifyRareAlert".equals(action)) result = collector.notifyRareAlert(
                         request.optString("title"), request.optString("body"));
                     // 系统悬浮窗：球浮在游戏上方，网页只推状态（2026-11-08）
-                    else if ("updateBattleOverlay".equals(action)) result = battleOverlay.update(readOverlay(request));
+                    else if ("updateBattleOverlay".equals(action)) {
+                        if (NativeDecodeHost.isRunning()) {
+                            // 球也由服务自持页供数（2026-12-07 S31）：主页面可能还活着/被压着，
+                            // 不转发它的球状态，防两个数据源打架；宿主自己会持续推。
+                            suppressedBattlePushes += 1;
+                            if (suppressedBattlePushes == 1) {
+                                Log.i("RocoPerf", "host 接管期间已忽略主页面的战斗球推送（防双推）");
+                            }
+                            result = "ok";
+                        } else {
+                            result = battleOverlay.update(readOverlay(request));
+                        }
+                    }
                     // 附近面板：地图 + 紧凑列表 + 可选的顶部命中区（2026-11-08）
                     else if ("updateNearbyOverlay".equals(action)) {
                         JSONObject nearby = readJson(request, "nearby");
