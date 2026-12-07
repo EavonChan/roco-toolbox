@@ -20,6 +20,7 @@ import {
   batchListConfirmOf,
   candidatePairsOf,
   chuanwoEggsOf,
+  eggStockCountOf,
   formatHeight,
   formatWeight,
   labelInputOfPair,
@@ -107,6 +108,10 @@ export function EggStorePage({
   const landscape = useLandscape();
 
   const stock = useMemo(() => stockEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const stockCount = useMemo(
+    () => eggStockCountOf(state, accountId, gameAccountKey),
+    [state, accountId, gameAccountKey],
+  );
   const pending = useMemo(() => pendingEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
   const chuanwo = useMemo(() => chuanwoEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
   const pairs = useMemo(
@@ -125,7 +130,7 @@ export function EggStorePage({
   };
 
   const tabs: Array<{ id: EggStoreTab; label: string; count?: number }> = [
-    { id: 'stock', label: '蛋仓', count: stock.length },
+    { id: 'stock', label: '蛋仓', count: stockCount },
     { id: 'birth', label: '生蛋记录', count: birth.length },
     { id: 'pending', label: '待标注', count: pending.length },
   ];

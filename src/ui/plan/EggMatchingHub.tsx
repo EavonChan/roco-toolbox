@@ -21,7 +21,9 @@ import { useLandscape } from '../useWideLandscape';
 import { MarketPane } from '../market/MarketPane';
 import { countOnShelf, pricedEggIdsOf } from '../market/shelfSelector';
 import { marketStore } from '../market/marketStore';
-import { pendingLabelEggIds } from '../../shared/eggLabeling';
+import { eggCharactersOf } from './eggCharacter';
+import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay } from './eggStoreOverlay';
+import { deriveEggStoreState, eggStockCountOf, stockEggsOf } from './eggStoreView';
 import { RailLayout, RailAside, RailNav, RailNavItem, useRailCollapsed } from '../primitives/RailLayout';
 
 /** 换蛋页右侧筛选列是否收起（2026-11-22 规范：按设备记，收起后主区变宽）。 */
@@ -143,14 +145,23 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
   const locked = !!demand && state.trades.some(t => t.status === 'accepted' && (t.demandId === demand.id || t.returnDemandId === demand.id));
   const ownEggs = state.eggs.filter(e => e.accountId === me && e.status !== 'transferred');
   const market = marketStore.use();
-  const pendingLabelCount = useMemo(() => {
-    const mine = state.eggs.filter((egg) => egg.accountId === me);
-    const keys = [...new Set(mine.map((egg) => egg.gameAccountKey).filter(Boolean))];
-    return keys.reduce((sum, key) => sum + pendingLabelEggIds(state, me, key).length, 0);
-  }, [state, me]);
+  /**
+   * 蛋仓徽标 = 蛋仓总颗数（2026-12-08 口径更正）。
+   *
+   * 必须和蛋仓页同一份数据源：服务端状态 → 本机快照 → 本地叠加层，再取页面默认角色。
+   * 不再数「待标注」；待标注只是蛋仓页内部的提示。
+   */
+  const stockState = useMemo(() => {
+    const derived = deriveEggStoreState(state, snapshots, me).state;
+    return applyEggStoreOverlay(derived, readEggStoreOverlay(eggStoreOverlayKey(groupId, me)));
+  }, [state, snapshots, me, groupId]);
+  const eggStockCount = useMemo(() => {
+    const character = eggCharactersOf(stockEggsOf(stockState, me), snapshots)[0]?.key ?? '';
+    return eggStockCountOf(stockState, me, character);
+  }, [stockState, snapshots, me]);
   const shelfCount = useMemo(
-    () => countOnShelf(state.eggs, pricedEggIdsOf(market.prices), me),
-    [state.eggs, market.prices, me],
+    () => countOnShelf(stockState.eggs, pricedEggIdsOf(market.prices), me),
+    [stockState.eggs, market.prices, me],
   );
   const orderCount = market.orders.filter(
     (order) =>
@@ -237,7 +248,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     <button type="button" aria-pressed={tab === 'market'} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => openMarket('browse')} className={'min-h-8 rounded-md text-xs ' + (tab === 'market' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>集市</button>
   </div>;
   const entriesRow = <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-entries">
-    <button type="button" data-testid="egg-hub-entry-stock" onClick={() => setPage('stock')} className="flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 text-slate-600">蛋仓<b className="font-semibold tabular-nums text-emerald-700">{pendingLabelCount}</b><span className="text-slate-300">›</span></button>
+    <button type="button" data-testid="egg-hub-entry-stock" onClick={() => setPage('stock')} className="flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 text-slate-600">蛋仓<b className="font-semibold tabular-nums text-emerald-700">{eggStockCount}</b><span className="text-slate-300">›</span></button>
     <button type="button" data-testid="egg-hub-entry-shelf" onClick={() => openMarket('mine')} className="flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 text-slate-600">我的货架<b className="font-semibold tabular-nums text-emerald-700">{shelfCount}</b><span className="text-slate-300">›</span></button>
     <button type="button" data-testid="egg-hub-entry-orders" onClick={() => openMarket('orders')} className="flex min-h-8 items-center justify-center gap-0.5 text-slate-600">我的订单<b className="font-semibold tabular-nums text-emerald-700">{orderCount}</b><span className="text-slate-300">›</span></button>
   </div>;

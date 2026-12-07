@@ -3,6 +3,7 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
+import { pendingLabelEggIds } from '../../shared/eggLabeling';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import {
   batchLabelConfirmOf,
@@ -10,6 +11,7 @@ import {
   candidatePairsOf,
   chuanwoEggsOf,
   deriveEggStoreState,
+  eggStockCountOf,
   formatHeight,
   formatWeight,
   isAnnotated,
@@ -188,6 +190,38 @@ test('AC-C6：声音不参与候选筛选——父母声音对不上照样列出
   });
   const pairs = candidatePairsOf(state, 'A', 'uid:1', species);
   expect(pairs.map((pair) => pair.mother.id)).toContain('m1');
+});
+
+test('蛋仓总颗数：只数当前角色背包蛋，不含家园 / 已换出', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('1'), egg('2'), egg('3'),
+      egg('other-role', { gameAccountKey: 'uid:2' }),
+      egg('home', { location: 'home' }),
+      egg('out', { status: 'transferred' }),
+    ],
+  };
+  expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(3);
+});
+
+test('快照 3 颗：derive 后蛋仓总颗数 = 3', () => {
+  const derived = deriveEggStoreState(emptyEggWorkflow(), [snapshotOf([
+    { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 's1', speciesPetId: 3001 },
+    { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 's2', speciesPetId: 3001 },
+    { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 's3', speciesPetId: 3001 },
+  ])], 'A');
+  expect(eggStockCountOf(derived.state, 'A', 'uid:1')).toBe(3);
+});
+
+test('改前/改后证据：同一份 3 颗快照蛋，旧待标注口径 0，蛋仓总颗数 3', () => {
+  const state = deriveEggStoreState(emptyEggWorkflow(), [snapshotOf([
+    { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b1', speciesPetId: 3001 },
+    { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b2', speciesPetId: 3001 },
+    { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b3', speciesPetId: 3001 },
+  ])], 'A').state;
+  expect(pendingLabelEggIds(state, 'A', 'uid:1')).toHaveLength(0);
+  expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(3);
 });
 
 test('AC-D1/D5：一对父母可以对应多颗同物种蛋，候选只出现一次', () => {
