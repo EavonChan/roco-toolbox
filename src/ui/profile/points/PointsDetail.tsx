@@ -77,7 +77,8 @@ export function PointsDetail({
   onBack,
 }: {
   accountId: string | null;
-  onBack: () => void;
+  /** 传了才显示「‹ 我的」返回；悬浮窗里不传（2026-12-08 标注） */
+  onBack?: () => void;
 }) {
   const points = useProfilePoints(accountId);
   const now = Date.now();
@@ -88,14 +89,16 @@ export function PointsDetail({
         data-testid="profile-points-head"
         className="flex items-center gap-2 border-b border-line-soft pb-2"
       >
-        <button
-          type="button"
-          onClick={onBack}
-          data-testid="profile-points-back"
-          className="min-h-8 rounded-lg border border-line px-2 text-[11px] text-ink-muted active:bg-surface-sunken"
-        >
-          ‹ 我的
-        </button>
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            data-testid="profile-points-back"
+            className="min-h-8 rounded-lg border border-line px-2 text-[11px] text-ink-muted active:bg-surface-sunken"
+          >
+            ‹ 我的
+          </button>
+        ) : null}
         <h1 className="text-[16px] font-semibold text-ink-strong" data-testid="profile-points-title">
           积分明细
         </h1>
