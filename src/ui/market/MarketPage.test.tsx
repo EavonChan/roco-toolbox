@@ -150,7 +150,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
   test('S0 无蛋：三 tab 都能进，空态不白屏、可用 100 / 结算中 0', () => {
     render(<Harness initial={s0()} eggs={[]} />);
     expect(screen.getByTestId('market-page')).toBeInTheDocument();
-    expect(screen.queryByTestId('market-balance')).toBeNull();
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 100 · 结算中 0');
     expect(screen.getByTestId('market-empty-browse')).toHaveTextContent('集市还没有上架的蛋');
 
     fireEvent.click(screen.getByTestId('market-tab-mine'));
@@ -165,7 +165,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     render(<Harness initial={data} eggs={eggs} embedded />);
     expect(screen.queryByRole('heading', { name: '集市' })).toBeNull();
     expect(screen.queryByTestId('market-tab-browse')).toBeNull();
-    expect(screen.queryByTestId('market-balance')).toBeNull();
+    expect(screen.getByTestId('market-balance')).toBeInTheDocument();
     expect(screen.getByTestId('market-search')).toBeInTheDocument();
     expect(screen.getByTestId('market-grid')).toBeInTheDocument();
     // 2026-12-08 标注：入口与「‹ 集市」返回移除，切页交给换蛋页顶部一行
@@ -219,6 +219,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
   test('S1 集市：×N 聚合、悬浮窗两列卡、买下后余额与结算中变化', () => {
     const { data, eggs } = s1States();
     const { container } = render(<Harness initial={data} eggs={eggs} />);
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 40 · 结算中 60');
     expect(container.querySelectorAll('[data-testid="stock-group-card"]')).toHaveLength(3);
     expect(screen.getByText('3 颗在售')).toBeInTheDocument();
     expect(screen.queryByText('未上架')).toBeNull();
@@ -240,6 +241,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByRole('dialog', { name: '确认购买' })).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('market-sheet-ok'));
     expect(screen.getByRole('status')).toHaveTextContent('已下单：结算中 30 分');
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 10 · 结算中 90');
   });
 
   test('集市「我的货架」入口已上移到换蛋页一行（market 内不再重复）', () => {
@@ -388,8 +390,17 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.click(within(order).getByTestId('market-cancel-order'));
     expect(screen.getByRole('status')).toHaveTextContent('已撤单：60 分退回');
     expect(screen.getByTestId('market-my-order')).toHaveAttribute('data-status', 'cancelled');
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 100 · 结算中 0');
   });
 
+  test('签到：+50 后按钮变「今日已签」并置灰', () => {
+    render(<Harness initial={s0()} eggs={[]} />);
+    fireEvent.click(screen.getByTestId('market-signin'));
+    expect(screen.getByRole('status')).toHaveTextContent('已签到：+50 分');
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 150 · 结算中 0');
+    expect(screen.getByTestId('market-signin')).toHaveTextContent('今日已签');
+    expect(screen.getByTestId('market-signin')).toBeDisabled();
+  });
 });
 
 describe('集市蛋卡片（悬浮窗里的卡面）', () => {
@@ -462,11 +473,13 @@ describe('集市蛋卡片（悬浮窗里的卡面）', () => {
   test('加入购物车只给提示：不动积分、不建订单、按钮不变成已加入', () => {
     render(demoScene());
     fireEvent.click(groupCard('species:3227'));
+    const balanceBefore = screen.getByTestId('market-balance').textContent;
     const cart = within(cardOf('demo:1')!).getByTestId('market-add-cart');
     expect(cart).toHaveTextContent('加入购物车');
 
     fireEvent.click(cart);
     expect(screen.getByRole('status')).toHaveTextContent('购物车暂未开放');
+    expect(screen.getByTestId('market-balance').textContent).toBe(balanceBefore);
     expect(within(cardOf('demo:1')!).getByTestId('market-add-cart')).toHaveTextContent('加入购物车');
 
     fireEvent.click(screen.getByTestId('market-tab-orders'));
