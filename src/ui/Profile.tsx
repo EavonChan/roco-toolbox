@@ -14,7 +14,7 @@ import { useProfileTodos } from './profile/useProfileTodos';
 import type { ProfilePageContext } from './profile/types';
 import { useProfileAvatar } from './useProfileAvatar';
 import { Button } from './primitives/Button';
-import { ServerAddressPanel, serverBridge, toggleServer } from './ServerAddressPanel';
+import { ServerAddressPanel, serverBridge } from './ServerAddressPanel';
 import { serverEnvOf } from './serverEnv';
 import { StateNotice } from './primitives/StateNotice';
 import { setSyncConflict, useSyncFeedback } from './syncNoticeStore';
@@ -34,7 +34,7 @@ export interface ProfileProps {
   onDraftDirtyChange?: (dirty: boolean) => void;
 }
 
-/** 内测入口：2 秒内连点版本号 5 次，在测试站 / 正式站之间互切 */
+/** 内测入口：2 秒内连点版本号 5 次，打开「服务器地址」面板（不自动切站） */
 const VERSION_TAPS = 5;
 const TAP_WINDOW_MS = 2000;
 
@@ -83,8 +83,6 @@ export function Profile({
   }, []);
   // 「服务器地址」只在内测壳里存在：浏览器没有 RocoServer，连点也不会开
   const [serverPanelOpen, setServerPanelOpen] = useState(false);
-  const [serverSwitching, setServerSwitching] = useState(false);
-  const [serverNotice, setServerNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const versionTaps = useRef<number[]>([]);
   /**
    * 采集入口（头像弹层的「去导入」等）：递增请求号，采集卡收到就展开本机采集面板。
@@ -109,27 +107,14 @@ export function Profile({
   // 不再有独立的「私有同步」卡；对应账号面板在本页身份分区里仍可直达。
 
   const onVersionTap = () => {
-    const bridge = serverBridge();
-    if (!bridge || serverSwitching) return;
+    // 浏览器没有壳：没有服务器地址面板可开
+    if (!serverBridge()) return;
     const now = Date.now();
     versionTaps.current = [...versionTaps.current, now].filter((at) => now - at < TAP_WINDOW_MS);
     if (versionTaps.current.length < VERSION_TAPS) return;
     versionTaps.current = [];
-    // 1.3 内测包默认测试站：连点直接在测试站 / 正式站之间互切（成功时壳会清缓存并重载页面）
-    setServerSwitching(true);
-    setServerNotice({ kind: 'ok', text: '正在探活并切换服务器…' });
-    // 桥调用是同步阻塞的（探活最多 5 秒），先让「切换中」画出来再进桥
-    window.setTimeout(() => {
-      const result = toggleServer(bridge);
-      setServerSwitching(false);
-      if (result.ok) {
-        setServerNotice({ kind: 'ok', text: result.message });
-        return;
-      }
-      // 探活失败时壳不会重载：把原因留在页面上，并打开手动面板兜底
-      setServerNotice({ kind: 'error', text: result.message });
-      setServerPanelOpen(true);
-    }, 30);
+    // 只打开面板，不自动探活 / 不自动切站：切站由用户在面板里点按钮或保存触发（2026-12-07）
+    setServerPanelOpen(true);
   };
 
   const env = serverEnvOf(typeof window === 'undefined' ? '' : window.location.hostname);
@@ -190,16 +175,6 @@ export function Profile({
     // 原型页面壳（2026-11-29 第三轮用户要求全站白底）：背景 #ffffff、左右 16px /
     // 上 12px / 下 20px、区块间距 10px（`gap-2.5`）
     <main className="mx-auto min-h-dvh max-w-md space-y-2.5 bg-surface px-4 pb-5 pt-3">
-      {serverNotice ? (
-        <p
-          className={`text-xs ${serverNotice.kind === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}
-          data-testid="server-switch-notice"
-          aria-live="polite"
-        >
-          {serverNotice.text}
-        </p>
-      ) : null}
-
       {/* 切 section 的淡入（2026-11-28 FX1 ④）：120ms 只做透明度，不做位移——位移会和滚动打架。
           key 跟着 section 换，等于换一个容器让动画重播；容器本身沿用原来的 space-y-3，不改版式。 */}
       <div key={section} data-testid="profile-section-fade" className="profile-section-fade space-y-2.5">

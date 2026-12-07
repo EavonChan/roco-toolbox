@@ -135,6 +135,47 @@ describe('服务器地址（内测）', () => {
 
     expect(reset).toHaveBeenCalledTimes(1);
   });
+
+  test('面板打开不自动探活；快捷切站按钮点了才调用壳', () => {
+    const apply = vi.fn(() => JSON.stringify({ ok: true, message: '已切换到正式服', baseUrl: PROD_URL }));
+    window.RocoServer = makeBridge({ apply });
+    render(<ServerAddressPanel onClose={vi.fn()} />);
+
+    // 打开时只读当前地址，不探活、不切站
+    expect(apply).not.toHaveBeenCalled();
+    const toggle = screen.getByTestId('server-address-toggle');
+    expect(toggle).toHaveTextContent('切到正式站');
+
+    fireEvent.click(toggle);
+    flushProbe();
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledWith(PROD_URL);
+  });
+
+  test('当前是自定义地址时快捷按钮写「切到测试站」', () => {
+    const apply = vi.fn(() => JSON.stringify({ ok: true, message: '已切换到测试服', baseUrl: TEST_URL }));
+    window.RocoServer = makeBridge({
+      apply,
+      read: () => JSON.stringify({ current: CUSTOM_URL, defaultUrl: TEST_URL, productionUrl: PROD_URL }),
+    });
+    render(<ServerAddressPanel onClose={vi.fn()} />);
+
+    const toggle = screen.getByTestId('server-address-toggle');
+    expect(toggle).toHaveTextContent('切到测试站');
+    fireEvent.click(toggle);
+    flushProbe();
+    expect(apply).toHaveBeenCalledWith(TEST_URL);
+  });
+
+  test('公开包默认站就是正式站：没有可互切的另一站，不显示快捷按钮', () => {
+    window.RocoServer = makeBridge({
+      read: () =>
+        JSON.stringify({ current: PROD_URL, defaultUrl: PROD_URL, productionUrl: PROD_URL }),
+    });
+    render(<ServerAddressPanel onClose={vi.fn()} />);
+    expect(screen.queryByTestId('server-address-toggle')).toBeNull();
+  });
 });
 
 describe('连点快切（toggleServer）', () => {

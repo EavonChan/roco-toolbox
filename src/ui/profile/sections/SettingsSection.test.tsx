@@ -13,6 +13,7 @@ afterEach(() => {
   cleanup();
   delete window.RocoCapture;
   vi.mocked(clearLocalData).mockClear();
+  vi.unstubAllEnvs();
 });
 
 describe('更多与设置区块', () => {
@@ -25,6 +26,19 @@ describe('更多与设置区块', () => {
     expect(screen.getByTestId('profile-settings-more')).toHaveTextContent('导出 / 数据来源');
     expect(screen.getByTestId('settings-analytics')).toHaveTextContent('使用统计');
     expect(screen.getByTestId('profile-settings-clear')).toHaveTextContent('清空本机数据');
+  });
+
+  test('「服务器地址」入口只在测试构建（VITE_ANNOTATOR=1）出现，点了打开地址面板', () => {
+    vi.stubEnv('VITE_ANNOTATOR', '0');
+    render(<SettingsSection ctx={makeCtx()} />);
+    expect(screen.queryByTestId('profile-settings-server')).toBeNull();
+    cleanup();
+
+    vi.stubEnv('VITE_ANNOTATOR', '1');
+    render(<SettingsSection ctx={makeCtx()} />);
+    expect(screen.getByTestId('profile-settings-server')).toHaveTextContent('服务器地址');
+    fireEvent.click(screen.getByTestId('profile-settings-server'));
+    expect(screen.getByTestId('server-address-editor')).toBeInTheDocument();
   });
 
   test('「我的身份」「附近精灵」两行已从设置里删掉（入口在卡片 / 身份卡上）', () => {
