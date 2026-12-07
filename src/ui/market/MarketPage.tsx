@@ -12,7 +12,6 @@ import type { PetTag } from '../../domain/petFilters';
 import { eggGroupNames, species } from '../../data/catalog';
 import { FilterAccordion } from '../FilterAccordion';
 import { Button } from '../primitives/Button';
-import { FilterPanel } from '../primitives/FilterPanel';
 import { FilterOptionRow } from '../primitives/FilterOptionRow';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { SearchField } from '../primitives/SearchField';
@@ -643,20 +642,8 @@ export function MarketPage({
     },
   ];
 
-  const filterPanel = (
-    <FilterPanel
-      title={`筛选${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
-      dense
-      open={filtersOpen}
-      onOpenChange={setFiltersOpen}
-      onClear={() => setFilters(emptyFilters())}
-      clearLabel={`重置${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
-      testId="market-filters"
-      toggleTestId="market-filters-toggle"
-      clearTestId="market-filters-reset"
-      summary={selectedFilterLabels.length > 0 ? `已选：${selectedFilterLabels.join('、')}` : undefined}
-      summaryTestId="market-filters-selected"
-    >
+  const filterBody = (
+    <>
       <FilterAccordion inline dimensions={filterDimensions} />
       <div className="mt-1 space-y-0.5">
         <FilterOptionRow
@@ -709,7 +696,7 @@ export function MarketPage({
         />
         <span className="text-[10px] text-slate-400">积分</span>
       </div>
-    </FilterPanel>
+    </>
   );
 
   const sheetTitle =
@@ -789,16 +776,37 @@ export function MarketPage({
       )}
 
       {tab === 'browse' ? (
-        <div className="mt-2 space-y-1.5" data-testid="market-browse-filters">
-          <SearchField
-            label="搜索蛋名"
-            value={filters.query}
-            onValueChange={(query) => setFilters((current) => ({ ...current, query }))}
-            placeholder="搜索蛋名"
-            testId="market-search"
-            className="[&_input]:text-left"
-          />
-          {filterPanel}
+        <div className="relative mt-2 space-y-1.5" data-testid="market-browse-filters">
+          {/* 2026-12-08 用户要求：搜索 / 筛选 / 重置同一行；筛选面板改浮层，不挤压下方 */}
+          <div className="flex items-center gap-1.5" data-testid="market-search-row">
+            <div className="min-w-0 flex-1">
+              <SearchField
+                label="搜索蛋名"
+                value={filters.query}
+                onValueChange={(query) => setFilters((current) => ({ ...current, query }))}
+                placeholder="搜索蛋名"
+                testId="market-search"
+                className="[&_input]:text-left"
+              />
+            </div>
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              data-testid="market-filters-toggle"
+              onClick={() => setFiltersOpen((open) => !open)}
+              className="min-h-[30px] shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[10.5px] text-slate-600"
+            >
+              筛选{selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''} {filtersOpen ? '▲' : '▼'}
+            </button>
+            <button
+              type="button"
+              data-testid="market-filters-reset"
+              onClick={() => setFilters(emptyFilters())}
+              className="min-h-[30px] shrink-0 whitespace-nowrap px-1.5 text-[10.5px] text-slate-500"
+            >
+              重置{selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}
+            </button>
+          </div>
           <div className="flex items-center gap-1" data-testid="market-sort">
             <span className="shrink-0 text-[9px] text-slate-400">排序</span>
             {SORTS.map((item) => chip(item.label, sort === item.id, () => setSort(item.id), item.testId))}
@@ -824,6 +832,19 @@ export function MarketPage({
               )}
             </div>
           </div>
+          {filtersOpen ? (
+            <div
+              className="absolute left-0 right-0 top-full z-30 mt-1 max-h-[60vh] space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+              data-testid="market-filters"
+            >
+              {filterBody}
+              {selectedFilterLabels.length > 0 ? (
+                <p className="text-xs text-slate-500" data-testid="market-filters-selected">
+                  已选：{selectedFilterLabels.join('、')}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
