@@ -10,7 +10,6 @@ import type { PetTag } from '../../domain/petFilters';
 import { eggGroupNames, species } from '../../data/catalog';
 import { FilterAccordion } from '../FilterAccordion';
 import { Button } from '../primitives/Button';
-import { FilterPanel } from '../primitives/FilterPanel';
 import { FilterOptionRow } from '../primitives/FilterOptionRow';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { SearchField } from '../primitives/SearchField';
@@ -20,11 +19,11 @@ import { EggGroupCard } from '../plan/EggGroupCard';
 import { MarketEggCard } from './MarketEggCard';
 import { setPrice } from './marketActions';
 import { marketErrorText } from './marketServerModel';
-import { countOnShelf, pricedEggIdsOf } from './shelfSelector';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
   browseGroups,
+  type MarketSortOrder,
   emptyFilters,
   activeOrderForEgg,
   isSold,
@@ -146,6 +145,8 @@ export function MarketPage({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<MarketFilters>(emptyFilters);
   const [sort, setSort] = useState<MarketSort>('price');
+  /** 2026-12-08 用户要求：排序行最右侧加正序 / 倒序。 */
+  const [order, setOrder] = useState<MarketSortOrder>('asc');
   const [pendingEggId, setPendingEggId] = useState<string | null>(null);
   const [actionPending, setActionPending] = useState(false);
 
@@ -158,15 +159,10 @@ export function MarketPage({
   const signed = loggedIn && data.serverMode === true && hasSignedInToday(stateOf(data), me, now);
   const actionBusy = busy || actionPending;
   const groups = useMemo(
-    () => browseGroups(data, eggs, me, filters, sort),
-    [data, eggs, me, filters, sort],
+    () => browseGroups(data, eggs, me, filters, sort, order),
+    [data, eggs, me, filters, sort, order],
   );
   const myListings = useMemo(() => myListingRows(data, eggs, me), [data, eggs, me]);
-  // 与「我的」页货架卡同一个 selector：蛋仓快照 + 本机市场价。
-  const myOnShelfCount = useMemo(
-    () => countOnShelf(eggs, pricedEggIdsOf(data.prices), me),
-    [eggs, data.prices, me],
-  );
   const myOrders = useMemo(() => myOrderRows(data, eggs, me), [data, eggs, me]);
   const natures = useMemo(() => natureOptions(eggs, data), [eggs, data]);
   const selectedFilterCount =
@@ -443,6 +439,7 @@ export function MarketPage({
     sortRows(
       entry.group.items.map((item) => rowOfGroup(item.egg, entry.rowById)),
       sort,
+      order,
     ).map((row) => eggCard(row));
 
   const openEntry =
@@ -744,20 +741,8 @@ export function MarketPage({
     },
   ];
 
-  const filterPanel = (
-    <FilterPanel
-      title={`筛选${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
-      dense
-      open={filtersOpen}
-      onOpenChange={setFiltersOpen}
-      onClear={() => setFilters(emptyFilters())}
-      clearLabel={`重置${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
-      testId="market-filters"
-      toggleTestId="market-filters-toggle"
-      clearTestId="market-filters-reset"
-      summary={selectedFilterLabels.length > 0 ? `已选：${selectedFilterLabels.join('、')}` : undefined}
-      summaryTestId="market-filters-selected"
-    >
+  const filterBody = (
+    <>
       <FilterAccordion inline dimensions={filterDimensions} />
       <div className="mt-1 space-y-0.5">
         <FilterOptionRow
@@ -810,7 +795,7 @@ export function MarketPage({
         />
         <span className="text-[10px] text-slate-400">积分</span>
       </div>
-    </FilterPanel>
+    </>
   );
 
   const sheetTitle =
@@ -844,7 +829,8 @@ export function MarketPage({
           </div>
         </div>
       )}
-      <div className={embedded ? 'flex items-center justify-between gap-2' : 'mt-1 flex items-center justify-between gap-2'}>
+      {tab === 'browse' ? (
+        <div className={embedded ? 'flex items-center justify-between gap-2' : 'mt-1 flex items-center justify-between gap-2'}>
         <span
           data-testid="market-balance"
           data-tour="market-balance"
@@ -868,7 +854,8 @@ export function MarketPage({
         >
           {!loggedIn ? '签到' : signed ? '今日已签' : actionBusy ? '签到中' : `签到 +${SIGN_IN_POINTS}`}
         </Button>
-      </div>
+        </div>
+      ) : null}
 
       {server?.unauthorized ? (
         <p data-testid="market-login-hint" className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
@@ -887,54 +874,7 @@ export function MarketPage({
         </div>
       ) : null}
 
-      {embedded ? (
-        tab === 'browse' ? (
-          <div className="mt-2 flex items-center gap-1.5" data-testid="market-entries">
-            <button
-              type="button"
-              data-testid="market-entry-mine"
-              onClick={() => {
-                setTab('mine');
-                setError('');
-                setNotice('');
-              }}
-              className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
-            >
-              我的货架<span className="ml-1 tabular-nums text-emerald-700">{myOnShelfCount}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="market-entry-orders"
-              onClick={() => {
-                setTab('orders');
-                setError('');
-                setNotice('');
-              }}
-              className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
-            >
-              我的订单<span className="ml-1 tabular-nums text-emerald-700">{myOrders.length}</span>
-            </button>
-          </div>
-        ) : (
-          <div className="mt-2 flex items-center gap-1">
-            <Button
-              size="sm"
-              variant="text"
-              data-testid="market-back-browse"
-              onClick={() => {
-                setTab('browse');
-                setError('');
-                setNotice('');
-              }}
-            >
-              ‹ 集市
-            </Button>
-            <strong className="text-sm font-semibold text-slate-900">
-              {tab === 'mine' ? '我的货架' : '我的订单'}
-            </strong>
-          </div>
-        )
-      ) : (
+      {embedded ? null : (
         <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
           {TABS.map((item) => (
             <button
@@ -961,20 +901,75 @@ export function MarketPage({
       )}
 
       {tab === 'browse' ? (
-        <div className="mt-2 space-y-1.5" data-testid="market-browse-filters">
-          <SearchField
-            label="搜索蛋名"
-            value={filters.query}
-            onValueChange={(query) => setFilters((current) => ({ ...current, query }))}
-            placeholder="搜索蛋名"
-            testId="market-search"
-            className="[&_input]:text-left"
-          />
-          {filterPanel}
+        <div className="relative mt-2 space-y-1.5" data-testid="market-browse-filters">
+          {/* 2026-12-08 用户要求：搜索 / 筛选 / 重置同一行；筛选面板改浮层，不挤压下方 */}
+          <div className="flex items-center gap-1.5" data-testid="market-search-row">
+            <div className="min-w-0 flex-1">
+              <SearchField
+                label="搜索蛋名"
+                value={filters.query}
+                onValueChange={(query) => setFilters((current) => ({ ...current, query }))}
+                placeholder="搜索蛋名"
+                testId="market-search"
+                className="[&_input]:text-left"
+              />
+            </div>
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              data-testid="market-filters-toggle"
+              onClick={() => setFiltersOpen((open) => !open)}
+              className="min-h-[30px] shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[10.5px] text-slate-600"
+            >
+              筛选{selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''} {filtersOpen ? '▲' : '▼'}
+            </button>
+            <button
+              type="button"
+              data-testid="market-filters-reset"
+              onClick={() => setFilters(emptyFilters())}
+              className="min-h-[30px] shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[10.5px] text-slate-500"
+            >
+              重置{selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}
+            </button>
+          </div>
           <div className="flex items-center gap-1" data-testid="market-sort">
             <span className="shrink-0 text-[9px] text-slate-400">排序</span>
             {SORTS.map((item) => chip(item.label, sort === item.id, () => setSort(item.id), item.testId))}
+            <div
+              className="ml-auto flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-100 p-0.5"
+              data-testid="market-sort-order"
+              role="group"
+              aria-label="排序方向"
+            >
+              {([['asc', '正序', 'market-sort-asc'], ['desc', '倒序', 'market-sort-desc']] as const).map(
+                ([value, label, testId]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={order === value}
+                    data-testid={testId}
+                    onClick={() => setOrder(value)}
+                    className={`flex min-h-6 min-w-0 items-center justify-center rounded-md px-1.5 text-[10.5px] ${order === value ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500'}`}
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
+            </div>
           </div>
+          {filtersOpen ? (
+            <div
+              className="absolute left-0 right-0 top-full z-30 mt-1 max-h-[60vh] space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+              data-testid="market-filters"
+            >
+              {filterBody}
+              {selectedFilterLabels.length > 0 ? (
+                <p className="text-xs text-slate-500" data-testid="market-filters-selected">
+                  已选：{selectedFilterLabels.join('、')}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
