@@ -52,8 +52,8 @@ export function MarketPane({
     [serverMode, server, me, local],
   );
   const mergedEggs = useMemo(
-    () => (serverMode ? mergeServerEggs(eggs, server.listings) : eggs),
-    [serverMode, eggs, server.listings],
+    () => (serverMode ? mergeServerEggs(eggs, server.listings, server.orders) : eggs),
+    [serverMode, eggs, server.listings, server.orders],
   );
   const listingIdByEgg = useMemo(
     () => new Map(server.listings.map((listing) => [listing.eggKey, listing.id])),

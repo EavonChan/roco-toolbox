@@ -32,18 +32,28 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  * 这里只做形状校验；不合格的挂单不渲染，避免把半截数据当蛋。
  */
 export function serverEggOf(listing: MarketListing): WorkflowEgg | null {
-  const raw = listing.eggSnapshot;
+  return serverEggFromSnapshot(listing.eggSnapshot, listing.eggKey, listing.accountId, listing.sellerName);
+}
+
+/** 挂单 / 订单里的蛋快照 → 蛋；`eggKey` + 卖家账号由外层补。 */
+export function serverEggFromSnapshot(
+  snapshot: unknown,
+  eggKey: string,
+  accountId: string,
+  sellerName?: string | null,
+): WorkflowEgg | null {
+  const raw = snapshot;
   if (!isObject(raw)) return null;
   if (typeof raw.eggGameId !== 'number' || !Number.isSafeInteger(raw.eggGameId) || raw.eggGameId <= 0) return null;
   if (typeof raw.nature !== 'string') return null;
   return {
     ...(raw as unknown as WorkflowEgg),
-    id: listing.eggKey,
-    accountId: listing.accountId,
-    accountName: listing.sellerName ?? (typeof raw.accountName === 'string' ? raw.accountName : undefined),
+    id: eggKey,
+    accountId,
+    accountName: sellerName ?? (typeof raw.accountName === 'string' ? raw.accountName : undefined),
     gameAccountKey: typeof raw.gameAccountKey === 'string' && raw.gameAccountKey
       ? raw.gameAccountKey
-      : `market:${listing.accountId}`,
+      : `market:${accountId}`,
     eggGameId: raw.eggGameId,
     nature: raw.nature,
     body: raw.body === '大块头' || raw.body === '小不点' || raw.body === '满体重' || raw.body === '零体重'
@@ -69,10 +79,17 @@ export function serverEggOf(listing: MarketListing): WorkflowEgg | null {
 export function mergeServerEggs(
   local: readonly WorkflowEgg[],
   listings: readonly MarketListing[],
+  orders: readonly MarketOrderView[] = [],
 ): WorkflowEgg[] {
   const patched = new Map<string, WorkflowEgg>();
   for (const listing of listings) {
     const egg = serverEggOf(listing);
+    if (egg) patched.set(egg.id, egg);
+  }
+  // 已下单的挂单不再出现在 /listings，但订单列表还要用它显示蛋名 / 蛋图。
+  for (const order of orders) {
+    if (!order.eggKey || patched.has(order.eggKey)) continue;
+    const egg = serverEggFromSnapshot(order.eggSnapshot, order.eggKey, order.sellerAccountId, order.sellerName);
     if (egg) patched.set(egg.id, egg);
   }
   const seen = new Set<string>();
