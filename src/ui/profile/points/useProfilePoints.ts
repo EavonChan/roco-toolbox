@@ -63,11 +63,11 @@ export function useProfilePoints(accountId: string | null): ProfilePoints {
   }, [accountId, serverMode]);
 
   const serverOrders = useMemo(
-    () => (serverMode ? server.orders.map(serverOrderToDomain) : []),
+    () => (serverMode ? (server.orders ?? []).map(serverOrderToDomain) : []),
     [serverMode, server.orders],
   );
   const serverLedger = useMemo(
-    () => (serverMode && accountId ? server.ledger.map((entry) => serverLedgerToDomain(entry, accountId)) : []),
+    () => (serverMode && accountId ? (server.ledger ?? []).map((entry) => serverLedgerToDomain(entry, accountId)) : []),
     [serverMode, accountId, server.ledger],
   );
 
@@ -91,10 +91,10 @@ export function useProfilePoints(accountId: string | null): ProfilePoints {
     [serverMode, serverOrders, data.orders, ledger],
   );
   const toShip = serverMode
-    ? server.orders.filter((order) => order.sellerAccountId === owner && order.status === 'settling').length
+    ? (server.orders ?? []).filter((order) => order.sellerAccountId === owner && order.status === 'settling').length
     : data.orders.filter((order) => order.sellerAccountId === owner && order.status === 'placed').length;
   const toConfirm = serverMode
-    ? server.orders.filter((order) =>
+    ? (server.orders ?? []).filter((order) =>
       order.buyerAccountId === owner && (order.status === 'settling' || order.status === 'shipped')).length
     : data.orders.filter((order) =>
       order.buyerAccountId === owner && (order.status === 'placed' || order.status === 'delivered')).length;
@@ -123,10 +123,11 @@ export function useProfilePoints(accountId: string | null): ProfilePoints {
     }
   };
 
+  const serverPoints = server.points ?? { available: 0, settling: 0 };
   return {
     owner,
-    available: serverMode ? server.points.available : accountBalance(state, owner),
-    settling: serverMode ? server.points.settling : frozenBalance(state, owner),
+    available: serverMode ? serverPoints.available : accountBalance(state, owner),
+    settling: serverMode ? serverPoints.settling : frozenBalance(state, owner),
     signedToday: serverMode
       ? hasSignedInToday(signedState, owner, Date.now())
       : hasSignedInToday(state, owner, Date.now()),

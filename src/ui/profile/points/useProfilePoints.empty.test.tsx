@@ -1,0 +1,85 @@
+import { renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { MarketApiError } from '../../../api/market';
+import { emptyMarketData } from '../../market/marketModel';
+import { marketStore, resetMarketStoreForTest } from '../../market/marketStore';
+import { resetServerMarketForTest, seedServerMarketForTest } from '../../market/serverMarketStore';
+import { useProfilePoints } from './useProfilePoints';
+
+/**
+ * S30 回修：服务端积分快照没回来 / 残缺时不能崩。
+ *
+ * 覆盖三种必须正常渲染的状态：
+ * 1. 首次加载未回来（`loaded=false`）；
+ * 2. 加载失败（网络 / 401，无服务端数据）；
+ * 3. 未登录（没有 accountId）。
+ * 另加一条「服务端 200 但 body 缺 points」——这是 Profile.test 里 `{ok:true}` 桩
+ * 暴露出来的真实形状，归一化后应为 0 而不是 undefined。
+ */
+vi.mock('../../../api/market', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/market')>();
+  return {
+    ...actual,
+    fetchMarketListings: vi.fn().mockResolvedValue([]),
+    fetchMarketOrders: vi.fn().mockResolvedValue([]),
+    fetchMarketPoints: vi.fn(),
+    fetchMarketLedger: vi.fn().mockResolvedValue([]),
+  };
+});
+
+import * as api from '../../../api/market';
+
+const mocked = vi.mocked(api);
+
+beforeEach(() => {
+  resetMarketStoreForTest();
+  resetServerMarketForTest();
+  window.localStorage.clear();
+  marketStore.set({
+    ...emptyMarketData(),
+    ledger: [{ id: 'init', accountId: 'acc-1', delta: 42, reason: 'init', at: 1 }],
+  });
+});
+
+afterEach(() => {
+  resetServerMarketForTest();
+  vi.clearAllMocks();
+});
+
+test('首次加载未回来：用本地兜底数值，不读 undefined', () => {
+  mocked.fetchMarketPoints.mockReturnValue(new Promise(() => undefined));
+  const { result } = renderHook(() => useProfilePoints('acc-1'));
+  expect(result.current.available).toBe(42);
+  expect(result.current.settling).toBe(0);
+});
+
+test('加载失败（网络 / 401）：仍用本地兜底数值', async () => {
+  mocked.fetchMarketPoints.mockRejectedValue({
+    status: 0,
+    code: 'NETWORK',
+    message: '网络连接失败，请重试',
+  } as unknown as MarketApiError);
+  const { result } = renderHook(() => useProfilePoints('acc-1'));
+  await Promise.resolve();
+  expect(result.current.available).toBe(42);
+  expect(result.current.settling).toBe(0);
+});
+
+test('未登录：不请求服务端，本地账本照常显示', () => {
+  marketStore.set({
+    ...emptyMarketData(),
+    ledger: [{ id: 'local', accountId: 'local', delta: 7, reason: 'init', at: 1 }],
+  });
+  const { result } = renderHook(() => useProfilePoints(null));
+  expect(result.current.owner).toBe('local');
+  expect(result.current.available).toBe(7);
+  expect(result.current.settling).toBe(0);
+  expect(mocked.fetchMarketPoints).not.toHaveBeenCalled();
+});
+
+test('服务端返回残缺（200 但没有 points）：归一化为 0，不崩', () => {
+  seedServerMarketForTest('acc-1', { points: undefined as never });
+  const { result } = renderHook(() => useProfilePoints('acc-1'));
+  expect(result.current.available).toBe(0);
+  expect(result.current.settling).toBe(0);
+});

@@ -190,7 +190,9 @@ export async function cancelMarketOrder(orderId: string): Promise<{ order: Marke
 /** GET /api/points：可用 / 结算中。 */
 export async function fetchMarketPoints(): Promise<MarketPoints> {
   const data = await request<{ points: MarketPoints }>('/api/points');
-  return data.points;
+  return data.points && Number.isFinite(data.points.available) && Number.isFinite(data.points.settling)
+    ? data.points
+    : { available: 0, settling: 0 };
 }
 
 /** GET /api/points/ledger：积分流水（最近 100 条）。 */

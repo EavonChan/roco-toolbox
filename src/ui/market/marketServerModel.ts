@@ -82,12 +82,12 @@ export function mergeServerEggs(
   orders: readonly MarketOrderView[] = [],
 ): WorkflowEgg[] {
   const patched = new Map<string, WorkflowEgg>();
-  for (const listing of listings) {
+  for (const listing of listings ?? []) {
     const egg = serverEggOf(listing);
     if (egg) patched.set(egg.id, egg);
   }
   // 已下单的挂单不再出现在 /listings，但订单列表还要用它显示蛋名 / 蛋图。
-  for (const order of orders) {
+  for (const order of orders ?? []) {
     if (!order.eggKey || patched.has(order.eggKey)) continue;
     const egg = serverEggFromSnapshot(order.eggSnapshot, order.eggKey, order.sellerAccountId, order.sellerName);
     if (egg) patched.set(egg.id, egg);
@@ -149,26 +149,26 @@ export function serverLedgerToDomain(entry: MarketLedgerEntry, accountId: string
 /** 服务端快照 → 现有页面用的 `MarketData`（价格 / 订单 / 流水 + 服务端余额）。 */
 export function serverMarketData(snapshot: ServerMarketSnapshot, accountId: string): MarketData {
   const prices: MarketData['prices'] = {};
-  for (const listing of snapshot.listings) {
+  for (const listing of snapshot.listings ?? []) {
     prices[listing.eggKey] = { price: listing.price, at: listing.createdAt };
   }
   // 挂单进入 ordered 后不再出现在 GET /listings，但我的货架仍要知道它已被下单。
-  for (const order of snapshot.orders) {
+  for (const order of snapshot.orders ?? []) {
     if (!order.eggKey) continue;
     prices[order.eggKey] = { price: order.price, at: order.createdAt };
   }
   return {
     prices,
-    orders: snapshot.orders.map(serverOrderToDomain),
-    ledger: snapshot.ledger.map((entry) => serverLedgerToDomain(entry, accountId)),
-    points: snapshot.points,
+    orders: (snapshot.orders ?? []).map(serverOrderToDomain),
+    ledger: (snapshot.ledger ?? []).map((entry) => serverLedgerToDomain(entry, accountId)),
+    points: snapshot.points ?? { available: 0, settling: 0 },
     serverMode: true,
     syncedAt: Date.now(),
   };
 }
 
 /** 服务端订单 → 红点口径：待发货（我是卖家、settling）+ 待确认收货（我是买家、settling/shipped）。 */
-export function serverOrderBadgeOf(orders: readonly MarketOrderView[], accountId: string): {
+export function serverOrderBadgeOf(orders: readonly MarketOrderView[] | undefined, accountId: string): {
   toDeliver: number;
   toConfirm: number;
   total: number;
@@ -176,7 +176,7 @@ export function serverOrderBadgeOf(orders: readonly MarketOrderView[], accountId
   if (!accountId) return { toDeliver: 0, toConfirm: 0, total: 0 };
   let toDeliver = 0;
   let toConfirm = 0;
-  for (const order of orders) {
+  for (const order of orders ?? []) {
     if (order.sellerAccountId === accountId && order.status === 'settling') toDeliver += 1;
     else if (order.buyerAccountId === accountId &&
       (order.status === 'settling' || order.status === 'shipped')) toConfirm += 1;

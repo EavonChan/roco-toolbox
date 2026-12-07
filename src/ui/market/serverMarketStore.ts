@@ -14,6 +14,10 @@ import { emptyServerMarket, type ServerMarketSnapshot } from './marketServerMode
  * 集市页、我的页积分卡、积分明细、页签红点都要读同一份列表 / 订单 / 积分；
  * 各自 fetch 会互相覆盖、重复请求。这里只做一次读，动作后 `refreshServerMarket()`
  * 统一刷新；401 记 `unauthorized`，网络失败保留上次数据并给 `error`。
+ *
+ * 防御：接口第一次没回来 / 返回残缺（测试桩只给 `{ok:true}`）时，快照里的
+ * `points` / `listings` / `orders` / `ledger` 都可能缺字段；这里统一归一化，
+ * 消费方不要直接解构 `server.points.available`。
  */
 export type ServerMarketStatus = 'idle' | 'loading' | 'ready' | 'unauthorized' | 'error';
 
@@ -32,15 +36,28 @@ const cache = new Map<string, ServerMarketState>();
 const inflight = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 const emptyByAccount = new Map<string, ServerMarketState>();
-const EMPTY_NULL: ServerMarketState = { ...emptyServerMarket(), me: '', status: 'idle', loaded: false, at: 0 };
+const EMPTY_NULL: ServerMarketState = normalizeState({ ...emptyServerMarket(), me: '', status: 'idle', loaded: false, at: 0 });
 
-const emptyState = (me: string): ServerMarketState => ({
+const emptyState = (me: string): ServerMarketState => normalizeState({
   ...emptyServerMarket(),
   me,
   status: 'idle',
   loaded: false,
   at: 0,
 });
+
+function normalizeState(state: ServerMarketState): ServerMarketState {
+  const points = state.points;
+  return {
+    ...state,
+    listings: Array.isArray(state.listings) ? state.listings : [],
+    orders: Array.isArray(state.orders) ? state.orders : [],
+    ledger: Array.isArray(state.ledger) ? state.ledger : [],
+    points: points && Number.isFinite(points.available) && Number.isFinite(points.settling)
+      ? points
+      : { available: 0, settling: 0 },
+  };
+}
 
 function snapshotOf(me: string): ServerMarketState {
   const cached = cache.get(me);
@@ -51,7 +68,7 @@ function snapshotOf(me: string): ServerMarketState {
 }
 
 function setState(me: string, patch: Partial<ServerMarketState>): void {
-  const next: ServerMarketState = { ...snapshotOf(me), ...patch, me };
+  const next = normalizeState({ ...snapshotOf(me), ...patch, me });
   cache.set(me, next);
   for (const listener of listeners) listener();
 }
@@ -86,7 +103,16 @@ export function loadServerMarket(me: string | null, force = false): Promise<void
     fetchMarketLedger(),
   ])
     .then(([listings, orders, points, ledger]) => {
-      setState(me, { listings, orders, points, ledger, status: 'ready', loaded: true, at: Date.now(), error: undefined });
+      setState(me, {
+        listings: listings ?? [],
+        orders: orders ?? [],
+        ledger: ledger ?? [],
+        points: points ?? { available: 0, settling: 0 },
+        status: 'ready',
+        loaded: true,
+        at: Date.now(),
+        error: undefined,
+      });
     })
     .catch((error: unknown) => {
       const unauthorized = error instanceof MarketApiError && error.status === 401;
@@ -125,14 +151,14 @@ export function seedServerMarketForTest(
   me: string,
   snapshot: Partial<ServerMarketSnapshot> & { status?: ServerMarketStatus; error?: string; at?: number },
 ): void {
-  const next: ServerMarketState = {
+  const next = normalizeState({
     ...emptyState(me),
     ...snapshot,
     me,
     status: snapshot.status ?? 'ready',
     loaded: snapshot.status !== 'unauthorized' && snapshot.status !== 'idle',
     at: snapshot.at ?? Date.now(),
-  };
+  });
   cache.set(me, next);
   for (const listener of listeners) listener();
 }
