@@ -112,12 +112,15 @@ describe('Profile（我的）', () => {
     expect(screen.queryByTestId('profile-section-groups')).toBeNull();
     expect(screen.queryByText('我的小组')).toBeNull();
 
-    // 2026-11-29 Phase 1.5：名字点进「我的身份」二级分区
+    // 2026-12-08 标注：名字卡 / 积分卡都改成悬浮窗，不再切二级页
     expect(screen.queryByTestId('profile-section-identity')).toBeNull();
     fireEvent.click(screen.getByTestId('profile-header-identity'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'identity' });
+    expect(screen.getByRole('dialog', { name: '我的身份' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     fireEvent.click(screen.getByTestId('profile-entry-points-title'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'points' });
+    expect(screen.getByRole('dialog', { name: '我的积分' })).toBeTruthy();
+    expect(onNavigate).not.toHaveBeenCalledWith({ type: 'open-profile', section: 'identity' });
+    expect(onNavigate).not.toHaveBeenCalledWith({ type: 'open-profile', section: 'points' });
   });
 
   test('采集卡「单次采集」就地展开进度面板；蛋仓 / 货架 / 订单仍走导航', async () => {
