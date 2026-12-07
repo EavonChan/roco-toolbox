@@ -1,6 +1,6 @@
 import type { MarketListing, MarketOrder, MarketState } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
-import { eggGroupNames, species } from '../../data/catalog';
+import { species } from '../../data/catalog';
 import { groupEggStock, type EggGroup, type EggGroupFacts } from '../plan/eggStockGroups';
 
 /**
@@ -37,7 +37,7 @@ export const emptyMarketData = (): MarketData => ({
   syncedAt: null,
 });
 
-export type MarketSort = 'price' | 'listed' | 'species' | 'number' | 'group';
+export type MarketSort = 'price' | 'listed' | 'species';
 
 /** 排序方向：正序 = 各排序键的默认方向（价格低→高、上架新→旧、名称与编号 A→Z）。 */
 export type MarketSortOrder = 'asc' | 'desc';
@@ -70,19 +70,6 @@ export const VOICE_OPTIONS = ['婉转声', '粗嗓门', '+100', '-100'] as const
 
 export const nameOf = (eggGameId: number): string =>
   species.find((entry) => entry.gameId === eggGameId)?.name ?? '未收录精灵';
-
-/** 2026-12-08 用户要求：排序加「编号」「蛋组」。 */
-const metaOf = (eggGameId: number) => species.find((entry) => entry.gameId === eggGameId);
-/** 图鉴编号（零填充字符串，直接比较即可）；未收录排最后。 */
-export const dexNumberOf = (eggGameId: number): string => metaOf(eggGameId)?.number ?? '9999';
-/** 蛋组名键：同物种多个蛋组时按字典序拼接，保证排序稳定。 */
-export const eggGroupKeyOf = (eggGameId: number): string => {
-  const groups = metaOf(eggGameId)?.eggGroups ?? [];
-  return [...groups]
-    .map((id) => eggGroupNames[id] ?? String(id))
-    .sort()
-    .join('/');
-};
 
 export const listingIdOf = (eggId: string): string => `l-${eggId}`;
 
@@ -330,11 +317,7 @@ export function browseGroups(
       ? minPriceOf(a) - minPriceOf(b)
       : sort === 'listed'
         ? latestListedAt(b) - latestListedAt(a)
-        : sort === 'number'
-          ? dexNumberOf(a.group.eggGameId).localeCompare(dexNumberOf(b.group.eggGameId))
-          : sort === 'group'
-            ? eggGroupKeyOf(a.group.eggGameId).localeCompare(eggGroupKeyOf(b.group.eggGameId), 'zh')
-            : nameOf(a.group.eggGameId).localeCompare(nameOf(b.group.eggGameId), 'zh');
+        : nameOf(a.group.eggGameId).localeCompare(nameOf(b.group.eggGameId), 'zh');
     return order === 'desc' ? -base : base;
   });
 }
@@ -351,12 +334,6 @@ export function sortRows(
       return (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY);
     }
     if (sort === 'listed') return (b.listedAt ?? 0) - (a.listedAt ?? 0);
-    if (sort === 'number') {
-      return dexNumberOf(a.egg.eggGameId).localeCompare(dexNumberOf(b.egg.eggGameId));
-    }
-    if (sort === 'group') {
-      return eggGroupKeyOf(a.egg.eggGameId).localeCompare(eggGroupKeyOf(b.egg.eggGameId), 'zh');
-    }
     return (
       nameOf(a.egg.eggGameId).localeCompare(nameOf(b.egg.eggGameId), 'zh') ||
       a.egg.nature.localeCompare(b.egg.nature, 'zh')

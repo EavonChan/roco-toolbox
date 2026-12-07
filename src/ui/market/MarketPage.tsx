@@ -97,8 +97,6 @@ const SORTS: Array<{ id: MarketSort; label: string; testId: string }> = [
   { id: 'price', label: '价格', testId: 'market-sort-price' },
   { id: 'listed', label: '上架时间', testId: 'market-sort-listed' },
   { id: 'species', label: '物种', testId: 'market-sort-species' },
-  { id: 'number', label: '编号', testId: 'market-sort-number' },
-  { id: 'group', label: '蛋组', testId: 'market-sort-group' },
 ];
 
 export function MarketPage({
