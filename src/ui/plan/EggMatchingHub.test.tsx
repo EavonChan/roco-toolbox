@@ -32,6 +32,16 @@ test('uses approved hub levels and species names, with stock as a utility entry'
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
 });
 
+test('第二行三个入口：蛋仓 / 我的货架 / 我的订单', () => {
+  render(<EggMatchingHub {...props} />);
+  expect(screen.getByTestId('egg-hub-entries')).toBeInTheDocument();
+  expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓');
+  expect(screen.getByTestId('egg-hub-entry-shelf')).toHaveTextContent('我的货架');
+  expect(screen.getByTestId('egg-hub-entry-orders')).toHaveTextContent('我的订单');
+  fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
+  expect(screen.getByRole('heading', { name: '我的蛋仓' })).toBeTruthy();
+});
+
 test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的货架入口（不再有组内广场）', async () => {
   const previous = state.eggs;
   state.eggs = [{
@@ -258,7 +268,7 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     const filters = screen.getByTestId('egg-hub-filters');
     expect(within(filters).getByRole('searchbox')).toBeTruthy();
     expect(within(filters).queryByText('集市')).toBeNull();
-    expect(within(rail).getByTestId('egg-hub-page-stock')).toBeTruthy();
+    expect(within(screen.getByTestId('egg-hub-main')).getByTestId('egg-hub-entries')).toBeTruthy();
     expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();
 
     fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));
