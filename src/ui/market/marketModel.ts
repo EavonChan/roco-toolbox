@@ -41,6 +41,8 @@ export type MarketSort = 'price' | 'listed' | 'species';
 
 export interface MarketFilters {
   query: string;
+  species: string[];
+  eggGroups: string[];
   natures: string[];
   bodies: string[];
   voices: string[];
@@ -51,6 +53,8 @@ export interface MarketFilters {
 
 export const emptyFilters = (): MarketFilters => ({
   query: '',
+  species: [],
+  eggGroups: [],
   natures: [],
   bodies: [],
   voices: [],
@@ -237,6 +241,11 @@ export const myShelfEggs = (
 /** 筛选只作用于展开后的行（2026-12-06 用户口径）。 */
 export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: MarketFilters): boolean {
   if (filters.query && !nameOf(egg.eggGameId).includes(filters.query)) return false;
+  if (filters.species.length > 0 && !filters.species.includes(String(egg.eggGameId))) return false;
+  if (filters.eggGroups.length > 0) {
+    const groups = species.find((entry) => entry.gameId === egg.eggGameId)?.eggGroups ?? [];
+    if (!groups.some((group) => filters.eggGroups.includes(String(group)))) return false;
+  }
   if (filters.natures.length > 0 && !filters.natures.includes(egg.nature)) return false;
   if (filters.bodies.length > 0 && !filters.bodies.includes(egg.body)) return false;
   if (filters.voices.length > 0 && !filters.voices.includes(egg.voice)) return false;

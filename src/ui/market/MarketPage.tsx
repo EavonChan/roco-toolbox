@@ -8,8 +8,12 @@ import {
   SIGN_IN_POINTS,
 } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
+import type { PetTag } from '../../domain/petFilters';
+import { eggGroupNames, species } from '../../data/catalog';
+import { FilterAccordion } from '../FilterAccordion';
 import { Button } from '../primitives/Button';
 import { FilterPanel } from '../primitives/FilterPanel';
+import { FilterOptionRow } from '../primitives/FilterOptionRow';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { SearchField } from '../primitives/SearchField';
 import { CARD } from '../primitives/styles';
@@ -23,9 +27,12 @@ import {
   VOICE_OPTIONS,
   browseGroups,
   emptyFilters,
+  isSold,
   listingStatusText,
   listingIdOf,
   marketEggOf,
+  marketEggs,
+  matchesFilters,
   myListingRows,
   myOrderRows,
   nameOf,
@@ -132,10 +139,88 @@ export function MarketPage({
   const myOrders = useMemo(() => myOrderRows(data, eggs, me), [data, eggs, me]);
   const natures = useMemo(() => natureOptions(eggs, data), [eggs, data]);
   const selectedFilterCount =
+    filters.species.length +
+    filters.eggGroups.length +
     filters.natures.length +
     filters.bodies.length +
     filters.voices.length +
     (filters.minPrice.trim() || filters.maxPrice.trim() ? 1 : 0);
+  const priceActive = Boolean(filters.minPrice.trim() || filters.maxPrice.trim());
+  const marketBase = useMemo(
+    () => marketEggs(eggs, data).filter((egg) => !isSold(data, egg.id)),
+    [data, eggs],
+  );
+  const facetCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const countWith = (patch: Partial<MarketFilters>): number =>
+      marketBase.filter((egg) => matchesFilters(egg, data, { ...filters, ...patch })).length;
+    const speciesIds = [...new Set(marketBase.map((egg) => String(egg.eggGameId)))];
+    speciesIds.forEach((id) => {
+      counts[`species:${id}`] = countWith({ species: [id] });
+    });
+    const groupIds = [
+      ...new Set(
+        marketBase.flatMap(
+          (egg) => species.find((entry) => entry.gameId === egg.eggGameId)?.eggGroups ?? [],
+        ),
+      ),
+    ];
+    groupIds.forEach((id) => {
+      counts[`eggGroup:${id}`] = countWith({ eggGroups: [String(id)] });
+    });
+    natures.forEach((value) => {
+      counts[`nature:${value}`] = countWith({ natures: [value] });
+    });
+    BODY_OPTIONS.forEach((value) => {
+      counts[`body:${value}`] = countWith({ bodies: [value] });
+    });
+    VOICE_OPTIONS.forEach((value) => {
+      counts[`voice:${value}`] = countWith({ voices: [value] });
+    });
+    return counts;
+  }, [BODY_OPTIONS, VOICE_OPTIONS, data, filters, marketBase, natures]);
+  const tag = (kind: string, value: string): PetTag => ({
+    id: `${kind}:${value}`,
+    kind: kind as PetTag['kind'],
+    label: value,
+  });
+  const speciesTags = [...new Set(marketBase.map((egg) => String(egg.eggGameId)))]
+    .map((id) => ({ id, label: nameOf(Number(id)) }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'zh'))
+    .map(({ id, label }): PetTag => ({ id: `species:${id}`, kind: 'nature' as PetTag['kind'], label }));
+  const eggGroupTags = [
+    ...new Set(
+      marketBase.flatMap(
+        (egg) => species.find((entry) => entry.gameId === egg.eggGameId)?.eggGroups ?? [],
+      ),
+    ),
+  ]
+    .map((id): PetTag => ({
+      id: `eggGroup:${id}`,
+      kind: 'eggGroup',
+      label: eggGroupNames[id] ?? `蛋组${id}`,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'zh'));
+  const natureTags = natures.map((value) => tag('nature', value));
+  const bodyTags = BODY_OPTIONS.map((value) => tag('body', value));
+  const voiceTags = VOICE_OPTIONS.map((value) => tag('voice', value));
+  const selectedTagIds = new Set([
+    ...filters.species.map((value) => `species:${value}`),
+    ...filters.eggGroups.map((value) => `eggGroup:${value}`),
+    ...filters.natures.map((value) => `nature:${value}`),
+    ...filters.bodies.map((value) => `body:${value}`),
+    ...filters.voices.map((value) => `voice:${value}`),
+  ]);
+  const selectedFilterLabels = [
+    ...filters.species.map((value) => nameOf(Number(value))),
+    ...filters.eggGroups.map((value) => eggGroupNames[Number(value)] ?? `蛋组${value}`),
+    ...filters.natures,
+    ...filters.bodies,
+    ...filters.voices,
+    ...(priceActive
+      ? [`价格 ${filters.minPrice || '0'}–${filters.maxPrice || '不限'}`]
+      : []),
+  ];
 
   const run = (produce: () => MarketData, done: string): void => {
     setError('');
@@ -205,7 +290,7 @@ export function MarketPage({
       .finally(() => setPendingEggId(null));
   };
 
-  const toggleFilter = (kind: 'natures' | 'bodies' | 'voices', value: string): void => {
+  const toggleFilter = (kind: 'species' | 'eggGroups' | 'natures' | 'bodies' | 'voices', value: string): void => {
     setFilters((current) => {
       const list = current[kind];
       return {
@@ -486,6 +571,78 @@ export function MarketPage({
       </>
     );
 
+  const toggleTag = (kind: 'species' | 'eggGroups' | 'natures' | 'bodies' | 'voices', tagId: string): void => {
+    toggleFilter(kind, tagId.split(':').slice(1).join(':'));
+  };
+  const clearTag = (kind: 'species' | 'eggGroups' | 'natures' | 'bodies' | 'voices'): void => {
+    setFilters((current) => ({ ...current, [kind]: [] }));
+  };
+  const filterDimensions = [
+    {
+      id: 'nature',
+      label: '性格',
+      options: [],
+      selected: filters.natures,
+      onToggle: () => undefined,
+      onClear: () => clearTag('natures'),
+      hideClear: true,
+      content: (
+        <FilterOptionRow
+          kind="nature"
+          tags={natureTags}
+          selected={selectedTagIds}
+          counts={facetCounts}
+          onToggle={(tagId) => toggleTag('natures', tagId)}
+          onClear={() => clearTag('natures')}
+          testIdPrefix="market-nature"
+          showCount
+        />
+      ),
+    },
+    {
+      id: 'species',
+      label: '物种',
+      options: [],
+      selected: filters.species,
+      onToggle: () => undefined,
+      onClear: () => clearTag('species'),
+      hideClear: true,
+      content: (
+        <FilterOptionRow
+          kind="species"
+          tags={speciesTags}
+          selected={selectedTagIds}
+          counts={facetCounts}
+          onToggle={(tagId) => toggleTag('species', tagId)}
+          onClear={() => clearTag('species')}
+          testIdPrefix="market-species"
+          showCount
+        />
+      ),
+    },
+    {
+      id: 'eggGroup',
+      label: '蛋组',
+      options: [],
+      selected: filters.eggGroups,
+      onToggle: () => undefined,
+      onClear: () => clearTag('eggGroups'),
+      hideClear: true,
+      content: (
+        <FilterOptionRow
+          kind="eggGroup"
+          tags={eggGroupTags}
+          selected={selectedTagIds}
+          counts={facetCounts}
+          onToggle={(tagId) => toggleTag('eggGroups', tagId)}
+          onClear={() => clearTag('eggGroups')}
+          testIdPrefix="market-eggGroup"
+          showCount
+        />
+      ),
+    },
+  ];
+
   const filterPanel = (
     <FilterPanel
       title={`筛选${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
@@ -493,45 +650,39 @@ export function MarketPage({
       open={filtersOpen}
       onOpenChange={setFiltersOpen}
       onClear={() => setFilters(emptyFilters())}
-      clearLabel="重置"
+      clearLabel={`重置${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
       testId="market-filters"
       toggleTestId="market-filters-toggle"
       clearTestId="market-filters-reset"
+      summary={selectedFilterLabels.length > 0 ? `已选：${selectedFilterLabels.join('、')}` : undefined}
+      summaryTestId="market-filters-selected"
     >
-      <div className="flex flex-wrap items-center gap-1" data-testid="market-filter-natures">
-        <span className="w-7 shrink-0 text-[9px] text-slate-400">性格</span>
-        {natures.map((value) =>
-          chip(
-            value,
-            filters.natures.includes(value),
-            () => toggleFilter('natures', value),
-            `market-nature-${value}`,
-          ),
-        )}
+      <FilterAccordion inline dimensions={filterDimensions} />
+      <div className="mt-1 space-y-0.5">
+        <FilterOptionRow
+          kind="body"
+          label="体型:"
+          tags={bodyTags}
+          selected={selectedTagIds}
+          counts={facetCounts}
+          onToggle={(tagId) => toggleTag('bodies', tagId)}
+          onClear={() => clearTag('bodies')}
+          testIdPrefix="market-body"
+          showIconCount
+        />
+        <FilterOptionRow
+          kind="voice"
+          label="声音:"
+          tags={voiceTags}
+          selected={selectedTagIds}
+          counts={facetCounts}
+          onToggle={(tagId) => toggleTag('voices', tagId)}
+          onClear={() => clearTag('voices')}
+          testIdPrefix="market-voice"
+          showIconCount
+        />
       </div>
-      <div className="flex flex-wrap items-center gap-1" data-testid="market-filter-bodies">
-        <span className="w-7 shrink-0 text-[9px] text-slate-400">体型</span>
-        {BODY_OPTIONS.map((value) =>
-          chip(
-            value,
-            filters.bodies.includes(value),
-            () => toggleFilter('bodies', value),
-            `market-body-${value}`,
-          ),
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-1" data-testid="market-filter-voices">
-        <span className="w-7 shrink-0 text-[9px] text-slate-400">声音</span>
-        {VOICE_OPTIONS.map((value) =>
-          chip(
-            value,
-            filters.voices.includes(value),
-            () => toggleFilter('voices', value),
-            `market-voice-${value}`,
-          ),
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-1" data-testid="market-filter-price">
+      <div className="mt-1 flex flex-wrap items-center gap-1" data-testid="market-filter-price">
         <span className="w-7 shrink-0 text-[9px] text-slate-400">价格</span>
         <input
           type="number"
