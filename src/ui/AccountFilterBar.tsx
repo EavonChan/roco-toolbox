@@ -72,14 +72,13 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
       {open && accounts.length > 0 ? (
         <div
           className={`rounded-xl border border-slate-100 bg-slate-50/70 p-2 ${
-            compact ? 'absolute left-0 top-full z-30 mt-1 w-64 max-w-[80vw] shadow-lg' : 'mt-2'
+            compact ? 'absolute left-0 top-full z-30 mt-1 w-32 max-w-[80vw] shadow-lg' : 'mt-2 w-1/2'
           }`}
           data-testid="account-filter-selector"
           id="account-filter-options"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-slate-500">至少选择一个账号</span>
-            {selectedCount < accounts.length ? (
+          {selectedCount < accounts.length ? (
+            <div className="mb-1 flex justify-end">
               <button
                 type="button"
                 onClick={() => toggleAllAccounts(accounts)}
@@ -88,9 +87,9 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
               >
                 全选
               </button>
-            ) : null}
-          </div>
-          <div className="mt-1 grid grid-cols-2 gap-1" role="group" aria-label="账号选择">
+            </div>
+          ) : null}
+          <div className="flex flex-col gap-1" role="group" aria-label="账号选择">
             {accounts.map((account) => {
               const selected = !excluded.has(account);
               const isLastSelected = selected && selectedCount === 1;
@@ -102,7 +101,7 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
                   disabled={isLastSelected}
                   title={isLastSelected ? '至少保留一个已选账号' : account}
                   onClick={() => toggleAccount(account)}
-                  className={`min-h-[32px] min-w-0 truncate rounded-lg border px-2 text-left text-xs ${
+                  className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
                     selected
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
                       : 'border-slate-200 bg-white text-slate-500'

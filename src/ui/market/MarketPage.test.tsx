@@ -4,6 +4,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { placeOrder } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { MarketPage } from './MarketPage';
+import { countOnShelf, pricedEggIdsOf } from './shelfSelector';
+import { QuickEntriesSection } from '../profile/sections/QuickEntriesSection';
+import { makeCtx } from '../profile/testContext';
 import { ensureAccountInit } from './marketActions';
 import { MARKET_DEMO_DETAILS, marketDemoEggs, marketDemoMarketData } from './marketDemo';
 import {
@@ -243,12 +246,34 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 10 · 结算中 90');
   });
 
+  test('集市「我的货架」入口 = 我的页货架卡：同一个在售 selector', () => {
+    const { data, eggs } = s1States();
+    const count = countOnShelf(eggs, pricedEggIdsOf(data.prices), 'me');
+    expect(count).toBe(3);
+
+    const market = render(<Harness initial={data} eggs={eggs} embedded />);
+    expect(screen.getByTestId('market-entry-mine')).toHaveTextContent(String(count));
+    market.unmount();
+
+    render(
+      <QuickEntriesSection
+        ctx={makeCtx({
+          accountId: 'me',
+          todos: { ...makeCtx().todos, eggPending: 0, eggListed: count },
+        })}
+      />,
+    );
+    expect(screen.getByTestId('profile-shelf-badge')).toHaveTextContent(String(count));
+    expect(screen.getByTestId('profile-shelf-sub')).toHaveTextContent(`在售 ${count} 颗`);
+  });
+
   test('筛选：性格 / 价格区间作用在悬浮窗卡上，×N 显示命中数；无关维度不出现', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(groupCard('species:3227'));
     expect(openedCards()).toHaveLength(3);
     fireEvent.click(screen.getByTestId('market-filters-toggle'));
+    fireEvent.click(screen.getByTestId('filter-tile-nature'));
 
     // 性格：只留平和（e1/e4）
     fireEvent.click(screen.getByTestId('market-nature-平和'));
@@ -269,6 +294,37 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     for (const text of ['公母', '炫彩', '异色', '身高', '体重', '月龄', '亲密度']) {
       expect(screen.queryByText(text)).toBeNull();
     }
+  });
+
+  test('筛选面板复用背包手风琴：计数、摘要、0 禁用、重置清搜索', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-filters-toggle'));
+
+    // 体型/声音始终可见；0 计数未选禁用
+    expect(screen.getByTestId('filter-row-body')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-row-voice')).toBeInTheDocument();
+    expect(screen.getByTestId('market-body-满体重')).toBeDisabled();
+
+    // 同一时刻只开一个维度：先开性格，再开物种，性格面板收起
+    fireEvent.click(screen.getByTestId('filter-tile-nature'));
+    expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
+    expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(4)');
+    fireEvent.click(screen.getByTestId('filter-tile-species'));
+    expect(screen.queryByTestId('filter-panel-nature')).toBeNull();
+    expect(screen.getByTestId('filter-panel-species')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('filter-tile-nature'));
+    fireEvent.click(screen.getByTestId('market-nature-平和'));
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('已选：平和');
+    expect(screen.getByTestId('market-filters-toggle')).toHaveTextContent('筛选（1）');
+
+    // 重置清筛选和搜索框
+    fireEvent.change(screen.getByTestId('market-search'), { target: { value: '火' } });
+    fireEvent.click(screen.getByTestId('market-filters-reset'));
+    expect(screen.getByTestId('market-filters-toggle')).toHaveTextContent('筛选');
+    expect(screen.queryByTestId('market-filters-selected')).toBeNull();
+    expect(screen.getByTestId('market-search')).toHaveValue('');
   });
 
   test('排序：上架时间让最新定价的卡排到前面', () => {

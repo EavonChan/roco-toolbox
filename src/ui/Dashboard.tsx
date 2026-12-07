@@ -376,7 +376,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         data-tour="dashboard-target"
       >
         <div
-          className="flex items-center gap-2"
+          className="relative flex items-center gap-2"
           data-testid="dashboard-target-header"
         >
           {accounts.length > 0 ? (
@@ -416,54 +416,51 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               </span>
             </button>
           ) : null}
-
-
-        </div>
-        {accountSelectorOpen && accounts.length > 0 ? (
-          <div
-            className="mt-2 rounded-xl border border-[color:var(--color-hero-line)] bg-[color:var(--color-hero-track)] p-2"
-            data-testid="dashboard-account-selector"
-            id="dashboard-account-options"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-[color:var(--color-hero-sub)]">至少选择一个账号</span>
+          {accountSelectorOpen && accounts.length > 0 ? (
+            <div
+              className="absolute left-0 top-full z-30 mt-1 w-32 max-w-full rounded-xl border border-[color:var(--color-hero-line)] bg-[color:var(--color-hero-track)] p-2 shadow-lg"
+              data-testid="dashboard-account-selector"
+              id="dashboard-account-options"
+            >
               {selectedAccountCount < accounts.length ? (
-                <button
-                  type="button"
-                  onClick={() => toggleAllAccounts(accounts)}
-                  className="text-[11px] font-medium text-[color:var(--color-hero-ink)]"
-                  data-testid="dashboard-account-select-all"
-                >
-                  全选
-                </button>
-              ) : null}
-            </div>
-            <div className="mt-1 grid grid-cols-2 gap-1" role="group" aria-label="看板账号选择">
-              {accounts.map((account) => {
-                const selected = !excluded.has(account);
-                const isLastSelected = selected && selectedAccountCount === 1;
-                return (
+                <div className="mb-1 flex justify-end">
                   <button
-                    key={account}
                     type="button"
-                    aria-pressed={selected}
-                    disabled={isLastSelected}
-                    title={isLastSelected ? '至少保留一个已选账号' : account}
-                    onClick={() => toggleAccount(account)}
-                    className={`min-h-[32px] min-w-0 truncate rounded-lg border px-2 text-left text-xs ${
-                      selected
-                        ? 'border-[color:var(--color-hero-ink)] bg-[color:var(--color-hero-ink)] text-[color:var(--color-hero)]'
-                        : 'border-[color:var(--color-hero-line)] bg-transparent text-[color:var(--color-hero-sub)]'
-                    } disabled:cursor-not-allowed`}
-                    data-testid={`dashboard-account-${account}`}
+                    onClick={() => toggleAllAccounts(accounts)}
+                    className="text-[11px] font-medium text-[color:var(--color-hero-ink)]"
+                    data-testid="dashboard-account-select-all"
                   >
-                    {account}
+                    全选
                   </button>
-                );
-              })}
+                </div>
+              ) : null}
+              <div className="flex flex-col gap-1" role="group" aria-label="看板账号选择">
+                {accounts.map((account) => {
+                  const selected = !excluded.has(account);
+                  const isLastSelected = selected && selectedAccountCount === 1;
+                  return (
+                    <button
+                      key={account}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={isLastSelected}
+                      title={isLastSelected ? '至少保留一个已选账号' : account}
+                      onClick={() => toggleAccount(account)}
+                      className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
+                        selected
+                          ? 'border-[color:var(--color-hero-ink)] bg-[color:var(--color-hero-ink)] text-[color:var(--color-hero)]'
+                          : 'border-[color:var(--color-hero-line)] bg-transparent text-[color:var(--color-hero-sub)]'
+                      } disabled:cursor-not-allowed`}
+                      data-testid={`dashboard-account-${account}`}
+                    >
+                      {account}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
           <div className="mt-3 grid grid-cols-2 gap-3" data-testid="dashboard-collect-stats">
           <ProgressCard
             title="种公全收集"

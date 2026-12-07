@@ -19,16 +19,12 @@ import {
   species,
   targetNaturePool,
 } from '../data/catalog';
-import {
-  bodyMedalIconByLabel,
-  rarityIcon,
-  voiceMedalIconByLabel,
-} from '../domain/petIcons';
 import { EmptyState } from './EmptyState';
 import { PetList } from './PetList';
 import { FilterAccordion } from './FilterAccordion';
 import { formatPercent } from './formatPercent';
 import { FilterPanel } from './primitives/FilterPanel';
+import { FilterOptionRow } from './primitives/FilterOptionRow';
 import { useNoScrollThrough } from './primitives/useNoScrollThrough';
 import { SearchField } from './primitives/SearchField';
 import { StateNotice } from './primitives/StateNotice';
@@ -92,139 +88,6 @@ function groupNatureTags(tags: PetTag[]): {
     stats,
     other: orderedTags.filter((tag) => !groupedNames.has(tag.label)),
   };
-}
-
-function filterOptionIcon(
-  kind: string,
-  label: string,
-  extremeMode = false,
-  compact = false,
-  large = false,
-) {
-  const sizeClass = large ? 'h-6 w-6' : compact ? 'h-3 w-3' : 'h-4 w-4';
-  if (kind === 'body') {
-    const medalLabel = extremeMode ? (label === '大块头' ? '满体重' : '零体重') : label;
-    const src = bodyMedalIconByLabel(medalLabel);
-    return src ? <img src={src} alt="" className={`${sizeClass} shrink-0`} /> : null;
-  }
-  if (kind === 'voice') {
-    const medalLabel = extremeMode ? (label === '婉转声' ? '+100' : '-100') : label;
-    const src = voiceMedalIconByLabel(medalLabel);
-    return src ? <img src={src} alt="" className={`${sizeClass} shrink-0`} /> : null;
-  }
-  const rarityKind =
-    label === '异色炫彩' ? 'shiny-colorful' : label === '异色' ? 'shiny' : label === '炫彩' ? 'colorful' : null;
-  const src = kind === 'shiny' ? rarityIcon(rarityKind) : null;
-  return src ? <img src={src} alt="" className={`${sizeClass} shrink-0`} /> : null;
-}
-
-function FilterOptionRow({
-  kind,
-  label,
-  tags,
-  selected,
-  counts,
-  onToggle,
-  onClear,
-  extremeMode = false,
-  trailing,
-  compact = false,
-  className,
-}: {
-  kind: string;
-  label?: string;
-  tags: PetTag[];
-  selected: ReadonlySet<string>;
-  counts: Record<string, number>;
-  onToggle: (tagId: string) => void;
-  onClear?: () => void;
-  extremeMode?: boolean;
-  trailing?: ReactNode;
-  compact?: boolean;
-  className?: string;
-}) {
-  const hasSelectedFilter = Array.from(selected).some((id) => id.startsWith(`${kind}:`));
-
-  return (
-    <div
-      className={`flex min-w-0 items-start ${compact ? 'gap-0.5' : 'gap-1'} ${className ?? 'w-full'}`}
-      data-testid={`filter-row-${kind}`}
-    >
-      {label ? (
-        <span
-          className={`${compact ? 'w-7 whitespace-nowrap' : 'w-8'} shrink-0 self-center text-[11px] font-medium text-slate-600`}
-        >
-          {label}
-        </span>
-      ) : null}
-      {/* 一行排满、不换行：放不下时整行横向滑动（2026-11-18 用户口径） */}
-      <div
-        className="flex min-w-0 flex-1 flex-nowrap items-center justify-start gap-1 overflow-x-auto whitespace-nowrap"
-      >
-        {onClear ? (
-          <button
-            type="button"
-            aria-pressed={!hasSelectedFilter}
-            onClick={onClear}
-            className={`inline-flex min-h-[31px] shrink-0 items-center justify-center gap-1 rounded-md border px-1 text-[12px] py-0.5 transition ${
-              hasSelectedFilter
-                ? 'bg-slate-100 font-medium text-slate-500'
-                : 'bg-emerald-500 font-semibold text-white shadow'
-            }`}
-            data-testid={`filter-unlimited-${kind}`}
-          >
-            不限
-          </button>
-        ) : null}
-        {tags.map((tag) => {
-          const on = selected.has(tag.id);
-          const count = counts[tag.id] ?? 0;
-          // 有图标的档位（稀有 / 体型 / 声音）：只留图标、去掉文字和外框，图标放大一倍（2026-11-18 用户口径）
-          const icon = filterOptionIcon(kind, tag.label, extremeMode, compact, true);
-          if (icon) {
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                aria-pressed={on}
-                aria-label={tag.label}
-                disabled={count === 0 && !on}
-                onClick={() => onToggle(tag.id)}
-                data-testid={`filter-opt-${kind}-${tag.id}`}
-                className={`inline-flex min-h-[31px] shrink-0 items-center justify-center rounded-md border-2 px-1 transition disabled:cursor-not-allowed disabled:opacity-30 ${
-                  on
-                    ? 'border-emerald-500 bg-emerald-100 shadow-sm'
-                    : 'border-transparent bg-transparent'
-                }`}
-                title={`${tag.label} ${count} 只`}
-              >
-                {icon}
-              </button>
-            );
-          }
-          return (
-            <button
-              key={tag.id}
-              type="button"
-              aria-pressed={on}
-              disabled={count === 0 && !on}
-              onClick={() => onToggle(tag.id)}
-              data-testid={`filter-opt-${kind}-${tag.id}`}
-              className={`inline-flex min-h-[31px] shrink-0 items-center justify-center gap-1 rounded-md border px-1 text-[12px] py-0.5 transition disabled:cursor-not-allowed ${
-                on
-                  ? 'bg-emerald-500 font-semibold text-white shadow'
-                  : 'bg-slate-100 font-medium text-slate-500 disabled:text-slate-300'
-              }`}
-              title={`${tag.label} ${count} 只`}
-            >
-              <span>{tag.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      {trailing}
-    </div>
-  );
 }
 
 const formatPercentInput = (value: number): string => formatPercent(value).replace(/%$/, '');

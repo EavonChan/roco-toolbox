@@ -793,6 +793,299 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "my-page-annotatable-2026-12-06",
+      "title": "我的 · 整页原型（真构建 CSS）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "「我的」整页原型：顶栏刷新/教程 → 身份卡（线上同款 48px 初始头像/角色 chip/注册登录）→ 四个入口 2×2，顺序为我的蛋仓 → 我的积分 → 我的货架 → 我的订单（蛋仓待标注5琥珀；订单3；货架2；积分1,240/签到后1,290）→ 采集/附近 → 设置列表 → 版本；不再有「我的小组」。积分块右上角「签到」按钮：点击+50，按钮变「已签」置灰，副标题变今日已签到；点积分块本体进入同文件第二页「积分明细」。样式直接引用线上真实构建 CSS index-3qC2SZ8w.css（本地副本 my-page.full.css，123KB），不再使用自制 Tailwind 子集；四入口语义类 q-grid/q-card/q-icon/q-svg 只补 10px 间距/96px 卡高/36px 图标位/24px SVG。复用 annotator（localStorage roco.my-page.ann.v1），data-ann 104 个唯一锚点；375/390 普通/签到后/明细/标注截图 + 与线上并排图。 手机标注新增「挪动」模式：单指拖动 data-ann 元素、2px 吸附、虚线框提示、列表显示位移/重置、清空本方向、导出 dx/dy，位移按竖/横方向分别存 moves.p/moves.l。 2026-12-06 真实标注（entry-points-value「这个积分数展示得不够亮眼」）驱动：积分数字 20px/bold/#059669，单位10px灰色，标题12px regular；变体B为18px+浅绿胶囊；?points=2 切换，375/390 无横向滚动。 mobile-annotate.html 改为自动/竖屏/横屏：自动用 matchMedia(orientation) 跟随手机，390竖屏 scale≈.91、844横屏≈.895；手机竖着选横屏时 iframe 844x390 scale=1、外层横向滚动并提示「请把手机横过来」，不再缩到44%。 844×390 横屏：新增 #landscapeRail 复用构建 CSS 的 div.sticky.top-0 横屏规则，左侧竖排导航（标题/5页签/刷新教程），隐藏手机状态栏与页内 header，main 左侧 7rem，右侧身份卡通栏 + 四入口 2×2 + 采集/附近 2×2；标注/列表/导出/挪动均可用。 第2条真实标注 entry-points-signstate「今日未签到」删除：状态只在签到按钮（未签签到/已签已签置灰），副标题仅数字+单位，无空行；320/375/390 卡片高 92/96/96。 标注导出复制三级降级（clipboard→execCommand→选中文本提示），成功按钮已复制✓+toast，失败请手动复制；iframe 集市页实测复制成功。 第3批真实标注：积分标题600、四入口图标/标题垂直居中、副标题左对齐（缩进=图标宽+8）、四个入口图标整套换成用户 2026-12-07 的 SVG（蛋仓/积分/订单/货架，24 viewBox，currentColor #047857）。工具：左滑88px红块删除（40%阈值+toast）、清空挪动并复位真移除transform/虚线/位移行且保留批注、按钮改名。 标注工具增精细选择：默认取最深命中，1px 描边+半透明底，抽屉显示 tag「文本」与可直接 querySelector 的 sel；选中父级↑/Shift 上移；挪动支持精细元素；生成 testid/data-ann 祖先+nth-of-type 路径。 保存标注/位移时若有 window.__ROCO_ANN_BRIDGE__ 调 anchor(el,sel) 一次并 try/catch；初始化调 rehydrate；无桥原型不依赖；导出 sel 仍为自生成选择器。 标注工具设置页（roco.annot.settings.v1，5 开关，autoFocus 默认关）、多选模式（编号选择集 + 同 group 批量批注）、可拖动悬浮按钮组（roco.ann.float.v1）、原生 dialog top layer 抽屉、左滑 25% 与长按 400ms 删除。 悬浮工具改为单按钮 44px + 向上展开 104px 紧凑列表（标注/列表/挪动/设置），可拖动吸附；列表抽屉与悬浮状态独立，抽屉收起只关抽屉；applyAllMoves 用 data-ma-moved-id/resolveSel 修复桥写 data-ann 后位移被清；多选补 data-ma-setting / data-ma-multi-count / ma-selected。",
+      "remaining": "等用户确认四个入口的视觉与顺序；确认前不改 src。",
+      "files": [
+        {
+          "path": "docs/preview/my-page.html",
+          "sha256": "db826623f2f5b02ca49b419b6f172bad6e95e7b3f07ab6fdf2aed718c377ee24"
+        },
+        {
+          "path": "docs/preview/my-page.full.css",
+          "sha256": "f2d36bc53cc8f561c064f92a49bab139e024e7f87c106e48688938e3e24c4449"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/我的页-对齐表.md",
+          "sha256": "40a55ef4748b9b6f586828f99d05b1a6d653c1556f305c159d5a2505a2e011f8"
+        },
+        {
+          "path": "docs/preview/mobile-annotator.js",
+          "sha256": "397b80486b9d359eb88a0b07ac7969fc70b7d4f94214cdc03a58e6f353b1da5a"
+        },
+        {
+          "path": "docs/preview/mobile-annotator.css",
+          "sha256": "250584a93f694bd4e27ed5d1c4a2523069ad3db9f848db25f3fc2e5f3feb0dbe"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/pairing-2026-12-06/my-page-390.png",
+          "detail": "390 普通态整页：真构建 CSS，有颜色、阴影、初始头像、四入口图标。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/my-page-375.png",
+          "detail": "375 普通态整页。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/side-by-side-my-page.png",
+          "detail": "与 test 站实际页并排（裁掉全局 5 页签）。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/my-page-390-signed.png",
+          "detail": "390 签到后：已签置灰，1,290 分，今日已签到。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/my-page-390-points.png",
+          "detail": "390 积分明细：可用 1,290 / 结算中 75 / 流水 / 签到记录。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-my-page-compose.png",
+          "detail": "390 手机标注：点积分块出底部输入抽屉。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-my-page-list.png",
+          "detail": "390 手机列表抽屉展开：收起/删除/导出。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-wrapper-compose.png",
+          "detail": "mobile-annotate.html 外框页 390×844 标注。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/844-wrapper-closed.png",
+          "detail": "外框页 844×390 横屏，iframe 媒体查询重排。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-move-dragging.png",
+          "detail": "手机挪动：拖动中虚线框 + 已移动 右移 8 · 下移 4。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-move-released.png",
+          "detail": "手机挪动：松手后 2px 吸附，虚线框保留。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-move-list.png",
+          "detail": "手机挪动：列表显示位移、重置位移、清空本方向。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-move-export.png",
+          "detail": "手机挪动：导出文本含「块：我的积分 → 右移 8 · 下移 4」。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-wrapper-move.png",
+          "detail": "外框 390 竖屏挪动模式。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/points-variants-375.png",
+          "detail": "积分数字变体 A/B 375 对比：A 20px 裸数字，B 18px 浅绿胶囊。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/points-variants-390.png",
+          "detail": "积分数字变体 A/B 390 对比。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-wrapper-closed.png",
+          "detail": "390×844 自动竖屏：scale≈0.91，文字正常。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-wrapper-manual-landscape.png",
+          "detail": "手机竖着点横屏：scale=1、横向可拖，显示「请把手机横过来」。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/my-page-844.png",
+          "detail": "844×390 纯页面：左侧竖排导航 + 右侧内容双列。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/side-by-side-my-page-844.png",
+          "detail": "与 test 站 844×390 并排：结构一致（左导航 + 双列）。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/844-wrapper-move.png",
+          "detail": "844 横屏挪动：左导航在，位移记录可用。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/my-page-320.png",
+          "detail": "320 宽：积分卡无状态行，签到按钮承载状态，无空白错位。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/my-page-320-signed.png",
+          "detail": "320 签到后：按钮已签置灰，数字 1,290，无状态行。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-copy-success.png",
+          "detail": "复制成功：按钮已复制✓ + toast 已复制。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-copy-fail.png",
+          "detail": "复制失败：文本选中 + 请手动复制 + Ctrl+C/长按提示。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-wrapper-copy-success.png",
+          "detail": "外框 iframe 打开集市页，复制成功并反馈。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/signstate-before-after.png",
+          "detail": "第2条标注删副标题前后对比：状态只在签到按钮。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/entries-320.png",
+          "detail": "320 四入口：标题不截断、副标题不换行、页面不溢出。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/segmented-390.png",
+          "detail": "战斗/跑图分段：外8px/2px、内6px、选中填满。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-swipe-mid.png",
+          "detail": "左滑中：88px红块「删除」，项跟手平移。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-swipe-deleted.png",
+          "detail": "过40%删除：toast已删除，列表1条。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/320-swipe-mid.png",
+          "detail": "320左滑：红块不溢出。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-reset-before.png",
+          "detail": "复位前：卡片位移+列表位移行。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-reset-after.png",
+          "detail": "复位后：transform none、位移行清空、toast已复位1个元素、批注保留。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/shelf-final-vs-baseline.png",
+          "detail": "（历史）货架 24/28 与 03 基线；当前整页以四枚新 SVG 为准。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/shelf-final-390-24.png",
+          "detail": "（历史）货架单图标截图；当前整页以四枚新 SVG 为准。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/shelf-final-390-28.png",
+          "detail": "（历史）货架单图标截图；当前整页以四枚新 SVG 为准。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fine-span.png",
+          "detail": "390 选中 span「待标注 5」，1px 描边+选择器。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/320-fine-span.png",
+          "detail": "320 选中 span「待标注 5」。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fine-parent.png",
+          "detail": "390 选中父级后的 div 与选择器。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/320-fine-parent.png",
+          "detail": "320 选中父级。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fine-move-before.png",
+          "detail": "精细挪动前：span「待标注 5」原位。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fine-move-after.png",
+          "detail": "精细挪动后：span 右移12/下移8，虚线框。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fine-move-list.png",
+          "detail": "列表显示小标签位移。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-settings.png",
+          "detail": "390 设置页：五项开关与默认值。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/320-settings.png",
+          "detail": "320 设置页，无横向溢出。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-multi-3.png",
+          "detail": "390 多选 3 个元素：描边 + 编号 + chip。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/320-multi-3.png",
+          "detail": "320 多选 3 个元素，bar 不溢出。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fab-left-top.png",
+          "detail": "悬浮组拖到左上并吸附左边。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fab-collapsed-right.png",
+          "detail": "32px 半透明圆点收起态。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/320-fab-menu.png",
+          "detail": "320 三主按钮收进 … 菜单。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-dialog-title.png",
+          "detail": "需求详情人造弹窗上点标题：抽屉 dialog top layer。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-dialog-adjust.png",
+          "detail": "同一弹窗点调整需求：选中按钮，弹窗未关。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-longpress.png",
+          "detail": "列表项长按 400ms 露出红色删除。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/multi-group-export.json",
+          "detail": "多选导出 3 条同 group 示例。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fab-collapsed-new.png",
+          "detail": "单按钮收起态 44px。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fab-expanded-new.png",
+          "detail": "单按钮向上展开 104px 紧凑列表。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-fab-dragged-new.png",
+          "detail": "展开组拖到左上，吸附左边。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/320-fab-expanded-new.png",
+          "detail": "320 展开态，无横向溢出。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-multi-new-3.png",
+          "detail": "多选 3 个，计数 3，ma-selected。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-list-mode-open.png",
+          "detail": "列表开着，标注模式仍开。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-list-closed-mode.png",
+          "detail": "列表收起后，模式仍开、悬浮球同位置。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-list-mask-closed.png",
+          "detail": "遮罩关闭后，模式仍开、列表数据仍在。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/mobile-annotator/390-move-bridge-fix.png",
+          "detail": "桥写 data-ann 后 translate(14,-4) 保留。"
+        },
+        {
+          "path": "docs/preview/pairing-2026-12-06/回执-S10-单按钮-挪动修复-多选testid-2026-12-07.md",
+          "detail": "本轮回执与命令输出。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],

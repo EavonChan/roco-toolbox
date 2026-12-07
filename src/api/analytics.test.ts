@@ -93,12 +93,33 @@ describe('API 基址（构建期 / 浏览器覆盖）', () => {
     expect(resolveApiBase({ storedBase: '', envBase: undefined, isDev: false })).toBe('');
   });
 
-  test('模块加载时先读 localStorage 覆盖，再读 VITE_API_BASE', async () => {
+  test('测试构建（VITE_ANNOTATOR=1）：模块加载时先读 localStorage 覆盖，再读 VITE_API_BASE', async () => {
+    vi.stubEnv('VITE_ANNOTATOR', '1');
     vi.stubEnv('VITE_API_BASE', 'https://env.example.com');
     window.localStorage.setItem(API_BASE_KEY, 'https://stored.example.com/');
     vi.resetModules();
     const fresh = await import('./analytics');
+    expect(fresh.apiOverrideAllowed()).toBe(true);
     expect(fresh.API_BASE).toBe('https://stored.example.com');
+  });
+
+  test('正式构建（无 VITE_ANNOTATOR）：localStorage 有值也完全不生效', async () => {
+    vi.stubEnv('VITE_ANNOTATOR', '0');
+    window.localStorage.setItem(API_BASE_KEY, 'https://stored.example.com');
+    vi.resetModules();
+    const fresh = await import('./analytics');
+    expect(fresh.apiOverrideAllowed()).toBe(false);
+    expect(fresh.storedApiBase()).toBe('');
+    expect(fresh.API_BASE).not.toContain('stored.example.com');
+  });
+
+  test('正式构建：忽略 localStorage，但仍用构建期 VITE_API_BASE', async () => {
+    vi.stubEnv('VITE_ANNOTATOR', '0');
+    vi.stubEnv('VITE_API_BASE', 'https://env.example.com');
+    window.localStorage.setItem(API_BASE_KEY, 'https://stored.example.com');
+    vi.resetModules();
+    const fresh = await import('./analytics');
+    expect(fresh.API_BASE).toBe('https://env.example.com');
   });
 
   test('没有浏览器覆盖时，构建期 VITE_API_BASE 生效', async () => {

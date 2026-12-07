@@ -6,7 +6,7 @@ import { useProfilePoints } from './useProfilePoints';
  * 积分明细页（2026-12-07，我的页新增）。
  *
  * 结构来自已确认原型 `my-page.html` 的第二页：
- * 返回行 → 可用 / 结算中 → 流水列表 → 签到记录。
+ * 返回行 → 可用 / 结算中 → 积分流水 → 签到记录。
  * 数据全部来自同一本本地积分账本（见 `useProfilePoints`）。
  */
 const CLOCK = new Intl.DateTimeFormat('zh-CN', {
@@ -131,7 +131,7 @@ export function PointsDetail({
         data-testid="points-ledger"
         className="rounded-card border border-line bg-surface px-s3 shadow-card"
       >
-        <h2 className="py-2 text-body font-semibold text-ink-strong">流水列表</h2>
+        <h2 className="py-2 text-body font-semibold text-ink-strong">积分流水</h2>
         <div data-testid="points-ledger-rows">
           {points.ledger.length === 0 ? (
             <p className="py-3 text-center text-meta text-ink-muted">还没有积分记录</p>

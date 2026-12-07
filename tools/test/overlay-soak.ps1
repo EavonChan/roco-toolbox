@@ -14,7 +14,9 @@
        sets CaptureState=capturing, grows the file every second, starts NativeDecodeHost and
        binds a real BattleOverlayController);
     5. wait for the page, press HOME, wait N minutes;
-    6. pull logcat: assert "host round=" keeps growing and there is no "no ack" / "reload";
+    6. pull logcat: assert "host round=" keeps growing, there is no "no ack" / "reload",
+       and the battle orb stays fresh (battle pushes keep growing, last one recent). Before
+       2026-12-07 this script never looked at the orb, so a stopped orb still passed (S28);
        capture start/end screenshots into tmp-soak/.
 
   Exit codes: 0 pass; 1 assertion failed; 2 no device attached (implementation + build done,
@@ -32,6 +34,7 @@ param(
     [string]$Serial = '',
     [string]$OutDir = '',
     [bool]$TapPanel = $true,
+    [int]$BattleFreshMs = 20000,
     [switch]$ArmOnly,
     [switch]$SkipBuild,
     [switch]$KeepInstalled
@@ -348,6 +351,24 @@ try {
     $lastPushes = [int]$last.Groups[2].Value
     $expected = [Math]::Max(20, [int]($Minutes * 60 / 5 * 0.6))
     $grew = ($lastRound - $firstRound) -ge $expected
+    # 2026-12-07 S31: battle orb freshness. `battle=` counts updateBattleOverlay pushes that
+    # actually reached the controller; `battleAge=` is ms since the latest one at log time.
+    # Twelve-02's soak only looked at host round / panel render, so an orb with no data source
+    # still passed -- which is exactly what the user saw (S28).
+    $battleLines = [regex]::Matches($text, 'battle=(\d+) battleAge=(-?\d+)')
+    $firstBattle = 0
+    $lastBattle = 0
+    $battleAge = -1
+    if ($battleLines.Count -gt 0) {
+        $firstBattle = [int]$battleLines[0].Groups[1].Value
+        $lastBattle = [int]$battleLines[$battleLines.Count - 1].Groups[1].Value
+        $battleAge = [long]$battleLines[$battleLines.Count - 1].Groups[2].Value
+    }
+    # The host probes the page every 5s; each probe re-pushes the orb (page-side live tick).
+    # Expect at least half of those ticks to land as real pushes.
+    $expectedBattle = [Math]::Max(5, [int]($Minutes * 60 / 5 * 0.5))
+    $battleGrew = ($battleLines.Count -gt 0) -and (($lastBattle - $firstBattle) -ge $expectedBattle)
+    $battleFresh = ($battleAge -ge 0) -and ($battleAge -le $BattleFreshMs)
     $bad = ($text -match $NoAckText) -or ($text -match 'reload') -or ($text -match $RebuildText)
     $loaded = $text -match $LoadedText
     $panelRenderMax = Get-PanelRenderMax $text
@@ -362,6 +383,8 @@ try {
     Write-Host ("round       : first {0} -> last {1} (+{2}, required +{3})" -f $firstRound, $lastRound, ($lastRound - $firstRound), $expected)
     Write-Host ("bytes       : first {0} -> last {1}" -f $firstBytes, $lastBytes)
     Write-Host ("pushes      : last {0}" -f $lastPushes)
+    Write-Host ("battle      : pushes {0} -> {1} (+{2}, required +{3}), last {4}ms ago (max {5}ms)" -f
+        $firstBattle, $lastBattle, ($lastBattle - $firstBattle), $expectedBattle, $battleAge, $BattleFreshMs)
     Write-Host ("page loaded : {0}" -f $loaded)
     Write-Host ("panel render: {0} (tap at {1},{2}, expected > 0)" -f $panelRenderMax, $tapX, $tapY)
     Write-Host ("wiring      : {0}" -f $wiring)
@@ -373,11 +396,16 @@ try {
         Write-Host ("RESULT: UNCONFIRMED - panel did not render (tap at {0},{1}); check the screenshots and orb position" -f $tapX, $tapY)
         exit 1
     }
+    if (-not $battleGrew -or -not $battleFresh) {
+        Write-Host ('RESULT: FAIL - battle orb is not being kept fresh by the decode host ' +
+            "(pushes +$($lastBattle - $firstBattle)/$expectedBattle, last $battleAge ms ago, max $BattleFreshMs ms)")
+        exit 1
+    }
     if (-not $loaded -or -not $grew -or $bad -or -not $wiring) {
         Write-Host 'RESULT: FAIL (see log)'
         exit 1
     }
-    Write-Host 'RESULT: PASS - host round kept growing in background, panel stayed rendered, wiring verified, no no-ack/rebuild/reload'
+    Write-Host 'RESULT: PASS - host round and battle orb pushes kept growing in background, orb stayed fresh, panel stayed rendered, wiring verified, no no-ack/rebuild/reload'
     exit 0
 } finally {
     if ($adbExe) {

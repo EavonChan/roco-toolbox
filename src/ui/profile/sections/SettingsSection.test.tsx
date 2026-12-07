@@ -17,9 +17,13 @@ afterEach(() => {
 });
 
 describe('更多与设置区块', () => {
-  test('设置行收敛成 4 条：新手引导 / 导出·数据来源 / 使用统计 / 清空本机数据', () => {
+  test('设置行收敛成 5 条，外观画风在第一行', () => {
     const onStartTour = vi.fn();
     render(<SettingsSection ctx={makeCtx({ onStartTour })} />);
+
+    const list = screen.getByTestId('profile-settings-list');
+    expect(list.firstElementChild).toHaveAttribute('data-testid', 'profile-settings-theme');
+    expect(screen.getByTestId('profile-settings-theme')).toHaveTextContent('外观画风');
 
     fireEvent.click(screen.getByTestId('profile-guide'));
     expect(onStartTour).toHaveBeenCalledTimes(1);

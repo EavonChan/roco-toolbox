@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode } from 'react';
+import { Card } from '../../kit';
 import type { SectionProps } from '../types';
 import { useProfilePoints } from '../points/useProfilePoints';
 import { formatPoints } from '../points/pointsFormat';
@@ -17,8 +18,13 @@ import { formatPoints } from '../points/pointsFormat';
  * - 「我的小组」入口已删除，不再出现 `profile-section-groups`。
  */
 
+/**
+ * 卡片底座复用 `Card`（圆角 / 描边 / 底色 / 阴影 / p-s3）；这里只补四入口的
+ * 10px 内边距、96/92 高度和整卡点击态。`ICON_BOX` / `BADGE` 是入口卡专用尺寸，
+ * kit 没有对应常量（Chip 是通用组件，尺寸不同），保留在本文件。
+ */
 const CARD =
-  'h-full min-h-24 w-full cursor-pointer rounded-card border border-line bg-surface p-[10px] text-left shadow-card transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent max-[340px]:min-h-[92px] max-[340px]:p-2';
+  'h-full min-h-24 w-full cursor-pointer !p-[10px] text-left transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent max-[340px]:min-h-[92px] max-[340px]:!p-2 [&>div]:h-full';
 
 const GRID =
   'grid grid-cols-2 items-stretch gap-2.5 max-[340px]:gap-2';
@@ -57,15 +63,17 @@ function CardShell({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Card
+      role="button"
+      tabIndex={0}
       aria-label={label}
-      data-testid={testId}
+      testId={testId}
       onClick={onClick}
+      onKeyDown={activateOnKey(onClick)}
       className={CARD}
     >
       <div className="flex h-full flex-col">{children}</div>
-    </button>
+    </Card>
   );
 }
 
@@ -162,18 +170,18 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
         <p className={SUB} data-testid="profile-egg-sub">采集覆盖 · 标注</p>
       </CardShell>
 
-      <div
+      <Card
         role="button"
         tabIndex={0}
         aria-label="我的积分"
-        data-testid="profile-entry-points"
+        testId="profile-entry-points"
         onClick={ctx.onGoPoints}
         onKeyDown={(event) => {
           // 焦点在签到按钮上时，Enter/空格归按钮，不再触发整卡跳转。
           if (event.target !== event.currentTarget) return;
           activateOnKey(ctx.onGoPoints)(event);
         }}
-        className={`${CARD} focus-visible:outline-none`}
+        className={CARD}
       >
         <div className="flex h-full flex-col">
           <div className="flex items-center gap-1">
@@ -216,7 +224,7 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
             </span>
           </div>
         </div>
-      </div>
+      </Card>
 
       <CardShell testId="profile-shelf-card" label="我的货架" onClick={ctx.onGoShelf}>
         <Row
@@ -256,5 +264,3 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
     </div>
   );
 }
-
-

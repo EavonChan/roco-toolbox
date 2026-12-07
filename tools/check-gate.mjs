@@ -8,13 +8,17 @@
  *
  * 用法：
  *   node tools/check-gate.mjs code   [--task "<代号>"]
- *   node tools/check-gate.mjs ui     --prototype <原型.html> --acceptance <docs/验收/*.md> --approval "<用户原话>"
+ *   # 改已有页面（默认 existing，不要原型）：测试站真页面 + 注入标注
+ *   node tools/check-gate.mjs ui --test-url "https://test.roco-toolbox.pages.dev/..." \
+ *     --annotator --acceptance <docs/验收/*.md> --approval "<用户原话>"
+ *   # 全新页面：出原型
+ *   node tools/check-gate.mjs ui --target=prototype --prototype <原型.html> \
+ *     --acceptance <docs/验收/*.md> --approval "<用户原话>"
  *   node tools/check-gate.mjs deploy --branch test|main --receipt <回执.md>
  *
- * `ui` 不只看确认：原型要引用共用外壳、真实构建 CSS（≥100KB 或含 `.shadow-card`）、
- * 可标注（annotator 脚本 + `data-ann` ≥ 40）、登记在 `docs/设计资产/registry.json`；
- * 横屏稿（同目录 `*844*.png` 或 `@media (min-width: 768px)`）只警告、不阻止；
- * 派实现还要带验收用例表。以上硬检查缺一条都拒绝。
+ * `ui --target=prototype` 不只看确认：原型要引用共用外壳、真实构建 CSS（≥100KB 或含
+ * `.shadow-card`）、可标注（annotator 脚本 + `data-ann` ≥ 40）、登记在
+ * `docs/设计资产/registry.json`；横屏稿只警告。以上硬检查缺一条都拒绝。
  * `design-assets --check` 的全仓校验不在派活闸门里（独立台账修复任务）。
  *
  * 通用：
@@ -460,8 +464,88 @@ function evaluateAcceptance(cwd, root, flags) {
   };
 }
 
-/** action = ui：准备派 UI 任务。 */
+/** 改造已有页面（2026-12-07 新路线）：不要求原型，要求测试站地址 + 注入标注 + 用例表 + 确认。 */
+function evaluateExistingUi(cwd, flags) {
+  const checks = [];
+  const warnings = [];
+  const hints = [];
+  const root = repoRoot(cwd);
+
+  const urlArg = typeof flags['test-url'] === 'string' ? flags['test-url'].trim() : '';
+  if (!urlArg) {
+    checks.push(check('test-url', false, '缺少 --test-url <https://…>：改已有页面必须给测试站真页面地址'));
+  } else {
+    let problem = '';
+    try {
+      const url = new URL(urlArg);
+      if (url.protocol !== 'https:') {
+        problem = `必须是 https（当前 ${url.protocol}）`;
+      } else if (!/^test\./i.test(url.hostname)) {
+        problem = `指向的不是测试站：${url.hostname}（应以 test. 开头，如 test.roco-toolbox.pages.dev）`;
+      }
+    } catch {
+      problem = '不是合法 URL';
+    }
+    checks.push(
+      check(
+        'test-url',
+        problem === '',
+        problem === '' ? `测试站地址：${urlArg}` : `--test-url 不合格：${urlArg}（${problem}）`,
+      ),
+    );
+  }
+
+  const annotatorArg = flags.annotator;
+  const annotatorOk =
+    annotatorArg === true || (typeof annotatorArg === 'string' && annotatorArg.trim().length > 0);
+  checks.push(
+    check(
+      'annotator',
+      annotatorOk,
+      annotatorOk
+        ? `已声明注入标注可用：${annotatorArg === true ? '--annotator' : excerpt(String(annotatorArg).trim(), 40)}`
+        : '缺少 --annotator：改已有页面要确认测试站已注入标注（VITE_ANNOTATOR=1）',
+    ),
+  );
+
+  checks.push(approvalCheck(flags));
+  const acceptance = evaluateAcceptance(cwd, root, flags);
+  checks.push(...acceptance.checks);
+  if (acceptance.warnings) warnings.push(...acceptance.warnings);
+
+  if (checks.some((item) => !item.ok)) {
+    hints.push(
+      '改已有页面用法：node tools/check-gate.mjs ui --test-url "https://test.roco-toolbox.pages.dev/<页面>" --annotator --approval "<用户原话>" --acceptance <docs/验收/*.md>',
+    );
+    if (checks.some((item) => item.name === 'test-url' && !item.ok)) {
+      hints.push('用测试站真页面地址，不要用正式站或本地文件。');
+    }
+    if (checks.some((item) => item.name === 'annotator' && !item.ok)) {
+      hints.push('测试站构建需 VITE_ANNOTATOR=1 注入标注；确认手机上能打开标注入口后加 --annotator。');
+    }
+  }
+  return { checks, warnings, hints };
+}
+
+/**
+ * action = ui：准备派 UI 任务。
+ * `--target=existing`（默认）：改已有页面，走真页面标注，不要求原型；
+ * `--target=prototype`：全新页面，走原型检查。
+ */
 function evaluateUi(cwd, flags) {
+  const raw = typeof flags.target === 'string' ? flags.target.trim() : '';
+  const target = raw || 'existing';
+  if (target !== 'existing' && target !== 'prototype') {
+    return {
+      checks: [check('target', false, `--target 只支持 existing / prototype（当前：${target}）`)],
+      hints: ['用法见 docs/流程/闸门检查.md'],
+    };
+  }
+  return target === 'existing' ? evaluateExistingUi(cwd, flags) : evaluatePrototypeUi(cwd, flags);
+}
+
+/** 全新页面：原型模式（外壳 / 真实 CSS / 可标注 / 台账 / 用例 / 确认）。 */
+function evaluatePrototypeUi(cwd, flags) {
   const checks = [];
   const warnings = [];
   const hints = [];

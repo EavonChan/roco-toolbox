@@ -1,4 +1,4 @@
-﻿import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as motherGroupsApi from '../../api/motherGroups';
@@ -99,15 +99,15 @@ afterEach(() => {
 test('有小组时把换蛋的蛋仓原样搬进家园页', async () => {
   saveCurrentGroupId('acc-1', 'g1');
   render(<EggStockView snapshots={[]} />);
-  // 蛋仓列表本体就是组内广场那套（stock-card）
-  expect(await screen.findAllByTestId('stock-card')).toHaveLength(2);
+  // 蛋仓列表本体就是组内广场那套（egg-stock-card）
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
 });
 
 test('本地没记住组 ID、服务端有小组：照样渲染蛋仓，不出现「先加入一个小组」', async () => {
   // 线上场景：账号在组里，但这台设备从没进过组内广场 → localStorage 没有当前组
   expect(readCurrentGroupId('acc-1')).toBeNull();
   render(<EggStockView snapshots={[]} onGoGroups={() => {}} />);
-  expect(await screen.findAllByTestId('stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
   expect(screen.queryByTestId('egg-stock-need-group')).toBeNull();
   // 回落到的组要记住，下次进来不用再等列表
   expect(readCurrentGroupId('acc-1')).toBe('g1');
@@ -131,7 +131,7 @@ test('小组列表还在加载时只说读取中，不先闪「先加入一个�
   expect(screen.getByTestId('egg-stock-loading-groups')).toBeTruthy();
   expect(screen.queryByTestId('egg-stock-need-group')).toBeNull();
   await act(async () => { resolveList([summary]); });
-  expect(await screen.findAllByTestId('stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
 });
 
 test('组列表读失败：不说「没有小组」，给重试', async () => {
@@ -148,7 +148,7 @@ test('没登录时提示先登录，不渲染蛋仓列表', async () => {
   expect(screen.getByTestId('egg-stock-need-account')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '去登录' }));
   expect(onGoAccount).toHaveBeenCalledTimes(1);
-  expect(screen.queryAllByTestId('stock-card')).toHaveLength(0);
+  expect(screen.queryAllByTestId('egg-stock-card')).toHaveLength(0);
   expect(screen.queryByTestId('egg-stock-need-group')).toBeNull();
 });
 
@@ -156,7 +156,7 @@ test('角色切换：一次只显示一个角色，选项带蛋数，默认第�
   h.eggs = [eggOf('a1', 'uid:1', '阿甲'), eggOf('a2', 'uid:1', '阿甲', 3436), eggOf('b1', 'uid:2', '阿乙')];
   render(<SlotHarness />);
   // 默认落在第一个角色（阿甲）的蛋上，不再有「全部角色」
-  expect(await screen.findAllByTestId('stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
   const slot = screen.getByTestId('header-slot');
   const select = within(slot).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
   expect(select.value).toBe('uid:1');
@@ -164,15 +164,15 @@ test('角色切换：一次只显示一个角色，选项带蛋数，默认第�
     .toEqual(['阿甲（2）', '阿乙（1）']);
   expect(within(select).queryByRole('option', { name: '全部角色' })).toBeNull();
   fireEvent.change(select, { target: { value: 'uid:2' } });
-  expect(screen.getAllByTestId('stock-card')).toHaveLength(1);
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(1);
 });
 
 test('默认展示账号角色列表的第一个（主号）：主号没蛋也不落到别的角色', async () => {
   h.eggs = [eggOf('b1', 'uid:2', '阿乙')];
   render(<SlotHarness snapshots={[snapshotOf(1, '阿甲'), snapshotOf(2, '阿乙')]} />);
   // 主号阿甲没有蛋：屏幕应停在他身上并说明，不是自动跳到有蛋的阿乙
-  expect(await screen.findByText('这个角色还没有蛋')).toBeTruthy();
-  expect(screen.queryAllByTestId('stock-card')).toHaveLength(0);
+  expect(await screen.findByText('还没有采集到背包蛋')).toBeTruthy();
+  expect(screen.queryAllByTestId('egg-stock-card')).toHaveLength(0);
   const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
   expect(select.value).toBe('uid:1');
   expect(within(select).getAllByRole('option').map((option) => option.textContent))
@@ -182,7 +182,7 @@ test('默认展示账号角色列表的第一个（主号）：主号没蛋也�
 test('蛋上没带角色名：用本机快照里的账号名顶上，顺序仍按账号列表', async () => {
   h.eggs = [eggOf('a1', 'uid:1', '阿甲'), eggOf('b1', 'uid:2')];
   render(<SlotHarness snapshots={[snapshotOf(2, '阿乙')]} />);
-  expect(await screen.findAllByTestId('stock-card')).toHaveLength(1);
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(1);
   const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
   expect(select.value).toBe('uid:2');
   expect(within(select).getAllByRole('option').map((option) => option.textContent))
@@ -191,7 +191,7 @@ test('蛋上没带角色名：用本机快照里的账号名顶上，顺序仍�
 
 test('只有一个游戏角色：不出现角色筛选，别白占标题行', async () => {
   render(<SlotHarness />);
-  expect(await screen.findAllByTestId('stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
   expect(within(screen.getByTestId('header-slot')).queryByRole('combobox')).toBeNull();
 });
 
@@ -200,7 +200,7 @@ test('横屏蛋仓的标题栏带返回家园，点了回家园页', async () =>
   saveCurrentGroupId('acc-1', 'g1');
   const onBack = vi.fn();
   render(<EggStockView snapshots={[]} onBack={onBack} />);
-  await screen.findAllByTestId('stock-card');
+  await screen.findAllByTestId('egg-stock-card');
   fireEvent.click(screen.getByRole('button', { name: '返回家园' }));
   expect(onBack).toHaveBeenCalledTimes(1);
 });
@@ -281,7 +281,7 @@ test('加载中不抹掉分页记忆：别把「还在读小组」当成空态',
   expect(screen.getByTestId('egg-stock-loading-groups')).toBeTruthy();
   expect(window.localStorage.getItem('roco.homeView')).toBe('stock');
   await act(async () => { resolveList([summary]); });
-  await screen.findAllByTestId('stock-card');
+  await screen.findAllByTestId('egg-stock-card');
   expect(window.localStorage.getItem('roco.homeView')).toBe('stock');
 });
 
@@ -289,6 +289,6 @@ test('有账号有小组时保留分页记忆，不打扰正常回访', async ()
   window.localStorage.setItem('roco.homeView', 'stock');
   saveCurrentGroupId('acc-1', 'g1');
   render(<EggStockView snapshots={[]} />);
-  expect(await screen.findAllByTestId('stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
   expect(window.localStorage.getItem('roco.homeView')).toBe('stock');
 });

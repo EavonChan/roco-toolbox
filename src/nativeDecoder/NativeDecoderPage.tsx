@@ -4,21 +4,25 @@ import { readCollectorState } from '../collector/nativeCollector';
 import { useNearbySnapshot } from '../collector/nearbyStore';
 import { useCaptureProgress } from '../collector/useCaptureProgress';
 import { useNearbyOverlayPush } from '../nearby/useNearbyOverlayPush';
+import { BattleOverlayPush } from './BattleOverlayPush';
 
 /**
- * 安卓前台服务自持解码页（2026-12-02）。
+ * 安卓前台服务自持解码页（2026-12-02，2026-12-07 补战斗球）。
  *
- * `NativeDecodeHost` 用 1x1 的不可见窗口加载 `站点/?nativeDecoder=1`，这里只做两件事：
+ * `NativeDecodeHost` 用 1x1 的不可见窗口加载 `站点/?nativeDecoder=1`，这里只做三件事：
  *
  * 1. 轮询采集状态并驱动 `useCaptureProgress`（live + 后台 + 2MiB 尾窗），持续写
  *    `nearbyStore` / 解码结果；
- * 2. `useNearbyOverlayPush` 把附近面板推给壳（同一个 `BattleOverlayController`）。
+ * 2. `useNearbyOverlayPush` 把附近面板推给壳（同一个 `BattleOverlayController`）；
+ * 3. `BattleOverlayPush` 把战斗球数据推给同一个控制器（2026-12-07 S31）：12-02 只搬了
+ *    面板，球仍由 Activity 主页面推，页面被冻结后球就停在最后一帧。
  *
  * 刻意不挂路由、教程、自动导入、BattleHudOrb：这些都属于主页面，重复挂载会出现
- * 第二个数据源 / 第二个推送方。球本身的表现（命中变色）仍由主页面负责，本轮不动。
+ * 第二个数据源 / 第二个推送方。战斗球这里用的是只推数据、不渲染界面的
+ * `BattleOverlayPush`，命中与字段口径和 `BattleHudOrb` 共用同一组函数。
  *
- * `useNearbyOverlayPush` 要等第一帧解码结果出来才挂载（见组件内注释）：宿主接管的那一刻
- * 面板上已有主页面推的数据，先推空帧会闪一下空白。
+ * 推送要等第一帧解码结果出来才挂载（见组件内注释）：宿主接管的那一刻面板 / 球上已有
+ * 主页面推的数据，先推空帧会闪一下空白 / 把球收起。
  *
  * 页面自身还暴露 `window.__rocoNativeProbe`，壳用它确认「加载的确实是这个最小模式」
  * （只作诊断：壳的存活判定看的是 evaluateJavascript 有没有回执）。
@@ -89,7 +93,12 @@ export function NativeDecoderPage() {
   }, []);
 
   // 最小模式不渲染任何界面：窗口本身只有 1x1、透明且不可触摸
-  return snapshot == null ? null : <OverlayPush />;
+  return snapshot == null ? null : (
+    <>
+      <OverlayPush />
+      <BattleOverlayPush capturing={state?.phase === 'capturing'} />
+    </>
+  );
 }
 
 /**

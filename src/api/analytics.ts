@@ -28,8 +28,19 @@ export function envApiBase(): string {
   return normalizeApiBase(import.meta.env.VITE_API_BASE);
 }
 
-/** 浏览器里保存的 API 基址覆盖；没有就空串。 */
+/**
+ * 浏览器里保存的服务器地址覆盖是否允许生效（RV-23）：只认测试构建 `VITE_ANNOTATOR=1`。
+ *
+ * 正式包（不带该变量）完全忽略 `localStorage.roco.apiBase`，避免任何人在正式站写一个键
+ * 就把接口指到别处；设置里的「服务器地址」行也用同一个构建开关。
+ */
+export function apiOverrideAllowed(): boolean {
+  return import.meta.env.VITE_ANNOTATOR === '1';
+}
+
+/** 浏览器里保存的 API 基址覆盖；正式构建 / 没有覆盖都返回空串。 */
 export function storedApiBase(): string {
+  if (!apiOverrideAllowed()) return '';
   if (typeof window === 'undefined') return '';
   try {
     return normalizeApiBase(window.localStorage.getItem(API_BASE_KEY));

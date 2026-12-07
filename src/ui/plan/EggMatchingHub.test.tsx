@@ -39,6 +39,16 @@ test('竖屏搜索框与「去计划添加」在同一行', () => {
   expect(within(row).getByRole('button', { name: '去计划添加' })).toBeTruthy();
 });
 
+test('第二行三个入口：蛋仓 / 我的货架 / 我的订单', () => {
+  render(<EggMatchingHub {...props} />);
+  expect(screen.getByTestId('egg-hub-entries')).toBeInTheDocument();
+  expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓');
+  expect(screen.getByTestId('egg-hub-entry-shelf')).toHaveTextContent('我的货架');
+  expect(screen.getByTestId('egg-hub-entry-orders')).toHaveTextContent('我的订单');
+  fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
+  expect(screen.getByRole('heading', { name: '我的蛋仓' })).toBeTruthy();
+});
+
 test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的货架入口（不再有组内广场）', async () => {
   const previous = state.eggs;
   state.eggs = [{
@@ -205,16 +215,15 @@ test('retry also retries a failed published-line sync',async()=>{
   view.unmount();data.lines=[];
 });
 
-test('openStock：打开蛋仓屏、无「‹ 返回」，点页头可切回',()=>{
+test('openStock：直接打开蛋仓屏，有「‹ 返回」可回换蛋页',()=>{
   const onStockOpened=vi.fn();
   const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened}/>);
-  // 2026-12-07 口径：普通入口不再有「‹ 返回」，页头常驻，点「我的收集」切回
-  expect(screen.queryByText('‹ 返回')).toBeNull();
-  expect(screen.getByTestId('egg-hub-tab-mine')).toBeTruthy();
-  expect(screen.getByTestId('egg-stock-filter-chips')).toBeTruthy();
+  expect(screen.getByRole('heading',{name:'我的蛋仓'})).toBeTruthy();
   expect(onStockOpened).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
+  fireEvent.click(screen.getByRole('button',{name:'‹ 返回'}));
+  // 没有 onStockBack 时回换蛋页
   expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
+  expect(screen.getByTestId('egg-hub-tab-mine')).toBeTruthy();
   view.unmount();
 });
 
@@ -268,7 +277,7 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     const filters = screen.getByTestId('egg-hub-filters');
     expect(within(filters).getByRole('searchbox')).toBeTruthy();
     expect(within(filters).queryByText('集市')).toBeNull();
-    expect(within(rail).getByTestId('egg-hub-page-stock')).toBeTruthy();
+    expect(within(screen.getByTestId('egg-hub-main')).getByTestId('egg-hub-entries')).toBeTruthy();
     expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();
 
     fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));
