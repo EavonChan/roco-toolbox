@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from './primitives/Button';
+import { serverEnvOf } from './serverEnv';
 
 /** 壳注入的服务器地址接口（浏览器里不存在，所以整个入口只在内测壳里可见）。 */
 export interface ServerBridge {
@@ -24,9 +25,19 @@ declare global {
 
 type Notice = { kind: 'ok' | 'error'; text: string };
 
-/** 1.3 内测包默认地址：测试站（壳返回缺字段时的兜底）。 */
-const DEFAULT_HINT = 'https://test.roco-toolbox.pages.dev';
+/** 正式站地址（壳返回缺字段时的兜底之一）。 */
 const PRODUCTION_HINT = 'https://roco-toolbox.pages.dev';
+
+/**
+ * 壳返回的字段缺失时的默认地址兜底：按当前页面环境推断，不再把测试站域名写死进正式产物。
+ * 测试站 / 预览域用当前 origin；正式站与自定义域名用正式站。
+ */
+function fallbackDefaultUrl(): string {
+  if (typeof window === 'undefined') return PRODUCTION_HINT;
+  return serverEnvOf(window.location.hostname) === 'test'
+    ? window.location.origin
+    : PRODUCTION_HINT;
+}
 
 export function serverBridge(): ServerBridge | undefined {
   return typeof window === 'undefined' ? undefined : window.RocoServer;
@@ -43,11 +54,11 @@ export function readServerInfo(bridge: ServerBridge): ServerInfo {
     const parsed = JSON.parse(bridge.read()) as Partial<ServerInfo>;
     return {
       current: parsed.current ?? '',
-      defaultUrl: parsed.defaultUrl || DEFAULT_HINT,
+      defaultUrl: parsed.defaultUrl || fallbackDefaultUrl(),
       productionUrl: parsed.productionUrl || PRODUCTION_HINT,
     };
   } catch {
-    return { current: '', defaultUrl: DEFAULT_HINT, productionUrl: PRODUCTION_HINT };
+    return { current: '', defaultUrl: fallbackDefaultUrl(), productionUrl: PRODUCTION_HINT };
   }
 }
 
@@ -86,15 +97,19 @@ export function toggleServer(bridge: ServerBridge): ServerSwitchResult {
 }
 
 /**
- * 服务器地址（2026-11-09）：只有壳里连点版本号 5 次才会出现。
+ * 服务器地址（2026-11-09）：只有壳里连点版本号 5 次才会出现（2026-12-07 起连点只打开本面板，不再自动切站）。
  *
- * <p>保存前壳会真的打一次 `{地址}/api/health`，正文里没有 `ok:true` 就不保存，
- * 失败原因原样显示在这里，避免用户把客户端指成白屏却不知道哪一步错了。</p>
+ * <p>打开时只读壳里的当前地址，不探活；保存前壳会真的打一次 `{地址}/api/health`，
+ * 正文里没有 `ok:true` 就不保存，失败原因原样显示在这里，避免用户把客户端指成白屏却不知道哪一步错了。</p>
+ *
+ * <p>要切站必须由用户点「切到正式站 / 切到测试站」或保存一个新地址，不再由连点被动触发。</p>
  */
 export function ServerAddressPanel({ onClose }: { onClose: () => void }) {
   const bridge = serverBridge();
   const [info, setInfo] = useState<ServerInfo>(() =>
-    bridge ? readServerInfo(bridge) : { current: '', defaultUrl: DEFAULT_HINT, productionUrl: PRODUCTION_HINT },
+    bridge
+      ? readServerInfo(bridge)
+      : { current: '', defaultUrl: fallbackDefaultUrl(), productionUrl: PRODUCTION_HINT },
   );
   const [value, setValue] = useState(info.current);
   const [busy, setBusy] = useState(false);
@@ -102,13 +117,14 @@ export function ServerAddressPanel({ onClose }: { onClose: () => void }) {
 
   if (!bridge) return null;
 
-  const run = (action: () => string) => {
+  const run = (action: () => string | ServerSwitchResult) => {
     setBusy(true);
     setNotice(null);
     // 桥调用是同步阻塞的（探活最多 5 秒），先让「探活中…」画出来再进桥
     window.setTimeout(() => {
       try {
-        const result = parseResult(action());
+        const raw = action();
+        const result = typeof raw === 'string' ? parseResult(raw) : raw;
         setNotice({ kind: result.ok ? 'ok' : 'error', text: result.message });
         if (result.ok && result.baseUrl) {
           setInfo((previous) => ({ ...previous, current: result.baseUrl }));
@@ -140,6 +156,10 @@ export function ServerAddressPanel({ onClose }: { onClose: () => void }) {
   const currentKind = info.current === info.defaultUrl
     ? `${defaultKind}（默认）`
     : info.current === info.productionUrl ? '正式服' : '自定义';
+  // 快捷切站只给「自家两个地址」：公开包默认就是正式站时没有另一站可切，按钮不显示。
+  const canSwitch = info.defaultUrl !== info.productionUrl;
+  const toggleTarget = info.current === info.defaultUrl ? info.productionUrl : info.defaultUrl;
+  const toggleLabel = toggleTarget === info.productionUrl ? '切到正式站' : '切到测试站';
 
   return (
     <section
@@ -198,10 +218,21 @@ export function ServerAddressPanel({ onClose }: { onClose: () => void }) {
         onChange={(event) => setValue(event.target.value)}
       />
 
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" busy={busy} onClick={save} data-testid="server-address-save">
           保存并重载
         </Button>
+        {canSwitch ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => run(() => toggleServer(bridge))}
+            data-testid="server-address-toggle"
+          >
+            {toggleLabel}
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="secondary"

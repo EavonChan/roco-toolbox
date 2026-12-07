@@ -12,12 +12,69 @@ import { newUuid } from '../shared/uuid';
 const DEVICE_KEY = 'roco.deviceId';
 const OPT_OUT_KEY = 'roco.analyticsOff';
 const TOKEN_KEY = 'roco.deviceToken';
+/** 浏览器里「服务器地址」的覆盖值；换站等于换身份，保存后由页面重载生效 */
+export const API_BASE_KEY = 'roco.apiBase';
 const MAX_QUEUE = 200;
 const BATCH_SIZE = 20;
 const FLUSH_INTERVAL_MS = 15_000;
 
+/** 去掉首尾空白和末尾斜杠：所有调用方都直接拼 `${API_BASE}/api/...`。 */
+export function normalizeApiBase(raw: string | null | undefined): string {
+  return (raw ?? '').trim().replace(/\/+$/, '');
+}
+
+/** 构建期指定的 API 基址（`VITE_API_BASE`），没有就是空串。 */
+export function envApiBase(): string {
+  return normalizeApiBase(import.meta.env.VITE_API_BASE);
+}
+
+/** 浏览器里保存的 API 基址覆盖；没有就空串。 */
+export function storedApiBase(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return normalizeApiBase(window.localStorage.getItem(API_BASE_KEY));
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredApiBase(base: string): string {
+  const normalized = normalizeApiBase(base);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(API_BASE_KEY, normalized);
+  }
+  return normalized;
+}
+
+export function clearStoredApiBase(): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.removeItem(API_BASE_KEY);
+}
+
+/**
+ * 解析当前 API 基址：浏览器覆盖 > 构建期 `VITE_API_BASE` > dev 兜底 > 同源相对路径。
+ *
+ * 生产构建默认是空串，所有接口走同源 `/api/...`；自托管（dist 放在别的域名下）时
+ * 用 `VITE_API_BASE=https://... npm run build` 指定，或在测试构建里从设置里改。
+ */
+export function resolveApiBase(input: {
+  storedBase?: string | null;
+  envBase?: string | null;
+  isDev?: boolean;
+}): string {
+  return (
+    normalizeApiBase(input.storedBase) ||
+    normalizeApiBase(input.envBase) ||
+    (input.isDev ? 'https://roco-toolbox.pages.dev' : '')
+  );
+}
+
 /** 本地 dev 时前端跑在 vite（没有 /api），指向线上 Pages；线上与 API 同域，走相对路径 */
-export const API_BASE = import.meta.env.DEV ? 'https://roco-toolbox.pages.dev' : '';
+export const API_BASE = resolveApiBase({
+  storedBase: storedApiBase(),
+  envBase: import.meta.env.VITE_API_BASE,
+  isDev: import.meta.env.DEV,
+});
 
 interface QueuedEvent {
   name: string;

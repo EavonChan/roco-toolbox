@@ -335,7 +335,7 @@ describe('Profile（我的）', () => {
     expect(version.contains(screen.getByTestId('env-badge'))).toBe(true);
   });
 
-  test('连点版本号 5 次在测试站 / 正式站之间互切，浏览器里没有反应', () => {
+  test('连点版本号 5 次只打开服务器地址面板，不再自动切站（浏览器里没有反应）', () => {
     vi.useFakeTimers();
     try {
       const TEST_URL = 'https://test.roco-toolbox.pages.dev';
@@ -349,7 +349,6 @@ describe('Profile（我的）', () => {
         vi.advanceTimersByTime(60);
       });
       expect(screen.queryByTestId('server-address-panel')).toBeNull();
-      expect(screen.queryByTestId('server-switch-notice')).toBeNull();
 
       const apply = vi.fn(() =>
         JSON.stringify({ ok: true, message: '已切换到正式服，正在重新加载。', baseUrl: PROD_URL }),
@@ -360,32 +359,40 @@ describe('Profile（我的）', () => {
         reset: () => '{}',
       };
       for (let tap = 0; tap < 4; tap += 1) fireEvent.click(version);
-      expect(apply).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('server-address-panel')).toBeNull();
 
       fireEvent.click(version);
       act(() => {
         vi.advanceTimersByTime(60);
       });
+      // 第 5 次只打开面板：不再自动 toggle / 探活
+      expect(screen.getByTestId('server-address-panel')).toBeTruthy();
+      expect(apply).not.toHaveBeenCalled();
+
+      // 要切站必须由用户点面板里的快捷按钮
+      fireEvent.click(screen.getByTestId('server-address-toggle'));
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
       expect(apply).toHaveBeenCalledTimes(1);
       expect(apply).toHaveBeenCalledWith(PROD_URL);
-      // 成功时壳会重载页面，不打开手动面板
-      expect(screen.queryByTestId('server-address-panel')).toBeNull();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  test('连点快切失败时打开服务器地址面板并显示原因', () => {
+  test('面板打开时不自动探活；输入错误地址才调用壳并显示原因', () => {
     vi.useFakeTimers();
     try {
       const message = '探活失败：https://roco-toolbox.pages.dev/api/health 超时，地址没有保存。';
+      const apply = vi.fn(() => JSON.stringify({ ok: false, message, baseUrl: '' }));
       window.RocoServer = {
         read: () => JSON.stringify({
           current: 'https://test.roco-toolbox.pages.dev',
           defaultUrl: 'https://test.roco-toolbox.pages.dev',
           productionUrl: 'https://roco-toolbox.pages.dev',
         }),
-        apply: () => JSON.stringify({ ok: false, message, baseUrl: '' }),
+        apply,
         reset: () => '{}',
       };
       renderProfile('identity');
@@ -396,8 +403,20 @@ describe('Profile（我的）', () => {
         vi.advanceTimersByTime(60);
       });
 
-      expect(screen.getByTestId('server-switch-notice')).toHaveTextContent('探活失败');
       expect(screen.getByTestId('server-address-panel')).toBeTruthy();
+      expect(apply).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByTestId('server-address-input'), {
+        target: { value: 'https://bad.example.com' },
+      });
+      fireEvent.click(screen.getByTestId('server-address-save'));
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
+
+      expect(apply).toHaveBeenCalledWith('https://bad.example.com');
+      expect(screen.getByTestId('server-address-notice')).toHaveTextContent('探活失败');
+      expect(screen.getByTestId('server-address-notice')).toHaveTextContent('地址没有保存');
     } finally {
       vi.useRealTimers();
     }
