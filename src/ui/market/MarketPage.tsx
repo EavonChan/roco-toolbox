@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  availableBalance,
-  frozenBalance,
   hasSignedInToday,
   PRICE_MAX,
   PRICE_MIN,
@@ -20,7 +18,7 @@ import { CARD } from '../primitives/styles';
 import { EggArt } from '../plan/EggStockPanel';
 import { EggGroupCard } from '../plan/EggGroupCard';
 import { MarketEggCard } from './MarketEggCard';
-import { buy, cancelMine, setPrice, signInToday } from './marketActions';
+import { setPrice } from './marketActions';
 import { marketErrorText } from './marketServerModel';
 import { countOnShelf, pricedEggIdsOf } from './shelfSelector';
 import {
@@ -31,7 +29,6 @@ import {
   activeOrderForEgg,
   isSold,
   listingStatusText,
-  listingIdOf,
   marketEggOf,
   marketEggs,
   matchesFilters,
@@ -53,8 +50,9 @@ import {
 /**
  * 集市页（2026-12-06 第 2 段；同日下午接蛋仓真实蛋 + 筛选）。
  *
- * 蛋来自蛋仓（`eggs` 与 `EggStockPanel` 同一份），价格 / 订单 / 积分在本地
- * `marketStore`；蛋仓「挂出」只是可换标记，集市「上架」必须填价后才出现在在售里。
+ * 蛋来自蛋仓（`eggs` 与 `EggStockPanel` 同一份）；积分只认服务端（2026-12-08 用户口径：
+ * 本地账本作废），没有 `data.points` 时余额写「—」，购买 / 签到 / 撤单都必须先登录。
+ * 蛋仓「挂出」只是可换标记，集市「上架」必须填价后才出现在在售里。
  * 版式沿用已确认原型（三 tab + ×N 聚合卡）。
  *
  * 2026-12-06 卡片移植：点组卡不再行内展开，改为 `ModalSurface` 悬浮窗，窗内两列网格渲染
@@ -107,7 +105,7 @@ export interface MarketPageProps {
   onChange: (next: MarketData) => void;
   /** 蛋仓「下架」：与 EggStockPanel 的 `{type:'list', id, listed}` 同一个 action。 */
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
-  /** 服务端动作；不传 = 保持本地演示账本（未登录 / 旧测试）。 */
+  /** 服务端动作；不传 = 未登录，只展示商品与蛋，购买 / 签到 / 撤单不可用。 */
   actions?: MarketActions;
   /** 服务端读取状态：登录页 / 网络失败 / 重试。 */
   server?: MarketServerNotice;
@@ -151,9 +149,13 @@ export function MarketPage({
   const [pendingEggId, setPendingEggId] = useState<string | null>(null);
   const [actionPending, setActionPending] = useState(false);
 
-  const available = data.points?.available ?? availableBalance(stateOf(data), me);
-  const settling = data.points?.settling ?? frozenBalance(stateOf(data), me);
-  const signed = hasSignedInToday(stateOf(data), me, now);
+  // 积分只认服务端（2026-12-08 用户口径）：只有 `serverMode` 快照里的 points 才算数；
+  // 没有就写「—」，不再回退本地账本，也不显示缓存里的旧服务端数字。
+  const serverPoints = data.serverMode === true ? data.points : undefined;
+  const available = serverPoints?.available ?? null;
+  const settling = serverPoints?.settling ?? null;
+  const loggedIn = Boolean(actions);
+  const signed = loggedIn && data.serverMode === true && hasSignedInToday(stateOf(data), me, now);
   const actionBusy = busy || actionPending;
   const groups = useMemo(
     () => browseGroups(data, eggs, me, filters, sort),
@@ -251,18 +253,6 @@ export function MarketPage({
       : []),
   ];
 
-  const run = (produce: () => MarketData, done: string): void => {
-    setError('');
-    setNotice('');
-    try {
-      onChange(produce());
-      setNotice(done);
-      setSheet(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '操作失败');
-    }
-  };
-
   /** 服务端动作统一入口：防重复提交、401/网络失败映射、成功后关弹层。 */
   const perform = (action: () => Promise<void>, done: string): void => {
     if (actionPending) return;
@@ -288,14 +278,11 @@ export function MarketPage({
   const confirmSheet = (): void => {
     if (!sheet) return;
     if (sheet.kind === 'buy') {
-      if (actions) {
-        perform(() => actions.buy(sheet.egg), `已下单：结算中 ${sheet.price} 分，等卖家交付后确认。`);
+      if (!actions) {
+        setError('登录后才能购买');
         return;
       }
-      run(
-        () => buy(data, eggs, listingIdOf(sheet.egg.id), me, now),
-        `已下单：结算中 ${sheet.price} 分，等卖家交付后确认。`,
-      );
+      perform(() => actions.buy(sheet.egg), `已下单：结算中 ${sheet.price} 分，等卖家交付后确认。`);
       return;
     }
     const value = Number(price);
@@ -400,8 +387,16 @@ export function MarketPage({
    * 这里不补默认值。
    */
   const eggCard = (row: MarketRow) => {
-    const poor = available < row.price!;
-    const buyTitle = row.ordered ? '已被下单' : row.own ? '自己的上架' : poor ? '积分不足' : undefined;
+    const poor = available == null || available < row.price!;
+    const buyTitle = row.ordered
+      ? '已被下单'
+      : row.own
+        ? '自己的上架'
+        : available == null
+          ? '登录后购买'
+          : poor
+            ? '积分不足'
+            : undefined;
     return (
       <MarketEggCard
         key={row.egg.id}
@@ -419,6 +414,11 @@ export function MarketPage({
         }}
         onBuy={() => {
           if (row.own || row.ordered) return;
+          if (available == null) {
+            setNotice('');
+            setError('登录后才能购买');
+            return;
+          }
           if (poor) {
             setNotice('');
             setError('积分不足');
@@ -591,21 +591,18 @@ export function MarketPage({
             const statusText = side === 'sell' && order.status === 'placed'
               ? '已下单，等你交付'
               : orderStatusText(order);
-            const canCancel = side === 'buy'
+            const canCancel = !!actions && (side === 'buy'
               ? order.status === 'placed'
-              : order.status === 'placed' || order.status === 'delivered';
+              : order.status === 'placed' || order.status === 'delivered');
             const canShip = !!actions && side === 'sell' && order.status === 'placed';
             const canConfirm = !!actions && side === 'buy' &&
               (order.status === 'placed' || order.status === 'delivered');
             const cancel = () => {
-              if (actions) {
-                perform(() => actions.cancel(order.id), `已撤单：${order.price} 分退回，已重新上架。`);
+              if (!actions) {
+                setError('登录后才能撤单');
                 return;
               }
-              run(
-                () => cancelMine(data, order.id, now),
-                `已撤单：${order.price} 分退回，已重新上架。`,
-              );
+              perform(() => actions.cancel(order.id), `已撤单：${order.price} 分退回，已重新上架。`);
             };
             return (
               <div
@@ -853,22 +850,23 @@ export function MarketPage({
           data-tour="market-balance"
           className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] tabular-nums text-emerald-700"
         >
-          {`可用 ${available} · 结算中 ${settling}`}
+          {`可用 ${available ?? '—'} · 结算中 ${settling ?? '—'}`}
         </span>
         <Button
           size="sm"
           variant={signed ? 'secondary' : 'primary'}
           data-testid="market-signin"
-          disabled={signed || actionBusy}
+          disabled={!loggedIn || signed || actionBusy}
+          title={!loggedIn ? '登录后签到' : undefined}
           onClick={() => {
-            if (actions) {
-              perform(() => actions.signIn(), `已签到：+${SIGN_IN_POINTS} 分`);
+            if (!actions) {
+              setError('登录后才能签到');
               return;
             }
-            run(() => signInToday(data, me, now), `已签到：+${SIGN_IN_POINTS} 分`);
+            perform(() => actions.signIn(), `已签到：+${SIGN_IN_POINTS} 分`);
           }}
         >
-          {signed ? '今日已签' : actionBusy ? '签到中' : `签到 +${SIGN_IN_POINTS}`}
+          {!loggedIn ? '签到' : signed ? '今日已签' : actionBusy ? '签到中' : `签到 +${SIGN_IN_POINTS}`}
         </Button>
       </div>
 

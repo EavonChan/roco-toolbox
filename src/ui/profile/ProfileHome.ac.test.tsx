@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { emptyMarketData } from '../market/marketModel';
-import { marketStore, resetMarketStoreForTest } from '../market/marketStore';
+import type { MarketOrderView } from '../../api/market';
+import { resetMarketStoreForTest } from '../market/marketStore';
+import { resetServerMarketForTest, seedServerMarketForTest } from '../market/serverMarketStore';
 import { ProfileHome } from './ProfileHome';
 import { makeCtx, sampleSnapshot } from './testContext';
 import type { ProfilePageContext } from './types';
@@ -28,6 +29,7 @@ const NOW = Date.UTC(2026, 11, 7, 1, 30);
 
 beforeEach(() => {
   resetMarketStoreForTest();
+  resetServerMarketForTest();
   window.localStorage.clear();
 });
 
@@ -36,28 +38,37 @@ afterEach(cleanup);
 /** S1 的角色名（故意与账号名「测试甲」区分，避免文本断言撞车）。 */
 const S1_ROLES = ['大号', '小号'];
 
-/** S1 的本地积分账本：可用 1,240、在途 1 待发货 + 2 待确认。 */
+/** S1 的服务端积分快照：可用 1,240、在途 1 待发货 + 2 待确认。 */
 function seedMarketForS1(): void {
-  const order = (id: string, status: 'placed' | 'delivered') => ({
+  const order = (id: string, overrides: Partial<MarketOrderView> = {}): MarketOrderView => ({
     id,
     listingId: `l-${id}`,
-    eggId: `e-${id}`,
-    sellerAccountId: 'seller',
     buyerAccountId: 'acc-1',
+    sellerAccountId: 'seller',
     price: 10,
-    status,
+    status: 'shipped',
     createdAt: NOW,
-    ...(status === 'delivered' ? { deliveredAt: NOW } : {}),
+    shippedAt: NOW,
+    remindCount: 0,
+    completedAt: null,
+    cancelledAt: null,
+    eggKey: `e-${id}`,
+    eggSnapshot: null,
+    listingStatus: 'ordered',
+    buyerName: null,
+    sellerName: null,
+    side: 'buy',
+    ...overrides,
   });
-  marketStore.set({
-    ...emptyMarketData(),
-    ledger: [{ id: 'init-1', accountId: 'acc-1', delta: 1240, reason: 'init', at: NOW }],
+  seedServerMarketForTest('acc-1', {
+    points: { available: 1240, settling: 0 },
+    ledger: [{ id: 'init-1', delta: 1240, kind: 'initial', refId: null, createdAt: NOW }],
     orders: [
       // 我是卖家、settling → 待发货 1
-      { ...order('placed-1', 'placed'), sellerAccountId: 'acc-1', buyerAccountId: 'buyer' },
+      order('placed-1', { sellerAccountId: 'acc-1', buyerAccountId: 'buyer', status: 'settling', shippedAt: null }),
       // 我是买家、shipped → 待确认 2
-      order('delivered-1', 'delivered'),
-      order('delivered-2', 'delivered'),
+      order('delivered-1'),
+      order('delivered-2'),
     ],
   });
 }

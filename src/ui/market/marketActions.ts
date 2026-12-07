@@ -1,32 +1,13 @@
-import {
-  cancelByBuyer,
-  initPoints,
-  placeOrder,
-  signIn,
-  PRICE_MAX,
-  PRICE_MIN,
-  type MarketState,
-} from '../../domain/market';
-import type { WorkflowEgg } from '../../shared/eggWorkflow';
-import {
-  activeOrderForEgg,
-  stateOf,
-  stateWithListings,
-  type MarketData,
-} from './marketModel';
+import { PRICE_MAX, PRICE_MIN } from '../../domain/market';
+import { activeOrderForEgg, type MarketData } from './marketModel';
 
 /**
- * 集市页的状态迁移（2026-12-06 第 2 段；同日下午改为吃蛋仓真实蛋）。
+ * 集市页的价格动作（2026-12-06 第 2 段；2026-12-08 收缩）。
  *
- * 钱与单据的规则全部在 `src/domain/market.ts`（本文件不改它们，只做投影/合并）；
- * 这里只负责「价格」这份本地状态，以及把领域层返回的 orders / ledger 写回去。
+ * 2026-12-08 用户口径「积分只存服务端」后，本文件只剩**不涉及积分**的本地价格写入：
+ * 未登录时集市只是只读演示，上架 / 改价仍是本地演示数据。签到 / 买 / 卖 / 退款
+ * 全部走 `/api/points/*`、`/api/market/*`（见 `MarketPane`），不再有本地积分路径。
  */
-const merge = (data: MarketData, next: MarketState): MarketData => ({
-  ...data,
-  orders: next.orders,
-  ledger: next.ledger,
-});
-
 const fail = (message: string): never => {
   throw new Error(message);
 };
@@ -36,13 +17,6 @@ const assertPrice = (price: number): void => {
     fail(`价格必须是 ${PRICE_MIN}~${PRICE_MAX} 的整数`);
   }
 };
-
-export function ensureAccountInit(data: MarketData, accountId: string, at: number): MarketData {
-  if (data.ledger.some((entry) => entry.accountId === accountId && entry.reason === 'init')) {
-    return data;
-  }
-  return merge(data, initPoints(stateOf(data), accountId, at));
-}
 
 /**
  * 上架价 / 改价。蛋仓「挂出」只负责可换标记，价格在这里写：
@@ -57,25 +31,4 @@ export function setPrice(
   assertPrice(price);
   if (activeOrderForEgg(data, eggId)) fail('已有订单，需先撤单或等单子结束');
   return { ...data, prices: { ...data.prices, [eggId]: { price, at } } };
-}
-
-/** 下单：把买家积分记入结算中（领域层校验不能买自己 / 已被下单 / 积分不足）。 */
-export function buy(
-  data: MarketData,
-  eggs: readonly WorkflowEgg[],
-  listingId: string,
-  me: string,
-  at: number,
-): MarketData {
-  return merge(data, placeOrder(stateWithListings(data, eggs), { listingId, buyerAccountId: me, at }));
-}
-
-/** 买家撤单：交付前全额退回，商品重新上架。 */
-export function cancelMine(data: MarketData, orderId: string, at: number): MarketData {
-  return merge(data, cancelByBuyer(stateOf(data), orderId, at));
-}
-
-/** 签到：+50 / 日（重复签到抛「今天已签到」）。 */
-export function signInToday(data: MarketData, me: string, at: number): MarketData {
-  return merge(data, signIn(stateOf(data), me, at));
 }

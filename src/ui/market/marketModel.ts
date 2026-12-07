@@ -19,8 +19,12 @@ export interface MarketPrice {
 export interface MarketData {
   prices: Record<string, MarketPrice>;
   orders: MarketOrder[];
+  /**
+   * 服务端账本（`serverMode` 时由 `/api/points/ledger` 投影而来）。
+   * 未登录时只可能是旧演示数据，**不得用来算积分余额**（2026-12-08 用户口径）。
+   */
   ledger: MarketState['ledger'];
-  /** 服务端积分余额（接表后以它为准；缺失时回退本地账本求和）。 */
+  /** 服务端积分余额（唯一权威；缺失 = 未登录 / 未就绪，UI 显示「登录后查看」）。 */
   points?: { available: number; settling: number };
   /** true = 本份数据来自服务端（我的货架可列出全部自己的背包蛋）。 */
   serverMode?: boolean;

@@ -194,35 +194,52 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
             <button
               type="button"
               data-testid="profile-entry-points-signin"
-              disabled={points.signedToday || points.pending}
-              title={points.error || undefined}
+              disabled={points.available == null || points.signedToday || points.pending}
+              title={points.available == null ? '登录后查看' : points.error || undefined}
               onClick={(event) => {
                 // 点签到只签到，不跳积分明细（2026-12-06 口径）。
                 event.stopPropagation();
                 points.signIn();
               }}
               className={`inline-flex min-h-6 shrink-0 items-center justify-center rounded-md px-2 text-[10.5px] font-semibold transition-colors max-[340px]:px-1.5 max-[340px]:text-[9.5px] ${
-                points.signedToday
+                points.available == null || points.signedToday
                   ? 'border border-line bg-surface text-ink-muted'
                   : 'border border-accent bg-accent text-on-accent active:opacity-80'
               }`}
             >
-              {points.signedToday ? '已签' : points.pending ? '签到中' : '签到'}
+              {points.available == null
+                ? '签到'
+                : points.signedToday
+                  ? '已签'
+                  : points.pending
+                    ? '签到中'
+                    : '签到'}
             </button>
           </div>
           <div
             data-testid="profile-entry-points-line"
             className="mt-1.5 flex min-w-0 items-baseline gap-[5px] overflow-hidden whitespace-nowrap"
           >
-            <span
-              data-testid="profile-entry-points-value"
-              className="text-[20px] font-bold leading-none tracking-[-.2px] text-emerald-600"
-            >
-              {formatPoints(points.available)}
-            </span>
-            <span className="text-[10px] leading-none text-ink-muted" data-testid="profile-entry-points-unit">
-              分
-            </span>
+            {points.available == null ? (
+              <span
+                data-testid="profile-entry-points-value"
+                className="text-[12px] font-semibold leading-none text-ink-muted"
+              >
+                登录后查看
+              </span>
+            ) : (
+              <>
+                <span
+                  data-testid="profile-entry-points-value"
+                  className="text-[20px] font-bold leading-none tracking-[-.2px] text-emerald-600"
+                >
+                  {formatPoints(points.available)}
+                </span>
+                <span className="text-[10px] leading-none text-ink-muted" data-testid="profile-entry-points-unit">
+                  分
+                </span>
+              </>
+            )}
           </div>
         </div>
       </Card>

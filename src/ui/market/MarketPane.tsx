@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   cancelMarketOrder,
   confirmMarketOrder,
@@ -11,7 +11,7 @@ import {
 } from '../../api/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { MarketPage, type MarketActions } from './MarketPage';
-import { ensureMarketReady, marketStore } from './marketStore';
+import { marketStore } from './marketStore';
 import { mergeServerEggs, serverMarketData } from './marketServerModel';
 import { refreshServerMarket, useServerMarket } from './serverMarketStore';
 
@@ -39,13 +39,6 @@ export function MarketPane({
   const local = marketStore.use();
   const server = useServerMarket(me || null);
   const serverMode = Boolean(me) && server.loaded && server.status === 'ready';
-
-  useEffect(() => {
-    if (!me || serverMode) return;
-    const current = marketStore.get();
-    const next = ensureMarketReady(current, me, Date.now());
-    if (next !== current) marketStore.set(next);
-  }, [local, me, serverMode]);
 
   const data = useMemo(
     () => (serverMode ? serverMarketData(server, me) : local),
@@ -114,7 +107,10 @@ export function MarketPane({
       busy={busy || (Boolean(me) && server.status === 'loading')}
       embedded
       initialTab={initialTab}
-      onChange={(next) => marketStore.set(next)}
+      onChange={(next) => {
+        // 服务端模式不把快照（尤其 points / serverMode）写回本地；本地只留演示价格。
+        if (!serverMode) marketStore.set(next);
+      }}
       onToggleListed={onToggleListed}
       actions={serverMode ? actions : undefined}
       server={{

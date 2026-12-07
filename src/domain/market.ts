@@ -95,16 +95,22 @@ const fail = (message: string): never => {
   throw new Error(message);
 };
 
+/**
+ * 本地积分账本函数（2026-12-08 起 **deprecated**）。
+ *
+ * 用户口径：积分只存服务端，本地旧账本作废。UI 不得再用这些函数算余额；
+ * 函数保留只因领域单测仍在覆盖历史规则，后续可整体删除。
+ */
 export const accountBalance = (state: MarketState, accountId: string): number =>
   state.ledger.filter((e) => e.accountId === accountId).reduce((sum, e) => sum + e.delta, 0);
 
-/** 冻结分 = 还在途（placed / delivered）订单的价格之和。 */
+/** @deprecated 2026-12-08：积分只存服务端，UI 不许用本地账本算冻结额。 */
 export const frozenBalance = (state: MarketState, accountId: string): number =>
   state.orders
     .filter((o) => o.buyerAccountId === accountId && (o.status === 'placed' || o.status === 'delivered'))
     .reduce((sum, o) => sum + o.price, 0);
 
-/** 可用余额：hold 下单时已从账本扣掉，所以账本和就是可用；冻结额单独展示。 */
+/** @deprecated 2026-12-08：积分只存服务端，UI 不许用本地账本算可用余额。 */
 export const availableBalance = (state: MarketState, accountId: string): number =>
   accountBalance(state, accountId);
 
@@ -121,6 +127,7 @@ const entry = (accountId: string, delta: number, reason: PointsReason, at: numbe
  * 所有迁移都保持传入对象的具体类型（`T extends MarketState`）：UI 的展示数据
  * （蛋资料 / 上架池）挂在同一份 state 上，纯函数只改账本与单据，不能把它降级成 MarketState。
  */
+/** @deprecated 2026-12-08：积分只存服务端，UI 不再补本地初始分。 */
 export function initPoints<T extends MarketState>(state: T, accountId: string, at: number, amount = 100): T {
   if (state.ledger.some((e) => e.accountId === accountId && e.reason === 'init')) {
     fail('该账号已经领过初始积分');
@@ -136,7 +143,8 @@ export function hasSignedInToday(state: MarketState, accountId: string, at: numb
   );
 }
 
-/** 每日签到：+50，同一天第二次直接抛「今天已签到」（AC-10 / AC-12）。 */
+/** 每日签到：+50，同一天第二次直接抛「今天已签到」（AC-10 / AC-12）。
+ *  @deprecated 2026-12-08：签到只走 `POST /api/points/signin`，本地不再记「今天签过」。 */
 export function signIn<T extends MarketState>(state: T, accountId: string, at: number): T {
   if (hasSignedInToday(state, accountId, at)) fail('今天已签到');
   return { ...state, ledger: [...state.ledger, entry(accountId, SIGN_IN_POINTS, 'sign-in', at)] };
@@ -199,6 +207,7 @@ export function unlist<T extends MarketState>(state: T, listingId: string, at: n
   };
 }
 
+/** @deprecated 2026-12-08：买卖只走 `/api/market/*`，本地不再写积分。 */
 export function placeOrder<T extends MarketState>(
   state: T,
   input: { listingId: string; buyerAccountId: string; at: number },
@@ -260,6 +269,7 @@ const cancel = <T extends MarketState>(state: T, orderId: string, at: number): T
 };
 
 /** 买家撤单：卖家交付前可用；交付后视为争议，走人工，不在本函数里自动处理。 */
+/** @deprecated 2026-12-08：退款只走 `/api/market/orders/:id/cancel`，本地不再写积分。 */
 export function cancelByBuyer<T extends MarketState>(state: T, orderId: string, at: number): T {
   const order = state.orders.find((o) => o.id === orderId) ?? fail('订单不存在');
   if (order.status !== 'placed') fail('卖家已交付，撤单需人工处理');

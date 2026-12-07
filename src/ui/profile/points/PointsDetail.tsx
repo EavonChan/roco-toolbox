@@ -3,11 +3,11 @@ import { formatPoints, pointsReasonLabel } from './pointsFormat';
 import { useProfilePoints } from './useProfilePoints';
 
 /**
- * 积分明细页（2026-12-07，我的页新增）。
+ * 积分明细页（2026-12-07，2026-12-08 改为只读服务端）。
  *
  * 结构来自已确认原型 `my-page.html` 的第二页：
  * 返回行 → 可用 / 结算中 → 积分流水 → 签到记录。
- * 数据全部来自同一本本地积分账本（见 `useProfilePoints`）。
+ * 数字与流水全部来自服务端（见 `useProfilePoints`）；未登录只写「登录后查看」，不读本地账本。
  */
 const CLOCK = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
@@ -106,6 +106,11 @@ export function PointsDetail({
           {points.error}
         </p>
       ) : null}
+      {points.available == null ? (
+        <p data-testid="points-login-hint" className="rounded-lg bg-amber-50 px-2 py-1 text-meta text-amber-800">
+          登录后查看积分与流水
+        </p>
+      ) : null}
       <section
         data-testid="points-summary"
         className="rounded-card border border-line bg-surface p-s3 shadow-card"
@@ -115,18 +120,22 @@ export function PointsDetail({
             <p className="text-meta text-ink-muted">可用积分</p>
             <b
               data-testid="points-available"
-              className="mt-0.5 block text-[24px] leading-8 text-ink-strong tabular-nums"
+              className={`mt-0.5 block leading-8 text-ink-strong tabular-nums ${
+                points.available == null ? 'text-[14px]' : 'text-[24px]'
+              }`}
             >
-              {formatPoints(points.available)}
+              {points.available == null ? '登录后查看' : formatPoints(points.available)}
             </b>
           </div>
           <div data-testid="points-settling-box">
             <p className="text-meta text-ink-muted">结算中积分</p>
             <b
               data-testid="points-settling"
-              className="mt-0.5 block text-[24px] leading-8 text-ink-strong tabular-nums"
+              className={`mt-0.5 block leading-8 text-ink-strong tabular-nums ${
+                points.settling == null ? 'text-[14px]' : 'text-[24px]'
+              }`}
             >
-              {formatPoints(points.settling)}
+              {points.settling == null ? '—' : formatPoints(points.settling)}
             </b>
           </div>
         </div>

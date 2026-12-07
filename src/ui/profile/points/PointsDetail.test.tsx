@@ -1,11 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { MarketLedgerEntry } from '../../../api/market';
 import { emptyMarketData } from '../../market/marketModel';
 import { marketStore, resetMarketStoreForTest } from '../../market/marketStore';
 import { resetServerMarketForTest, seedServerMarketForTest } from '../../market/serverMarketStore';
 import { PointsDetail } from './PointsDetail';
 
-/** 积分明细页（2026-12-07）：可用 / 结算中 / 流水 / 签到记录四块都要出现。 */
+/**
+ * 积分明细页（2026-12-07；2026-12-08 改为只读服务端）：
+ * 可用 / 结算中 / 流水 / 签到记录四块都要出现；未登录只写「登录后查看」，不读本地账本。
+ */
 const NOW = Date.now();
 const DAY = 86_400_000;
 
@@ -20,41 +24,30 @@ afterEach(() => {
   resetServerMarketForTest();
 });
 
-function seed() {
-  marketStore.set({
-    ...emptyMarketData(),
+const ledgerEntry = (
+  id: string,
+  delta: number,
+  kind: MarketLedgerEntry['kind'],
+  createdAt: number,
+): MarketLedgerEntry => ({ id, delta, kind, refId: null, createdAt });
+
+function seedServer() {
+  seedServerMarketForTest('acc-1', {
+    points: { available: 185, settling: 75 },
     ledger: [
-      { id: 'init', accountId: 'acc-1', delta: 100, reason: 'init', at: NOW - 3 * DAY },
-      {
-        id: 'sign-today',
-        accountId: 'acc-1',
-        delta: 50,
-        reason: 'sign-in',
-        at: NOW - 60_000,
-      },
-      { id: 'sign-yesterday', accountId: 'acc-1', delta: 50, reason: 'sign-in', at: NOW - DAY },
-      { id: 'buy-1', accountId: 'acc-1', delta: -45, reason: 'hold', at: NOW - 2 * DAY },
-      { id: 'sell-1', accountId: 'acc-1', delta: 30, reason: 'sell', at: NOW - 2 * DAY },
-      { id: 'other', accountId: 'acc-2', delta: 999, reason: 'init', at: NOW },
+      ledgerEntry('s-sign-today', 50, 'signin', NOW - 60_000),
+      ledgerEntry('s-sign-yesterday', 50, 'signin', NOW - DAY),
+      ledgerEntry('s-buy', -45, 'buy', NOW - 2 * DAY),
+      ledgerEntry('s-sell', 30, 'sell', NOW - 2 * DAY),
+      ledgerEntry('s-init', 100, 'initial', NOW - 3 * DAY),
     ],
-    orders: [
-      {
-        id: 'o-1',
-        listingId: 'l-1',
-        eggId: 'e-1',
-        sellerAccountId: 'seller',
-        buyerAccountId: 'acc-1',
-        price: 75,
-        status: 'placed',
-        createdAt: NOW,
-      },
-    ],
+    orders: [],
   });
 }
 
 describe('积分明细页', () => {
-  test('顶部有可用 / 结算中，流水与签到记录按账号过滤', () => {
-    seed();
+  test('顶部有可用 / 结算中，流水与签到记录都来自服务端快照', () => {
+    seedServer();
     render(<PointsDetail accountId="acc-1" onBack={vi.fn()} />);
 
     expect(screen.getByTestId('profile-points-title')).toHaveTextContent('积分明细');
@@ -70,20 +63,25 @@ describe('积分明细页', () => {
     expect(rows.some((row) => row.textContent?.includes('买蛋'))).toBe(true);
     expect(rows.some((row) => row.textContent?.includes('卖蛋'))).toBe(true);
     expect(rows.some((row) => row.textContent?.includes('初始积分'))).toBe(true);
-    // 别人的积分不混进来
-    expect(screen.getByTestId('points-ledger').textContent).not.toContain('999');
 
     const records = screen.getAllByTestId('signin-record-row');
     expect(records).toHaveLength(2);
     expect(records[0]).toHaveTextContent('+50');
   });
 
-  test('没有流水 / 没有签到时写空态，不隐藏区块', () => {
-    // 未登录用本机账本，不触发账号初始分，才能看到真正的空态
+  test('未登录：写「登录后查看」，流水 / 签到是空态，不显示本地账本数字', () => {
+    marketStore.set({
+      ...emptyMarketData(),
+      ledger: [{ id: 'local', accountId: 'local', delta: 88, reason: 'init', at: NOW }],
+    });
     render(<PointsDetail accountId={null} onBack={vi.fn()} />);
 
+    expect(screen.getByTestId('points-login-hint')).toHaveTextContent('登录后查看积分与流水');
+    expect(screen.getByTestId('points-available')).toHaveTextContent('登录后查看');
+    expect(screen.getByTestId('points-settling')).toHaveTextContent('—');
     expect(screen.getByTestId('points-ledger')).toHaveTextContent('还没有积分记录');
     expect(screen.getByTestId('signin-records')).toHaveTextContent('还没有签到记录');
+    expect(screen.queryByText('88')).toBeNull();
   });
 
   test('返回按钮回「我的」', () => {
@@ -93,7 +91,7 @@ describe('积分明细页', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  test('已登录：优先读服务端积分与流水（不再用本地账本）', () => {
+  test('已登录：只读服务端积分与流水（本地账本不参与）', () => {
     marketStore.set({ ...emptyMarketData(), ledger: [{ id: 'local', accountId: 'acc-1', delta: 1, reason: 'init', at: NOW }] });
     seedServerMarketForTest('acc-1', {
       points: { available: 321, settling: 45 },
@@ -112,14 +110,15 @@ describe('积分明细页', () => {
     expect(screen.queryByText(/本地/)).toBeNull();
   });
 
-  test('401 / 没有服务端数据：回退本地演示账本，页面不空', () => {
+  test('401：写「登录后查看」，不回退本地演示账本', () => {
     marketStore.set({
       ...emptyMarketData(),
       ledger: [{ id: 'local', accountId: 'acc-1', delta: 88, reason: 'init', at: NOW }],
     });
     seedServerMarketForTest('acc-1', { status: 'unauthorized', points: { available: 0, settling: 0 } });
     render(<PointsDetail accountId="acc-1" onBack={vi.fn()} />);
-    expect(screen.getByTestId('points-available')).toHaveTextContent('88');
-    expect(screen.getByTestId('points-ledger-row')).toHaveTextContent('初始积分');
+    expect(screen.getByTestId('points-login-hint')).toBeInTheDocument();
+    expect(screen.getByTestId('points-available')).toHaveTextContent('登录后查看');
+    expect(screen.queryByText('88')).toBeNull();
   });
 });
