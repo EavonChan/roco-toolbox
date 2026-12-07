@@ -142,7 +142,7 @@ export function useProfileTodos(
   // 在售：服务端有快照时读同一份挂单；否则退回「蛋仓快照 + 本机价格」兜底。
   const eggListed = useMemo(() => {
     if (serverMarket.loaded && serverMarket.status !== 'unauthorized' && accountId) {
-      return serverMarket.listings.filter((listing) =>
+      return (serverMarket.listings ?? []).filter((listing) =>
         listing.accountId === accountId && listing.status === 'active').length;
     }
     if (!eggState || !accountId) return null;

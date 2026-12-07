@@ -32,18 +32,28 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  * 这里只做形状校验；不合格的挂单不渲染，避免把半截数据当蛋。
  */
 export function serverEggOf(listing: MarketListing): WorkflowEgg | null {
-  const raw = listing.eggSnapshot;
+  return serverEggFromSnapshot(listing.eggSnapshot, listing.eggKey, listing.accountId, listing.sellerName);
+}
+
+/** 挂单 / 订单里的蛋快照 → 蛋；`eggKey` + 卖家账号由外层补。 */
+export function serverEggFromSnapshot(
+  snapshot: unknown,
+  eggKey: string,
+  accountId: string,
+  sellerName?: string | null,
+): WorkflowEgg | null {
+  const raw = snapshot;
   if (!isObject(raw)) return null;
   if (typeof raw.eggGameId !== 'number' || !Number.isSafeInteger(raw.eggGameId) || raw.eggGameId <= 0) return null;
   if (typeof raw.nature !== 'string') return null;
   return {
     ...(raw as unknown as WorkflowEgg),
-    id: listing.eggKey,
-    accountId: listing.accountId,
-    accountName: listing.sellerName ?? (typeof raw.accountName === 'string' ? raw.accountName : undefined),
+    id: eggKey,
+    accountId,
+    accountName: sellerName ?? (typeof raw.accountName === 'string' ? raw.accountName : undefined),
     gameAccountKey: typeof raw.gameAccountKey === 'string' && raw.gameAccountKey
       ? raw.gameAccountKey
-      : `market:${listing.accountId}`,
+      : `market:${accountId}`,
     eggGameId: raw.eggGameId,
     nature: raw.nature,
     body: raw.body === '大块头' || raw.body === '小不点' || raw.body === '满体重' || raw.body === '零体重'
@@ -69,10 +79,17 @@ export function serverEggOf(listing: MarketListing): WorkflowEgg | null {
 export function mergeServerEggs(
   local: readonly WorkflowEgg[],
   listings: readonly MarketListing[],
+  orders: readonly MarketOrderView[] = [],
 ): WorkflowEgg[] {
   const patched = new Map<string, WorkflowEgg>();
-  for (const listing of listings) {
+  for (const listing of listings ?? []) {
     const egg = serverEggOf(listing);
+    if (egg) patched.set(egg.id, egg);
+  }
+  // 已下单的挂单不再出现在 /listings，但订单列表还要用它显示蛋名 / 蛋图。
+  for (const order of orders ?? []) {
+    if (!order.eggKey || patched.has(order.eggKey)) continue;
+    const egg = serverEggFromSnapshot(order.eggSnapshot, order.eggKey, order.sellerAccountId, order.sellerName);
     if (egg) patched.set(egg.id, egg);
   }
   const seen = new Set<string>();
@@ -132,26 +149,26 @@ export function serverLedgerToDomain(entry: MarketLedgerEntry, accountId: string
 /** 服务端快照 → 现有页面用的 `MarketData`（价格 / 订单 / 流水 + 服务端余额）。 */
 export function serverMarketData(snapshot: ServerMarketSnapshot, accountId: string): MarketData {
   const prices: MarketData['prices'] = {};
-  for (const listing of snapshot.listings) {
+  for (const listing of snapshot.listings ?? []) {
     prices[listing.eggKey] = { price: listing.price, at: listing.createdAt };
   }
   // 挂单进入 ordered 后不再出现在 GET /listings，但我的货架仍要知道它已被下单。
-  for (const order of snapshot.orders) {
+  for (const order of snapshot.orders ?? []) {
     if (!order.eggKey) continue;
     prices[order.eggKey] = { price: order.price, at: order.createdAt };
   }
   return {
     prices,
-    orders: snapshot.orders.map(serverOrderToDomain),
-    ledger: snapshot.ledger.map((entry) => serverLedgerToDomain(entry, accountId)),
-    points: snapshot.points,
+    orders: (snapshot.orders ?? []).map(serverOrderToDomain),
+    ledger: (snapshot.ledger ?? []).map((entry) => serverLedgerToDomain(entry, accountId)),
+    points: snapshot.points ?? { available: 0, settling: 0 },
     serverMode: true,
     syncedAt: Date.now(),
   };
 }
 
 /** 服务端订单 → 红点口径：待发货（我是卖家、settling）+ 待确认收货（我是买家、settling/shipped）。 */
-export function serverOrderBadgeOf(orders: readonly MarketOrderView[], accountId: string): {
+export function serverOrderBadgeOf(orders: readonly MarketOrderView[] | undefined, accountId: string): {
   toDeliver: number;
   toConfirm: number;
   total: number;
@@ -159,7 +176,7 @@ export function serverOrderBadgeOf(orders: readonly MarketOrderView[], accountId
   if (!accountId) return { toDeliver: 0, toConfirm: 0, total: 0 };
   let toDeliver = 0;
   let toConfirm = 0;
-  for (const order of orders) {
+  for (const order of orders ?? []) {
     if (order.sellerAccountId === accountId && order.status === 'settling') toDeliver += 1;
     else if (order.buyerAccountId === accountId &&
       (order.status === 'settling' || order.status === 'shipped')) toConfirm += 1;

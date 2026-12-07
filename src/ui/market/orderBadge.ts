@@ -45,7 +45,7 @@ export function useOrderBadge(accountId: string | null): OrderBadge {
   const local = marketStore.use();
   return useMemo(() => {
     if (accountId && server.loaded && server.status !== 'unauthorized') {
-      return serverOrderBadgeOf(server.orders, accountId);
+      return serverOrderBadgeOf(server.orders ?? [], accountId);
     }
     return orderBadgeOf(local.orders, accountId ?? '');
   }, [accountId, server.loaded, server.orders, local.orders]);
