@@ -334,7 +334,7 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
               setAccountPickerOpen(false);
             }}
             title={account}
-            className={`min-h-[32px] min-w-0 truncate rounded-lg border px-2 text-left text-xs ${
+            className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
               selected
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
                 : 'border-slate-200 bg-white text-slate-600'
@@ -482,7 +482,7 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
                 id="home-account-options"
                 role="group"
                 aria-label="切换家园账号"
-                className="absolute left-0 top-full z-20 mt-1 grid w-[calc(100vw-2rem)] max-w-[24rem] grid-cols-2 gap-1 rounded-xl border border-slate-100 bg-white p-2 shadow-lg"
+                className="absolute left-0 top-full z-20 mt-1 flex w-32 max-w-full flex-col gap-1 rounded-xl border border-slate-100 bg-white p-2 shadow-lg"
                 data-testid="home-account-options"
               >
                 {accounts.map((account) => {
@@ -497,7 +497,7 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
                         setAccountPickerOpen(false);
                       }}
                       title={account}
-                      className={`min-h-[32px] min-w-0 truncate rounded-lg border px-2 text-left text-xs ${
+                      className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
                         selected
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
                           : 'border-slate-200 bg-white text-slate-600'
