@@ -38,7 +38,7 @@ export function MarketPane({
 }) {
   const local = marketStore.use();
   const server = useServerMarket(me || null);
-  const serverMode = Boolean(me) && server.loaded && server.status !== 'unauthorized';
+  const serverMode = Boolean(me) && server.loaded && server.status === 'ready';
 
   useEffect(() => {
     if (!me || serverMode) return;

@@ -1,9 +1,8 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { MarketApiError } from '../../../api/market';
 import { emptyMarketData } from '../../market/marketModel';
 import { marketStore, resetMarketStoreForTest } from '../../market/marketStore';
-import { resetServerMarketForTest, seedServerMarketForTest } from '../../market/serverMarketStore';
+import { resetServerMarketForTest, seedServerMarketForTest, getServerMarketState } from '../../market/serverMarketStore';
 import { useProfilePoints } from './useProfilePoints';
 
 /**
@@ -53,14 +52,13 @@ test('首次加载未回来：用本地兜底数值，不读 undefined', () => {
   expect(result.current.settling).toBe(0);
 });
 
-test('加载失败（网络 / 401）：仍用本地兜底数值', async () => {
-  mocked.fetchMarketPoints.mockRejectedValue({
-    status: 0,
-    code: 'NETWORK',
-    message: '网络连接失败，请重试',
-  } as unknown as MarketApiError);
+test('加载失败（status=error）：仍用本地兜底数值', () => {
+  seedServerMarketForTest('acc-1', {
+    status: 'error',
+    error: '网络连接失败，请重试',
+    points: undefined as never,
+  });
   const { result } = renderHook(() => useProfilePoints('acc-1'));
-  await Promise.resolve();
   expect(result.current.available).toBe(42);
   expect(result.current.settling).toBe(0);
 });
@@ -77,8 +75,11 @@ test('未登录：不请求服务端，本地账本照常显示', () => {
   expect(mocked.fetchMarketPoints).not.toHaveBeenCalled();
 });
 
-test('服务端返回残缺（200 但没有 points）：归一化为 0，不崩', () => {
+test('server.loaded=true 但 points 为 undefined：显示 0，不崩', () => {
   seedServerMarketForTest('acc-1', { points: undefined as never });
+  const state = getServerMarketState('acc-1');
+  expect(state.loaded).toBe(true);
+  expect(state.status).toBe('ready');
   const { result } = renderHook(() => useProfilePoints('acc-1'));
   expect(result.current.available).toBe(0);
   expect(result.current.settling).toBe(0);
