@@ -92,9 +92,10 @@ export function mergeServerEggs(
     const egg = serverEggFromSnapshot(order.eggSnapshot, order.eggKey, order.sellerAccountId, order.sellerName);
     if (egg) patched.set(egg.id, egg);
   }
+  const localEggs = local ?? [];
   const seen = new Set<string>();
   const result: WorkflowEgg[] = [];
-  for (const egg of local) {
+  for (const egg of localEggs) {
     result.push(patched.get(egg.id) ?? egg);
     seen.add(egg.id);
   }
@@ -161,7 +162,9 @@ export function serverMarketData(snapshot: ServerMarketSnapshot, accountId: stri
     prices,
     orders: (snapshot.orders ?? []).map(serverOrderToDomain),
     ledger: (snapshot.ledger ?? []).map((entry) => serverLedgerToDomain(entry, accountId)),
-    points: snapshot.points ?? { available: 0, settling: 0 },
+    points: snapshot.points && Number.isFinite(snapshot.points.available) && Number.isFinite(snapshot.points.settling)
+      ? snapshot.points
+      : { available: 0, settling: 0 },
     serverMode: true,
     syncedAt: Date.now(),
   };
