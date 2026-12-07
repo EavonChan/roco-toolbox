@@ -51,6 +51,10 @@ test('竖屏五个入口合并为一行：我的收集 / 集市 / 蛋仓 / 我�
   // 2026-12-08 标注：蛋仓屏不再有「‹ 返回 + 我的蛋仓」标题，靠上方一行切走
   expect(screen.queryByRole('heading', { name: '我的蛋仓' })).toBeNull();
   expect(screen.getByTestId('egg-hub-nav')).toBeTruthy();
+  // 从蛋仓点「我的货架」要真的离开蛋仓屏
+  fireEvent.click(screen.getByTestId('egg-hub-entry-shelf'));
+  expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
+  fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
   fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
   expect(screen.getByText('菊花梨')).toBeTruthy();
 });
