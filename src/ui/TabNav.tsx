@@ -1,9 +1,7 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import type { AppPage } from './navigation';
-import {
-  getPlanAlertBadge,
-  subscribePlanAlertBadge,
-} from './plan/planAlertsStore';
+import { readAccountId, subscribeSession } from '../api/session';
+import { useOrderBadge } from './market/orderBadge';
 
 export type TabId = AppPage;
 
@@ -26,14 +24,16 @@ const TABS: Array<{ id: TabId; label: string }> = [
  * 「附近」不再是独立页签：它挂进「我的 · 游戏数据」（页面仍是 `nearby`，
  * 由 App 渲染成我的页里的「附近」子视图，见 Profile 的 dataView）。
  * 「小组」的管理入口搬进「我的 · 小组」后，这个页签只剩换蛋/集市，因此改名叫「换蛋」。
- * 「换蛋」上的红点数字 = 待我确认 + 新提供（本机已读水位，见 planAlertsStore）。
+ * 「换蛋」上的红点数字 = **待发货 + 待确认收货**（服务端订单同一份快照，2026-12-08）。
  */
 export function TabNav({ active, onChange }: TabNavProps) {
-  const planBadge = useSyncExternalStore(subscribePlanAlertBadge, getPlanAlertBadge, () => 0);
+  const [accountId, setAccountId] = useState<string | null>(() => readAccountId());
+  useEffect(() => subscribeSession(() => setAccountId(readAccountId())), []);
+  const orderBadge = useOrderBadge(accountId);
   return (
     <nav className="flex border-b border-line-soft bg-surface px-2" data-tour="tab-nav">
       {TABS.map((tab) => {
-        const badge = tab.id === 'groups' ? planBadge : 0;
+        const badge = tab.id === 'groups' ? orderBadge.total : 0;
         return (
           <button
             key={tab.id}

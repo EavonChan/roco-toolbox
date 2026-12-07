@@ -194,7 +194,8 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
             <button
               type="button"
               data-testid="profile-entry-points-signin"
-              disabled={points.signedToday}
+              disabled={points.signedToday || points.pending}
+              title={points.error || undefined}
               onClick={(event) => {
                 // 点签到只签到，不跳积分明细（2026-12-06 口径）。
                 event.stopPropagation();
@@ -206,7 +207,7 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
                   : 'border border-accent bg-accent text-on-accent active:opacity-80'
               }`}
             >
-              {points.signedToday ? '已签' : '签到'}
+              {points.signedToday ? '已签' : points.pending ? '签到中' : '签到'}
             </button>
           </div>
           <div

@@ -6,6 +6,7 @@ import { useNearbyTargets } from '../../nearby/nearbyTargetStore';
 import { readCollectionGroupCache } from '../collectionGroupCache';
 import { readLastGroupId } from '../collectionGroupStore';
 import { countOnShelf } from '../market/shelfSelector';
+import { useServerMarket } from '../market/serverMarketStore';
 
 /**
  * 「我的」首屏的待办数字（2026-11-28 用户口径：**待办型**，不是收集进度）。
@@ -64,6 +65,7 @@ export function useProfileTodos(
   pricedEggIds: ReadonlySet<string> = EMPTY_PRICED_EGG_IDS,
 ): ProfileTodos {
   const targets = useNearbyTargets();
+  const serverMarket = useServerMarket(accountId);
 
   const groupId = useMemo(() => {
     const cache = readCollectionGroupCache(accountId);
@@ -137,11 +139,15 @@ export function useProfileTodos(
     );
   }, [eggState, accountId]);
 
-  // 在售：与集市入口共用 `countOnShelf`（蛋仓快照 + 本机市场价）。
+  // 在售：服务端有快照时读同一份挂单；否则退回「蛋仓快照 + 本机价格」兜底。
   const eggListed = useMemo(() => {
+    if (serverMarket.loaded && serverMarket.status !== 'unauthorized' && accountId) {
+      return serverMarket.listings.filter((listing) =>
+        listing.accountId === accountId && listing.status === 'active').length;
+    }
     if (!eggState || !accountId) return null;
     return countOnShelf(eggState.eggs, pricedEggIds, accountId);
-  }, [eggState, accountId, pricedEggIds]);
+  }, [serverMarket.loaded, serverMarket.listings, eggState, accountId, pricedEggIds]);
 
   const known = server.claims !== null || !accountId || !groupId;
   return {

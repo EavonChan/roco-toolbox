@@ -1,0 +1,213 @@
+import { authFetch } from './session';
+
+/**
+ * 集市 / 积分服务端接口（2026-12-08，S30 接线）。
+ *
+ * 契约来自 `functions/_lib/market/http.ts`：
+ * - 全部要求登录态（`authFetch` 自动带 Bearer）；
+ * - 成功：`{ ok:true, ... }`；失败：`{ ok:false, code, error, reason? }`；
+ * - 上架资格不合格：HTTP 409 + `code=LISTING_BLOCKED` + `reason`（chuanwo / unlabeled / medal / unavailable）。
+ *
+ * 这里只做 HTTP 与错误形状，不判断业务规则；原因码文案由服务端 `error` 给出。
+ */
+export interface MarketListing {
+  id: string;
+  accountId: string;
+  eggKey: string;
+  eggSnapshot: unknown;
+  price: number;
+  status: 'active' | 'ordered' | 'sold' | 'cancelled';
+  createdAt: number;
+  updatedAt: number;
+  sellerName: string | null;
+}
+
+export type MarketOrderStatus = 'settling' | 'shipped' | 'completed' | 'cancelled';
+
+export interface MarketOrderView {
+  id: string;
+  listingId: string;
+  buyerAccountId: string;
+  sellerAccountId: string;
+  price: number;
+  status: MarketOrderStatus;
+  createdAt: number;
+  shippedAt: number | null;
+  remindCount: number;
+  completedAt: number | null;
+  cancelledAt: number | null;
+  eggKey: string | null;
+  eggSnapshot: unknown;
+  listingStatus: string | null;
+  buyerName: string | null;
+  sellerName: string | null;
+  side: 'buy' | 'sell';
+}
+
+export interface MarketPoints {
+  available: number;
+  settling: number;
+}
+
+export interface MarketLedgerEntry {
+  id: string;
+  delta: number;
+  kind: 'signin' | 'buy' | 'sell' | 'refund' | 'initial';
+  refId: string | null;
+  createdAt: number;
+}
+
+export class MarketApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    /** 仅上架资格：chuanwo / unlabeled / medal / unavailable。 */
+    readonly reason?: string,
+  ) {
+    super(message);
+    this.name = 'MarketApiError';
+  }
+}
+
+const networkError = (): MarketApiError =>
+  new MarketApiError(0, 'NETWORK', '网络连接失败，请重试');
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await authFetch(path, init);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    // authFetch 在 401 时清会话并抛「登录已失效」；网络层错误没有这句话。
+    if (/登录|401|UNAUTHENTICATED/i.test(message)) {
+      throw new MarketApiError(401, 'UNAUTHENTICATED', message || '请先登录');
+    }
+    throw networkError();
+  }
+
+  const text = await response.text().catch(() => '');
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    const code = typeof data?.code === 'string' ? data.code : `HTTP_${response.status}`;
+    const message = typeof data?.error === 'string' ? data.error : `请求失败（${response.status}）`;
+    const reason = typeof data?.reason === 'string' ? data.reason : undefined;
+    if (response.status === 401) {
+      throw new MarketApiError(401, 'UNAUTHENTICATED', message, reason);
+    }
+    throw new MarketApiError(response.status, code, message, reason);
+  }
+  if (!data || data.ok !== true) {
+    throw new MarketApiError(502, 'INVALID_RESPONSE', '服务返回格式不正确，请刷新重试');
+  }
+  return data as T;
+}
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+});
+
+/** GET /api/market/listings（全服在售，含自己） */
+export async function fetchMarketListings(): Promise<MarketListing[]> {
+  const data = await request<{ listings: MarketListing[] }>('/api/market/listings');
+  return Array.isArray(data.listings) ? data.listings : [];
+}
+
+/** POST /api/market/listings：上架；`eggSnapshot` 必须带 chuanwo/labelSource/body/voice 等资格字段。 */
+export async function createMarketListing(input: {
+  eggKey: string;
+  eggSnapshot: unknown;
+  price: number;
+}): Promise<MarketListing> {
+  const data = await request<{ listing: MarketListing }>('/api/market/listings', json('POST', input));
+  return data.listing;
+}
+
+/** PATCH /api/market/listings/:id：改价。 */
+export async function updateMarketListingPrice(listingId: string, price: number): Promise<MarketListing> {
+  const data = await request<{ listing: MarketListing }>(
+    `/api/market/listings/${encodeURIComponent(listingId)}`,
+    json('PATCH', { price }),
+  );
+  return data.listing;
+}
+
+/** DELETE /api/market/listings/:id：下架。 */
+export async function deleteMarketListing(listingId: string): Promise<MarketListing> {
+  const data = await request<{ listing: MarketListing }>(
+    `/api/market/listings/${encodeURIComponent(listingId)}`,
+    json('DELETE'),
+  );
+  return data.listing;
+}
+
+/** GET /api/market/orders：我的买 / 卖两侧订单。 */
+export async function fetchMarketOrders(): Promise<MarketOrderView[]> {
+  const data = await request<{ orders: MarketOrderView[] }>('/api/market/orders');
+  return Array.isArray(data.orders) ? data.orders : [];
+}
+
+/** POST /api/market/orders：下单，进入 settling。 */
+export async function createMarketOrder(listingId: string): Promise<{ order: MarketOrderView; points: MarketPoints }> {
+  return request<{ order: MarketOrderView; points: MarketPoints }>(
+    '/api/market/orders',
+    json('POST', { listingId }),
+  );
+}
+
+/** POST /api/market/orders/:id/ship：卖家发货。 */
+export async function shipMarketOrder(orderId: string): Promise<MarketOrderView> {
+  const data = await request<{ order: MarketOrderView }>(
+    `/api/market/orders/${encodeURIComponent(orderId)}/ship`,
+    json('POST'),
+  );
+  return data.order;
+}
+
+/** POST /api/market/orders/:id/confirm：买家确认收货（settling / shipped 都允许）。 */
+export async function confirmMarketOrder(orderId: string): Promise<{ order: MarketOrderView; points: MarketPoints }> {
+  return request<{ order: MarketOrderView; points: MarketPoints }>(
+    `/api/market/orders/${encodeURIComponent(orderId)}/confirm`,
+    json('POST'),
+  );
+}
+
+/** POST /api/market/orders/:id/cancel：撤单 / 卖家取消。 */
+export async function cancelMarketOrder(orderId: string): Promise<{ order: MarketOrderView; points: MarketPoints }> {
+  return request<{ order: MarketOrderView; points: MarketPoints }>(
+    `/api/market/orders/${encodeURIComponent(orderId)}/cancel`,
+    json('POST'),
+  );
+}
+
+/** GET /api/points：可用 / 结算中。 */
+export async function fetchMarketPoints(): Promise<MarketPoints> {
+  const data = await request<{ points: MarketPoints }>('/api/points');
+  return data.points;
+}
+
+/** GET /api/points/ledger：积分流水（最近 100 条）。 */
+export async function fetchMarketLedger(): Promise<MarketLedgerEntry[]> {
+  const data = await request<{ ledger: MarketLedgerEntry[] }>('/api/points/ledger');
+  return Array.isArray(data.ledger) ? data.ledger : [];
+}
+
+export interface SignInResult {
+  signedIn: boolean;
+  alreadySignedIn: boolean;
+  pointsAwarded: number;
+  day: string;
+  points: MarketPoints;
+}
+
+/** POST /api/points/signin：每日签到 +50（同日幂等）。 */
+export async function signInMarketPoints(): Promise<SignInResult> {
+  return request<SignInResult>('/api/points/signin', json('POST'));
+}

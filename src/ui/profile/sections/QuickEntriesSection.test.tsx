@@ -12,7 +12,11 @@ import { makeCtx, sampleTodos } from '../testContext';
  */
 const NOW = Date.UTC(2026, 11, 7, 1, 30);
 
-function seedLedger(accountId: string, amount: number, extra: { placed?: number; delivered?: number } = {}) {
+function seedLedger(
+  accountId: string,
+  amount: number,
+  extra: { placed?: number; delivered?: number; selling?: number } = {},
+) {
   const base = emptyMarketData();
   const order = (id: string, status: 'placed' | 'delivered') => ({
     id,
@@ -25,12 +29,18 @@ function seedLedger(accountId: string, amount: number, extra: { placed?: number;
     createdAt: NOW,
     ...(status === 'delivered' ? { deliveredAt: NOW } : {}),
   });
+  const selling = (id: string) => ({
+    ...order(id, 'placed'),
+    sellerAccountId: accountId,
+    buyerAccountId: 'buyer',
+  });
   marketStore.set({
     ...base,
     ledger: [{ id: 'init-1', accountId, delta: amount, reason: 'init', at: NOW }],
     orders: [
       ...Array.from({ length: extra.placed ?? 0 }, (_, index) => order(`placed-${index}`, 'placed')),
       ...Array.from({ length: extra.delivered ?? 0 }, (_, index) => order(`delivered-${index}`, 'delivered')),
+      ...Array.from({ length: extra.selling ?? 0 }, (_, index) => selling(`selling-${index}`)),
     ],
   });
 }
@@ -44,7 +54,7 @@ afterEach(cleanup);
 
 describe('四入口', () => {
   test('四张卡都在，顺序为蛋仓 / 积分 / 货架 / 订单，且没有「我的小组」', () => {
-    seedLedger('acc-1', 1240, { placed: 1, delivered: 2 });
+    seedLedger('acc-1', 1240, { selling: 1, delivered: 2 });
     render(
       <QuickEntriesSection
         ctx={makeCtx({

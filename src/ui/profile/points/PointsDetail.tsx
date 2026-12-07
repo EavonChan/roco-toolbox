@@ -101,6 +101,11 @@ export function PointsDetail({
         </h1>
       </div>
 
+      {points.error ? (
+        <p role="alert" data-testid="points-error" className="rounded-lg bg-rose-50 px-2 py-1 text-meta text-rose-700">
+          {points.error}
+        </p>
+      ) : null}
       <section
         data-testid="points-summary"
         className="rounded-card border border-line bg-surface p-s3 shadow-card"
