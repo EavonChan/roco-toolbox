@@ -232,19 +232,25 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     setMarketTab(view);
     setQuery('');
   };
+  const navEntry = (label: string, count: number, onClick: () => void, testId: string, active: boolean, last = false) => (
+    <button type="button" data-testid={testId} onClick={onClick} className={'flex min-h-[38px] items-center justify-center gap-1 ' + (last ? '' : 'border-r border-slate-200 ') + (active ? 'font-semibold text-emerald-700' : 'text-slate-600')}>
+      <span className="flex flex-col items-center leading-tight"><span>{label}</span><b className="font-semibold tabular-nums text-emerald-700">{count}</b></span>
+      <span className="text-slate-300">›</span>
+    </button>
+  );
   const entriesRow = <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-entries">
-    <button type="button" data-testid="egg-hub-entry-stock" onClick={() => setPage('stock')} className="flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 text-slate-600">蛋仓<b className="font-semibold tabular-nums text-emerald-700">{pendingLabelCount}</b><span className="text-slate-300">›</span></button>
-    <button type="button" data-testid="egg-hub-entry-shelf" onClick={() => openMarket('mine')} className="flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 text-slate-600">我的货架<b className="font-semibold tabular-nums text-emerald-700">{shelfCount}</b><span className="text-slate-300">›</span></button>
-    <button type="button" data-testid="egg-hub-entry-orders" onClick={() => openMarket('orders')} className="flex min-h-8 items-center justify-center gap-0.5 text-slate-600">我的订单<b className="font-semibold tabular-nums text-emerald-700">{orderCount}</b><span className="text-slate-300">›</span></button>
+    {navEntry('蛋仓', pendingLabelCount, () => setPage('stock'), 'egg-hub-entry-stock', false)}
+    {navEntry('我的货架', shelfCount, () => openMarket('mine'), 'egg-hub-entry-shelf', false)}
+    {navEntry('我的订单', orderCount, () => openMarket('orders'), 'egg-hub-entry-orders', false, true)}
   </div>;
   const searchField = <SearchField label="搜索需求" value={query} onValueChange={setQuery} placeholder="搜索精灵名" className="text-left [&_input]:text-left" />;
   // 2026-12-08 用户标注（425 宽）：五个入口合并为一行；蛋仓屏不再单独有返回/标题
   const navRow = <div className="grid min-w-0 grid-cols-5 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-nav">
-    <button type="button" aria-pressed={tab === 'mine' && !page} data-testid="egg-hub-tab-mine" onClick={() => { setPage(null); setTab('mine'); setQuery(''); }} className={'flex min-h-8 items-center justify-center border-r border-slate-200 ' + (tab === 'mine' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')}>我的收集</button>
-    <button type="button" aria-pressed={tab === 'market' && !page} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => { setPage(null); openMarket('browse'); }} className={'flex min-h-8 items-center justify-center border-r border-slate-200 ' + (tab === 'market' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')}>集市</button>
-    <button type="button" data-testid="egg-hub-entry-stock" onClick={() => setPage('stock')} className={'flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 ' + (page === 'stock' ? 'font-semibold text-emerald-700' : 'text-slate-600')}>蛋仓<b className="font-semibold tabular-nums text-emerald-700">{pendingLabelCount}</b><span className="text-slate-300">›</span></button>
-    <button type="button" data-testid="egg-hub-entry-shelf" onClick={() => { setPage(null); openMarket('mine'); }} className={'flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 ' + (tab === 'market' && !page && marketTab === 'mine' ? 'font-semibold text-emerald-700' : 'text-slate-600')}>我的货架<b className="font-semibold tabular-nums text-emerald-700">{shelfCount}</b><span className="text-slate-300">›</span></button>
-    <button type="button" data-testid="egg-hub-entry-orders" onClick={() => { setPage(null); openMarket('orders'); }} className={'flex min-h-8 items-center justify-center gap-0.5 ' + (tab === 'market' && !page && marketTab === 'orders' ? 'font-semibold text-emerald-700' : 'text-slate-600')}>我的订单<b className="font-semibold tabular-nums text-emerald-700">{orderCount}</b><span className="text-slate-300">›</span></button>
+    <button type="button" aria-pressed={tab === 'mine' && !page} data-testid="egg-hub-tab-mine" onClick={() => { setPage(null); setTab('mine'); setQuery(''); }} className={'flex min-h-[38px] items-center justify-center border-r border-slate-200 ' + (tab === 'mine' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')}>我的收集</button>
+    <button type="button" aria-pressed={tab === 'market' && !page} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => { setPage(null); openMarket('browse'); }} className={'flex min-h-[38px] items-center justify-center border-r border-slate-200 ' + (tab === 'market' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')}>集市</button>
+    {navEntry('蛋仓', pendingLabelCount, () => setPage('stock'), 'egg-hub-entry-stock', page === 'stock')}
+    {navEntry('我的货架', shelfCount, () => { setPage(null); openMarket('mine'); }, 'egg-hub-entry-shelf', tab === 'market' && !page && marketTab === 'mine')}
+    {navEntry('我的订单', orderCount, () => { setPage(null); openMarket('orders'); }, 'egg-hub-entry-orders', tab === 'market' && !page && marketTab === 'orders', true)}
   </div>;
   // 我的收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
   const planAction = <div className="flex items-center justify-end"><Button variant="text" size="sm" disabled={!onGoPlan} onClick={onGoPlan}>去计划添加</Button></div>;
