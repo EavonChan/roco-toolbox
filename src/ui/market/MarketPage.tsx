@@ -728,7 +728,8 @@ export function MarketPage({
           </div>
         </div>
       )}
-      <div className={embedded ? 'flex items-center justify-between gap-2' : 'mt-1 flex items-center justify-between gap-2'}>
+      {tab === 'browse' ? (
+        <div className={embedded ? 'flex items-center justify-between gap-2' : 'mt-1 flex items-center justify-between gap-2'}>
         <span
           data-testid="market-balance"
           data-tour="market-balance"
@@ -745,7 +746,8 @@ export function MarketPage({
         >
           {signed ? '今日已签' : `签到 +${SIGN_IN_POINTS}`}
         </Button>
-      </div>
+        </div>
+      ) : null}
 
       {embedded ? null : (
         <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">

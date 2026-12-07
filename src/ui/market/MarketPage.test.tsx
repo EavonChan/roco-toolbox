@@ -386,10 +386,14 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.click(screen.getByTestId('market-tab-orders'));
     const order = screen.getByTestId('market-my-order');
     expect(order).toHaveAttribute('data-status', 'placed');
+    // 2026-12-08：可用/签到只在集市浏览页显示，订单子页不显示
+    expect(screen.queryByTestId('market-balance')).toBeNull();
     expect(order).toHaveTextContent('阿甲');
     fireEvent.click(within(order).getByTestId('market-cancel-order'));
     expect(screen.getByRole('status')).toHaveTextContent('已撤单：60 分退回');
     expect(screen.getByTestId('market-my-order')).toHaveAttribute('data-status', 'cancelled');
+    // 子页不显示余额，切回浏览页再看退回是否到账
+    fireEvent.click(screen.getByTestId('market-tab-browse'));
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 100 · 结算中 0');
   });
 
