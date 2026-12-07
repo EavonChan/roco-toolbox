@@ -45,8 +45,8 @@ export function ensureAccountInit(data: MarketData, accountId: string, at: numbe
 }
 
 /**
- * 补价 / 改价。蛋仓「挂出」只负责 `listed`，价格在这里补：
- * 未定价的蛋在集市显示「待定价」，补完价立即成为可买挂单。
+ * 上架价 / 改价。蛋仓「挂出」只负责可换标记，价格在这里写：
+ * 没填价的蛋不进在售，填完价并上架后才成为可买的商品。
  */
 export function setPrice(
   data: MarketData,
@@ -59,7 +59,7 @@ export function setPrice(
   return { ...data, prices: { ...data.prices, [eggId]: { price, at } } };
 }
 
-/** 下单：冻结买家积分（领域层校验不能买自己 / 已被下单 / 积分不足）。 */
+/** 下单：把买家积分记入结算中（领域层校验不能买自己 / 已被下单 / 积分不足）。 */
 export function buy(
   data: MarketData,
   eggs: readonly WorkflowEgg[],
@@ -70,7 +70,7 @@ export function buy(
   return merge(data, placeOrder(stateWithListings(data, eggs), { listingId, buyerAccountId: me, at }));
 }
 
-/** 买家撤单：交付前全额退回，挂单恢复在售。 */
+/** 买家撤单：交付前全额退回，商品重新上架。 */
 export function cancelMine(data: MarketData, orderId: string, at: number): MarketData {
   return merge(data, cancelByBuyer(stateOf(data), orderId, at));
 }

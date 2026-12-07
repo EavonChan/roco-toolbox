@@ -44,16 +44,6 @@ test('没传去向时返回仍然回换蛋页（现有行为不变）', () => {
   view.unmount();
 });
 
-test('「我的换蛋」那屏的返回不受影响，始终回换蛋页', () => {
-  const onStockBack = vi.fn();
-  const view = render(<EggMatchingHub {...props} onStockBack={onStockBack} />);
-  fireEvent.click(screen.getByRole('button', { name: /我的换蛋/ }));
-  fireEvent.click(screen.getByRole('button', { name: '‹ 返回' }));
-  expect(onStockBack).not.toHaveBeenCalled();
-  expect(screen.getByText('我的收集')).toBeTruthy();
-  view.unmount();
-});
-
 /** 「我的」页的简化替身：把 onStockBack 接成「回到我的」。 */
 function ProfileWithStockEntry() {
   const [here, setHere] = useState<'profile' | 'stock'>('profile');

@@ -12,7 +12,7 @@ import type { CollectionGroupType } from '../shared/collectionGroups';
  */
 export type AppPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'profile';
 
-/** 集市页内的二级视图：我的货架（挂单）/ 我的订单（2026-12-07 我的页四入口）。 */
+/** 集市页内的二级视图：我的货架 / 我的订单（2026-12-07 我的页四入口）。 */
 export type MarketView = 'mine' | 'orders';
 
 export type CollectionLocation =

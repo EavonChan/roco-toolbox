@@ -8,7 +8,7 @@ import { ensureMarketReady, marketStore } from './marketStore';
  *
  * 嵌在「换蛋」页的「集市」tab 里：蛋来自换蛋页同一份 `egg-matching` state
  * （`eggs` 由 EggMatchingHub 传入），本地 store 只放价格 / 订单 / 积分。
- * 不再有独立大标题和二级 tab；我的挂单 / 我的订单是内容区里的入口。
+ * 不再有独立大标题和二级 tab；我的货架 / 我的订单是内容区里的入口。
  */
 export function MarketPane({
   eggs,
