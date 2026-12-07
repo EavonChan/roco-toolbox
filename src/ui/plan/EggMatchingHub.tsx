@@ -232,10 +232,6 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     setMarketTab(view);
     setQuery('');
   };
-  const tabBar = <div className="grid min-w-0 flex-1 grid-cols-2 rounded-lg bg-slate-100 p-1">
-    <button type="button" aria-pressed={tab === 'mine'} data-testid="egg-hub-tab-mine" onClick={() => { setTab('mine'); setQuery(''); }} className={'min-h-8 rounded-md text-xs ' + (tab === 'mine' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>我的收集</button>
-    <button type="button" aria-pressed={tab === 'market'} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => openMarket('browse')} className={'min-h-8 rounded-md text-xs ' + (tab === 'market' ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500')}>集市</button>
-  </div>;
   const entriesRow = <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-entries">
     <button type="button" data-testid="egg-hub-entry-stock" onClick={() => setPage('stock')} className="flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 text-slate-600">蛋仓<b className="font-semibold tabular-nums text-emerald-700">{pendingLabelCount}</b><span className="text-slate-300">›</span></button>
     <button type="button" data-testid="egg-hub-entry-shelf" onClick={() => openMarket('mine')} className="flex min-h-8 items-center justify-center gap-0.5 border-r border-slate-200 text-slate-600">我的货架<b className="font-semibold tabular-nums text-emerald-700">{shelfCount}</b><span className="text-slate-300">›</span></button>
@@ -328,7 +324,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
       )
     ) : tab === 'market' ? (
       <>
-        <div className="flex flex-col gap-1.5">{tabBar}{entriesRow}</div>
+        <div className="flex flex-col gap-1.5">{navRow}</div>
         <MarketPane
           key={`market-${marketTab}`}
           eggs={state.eggs}
