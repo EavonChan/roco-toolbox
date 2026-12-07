@@ -337,6 +337,25 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(first()).toHaveAttribute('data-egg-id', 'e4');
   });
 
+  test('排序：新增编号 / 蛋组，最右可切正序倒序', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    const keys = () => [...document.querySelectorAll('[data-group-key]')].map((el) => el.getAttribute('data-group-key'));
+
+    expect(screen.getByTestId('market-sort-number')).toBeInTheDocument();
+    expect(screen.getByTestId('market-sort-group')).toBeInTheDocument();
+    expect(screen.getByTestId('market-sort-asc')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByTestId('market-sort-species'));
+    const asc = keys();
+    fireEvent.click(screen.getByTestId('market-sort-desc'));
+    expect(screen.getByTestId('market-sort-desc')).toHaveAttribute('aria-pressed', 'true');
+    expect(keys()).toEqual([...asc].reverse());
+
+    fireEvent.click(screen.getByTestId('market-sort-group'));
+    expect(screen.getByTestId('market-sort-group')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('我的货架：未上架可填价；已有订单的改价/下架都禁用；下架走蛋仓 action', async () => {
     const { data, eggs } = s1States();
     const onToggleListed = vi.fn().mockResolvedValue(undefined);

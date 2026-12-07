@@ -25,6 +25,7 @@ import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
   browseGroups,
+  type MarketSortOrder,
   emptyFilters,
   isSold,
   listingStatusText,
@@ -97,6 +98,8 @@ const SORTS: Array<{ id: MarketSort; label: string; testId: string }> = [
   { id: 'price', label: '价格', testId: 'market-sort-price' },
   { id: 'listed', label: '上架时间', testId: 'market-sort-listed' },
   { id: 'species', label: '物种', testId: 'market-sort-species' },
+  { id: 'number', label: '编号', testId: 'market-sort-number' },
+  { id: 'group', label: '蛋组', testId: 'market-sort-group' },
 ];
 
 export function MarketPage({
@@ -120,14 +123,16 @@ export function MarketPage({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<MarketFilters>(emptyFilters);
   const [sort, setSort] = useState<MarketSort>('price');
+  /** 2026-12-08 用户要求：排序行最右侧加正序 / 倒序。 */
+  const [order, setOrder] = useState<MarketSortOrder>('asc');
   const [pendingEggId, setPendingEggId] = useState<string | null>(null);
 
   const available = availableBalance(stateOf(data), me);
   const settling = frozenBalance(stateOf(data), me);
   const signed = hasSignedInToday(stateOf(data), me, now);
   const groups = useMemo(
-    () => browseGroups(data, eggs, me, filters, sort),
-    [data, eggs, me, filters, sort],
+    () => browseGroups(data, eggs, me, filters, sort, order),
+    [data, eggs, me, filters, sort, order],
   );
   const myListings = useMemo(() => myListingRows(data, eggs, me), [data, eggs, me]);
   const myOrders = useMemo(() => myOrderRows(data, eggs, me), [data, eggs, me]);
@@ -373,6 +378,7 @@ export function MarketPage({
     sortRows(
       entry.group.items.map((item) => rowOfGroup(item.egg, entry.rowById)),
       sort,
+      order,
     ).map((row) => eggCard(row));
 
   const openEntry =
@@ -796,6 +802,27 @@ export function MarketPage({
           <div className="flex items-center gap-1" data-testid="market-sort">
             <span className="shrink-0 text-[9px] text-slate-400">排序</span>
             {SORTS.map((item) => chip(item.label, sort === item.id, () => setSort(item.id), item.testId))}
+            <div
+              className="ml-auto flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-100 p-0.5"
+              data-testid="market-sort-order"
+              role="group"
+              aria-label="排序方向"
+            >
+              {([['asc', '正序', 'market-sort-asc'], ['desc', '倒序', 'market-sort-desc']] as const).map(
+                ([value, label, testId]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={order === value}
+                    data-testid={testId}
+                    onClick={() => setOrder(value)}
+                    className={`flex min-h-6 min-w-0 items-center justify-center rounded-md px-1.5 text-[10.5px] ${order === value ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'text-slate-500'}`}
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
+            </div>
           </div>
         </div>
       ) : null}
