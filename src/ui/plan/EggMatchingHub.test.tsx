@@ -4,7 +4,8 @@ import { EggMatchingHub } from './EggMatchingHub';
 import { createDemand } from '../../shared/eggMatching';
 import { act } from '@testing-library/react';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
-import { resetMarketStoreForTest } from '../market/marketStore';
+import { emptyMarketData } from '../market/marketModel';
+import { marketStore, resetMarketStoreForTest } from '../market/marketStore';
 const mutate = vi.fn().mockResolvedValue(undefined);
 const state = { ...emptyEggWorkflow(), demands: [createDemand({ id: 'd', groupId: 'g', demanderAccountId: 'a',
   eggGameId: 3227, natures: ['固执','保守'], body: '大块头', voice: '婉转声', quantity: 2 })] };
@@ -12,7 +13,7 @@ vi.mock('./useEggMatching', () => ({ useEggMatching: () => ({ data: { version: 0
   busy: false, error: null, refresh: vi.fn(), mutate }) }));
 const props = { groupId: 'g', viewerAccountId: 'a', species: [{ gameId: 3227, eggGameId: 3227, name: '菊花梨',
   key: '3227', number: '1', eggGroups: [2] }], members: [{ accountId: 'a', displayName: '我' }], snapshots: [] };
-test('uses approved hub levels and species names, with stock and tasks as utility entries', () => {
+test('uses approved hub levels and species names, with stock as a utility entry', () => {
   const onGoPlan = vi.fn();
   render(<EggMatchingHub {...props} onGoPlan={onGoPlan} />);
   expect(screen.getByText('我的收集')).toBeTruthy();
@@ -31,7 +32,7 @@ test('uses approved hub levels and species names, with stock and tasks as utilit
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
 });
 
-test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的挂单入口（不再有组内广场）', async () => {
+test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的货架入口（不再有组内广场）', async () => {
   const previous = state.eggs;
   state.eggs = [{
     id: 'market-egg',
@@ -52,6 +53,10 @@ test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的�
   }];
   window.localStorage.clear();
   resetMarketStoreForTest();
+  marketStore.set({
+    ...emptyMarketData(),
+    prices: { 'market-egg': { price: 30, at: 0 } },
+  });
   try {
     render(<EggMatchingHub {...props} />);
     expect(screen.getByTestId('egg-hub-tab-mine')).toHaveAttribute('aria-pressed', 'true');
@@ -71,6 +76,7 @@ test('换蛋默认我的收集；切「集市」显示蛋卡 / 筛选 / 我的�
     expect(screen.getByTestId('market-back-browse')).toBeInTheDocument();
   } finally {
     state.eggs = previous;
+    resetMarketStoreForTest();
   }
 });
 
@@ -253,7 +259,6 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     expect(within(filters).getByRole('searchbox')).toBeTruthy();
     expect(within(filters).queryByText('集市')).toBeNull();
     expect(within(rail).getByTestId('egg-hub-page-stock')).toBeTruthy();
-    expect(within(rail).getByTestId('egg-hub-page-tasks')).toBeTruthy();
     expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();
 
     fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));

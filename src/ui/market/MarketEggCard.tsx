@@ -41,18 +41,16 @@ export interface MarketEggCardProps {
   name: string;
   /** 卖家名，卡面写「所有者 xxx」，不带 @。 */
   sellerName: string;
-  /** 缺 = 待定价。 */
-  price?: number;
+  /** 上架价格（上架必须带价；在售卡一定有值）。 */
+  price: number;
   /** 有在途订单：购买置灰。 */
   ordered: boolean;
-  /** 自己的挂单：购买置灰。 */
+  /** 自己的上架：购买置灰。 */
   own: boolean;
   /** 不能买的原因（按钮 title）。 */
   buyTitle?: string;
   busy?: boolean;
   onBuy: () => void;
-  /** 自己的蛋还没定价时给「定价」入口；不传 = 不出。 */
-  onSetPrice?: () => void;
   /** 「加入购物车」占位回调：产品还没有购物车，页面只提示「购物车暂未开放」。 */
   onAddToCart: () => void;
 }
@@ -195,7 +193,6 @@ export function MarketEggCard({
   buyTitle,
   busy = false,
   onBuy,
-  onSetPrice,
   onAddToCart,
 }: MarketEggCardProps): ReactElement {
   const cardRef = useMeasuredHeight();
@@ -214,12 +211,6 @@ export function MarketEggCard({
   const parents = egg.parents;
   const onCart = onAddToCart;
   const onOpenParents = (): void => setParentsOpen(true);
-  /** 价格缺省 = 待定价：不出价、不出「积分」单位。 */
-  const unpriced = price == null;
-  /** 自己的蛋还没定价才给「定价」；别人的待定价蛋只能看。 */
-  const canSetPrice = unpriced && onSetPrice != null;
-  /** 第二个按钮：自己的待定价蛋 → 定价，其余 → 购买。 */
-  const mainAction = onSetPrice && price == null ? onSetPrice : onBuy;
 
   const rows: Array<[EggCardPart, string, string]> = [
     ['size', '尺寸', heightText(heightCm)],
@@ -344,15 +335,15 @@ export function MarketEggCard({
           </Button>
           <Button
             size="sm"
-            data-testid={canSetPrice ? 'market-set-price' : 'market-buy'}
+            data-testid="market-buy"
             data-listing-id={listingId}
             data-egg-id={egg.id}
-            disabled={canSetPrice ? busy : ordered || own || busy || unpriced}
-            title={canSetPrice ? undefined : ordered ? '已被下单' : unpriced ? '待定价' : buyTitle}
-            onClick={mainAction}
+            disabled={ordered || own || busy}
+            title={ordered ? '已被下单' : buyTitle}
+            onClick={onBuy}
             className="!px-2 !text-[11px] !font-semibold !whitespace-nowrap !min-h-[26px]"
           >
-            {canSetPrice ? '定价' : '购买'}
+            购买
           </Button>
         </div>
       </div>
@@ -365,9 +356,9 @@ export function MarketEggCard({
           className="inline-flex items-baseline justify-center gap-[2px] whitespace-nowrap text-[#047857] tabular-nums"
         >
           <b data-testid="market-price-value" className="text-[15px] font-extrabold leading-none">
-            {unpriced ? '待定价' : price}
+            {price}
           </b>
-          {unpriced ? null : <span className="text-[9.5px] text-emerald-500">积分</span>}
+          <span className="text-[9.5px] text-emerald-500">积分</span>
         </span>
       </div>
 

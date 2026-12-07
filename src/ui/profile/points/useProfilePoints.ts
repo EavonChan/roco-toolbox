@@ -12,7 +12,7 @@ import { marketStore } from '../../market/marketStore';
 /**
  * 「我的」页的积分读模型（2026-12-07）。
  *
- * 数据就是集市那份本地账本（`marketStore`）——签到、下单冻结、卖蛋入账都在同一本账上，
+ * 数据就是集市那份本地账本（`marketStore`）——签到、下单结算中、卖蛋入账都在同一本账上，
  * 不复制第二份余额。服务端积分表还没落地，本期只做本地账本；
  * `MarketData.version` 先留着，接表后当乐观锁的 `baseVersion` 用。
  */
@@ -22,7 +22,7 @@ export interface ProfilePoints {
   owner: string;
   /** 可用积分（账本求和）。 */
   available: number;
-  /** 结算中积分（在途订单冻结额）。 */
+  /** 结算中积分（在途订单占用额）。 */
   settling: number;
   signedToday: boolean;
   /** 本账号的流水，最新的在前。 */

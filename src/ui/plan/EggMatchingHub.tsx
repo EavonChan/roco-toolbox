@@ -36,7 +36,7 @@ export interface EggMatchingHubProps {
   /**
    * 蛋仓屏「返回」去哪（2026-11-25 U3）：**不传 = 回换蛋页**（本页内的现有行为）；
    * 传了就把去向交给调用方——例如从「我的 → 蛋仓」进来时回「我的」，而不是掉回换蛋页。
-   * 只有蛋仓屏用它；「我的换蛋」那屏仍回换蛋页。
+   * 只有蛋仓屏用它；「换蛋记录」那屏仍回换蛋页。
    */
   onStockBack?: () => void;
   /** 蛋仓屏返回的文案（横屏右侧标题栏用）；默认「返回换蛋」，从别处进来时按来源给，如「返回我的」 */
@@ -212,7 +212,6 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
   </div>;
   const pageButtons = <>
     <Button variant="secondary" size="sm" className="shrink-0 px-2" onClick={() => setPage('stock')}>蛋仓 <span className="ml-1 text-slate-400">{ownEggs.length}</span></Button>
-    <Button variant="secondary" size="sm" className="shrink-0 px-2" onClick={() => setPage('tasks')}>我的换蛋 <span className="ml-1 text-amber-600">{state.trades.filter(t => ['proposed','accepted'].includes(t.status)).length}</span></Button>
   </>;
   const searchField = <SearchField label="搜索需求" value={query} onValueChange={setQuery} placeholder="搜索精灵名" className="text-left [&_input]:text-left" />;
   // 我的收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
@@ -231,7 +230,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
       onClick={() => { setTab(t); setQuery(''); }}
     >{t === 'mine' ? '我的收集' : '集市'}</RailNavItem>)}
   </RailNav>;
-  // 蛋仓 / 我的换蛋也是换蛋页的一级入口，横屏同样进标题栏（纯文本，不画按钮）
+  // 蛋仓也是换蛋页的一级入口，横屏同样进标题栏（纯文本，不画按钮）
   const railPages = <RailNav label="换蛋页面">
     <RailNavItem
       active={false}
@@ -239,12 +238,6 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
       testId="egg-hub-page-stock"
       onClick={() => setPage('stock')}
     >蛋仓<span className="rail-nav-count">{ownEggs.length}</span></RailNavItem>
-    <RailNavItem
-      active={false}
-      title="我的换蛋"
-      testId="egg-hub-page-tasks"
-      onClick={() => setPage('tasks')}
-    >我的换蛋<span className="rail-nav-count">{state.trades.filter(t => ['proposed','accepted'].includes(t.status)).length}</span></RailNavItem>
   </RailNav>;
   const rail = <RailAside
     title="换蛋"
@@ -256,7 +249,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
   /**
    * 蛋仓屏的「返回」（2026-11-25 U3）：**默认回换蛋页**（现有行为）；
    * 调用方传了 `onStockBack` 就按来源走——例如「我的 → 蛋仓」进来时要回「我的」，
-   * 否则用户一点返回就掉到换蛋页（U2 新入口会踩到）。「我的换蛋」那屏不受影响。
+   * 否则用户一点返回就掉到换蛋页（U2 新入口会踩到）。「换蛋记录」那屏不受影响。
    */
   const leaveStock = () => {
     if (onStockBack) {
@@ -270,7 +263,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     {stock.syncError||lineError?<div role="alert" className="flex items-center justify-between rounded-lg bg-amber-50 p-2 text-xs text-amber-800"><span>{stock.syncError?`蛋仓同步失败：${stock.syncError}`:`产线同步失败：${lineError}`}</span><Button size="sm" variant="text" disabled={api.busy} onClick={()=>{lineAttempt.current='';setLineError('');setRetryTick(n=>n+1);stock.retrySync();}}>重试同步</Button></div>:null}
     {api.error || error ? <div role="alert" className="flex items-center justify-between rounded-lg bg-rose-50 p-2 text-xs text-rose-700"><span>{error || api.error}</span><Button variant="text" size="sm" onClick={() => void api.refresh()}>重试</Button></div> : null}
     {notice ? <div role="status" className="text-xs text-emerald-700">{notice}<button type="button" aria-label="关闭提示" onClick={() => setNotice('')} className="ml-2 min-h-7 px-2">×</button></div> : null}
-    {page ? (landscape && page === 'stock' ? null : <div className="flex items-center gap-2"><Button variant="text" size="sm" onClick={() => (page === 'stock' ? leaveStock() : setPage(null))}>‹ 返回</Button><h3 className="text-sm font-semibold">{page === 'stock' ? '我的蛋仓' : '我的换蛋'}</h3></div>) : landscape ? (
+    {page ? (landscape && page === 'stock' ? null : <div className="flex items-center gap-2"><Button variant="text" size="sm" onClick={() => (page === 'stock' ? leaveStock() : setPage(null))}>‹ 返回</Button><h3 className="text-sm font-semibold">{page === 'stock' ? '我的蛋仓' : '换蛋记录'}</h3></div>) : landscape ? (
       tab === 'market' ? (
         <RailLayout
           collapsed={swapRail.collapsed}
@@ -310,7 +303,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
         />
       </>
     ) : <>
-      {/* 蛋仓 / 我的换蛋 和视图切换同一行（2026-11-21；2026-12-06 集市接替组内广场） */}
+      {/* 蛋仓和视图切换同一行（2026-11-21；2026-12-06 集市接替组内广场） */}
       <div className="flex items-center gap-2">{tabBar}{pageButtons}</div>
       {searchField}
       {planAction}

@@ -85,7 +85,7 @@ export const isSold = (data: MarketData, eggId: string): boolean =>
     (order) => order.listingId === listingIdOf(eggId) && order.status === 'done',
   );
 
-/** 余额 / 签到只用到账本与单据，不需要挂单。 */
+/** 余额 / 签到只用到账本与单据，不需要上架记录。 */
 export const stateOf = (data: MarketData): MarketState => ({
   listings: [],
   orders: data.orders,
@@ -213,9 +213,26 @@ const numberOrNull = (value: string): number | null => {
   return Number.isFinite(number) ? number : null;
 };
 
-/** 蛋仓里所有「挂出且未换出」的蛋：集市 / 我的挂单的唯一来源。 */
-export const listedEggs = (eggs: readonly WorkflowEgg[]): WorkflowEgg[] =>
-  eggs.filter((egg) => egg.listed && egg.status !== 'transferred');
+/** 集市里真正在售的蛋：已上架且填过价、还没换出（2026-12-07：上架必须带价）。 */
+export const marketEggs = (
+  eggs: readonly WorkflowEgg[],
+  data: MarketData,
+): WorkflowEgg[] =>
+  eggs.filter(
+    (egg) => egg.listed && egg.status !== 'transferred' && priceOf(data, egg.id) != null,
+  );
+
+/** 我的货架：已挂出（可换标记）或已经有价格的自己的蛋，含「未上架」待补价。 */
+export const myShelfEggs = (
+  eggs: readonly WorkflowEgg[],
+  data: MarketData,
+): WorkflowEgg[] =>
+  eggs.filter(
+    (egg) =>
+      egg.status !== 'transferred' &&
+      (egg.location ?? 'bag') !== 'home' &&
+      (egg.listed === true || priceOf(data, egg.id) != null),
+  );
 
 /** 筛选只作用于展开后的行（2026-12-06 用户口径）。 */
 export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: MarketFilters): boolean {
@@ -235,9 +252,9 @@ export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: Mark
 }
 
 /** 聚合卡里出现的性格（按实际在售的蛋收窄，避免一堆用不上的选项）。 */
-export function natureOptions(eggs: readonly WorkflowEgg[]): string[] {
+export function natureOptions(eggs: readonly WorkflowEgg[], data: MarketData): string[] {
   const values = new Set(
-    listedEggs(eggs)
+    marketEggs(eggs, data)
       .map((egg) => egg.nature)
       .filter(Boolean),
   );
@@ -265,7 +282,7 @@ export function browseGroups(
   filters: MarketFilters,
   sort: MarketSort,
 ): MarketGroup[] {
-  const all = listedEggs(eggs).filter((egg) => !isSold(data, egg.id));
+  const all = marketEggs(eggs, data).filter((egg) => !isSold(data, egg.id));
   const filtered = all.filter((egg) => matchesFilters(egg, data, filters));
   if (filtered.length === 0) return [];
 
@@ -305,13 +322,13 @@ export function sortRows(rows: readonly MarketRow[], sort: MarketSort): MarketRo
   );
 }
 
-/** 我的挂单：本账号挂出的蛋（含待定价）。 */
+/** 我的货架：本账号已标记挂出、或已留价的蛋（含「未上架」待补价）。 */
 export function myListingRows(
   data: MarketData,
   eggs: readonly WorkflowEgg[],
   me: string,
 ): MarketRow[] {
-  return listedEggs(eggs)
+  return myShelfEggs(eggs, data)
     .filter((egg) => egg.accountId === me)
     .map((egg) => rowOf(egg, data, me))
     .sort((a, b) => (b.listedAt ?? 0) - (a.listedAt ?? 0));
@@ -342,12 +359,12 @@ export function myOrderRows(
     });
 }
 
-/** 挂单状态文案（集市展开行 / 我的挂单共用）。 */
+/** 货架状态文案（集市弹层 / 我的货架共用）。 */
 export function listingStatusText(data: MarketData, egg: WorkflowEgg): string {
   const order = activeOrderForEgg(data, egg.id);
   if (order) return '已被下单';
-  if (isSold(data, egg.id)) return '已售出';
-  return priceOf(data, egg.id) ? '在售' : '待定价';
+  if (isSold(data, egg.id)) return '已成交';
+  return egg.listed && priceOf(data, egg.id) ? '在售' : '未上架';
 }
 
 /** 订单状态文案（我的订单）。 */

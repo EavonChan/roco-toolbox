@@ -44,7 +44,7 @@ import {
  * 集市页（2026-12-06 第 2 段；同日下午接蛋仓真实蛋 + 筛选）。
  *
  * 蛋来自蛋仓（`eggs` 与 `EggStockPanel` 同一份），价格 / 订单 / 积分在本地
- * `marketStore`；蛋仓「挂出」= 集市出现，价格未填显示「待定价」，补价后即可买。
+ * `marketStore`；蛋仓「挂出」只是可换标记，集市「上架」必须填价后才出现在在售里。
  * 版式沿用已确认原型（三 tab + ×N 聚合卡）。
  *
  * 2026-12-06 卡片移植：点组卡不再行内展开，改为 `ModalSurface` 悬浮窗，窗内两列网格渲染
@@ -65,7 +65,7 @@ export interface MarketPageProps {
   busy: boolean;
   /**
    * 嵌在「换蛋」页里（2026-12-06 入口改版）：不画自己的大标题和二级 tab，
-   * 只留积分条 + 筛选 + 蛋卡 + 我的挂单 / 我的订单入口。
+   * 只留积分条 + 筛选 + 蛋卡 + 我的货架 / 我的订单入口。
    */
   embedded?: boolean;
   /** 首次挂载时落在哪个二级视图（从「我的」页货架 / 订单入口直达时用，2026-12-07）。 */
@@ -82,7 +82,7 @@ export interface MarketPageProps {
 
 const TABS: Array<{ id: MarketTab; label: string; testId: string }> = [
   { id: 'browse', label: '集市', testId: 'market-tab-browse' },
-  { id: 'mine', label: '我的挂单', testId: 'market-tab-mine' },
+  { id: 'mine', label: '我的货架', testId: 'market-tab-mine' },
   { id: 'orders', label: '我的订单', testId: 'market-tab-orders' },
 ];
 
@@ -116,15 +116,16 @@ export function MarketPage({
   const [pendingEggId, setPendingEggId] = useState<string | null>(null);
 
   const available = availableBalance(stateOf(data), me);
-  const frozen = frozenBalance(stateOf(data), me);
+  const settling = frozenBalance(stateOf(data), me);
   const signed = hasSignedInToday(stateOf(data), me, now);
   const groups = useMemo(
     () => browseGroups(data, eggs, me, filters, sort),
     [data, eggs, me, filters, sort],
   );
   const myListings = useMemo(() => myListingRows(data, eggs, me), [data, eggs, me]);
+  const myOnShelf = myListings.filter((row) => row.egg.listed && row.price != null);
   const myOrders = useMemo(() => myOrderRows(data, eggs, me), [data, eggs, me]);
-  const natures = useMemo(() => natureOptions(eggs), [eggs]);
+  const natures = useMemo(() => natureOptions(eggs, data), [eggs, data]);
   const selectedFilterCount =
     filters.natures.length +
     filters.bodies.length +
@@ -155,7 +156,7 @@ export function MarketPage({
     if (sheet.kind === 'buy') {
       run(
         () => buy(data, eggs, sheet.listingId, me, now),
-        `已下单：冻结 ${sheet.price} 分，等卖家交付后确认。`,
+        `已下单：结算中 ${sheet.price} 分，等卖家交付后确认。`,
       );
       return;
     }
@@ -164,10 +165,29 @@ export function MarketPage({
       setError(`价格必须是 ${PRICE_MIN}~${PRICE_MAX} 的整数`);
       return;
     }
-    run(
-      () => setPrice(data, sheet.egg.id, value, now),
-      sheet.current == null ? `已定价 ${value} 分，可以出售了。` : `已改价：${value} 分。`,
-    );
+    setError('');
+    setNotice('');
+    // 上架 / 重新上架都要带价：先写价格，再补「已上架」标记；只改价时不重复挂出。
+    const wasOnShelf = sheet.egg.listed && sheet.current != null;
+    try {
+      onChange(setPrice(data, sheet.egg.id, value, now));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '操作失败');
+      return;
+    }
+    if (wasOnShelf) {
+      setNotice(`已改价：${value} 分。`);
+      setSheet(null);
+      return;
+    }
+    setPendingEggId(sheet.egg.id);
+    void onToggleListed(sheet.egg.id, true)
+      .then(() => {
+        setNotice(`已上架：${value} 分。`);
+        setSheet(null);
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : '上架失败'))
+      .finally(() => setPendingEggId(null));
   };
 
   const toggleListed = (egg: WorkflowEgg): void => {
@@ -226,16 +246,15 @@ export function MarketPage({
    * 这里不补默认值。
    */
   const eggCard = (row: MarketRow) => {
-    const priced = row.price != null;
-    const poor = priced && available < row.price!;
-    const buyTitle = row.ordered ? '已被下单' : row.own ? '自己的挂单' : poor ? '积分不足' : undefined;
+    const poor = available < row.price!;
+    const buyTitle = row.ordered ? '已被下单' : row.own ? '自己的上架' : poor ? '积分不足' : undefined;
     return (
       <MarketEggCard
         key={row.egg.id}
         egg={marketEggOf(row.egg, eggDetails?.[row.egg.id])}
         name={nameOf(row.egg.eggGameId)}
         sellerName={row.sellerName}
-        price={row.price}
+        price={row.price!}
         ordered={row.ordered}
         own={row.own}
         buyTitle={buyTitle}
@@ -261,7 +280,6 @@ export function MarketPage({
           setError('');
           setNotice('');
         }}
-        onSetPrice={row.own && !priced ? () => openPriceSheet(row.egg) : undefined}
       />
     );
   };
@@ -279,8 +297,8 @@ export function MarketPage({
   const browsePanel =
     groups.length === 0 ? (
       <div data-testid="market-empty-browse" className="py-8 text-center">
-        <strong className="block text-sm text-slate-700">集市还没有挂单</strong>
-        <p className="mt-1 text-xs text-slate-500">到蛋仓把蛋挂出后，会出现在这里。</p>
+        <strong className="block text-sm text-slate-700">集市还没有上架的蛋</strong>
+        <p className="mt-1 text-xs text-slate-500">到蛋仓把蛋挂出，再回货架填价上架。</p>
       </div>
     ) : (
       <>
@@ -288,8 +306,6 @@ export function MarketPage({
           {groups.map((entry) => {
             const { group } = entry;
             const isOpen = openGroup === group.key;
-            const pricedCount = group.items.filter((item) => priceOf(data, item.egg.id) != null).length;
-            const unpriced = group.count - pricedCount;
             return (
               <EggGroupCard
                 key={group.key}
@@ -298,11 +314,7 @@ export function MarketPage({
                 name={nameOf}
                 expanded={isOpen}
                 onToggle={() => setOpenGroup(isOpen ? null : group.key)}
-                footerText={
-                  unpriced > 0
-                    ? `${pricedCount} 在售 · ${unpriced} 待定价`
-                    : `${pricedCount} 颗在售`
-                }
+                footerText={`${group.items.length} 颗在售`}
               />
             );
           })}
@@ -325,9 +337,9 @@ export function MarketPage({
     );
 
   const myListingRow = (row: MarketRow) => {
-    const priced = row.price != null;
+    const onShelf = row.egg.listed && row.price != null;
     const status = listingStatusText(data, row.egg);
-    const sold = status === '已售出';
+    const sold = status === '已成交';
     const locked = row.ordered || busy || sold;
     return (
       <div
@@ -351,32 +363,21 @@ export function MarketPage({
             {`${row.egg.body} · ${row.egg.voice} · ${status}`}
           </span>
         </span>
-        {priced ? (
+        {row.price != null ? (
           <span className="shrink-0 text-[11.5px] font-bold tabular-nums text-emerald-700">{row.price}</span>
         ) : (
-          <span className="shrink-0 rounded bg-amber-50 px-1 text-[10px] leading-4 text-amber-700">待定价</span>
+          <span className="shrink-0 rounded bg-amber-50 px-1 text-[10px] leading-4 text-amber-700">未上架</span>
         )}
-        {!priced ? (
-          <>
-            <Button
-              size="sm"
-              data-testid="market-set-price"
-              data-egg-id={row.egg.id}
-              disabled={busy}
-              onClick={() => openPriceSheet(row.egg)}
-            >
-              定价
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              data-testid="market-unlist"
-              disabled={locked || pendingEggId === row.egg.id}
-              onClick={() => toggleListed(row.egg)}
-            >
-              下架
-            </Button>
-          </>
+        {!onShelf ? (
+          <Button
+            size="sm"
+            data-testid="market-list"
+            data-egg-id={row.egg.id}
+            disabled={locked || pendingEggId === row.egg.id}
+            onClick={() => openPriceSheet(row.egg, row.price)}
+          >
+            上架
+          </Button>
         ) : sold ? null : (
           <>
             <Button
@@ -408,8 +409,8 @@ export function MarketPage({
   const minePanel =
     myListings.length === 0 ? (
       <div data-testid="market-empty-mine" className="py-8 text-center">
-        <strong className="block text-sm text-slate-700">你还没有挂出蛋</strong>
-        <p className="mt-1 text-xs text-slate-500">到蛋仓点「挂出」，再回集市补价。</p>
+        <strong className="block text-sm text-slate-700">你的货架还空着</strong>
+        <p className="mt-1 text-xs text-slate-500">到蛋仓点「挂出」，再回货架填价上架。</p>
       </div>
     ) : (
       <>
@@ -466,7 +467,7 @@ export function MarketPage({
                   onClick={() =>
                     run(
                       () => cancelMine(data, order.id, now),
-                      `已撤单：${order.price} 分退回，挂单恢复可售。`,
+                      `已撤单：${order.price} 分退回，已重新上架。`,
                     )
                   }
                 >
@@ -476,7 +477,7 @@ export function MarketPage({
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">卖家「已交付」之前都能撤单，冻结的积分全额退回。</p>
+        <p className="mt-2 text-[11px] text-slate-500">卖家「已交付」之前都能撤单，结算中的积分全额退回。</p>
       </>
     );
 
@@ -559,16 +560,16 @@ export function MarketPage({
     sheet?.kind === 'buy'
       ? '确认购买'
       : sheet?.kind === 'price'
-        ? sheet.current == null
-          ? '定价上架'
+        ? !sheet.egg.listed || sheet.current == null
+          ? '上架到集市'
           : '修改价格'
         : '';
   const sheetOkText =
     sheet?.kind === 'buy'
       ? '确认购买'
       : sheet?.kind === 'price'
-        ? sheet.current == null
-          ? '定价'
+        ? !sheet.egg.listed || sheet.current == null
+          ? '上架'
           : '保存'
         : '';
 
@@ -592,7 +593,7 @@ export function MarketPage({
           data-tour="market-balance"
           className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] tabular-nums text-emerald-700"
         >
-          {`可用 ${available} · 冻结 ${frozen}`}
+          {`可用 ${available} · 结算中 ${settling}`}
         </span>
         <Button
           size="sm"
@@ -618,7 +619,7 @@ export function MarketPage({
               }}
               className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
             >
-              我的挂单<span className="ml-1 tabular-nums text-emerald-700">{myListings.length}</span>
+              我的货架<span className="ml-1 tabular-nums text-emerald-700">{myOnShelf.length}</span>
             </button>
             <button
               type="button"
@@ -648,7 +649,7 @@ export function MarketPage({
               ‹ 集市
             </Button>
             <strong className="text-sm font-semibold text-slate-900">
-              {tab === 'mine' ? '我的挂单' : '我的订单'}
+              {tab === 'mine' ? '我的货架' : '我的订单'}
             </strong>
           </div>
         )
@@ -731,7 +732,7 @@ export function MarketPage({
             ) : (
               <p className="text-[11px] text-slate-500">{`${nameOf(sheet.egg.eggGameId)} · ${sheet.egg.body} · ${sheet.egg.voice}`}</p>
             )}
-            {sheet.kind === 'price' && sheet.current != null ? (
+            {sheet.kind === 'price' && sheet.egg.listed && sheet.current != null ? (
               <p className="text-[11px] text-slate-500">改了立刻生效；已有人下单后不能改。</p>
             ) : null}
             <label className="flex items-center gap-2">
@@ -750,11 +751,11 @@ export function MarketPage({
               />
               <span className="shrink-0 text-[10px] text-slate-400">积分</span>
             </label>
-            {sheet.kind === 'price' && sheet.current == null ? (
-              <p className="text-[10px] text-slate-500">1~999；定价后这颗蛋会立刻出现在集市。</p>
+            {sheet.kind === 'price' && (!sheet.egg.listed || sheet.current == null) ? (
+              <p className="text-[10px] text-slate-500">必须填 1~999；没填价格不会上架。</p>
             ) : null}
             {sheet.kind === 'buy' ? (
-              <p className="text-[10px] text-slate-500">{`下单后冻结 ${sheet.price} 分；卖家 48 小时内未交付会自动退回。`}</p>
+              <p className="text-[10px] text-slate-500">{`下单后结算中 ${sheet.price} 分；卖家 48 小时内未交付会自动退回。`}</p>
             ) : null}
             {error ? (
               <p role="alert" className="text-xs text-rose-600">
