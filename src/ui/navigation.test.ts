@@ -148,6 +148,35 @@ describe('resolveNavigation：意图', () => {
   });
 });
 
+describe('货架 / 订单直达（2026-12-07 我的页四入口）', () => {
+  test('open-market 切到换蛋页并落到集市的对应二级视图', () => {
+    const mine = resolveNavigation(initialNavigation('profile', null), {
+      type: 'open-market',
+      view: 'mine',
+    });
+    expect(mine.page).toBe('groups');
+    expect(mine.marketView).toBe('mine');
+
+    const orders = resolveNavigation(mine, { type: 'open-market', view: 'orders' });
+    expect(orders.page).toBe('groups');
+    expect(orders.marketView).toBe('orders');
+  });
+
+  test('切页签 / 打开我的 / 打开蛋仓后清掉集市落地视图', () => {
+    const opened = resolveNavigation(initialNavigation('profile', null), {
+      type: 'open-market',
+      view: 'orders',
+    });
+    const intents: NavigationIntent[] = [
+      { type: 'tab', page: 'groups' },
+      { type: 'open-profile', section: 'data' },
+      { type: 'open-egg-stock' },
+      { type: 'open-groups' },
+    ];
+    for (const intent of intents) expect(resolveNavigation(opened, intent).marketView).toBeNull();
+  });
+});
+
 describe('蛋仓直达（U2「我的」→ 换蛋 · 蛋仓，2026-11-25）', () => {
   test('open-egg-stock 切到换蛋页并挂起一次蛋仓请求', () => {
     const nav = resolveNavigation(initialNavigation('profile', null), { type: 'open-egg-stock' });

@@ -55,6 +55,8 @@ export interface CollectionGroupsProps {
   embedded?: boolean;
   /** 「我的」页的蛋仓入口直达：打开换蛋页的蛋仓屏（2026-11-25 U2） */
   openEggStock?: boolean;
+  /** 「我的」页的货架 / 订单入口直达：落到集市对应的二级视图（2026-12-07）。 */
+  marketView?: import('./navigation').MarketView | null;
   /** 打开后回报上层，清掉这次请求 */
   onEggStockOpened?: () => void;
   /**
@@ -80,6 +82,7 @@ export function CollectionGroups({
   onGoProfileGroups,
   embedded = false,
   openEggStock = false,
+  marketView = null,
   onEggStockOpened,
   onEggStockBack,
 }: CollectionGroupsProps) {
@@ -471,6 +474,7 @@ export function CollectionGroups({
               })
             }
             openStock={openEggStock}
+            marketView={marketView}
             onStockOpened={onEggStockOpened}
             onStockBack={onEggStockBack}
             stockBackLabel={onEggStockBack ? '返回我的' : undefined}

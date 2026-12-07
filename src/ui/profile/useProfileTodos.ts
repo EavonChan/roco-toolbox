@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getEggMatching } from '../../api/eggMatching';
+import { pendingLabelEggIds } from '../../shared/eggLabeling';
 import { useNearbyTargets } from '../../nearby/nearbyTargetStore';
 import { readCollectionGroupCache } from '../collectionGroupCache';
 import { readLastGroupId } from '../collectionGroupStore';
@@ -32,6 +33,12 @@ export interface ProfileTodos {
   /** 小组待我确认数（验收用例 / 文案里用的名字） */
   groupClaims?: number | null;
   nearbyTargets: number;
+  /**
+   * 蛋仓入口的数字（2026-12-07 四入口）：待标注 / 在售。
+   * 和 claims 一样来自同一次 `egg-matching` 读取；取不到时是 null，卡片按 0 写。
+   */
+  eggPending?: number | null;
+  eggListed?: number | null;
   /** 服务端数据的时间（用于「什么时候」） */
   syncedAt?: number | null;
 }
@@ -45,16 +52,24 @@ export function useProfileTodos(accountId: string | null): ProfileTodos {
     return readLastGroupId(accountId, 'mother') ?? cache.groups[0]?.id ?? null;
   }, [accountId]);
 
-  const [server, setServer] = useState<{ claims: number | null; confirm: number | null; syncedAt: number | null }>({
+  const [server, setServer] = useState<{
+    claims: number | null;
+    confirm: number | null;
+    eggPending: number | null;
+    eggListed: number | null;
+    syncedAt: number | null;
+  }>({
     claims: null,
     confirm: null,
+    eggPending: null,
+    eggListed: null,
     syncedAt: null,
   });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!accountId || !groupId) {
-      setServer({ claims: null, confirm: null, syncedAt: null });
+      setServer({ claims: null, confirm: null, eggPending: null, eggListed: null, syncedAt: null });
       setLoading(false);
       return;
     }
@@ -70,11 +85,21 @@ export function useProfileTodos(accountId: string | null): ProfileTodos {
             ((trade.supplierAccountId === accountId && !trade.returnConfirmedAt) ||
               (trade.demanderAccountId === accountId && !trade.giveConfirmedAt)),
         ).length;
-        setServer({ claims, confirm, syncedAt: Date.now() });
+        // 蛋仓入口的两个数字：和我有关的蛋里，待标注按角色算、在售按「已挂出且未换出」算。
+        const mine = state.eggs.filter((egg) => egg.accountId === accountId);
+        const keys = [...new Set(mine.map((egg) => egg.gameAccountKey).filter(Boolean))];
+        const eggPending = keys.reduce(
+          (sum, key) => sum + pendingLabelEggIds(state, accountId, key).length,
+          0,
+        );
+        const eggListed = mine.filter((egg) => egg.listed === true && egg.status !== 'transferred').length;
+        setServer({ claims, confirm, eggPending, eggListed, syncedAt: Date.now() });
       })
       .catch(() => {
         // 取数失败不写 0：保留 null，区块按「不知道」处理
-        if (alive) setServer({ claims: null, confirm: null, syncedAt: null });
+        if (alive) {
+          setServer({ claims: null, confirm: null, eggPending: null, eggListed: null, syncedAt: null });
+        }
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -91,6 +116,8 @@ export function useProfileTodos(accountId: string | null): ProfileTodos {
     claims: server.claims,
     confirm: server.confirm,
     nearbyTargets: targets.length,
+    eggPending: server.eggPending,
+    eggListed: server.eggListed,
     syncedAt: server.syncedAt,
   };
 }

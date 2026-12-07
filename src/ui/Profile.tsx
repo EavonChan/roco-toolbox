@@ -10,6 +10,7 @@ import { Nearby } from './Nearby';
 import { NearbyErrorBoundary } from './NearbyErrorBoundary';
 import { ProfileAvatarPicker } from './ProfileAvatarPicker';
 import { ProfileHome } from './profile/ProfileHome';
+import { PointsDetail } from './profile/points/PointsDetail';
 import { useProfileTodos } from './profile/useProfileTodos';
 import type { ProfilePageContext } from './profile/types';
 import { useProfileAvatar } from './useProfileAvatar';
@@ -149,6 +150,9 @@ export function Profile({
     onOpenAvatar: openAvatarPicker,
     collectorRequest,
     onGoEggStock: () => onNavigate({ type: 'open-egg-stock' }),
+    onGoPoints: () => goSection('points'),
+    onGoShelf: () => onNavigate({ type: 'open-market', view: 'mine' }),
+    onGoOrders: () => onNavigate({ type: 'open-market', view: 'orders' }),
     onGoGroups: () => goSection('groups'),
     onOpenGroups: () => onNavigate({ type: 'open-groups' }),
     onGoIdentity: () => goSection('identity'),
@@ -188,6 +192,8 @@ export function Profile({
       ) : null}
 
       {section === 'data' && dataView === 'import' ? <ProfileHome ctx={pageCtx} /> : null}
+
+      {section === 'points' ? <PointsDetail accountId={accountId} onBack={backToProfile} /> : null}
 
       {section === 'groups' ? (
         <>

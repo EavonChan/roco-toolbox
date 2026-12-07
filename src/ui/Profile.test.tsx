@@ -99,7 +99,7 @@ const renderProfile = (section: ProfileSection = 'data') =>
   );
 
 describe('Profile（我的）', () => {
-  test('首屏卡片化：小组卡 / 身份卡动作都还在，分区仍按 profile-section-* 进', async () => {
+  test('首屏卡片化：四入口 / 身份卡动作都还在，积分卡进明细页', async () => {
     await seedImportedPets();
     const onNavigate = vi.fn();
     render(
@@ -107,17 +107,20 @@ describe('Profile（我的）', () => {
     );
     // 2026-11-25 U2：一级导航从分段控件改成行 → 二级分区
     expect(screen.queryByLabelText('我的分区')).toBeNull();
-    expect(screen.getByTestId('profile-section-groups')).toHaveTextContent('小组');
+    expect(screen.getByTestId('profile-entry-points')).toHaveTextContent('我的积分');
+    // 2026-12-07：我的小组入口已删除
+    expect(screen.queryByTestId('profile-section-groups')).toBeNull();
+    expect(screen.queryByText('我的小组')).toBeNull();
 
     // 2026-11-29 Phase 1.5：名字点进「我的身份」二级分区
     expect(screen.queryByTestId('profile-section-identity')).toBeNull();
     fireEvent.click(screen.getByTestId('profile-header-identity'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'identity' });
-    fireEvent.click(screen.getByTestId('profile-section-groups'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'groups' });
+    fireEvent.click(screen.getByTestId('profile-entry-points-title'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'points' });
   });
 
-  test('采集卡「单次采集」就地展开进度面板；蛋仓 / 小组仍走导航', async () => {
+  test('采集卡「单次采集」就地展开进度面板；蛋仓 / 货架 / 订单仍走导航', async () => {
     await seedImportedPets();
     const onNavigate = vi.fn();
     render(<Profile section="data" returnToGroups={false} onNavigate={onNavigate} />);
@@ -132,21 +135,23 @@ describe('Profile（我的）', () => {
     fireEvent.click(screen.getByTestId('profile-entry-egg-stock'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-egg-stock' });
 
-    // 「我的小组」这个格子同时就是小组分区的入口（e2e 点的是同一个 testid）
-    fireEvent.click(screen.getByTestId('profile-section-groups'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'groups' });
+    // 2026-12-07：货架 / 订单直达集市的对应二级视图
+    fireEvent.click(screen.getByTestId('profile-entry-shelf'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-market', view: 'mine' });
+    fireEvent.click(screen.getByTestId('profile-entry-orders'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-market', view: 'orders' });
   });
 
   test('蛋仓卡不再按登录态改写副文案（登录前后都写清它去哪）', async () => {
     await seedImportedPets();
     window.localStorage.clear();
     const first = render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('换蛋 · 蛋仓');
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('采集覆盖 · 标注');
     first.unmount();
 
     window.localStorage.setItem('roco.accountId', 'acc-1');
     render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('换蛋 · 蛋仓');
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('采集覆盖 · 标注');
   });
 
   test('已登录：身份卡右侧是「同步」+「切换账号」，同步在卡下就地展开', async () => {
@@ -164,6 +169,19 @@ describe('Profile（我的）', () => {
     } finally {
       window.localStorage.clear();
     }
+  });
+
+  test('积分明细是「我的」的二级页：出现明细，返回回首页分区', () => {
+    const onNavigate = vi.fn();
+    render(<Profile section="points" returnToGroups={false} onNavigate={onNavigate} />);
+
+    expect(screen.getByTestId('profile-points-detail')).toBeTruthy();
+    expect(screen.getByTestId('profile-points-title')).toHaveTextContent('积分明细');
+    const cards = ['points-available', 'points-settling', 'points-ledger', 'signin-records'];
+    for (const testId of cards) expect(screen.getByTestId(testId)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('profile-points-back'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });
   });
 
   test('概览卡挂在我的首页；分区子视图有「返回我的」并带 profile-section-data', () => {
@@ -290,7 +308,7 @@ describe('Profile（我的）', () => {
     fireEvent.click(screen.getByTestId('clear-local-confirm'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('0 待认领'),
+      expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('待标注 0'),
     );
     expect(screen.getByTestId('profile-collect-card')).toHaveTextContent('暂无采集记录');
     expect(screen.getByTestId('profile-nearby-count')).toHaveTextContent('0');

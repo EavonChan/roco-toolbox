@@ -1,5 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { emptyMarketData } from '../market/marketModel';
+import { marketStore, resetMarketStoreForTest } from '../market/marketStore';
 import { ProfileHome } from './ProfileHome';
 import { makeCtx, sampleSnapshot } from './testContext';
 import type { ProfilePageContext } from './types';
@@ -18,14 +20,41 @@ import type { ProfilePageContext } from './types';
  * 状态 fixture：
  * - S0 = 无数据（新装 / 清空后）：0 账号、0 角色、待办 0、附近 0；
  * - S1 = 1 账号 2 角色（`ctx.accountName` 是账号，`snapshots` 两条 = 两个角色），
- *   蛋仓 2 待认领 / 小组 1 待确认、附近 3 只。
+ *   蛋仓待标注 5 / 在售 2、附近 3 只。
  *
  * AC-12 / AC-13 / AC-14 在修复前**必须是红的**：红了才说明这条用例真的在管页面。
  */
+const NOW = Date.UTC(2026, 11, 7, 1, 30);
+
+beforeEach(() => {
+  resetMarketStoreForTest();
+  window.localStorage.clear();
+});
+
 afterEach(cleanup);
 
 /** S1 的角色名（故意与账号名「测试甲」区分，避免文本断言撞车）。 */
 const S1_ROLES = ['大号', '小号'];
+
+/** S1 的本地积分账本：可用 1,240、在途 1 待发货 + 2 待确认。 */
+function seedMarketForS1(): void {
+  const order = (id: string, status: 'placed' | 'delivered') => ({
+    id,
+    listingId: `l-${id}`,
+    eggId: `e-${id}`,
+    sellerAccountId: 'seller',
+    buyerAccountId: 'acc-1',
+    price: 10,
+    status,
+    createdAt: NOW,
+    ...(status === 'delivered' ? { deliveredAt: NOW } : {}),
+  });
+  marketStore.set({
+    ...emptyMarketData(),
+    ledger: [{ id: 'init-1', accountId: 'acc-1', delta: 1240, reason: 'init', at: NOW }],
+    orders: [order('placed-1', 'placed'), order('delivered-1', 'delivered'), order('delivered-2', 'delivered')],
+  });
+}
 
 function s0(): ProfilePageContext {
   return makeCtx({
@@ -41,12 +70,15 @@ function s0(): ProfilePageContext {
       claims: 0,
       confirm: 0,
       nearbyTargets: 0,
+      eggPending: 0,
+      eggListed: 0,
       syncedAt: null,
     },
   });
 }
 
 function s1(): ProfilePageContext {
+  seedMarketForS1();
   return makeCtx({
     snapshots: S1_ROLES.map((accountName, index) =>
       sampleSnapshot({ accountName, gameId: 1_000_001 + index }),
@@ -59,6 +91,8 @@ function s1(): ProfilePageContext {
       claims: 2,
       confirm: 1,
       nearbyTargets: 3,
+      eggPending: 5,
+      eggListed: 2,
       syncedAt: Date.UTC(2026, 10, 28, 4, 30),
     },
   });
@@ -66,6 +100,7 @@ function s1(): ProfilePageContext {
 
 /** S1 的变体：超过 2 个角色，用来覆盖 AC-04 的「+N 账号 ▾」。 */
 function s1ThreeRoles(): ProfilePageContext {
+  seedMarketForS1();
   return makeCtx({
     snapshots: [...S1_ROLES, '三号'].map((accountName, index) =>
       sampleSnapshot({ accountName, gameId: 1_000_001 + index }),
@@ -78,6 +113,8 @@ function s1ThreeRoles(): ProfilePageContext {
       claims: 2,
       confirm: 1,
       nearbyTargets: 3,
+      eggPending: 5,
+      eggListed: 2,
       syncedAt: Date.UTC(2026, 10, 28, 4, 30),
     },
   });
@@ -164,18 +201,27 @@ describe.each(STATES)('「我的」页 AC · $name', ({ name, build }) => {
     expectNoText(/UID\s*[:：]?\s*\d{6,}/);
   });
 
-  test(`AC-07 [${name}] 蛋仓卡与小组卡并存${name === 'S0' ? '且 S0 显示 0 待认领 / 0 待确认' : ''}`, () => {
+  test(`AC-07 [${name}] 四入口 2×2 齐全，且没有「我的小组」${name === 'S0' ? '（S0 也写 0）' : ''}`, () => {
     render(<ProfileHome ctx={build()} />);
 
-    expectText(/我的蛋仓/);
-    expectText(/我的小组/);
+    for (const title of ['我的蛋仓', '我的积分', '我的货架', '我的订单']) {
+      expectText(new RegExp(title));
+    }
+    // 反向：删掉的「我的小组」入口与文案不能回来
+    expectNoText(/我的小组/);
+    expect(screen.queryByTestId('profile-section-groups')).toBeNull();
+    expect(screen.queryByTestId('profile-group-card')).toBeNull();
+
     if (name === 'S0') {
-      // AC-07：S0 也要渲染（0 待认领 / 0 待确认），不能因为没数据就把卡片藏起来
-      expectText(/0\s*待认领/);
-      expectText(/0\s*待确认/);
+      // S0 也要渲染（0 待标注 / 在售 0 / 订单 0），不能因为没数据就把卡片藏起来
+      expectText(/待标注\s*0/);
+      expectText(/在售\s*0/);
+      expectText(/待发货\s*0\s*·\s*待确认\s*0/);
     } else {
-      expectText(/2\s*待认领/);
-      expectText(/1\s*待确认/);
+      expectText(/待标注\s*5/);
+      expectText(/1,240/);
+      expectText(/在售\s*2/);
+      expectText(/待发货\s*1\s*·\s*待确认\s*2/);
     }
   });
 

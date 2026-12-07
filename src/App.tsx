@@ -309,6 +309,7 @@ export default function App() {
             onDraftDirtyChange={setGroupsDraftDirty}
             onNavigate={navigate}
             focus={{ groupType: navigation.groupType }}
+            marketView={navigation.marketView}
             onGoProfileGroups={() => navigate({ type: 'open-profile', section: 'groups' })}
             onGoAccount={() =>
               navigate({ type: 'open-profile', section: 'identity', returnToGroups: true })

@@ -14,11 +14,14 @@ export function MarketPane({
   eggs,
   me,
   busy,
+  initialTab,
   onToggleListed,
 }: {
   eggs: readonly WorkflowEgg[];
   me: string;
   busy: boolean;
+  /** 从「我的」页的货架 / 订单入口进来时落地到对应视图（2026-12-07）。 */
+  initialTab?: 'browse' | 'mine' | 'orders';
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
 }) {
   const data = marketStore.use();
@@ -38,6 +41,7 @@ export function MarketPane({
       now={Date.now()}
       busy={busy}
       embedded
+      initialTab={initialTab}
       onChange={(next) => marketStore.set(next)}
       onToggleListed={onToggleListed}
     />
