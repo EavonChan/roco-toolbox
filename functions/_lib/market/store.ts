@@ -1,6 +1,9 @@
 /**
  * 集市服务端存储层（2026-12-07）：挂单 / 订单 / 积分账户 / 积分流水。
  *
+ * 状态机（2026-12-07 22:5x 用户拍板）：买家可在 settling 直接确认收货（settling → completed），
+ * 卖家先发货则走 settling → shipped → completed；cancelled 只从 settling / shipped 进入。
+ *
  * 一致性策略（见回执的「并发与一致性」）：
  * - 挂单占用用条件更新 + 唯一索引兜底：`WHERE status='active'`，同一挂单同时只能有一笔进行中订单；
  * - 钱与订单状态在同一个 `batch()`（D1 单事务）里，任一条失败整批回滚；
@@ -35,6 +38,7 @@ export type MarketErrorCode =
   | 'EGG_ALREADY_LISTED'
   | 'LISTING_BLOCKED'
   | 'INSUFFICIENT_POINTS'
+  /** 保留未用：2026-12-07 22:5x 起允许 settling 直接确认；S30 仍可识别该 code。 */
   | 'ORDER_NOT_SHIPPED'
   | 'ORDER_NOT_SHIPPABLE'
   | 'ORDER_COMPLETED'
@@ -626,7 +630,8 @@ export async function confirmOrder(
     return { order: toOrder(row, accountId), points: await readPoints(db, accountId, now) };
   }
   if (row.status === 'cancelled') throw new MarketError('ORDER_CANCELLED', '订单已取消');
-  if (row.status === 'settling') throw new MarketError('ORDER_NOT_SHIPPED', '卖家还没发货');
+  // 买家可以在卖家发货前直接确认收货（settling → completed）；seller 侧仍可先点发货。
+  // 见 docs/方案/集市-交易流程-2026-12-06.md §12.3 与用户 2026-12-07 22:5x 拍板。
 
   await ensurePointsAccount(db, row.seller_account_id, now);
   await ensurePointsAccount(db, row.buyer_account_id, now);
@@ -636,7 +641,7 @@ export async function confirmOrder(
       db
         .prepare(
           `UPDATE market_orders SET status = 'completed', completed_at = ?
-            WHERE id = ? AND status = 'shipped'`,
+            WHERE id = ? AND status IN ('settling', 'shipped')`,
         )
         .bind(now, orderId),
       // 卖出流水只允许一笔；本请求的 nonce 没写进去，后面的加分全部不执行（重复确认幂等）
@@ -678,7 +683,6 @@ export async function confirmOrder(
   const finalRow = await readOrderRow(db, orderId);
   if (!finalRow || finalRow.status !== 'completed') {
     if (finalRow?.status === 'cancelled') throw new MarketError('ORDER_CANCELLED', '订单已取消');
-    if (finalRow?.status === 'settling') throw new MarketError('ORDER_NOT_SHIPPED', '卖家还没发货');
     throw new MarketError('ORDER_NOT_SHIPPABLE', '订单状态已变化，请刷新后重试');
   }
   return {

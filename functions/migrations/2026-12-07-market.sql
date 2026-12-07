@@ -35,7 +35,8 @@ CREATE INDEX IF NOT EXISTS idx_market_listings_account_created
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_market_listings_open_egg
   ON market_listings(egg_key) WHERE status IN ('active', 'ordered');
 
--- 订单：状态机严格按 settling → shipped → completed；cancelled 只从 settling / shipped 进入。
+-- 订单：买家可直接确认（settling → completed），卖家先发货则 settling → shipped → completed；
+-- cancelled 只从 settling / shipped 进入。
 -- cancelled_at 是审计列（brief 的必备列之外补的），用来给重复撤单做幂等判定。
 CREATE TABLE IF NOT EXISTS market_orders (
   id                TEXT PRIMARY KEY,

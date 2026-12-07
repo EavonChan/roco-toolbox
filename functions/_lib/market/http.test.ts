@@ -98,14 +98,6 @@ describe('集市 HTTP 全流程', () => {
     expect(placedBody.order).toMatchObject({ status: 'settling', price: 30, side: 'buy' });
     expect(placedBody.points).toEqual({ available: 70, settling: 30 });
 
-    const earlyConfirm = await handleMarket(
-      post(`/api/market/orders/${placedBody.order.id}/confirm`, BUYER_TOKEN),
-      env,
-      null,
-    );
-    expect(earlyConfirm.status).toBe(409);
-    expect(await read(earlyConfirm)).toMatchObject({ ok: false, code: 'ORDER_NOT_SHIPPED' });
-
     const shipped = await handleMarket(
       post(`/api/market/orders/${placedBody.order.id}/ship`, SELLER_TOKEN),
       env,
@@ -138,6 +130,31 @@ describe('集市 HTTP 全流程', () => {
     const sellerOrders = await handleMarket(get('/api/market/orders', SELLER_TOKEN), env, null);
     expect((await read(sellerOrders)).orders[0]).toMatchObject({ side: 'sell', status: 'completed' });
 
+    db.close();
+  });
+
+  test('结算中买家可直接确认收货（不等发货）', async () => {
+    const { db, env } = await openHttpDb();
+    const listing = (
+      await read(
+        await handleMarket(post('/api/market/listings', SELLER_TOKEN, listingBody({ eggKey: 'egg-http-direct' })), env, null),
+      )
+    ).listing as Record<string, any>;
+    const placed = (
+      await read(await handleMarket(post('/api/market/orders', BUYER_TOKEN, { listingId: listing.id }), env, null))
+    ).order as Record<string, any>;
+
+    const confirmed = await handleMarket(
+      post(`/api/market/orders/${placed.id}/confirm`, BUYER_TOKEN),
+      env,
+      null,
+    );
+    expect(confirmed.status).toBe(200);
+    const body = await read(confirmed);
+    expect(body.order).toMatchObject({ status: 'completed', shippedAt: null });
+
+    const sellerPoints = await handlePoints(get('/api/points', SELLER_TOKEN), env, null);
+    expect((await read(sellerPoints)).points).toEqual({ available: 130, settling: 0 });
     db.close();
   });
 

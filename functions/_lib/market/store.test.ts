@@ -227,6 +227,19 @@ describe('金额流向：下单 → 发货 → 确认', () => {
     db.close();
   });
 
+  test('结算中买家可直接确认收货：completed、钱结算给卖家、挂单 sold', async () => {
+    const { db, d1, listing, order } = await place('egg-direct-confirm');
+    const confirmed = await confirmOrder(d1, 'acc-buyer', order.id, NOW + 1000);
+    expect(confirmed.order.status).toBe('completed');
+    expect(confirmed.order.shippedAt).toBeNull();
+    expect(await readPoints(d1, 'acc-buyer', NOW + 1000)).toEqual({ available: 70, settling: 0 });
+    expect(await readPoints(d1, 'acc-seller', NOW + 1000)).toEqual({ available: 130, settling: 0 });
+    expect(db.prepare('SELECT status FROM market_listings WHERE id = ?').get(listing.id)).toMatchObject({
+      status: 'sold',
+    });
+    db.close();
+  });
+
   test('重复确认幂等：返回 completed，不再给卖家加钱、不重复记卖出流水', async () => {
     const { db, d1, order } = await place('egg-confirm-idem');
     await shipOrder(d1, 'acc-seller', order.id, NOW + 1000);
@@ -290,12 +303,6 @@ describe('撤单退款', () => {
 });
 
 describe('非法状态流转与权限', () => {
-  test('结算中不能直接确认（必须先发货）：409', async () => {
-    const { db, d1, order } = await place('egg-strict');
-    expect(await errorCode(confirmOrder(d1, 'acc-buyer', order.id, NOW + 1000))).toBe('ORDER_NOT_SHIPPED');
-    db.close();
-  });
-
   test('已完成的订单不能再发货 / 撤单：409', async () => {
     const { db, d1, order } = await place('egg-completed');
     await shipOrder(d1, 'acc-seller', order.id, NOW + 1000);
