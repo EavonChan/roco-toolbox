@@ -77,9 +77,8 @@ const anchored = await page.evaluate(({ testid, text }) => {
 }, { testid: picked.testid, text: picked.text });
 if (!anchored) throw new Error('找不到选中的 span');
 console.log(`选择器：${anchored.selector}`);
-console.log(
-  `锚点：${anchored.ann} · 当前 DOM data-ann=${anchored.liveAnn === null ? '未写（桥当前只记录，见 SOURCE.md）' : anchored.liveAnn} · querySelector 命中=${anchored.located}`,
-);
+console.log(`锚点：${anchored.ann} · 当前 DOM data-ann=${anchored.liveAnn} · querySelector 命中=${anchored.located}`);
+if (anchored.liveAnn !== anchored.ann) throw new Error('锚点应写进 DOM');
 
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(1800);
@@ -98,11 +97,11 @@ const after = await page.evaluate((selector) => {
 }, anchored.selector);
 
 console.log(
-  `刷新后：bridge=${after.bridge} · rehydrate 解析=${after.resolved} · querySelector 命中=${after.hit} · data-ann=${after.ann === null ? '未写' : after.ann} · 预打属性=${after.stamped} 个`,
+  `刷新后：bridge=${after.bridge} · rehydrate 解析=${after.resolved} · querySelector 命中=${after.hit} · data-ann=${after.ann} · 预打属性=${after.stamped} 个`,
 );
 await browser.close();
 
-if (!after.hit || after.resolved < 1) {
-  throw new Error(`刷新后定位失败：命中=${after.hit} 解析=${after.resolved}`);
+if (!after.hit || after.resolved < 1 || after.ann !== anchored.ann) {
+  throw new Error(`刷新后定位失败：命中=${after.hit} 解析=${after.resolved} ann=${after.ann}`);
 }
-console.log('PASS：选择器刷新后仍能定位；桥只记录锚点，不改写原始 DOM');
+console.log('PASS：选择器刷新后仍能定位，data-ann 由桥按记录补回');

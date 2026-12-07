@@ -74,7 +74,7 @@ test('注入后不预改写 DOM：data-testid 元素没有 data-ann，桥只暴�
   }
 });
 
-test('无 data-testid 的 span：生成选择器、只记录锚点（不写 DOM），刷新后仍能定位', async () => {
+test('无 data-testid 的 span：生成选择器 + 唯一 data-ann，刷新后仍能定位', async () => {
   const first = await boot();
   let selector = '';
   let anchorId = '';
@@ -89,9 +89,8 @@ test('无 data-testid 的 span：生成选择器、只记录锚点（不写 DOM�
     assert.equal(anchored.selector, selector);
     anchorId = anchored.ann;
     assert.match(anchorId, /^sel[0-9a-z]+$/);
-    // S10 的 applyAllMoves 会被 data-ann 影响，所以桥只记录、不写 DOM（见 SOURCE.md）
-    assert.equal(span.hasAttribute('data-ann'), false, '锚点只记录，不改原始 DOM');
-    assert.equal(first.page.querySelector(selector), span, '记录后仍可用选择器定位');
+    assert.equal(span.getAttribute('data-ann'), anchorId, '锚点应写进 DOM（S10 6a3a806 起可安全写）');
+    assert.equal(first.page.querySelector(selector), span, '锚点后仍可用选择器定位');
 
     // 模拟刷新：同样的 HTML、把锚点记录带过去、只跑 bridge
     const stored = first.window.localStorage.getItem(ANCHORS_KEY);
@@ -100,22 +99,22 @@ test('无 data-testid 的 span：生成选择器、只记录锚点（不写 DOM�
     try {
       const found = second.page.querySelector(selector);
       assert.ok(found, `刷新后 querySelector(${selector}) 应命中`);
-      assert.equal(found.hasAttribute('data-ann'), false, '刷新后也不写 DOM');
       assert.equal(second.bridge.rehydrate(), 1, '刷新后记录应能解析到 1 个元素');
-      // 模拟 React 重渲染把节点换掉：新节点仍能按记录解析
+      assert.equal(found.getAttribute('data-ann'), anchorId, '刷新后 data-ann 应补回');
+      // 模拟 React 重渲染把节点换掉：新节点再一次按记录补回
       const replacement = second.page.createElement('span');
       replacement.className = 'price';
       replacement.textContent = '¥648';
       found.replaceWith(replacement);
-      assert.equal(second.bridge.rehydrate(), 1);
-      assert.ok(second.page.querySelector(selector));
+      second.bridge.rehydrate();
+      assert.equal(second.page.querySelector(selector).getAttribute('data-ann'), anchorId);
     } finally {
       second.close();
     }
   } finally {
     first.close();
   }
-  console.log(`    选择器=${selector} · 锚点=${anchorId} · 刷新后命中=true（不写 DOM）`);
+  console.log(`    选择器=${selector} · 锚点=${anchorId} · 刷新后命中=true（data-ann 已补回）`);
 });
 
 test('手机端：精细选择直接点中小元素，S10 自己生成选择器', async () => {
@@ -140,7 +139,7 @@ test('手机端：精细选择直接点中小元素，S10 自己生成选择器'
   }
 });
 
-test('S10 保存时调用桥 anchor：记录选择器，不改 DOM', async () => {
+test('S10 保存时调用桥 anchor：记录选择器并写 data-ann', async () => {
   const { window, page, bridge, close } = await boot();
   try {
     page.querySelector('#ma-mode').click();
@@ -156,7 +155,8 @@ test('S10 保存时调用桥 anchor：记录选择器，不改 DOM', async () =>
       records.some((record) => record.selector === expected),
       `桥应记录 S10 传入的选择器，实际：${JSON.stringify(records)}`,
     );
-    assert.equal(page.querySelector('.price').hasAttribute('data-ann'), false, '仍然不写 DOM');
+    const ann = page.querySelector('.price').getAttribute('data-ann');
+    assert.match(ann || '', /^sel[0-9a-z]+$/, 'S10 保存后桥应给该元素补 data-ann');
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
     assert.equal(saved[0].sel, expected);
   } finally {
@@ -179,6 +179,11 @@ test('挪动：拖动小元素 2px 吸附，dx/dy 入库，列表可重置', asy
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
     assert.deepEqual(saved[0].moves.p, { dx: 14, dy: -4 });
     assert.equal(saved[0].sel, '[data-testid="hero-card"] > span:nth-of-type(1)');
+    assert.match(price.getAttribute('data-ann') || '', /^sel/, '挪动保存后桥应补 data-ann');
+
+    // 触发一次 resize（S10 会重跑 applyAllMoves）：新逻辑按 id 反查，不应复位
+    window.dispatchEvent(new window.Event('resize'));
+    assert.equal(price.style.transform, 'translate(14px,-4px)', '触发 applyAllMoves 后位移不应被复位');
 
     page.querySelector('#ma-list').click();
     assert.match(page.querySelector('#ma-body').textContent, /右移 14/);

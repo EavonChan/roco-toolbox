@@ -27,14 +27,13 @@
   var toastTimer = null;
 
   /**
-   * 是否把锚点写成 DOM 属性。当前固定 false：
-   * S10（3dd7c71）的 applyAllMoves() 会遍历 [data-ann] 元素，按 selectorFor(el) 反查
-   * 挪动记录；桥一旦给元素打上 data-ann，selectorFor 就变成 [data-ann="…"]，和保存时
-   * 记录的 sel 对不上，于是把刚挪动的位移复位成 0（实测：拖动后 transform 变回空）。
-   * 所以本版只记录 selector → ann，不写 DOM；等 S10 修好 applyAllMoves 的按 id 匹配
-   * （或改成用 resolveSel 比对）再打开这里即可，其余代码不用动。
+   * 是否把锚点写成 DOM 属性。
+   *
+   * 2026-12-07 S10 `6a3a806` 起 applyAllMoves() 改成按 `data-ma-moved-id`（标注 id）反查，
+   * 不再依赖 selectorFor，因此桥写 data-ann 不会再把挪动复位 —— 这里打开。
+   * 万一 S10 回退这段逻辑，把它关回 false 即可。
    */
-  var STAMP_ANCHORS = false;
+  var STAMP_ANCHORS = true;
 
   // 注入在模块里执行，S10 的脚本要读 window.__ANN_KEY 决定 localStorage 键，必须先设
   window.__ANN_KEY = STORAGE_KEY;
@@ -151,7 +150,7 @@
     return null;
   }
 
-  /** 保存时调用：记录 selector → 唯一 ann；默认不写 DOM（见 STAMP_ANCHORS 注释）。 */
+  /** 保存时调用：记录 selector → 唯一 ann，并给元素补 data-ann。 */
   function ensureAnchor(el, selector) {
     if (!el || el.nodeType !== 1) return null;
     var sel = selector || selectorOf(el);
@@ -171,7 +170,7 @@
     return { selector: sel, ann: id };
   }
 
-  /** 统计本页记录里还能用选择器定位到的条数；默认不写 DOM（见 STAMP_ANCHORS）。 */
+  /** 刷新 / 重渲染后按记录把 data-ann 补回去，返回命中条数。 */
   function rehydrate() {
     var page = pageKey();
     var hit = 0;
