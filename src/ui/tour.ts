@@ -314,14 +314,6 @@ export const TOUR_SEGMENTS: Record<TourSegment, TourStep[]> = {
       anchor: 'egg-hub-market-tab',
       skipWhenMissing: true,
     },
-    {
-      id: 'group-trade',
-      title: '签到与积分',
-      body: '集市顶部是可用 / 结算中；每天点「签到 +50」，买蛋先记结算中，卖家交付后确认才归卖家。',
-      page: 'groups',
-      anchor: 'market-balance',
-      skipWhenMissing: true,
-    },
   ],
   home: [
     {

@@ -1,11 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
   availableBalance,
-  frozenBalance,
-  hasSignedInToday,
   PRICE_MAX,
   PRICE_MIN,
-  SIGN_IN_POINTS,
 } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import type { PetTag } from '../../domain/petFilters';
@@ -19,7 +16,7 @@ import { CARD } from '../primitives/styles';
 import { EggArt } from '../plan/EggStockPanel';
 import { EggGroupCard } from '../plan/EggGroupCard';
 import { MarketEggCard } from './MarketEggCard';
-import { buy, cancelMine, setPrice, signInToday } from './marketActions';
+import { buy, cancelMine, setPrice } from './marketActions';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
@@ -125,8 +122,6 @@ export function MarketPage({
   const [pendingEggId, setPendingEggId] = useState<string | null>(null);
 
   const available = availableBalance(stateOf(data), me);
-  const settling = frozenBalance(stateOf(data), me);
-  const signed = hasSignedInToday(stateOf(data), me, now);
   const groups = useMemo(
     () => browseGroups(data, eggs, me, filters, sort, order),
     [data, eggs, me, filters, sort, order],
@@ -728,24 +723,6 @@ export function MarketPage({
           </div>
         </div>
       )}
-      <div className={embedded ? 'flex items-center justify-between gap-2' : 'mt-1 flex items-center justify-between gap-2'}>
-        <span
-          data-testid="market-balance"
-          data-tour="market-balance"
-          className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] tabular-nums text-emerald-700"
-        >
-          {`可用 ${available} · 结算中 ${settling}`}
-        </span>
-        <Button
-          size="sm"
-          variant={signed ? 'secondary' : 'primary'}
-          data-testid="market-signin"
-          disabled={signed}
-          onClick={() => run(() => signInToday(data, me, now), `已签到：+${SIGN_IN_POINTS} 分`)}
-        >
-          {signed ? '今日已签' : `签到 +${SIGN_IN_POINTS}`}
-        </Button>
-      </div>
 
       {embedded ? null : (
         <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
