@@ -21,7 +21,6 @@ import { EggArt } from '../plan/EggStockPanel';
 import { EggGroupCard } from '../plan/EggGroupCard';
 import { MarketEggCard } from './MarketEggCard';
 import { buy, cancelMine, setPrice, signInToday } from './marketActions';
-import { countOnShelf, pricedEggIdsOf } from './shelfSelector';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
@@ -131,11 +130,6 @@ export function MarketPage({
     [data, eggs, me, filters, sort],
   );
   const myListings = useMemo(() => myListingRows(data, eggs, me), [data, eggs, me]);
-  // 与「我的」页货架卡同一个 selector：蛋仓快照 + 本机市场价。
-  const myOnShelfCount = useMemo(
-    () => countOnShelf(eggs, pricedEggIdsOf(data.prices), me),
-    [eggs, data.prices, me],
-  );
   const myOrders = useMemo(() => myOrderRows(data, eggs, me), [data, eggs, me]);
   const natures = useMemo(() => natureOptions(eggs, data), [eggs, data]);
   const selectedFilterCount =
@@ -762,54 +756,7 @@ export function MarketPage({
         </Button>
       </div>
 
-      {embedded ? (
-        tab === 'browse' ? (
-          <div className="mt-2 flex items-center gap-1.5" data-testid="market-entries">
-            <button
-              type="button"
-              data-testid="market-entry-mine"
-              onClick={() => {
-                setTab('mine');
-                setError('');
-                setNotice('');
-              }}
-              className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
-            >
-              我的货架<span className="ml-1 tabular-nums text-emerald-700">{myOnShelfCount}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="market-entry-orders"
-              onClick={() => {
-                setTab('orders');
-                setError('');
-                setNotice('');
-              }}
-              className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
-            >
-              我的订单<span className="ml-1 tabular-nums text-emerald-700">{myOrders.length}</span>
-            </button>
-          </div>
-        ) : (
-          <div className="mt-2 flex items-center gap-1">
-            <Button
-              size="sm"
-              variant="text"
-              data-testid="market-back-browse"
-              onClick={() => {
-                setTab('browse');
-                setError('');
-                setNotice('');
-              }}
-            >
-              ‹ 集市
-            </Button>
-            <strong className="text-sm font-semibold text-slate-900">
-              {tab === 'mine' ? '我的货架' : '我的订单'}
-            </strong>
-          </div>
-        )
-      ) : (
+      {embedded ? null : (
         <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
           {TABS.map((item) => (
             <button

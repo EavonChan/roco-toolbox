@@ -160,7 +160,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByTestId('market-empty-orders')).toHaveTextContent('还没有订单');
   });
 
-  test('嵌在换蛋页：不重复大标题和二级 tab，只留筛选 + 蛋卡 + 货架/订单入口', () => {
+  test('嵌在换蛋页：不重复大标题和二级 tab，也不再有二级入口 / 返回', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} embedded />);
     expect(screen.queryByRole('heading', { name: '集市' })).toBeNull();
@@ -168,12 +168,10 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByTestId('market-balance')).toBeInTheDocument();
     expect(screen.getByTestId('market-search')).toBeInTheDocument();
     expect(screen.getByTestId('market-grid')).toBeInTheDocument();
-    expect(screen.getByTestId('market-entry-mine')).toBeInTheDocument();
-    expect(screen.getByTestId('market-entry-orders')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('market-entry-mine'));
-    expect(screen.getByTestId('market-back-browse')).toBeInTheDocument();
-    expect(screen.getByText('我的货架')).toBeInTheDocument();
+    // 2026-12-08 标注：入口与「‹ 集市」返回移除，切页交给换蛋页顶部一行
+    expect(screen.queryByTestId('market-entry-mine')).toBeNull();
+    expect(screen.queryByTestId('market-entry-orders')).toBeNull();
+    expect(screen.queryByTestId('market-back-browse')).toBeNull();
   });
 
   test('蛋仓挂出只是标记；填价上架后才出现在集市', async () => {
@@ -246,13 +244,14 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 10 · 结算中 90');
   });
 
-  test('集市「我的货架」入口 = 我的页货架卡：同一个在售 selector', () => {
+  test('集市「我的货架」入口已上移到换蛋页一行（market 内不再重复）', () => {
     const { data, eggs } = s1States();
     const count = countOnShelf(eggs, pricedEggIdsOf(data.prices), 'me');
     expect(count).toBe(3);
 
     const market = render(<Harness initial={data} eggs={eggs} embedded />);
-    expect(screen.getByTestId('market-entry-mine')).toHaveTextContent(String(count));
+    expect(screen.queryByTestId('market-entry-mine')).toBeNull();
+    expect(screen.queryByTestId('market-entry-orders')).toBeNull();
     market.unmount();
 
     render(
