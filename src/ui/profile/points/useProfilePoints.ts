@@ -45,7 +45,7 @@ export function useProfilePoints(accountId: string | null): ProfilePoints {
   const data = marketStore.use();
   const server = useServerMarket(accountId);
   const owner = accountId || LOCAL_POINTS_ACCOUNT;
-  const serverMode = Boolean(accountId) && server.loaded && server.status !== 'unauthorized';
+  const serverMode = Boolean(accountId) && server.loaded && server.status === 'ready';
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
@@ -123,11 +123,10 @@ export function useProfilePoints(accountId: string | null): ProfilePoints {
     }
   };
 
-  const serverPoints = server.points ?? { available: 0, settling: 0 };
   return {
     owner,
-    available: serverMode ? serverPoints.available : accountBalance(state, owner),
-    settling: serverMode ? serverPoints.settling : frozenBalance(state, owner),
+    available: serverMode ? (server.points?.available ?? 0) : accountBalance(state, owner),
+    settling: serverMode ? (server.points?.settling ?? 0) : frozenBalance(state, owner),
     signedToday: serverMode
       ? hasSignedInToday(signedState, owner, Date.now())
       : hasSignedInToday(state, owner, Date.now()),
