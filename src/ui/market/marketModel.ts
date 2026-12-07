@@ -20,9 +20,22 @@ export interface MarketData {
   prices: Record<string, MarketPrice>;
   orders: MarketOrder[];
   ledger: MarketState['ledger'];
+  /**
+   * 服务端积分表落地前的预留同步字段（2026-12-07）：
+   * 本地账本版本，用作 PUT 的乐观锁 baseVersion；每次积分变动 +1。
+   */
+  version?: number;
+  /** 最近一次与服务端对齐的时间（本期恒为 null，接表后填）。 */
+  syncedAt?: number | null;
 }
 
-export const emptyMarketData = (): MarketData => ({ prices: {}, orders: [], ledger: [] });
+export const emptyMarketData = (): MarketData => ({
+  prices: {},
+  orders: [],
+  ledger: [],
+  version: 0,
+  syncedAt: null,
+});
 
 export type MarketSort = 'price' | 'listed' | 'species';
 

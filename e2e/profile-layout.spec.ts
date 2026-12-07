@@ -40,24 +40,68 @@ const near = (a: number, b: number, tolerance = 1): boolean => Math.abs(a - b) <
 
 const CARD_IDS = [
   'profile-egg-card',
-  'profile-group-card',
+  'profile-entry-points',
+  'profile-shelf-card',
+  'profile-order-card',
   'profile-collect-card',
   'profile-nearby-card',
 ] as const;
 
-test('AC-30 蛋仓卡与小组卡：顶边、高度一致（同一行、等高）', async ({ page }) => {
+test('AC-30 四入口 2×2：同行等高、第二行与第一行同列对齐', async ({ page }) => {
   await openProfileWithData(page);
 
   const eggCard = page.getByTestId('profile-egg-card');
-  const groupCard = page.getByTestId('profile-group-card');
-  await expect(eggCard).toBeVisible();
-  await expect(groupCard).toBeVisible();
+  const pointsCard = page.getByTestId('profile-entry-points');
+  const shelfCard = page.getByTestId('profile-shelf-card');
+  const orderCard = page.getByTestId('profile-order-card');
+  for (const card of [eggCard, pointsCard, shelfCard, orderCard]) await expect(card).toBeVisible();
 
-  const egg = await box(eggCard);
-  const group = await box(groupCard);
+  const [egg, points, shelf, order] = await Promise.all(
+    [eggCard, pointsCard, shelfCard, orderCard].map((card) => box(card)),
+  );
 
-  expect(near(egg.y, group.y), `顶边不一致：蛋仓 ${egg.y} / 小组 ${group.y}`).toBe(true);
-  expect(near(egg.height, group.height), `高度不一致：蛋仓 ${egg.height} / 小组 ${group.height}`).toBe(true);
+  // 第一行：蛋仓 / 积分
+  expect(near(egg.y, points.y), `第一行顶边不一致：蛋仓 ${egg.y} / 积分 ${points.y}`).toBe(true);
+  expect(near(egg.height, points.height), `第一行高度不一致：蛋仓 ${egg.height} / 积分 ${points.height}`).toBe(
+    true,
+  );
+  // 第二行：货架 / 订单
+  expect(near(shelf.y, order.y), `第二行顶边不一致：货架 ${shelf.y} / 订单 ${order.y}`).toBe(true);
+  expect(near(shelf.height, order.height), `第二行高度不一致：货架 ${shelf.height} / 订单 ${order.height}`).toBe(
+    true,
+  );
+  // 同列对齐
+  expect(near(egg.x, shelf.x), `左列没有对齐：蛋仓 ${egg.x} / 货架 ${shelf.x}`).toBe(true);
+  expect(near(points.x, order.x), `右列没有对齐：积分 ${points.x} / 订单 ${order.x}`).toBe(true);
+  // 反向：小组入口不存在
+  await expect(page.getByTestId('profile-section-groups')).toHaveCount(0);
+  await expect(page.getByTestId('profile-group-card')).toHaveCount(0);
+});
+
+test('四入口在 375 / 390 不横滚、320 不溢出', async ({ page }) => {
+  for (const width of [390, 375, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await openProfileWithData(page);
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      cards: Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[data-testid="profile-egg-card"],[data-testid="profile-entry-points"],[data-testid="profile-shelf-card"],[data-testid="profile-order-card"]',
+        ),
+      ).map((card) => {
+        const rect = card.getBoundingClientRect();
+        return { left: rect.left, right: rect.right };
+      }),
+    }));
+
+    expect(overflow.scrollWidth, `${width}px 出现横向滚动`).toBeLessThanOrEqual(overflow.clientWidth);
+    for (const card of overflow.cards) {
+      expect(card.left, `${width}px 卡片左溢出`).toBeGreaterThanOrEqual(0);
+      expect(card.right, `${width}px 卡片右溢出`).toBeLessThanOrEqual(width + 0.5);
+    }
+  }
 });
 
 test('AC-31 采集卡与附近卡：顶边、高度一致；两卡底部按钮同一水平线', async ({ page }) => {
@@ -91,7 +135,7 @@ test('AC-31 采集卡与附近卡：顶边、高度一致；两卡底部按钮�
   ).toBe(true);
 });
 
-test('AC-32 卡片样式：白底、1px #e2e8f0 边框、12px 圆角、0 1px 2px rgba(15,23,42,.06) 阴影', async ({
+test('AC-32 卡片样式：白底、1px #e2e8f0 边框、圆角走 --radius-lg、0 1px 2px rgba(15,23,42,.06) 阴影', async ({
   page,
 }) => {
   await openProfileWithData(page);
@@ -121,7 +165,8 @@ test('AC-32 卡片样式：白底、1px #e2e8f0 边框、12px 圆角、0 1px 2px
     expect(card.borderWidth, `${card.id} 边框宽度应为 1px`).toBe('1px');
     expect(card.borderStyle, `${card.id} 边框样式应为实线`).toBe('solid');
     expect(card.borderColor, `${card.id} 边框颜色应为 #e2e8f0`).toBe('rgb(226, 232, 240)');
-    expect(card.radius, `${card.id} 圆角应为 12px`).toBe('12px');
+    // 卡片圆角走 `--radius-lg`：原生画风下是 1rem（16px），不再写死旧的 12px。
+    expect(card.radius, `${card.id} 圆角应为当前画风的 --radius-lg`).toBe('16px');
     expect(card.boxShadow, `${card.id} 阴影应含 rgba(15,23,42,.06)`).toMatch(
       /rgba?\(\s*15,\s*23,\s*42,\s*0?\.06\s*\)/,
     );

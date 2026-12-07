@@ -34,6 +34,11 @@ export interface ProfilePageContext {
    */
   collectorRequest: number;
   onGoEggStock: () => void;
+  /** 点积分卡本体 → 积分明细页（签到按钮不跳转）。 */
+  onGoPoints: () => void;
+  /** 我的货架 / 我的订单 → 换蛋页·集市的对应二级视图（2026-12-07）。 */
+  onGoShelf: () => void;
+  onGoOrders: () => void;
   onGoGroups: () => void;
   /** 导入结果里的「去小组查看」走导航意图（open-groups），与入口格子的分区跳转不同 */
   onOpenGroups: () => void;

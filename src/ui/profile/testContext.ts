@@ -20,6 +20,8 @@ export const sampleTodos: ProfileTodos = {
   claims: 2,
   confirm: 1,
   nearbyTargets: 3,
+  eggPending: 0,
+  eggListed: 0,
   syncedAt: Date.UTC(2026, 10, 28, 4, 30),
 };
 
@@ -35,6 +37,9 @@ export function makeCtx(overrides: Partial<ProfilePageContext> = {}): ProfilePag
     onOpenAvatar: vi.fn(),
     collectorRequest: 0,
     onGoEggStock: vi.fn(),
+    onGoPoints: vi.fn(),
+    onGoShelf: vi.fn(),
+    onGoOrders: vi.fn(),
     onGoGroups: vi.fn(),
     onOpenGroups: vi.fn(),
     onGoIdentity: vi.fn(),

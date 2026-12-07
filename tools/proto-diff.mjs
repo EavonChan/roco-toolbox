@@ -36,6 +36,10 @@ const outDir = outIdx >= 0 ? rest[outIdx + 1] : 'docs/preview/diff';
 mkdirSync(outDir, { recursive: true });
 const fixtureIdx = rest.indexOf('--fixture');
 const fixturePath = fixtureIdx >= 0 ? rest[fixtureIdx + 1] : null;
+/** 额外的 localStorage 播种（JSON 文件，key → value），用于积分账本等本地状态。 */
+const storageIdx = rest.indexOf('--storage');
+const storagePath = storageIdx >= 0 ? rest[storageIdx + 1] : null;
+const storageSeed = storagePath ? JSON.parse(readFileSync(resolve(storagePath), 'utf8')) : null;
 
 const VIEWPORT = { width: 390, height: 900 };
 const CLICK = (rest.find((a) => a.startsWith('--click=')) || '').replace('--click=', '');
@@ -64,35 +68,123 @@ const ANCHOR_RULES = {
   'egg-group-row': { testid: ['mother-egg-group-row'] },
   'egg-group-label': { testid: ['mother-chain-group-title'] },
   'mother-chain-card': { testid: ['mother-chain-row'] },
+  'profile-page': { testid: ['profile-home'] },
+  'profile-home': { testid: ['profile-home'] },
+  'app-header': { testid: ['app-refresh'] },
+  'app-header-row': { testid: ['app-refresh'] },
+  'app-title': { text: /小布助手/ },
+  'app-refresh': { testid: ['app-refresh'], text: /刷新/ },
+  'app-tour': { testid: ['guide-open'], text: /教程/ },
+  'version-row': { testid: ['app-version'] },
+  'version-text': { text: /版本 / },
+  'settings-list': { testid: ['profile-settings-list'] },
   'identity-card': { testid: ['profile-header'], text: /本机模式 · 未登录|已登录/ },
   'identity-avatar': { testid: ['profile-header-avatar'] },
   'identity-name': { testid: ['profile-header-name'], text: /本机模式 · 未登录|已登录/ },
   'identity-register': { text: /注册/ },
   'identity-login': { text: /登录/ },
   'identity-roles': { testid: ['profile-header-roles'] },
+  'identity-main': { testid: ['profile-header-identity'], text: /本机模式 · 未登录|已登录/ },
+  'identity-name-btn': { testid: ['profile-header-identity'] },
+  'identity-role-chip': { testid: ['profile-header-roles'] },
+  'identity-actions': { text: /注册|同步/ },
   'egg-card': { testid: ['profile-egg-card'], text: /我的蛋仓/ },
   'egg-title': { text: /我的蛋仓/ },
-  'egg-badge': { text: /待认领/ },
-  'egg-sub': { text: /换蛋 · 蛋仓/ },
-  'group-card': { testid: ['profile-group-card'], text: /我的小组/ },
-  'group-title': { text: /我的小组/ },
-  'group-badge': { text: /待确认/ },
-  'group-sub': { text: /换蛋与共享/ },
+  'egg-badge': { text: /待标注/ },
+  'egg-sub': { text: /采集覆盖 · 标注/ },
+
+  // 四入口（2026-12-07，替换蛋仓 / 小组两卡）
+  'quick-entries': { testid: ['profile-quick-entries'] },
+  'entry-egg': { testid: ['profile-egg-card'], text: /我的蛋仓/ },
+  'entry-egg-iconbox': { testid: ['profile-entry-egg-icon'] },
+  'entry-egg-icon': { testid: ['profile-entry-egg-icon'] },
+  'entry-egg-title': { testid: ['profile-entry-egg-stock'], text: /我的蛋仓/ },
+  'entry-egg-badge': { testid: ['profile-egg-badge'], text: /待标注\s*\d+/ },
+  'entry-egg-sub': { testid: ['profile-egg-sub'], text: /采集覆盖 · 标注/ },
+  'entry-points': { testid: ['profile-entry-points'], text: /我的积分/ },
+  'entry-points-iconbox': { testid: ['profile-entry-points-icon'] },
+  'entry-points-icon': { testid: ['profile-entry-points-icon'] },
+  'entry-points-title': { testid: ['profile-entry-points-title'], text: /我的积分/ },
+  'entry-points-signin': { testid: ['profile-entry-points-signin'], text: /签到|已签/ },
+  'entry-points-sub': { testid: ['profile-entry-points-line'] },
+  'entry-points-value': { testid: ['profile-entry-points-value'], text: /[\d,]+/ },
+  'entry-points-unit': { testid: ['profile-entry-points-unit'], text: /分/ },
+  'entry-shelf': { testid: ['profile-shelf-card'], text: /我的货架/ },
+  'entry-shelf-iconbox': { testid: ['profile-entry-shelf-icon'] },
+  'entry-shelf-icon': { testid: ['profile-entry-shelf-icon'] },
+  'entry-shelf-title': { testid: ['profile-entry-shelf'], text: /我的货架/ },
+  'entry-shelf-badge': { testid: ['profile-shelf-badge'], text: /\d+/ },
+  'entry-shelf-sub': { testid: ['profile-shelf-sub'], text: /在售\s*\d+\s*颗/ },
+  'entry-orders': { testid: ['profile-order-card'], text: /我的订单/ },
+  'entry-orders-iconbox': { testid: ['profile-entry-orders-icon'] },
+  'entry-orders-icon': { testid: ['profile-entry-orders-icon'] },
+  'entry-orders-title': { testid: ['profile-entry-orders'], text: /我的订单/ },
+  'entry-orders-badge': { testid: ['profile-order-badge'], text: /\d+/ },
+  'entry-orders-sub': { testid: ['profile-order-sub'], text: /待发货\s*\d+\s*·\s*待确认\s*\d+/ },
+
+  // 积分明细页（第二页，点积分卡本体后出现）
+  'points-detail': { testid: ['profile-points-detail'] },
+  'points-detail-head': { testid: ['profile-points-head'] },
+  'points-back': { testid: ['profile-points-back'], text: /我的/ },
+  'points-detail-title': { testid: ['profile-points-title'], text: /积分明细/ },
+  'points-detail-body': { testid: ['profile-points-detail'] },
+  'points-summary': { testid: ['points-summary'] },
+  'points-available-box': { testid: ['points-available-box'] },
+  'points-available': { testid: ['points-available'], text: /[\d,]+/ },
+  'points-settling-box': { testid: ['points-settling-box'] },
+  'points-settling': { testid: ['points-settling'], text: /[\d,]+/ },
+  'points-ledger': { testid: ['points-ledger'], text: /流水列表/ },
+  'points-ledger-title': { text: /流水列表/ },
+  'points-ledger-rows': { testid: ['points-ledger-rows'] },
+  'ledger-row-1': { testid: ['points-ledger-row'] },
+  'ledger-row-2': { testid: ['points-ledger-row'] },
+  'ledger-row-3': { testid: ['points-ledger-row'] },
+  'ledger-row-4': { testid: ['points-ledger-row'] },
+  'ledger-row-5': { testid: ['points-ledger-row'] },
+  'ledger-row-today': { testid: ['points-ledger-row'] },
+  'signin-records': { testid: ['signin-records'], text: /签到记录/ },
+  'signin-records-title': { text: /签到记录/ },
+  'signin-record-rows': { testid: ['signin-record-rows'] },
+  'signin-record-1': { testid: ['signin-record-row'] },
+  'signin-record-2': { testid: ['signin-record-row'] },
+  'signin-record-3': { testid: ['signin-record-row'] },
+  'signin-record-today': { testid: ['signin-record-row'] },
+  'collect-nearby': { testid: ['profile-collect-card'], text: /采集[\s\S]*附近精灵/ },
   'collect-card': { testid: ['profile-collect-card'], text: /采集/, },
+  'collect-head': { text: /采集/ },
   'collect-title': { text: /采集/ },
+  'collect-status': { text: /已停止|采集中|已导入/ },
   'collect-chip': { text: /已停止|采集中|已导入/ },
+  'collect-last': { text: /上次/ },
   'collect-meta': { text: /上次/ },
+  'collect-result': { text: /新增|采集/ },
   'collect-data': { text: /暂无采集记录|已导入|已保存|采集失败/ },
   'collect-history': { testid: ['profile-collect-history'], text: /历史 \d+ 条/ },
   'collect-start': { text: /单次采集/ },
   'near-card': { testid: ['profile-nearby-card'], text: /附近精灵/ },
+  'nearby-card': { testid: ['profile-nearby-card'], text: /附近精灵/ },
+  'nearby-head': { text: /附近精灵/ },
   'near-title': { text: /附近精灵/ },
+  'nearby-title': { text: /附近精灵/ },
   'near-more': { text: /完整列表 ›/ },
+  'nearby-more': { text: /完整列表 ›/ },
   'near-num': { testid: ['profile-nearby-count'], text: /\d+\s*只/ },
+  'nearby-count': { testid: ['profile-nearby-count'], text: /\d+\s*只/ },
   'near-meta': { text: /稀有 \d+ · 目标 \d+ 只/ },
+  'nearby-meta': { text: /稀有 \d+ · 目标 \d+ 只/ },
   'near-seg': { text: /战斗 .*跑图/ },
-  'near-live': { text: /持续采集/ },
+  'nearby-mode': { text: /战斗 .*跑图/ },
+  'nearby-mode-battle': { text: /战斗/ },
+  'nearby-mode-map': { text: /跑图/ },
+  'near-live': { testid: ['profile-nearby-live'], text: /持续采集/ },
+  'nearby-live': { testid: ['profile-nearby-live'], text: /持续采集/ },
   rows: { testid: ['profile-guide', 'profile-settings-more', 'profile-settings-clear'], text: /新手引导/ },
+  'settings-guide': { testid: ['profile-guide'], text: /新手引导/ },
+  'settings-export': { testid: ['profile-settings-more'], text: /导出/ },
+  'settings-analytics': { text: /使用统计/ },
+  'settings-analytics-toggle': { text: /已开启|已关闭/ },
+  'settings-theme': { testid: ['profile-settings-theme'], text: /外观画风/ },
+  'settings-clear': { testid: ['profile-settings-clear'], text: /清空本机数据/ },
   'row-guide': { text: /新手引导 .*重看一遍/ },
   'row-export': { text: /导出 \/ 数据来源 .*设置/ },
   'row-stats': { text: /使用统计[\s\S]*已开启/ },
@@ -126,6 +218,12 @@ const SKIPPED_ANCHORS = {
   'identity-notice': '原型默认隐藏（notice 为空）',
   'account-form-card': '原型默认收起（卡下表单为空）',
   'row-body': '原型默认收起（展开区为空）',
+  // 原型手机外壳（状态栏 / 电量 / 整机）不属于应用页面内容
+  'prototype-phone': '原型手机外壳',
+  'phone-status': '原型手机状态栏',
+  'phone-brand': '原型手机状态栏',
+  'phone-battery': '原型手机状态栏',
+  'phone-time': '原型手机状态栏',
 };
 
 /** 首启 / 教程 / 更新日志都是「盖一层」的浮层：截实现前先按 e2e 的预置口径标已读。 */
@@ -184,7 +282,7 @@ async function seedFixture(page, file) {
   await page.waitForTimeout(800);
 }
 
-async function shoot(url, file, { seed = null } = {}) {
+async function shoot(url, file, { seed = null, storage = null } = {}) {
   // 原型是给人看的桌面页（手机壳 + 右侧标注栏），390 视口会把手机挤出屏幕
   // → 原型用宽视口渲染，再只截 `#phone` 这一列；实现是本应用的 390 页面。
   const isProto = /\.html?(?:$|\?)/.test(url) || url.startsWith('file:');
@@ -196,6 +294,13 @@ async function shoot(url, file, { seed = null } = {}) {
     await ctx.addInitScript((items) => {
       for (const item of items) window.localStorage.setItem(item.name, item.value);
     }, SEEN_STORAGE);
+  }
+  if (storage && Object.keys(storage).length > 0) {
+    await ctx.addInitScript((items) => {
+      for (const [name, value] of Object.entries(items)) {
+        window.localStorage.setItem(name, typeof value === 'string' ? value : JSON.stringify(value));
+      }
+    }, storage);
   }
   const page = await ctx.newPage();
   await page.goto(url, { waitUntil: 'networkidle' }).catch(() => {});
@@ -272,9 +377,12 @@ async function shoot(url, file, { seed = null } = {}) {
   const collected = await page.evaluate(() => {
     const out = [];
     for (const el of document.querySelectorAll('[data-ann]')) {
+      const style = getComputedStyle(el);
       out.push({
         ann: el.getAttribute('data-ann'),
         text: (el.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 40),
+        // 原型里隐藏的第二页 / 横屏导航没有可比的文字，单列跳过，不算缺失。
+        hidden: style.display === 'none' || style.visibility === 'hidden' || el.getClientRects().length === 0,
       });
     }
     const testids = new Set();
@@ -290,13 +398,16 @@ async function shoot(url, file, { seed = null } = {}) {
 }
 
 const proto = await shoot(pathToFileURL(resolve(protoPath)).href, 'proto-390.png');
-const impl = await shoot(implUrl, 'impl-390.png', { seed: fixturePath });
+const impl = await shoot(implUrl, 'impl-390.png', { seed: fixturePath, storage: storageSeed });
 
 const implText = impl.text || '';
 const testidSet = new Set(impl.testids);
 const rows = proto.anchors.map((anchor) => {
   if (SKIPPED_ANCHORS[anchor.ann]) {
     return { ann: anchor.ann, text: anchor.text, rule: `跳过：${SKIPPED_ANCHORS[anchor.ann]}`, hit: true, skipped: true };
+  }
+  if (anchor.hidden) {
+    return { ann: anchor.ann, text: anchor.text, rule: '跳过：原型当前隐藏（无可见文字）', hit: true, skipped: true };
   }
   const rule = ANCHOR_RULES[anchor.ann];
   if (!rule) {

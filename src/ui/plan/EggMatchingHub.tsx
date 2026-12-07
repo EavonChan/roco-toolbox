@@ -41,6 +41,8 @@ export interface EggMatchingHubProps {
   onStockBack?: () => void;
   /** 蛋仓屏返回的文案（横屏右侧标题栏用）；默认「返回换蛋」，从别处进来时按来源给，如「返回我的」 */
   stockBackLabel?: string;
+  /** 「我的」页的货架 / 订单入口直达：打开集市并落到对应二级视图（2026-12-07）。 */
+  marketView?: import('../navigation').MarketView | null;
 }
 const box = 'rounded-xl border border-slate-200 bg-white p-2.5';
 const empty = 'rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-500';
@@ -53,13 +55,14 @@ function localLinesForDemand(demand:EggDemand,snapshots:readonly AccountSnapshot
   return [...new Map(options.map(line=>[JSON.stringify(line),line])).values()].slice(0,6);
 }
 
-export function EggMatchingHub({ groupId, viewerAccountId: me, species, members, snapshots = [], onGoPlan, openStock = false, onStockOpened, onStockBack, stockBackLabel }: EggMatchingHubProps) {
+export function EggMatchingHub({ groupId, viewerAccountId: me, species, members, snapshots = [], onGoPlan, openStock = false, marketView = null, onStockOpened, onStockBack, stockBackLabel }: EggMatchingHubProps) {
   const api = useEggMatching(groupId, me);
   const state = api.data?.state ?? emptyEggWorkflow();
   // 横屏三栏：需求卡在左、搜索与条件收进右侧可折叠栏、最右纵向标题栏（2026-11-22 规范）
   const landscape = useLandscape();
   const swapRail = useRailCollapsed(SWAP_RAIL_KEY);
-  const [tab, setTab] = useState<'mine' | 'market'>('mine');
+  // 从「我的」的货架 / 订单入口进来时直接落在集市（2026-12-07）
+  const [tab, setTab] = useState<'mine' | 'market'>(marketView ? 'market' : 'mine');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<'stock' | 'tasks' | null>(null);
   /** 「我的」页蛋仓入口的直达请求：打开一次就回报，避免返回后被弹回来（2026-11-25 U2） */
@@ -70,6 +73,10 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     setPage('stock');
     stockOpenedRef.current?.();
   }, [openStock]);
+  // 同一页内再点「我的货架 / 我的订单」时（marketView 变化）也要切回集市。
+  useEffect(() => {
+    if (marketView) setTab('market');
+  }, [marketView]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EggDemand | null>(null);
   const [withdraw, setWithdraw] = useState(false);
@@ -271,9 +278,11 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
           testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
         >
           <MarketPane
+            key={`market-${marketView ?? 'default'}`}
             eggs={state.eggs}
             me={me}
             busy={api.busy}
+            initialTab={marketView ?? undefined}
             onToggleListed={async (eggId, listed) => { await api.mutate({ type: 'list', id: eggId, listed }); }}
           />
         </RailLayout>
@@ -292,9 +301,11 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
       <>
         <div className="flex items-center gap-2">{tabBar}{pageButtons}</div>
         <MarketPane
+          key={`market-${marketView ?? 'default'}`}
           eggs={state.eggs}
           me={me}
           busy={api.busy}
+          initialTab={marketView ?? undefined}
           onToggleListed={async (eggId, listed) => { await api.mutate({ type: 'list', id: eggId, listed }); }}
         />
       </>

@@ -12,13 +12,16 @@ import type { CollectionGroupType } from '../shared/collectionGroups';
  */
 export type AppPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'profile';
 
+/** 集市页内的二级视图：我的货架（挂单）/ 我的订单（2026-12-07 我的页四入口）。 */
+export type MarketView = 'mine' | 'orders';
+
 export type CollectionLocation =
   | { kind: 'mothers'; status: 'missing' | 'collecting' | 'collected'; eggGameId?: number }
   | { kind: 'studs'; view: 'coverage' | 'eggs'; groupId?: number }
   /** 精灵背包只剩「全部精灵」（2026-10-29：「合格种公」页取消）。 */
   | { kind: 'inventory' };
 
-export type ProfileSection = 'groups' | 'identity' | 'data';
+export type ProfileSection = 'groups' | 'identity' | 'data' | 'points';
 
 export interface AppNavigation {
   page: AppPage;
@@ -27,6 +30,11 @@ export interface AppNavigation {
   returnToGroups: boolean;
   /** 直达小组页时优先展示的收集类型（个人模式或兼容组）。 */
   groupType?: CollectionGroupType;
+  /**
+   * 集市页的落地二级视图（2026-12-07）：「我的」页的「我的货架 / 我的订单」直达。
+   * null = 按集市自己的默认视图（集市首页）。
+   */
+  marketView: MarketView | null;
   /** 每次「精准直达」递增；页面据此重新聚焦（同一目标重复进入也要再聚焦） */
   focusRevision: number;
   /**
@@ -56,6 +64,8 @@ export type NavigationIntent =
   | { type: 'open-groups'; groupType?: CollectionGroupType }
   /** 我的 · 我的蛋仓 → 换蛋页的蛋仓屏 */
   | { type: 'open-egg-stock' }
+  /** 我的 · 我的货架 / 我的订单 → 换蛋页·集市的二级视图 */
+  | { type: 'open-market'; view: MarketView }
   | { type: 'consume-egg-stock'; revision: number }
   | { type: 'consume-focus'; revision: number };
 
@@ -67,6 +77,7 @@ const BASE: AppNavigation = {
   collection: DEFAULT_COLLECTION,
   profileSection: 'data',
   returnToGroups: false,
+  marketView: null,
   focusRevision: 0,
   consumedFocusRevision: 0,
   eggStockRevision: 0,
@@ -120,6 +131,7 @@ export function resolveNavigation(
         returnToGroups: false,
         groupType: undefined,
         eggStockFromProfile: false,
+        marketView: null,
       };
       if (intent.page === 'profile') next.profileSection = 'data';
       return next;
@@ -132,6 +144,7 @@ export function resolveNavigation(
         returnToGroups: false,
         groupType: undefined,
         eggStockFromProfile: false,
+        marketView: null,
         focusRevision: current.focusRevision + 1,
       };
     case 'open-profile':
@@ -141,6 +154,7 @@ export function resolveNavigation(
         profileSection: intent.section,
         returnToGroups: intent.returnToGroups === true,
         eggStockFromProfile: false,
+        marketView: null,
       };
     case 'open-groups':
       return {
@@ -149,6 +163,7 @@ export function resolveNavigation(
         groupType: intent.groupType,
         returnToGroups: false,
         eggStockFromProfile: false,
+        marketView: null,
         focusRevision: current.focusRevision + 1,
       };
     case 'open-egg-stock':
@@ -160,7 +175,18 @@ export function resolveNavigation(
         groupType: undefined,
         returnToGroups: false,
         eggStockFromProfile: true,
+        marketView: null,
         eggStockRevision: current.eggStockRevision + 1,
+      };
+    case 'open-market':
+      // 集市长在换蛋页里：切过去并告诉它落地到「我的货架 / 我的订单」。
+      return {
+        ...current,
+        page: 'groups',
+        groupType: undefined,
+        returnToGroups: false,
+        eggStockFromProfile: false,
+        marketView: intent.view,
       };
     case 'consume-egg-stock':
       // 只消费匹配当前版本的请求；晚到的旧消费不能清掉后来的新请求

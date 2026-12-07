@@ -51,7 +51,7 @@ import {
  * `MarketEggCard`（设计稿 `原型/蛋卡片-市集编辑器-2026-12-06.html`）；购买 / 改价 / 下架 /
  * 撤单 / 签到仍走原来那套动作。
  */
-type MarketTab = 'browse' | 'mine' | 'orders';
+export type MarketTab = 'browse' | 'mine' | 'orders';
 
 type SheetState =
   | { kind: 'price'; egg: WorkflowEgg; current?: number }
@@ -68,6 +68,8 @@ export interface MarketPageProps {
    * 只留积分条 + 筛选 + 蛋卡 + 我的挂单 / 我的订单入口。
    */
   embedded?: boolean;
+  /** 首次挂载时落在哪个二级视图（从「我的」页货架 / 订单入口直达时用，2026-12-07）。 */
+  initialTab?: MarketTab;
   /**
    * 卡面额外展示数据（按蛋 id）：目前只有声音分贝。
    * 不传 = 卡面分贝写「—」；蛋高 / 蛋重 / 亲本仍从蛋仓的 `heightCm` / `weightGrams` / `parents` 取。
@@ -97,11 +99,12 @@ export function MarketPage({
   now,
   busy,
   embedded = false,
+  initialTab,
   eggDetails,
   onChange,
   onToggleListed,
 }: MarketPageProps) {
-  const [tab, setTab] = useState<MarketTab>('browse');
+  const [tab, setTab] = useState<MarketTab>(initialTab ?? 'browse');
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [price, setPriceText] = useState('');
