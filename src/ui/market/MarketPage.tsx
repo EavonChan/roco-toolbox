@@ -800,7 +800,7 @@ export function MarketPage({
               type="button"
               data-testid="market-filters-reset"
               onClick={() => setFilters(emptyFilters())}
-              className="min-h-[30px] shrink-0 whitespace-nowrap px-1.5 text-[10.5px] text-slate-500"
+              className="min-h-[30px] shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[10.5px] text-slate-500"
             >
               重置{selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}
             </button>
