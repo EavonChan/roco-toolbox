@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "type": "hatch-backup",
+    "version": 9,
+    "decoderVersion": "1.1.7",
+    "schemaVersion": "protocol-raw-v1",
+    "exportedAt": "2026-12-05T04:50:00.000Z",
+    "source": "collection-20261205-yz.pcap",
+    "gameId": 1000002,
+    "playerName": "云舟",
+    "counts": {
+      "petBackpackItems": 1,
+      "matched": 1,
+      "shiny": 0,
+      "male": 0,
+      "female": 1
+    }
+  },
+  "collections": {
+    "petBackpack": {
+      "items": [
+        {
+          "id": "capture_1000002_11",
+          "speciesPetId": 3002,
+          "name": "水蓝蓝",
+          "gender": "母",
+          "nature": "聪明",
+          "natureId": 11,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 99.1,
+          "heightPercent": 100,
+          "isShiny": false,
+          "boxNumber": 2,
+          "group": "盒子02",
+          "rawFields": {}
+        }
+      ]
+    }
+  },
+  "rawProtocol": []
+}

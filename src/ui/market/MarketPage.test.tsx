@@ -1,29 +1,24 @@
 import { fireEvent, render, screen, waitFor, within, cleanup } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { placeOrder } from '../../domain/market';
+import type { MarketOrder } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { MarketPage } from './MarketPage';
 import { countOnShelf, pricedEggIdsOf } from './shelfSelector';
 import { QuickEntriesSection } from '../profile/sections/QuickEntriesSection';
 import { makeCtx } from '../profile/testContext';
-import { ensureAccountInit } from './marketActions';
 import { MARKET_DEMO_DETAILS, marketDemoEggs, marketDemoMarketData } from './marketDemo';
 import {
   emptyMarketData,
-  listingIdOf,
   nameOf,
-  stateWithListings,
   type MarketData,
   type MarketEggDetail,
 } from './marketModel';
 
 /**
- * 集市页级测试（2026-12-06）：蛋来自蛋仓（真实 `WorkflowEgg`），本地只存价格 / 订单 / 积分。
- *
- * 2026-12-06 卡片移植后：「点组卡」不再是行内展开（`market-group-expanded`），
- * 而是 `ModalSurface` 悬浮窗 + 两列 `market-egg-card`。三 tab / 筛选 / 排序 / 买 / 上架 /
- * 撤单 / 签到这些行为断言一条没删，只把「展开行」的断言换成「悬浮窗 + 两列卡」。
+ * 集市页级测试（2026-12-06，2026-12-08 改为「积分只读服务端」）：
+ * 蛋来自蛋仓（真实 `WorkflowEgg`），价格 / 订单仍可用本地演示数据；
+ * 积分只认 `data.points`（服务端），没有就写「—」，购买 / 签到 / 撤单必须先登录。
  */
 const T = Date.parse('2026-12-06T02:00:00Z'); // 北京时间 10:00
 
@@ -51,7 +46,25 @@ const egg = (id: string, patch: Partial<WorkflowEgg> = {}): WorkflowEgg => ({
 const otherEgg = (id: string, patch: Partial<WorkflowEgg> = {}): WorkflowEgg =>
   egg(id, { accountId: 'a', gameAccountKey: 'uid:a', accountName: '阿甲', ...patch });
 
-const s0 = (): MarketData => ensureAccountInit(emptyMarketData(), 'me', T);
+const s0 = (): MarketData => emptyMarketData();
+
+const orderOf = (
+  listingId: string,
+  eggId: string,
+  sellerAccountId: string,
+  buyerAccountId: string,
+  price: number,
+  at: number,
+): MarketOrder => ({
+  id: `o-${listingId}`,
+  listingId,
+  eggId,
+  sellerAccountId,
+  buyerAccountId,
+  price,
+  status: 'placed',
+  createdAt: at,
+});
 
 /** S1：我的 4 颗在货架上（含 1 颗未上架、1 颗已被下单），阿甲 3 颗（含 1 颗特殊蛋），另有 1 颗我没挂出。 */
 function s1States(): { data: MarketData; eggs: WorkflowEgg[] } {
@@ -73,23 +86,12 @@ function s1States(): { data: MarketData; eggs: WorkflowEgg[] } {
     e7: { price: 42, at: T + 5 },
     e8: { price: 35, at: T + 6 },
   };
-  let data: MarketData = { ...emptyMarketData(), prices };
-  data = ensureAccountInit(data, 'me', T);
-  data = ensureAccountInit(data, 'a', T);
-  // e4（阿甲）被我下单；e8（我的）被阿甲下单（依次走领域层，账本与结算中自洽）
-  const order4 = placeOrder(stateWithListings(data, eggs), {
-    listingId: listingIdOf('e4'),
-    buyerAccountId: 'me',
-    at: T + 10,
-  });
-  data = { ...data, orders: order4.orders, ledger: order4.ledger };
-  const order8 = placeOrder(stateWithListings(data, eggs), {
-    listingId: listingIdOf('e8'),
-    buyerAccountId: 'a',
-    at: T + 11,
-  });
-  data = { ...data, orders: order8.orders, ledger: order8.ledger };
-  return { data, eggs };
+  // 订单只是展示数据（谁的挂单被下单）；积分不从这里算。
+  const orders = [
+    orderOf('l-e4', 'e4', 'a', 'me', 60, T + 10),
+    orderOf('l-e8', 'e8', 'me', 'a', 35, T + 11),
+  ];
+  return { data: { ...emptyMarketData(), prices, orders }, eggs };
 }
 
 function Harness({
@@ -147,10 +149,11 @@ const demoScene = () => (
 );
 
 describe('集市页（吃蛋仓真实蛋）', () => {
-  test('S0 无蛋：三 tab 都能进，空态不白屏、可用 100 / 结算中 0', () => {
+  test('S0 无蛋：三 tab 都能进，空态不白屏；没有服务端积分就写「—」', () => {
     render(<Harness initial={s0()} eggs={[]} />);
     expect(screen.getByTestId('market-page')).toBeInTheDocument();
-    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 100 · 结算中 0');
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 — · 结算中 —');
+    expect(screen.getByTestId('market-signin')).toBeDisabled();
     expect(screen.getByTestId('market-empty-browse')).toHaveTextContent('集市还没有上架的蛋');
 
     fireEvent.click(screen.getByTestId('market-tab-mine'));
@@ -216,12 +219,12 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(within(cardOf('e5')!).getByTestId('market-buy')).toBeEnabled();
   });
 
-  test('S1 集市：×N 聚合、悬浮窗两列卡、买下后余额与结算中变化', () => {
+  test('S1 集市：×N 聚合、悬浮窗两列卡；未登录买不了、不显示本地积分', () => {
     const { data, eggs } = s1States();
     const { container } = render(<Harness initial={data} eggs={eggs} />);
-    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 40 · 结算中 60');
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 — · 结算中 —');
     expect(container.querySelectorAll('[data-testid="stock-group-card"]')).toHaveLength(3);
-    expect(screen.getByText('3 颗在售')).toBeInTheDocument();
+    expect(screen.getByText('2 颗在售')).toBeInTheDocument();
     expect(screen.queryByText('未上架')).toBeNull();
     // 不再有行内展开块
     expect(screen.queryByTestId('market-group-expanded')).toBeNull();
@@ -230,18 +233,17 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByRole('dialog', { name: `集市 · ${nameOf(3227)}` })).toBeInTheDocument();
     expect(screen.getByTestId('market-egg-grid')).toHaveClass('grid', 'grid-cols-2');
     const cards = openedCards();
-    expect(cards).toHaveLength(3);
+    expect(cards).toHaveLength(2);
     expect(within(cards[0]).getByText('30')).toBeInTheDocument();
     expect(within(cards[0]).getByText(/我/)).toBeInTheDocument();
-    expect(within(cardOf('e4')!).getByText(/阿甲/)).toBeInTheDocument();
 
-    // 阿甲的柴渣虫 30 分：余额 40 可买
+    // 未登录：点购买只提示登录，不开确认弹层、不动余额
     fireEvent.click(groupCard('species:3436'));
+    expect(within(cardOf('e3')!).getByTestId('market-buy')).toHaveAttribute('title', '登录后购买');
     fireEvent.click(within(cardOf('e3')!).getByTestId('market-buy'));
-    expect(screen.getByRole('dialog', { name: '确认购买' })).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('market-sheet-ok'));
-    expect(screen.getByRole('status')).toHaveTextContent('已下单：结算中 30 分');
-    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 10 · 结算中 90');
+    expect(screen.queryByRole('dialog', { name: '确认购买' })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('登录后才能购买');
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 — · 结算中 —');
   });
 
   test('集市「我的货架」入口已上移到换蛋页一行（market 内不再重复）', () => {
@@ -270,16 +272,16 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(groupCard('species:3227'));
-    expect(openedCards()).toHaveLength(3);
+    expect(openedCards()).toHaveLength(2);
     fireEvent.click(screen.getByTestId('market-filters-toggle'));
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
 
-    // 性格：只留平和（e1/e4）
+    // 性格：只留平和（e1；e4 已被下单，不在集市）
     fireEvent.click(screen.getByTestId('market-nature-平和'));
-    expect(openedCards()).toHaveLength(2);
+    expect(openedCards()).toHaveLength(1);
     expect(cardOf('e2')).toBeNull();
-    expect(groupCard('species:3227')).toHaveAttribute('data-egg-count', '2');
-    expect(within(groupCard('species:3227')).getByText(/×2\/3/)).toBeInTheDocument();
+    expect(groupCard('species:3227')).toHaveAttribute('data-egg-count', '1');
+    expect(within(groupCard('species:3227')).getByText(/×1\/2/)).toBeInTheDocument();
 
     // 价格区间 44~46：只剩 45 分的 e2
     fireEvent.click(screen.getByTestId('market-nature-平和'));
@@ -287,7 +289,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.change(screen.getByTestId('market-price-max'), { target: { value: '46' } });
     expect(openedCards()).toHaveLength(1);
     expect(cardOf('e2')).not.toBeNull();
-    expect(within(groupCard('species:3227')).getByText(/×1\/3/)).toBeInTheDocument();
+    expect(within(groupCard('species:3227')).getByText(/×1\/2/)).toBeInTheDocument();
 
     // 跟蛋无关的筛选不再出现（卡面的「尺寸 / 重量 / 声音」是蛋的数据列，不算筛选维度）
     for (const text of ['公母', '炫彩', '异色', '身高', '体重', '月龄', '亲密度']) {
@@ -308,7 +310,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     // 同一时刻只开一个维度：先开性格，再开物种，性格面板收起
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
-    expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(4)');
+    expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(2)');
     fireEvent.click(screen.getByTestId('filter-tile-species'));
     expect(screen.queryByTestId('filter-panel-nature')).toBeNull();
     expect(screen.getByTestId('filter-panel-species')).toBeInTheDocument();
@@ -334,7 +336,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(first()).toHaveAttribute('data-egg-id', 'e1');
 
     fireEvent.click(screen.getByTestId('market-sort-listed'));
-    expect(first()).toHaveAttribute('data-egg-id', 'e4');
+    expect(first()).toHaveAttribute('data-egg-id', 'e2');
   });
 
   test('排序：最右可切正序倒序', () => {
@@ -380,30 +382,28 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByRole('status')).toHaveTextContent('已下架');
   });
 
-  test('我的订单：交付前撤单，结算中全额退回', () => {
+  test('我的订单：未登录只读，不出现撤单 / 发货 / 确认按钮', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(screen.getByTestId('market-tab-orders'));
-    const order = screen.getByTestId('market-my-order');
+    const order = screen.getAllByTestId('market-my-order')
+      .find((row) => row.getAttribute('data-side') === 'buy')!;
     expect(order).toHaveAttribute('data-status', 'placed');
     // 2026-12-08：可用/签到只在集市浏览页显示，订单子页不显示
     expect(screen.queryByTestId('market-balance')).toBeNull();
     expect(order).toHaveTextContent('阿甲');
-    fireEvent.click(within(order).getByTestId('market-cancel-order'));
-    expect(screen.getByRole('status')).toHaveTextContent('已撤单：60 分退回');
-    expect(screen.getByTestId('market-my-order')).toHaveAttribute('data-status', 'cancelled');
-    // 子页不显示余额，切回浏览页再看退回是否到账
-    fireEvent.click(screen.getByTestId('market-tab-browse'));
-    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 100 · 结算中 0');
+    expect(within(order).queryByTestId('market-cancel-order')).toBeNull();
+    expect(screen.queryByTestId('market-ship-order')).toBeNull();
+    expect(screen.queryByTestId('market-confirm-order')).toBeNull();
   });
 
-  test('签到：+50 后按钮变「今日已签」并置灰', () => {
+  test('签到：未登录按钮置灰，不写本地账本、不加分', () => {
     render(<Harness initial={s0()} eggs={[]} />);
-    fireEvent.click(screen.getByTestId('market-signin'));
-    expect(screen.getByRole('status')).toHaveTextContent('已签到：+50 分');
-    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 150 · 结算中 0');
-    expect(screen.getByTestId('market-signin')).toHaveTextContent('今日已签');
-    expect(screen.getByTestId('market-signin')).toBeDisabled();
+    const button = screen.getByTestId('market-signin');
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 — · 结算中 —');
   });
 });
 

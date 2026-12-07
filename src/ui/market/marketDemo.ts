@@ -1,6 +1,5 @@
 import type { EggParentInfo } from '../../shared/eggMatching';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
-import { ensureAccountInit } from './marketActions';
 import { emptyMarketData, type MarketData, type MarketEggDetail } from './marketModel';
 
 /**
@@ -12,12 +11,12 @@ import { emptyMarketData, type MarketData, type MarketEggDetail } from './market
  * 2. `demo:2` 缺蛋重、只有母本 → 重量「—」、亲本弹窗父行「—」；
  * 3. `demo:3` 全缺（无蛋高 / 蛋重 / 亲本 / 分贝）→ 三列都是「—」，不渲染「查看亲本」。
  *
- * 价格 / 账本与真实集市同一条通路（`MarketData` + `ensureAccountInit`），不是另造一套。
+ * 价格与真实集市同一条通路（`MarketData`），不是另造一套。
+ * 积分只存服务端（2026-12-08），演示数据不再带本地账本。
  */
 export const MARKET_DEMO_AT = Date.parse('2026-12-06T02:00:00Z');
-/** 演示蛋挂在别人名下（别人的上架才有「购买」），积分记在自己名下。 */
+/** 演示蛋挂在别人名下（别人的上架才有「购买」）。 */
 const DEMO_SELLER = 'demo-seller';
-const DEMO_BUYER = 'me';
 const DEMO_SPECIES = 3227;
 
 const parentInfo = (id: string, name: string, voice: string): EggParentInfo => ({
@@ -84,12 +83,12 @@ export const MARKET_DEMO_DETAILS: Record<string, MarketEggDetail> = {
   'demo:2': { voiceDb: -45 },
 };
 
-/** 与三颗演示上架配套的价格 + 初始积分（可用 100）。 */
+/** 与三颗演示上架配套的价格。 */
 export function marketDemoMarketData(): MarketData {
   const prices: MarketData['prices'] = {
     'demo:1': { price: 48, at: MARKET_DEMO_AT + 1 },
     'demo:2': { price: 36, at: MARKET_DEMO_AT + 2 },
     'demo:3': { price: 22, at: MARKET_DEMO_AT + 3 },
   };
-  return ensureAccountInit({ ...emptyMarketData(), prices }, DEMO_BUYER, MARKET_DEMO_AT);
+  return { ...emptyMarketData(), prices };
 }

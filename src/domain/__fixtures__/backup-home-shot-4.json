@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "type": "hatch-backup",
+    "version": 9,
+    "decoderVersion": "1.1.7",
+    "schemaVersion": "protocol-raw-v1",
+    "exportedAt": "2026-12-05T05:10:00.000Z",
+    "source": "collection-20261205-b.pcap",
+    "gameId": 1000004,
+    "playerName": "阿丙",
+    "counts": { "petBackpackItems": 1, "matched": 1, "shiny": 0, "male": 0, "female": 1 }
+  },
+  "collections": {
+    "petBackpack": {
+      "items": [
+        {
+          "id": "capture_1000004_31",
+          "speciesPetId": 3014,
+          "name": "阿米亚特",
+          "gender": "母",
+          "nature": "固执",
+          "natureId": 2,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 99.1,
+          "heightPercent": 100,
+          "isShiny": false,
+          "boxNumber": 4,
+          "group": "盒子04",
+          "rawFields": {}
+        }
+      ]
+    }
+  },
+  "rawProtocol": []
+}

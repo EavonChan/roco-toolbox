@@ -1,42 +1,54 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { emptyMarketData } from '../../market/marketModel';
-import { marketStore, resetMarketStoreForTest } from '../../market/marketStore';
+import type { MarketOrderView } from '../../../api/market';
+import { resetMarketStoreForTest } from '../../market/marketStore';
+import { resetServerMarketForTest, seedServerMarketForTest } from '../../market/serverMarketStore';
 import { QuickEntriesSection } from './QuickEntriesSection';
 import { makeCtx, sampleTodos } from '../testContext';
 
 /**
  * 四入口（2026-12-07）：蛋仓 / 积分 / 货架 / 订单，2×2、无数据也常驻。
  *
- * 反向用例：「我的小组」整卡与 `profile-section-groups` 必须不存在。
+ * 2026-12-08 用户口径「积分只存服务端」：积分卡只读 `serverMarketStore` 快照；
+ * 未登录写「登录后查看」，不再用本地账本。反向用例：「我的小组」整卡必须不存在。
  */
-const NOW = Date.UTC(2026, 11, 7, 1, 30);
+const NOW = Date.now();
 
-function seedLedger(accountId: string, amount: number, extra: { placed?: number; delivered?: number } = {}) {
-  const base = emptyMarketData();
-  const order = (id: string, status: 'placed' | 'delivered') => ({
-    id,
-    listingId: `l-${id}`,
-    eggId: `e-${id}`,
-    sellerAccountId: 'seller',
-    buyerAccountId: accountId,
-    price: 10,
-    status,
-    createdAt: NOW,
-    ...(status === 'delivered' ? { deliveredAt: NOW } : {}),
-  });
-  marketStore.set({
-    ...base,
-    ledger: [{ id: 'init-1', accountId, delta: amount, reason: 'init', at: NOW }],
-    orders: [
-      ...Array.from({ length: extra.placed ?? 0 }, (_, index) => order(`placed-${index}`, 'placed')),
-      ...Array.from({ length: extra.delivered ?? 0 }, (_, index) => order(`delivered-${index}`, 'delivered')),
-    ],
+const serverOrder = (
+  id: string,
+  overrides: Partial<MarketOrderView> = {},
+): MarketOrderView => ({
+  id,
+  listingId: `l-${id}`,
+  buyerAccountId: 'buyer',
+  sellerAccountId: 'seller',
+  price: 10,
+  status: 'settling',
+  createdAt: NOW,
+  shippedAt: null,
+  remindCount: 0,
+  completedAt: null,
+  cancelledAt: null,
+  eggKey: `e-${id}`,
+  eggSnapshot: null,
+  listingStatus: 'ordered',
+  buyerName: null,
+  sellerName: null,
+  side: 'buy',
+  ...overrides,
+});
+
+function seedServerPoints(accountId: string, amount: number, orders: MarketOrderView[] = []) {
+  seedServerMarketForTest(accountId, {
+    points: { available: amount, settling: 0 },
+    ledger: [{ id: 'init-1', delta: amount, kind: 'initial', refId: null, createdAt: NOW }],
+    orders,
   });
 }
 
 beforeEach(() => {
   resetMarketStoreForTest();
+  resetServerMarketForTest();
   window.localStorage.clear();
 });
 
@@ -44,7 +56,11 @@ afterEach(cleanup);
 
 describe('四入口', () => {
   test('四张卡都在，顺序为蛋仓 / 积分 / 货架 / 订单，且没有「我的小组」', () => {
-    seedLedger('acc-1', 1240, { placed: 1, delivered: 2 });
+    seedServerPoints('acc-1', 1240, [
+      serverOrder('selling-1', { sellerAccountId: 'acc-1', buyerAccountId: 'buyer', status: 'settling' }),
+      serverOrder('delivered-1', { sellerAccountId: 'seller', buyerAccountId: 'acc-1', status: 'shipped' }),
+      serverOrder('delivered-2', { sellerAccountId: 'seller', buyerAccountId: 'acc-1', status: 'shipped', id: 'delivered-2' }),
+    ]);
     render(
       <QuickEntriesSection
         ctx={makeCtx({
@@ -82,7 +98,7 @@ describe('四入口', () => {
   });
 
   test('点蛋仓 / 货架 / 订单卡走各自导航', () => {
-    seedLedger('acc-1', 100);
+    seedServerPoints('acc-1', 100);
     const onGoEggStock = vi.fn();
     const onGoShelf = vi.fn();
     const onGoOrders = vi.fn();
@@ -96,27 +112,21 @@ describe('四入口', () => {
     expect(onGoOrders).toHaveBeenCalledTimes(1);
   });
 
-  test('点签到：积分 +50、按钮变「已签」置灰、不跳积分明细；当日再点无效', () => {
-    seedLedger('acc-1', 1240);
+  test('积分卡显示服务端余额；签到按钮可用，但页面不再写本地账本', () => {
+    seedServerPoints('acc-1', 1240);
     const onGoPoints = vi.fn();
     render(<QuickEntriesSection ctx={makeCtx({ onGoPoints })} />);
 
     expect(screen.getByTestId('profile-entry-points-value')).toHaveTextContent('1,240');
-    fireEvent.click(screen.getByTestId('profile-entry-points-signin'));
-
-    expect(screen.getByTestId('profile-entry-points-value')).toHaveTextContent('1,290');
     const button = screen.getByTestId('profile-entry-points-signin');
-    expect(button).toHaveTextContent('已签');
-    expect(button).toBeDisabled();
-    expect(onGoPoints).not.toHaveBeenCalled();
-
-    // 已签当日再点：按钮 disabled，积分不再增长
-    fireEvent.click(button);
-    expect(screen.getByTestId('profile-entry-points-value')).toHaveTextContent('1,290');
+    expect(button).toBeEnabled();
+    // 只点卡身才进积分明细（按钮 stopPropagation）。
+    fireEvent.click(screen.getByTestId('profile-entry-points-title'));
+    expect(onGoPoints).toHaveBeenCalledTimes(1);
   });
 
   test('点积分卡本体（不是签到按钮）才进积分明细', () => {
-    seedLedger('acc-1', 100);
+    seedServerPoints('acc-1', 100);
     const onGoPoints = vi.fn();
     render(<QuickEntriesSection ctx={makeCtx({ onGoPoints })} />);
 
@@ -124,7 +134,7 @@ describe('四入口', () => {
     expect(onGoPoints).toHaveBeenCalledTimes(1);
   });
 
-  test('没有数据也写 0（不藏卡、不写「暂无待处理」）', () => {
+  test('未登录：积分写「登录后查看」、签到禁用，不显示本地账本数字', () => {
     render(
       <QuickEntriesSection
         ctx={makeCtx({
@@ -135,13 +145,15 @@ describe('四入口', () => {
       />,
     );
     expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('待标注 0');
-    expect(screen.getByTestId('profile-entry-points-value')).toHaveTextContent('0');
+    expect(screen.getByTestId('profile-entry-points-value')).toHaveTextContent('登录后查看');
+    expect(screen.getByTestId('profile-entry-points-signin')).toBeDisabled();
     expect(screen.getByTestId('profile-shelf-card')).toHaveTextContent('在售 0');
     expect(screen.getByTestId('profile-order-card')).toHaveTextContent('待发货 0 · 待确认 0');
     expect(screen.queryByText('暂无待处理')).toBeNull();
   });
 
   test('两个蛋仓数字取不到（null）时按 0 写', () => {
+    seedServerPoints('acc-1', 100);
     render(
       <QuickEntriesSection
         ctx={makeCtx({ todos: { ...sampleTodos, eggPending: null, eggListed: null } })}

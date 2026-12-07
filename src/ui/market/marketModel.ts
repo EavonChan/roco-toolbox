@@ -19,7 +19,15 @@ export interface MarketPrice {
 export interface MarketData {
   prices: Record<string, MarketPrice>;
   orders: MarketOrder[];
+  /**
+   * 服务端账本（`serverMode` 时由 `/api/points/ledger` 投影而来）。
+   * 未登录时只可能是旧演示数据，**不得用来算积分余额**（2026-12-08 用户口径）。
+   */
   ledger: MarketState['ledger'];
+  /** 服务端积分余额（唯一权威；缺失 = 未登录 / 未就绪，UI 显示「登录后查看」）。 */
+  points?: { available: number; settling: number };
+  /** true = 本份数据来自服务端（我的货架可列出全部自己的背包蛋）。 */
+  serverMode?: boolean;
   /**
    * 服务端积分表落地前的预留同步字段（2026-12-07）：
    * 本地账本版本，用作 PUT 的乐观锁 baseVersion；每次积分变动 +1。
@@ -76,20 +84,23 @@ export const listingIdOf = (eggId: string): string => `l-${eggId}`;
 export const priceOf = (data: MarketData, eggId: string): MarketPrice | undefined =>
   data.prices[eggId];
 
-const orderOfListing = (data: MarketData, listingId: string): MarketOrder | undefined =>
+const orderOfListing = (data: MarketData, listingId: string, eggId?: string): MarketOrder | undefined =>
   data.orders.find(
     (order) =>
-      order.listingId === listingId && (order.status === 'placed' || order.status === 'delivered'),
+      (order.status === 'placed' || order.status === 'delivered') &&
+      (order.listingId === listingId || (!!eggId && order.eggId === eggId)),
   );
 
 /** 这颗蛋有没有在途订单（决定改价 / 下架按钮是否禁用）。 */
 export const activeOrderForEgg = (data: MarketData, eggId: string): MarketOrder | undefined =>
-  orderOfListing(data, listingIdOf(eggId));
+  orderOfListing(data, listingIdOf(eggId), eggId);
 
 /** 已经成交（不再出现在集市）。 */
 export const isSold = (data: MarketData, eggId: string): boolean =>
   data.orders.some(
-    (order) => order.listingId === listingIdOf(eggId) && order.status === 'done',
+    (order) =>
+      order.status === 'done' &&
+      (order.listingId === listingIdOf(eggId) || order.eggId === eggId),
   );
 
 /** 余额 / 签到只用到账本与单据，不需要上架记录。 */
@@ -229,7 +240,7 @@ export const marketEggs = (
     (egg) => egg.listed && egg.status !== 'transferred' && priceOf(data, egg.id) != null,
   );
 
-/** 我的货架：已挂出（可换标记）或已经有价格的自己的蛋，含「未上架」待补价。 */
+/** 我的货架：已挂出（可换标记）/ 已有价格；服务端模式下还要列出自己的全部背包蛋，才能从集市上架。 */
 export const myShelfEggs = (
   eggs: readonly WorkflowEgg[],
   data: MarketData,
@@ -238,7 +249,7 @@ export const myShelfEggs = (
     (egg) =>
       egg.status !== 'transferred' &&
       (egg.location ?? 'bag') !== 'home' &&
-      (egg.listed === true || priceOf(data, egg.id) != null),
+      (egg.listed === true || priceOf(data, egg.id) != null || data.serverMode === true),
   );
 
 /** 筛选只作用于展开后的行（2026-12-06 用户口径）。 */
@@ -295,7 +306,8 @@ export function browseGroups(
   sort: MarketSort,
   order: MarketSortOrder = 'asc',
 ): MarketGroup[] {
-  const all = marketEggs(eggs, data).filter((egg) => !isSold(data, egg.id));
+  const all = marketEggs(eggs, data)
+    .filter((egg) => !isSold(data, egg.id) && !activeOrderForEgg(data, egg.id));
   const filtered = all.filter((egg) => matchesFilters(egg, data, filters));
   if (filtered.length === 0) return [];
 
@@ -367,7 +379,7 @@ export function myOrderRows(
 ): MyOrderRow[] {
   const byId = new Map(eggs.map((egg) => [egg.id, egg] as const));
   return data.orders
-    .filter((order) => order.buyerAccountId === me)
+    .filter((order) => order.buyerAccountId === me || order.sellerAccountId === me)
     .sort((a, b) => b.createdAt - a.createdAt)
     .map((order) => {
       const egg = byId.get(order.eggId);

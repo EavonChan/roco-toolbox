@@ -1,100 +1,111 @@
-import { useEffect, useMemo } from 'react';
-import {
-  accountBalance,
-  frozenBalance,
-  hasSignedInToday,
-  type PointsEntry,
-} from '../../../domain/market';
-import { ensureAccountInit, signInToday } from '../../market/marketActions';
-import { stateOf } from '../../market/marketModel';
-import { marketStore } from '../../market/marketStore';
+import { useMemo, useState } from 'react';
+import { hasSignedInToday, type PointsEntry } from '../../../domain/market';
+import { signInMarketPoints } from '../../../api/market';
+import { serverLedgerToDomain, serverOrderToDomain, marketErrorText } from '../../market/marketServerModel';
+import { refreshServerMarket, useServerMarket } from '../../market/serverMarketStore';
 
 /**
- * 「我的」页的积分读模型（2026-12-07）。
+ * 「我的」页的积分读模型（2026-12-07，2026-12-08 改为**只读服务端**）。
  *
- * 数据就是集市那份本地账本（`marketStore`）——签到、下单结算中、卖蛋入账都在同一本账上，
- * 不复制第二份余额。服务端积分表还没落地，本期只做本地账本；
- * `MarketData.version` 先留着，接表后当乐观锁的 `baseVersion` 用。
+ * 用户 2026-12-08 拍板：积分只存服务端，本地旧账本作废、不再读取、不再写入。
+ * - 已登录且服务端快照就绪：`/api/points` + `/api/points/ledger`（同一份快照）；
+ * - 未登录 / 401 / 还没回来：`available` / `settling` 为 `null`，UI 显示「登录后查看」，
+ *   **不再回退本地账本数字**；
+ * - 签到只调 `POST /api/points/signin`，成功与否以服务端返回为准。
  */
 export const LOCAL_POINTS_ACCOUNT = 'local';
 
 export interface ProfilePoints {
   owner: string;
-  /** 可用积分（账本求和）。 */
-  available: number;
-  /** 结算中积分（在途订单占用额）。 */
-  settling: number;
+  /** 可用积分；null = 未登录 / 服务端数据还没回来（UI 不能显示本地假数字）。 */
+  available: number | null;
+  /** 结算中积分；null 同 `available`。 */
+  settling: number | null;
   signedToday: boolean;
-  /** 本账号的流水，最新的在前。 */
+  /** 本账号的流水，最新的在前；未登录 = 空数组。 */
   ledger: PointsEntry[];
   /** 签到记录（最近 7 条），最新的在前。 */
   signIns: PointsEntry[];
   /** 我的订单：待发货 / 待确认收货。 */
   toShip: number;
   toConfirm: number;
+  /** 签到请求进行中（防重复提交）。 */
+  pending: boolean;
+  /** 签到失败提示；空串 = 没有错误。 */
+  error: string;
   signIn: () => void;
 }
 
+const EMPTY_STATE = (): { listings: []; orders: []; ledger: [] } => ({
+  listings: [],
+  orders: [],
+  ledger: [],
+});
+
 export function useProfilePoints(accountId: string | null): ProfilePoints {
-  const data = marketStore.use();
+  const server = useServerMarket(accountId);
   const owner = accountId || LOCAL_POINTS_ACCOUNT;
+  const serverMode = Boolean(accountId) && server.loaded && server.status === 'ready';
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
 
-  // 登录账号第一次进「我的」就补上初始分（与集市首次进入同一规则；只发一次）。
-  useEffect(() => {
-    if (!accountId) return;
-    const current = marketStore.get();
-    const next = ensureAccountInit(current, accountId, Date.now());
-    if (next === current) return;
-    marketStore.set({
-      ...next,
-      version: (current.version ?? 0) + 1,
-      syncedAt: null,
-    });
-  }, [accountId]);
+  const serverOrders = useMemo(
+    () => (serverMode ? (server.orders ?? []).map(serverOrderToDomain) : []),
+    [serverMode, server.orders],
+  );
+  const serverLedger = useMemo(
+    () => (serverMode && accountId ? (server.ledger ?? []).map((entry) => serverLedgerToDomain(entry, accountId)) : []),
+    [serverMode, accountId, server.ledger],
+  );
 
-  const state = useMemo(() => stateOf(data), [data]);
   const ledger = useMemo(
-    () =>
-      data.ledger
-        .filter((entry) => entry.accountId === owner)
-        .sort((a, b) => b.at - a.at),
-    [data.ledger, owner],
+    () => (serverMode ? [...serverLedger].sort((a, b) => b.at - a.at) : []),
+    [serverMode, serverLedger],
   );
   const signIns = useMemo(() => {
     // 签到记录只看最近 7 天（改动清单口径），最多 7 条。
     const since = Date.now() - 7 * 86_400_000;
     return ledger.filter((entry) => entry.reason === 'sign-in' && entry.at >= since).slice(0, 7);
   }, [ledger]);
-  const toShip = data.orders.filter(
-    (order) => order.buyerAccountId === owner && order.status === 'placed',
-  ).length;
-  const toConfirm = data.orders.filter(
-    (order) => order.buyerAccountId === owner && order.status === 'delivered',
-  ).length;
+  const signedState = useMemo(
+    () => (serverMode
+      ? { listings: [], orders: serverOrders, ledger: serverLedger }
+      : EMPTY_STATE()),
+    [serverMode, serverOrders, serverLedger],
+  );
+  const toShip = serverMode
+    ? (server.orders ?? []).filter((order) => order.sellerAccountId === owner && order.status === 'settling').length
+    : 0;
+  const toConfirm = serverMode
+    ? (server.orders ?? []).filter((order) =>
+      order.buyerAccountId === owner && (order.status === 'settling' || order.status === 'shipped')).length
+    : 0;
 
   const signIn = (): void => {
-    const current = marketStore.get();
-    try {
-      const next = signInToday(current, owner, Date.now());
-      marketStore.set({
-        ...next,
-        version: (current.version ?? 0) + 1,
-        syncedAt: null,
-      });
-    } catch {
-      // 今天已签到：按钮已置灰，重复点击不再加分（AC-C3）。
+    if (pending) return;
+    if (!accountId) {
+      setError('登录后才能签到');
+      return;
     }
+    setPending(true);
+    setError('');
+    void signInMarketPoints()
+      .then(() => refreshServerMarket(accountId))
+      .catch((failure: unknown) => setError(marketErrorText(failure)))
+      .finally(() => setPending(false));
   };
 
   return {
     owner,
-    available: accountBalance(state, owner),
-    settling: frozenBalance(state, owner),
-    signedToday: hasSignedInToday(state, owner, Date.now()),
+    available: serverMode ? (server.points?.available ?? 0) : null,
+    settling: serverMode ? (server.points?.settling ?? 0) : null,
+    signedToday: serverMode ? hasSignedInToday(signedState, owner, Date.now()) : false,
     ledger,
     signIns,
     toShip,
     toConfirm,
+    pending,
+    error,
     signIn,
   };
 }

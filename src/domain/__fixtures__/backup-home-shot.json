@@ -1,0 +1,175 @@
+{
+  "meta": {
+    "type": "hatch-backup",
+    "version": 9,
+    "decoderVersion": "1.1.7",
+    "schemaVersion": "protocol-raw-v1",
+    "exportedAt": "2026-12-05T04:40:00.000Z",
+    "source": "collection-20261205.pcap",
+    "gameId": 1000001,
+    "playerName": "测试甲",
+    "counts": {
+      "petBackpackItems": 5,
+      "matched": 5,
+      "shiny": 0,
+      "male": 2,
+      "female": 3
+    },
+    "captureHome": {
+      "gameId": "1000001",
+      "capturedAt": "2026-12-05T04:40:00.000Z",
+      "homeLevel": 12,
+      "roomLevel": 3,
+      "couplesStale": false,
+      "snapshotKind": "full",
+      "residents": [
+        {
+          "instanceId": "77",
+          "baseId": "3001",
+          "actorId": "77",
+          "furnitureGuid": "nest-1",
+          "name": "喵喵",
+          "gender": "母",
+          "nature": "胆小",
+          "nest": {
+            "furnitureGuid": "nest-1",
+            "configId": 1001072,
+            "nestType": "academy",
+            "nestName": "学院小窝"
+          }
+        },
+        {
+          "instanceId": "78",
+          "baseId": "3003",
+          "actorId": "78",
+          "furnitureGuid": "nest-2",
+          "name": "火花",
+          "gender": "公",
+          "nature": "固执",
+          "nest": {
+            "furnitureGuid": "nest-2",
+            "configId": 1001071,
+            "nestType": "ordinary",
+            "nestName": "普通小窝"
+          }
+        }
+      ],
+      "nests": [
+        {
+          "furnitureGuid": "nest-1",
+          "configId": 1001072,
+          "nestType": "academy",
+          "nestName": "学院小窝",
+          "residentIds": [
+            "77"
+          ]
+        },
+        {
+          "furnitureGuid": "nest-2",
+          "configId": 1001071,
+          "nestType": "ordinary",
+          "nestName": "普通小窝",
+          "residentIds": [
+            "78"
+          ]
+        }
+      ],
+      "layEggCouples": [
+        {
+          "femaleActorId": "77",
+          "maleActorIds": [
+            "78"
+          ]
+        }
+      ],
+      "sceneEggs": []
+    }
+  },
+  "collections": {
+    "petBackpack": {
+      "items": [
+        {
+          "id": "capture_1000001_77",
+          "speciesPetId": 3001,
+          "name": "喵喵",
+          "gender": "母",
+          "nature": "胆小",
+          "natureId": 1,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 98.4,
+          "heightPercent": 100,
+          "isShiny": false,
+          "boxNumber": 1,
+          "group": "盒子01",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_1000001_78",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "公",
+          "nature": "固执",
+          "natureId": 2,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 98.6,
+          "heightPercent": 100,
+          "isShiny": false,
+          "boxNumber": 1,
+          "group": "盒子01",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_1000001_79",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "母",
+          "nature": "固执",
+          "natureId": 2,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 98.9,
+          "heightPercent": 100,
+          "isShiny": false,
+          "boxNumber": 1,
+          "group": "盒子01",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_1000001_80",
+          "speciesPetId": 3002,
+          "name": "水蓝蓝",
+          "gender": "母",
+          "nature": "聪明",
+          "natureId": 11,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 99.0,
+          "heightPercent": 100,
+          "isShiny": false,
+          "boxNumber": 1,
+          "group": "盒子01",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_1000001_81",
+          "speciesPetId": 3014,
+          "name": "阿米亚特",
+          "gender": "母",
+          "nature": "固执",
+          "natureId": 2,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 99.2,
+          "heightPercent": 100,
+          "isShiny": false,
+          "boxNumber": 1,
+          "group": "盒子01",
+          "rawFields": {}
+        }
+      ]
+    }
+  },
+  "rawProtocol": []
+}
