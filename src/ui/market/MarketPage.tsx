@@ -17,6 +17,7 @@ import { EggArt } from '../plan/EggStockPanel';
 import { EggGroupCard } from '../plan/EggGroupCard';
 import { MarketEggCard } from './MarketEggCard';
 import { buy, cancelMine, setPrice, signInToday } from './marketActions';
+import { countOnShelf, pricedEggIdsOf } from './shelfSelector';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
@@ -123,7 +124,11 @@ export function MarketPage({
     [data, eggs, me, filters, sort],
   );
   const myListings = useMemo(() => myListingRows(data, eggs, me), [data, eggs, me]);
-  const myOnShelf = myListings.filter((row) => row.egg.listed && row.price != null);
+  // 与「我的」页货架卡同一个 selector：蛋仓快照 + 本机市场价。
+  const myOnShelfCount = useMemo(
+    () => countOnShelf(eggs, pricedEggIdsOf(data.prices), me),
+    [eggs, data.prices, me],
+  );
   const myOrders = useMemo(() => myOrderRows(data, eggs, me), [data, eggs, me]);
   const natures = useMemo(() => natureOptions(eggs, data), [eggs, data]);
   const selectedFilterCount =
@@ -619,7 +624,7 @@ export function MarketPage({
               }}
               className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
             >
-              我的货架<span className="ml-1 tabular-nums text-emerald-700">{myOnShelf.length}</span>
+              我的货架<span className="ml-1 tabular-nums text-emerald-700">{myOnShelfCount}</span>
             </button>
             <button
               type="button"
