@@ -47,6 +47,9 @@ export const emptyMarketData = (): MarketData => ({
 
 export type MarketSort = 'price' | 'listed' | 'species';
 
+/** 排序方向：正序 = 各排序键的默认方向（价格低→高、上架新→旧、名称与编号 A→Z）。 */
+export type MarketSortOrder = 'asc' | 'desc';
+
 export interface MarketFilters {
   query: string;
   species: string[];
@@ -301,6 +304,7 @@ export function browseGroups(
   me: string,
   filters: MarketFilters,
   sort: MarketSort,
+  order: MarketSortOrder = 'asc',
 ): MarketGroup[] {
   const all = marketEggs(eggs, data)
     .filter((egg) => !isSold(data, egg.id) && !activeOrderForEgg(data, egg.id));
@@ -321,26 +325,33 @@ export function browseGroups(
   }));
 
   return groups.sort((a, b) => {
-    if (sort === 'price') return minPriceOf(a) - minPriceOf(b);
-    if (sort === 'listed') return latestListedAt(b) - latestListedAt(a);
-    return nameOf(a.group.eggGameId).localeCompare(nameOf(b.group.eggGameId), 'zh');
+    const base = sort === 'price'
+      ? minPriceOf(a) - minPriceOf(b)
+      : sort === 'listed'
+        ? latestListedAt(b) - latestListedAt(a)
+        : nameOf(a.group.eggGameId).localeCompare(nameOf(b.group.eggGameId), 'zh');
+    return order === 'desc' ? -base : base;
   });
 }
 
 /** 展开面板里的行：价格升序 / 最新定价优先 / 同物种按性格。 */
-export function sortRows(rows: readonly MarketRow[], sort: MarketSort): MarketRow[] {
+export function sortRows(
+  rows: readonly MarketRow[],
+  sort: MarketSort,
+  order: MarketSortOrder = 'asc',
+): MarketRow[] {
   const copy = [...rows];
-  if (sort === 'price') {
-    return copy.sort(
-      (a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY),
-    );
-  }
-  if (sort === 'listed') return copy.sort((a, b) => (b.listedAt ?? 0) - (a.listedAt ?? 0));
-  return copy.sort(
-    (a, b) =>
+  const sorted = copy.sort((a, b) => {
+    if (sort === 'price') {
+      return (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY);
+    }
+    if (sort === 'listed') return (b.listedAt ?? 0) - (a.listedAt ?? 0);
+    return (
       nameOf(a.egg.eggGameId).localeCompare(nameOf(b.egg.eggGameId), 'zh') ||
-      a.egg.nature.localeCompare(b.egg.nature, 'zh'),
-  );
+      a.egg.nature.localeCompare(b.egg.nature, 'zh')
+    );
+  });
+  return order === 'desc' ? sorted.reverse() : sorted;
 }
 
 /** 我的货架：本账号已标记挂出、或已留价的蛋（含「未上架」待补价）。 */
