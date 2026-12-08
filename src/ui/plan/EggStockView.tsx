@@ -85,8 +85,8 @@ function EmptyStockState({ testId, reason, action, onBack, hideReason = false }:
 /**
  * 家园页的「蛋仓」屏（2026-11-22 用户口径）。
  *
- * 和「组内广场 → 蛋仓」是同一份数据、同一个面板：进来时按当前小组把本机采集的
- * 背包蛋 / 家园地上的蛋补同步一次，标注改完也同步回去。所以这里不另存一份本机蛋仓。
+ * 和「换蛋页 → 蛋仓」是同一份数据、同一个 `EggStorePage`：进来时按当前小组把本机采集的
+ * 背包蛋补同步一次，标注改完也同步回去。所以这里不另存一份本机蛋仓。
  * **是页内的一屏，不是悬浮窗**：由家园页的 view 切换进来，靠顶栏「返回家园」出去。
  * 没登录 / 没加入小组时说明原因并给出口，不让用户对着空列表猜。
  */
@@ -102,15 +102,22 @@ export interface EggStockViewProps {
   headerSlot?: HTMLElement | null;
 }
 
-function StockBody({ groupId, me, snapshots, onBack, headerSlot }: {
+/**
+ * 蛋仓正文（快照口径），给两个入口共用：
+ * - 家园页「我的蛋仓」→ `EggStockView` 里的 `StockBody`；
+ * - 换蛋页「蛋仓」屏 → `EggMatchingHub` 直接传自己的 `api`，避免再起一套同步。
+ */
+export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot }: {
+  api: ReturnType<typeof useEggMatching>;
   groupId: string;
   me: string;
   snapshots: readonly AccountSnapshot[];
+  syncError?: string;
+  onRetrySync: () => void;
   onBack?: () => void;
+  backLabel?: string;
   headerSlot?: HTMLElement | null;
 }) {
-  const api = useEggMatching(groupId, me);
-  const sync = useEggStockSync({ api, groupId, me, snapshots });
   const landscape = useLandscape();
   /**
    * 蛋仓 = 背包快照：把本机采集叠到服务端状态上，再叠本地标注层。
@@ -134,10 +141,10 @@ function StockBody({ groupId, me, snapshots, onBack, headerSlot }: {
   return (
     <div className="flex flex-col gap-2" data-testid="egg-stock-body">
       {headerSlot && !landscape && characterSelect ? createPortal(characterSelect, headerSlot) : null}
-      {sync.syncError ? (
+      {syncError ? (
         <div role="alert" className="flex items-center justify-between rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
-          <span>蛋仓同步失败：{sync.syncError}</span>
-          <Button size="sm" variant="text" disabled={api.busy} onClick={() => sync.retrySync()}>重试同步</Button>
+          <span>蛋仓同步失败：{syncError}</span>
+          <Button size="sm" variant="text" disabled={api.busy} onClick={onRetrySync}>重试同步</Button>
         </div>
       ) : null}
       {api.error ? (
@@ -157,12 +164,35 @@ function StockBody({ groupId, me, snapshots, onBack, headerSlot }: {
           busy={api.busy}
           stale={derived.stale}
           onChange={store.commit}
-          railBack={onBack?{onClick:onBack}:undefined}
+          railBack={onBack?{ label: backLabel, onClick:onBack }:undefined}
           characterSelect={landscape ? characterSelect : undefined}
           onPublishListings={(eggIds) => { void syncEggListings({ eggIds, listed: true }); }}
         />
       )}
     </div>
+  );
+}
+
+function StockBody({ groupId, me, snapshots, onBack, headerSlot }: {
+  groupId: string;
+  me: string;
+  snapshots: readonly AccountSnapshot[];
+  onBack?: () => void;
+  headerSlot?: HTMLElement | null;
+}) {
+  const api = useEggMatching(groupId, me);
+  const sync = useEggStockSync({ api, groupId, me, snapshots });
+  return (
+    <EggStoreScreen
+      api={api}
+      groupId={groupId}
+      me={me}
+      snapshots={snapshots}
+      syncError={sync.syncError}
+      onRetrySync={sync.retrySync}
+      onBack={onBack}
+      headerSlot={headerSlot}
+    />
   );
 }
 
