@@ -8,7 +8,7 @@ import {
 } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import type { PetTag } from '../../domain/petFilters';
-import { allNatureNames, eggGroupNames } from '../../data/catalog';
+import { allNatureNames, eggGroupNames, naturePlusStats, targetNaturePool } from '../../data/catalog';
 import { FilterAccordion } from '../FilterAccordion';
 import { Button } from '../primitives/Button';
 import { FilterOptionRow } from '../primitives/FilterOptionRow';
@@ -151,6 +151,7 @@ export function MarketPage({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showAllNatures, setShowAllNatures] = useState(false);
   const [uncollectedOnly, setUncollectedOnly] = useState(false);
   /** 货架筛选：全部 / 在售 / 未上架（2026-12-09 下架即清价） */
   const [shelfFilter, setShelfFilter] = useState<'all' | 'on' | 'unlisted'>('all');
@@ -300,6 +301,19 @@ export function MarketPage({
       : []),
   ];
 
+  const natureByLabel = new Map(natureTags.map((tag) => [tag.label, tag]));
+  const natureTarget = targetNaturePool
+    .map((entry) => natureByLabel.get(entry.name))
+    .filter((tag): tag is PetTag => tag !== undefined);
+  const natureStats = ['物攻', '物防', '魔攻', '魔防', '速度', '生命']
+    .map((stat) => ({
+      stat,
+      tags: natureTags.filter((tag) => naturePlusStats.get(tag.label) === stat),
+    }))
+    .filter((group) => group.tags.length > 0);
+  const groupedNatureNames = new Set(natureStats.flatMap((group) => group.tags.map((tag) => tag.label)));
+  const natureOther = natureTags.filter((tag) => !groupedNatureNames.has(tag.label));
+
   /** 服务端动作统一入口：防重复提交、401/网络失败映射、成功后关弹层。 */
   const perform = (action: () => Promise<void>, done: string): void => {
     if (actionPending) return;
@@ -391,9 +405,14 @@ export function MarketPage({
       .finally(() => setPendingEggId(null));
   };
 
+  const eggGroupMode = filters.eggGroupMode ?? 'multi';
+
   const toggleFilter = (kind: 'eggGroups' | 'natures' | 'bodies' | 'voices', value: string): void => {
     setFilters((current) => {
       const list = current[kind];
+      if (kind === 'eggGroups' && current.eggGroupMode === 'dual' && !list.includes(value) && list.length >= 2) {
+        return current;
+      }
       return {
         ...current,
         [kind]: list.includes(value) ? list.filter((item) => item !== value) : [...list, value],
@@ -778,6 +797,155 @@ export function MarketPage({
   const clearTag = (kind: 'eggGroups' | 'natures' | 'bodies' | 'voices'): void => {
     setFilters((current) => ({ ...current, [kind]: [] }));
   };
+
+  const toggleNatures = (tags: readonly PetTag[]): void => {
+    setFilters((current) => {
+      const allOn = tags.every((tag) => current.natures.includes(tag.label));
+      const labels = new Set(tags.map((tag) => tag.label));
+      return {
+        ...current,
+        natures: allOn
+          ? current.natures.filter((value) => !labels.has(value))
+          : [...new Set([...current.natures, ...labels])],
+      };
+    });
+  };
+  const natureChip = (tag: PetTag, showCount = true) => {
+    const on = filters.natures.includes(tag.label);
+    return (
+      <button
+        key={tag.id}
+        type="button"
+        aria-pressed={on}
+        onClick={() => toggleTag('natures', tag.id)}
+        data-testid={`market-nature-${tag.label}`}
+        className={`flex min-h-[26px] w-full items-center justify-center rounded-md border px-0.5 text-[10px] ${
+          on ? 'border-emerald-500 bg-emerald-500 font-semibold text-white' : 'border-slate-200 bg-slate-50 text-slate-600'
+        }`}
+      >
+        {showCount ? `${tag.label} (${facetCounts[tag.id] ?? 0})` : tag.label}
+      </button>
+    );
+  };
+  const natureContent = (
+    <div className="space-y-1.5" data-testid="market-nature-groups">
+      <div className="relative flex w-full items-center justify-center gap-1" data-testid="market-nature-controls">
+        <button
+          type="button"
+          aria-pressed={!showAllNatures}
+          onClick={() => setShowAllNatures(false)}
+          data-testid="market-nature-target-toggle"
+          className={`rounded-md border px-1.5 py-0.5 text-[10px] ${!showAllNatures ? 'border-emerald-500 bg-emerald-500 font-semibold text-white' : 'border-slate-200 bg-slate-50 text-slate-600'}`}
+        >
+          八大性格
+        </button>
+        <button
+          type="button"
+          aria-pressed={showAllNatures}
+          onClick={() => setShowAllNatures(true)}
+          data-testid="market-nature-show-all"
+          className={`rounded-md border px-1.5 py-0.5 text-[10px] ${showAllNatures ? 'border-emerald-500 bg-emerald-500 font-semibold text-white' : 'border-slate-200 bg-slate-50 text-slate-600'}`}
+        >
+          全部性格
+        </button>
+        <button
+          type="button"
+          aria-pressed={natureTarget.every((tag) => filters.natures.includes(tag.label))}
+          onClick={() => toggleNatures(natureTarget)}
+          data-testid="market-nature-select-all"
+          className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-600"
+        >
+          全选
+        </button>
+        <button
+          type="button"
+          onClick={() => clearTag('natures')}
+          data-testid="market-nature-clear"
+          className="rounded px-1 text-[10px] font-medium text-emerald-700"
+        >
+          清除
+        </button>
+      </div>
+      {!showAllNatures ? (
+        <div className="grid grid-cols-4 gap-1">
+          {natureTarget.map((tag) => natureChip(tag))}
+        </div>
+      ) : (
+        <div className="space-y-1">
+          {natureStats.map(({ stat, tags }) => (
+            <section key={stat} data-testid={`market-nature-group-${stat}`} className="grid grid-cols-6 items-center gap-1">
+              <button
+                type="button"
+                aria-pressed={tags.every((tag) => filters.natures.includes(tag.label))}
+                onClick={() => toggleNatures(tags)}
+                className="rounded border border-slate-200 bg-slate-50 px-0.5 py-0.5 text-[9px] text-slate-600"
+              >
+                {stat}
+              </button>
+              {tags.map((tag) => natureChip(tag))}
+            </section>
+          ))}
+          {natureOther.length ? (
+            <section className="grid grid-cols-6 items-center gap-1" data-testid="market-nature-group-other">
+              <span className="text-[9px] text-slate-500">其他</span>
+              {natureOther.map((tag) => natureChip(tag))}
+            </section>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+  const eggGroupContent = (
+    <div className="space-y-1" data-testid="market-eggGroup-panel">
+      <div className="flex items-center gap-1" data-testid="market-eggGroup-mode">
+        {([['multi', '多选'], ['dual', '双组']] as const).map(([mode, label]) => {
+          const disabled = mode === 'dual' && eggGroupMode !== 'dual' && filters.eggGroups.length > 2;
+          return (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={eggGroupMode === mode}
+              disabled={disabled}
+              onClick={() => setFilters((current) => ({ ...current, eggGroupMode: mode }))}
+              data-testid={`market-eggGroup-mode-${mode}`}
+              className={`min-h-[26px] flex-1 rounded-md border px-1 text-[10px] ${
+                eggGroupMode === mode ? 'border-emerald-500 bg-emerald-500 font-semibold text-white' : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => clearTag('eggGroups')}
+          data-testid="market-eggGroup-clear"
+          className="min-h-[26px] shrink-0 rounded-md border border-slate-200 bg-white px-1.5 text-[10px] font-medium text-emerald-700"
+        >
+          清除
+        </button>
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {eggGroupTags.map((tag) => {
+          const on = filters.eggGroups.includes(tag.id.split(':')[1]);
+          return (
+            <button
+              key={tag.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggleTag('eggGroups', tag.id)}
+              data-testid={`market-eggGroup-${tag.label}`}
+              className={`min-h-[26px] rounded-md border px-0.5 text-[9.5px] ${
+                on ? 'border-emerald-500 bg-emerald-500 font-semibold text-white' : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+            >
+              {tag.label} ({facetCounts[tag.id] ?? 0})
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
   const filterDimensions = [
     {
       id: 'nature',
@@ -787,19 +955,7 @@ export function MarketPage({
       onToggle: () => undefined,
       onClear: () => clearTag('natures'),
       hideClear: true,
-      content: (
-        <FilterOptionRow
-          kind="nature"
-          tags={natureTags}
-          selected={selectedTagIds}
-          counts={facetCounts}
-          onToggle={(tagId) => toggleTag('natures', tagId)}
-          onClear={() => clearTag('natures')}
-          testIdPrefix="market-nature"
-          showCount
-          disableEmpty={false}
-        />
-      ),
+      content: natureContent,
     },
     {
       id: 'eggGroup',
@@ -809,19 +965,7 @@ export function MarketPage({
       onToggle: () => undefined,
       onClear: () => clearTag('eggGroups'),
       hideClear: true,
-      content: (
-        <FilterOptionRow
-          kind="eggGroup"
-          tags={eggGroupTags}
-          selected={selectedTagIds}
-          counts={facetCounts}
-          onToggle={(tagId) => toggleTag('eggGroups', tagId)}
-          onClear={() => clearTag('eggGroups')}
-          testIdPrefix="market-eggGroup"
-          showCount
-          disableEmpty={false}
-        />
-      ),
+      content: eggGroupContent,
     },
   ];
 

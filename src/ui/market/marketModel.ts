@@ -54,6 +54,8 @@ export type MarketSortOrder = 'asc' | 'desc';
 export interface MarketFilters {
   query: string;
   eggGroups: string[];
+  /** 蛋组匹配：多选 = 命中任一；双组 = 同时命中两个（2026-12-09）。 */
+  eggGroupMode?: 'multi' | 'dual';
   natures: string[];
   bodies: string[];
   voices: string[];
@@ -65,6 +67,7 @@ export interface MarketFilters {
 export const emptyFilters = (): MarketFilters => ({
   query: '',
   eggGroups: [],
+  eggGroupMode: 'multi',
   natures: [],
   bodies: [],
   voices: [],
@@ -260,7 +263,10 @@ export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: Mark
   if (filters.query && !nameOf(egg.eggGameId).includes(filters.query)) return false;
   if (filters.eggGroups.length > 0) {
     const groups = species.find((entry) => entry.gameId === egg.eggGameId)?.eggGroups ?? [];
-    if (!groups.some((group) => filters.eggGroups.includes(String(group)))) return false;
+    const hit = filters.eggGroupMode === 'dual'
+      ? filters.eggGroups.every((groupId) => groups.includes(Number(groupId)))
+      : filters.eggGroups.some((groupId) => groups.includes(Number(groupId)));
+    if (!hit) return false;
   }
   if (filters.natures.length > 0 && !filters.natures.includes(egg.nature)) return false;
   if (filters.bodies.length > 0 && !filters.bodies.includes(egg.body)) return false;

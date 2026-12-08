@@ -79,6 +79,8 @@ export type EggTradability = 'listable' | 'labelable' | 'untradable';
 export function eggTradability(egg: WorkflowEgg): EggTradability {
   if (egg.kind === 'shiny' || egg.kind === 'special' || egg.chuanwo === true) return 'untradable';
   if (!canCirculateEgg(egg) || (egg.location ?? 'bag') !== 'bag') return 'untradable';
+  // 已经上架 = 已完成标注，不能再被当成待标注（用户 2026-12-09 验收）。
+  if (egg.listed === true) return 'listable';
   if (tradableBlockedReason(egg) === 'UNAVAILABLE') return 'untradable';
 
   const hasParents = Boolean(egg.parents?.mother);
@@ -89,7 +91,7 @@ export function eggTradability(egg: WorkflowEgg): EggTradability {
 }
 
 export function isPendingLabelEgg(egg: WorkflowEgg): boolean {
-  return eggTradability(egg) === 'labelable';
+  return egg.listed !== true && eggTradability(egg) === 'labelable';
 }
 
 export function tradableEggs(eggs: readonly WorkflowEgg[]): WorkflowEgg[] {

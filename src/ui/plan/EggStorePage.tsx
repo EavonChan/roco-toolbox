@@ -590,7 +590,14 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
               className="size-3.5 shrink-0 object-contain"
             />
           ) : null}
-          {labelable ? (
+          {egg.listed === true ? (
+            <span
+              data-testid="egg-card-tradable"
+              className="shrink-0 rounded bg-emerald-50 px-1 text-[8.5px] font-semibold leading-none text-emerald-700"
+            >
+              已上架
+            </span>
+          ) : labelable ? (
             <span
               data-testid="egg-card-status"
               data-tradable="pending"
@@ -605,15 +612,6 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
               className="shrink-0 rounded bg-amber-50 px-1 text-[8.5px] font-semibold leading-none text-amber-700"
             >
               {TRADABLE_BLOCKED_TEXT[blocked]}
-            </span>
-          ) : null}
-          {/* 2026-12-08 标注：「已上架」徽标挪到左上角 */}
-          {!labelable && !blocked && egg.listed ? (
-            <span
-              data-testid="egg-card-tradable"
-              className="shrink-0 rounded bg-emerald-50 px-1 text-[8.5px] font-semibold leading-none text-emerald-700"
-            >
-              已上架
             </span>
           ) : null}
         </span>
