@@ -24,6 +24,7 @@
  * 通用：
  *   - 退出码 0 = 放行，1 = 拒绝；拒绝时一条原因一行；
  *   - 加 `--json` 输出 {action, ok, checks:[{name, ok, detail}], warnings:[...]}；
+ *   - 加 `--strict`：清单引用的路径不存在时直接拒绝（日期过期仍只警告）；
  *   - **只读**：只跑 `git status` / `git rev-parse` / `git rev-list`、读文件与 dist 目录，
  *     不联网、不写任何文件（需要 fetch / 构建时由人自己做，闸门只报缺什么）。
  *
@@ -37,6 +38,7 @@ import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { reportChecklists } from './checklist-freshness.mjs';
 
 const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -46,6 +48,16 @@ const MAIN_REPO = 'D:\\desk\\洛克工具箱';
 
 /** 业务代码目录：改动落在这里就要过闸门。 */
 const GATED_DIRS = ['src', 'scripts', 'tools', 'functions'];
+
+/**
+ * 受管业务目录（改这些路径就要过 code 闸；助理工作区一律不许改）
+ * 最近核对：2026-12-08
+ * 核对方式：`ls -d src scripts tools functions`
+ * 下次核对：新增/重命名 src 顶级模块后，或每季度
+ */
+const CHECKLISTS = [
+  { name: '受管业务目录', checkedAt: '2026-12-08', items: GATED_DIRS },
+];
 
 const ACTIONS = ['code', 'ui', 'deploy'];
 
@@ -845,6 +857,12 @@ export function formatJson(result) {
 /** CLI 入口。 */
 export function main(argv = process.argv.slice(2)) {
   const asJson = argv.includes('--json');
+  const flags = parseArgs(argv);
+  const freshness = reportChecklists(CHECKLISTS, {
+    strict: flags.strict === true,
+    root: repoRoot(process.cwd()),
+  });
+  if (freshness.shouldExit) return 1;
   const result = runGate(argv);
   process.stdout.write(`${asJson ? formatJson(result) : formatHuman(result)}\n`);
   return result.ok ? 0 : 1;

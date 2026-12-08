@@ -25,6 +25,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { reportChecklists } from '../tools/checklist-freshness.mjs';
 
 const ROOT = process.cwd();
 const PROJECT = 'roco-toolbox';
@@ -84,13 +85,24 @@ const bundle = readFileSync(bundlePath);
 const hash = createHash('sha256').update(bundle).digest('hex');
 const text = bundle.toString('utf8');
 
+/**
+ * 必需字符串断言（bundle 里必须出现 / 必须消失的字面量）
+ * 最近核对：2026-12-08
+ * 核对方式：`rg -n "RocoServer|收集计划" src/ functions/`
+ * 下次核对：切服桥或下线功能文案变更后，或每季度
+ */
 const checks = [
   { name: '切服桥 RocoServer', ok: text.includes('RocoServer'), need: true },
   // 收集计划已下线（2026-11-17 起 test 线不再带该功能），两个通道都不应再出现这四个字
   { name: '已下线的「收集计划」文案', ok: !text.includes('收集计划'), need: true },
 ];
 
-// 标注工具标记：只认 S10 的 mobile-annotator.js 与注入胶水里的稳定字面量（minify 不会改字符串）
+/**
+ * 测试站注入标记（S10 mobile-annotator 的稳定字面量，minify 不会改字符串）
+ * 最近核对：2026-12-08
+ * 核对方式：`rg -n "MobileAnnotator|roco.annot.test.v1|ma-root" tools/annotator src/`
+ * 下次核对：注入模块改名/升级后，或每季度
+ */
 const ANNOTATOR_MARKERS = ['MobileAnnotator', 'roco.annot.test.v1', 'ma-root'];
 
 /** 扫整个产物目录，返回命中标注工具的文件与命中标记（Grep 范围只到 js/html/css）。 */
@@ -122,11 +134,42 @@ const annotatorFiles = annotatorHits.map((hit) => hit.file);
 // 两份清单存在、可解析、版本一致，且 apkUrl 只指向正式下载源（不能混内测/测试站）。
 // 2026-12-06 起允许第二个正式源：用户自己的服务器 https://xbzs.fun（实测比 Pages 快 7~20 倍），
 // 同一个固定名包，不是内测位置；内测站与 /internal/ 依然拒绝。
+/**
+ * 正式 APK 地址白名单（允许发 main 的下载源；内测站 / internal 仍拒绝）
+ * 最近核对：2026-12-08
+ * 核对方式：`rg -n "roco-toolbox-latest.apk" docs/发版与更新规范.md public/ scripts/`
+ * 下次核对：下载站或正式源变更后，或每季度
+ */
 const PROD_APK_URLS = [
   'https://roco-toolbox-downloads.pages.dev/android/roco-toolbox-latest.apk',
   'https://xbzs.fun/dl/android/roco-toolbox-latest.apk',
 ];
 const PROD_APK_HINT = `允许的正式地址：${PROD_APK_URLS.join('、')}`;
+
+/**
+ * deploy-web 的硬编码清单汇总（启动时检查新鲜度与路径；见 docs/流程/闸门检查.md「清单维护」）
+ * 最近核对：2026-12-08
+ */
+const CHECKLISTS = [
+  {
+    name: '必需字符串断言',
+    checkedAt: '2026-12-08',
+    items: [{ text: 'RocoServer' }, { text: '收集计划' }],
+  },
+  {
+    name: '测试站注入标记',
+    checkedAt: '2026-12-08',
+    items: ANNOTATOR_MARKERS.map((text) => ({ text })),
+  },
+  { name: '正式 APK 地址白名单', checkedAt: '2026-12-08', items: PROD_APK_URLS },
+  {
+    name: '正式清单源文件',
+    checkedAt: '2026-12-08',
+    items: ['public/android/version.json', 'public/android/version-18.json'],
+  },
+];
+const freshness = reportChecklists(CHECKLISTS, { strict: flag('--strict'), root: ROOT });
+if (freshness.shouldExit) fail('清单有过期项（--strict）');
 const manifestProblems = [];
 const manifestInfo = [];
 if (branch === 'main') {
