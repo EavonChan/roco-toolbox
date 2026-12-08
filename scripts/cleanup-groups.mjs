@@ -7,6 +7,9 @@
  *
  * **只清本机，不动服务端 D1**（边界：`functions/**` 本轮不改）。
  *
+ * **绝不删 `roco.eggStore*`**（2026-12-08 P1）：那类键是 S30 蛋仓叠加层——用户手改的蛋、
+ * 父母、串窝标记、生蛋记录的唯一副本。规则文件里若出现，脚本会直接拒绝执行。
+ *
  * 用法：
  *   # 1) 先 dry-run（默认）：只报会删多少键 / 多少字节，不写任何文件
  *   node scripts/cleanup-groups.mjs --from localStorage.json
@@ -93,10 +96,18 @@ function readRules() {
   if (!Array.isArray(raw.exact) || !Array.isArray(raw.prefixes)) {
     throw new Error(`${RULES_FILE} 缺少 exact / prefixes`);
   }
+  // 硬保险（2026-12-08 P1）：`roco.eggStore*` 是 S30 蛋仓叠加层（用户手改的唯一副本），
+  // 规则文件里出现就拒绝执行，避免误配置再次清掉用户数据。
+  const unsafe = [...raw.exact, ...raw.prefixes].filter((key) => key.startsWith('roco.eggStore'));
+  if (unsafe.length > 0) {
+    throw new Error(`${RULES_FILE} 含蛋仓叠加层键，拒绝执行：${unsafe.join(', ')}`);
+  }
   return { exact: raw.exact, prefixes: raw.prefixes };
 }
 
 function isLegacyKey(key, rules) {
+  // 与 `src/ui/groupsLegacyCleanup.ts` 同一道硬保险
+  if (key.startsWith('roco.eggStore')) return false;
   return rules.exact.includes(key) || rules.prefixes.some((prefix) => key.startsWith(prefix));
 }
 
@@ -204,6 +215,9 @@ function selfTest() {
     'roco.motherGroups:acc': '{"currentGroupId":"g1"}',
     'roco.eggStockCache.g1:acc': '{"at":1}',
     'roco.demandPick': '{"k":"v"}',
+    // P1：蛋仓叠加层（用户手改的唯一副本）必须在清理后原样保留
+    'roco.eggStoreOverlay.v1:g1:acc': '{"eggs":{"e1":{"parents":["m","f"]}}}',
+    'roco.eggStoreOverlay.v1:g2:acc': '{"births":[]}',
     'roco.lastTab': 'swap',
     'roco.tourSeen.start': '8',
   };
@@ -220,7 +234,11 @@ function selfTest() {
   if (sample['roco.lastTab'] !== 'swap' || sample['roco.tourSeen.start'] !== '8') {
     throw new Error('非小组键被误删');
   }
+  if (!sample['roco.eggStoreOverlay.v1:g1:acc'] || !sample['roco.eggStoreOverlay.v1:g2:acc']) {
+    throw new Error('蛋仓叠加层被误删（P1 回归）');
+  }
   console.log('清理后：小组相关键 0 个；非小组键（lastTab / tourSeen）保留');
+  console.log('清理后：蛋仓叠加层 roco.eggStoreOverlay.v1:* 2 个键完好（P1 守住）');
   console.log('重复执行：再删 0 个（幂等）');
   console.log('\n✔ self-test 通过');
 }

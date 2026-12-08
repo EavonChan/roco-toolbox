@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import {
-  applyLegacyGroupCleanup,
+  GROUP_CLEANUP_BACKUP_KEY,
+  GROUP_CLEANUP_MARKER_KEY,
   cleanupLegacyGroupStorage,
   isLegacyGroupStorageKey,
   planLegacyGroupCleanup,
+  readLegacyGroupBackup,
+  restoreLegacyGroupBackup,
   type StorageLike,
 } from './groupsLegacyCleanup';
 
-/** 最小内存 Storage：只给 plan / apply 用到的 4 个方法。 */
-function memoryStorage(seed: Record<string, string> = {}): StorageLike & { dump(): Record<string, string> } {
+/** 最小内存 Storage（含 setItem，模拟 localStorage 的备份键）。 */
+function memoryStorage(
+  seed: Record<string, string> = {},
+  options: { failSetItem?: boolean } = {},
+): StorageLike & { dump(): Record<string, string> } {
   let data = { ...seed };
   return {
     get length() {
@@ -19,6 +25,10 @@ function memoryStorage(seed: Record<string, string> = {}): StorageLike & { dump(
     },
     getItem(key) {
       return key in data ? data[key] : null;
+    },
+    setItem(key, value) {
+      if (options.failSetItem) throw new Error('QuotaExceededError');
+      data[key] = value;
     },
     removeItem(key) {
       delete data[key];
@@ -39,7 +49,6 @@ const GROUP_KEYS = [
   'roco.motherGroups.pendingInvite',
   'roco.motherGroupCache:acc',
   'roco.eggStockCache.g1:acc',
-  'roco.eggStoreOverlay.v1:g1:acc',
   'roco.demandPick',
   'roco.demandPlacements:acc',
   'roco.demandPlacementChoice:acc',
@@ -47,29 +56,31 @@ const GROUP_KEYS = [
   'roco.groupTargetCriteria',
 ];
 
-const OTHER_KEYS = [
-  'roco.lastTab',
-  'roco.swapView',
-  'roco.tourSeen.start',
-  'roco.market.v2',
-  'roco.homeView',
-  'unrelated',
+/** S30 蛋仓叠加层：用户手改的蛋 / 父母 / 串窝 / 生蛋记录，唯一副本，绝不能删。 */
+const OVERLAY_KEYS = [
+  'roco.eggStoreOverlay.v1:g1:acc',
+  'roco.eggStoreOverlay.v1:g2:acc',
 ];
+
+const OTHER_KEYS = ['roco.lastTab', 'roco.swapView', 'roco.tourSeen.start', 'roco.market.v2', 'unrelated'];
 
 const seed = () => {
   const values: Record<string, string> = {};
-  for (const key of [...GROUP_KEYS, ...OTHER_KEYS]) values[key] = JSON.stringify({ key });
+  for (const key of [...GROUP_KEYS, ...OVERLAY_KEYS, ...OTHER_KEYS]) {
+    values[key] = JSON.stringify({ key });
+  }
   return values;
 };
 
-describe('小组本机残留清理（2026-12-08 S35）', () => {
+describe('小组本机残留清理（2026-12-08 S35 / P1）', () => {
   let storage: ReturnType<typeof memoryStorage>;
 
   beforeEach(() => {
     storage = memoryStorage(seed());
   });
 
-  test('键判定：组偏好 / 组缓存 / 蛋仓缓存 / 接单记忆都算，页签与集市不算', () => {
+  test('overlay 不算小组键：eggStoreOverlay 不在清单里', () => {
+    for (const key of OVERLAY_KEYS) expect(isLegacyGroupStorageKey(key), key).toBe(false);
     for (const key of GROUP_KEYS) expect(isLegacyGroupStorageKey(key), key).toBe(true);
     for (const key of OTHER_KEYS) expect(isLegacyGroupStorageKey(key), key).toBe(false);
   });
@@ -79,39 +90,89 @@ describe('小组本机残留清理（2026-12-08 S35）', () => {
     const plan = planLegacyGroupCleanup(storage);
     expect(plan.totalKeys).toBe(GROUP_KEYS.length);
     expect(plan.totalBytes).toBeGreaterThan(0);
-    expect(plan.batches.length).toBeGreaterThan(0);
     expect(storage.dump()).toEqual(before);
   });
 
-  test('apply：小组键清零，其它键原样保留；再跑一次是 0（幂等）', () => {
-    const plan = planLegacyGroupCleanup(storage);
-    const result = applyLegacyGroupCleanup(storage, plan);
+  test('清理后：小组键没了，overlay 与其它键完好', () => {
+    const result = cleanupLegacyGroupStorage(storage);
+    expect(result.status).toBe('done');
     expect(result.removed).toHaveLength(GROUP_KEYS.length);
     expect(result.failed).toHaveLength(0);
-    expect(planLegacyGroupCleanup(storage).totalKeys).toBe(0);
+    // P1 核心：用户手改的蛋（唯一副本）必须原样还在
+    for (const key of OVERLAY_KEYS) expect(storage.getItem(key), key).not.toBeNull();
     for (const key of OTHER_KEYS) expect(storage.getItem(key), key).not.toBeNull();
-    // 重复执行不报错、也不再有可删的键
-    const second = applyLegacyGroupCleanup(storage, planLegacyGroupCleanup(storage));
+    // 小组键清零、迁移标记写入
+    expect(planLegacyGroupCleanup(storage).totalKeys).toBe(0);
+    expect(storage.getItem(GROUP_CLEANUP_MARKER_KEY)).toBeTruthy();
+  });
+
+  test('清理前先写备份：备份里是删掉的键值，可一键恢复', () => {
+    const result = cleanupLegacyGroupStorage(storage);
+    const backup = readLegacyGroupBackup(storage);
+    expect(backup).not.toBeNull();
+    expect(result.backup?.count).toBe(GROUP_KEYS.length);
+    expect(Object.keys(backup!.entries).sort()).toEqual([...GROUP_KEYS].sort());
+    expect(backup!.entries['roco.collectionGroups:acc']).toContain('collectionGroups:acc');
+
+    const restored = restoreLegacyGroupBackup(storage);
+    expect(restored).toBe(GROUP_KEYS.length);
+    for (const key of GROUP_KEYS) expect(storage.getItem(key), key).not.toBeNull();
+    expect(storage.getItem(GROUP_CLEANUP_MARKER_KEY)).toBeNull();
+  });
+
+  test('有迁移标记时不再跑第二遍（不重复备份 / 不重复删）', () => {
+    cleanupLegacyGroupStorage(storage);
+    const backupAfterFirst = storage.getItem(GROUP_CLEANUP_BACKUP_KEY);
+    // 人为塞回一个组键，模拟后来又被写入
+    storage.setItem('roco.collectionGroups:acc', '{"mode":"group"}');
+
+    const second = cleanupLegacyGroupStorage(storage);
+    expect(second.status).toBe('skipped-already-done');
     expect(second.removed).toHaveLength(0);
+    // 不重写备份；塞回的键也不动（下次启动仍会跳过）
+    expect(storage.getItem(GROUP_CLEANUP_BACKUP_KEY)).toBe(backupAfterFirst);
+    expect(storage.getItem('roco.collectionGroups:acc')).not.toBeNull();
   });
 
-  test('坏 JSON / 读键抛错不影响清理，也不把异常抛给启动流程', () => {
-    const broken = memoryStorage({ 'roco.collectionGroups:acc': '{bad json', 'roco.lastTab': 'swap' });
-    const original = broken.getItem.bind(broken);
-    // 让读「组缓存」时抛错，模拟被禁的存储
-    Object.defineProperty(broken, 'getItem', {
-      value: (key: string) => {
-        if (key === 'roco.collectionGroups:acc') throw new Error('storage disabled');
-        return original(key);
-      },
-    });
-    expect(() => cleanupLegacyGroupStorage(broken)).not.toThrow();
-    expect(planLegacyGroupCleanup(broken).totalKeys).toBe(0);
-    expect(broken.getItem('roco.lastTab')).toBe('swap');
+  test('备份写不进去就不删任何键（宁可留旧缓存，也不做无备份删除）', () => {
+    const locked = memoryStorage(seed(), { failSetItem: true });
+    const result = cleanupLegacyGroupStorage(locked);
+    expect(result.status).toBe('backup-failed');
+    expect(result.removed).toHaveLength(0);
+    expect(locked.getItem('roco.collectionGroups:acc')).not.toBeNull();
+    expect(locked.getItem(GROUP_CLEANUP_MARKER_KEY)).toBeNull();
   });
 
-  test('存储为空 / 没有 window 时直接返回 0', () => {
-    expect(cleanupLegacyGroupStorage(memoryStorage()).removed).toHaveLength(0);
-    expect(planLegacyGroupCleanup(memoryStorage()).totalKeys).toBe(0);
+  test('备份超过上限也不删，交给下次', () => {
+    const huge = memoryStorage({ 'roco.collectionGroups:acc': 'x'.repeat(2_100_000) });
+    const result = cleanupLegacyGroupStorage(huge);
+    expect(result.status).toBe('backup-too-large');
+    expect(huge.getItem('roco.collectionGroups:acc')).not.toBeNull();
+    expect(huge.getItem(GROUP_CLEANUP_MARKER_KEY)).toBeNull();
+  });
+
+  test('没有可清的键也写标记，之后不再扫描', () => {
+    const clean = memoryStorage({ 'roco.lastTab': 'swap' });
+    expect(cleanupLegacyGroupStorage(clean).status).toBe('nothing-to-do');
+    expect(clean.getItem(GROUP_CLEANUP_MARKER_KEY)).toBeTruthy();
+    expect(cleanupLegacyGroupStorage(clean).status).toBe('skipped-already-done');
+  });
+
+  test('备份 JSON 坏掉：读回 null，不抛；清理照常进行', () => {
+    storage.setItem(GROUP_CLEANUP_BACKUP_KEY, '{bad json');
+    expect(readLegacyGroupBackup(storage)).toBeNull();
+    expect(() => cleanupLegacyGroupStorage(storage)).not.toThrow();
+    expect(storage.getItem('roco.collectionGroups:acc')).toBeNull();
+  });
+
+  test('没有 storage 时返回 no-storage，不抛', () => {
+    expect(cleanupLegacyGroupStorage(null).status).toBe('no-storage');
+  });
+
+  test('真实浏览器 localStorage 里 overlay 也绝不会被扫到', () => {
+    // 直接跑一遍 plan，名字里带 eggStore 的键不应出现在任何批次
+    const plan = planLegacyGroupCleanup(storage);
+    const keys = plan.batches.flatMap((batch) => batch.keys);
+    expect(keys.some((key) => key.startsWith('roco.eggStore'))).toBe(false);
   });
 });

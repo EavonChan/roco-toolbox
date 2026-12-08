@@ -192,8 +192,10 @@ describe('Dashboard（看板）', () => {
     expect(second).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(second);
     expect(second).toHaveAttribute('aria-pressed', 'false');
-    expect(summary).toHaveTextContent('测试丙、测试丁(2/4)');
-    expect(within(summary).getByText('、测试丁')).toHaveClass('truncate');
+    // 2026-12-08 账号行收成「第一个名字 + 计数 + 展开箭头」（`53f3dba`）：
+    // 完整名单在 title 里，行内只留第一个名字，避免多账号把标题行撑爆
+    expect(summary).toHaveTextContent('测试丙(2/4)');
+    expect(summary).toHaveTextContent('⌃');
     expect(summary).toHaveAttribute('title', '测试丙、测试丁 (2/4)');
 
     fireEvent.click(third);
