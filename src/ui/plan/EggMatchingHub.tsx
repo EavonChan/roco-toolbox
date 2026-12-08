@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import type { AccountSnapshot } from '../../domain/parseBackup';
-import type { EggDemand } from '../../shared/eggMatching';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
 import { PetAvatar } from '../PetAvatar';
 import { ModalSurface } from '../primitives/ModalSurface';
@@ -95,7 +94,6 @@ export function EggMatchingHub({
     setMarketTab(marketView);
   }, [marketView]);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [editor, setEditor] = useState<EggDemand | null>(null);
   const [withdraw, setWithdraw] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -468,10 +466,11 @@ export function EggMatchingHub({
         />
       ) : null}
       {demand ? (
-        <ModalSurface open title="需求详情" onClose={() => setDetailId(null)} size="lg">
+        <ModalSurface open title={mine && demand.status === 'open' ? '调整需求' : '需求详情'} onClose={() => setDetailId(null)} size="lg">
           <div className="flex flex-col gap-2 p-3">
+          <div className="flex items-start gap-2">
             {/* 2026-12-08 标注：需求详情头部复用蛋卡样式 */}
-            <div className="mx-auto w-[95px] rounded-xl border border-slate-200 bg-white p-2" data-testid="demand-detail-card">
+            <div className="w-[95px] shrink-0 rounded-xl border border-slate-200 bg-white p-2" data-testid="demand-detail-card">
               <header className="flex items-start justify-between gap-1">
                 <span className="text-[10px] leading-[13px] text-slate-500">
                   已收 {demand.fulfilled}/{demand.quantity}
@@ -491,33 +490,51 @@ export function EggMatchingHub({
               </div>
             </div>
             {mine && demand.status === 'open' ? (
-              <div className="flex justify-end gap-2">
-                <Button variant="text" size="sm" onClick={() => setEditor(demand)}>
-                  调整需求
-                </Button>
-                <Button variant="danger" size="sm" onClick={() => setWithdraw(true)}>
-                  撤回
-                </Button>
-                {/* 2026-12-08 标注：去集市筛选排在行末 */}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  data-testid="demand-go-market"
-                  onClick={() => {
-                    setMarketIntent({
-                      query: name(demand.eggGameId),
-                      natures: demand.natures,
-                      bodies: demand.body ? [demand.body] : [],
-                      voices: demand.voice ? [demand.voice] : [],
-                    });
-                    setDetailId(null);
-                    openMarket('browse');
+              <div className="flex min-w-0 flex-1 flex-col gap-1" data-testid="demand-detail-edit">
+                <EggDemandEditor
+                  inline
+                  demand={demand}
+                  busy={api.busy}
+                  onClose={() => setDetailId(null)}
+                  onSave={async (drafts) => {
+                    const incoming = drafts[0];
+                    const isNew = !!incoming && incoming.id !== demand.id;
+                    if (isNew && drafts.length > 1) {
+                      await act({ type: 'publish-batch', demands: drafts });
+                      return;
+                    }
+                    await act({ type: isNew ? 'publish' : 'edit', demand: incoming });
                   }}
-                >
-                  去集市筛选
-                </Button>
+                  leadingActions={
+                    <Button variant="danger" size="sm" onClick={() => setWithdraw(true)}>
+                      撤回
+                    </Button>
+                  }
+                  extraActions={
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        data-testid="demand-go-market"
+                        onClick={() => {
+                          setMarketIntent({
+                            query: name(demand.eggGameId),
+                            natures: demand.natures,
+                            bodies: demand.body ? [demand.body] : [],
+                            voices: demand.voice ? [demand.voice] : [],
+                          });
+                          setDetailId(null);
+                          openMarket('browse');
+                        }}
+                      >
+                        去集市筛选
+                      </Button>
+                    </>
+                  }
+                />
               </div>
             ) : null}
+          </div>
             <div className={box}>
               <p className="text-xs text-slate-500">
                 需求只影响自己的计划收集；集市里能直接买到的蛋不必再发需求。
@@ -526,39 +543,28 @@ export function EggMatchingHub({
           </div>
         </ModalSurface>
       ) : null}
-      {editor ? (
-        <EggDemandEditor
-          demand={editor}
-          species={species}
-          busy={api.busy}
-          onClose={() => setEditor(null)}
-          onSave={async (drafts) => {
-            await act({ type: 'edit', demand: drafts[0] });
-            setEditor(null);
-          }}
-        />
-      ) : null}
       {withdraw && demand ? (
         <ModalSurface
           open
           title="撤回需求"
           onClose={() => setWithdraw(false)}
           footer={
-            <Button
-              variant="danger"
-              busy={api.busy}
-              onClick={() =>
+            <div className="flex w-full justify-center gap-2">
+              <Button variant="danger" busy={api.busy} onClick={() =>
                 run({ type: 'withdraw', id: demand.id }, () => {
                   setWithdraw(false);
                   setDetailId(null);
                 })
-              }
-            >
-              确认撤回
-            </Button>
+              }>
+                确认撤回
+              </Button>
+              <Button variant="secondary" onClick={() => setWithdraw(false)}>
+                取消
+              </Button>
+            </div>
           }
         >
-          <p className="p-3 text-sm">撤回{name(demand.eggGameId)}需求？</p>
+          <p className="p-3 text-center text-sm">撤回{name(demand.eggGameId)}需求？</p>
           {error ? <p role="alert" className="px-3 text-xs text-rose-600">{error}</p> : null}
         </ModalSurface>
       ) : null}
