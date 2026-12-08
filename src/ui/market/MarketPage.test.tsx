@@ -102,6 +102,7 @@ function Harness({
   embedded = false,
   eggDetails,
   onToggleListed = async () => undefined,
+  onOpenEggDetail,
 }: {
   initial: MarketData;
   eggs: readonly WorkflowEgg[];
@@ -109,6 +110,7 @@ function Harness({
   embedded?: boolean;
   eggDetails?: Record<string, MarketEggDetail>;
   onToggleListed?: (eggId: string, listed: boolean) => Promise<void>;
+  onOpenEggDetail?: (egg: WorkflowEgg) => void;
 }) {
   const [data, setData] = useState(initial);
   return (
@@ -122,6 +124,7 @@ function Harness({
       eggDetails={eggDetails}
       onChange={setData}
       onToggleListed={onToggleListed}
+      onOpenEggDetail={onOpenEggDetail}
     />
   );
 }
@@ -439,6 +442,27 @@ describe('集市页（吃蛋仓真实蛋）', () => {
 
     fireEvent.click(screen.getByTestId('shelf-filter-all'));
     expect(screen.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('改价弹窗显示蛋详情，并可打开标注', () => {
+    const { data } = s1States();
+    const eggWithInfo = egg('e1', {
+      heightCm: 31, weightGrams: 18_800, parents: {
+        mother: { id: 'm1', gameId: 3227, name: '母本', nature: '平和', body: '大块头', voice: '婉转声' },
+        fathers: [{ id: 'f1', gameId: 3436, name: '父本', nature: '固执', body: '大块头', voice: '+100' }],
+      },
+    });
+    const onOpenEggDetail = vi.fn();
+    render(<Harness initial={data} eggs={[eggWithInfo]} onOpenEggDetail={onOpenEggDetail} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+    fireEvent.click(document.querySelector('[data-testid="market-my-listing"]') as HTMLElement);
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('0.310 m');
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('18.800 kg');
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('平和');
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('大块头');
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('婉转声');
+    fireEvent.click(screen.getByTestId('market-sheet-label'));
+    expect(onOpenEggDetail).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }));
   });
 
   test('我的货架：未上架可填价；已有订单的改价/下架都禁用；下架走蛋仓 action', async () => {

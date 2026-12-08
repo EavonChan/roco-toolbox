@@ -293,6 +293,22 @@ test('S1 待标注：左列候选父母、右列待标注蛋；串窝蛋单独�
   expect(within(chuanwo).queryByRole('checkbox')).toBeNull();
 });
 
+test('已上架的蛋仍可打开标注并保存', () => {
+  const state = {
+    ...emptyEggWorkflow(),
+    eggs: [egg('listed-label', {
+      nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'system', listed: true,
+      parents: parentsOf(parent('ll-m', 3001), [parent('ll-f', 3004)]),
+    })],
+  };
+  renderPage(state);
+  fireEvent.click(cardOf('listed-label'));
+  expect(screen.getByTestId('egg-detail-label')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('egg-detail-label'));
+  fireEvent.click(screen.getByTestId('egg-detail-label'));
+  expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('手动标注');
+});
+
 test('已上架的蛋不进待标注，卡面显示已上架', () => {
   const state = {
     ...emptyEggWorkflow(),
