@@ -8,7 +8,7 @@ import { CARD } from '../primitives/styles';
 import { useMotherGroups } from '../useMotherGroups';
 import { EggCharacterSelect } from './EggCharacterSelect';
 import { EggStorePage } from './EggStorePage';
-import { deriveEggStoreState, stockEggsOf } from './eggStoreView';
+import { deriveEggStoreState, sameAccount, stockEggsOf } from './eggStoreView';
 import { useEggStoreOverlay } from './useEggStore';
 import { syncEggListings } from '../market/marketListings';
 import { useEggMatching } from './useEggMatching';
@@ -136,10 +136,16 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
    * 状态从 2026-11-25 起抽进 `useEggStockCharacter`，换蛋广场的蛋仓也用同一份（别再抄一遍）。
    */
   const { characters, activeCharacter, setCharacter } = useEggStockCharacter({ eggs: myEggs, snapshots });
-  // 快照里查不到名字时兜底显示账号 id 尾巴（2026-12-08）
+  // 快照里查不到名字时不要再把 UUID / uid 原样显示给用户（2026-12-09）
+  const accountKeys = [
+    me,
+    ...myEggs
+      .filter((egg) => sameAccount(egg.accountId, me))
+      .map((egg) => egg.gameAccountKey ?? ''),
+  ].filter(Boolean);
   const accountName =
-    snapshots.find((snapshot) => snapshot.accountKey === me)?.accountName ??
-    (me ? me.replace(/^uid:/, '') : '');
+    snapshots.find((snapshot) => accountKeys.some((key) => sameAccount(snapshot.accountKey, key)))?.accountName?.trim() ||
+    '未命名账号';
 
   const characterSelect = characters.length >= 1
     ? <EggCharacterSelect value={activeCharacter} characters={characters} onChange={setCharacter} />

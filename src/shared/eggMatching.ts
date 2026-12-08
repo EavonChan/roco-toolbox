@@ -59,6 +59,7 @@ export interface EggRecord {
   nature: string;
   body: DemandBody | 'unknown';
   voice: DemandVoice | 'unknown';
+  /** `self-bred` 可能来自：家园蛋 / 巡查 / 认领继承 / 采集 `sourceType='巢穴'`。 */
   provenance: 'self-bred' | 'external' | 'unknown';
   confidence: 'system' | 'manual' | 'unknown';
   /** Ordinary is the default under the user's 2026-11-16 circulation policy. */

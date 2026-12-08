@@ -152,6 +152,19 @@ test('AC-A4：采集不完整时保留上一次并标记数据可能过期', () 
   expect(derived.state.eggs.map((item) => item.id)).toEqual(['keep-1']);
 });
 
+test('AC-A4：完整采集成功后清掉「数据可能过期」标记', () => {
+  const state = stateOf({ eggs: [egg('keep-1')] });
+  const incomplete = { ...snapshotOf([]), eggInventoryComplete: false };
+  const stale = deriveEggStoreState(state, [incomplete], 'A');
+  expect(stale.stale).toBe(true);
+  expect(stale.state.bagSnapshotStale).toBeDefined();
+  const fresh = deriveEggStoreState(stale.state, [snapshotOf([
+    { petName: '圣剑侍从', weightGrams: 40_000, externalEggId: 'fresh-1', speciesPetId: 3001, obtainedAt: '' },
+  ])], 'A');
+  expect(fresh.stale).toBe(false);
+  expect(fresh.state.bagSnapshotStale).toBeUndefined();
+});
+
 test('蛋高 / 蛋重按用户口径保留三位小数；缺数据写未采集', () => {
   expect(formatHeight(31)).toBe('0.310 m');
   expect(formatWeight(18_800)).toBe('18.800 kg');
