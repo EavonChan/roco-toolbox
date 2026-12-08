@@ -2,6 +2,7 @@ import type { MarketListing, MarketOrder, MarketState } from '../../domain/marke
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { species } from '../../data/catalog';
 import { groupEggStock, type EggGroup, type EggGroupFacts } from '../plan/eggStockGroups';
+import { isEggOnShelf, isTradableEgg } from './tradable';
 
 /**
  * 集市页的展示模型（2026-12-06 第 2 段；2026-12-06 下午改为吃蛋仓真实蛋）。
@@ -118,7 +119,7 @@ export function stateWithListings(data: MarketData, eggs: readonly WorkflowEgg[]
   const listings: MarketListing[] = [];
   for (const egg of eggs) {
     const priced = priceOf(data, egg.id);
-    if (!egg.listed || !priced) continue;
+    if (!egg.listed || !priced || !isTradableEgg(egg)) continue;
     const id = listingIdOf(egg.id);
     const sold = data.orders.some((order) => order.listingId === id && order.status === 'done');    listings.push({
       id,
@@ -231,24 +232,27 @@ const numberOrNull = (value: string): number | null => {
   return Number.isFinite(number) ? number : null;
 };
 
-/** 集市里真正在售的蛋：已上架且填过价、还没换出（2026-12-07：上架必须带价）。 */
+/**
+ * 集市里真正在售的蛋：可交易 + 已挂出 + 填过价 + 还没换出（2026-12-08 去掉串窝 / 未标注 /
+ * 异色 / 特殊等不可交易的蛋）。判定只看 `isEggOnShelf`，别在这里另写 filter。
+ */
 export const marketEggs = (
   eggs: readonly WorkflowEgg[],
   data: MarketData,
-): WorkflowEgg[] =>
-  eggs.filter(
-    (egg) => egg.listed && egg.status !== 'transferred' && priceOf(data, egg.id) != null,
-  );
+): WorkflowEgg[] => eggs.filter((egg) => isEggOnShelf(egg, priceOf(data, egg.id)?.price));
 
-/** 我的货架：已挂出（可换标记）/ 已有价格；服务端模式下还要列出自己的全部背包蛋，才能从集市上架。 */
+/**
+ * 我的货架：可交易的蛋里，已挂出 / 已有价格的那些；服务端模式下还列自己的背包蛋，
+ * 才能从集市直接上架。不可交易的蛋（串窝 / 未标注 / 奖牌不齐 / 异色 / 特殊 / 换蛋中）
+ * 一律不进候选，页面不再各写一套判断。
+ */
 export const myShelfEggs = (
   eggs: readonly WorkflowEgg[],
   data: MarketData,
 ): WorkflowEgg[] =>
   eggs.filter(
     (egg) =>
-      egg.status !== 'transferred' &&
-      (egg.location ?? 'bag') !== 'home' &&
+      isTradableEgg(egg) &&
       (egg.listed === true || priceOf(data, egg.id) != null || data.serverMode === true),
   );
 
@@ -396,7 +400,7 @@ export function listingStatusText(data: MarketData, egg: WorkflowEgg): string {
   const order = activeOrderForEgg(data, egg.id);
   if (order) return '已被下单';
   if (isSold(data, egg.id)) return '已成交';
-  return egg.listed && priceOf(data, egg.id) ? '在售' : '未上架';
+  return isEggOnShelf(egg, priceOf(data, egg.id)?.price) ? '在售' : '未上架';
 }
 
 /** 订单状态文案（我的订单）。 */

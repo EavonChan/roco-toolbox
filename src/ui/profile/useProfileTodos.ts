@@ -5,7 +5,7 @@ import type { EggWorkflowState } from '../../shared/eggWorkflow';
 import { useNearbyTargets } from '../../nearby/nearbyTargetStore';
 import { readCollectionGroupCache } from '../collectionGroupCache';
 import { readLastGroupId } from '../collectionGroupStore';
-import { countOnShelf } from '../market/shelfSelector';
+import { countOnShelf } from '../market/tradable';
 import { useServerMarket } from '../market/serverMarketStore';
 
 /**

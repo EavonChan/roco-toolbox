@@ -43,6 +43,7 @@ const demoEgg = (id: string, patch: Partial<WorkflowEgg> = {}): WorkflowEgg => (
   status: 'available',
   listed: true,
   location: 'bag',
+  labelSource: 'system',
   lastConfirmedAt: 1,
   ...patch,
 });
@@ -71,7 +72,7 @@ export function marketDemoEggs(): WorkflowEgg[] {
       },
     }),
     demoEgg('demo:3', {
-      voice: 'unknown',
+      // 声音档位已在（可交易），但分贝数值缺：卡面声音列仍写「—」。
       // 蛋高 / 蛋重 / 亲本全缺：卡面三列「—」，且不渲染「查看亲本」。
     }),
   ];

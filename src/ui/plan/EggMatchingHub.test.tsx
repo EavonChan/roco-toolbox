@@ -146,6 +146,7 @@ test('换蛋默认计划收集；切「集市」显示蛋卡 / 筛选 / 货架�
     location: 'bag',
     provenance: 'unknown',
     confidence: 'manual',
+    labelSource: 'manual',
     lastConfirmedAt: 0,
   }];
   window.localStorage.clear();

@@ -2,7 +2,7 @@ import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getEggMatching } from '../../api/eggMatching';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
-import { countOnShelf } from '../market/shelfSelector';
+import { countOnShelf } from '../market/tradable';
 import { resetProfileEggCacheForTest, useProfileTodos } from './useProfileTodos';
 
 vi.mock('../../api/eggMatching', () => ({ getEggMatching: vi.fn() }));
