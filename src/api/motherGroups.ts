@@ -17,6 +17,7 @@ import {
   type SharedProductionLine,
 } from '../shared/motherGroups';
 import { authFetch } from './session';
+import { neutralGroupWords } from '../shared/neutralCopy';
 
 export class MotherGroupsApiError extends Error {
   readonly status: number;
@@ -171,7 +172,7 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   if (!response.ok) {
     const record = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
     const code = isMotherApiErrorCode(record.code) ? record.code : 'HTTP_ERROR';
-    const message = typeof record.error === 'string' ? record.error : `请求失败（${response.status}）`;
+    const message = typeof record.error === 'string' ? neutralGroupWords(record.error) : `请求失败（${response.status}）`;
     throw new MotherGroupsApiError(
       response.status,
       code,

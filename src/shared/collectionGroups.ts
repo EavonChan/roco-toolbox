@@ -17,12 +17,6 @@ export const COLLECTION_GROUP_SCHEMA_VERSION = 1 as const;
 export const COLLECTION_GROUP_TYPES = ['mother', 'stud'] as const;
 export type CollectionGroupType = (typeof COLLECTION_GROUP_TYPES)[number];
 
-/** 2026-10-27 起小组只剩一种，展示统一叫「收集小组」；stud 仅保留旧数据映射。 */
-export const GROUP_TYPE_LABELS: Record<CollectionGroupType, string> = {
-  mother: '收集小组',
-  stud: '种公收集',
-};
-
 export const TARGET_MODES = ['perfect', 'medal'] as const;
 export type CollectionTargetMode = (typeof TARGET_MODES)[number];
 

@@ -38,3 +38,30 @@ describe('ChangelogModal 粗体', () => {
     }
   });
 });
+
+/**
+ * 2026-12-08 S35 小组下线：历史条目原文不改，但更新弹窗里不能再出现旧概念。
+ * 这条是「用户可见 0 处」在更新日志这一屏的证据。
+ */
+describe('ChangelogModal 不再出现已下线的旧概念', () => {
+  test('把整份 CHANGELOG 渲染一遍，文本里没有小组 / 组内广场 / 我的收集', () => {
+    render(<ChangelogModal entries={CHANGELOG} onClose={() => {}} />);
+    const text = screen.getByTestId('changelog-body').textContent ?? '';
+    expect(text).not.toContain('小组');
+    expect(text).not.toContain('组内广场');
+    expect(text).not.toContain('我的收集');
+    // 确认确实渲染到了历史条目（不是空列表蒙混过关）
+    expect(text.length).toBeGreaterThan(1000);
+  });
+
+  test('替换后再走粗体渲染，不会把 <strong> 弄坏', () => {
+    render(
+      <ChangelogModal
+        entries={[{ id: 't', title: '小组下线', items: ['**小组** · 组内广场'] }]}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText('换蛋页').tagName).toBe('STRONG');
+    expect(screen.getByTestId('changelog-body').textContent).toContain('集市');
+  });
+});
