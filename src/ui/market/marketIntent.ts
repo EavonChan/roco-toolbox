@@ -1,0 +1,22 @@
+/**
+ * 「去集市筛选」的跳转意图：调用方写入搜索词与条件，集市页挂载时取走并应用（2026-12-08）。
+ * 一次性消费，避免切回去又被重新应用。
+ */
+export interface MarketIntent {
+  query?: string;
+  natures?: readonly string[];
+  bodies?: readonly string[];
+  voices?: readonly string[];
+}
+
+let pending: MarketIntent | null = null;
+
+export function setMarketIntent(next: MarketIntent): void {
+  pending = next;
+}
+
+export function takeMarketIntent(): MarketIntent | null {
+  const value = pending;
+  pending = null;
+  return value;
+}

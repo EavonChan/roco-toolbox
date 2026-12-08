@@ -40,19 +40,22 @@ export function FilterAccordion({
   inline = false,
   popover = false,
   centered = false,
+  tileColumns = 2,
 }: {
   dimensions: AccordionDimension<string>[];
   emptyHint?: string;
   inline?: boolean;
   popover?: boolean;
   centered?: boolean;
+  /** 头部瓦片每行几个（inline 默认 2，集市要 3） */
+  tileColumns?: 2 | 3;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const active = dimensions.find((d) => d.id === activeId) ?? null;
 
   return (
     <div className={inline ? 'min-w-0 flex-1' : ''}>
-      <div className={inline ? 'grid grid-cols-2 gap-1' : 'grid grid-cols-3 gap-2'}>
+      <div className={inline ? (tileColumns === 3 ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-2 gap-1') : 'grid grid-cols-3 gap-2'}>
         {dimensions.map((d) => {
           const open = d.id === activeId;
           return (
