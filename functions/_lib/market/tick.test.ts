@@ -117,7 +117,8 @@ describe('tick 鉴权', () => {
 
 describe('发货提醒', () => {
   test('0h/8h/16h/24h 各产一次，重复 tick 不重复，eventId 稳定', async () => {
-    const { db, env, orderId } = await setup();
+    const { db, d1, env, orderId } = await setup();
+    await shipOrder(d1, 'acc-seller', orderId, NOW);
     const ids: string[] = [];
 
     for (const hours of [0, 8, 16, 24]) {
@@ -136,18 +137,37 @@ describe('发货提醒', () => {
     expect(notifications(db, 'market.ship.remind').map((row) => row.id)).toEqual(ids);
 
     const payload = notifications(db, 'market.ship.remind')[0].payload;
+    expect(notifications(db, 'market.ship.remind')[0].status).toBe('pending');
     expect(payload).toMatchObject({
       kind: 'market.ship.remind',
       orderId,
       price: 30,
+      uids: ['200002'],
       sellerUid: '100001',
       buyerUid: '200002',
       sellerAccountId: 'acc-seller',
       buyerAccountId: 'acc-buyer',
       attempt: 0,
     });
+    expect(notifications(db, 'market.ship.remind')[0].id.startsWith('market:ship.remind:')).toBe(true);
     expect(payload.eggName).toBeTruthy();
-    expect(payload.message).toContain('请到「我的订单」点已发货');
+    expect(payload.message).toContain('点「我已收到」');
+    expect(
+      db.prepare("SELECT side FROM egg_patrol_notifications WHERE id = ?").get(notifications(db, 'market.ship.remind')[0].id),
+    ).toMatchObject({ side: 'market-ship-remind' });
+
+    // 机器人 claim 时 marketNotificationCurrent 必须认 shipped 状态（否则提醒全被过滤）
+    const claim = await handleEggBotBridge(
+      new Request('https://example.com/api/egg-bot/claim', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${BOT_TOKEN}` },
+        body: JSON.stringify({ botId: '2946301083', qqGroupId: '1124313894' }),
+      }),
+      env,
+      NOW + 24 * HOUR,
+    );
+    const claimed = (await claim.json()) as { events: Array<Record<string, any>> };
+    expect(claimed.events.filter((event) => event.kind === 'market.ship.remind')).toHaveLength(4);
     db.close();
   });
 });
@@ -168,13 +188,17 @@ describe('48h 自动确认', () => {
 
     const overdue = notifications(db, 'market.confirm.overdue');
     expect(overdue).toHaveLength(1);
-    expect(overdue[0].id).toBe(`market:confirm.overdue:${orderId}`);
+    expect(overdue[0].id).toBe(`market:confirm.overdue:${orderId}:0`);
     expect(overdue[0].payload).toMatchObject({
       kind: 'market.confirm.overdue',
       orderId,
       price: 30,
+      uids: ['100001', '200002'],
       autoConfirmAt: NOW + 48 * HOUR,
     });
+    expect(
+      db.prepare('SELECT side FROM egg_patrol_notifications WHERE id = ?').get(overdue[0].id),
+    ).toMatchObject({ side: 'market-confirm-overdue' });
 
     const again = await runMarketTick(env, NOW + 49 * HOUR);
     expect(again.autoConfirmed).toBe(0);
@@ -186,6 +210,11 @@ describe('48h 自动确认', () => {
 describe('72h 未发货退款', () => {
   test('settling 到 72h：全额退回、订单 cancelled、listing 恢复在售、事件只一条', async () => {
     const { db, d1, env, orderId, listingId } = await setup();
+
+    // 未发货的单子不产买家确认提醒（BOT 对齐：remind 的 uids = 买家）
+    const early = await runMarketTick(env, NOW + 24 * HOUR);
+    expect(early.reminded).toBe(0);
+    expect(notifications(db, 'market.ship.remind')).toHaveLength(0);
 
     const result = await runMarketTick(env, NOW + 72 * HOUR);
     expect(result.refunded).toBe(1);
@@ -200,13 +229,17 @@ describe('72h 未发货退款', () => {
 
     const timeout = notifications(db, 'market.ship.timeout');
     expect(timeout).toHaveLength(1);
-    expect(timeout[0].id).toBe(`market:ship.timeout:${orderId}`);
+    expect(timeout[0].id).toBe(`market:ship.timeout:${orderId}:0`);
     expect(timeout[0].payload).toMatchObject({
       kind: 'market.ship.timeout',
       orderId,
+      uids: ['100001', '200002'],
       refundAmount: 30,
       price: 30,
     });
+    expect(
+      db.prepare('SELECT side FROM egg_patrol_notifications WHERE id = ?').get(timeout[0].id),
+    ).toMatchObject({ side: 'market-ship-timeout' });
 
     const again = await runMarketTick(env, NOW + 73 * HOUR);
     expect(again.refunded).toBe(0);
@@ -242,17 +275,21 @@ describe('事件入队与机器人 claim', () => {
     const { db, env, orderId } = await setup();
     const created = notifications(db, 'market.order.created');
     expect(created).toHaveLength(1);
-    expect(created[0].id).toBe(`market:order.created:${orderId}`);
+    expect(created[0].id).toBe(`market:order.created:${orderId}:0`);
     expect(created[0].payload).toMatchObject({
       kind: 'market.order.created',
       orderId,
       price: 30,
+      uids: ['100001'],
       sellerUid: '100001',
       buyerUid: '200002',
       sellerAccountId: 'acc-seller',
       buyerAccountId: 'acc-buyer',
     });
     expect(created[0].payload.message).toContain('有人买了你的蛋');
+    expect(
+      db.prepare('SELECT side FROM egg_patrol_notifications WHERE id = ?').get(created[0].id),
+    ).toMatchObject({ side: 'market-order-created' });
 
     const response = await handleEggBotBridge(
       new Request('https://example.com/api/egg-bot/claim', {

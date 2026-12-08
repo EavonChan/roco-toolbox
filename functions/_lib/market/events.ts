@@ -32,6 +32,8 @@ export interface MarketEventPayload {
   orderId: string;
   eggName: string;
   price: number;
+  /** 目标 QQ 对应的游戏 uid 列表（BOT 按它 @ 人）。 */
+  uids: string[];
   sellerUid?: string;
   buyerUid?: string;
   sellerAccountId: string;
@@ -151,12 +153,14 @@ export async function enqueueMarketEvent(
     uidOf(db, order.buyerAccountId),
   ]);
   const eventId = eventIdOf(input.kind, order.id, input.attempt);
+  const uids = uidsOf(input.kind, sellerUid, buyerUid);
   const payload: MarketEventPayload = {
     eventId,
     kind: input.kind,
     orderId: order.id,
     eggName: marketEggName(order.eggSnapshot),
     price: order.price,
+    uids,
     ...(sellerUid ? { sellerUid } : {}),
     ...(buyerUid ? { buyerUid } : {}),
     sellerAccountId: order.sellerAccountId,
@@ -178,8 +182,8 @@ export async function enqueueMarketEvent(
       binding.group_id,
       binding.binding_version,
       order.id,
-      `market-${input.kind.slice('market.'.length)}`,
-      targetUidOf(input.kind, sellerUid, buyerUid),
+      sideOf(input.kind),
+      uids[0] ?? '',
       input.targetAccountId,
       JSON.stringify(payload),
       input.now,
@@ -189,17 +193,34 @@ export async function enqueueMarketEvent(
   return (result.meta.changes ?? 0) > 0;
 }
 
-/** 事件 id 稳定：同订单同 kind（提醒再加 attempt）永远是同一个 id。 */
+/** 事件 id 稳定：同订单同 kind（提醒再加 attempt）永远是同一个 id。
+ *  BOT 对齐（2026-12-08）：统一四段 `market:<kind>:<orderId>:<attempt>`，非提醒用 0。 */
 export function eventIdOf(kind: MarketEventKind, orderId: string, attempt?: number): string {
-  const base = `market:${kind.slice('market.'.length)}:${orderId}`;
-  return attempt == null ? base : `${base}:${attempt}`;
+  return `market:${kind.slice('market.'.length)}:${orderId}:${attempt ?? 0}`;
 }
 
-const targetUidOf = (
+/** BOT 对齐（2026-12-08）：通知行 side 用固定四值，payload 里同时带 uids。 */
+export const MARKET_EVENT_SIDES: Record<MarketEventKind, string> = {
+  'market.order.created': 'market-order-created',
+  'market.ship.remind': 'market-ship-remind',
+  'market.confirm.overdue': 'market-confirm-overdue',
+  'market.ship.timeout': 'market-ship-timeout',
+};
+
+export function sideOf(kind: MarketEventKind): string {
+  return MARKET_EVENT_SIDES[kind];
+}
+
+/** 目标 QQ 对应的游戏 uid 列表：created=卖家，remind=买家，overdue/timeout=双方。 */
+export function uidsOf(
   kind: MarketEventKind,
   sellerUid: string | undefined,
   buyerUid: string | undefined,
-): string => (kind === 'market.confirm.overdue' ? buyerUid ?? '' : sellerUid ?? '');
+): string[] {
+  if (kind === 'market.order.created') return sellerUid ? [sellerUid] : [];
+  if (kind === 'market.ship.remind') return buyerUid ? [buyerUid] : [];
+  return [...new Set([sellerUid, buyerUid].filter((uid): uid is string => Boolean(uid)))];
+}
 
 /**
  * claim / ack 时的「事件是否仍然成立」检查（与 exchange / reminder 同一套）。
@@ -219,7 +240,7 @@ export async function marketNotificationCurrent(
     case 'market.order.created':
       return row.status === 'settling' || row.status === 'shipped';
     case 'market.ship.remind':
-      return row.status === 'settling';
+      return row.status === 'shipped';
     case 'market.confirm.overdue':
       return row.status === 'completed';
     case 'market.ship.timeout':
