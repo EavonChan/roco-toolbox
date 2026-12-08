@@ -19,6 +19,7 @@ import { EggGroupCard } from '../plan/EggGroupCard';
 import { MarketEggCard } from './MarketEggCard';
 import { setPrice } from './marketActions';
 import { marketErrorText } from './marketServerModel';
+import { isEggOnShelf } from './tradable';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
@@ -488,7 +489,7 @@ export function MarketPage({
     );
 
   const myListingRow = (row: MarketRow) => {
-    const onShelf = (row.egg.listed || row.ordered) && row.price != null;
+    const onShelf = isEggOnShelf(row.egg, row.price) || row.ordered;
     const status = listingStatusText(data, row.egg);
     const sold = status === '已成交';
     const locked = row.ordered || actionBusy || sold;

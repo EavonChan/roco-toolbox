@@ -186,8 +186,9 @@ export function applyCaptureSnapshot(
 
 /* ── 批量挂出（2026-12-06，取消自动挂出之后唯一的上架入口） ─────────────── */
 
-const BODY_MEDALS: readonly string[] = ['大块头', '小不点', '满体重', '零体重'];
-const VOICE_MEDALS: readonly string[] = ['+100', '-100', '婉转声', '粗嗓门'];
+/** 上架要求的体型 / 声音奖牌（集市服务端与前端 selector 共用同一份）。 */
+export const LIST_BODY_MEDALS: readonly string[] = ['大块头', '小不点', '满体重', '零体重'];
+export const LIST_VOICE_MEDALS: readonly string[] = ['+100', '-100', '婉转声', '粗嗓门'];
 
 export type ListBlockedReason = 'chuanwo' | 'unlabeled' | 'medal' | 'unavailable';
 
@@ -195,7 +196,7 @@ export type ListBlockedReason = 'chuanwo' | 'unlabeled' | 'medal' | 'unavailable
 export function listBlockedReason(egg: WorkflowEgg): ListBlockedReason | null {
   if (egg.chuanwo === true) return 'chuanwo';
   if (egg.labelSource !== 'manual' && egg.labelSource !== 'system') return 'unlabeled';
-  if (!BODY_MEDALS.includes(egg.body) || !VOICE_MEDALS.includes(egg.voice)) return 'medal';
+  if (!LIST_BODY_MEDALS.includes(egg.body) || !LIST_VOICE_MEDALS.includes(egg.voice)) return 'medal';
   if (!canCirculateEgg(egg) || (egg.location ?? 'bag') !== 'bag') return 'unavailable';
   return null;
 }

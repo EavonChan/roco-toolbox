@@ -146,9 +146,13 @@ test('蛋高 / 蛋重按用户口径保留三位小数；缺数据写未采集',
 test('来源 / 状态 / 已标注：自产+绿窝、已上架、未标注不冒充已标注', () => {
   const item = egg('e1', { provenance: 'self-bred', greenNest: true, listed: true });
   expect(sourceLabelsOf(item)).toEqual(['自产', '绿窝']);
-  expect(statusTextOf(item)).toBe('已上架');
+  // 挂了牌但没标注：状态写不可交易原因，不冒充「已上架」。
+  expect(statusTextOf(item)).toBe('不可交易（奖牌不齐）');
   expect(isAnnotated(item)).toBe(false);
   expect(isAnnotated(egg('e2', { nature: '平和', body: '大块头', voice: '婉转声' }))).toBe(true);
+  expect(statusTextOf(egg('e3', {
+    nature: '平和', voice: '婉转声', labelSource: 'manual', listed: true,
+  }))).toBe('已上架');
 });
 
 /* ---------------- 待标注候选配对 ---------------- */
@@ -281,16 +285,22 @@ test('AC-K2/K3：批量挂出只算非串窝 + 双奖牌 + 已标注；跳过原
     egg('chuanwo', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual', chuanwo: true }),
     egg('medal', { nature: '平和', body: '大块头', voice: 'unknown', labelSource: 'manual' }),
     egg('unlabeled', { nature: '', body: '大块头', voice: 'unknown' }),
+    egg('unlabeled-only', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'unknown' }),
+    egg('shiny', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual', kind: 'shiny' }),
+    egg('special', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual', kind: 'special' }),
     egg('listed', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual', listed: true }),
   ];
   const confirm = batchListConfirmOf(eggs);
   expect(confirm.listable).toEqual(['ok']);
-  expect(confirm.skipped).toBe(4);
-  // 串窝 + 已上架 = 已标注；缺声音 + 未标注 = 待标注
-  expect(confirm.annotated).toBe(2);
+  expect(confirm.skipped).toBe(7);
+  // 串窝 / 已上架 / 异色 / 特殊 / 仅缺 labelSource = 已标注；缺声音 + 未标注 = 待标注
+  expect(confirm.annotated).toBe(5);
   expect(confirm.pending).toBe(2);
   expect(confirm.chuanwo).toBe(1);
-  expect(confirm.medal).toBe(1);
+  expect(confirm.medal).toBe(2);
+  expect(confirm.unlabeled).toBe(1);
+  expect(confirm.shiny).toBe(1);
+  expect(confirm.special).toBe(1);
   expect(confirm.alreadyListed).toBe(1);
 });
 

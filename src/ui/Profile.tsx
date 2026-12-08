@@ -12,7 +12,7 @@ import { ProfileAvatarPicker } from './ProfileAvatarPicker';
 import { ProfileHome } from './profile/ProfileHome';
 import { PointsDetail } from './profile/points/PointsDetail';
 import { useProfileTodos } from './profile/useProfileTodos';
-import { pricedEggIdsOf } from './market/shelfSelector';
+import { pricedEggIdsOf } from './market/tradable';
 import { marketStore } from './market/marketStore';
 import type { ProfilePageContext } from './profile/types';
 import { useProfileAvatar } from './useProfileAvatar';
