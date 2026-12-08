@@ -290,6 +290,125 @@
     return tag + '「' + text + '」';
   }
 
+  /* -------- 页面上下文（2026-12-09）：导出时告诉 agent「标在哪一页」 -------- */
+
+  function visibleEl(el) {
+    return !!(el && el.getClientRects && el.getClientRects().length);
+  }
+
+  function cleanText(el) {
+    if (!el) return '';
+    var label = el.getAttribute && el.getAttribute('aria-label');
+    var text = label || el.textContent || '';
+    return String(text).replace(/\s+/g, ' ').trim();
+  }
+
+  /** 顶栏/入口会把角标数字拼进 textContent（「换蛋34」「蛋仓53」），这里去掉尾数。 */
+  function stripBadge(text) {
+    return String(text || '').replace(/\s*\d+\s*$/, '').trim();
+  }
+
+  function readTab() {
+    var nav = document.querySelector('nav[data-tour="tab-nav"]');
+    var current = nav ? nav.querySelector('[aria-current="page"]') : null;
+    if (!current) current = document.querySelector('[aria-current="page"]');
+    if (current && !current.closest('#ma-root')) return stripBadge(cleanText(current));
+    var tab = document.querySelector('[role="tab"][aria-selected="true"]');
+    if (tab && !tab.closest('#ma-root')) return stripBadge(cleanText(tab));
+    return '';
+  }
+
+  function readView() {
+    // 换蛋 → 蛋仓（egg-store 的二级 tab）
+    var stockTab = document.querySelector('[data-testid="egg-store-tab-stock"][aria-pressed="true"]');
+    if (stockTab) return '蛋仓';
+    // 集市 → 我的货架 / 我的订单（页面标记比 aria 更稳）
+    if (document.querySelector('[data-testid="shelf-filter"]')) return '货架';
+    if (document.querySelector('[data-testid="order-filter"]')) return '订单';
+    var marketTab = document.querySelector(
+      '[data-testid="market-tab-browse"][aria-pressed="true"],[data-testid="market-tab-mine"][aria-pressed="true"],[data-testid="market-tab-orders"][aria-pressed="true"]'
+    );
+    if (marketTab) {
+      var marketLabel = stripBadge(cleanText(marketTab));
+      if (marketLabel === '我的货架') return '货架';
+      if (marketLabel === '我的订单') return '订单';
+      if (marketLabel === '集市') return '集市';
+    }
+    // 换蛋 → 计划收集 / 集市（egg-hub-nav 的二级 tab）
+    var hubTab = document.querySelector('#egg-hub-nav [aria-pressed="true"]');
+    if (hubTab) return stripBadge(cleanText(hubTab));
+    // 通用兜底：只认已知视图名，避免把「跑图/战斗」这类开关当成页面
+    var known = ['计划收集', '集市', '蛋仓', '货架', '订单', '我的货架', '我的订单'];
+    var nodes = document.querySelectorAll('[aria-pressed="true"],[aria-selected="true"]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.closest('#ma-root')) continue;
+      var text = stripBadge(cleanText(el));
+      if (known.indexOf(text) >= 0) return text;
+    }
+    return '';
+  }
+
+  function readModal() {
+    var nodes = document.querySelectorAll('[role="dialog"]');
+    var top = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!visibleEl(el) || el.closest('#ma-root') || el.closest('#ma-dialog')) continue;
+      top = el; // 后出现的浮层在 DOM 里更靠后，按最上层取
+    }
+    if (!top) return null;
+    var labelledby = top.getAttribute('aria-labelledby');
+    if (labelledby) {
+      var title = document.getElementById(labelledby);
+      if (title) return cleanText(title);
+    }
+    var label = top.getAttribute('aria-label');
+    if (label) return cleanText(label);
+    var heading = top.querySelector('h1,h2,h3,[data-testid$="-title"]');
+    return heading ? cleanText(heading) : '弹窗';
+  }
+
+  function pageContext() {
+    return {
+      nav: { tab: readTab(), view: readView(), modal: readModal() },
+      url: location.href,
+      path: location.pathname + location.search + location.hash,
+      scrollY: Math.round(window.scrollY || document.documentElement.scrollTop || 0)
+    };
+  }
+
+  function pageLabel(nav) {
+    var parts = [];
+    if (nav && nav.tab) parts.push(nav.tab);
+    if (nav && nav.view) parts.push(nav.view);
+    if (nav && nav.modal) parts.push('弹窗：' + nav.modal);
+    return parts.join(' · ') || '未知页面';
+  }
+
+  function elementText(el) {
+    if (!el) return '';
+    return String(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+
+  function elementRect(el) {
+    if (!el || !el.getBoundingClientRect) return null;
+    var r = el.getBoundingClientRect();
+    return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+  }
+
+  /** 记录「保存这一刻」的页面上下文；新字段与 sel/label/note 平级。 */
+  function applyContext(ann, el) {
+    var ctx = pageContext();
+    ann.nav = ctx.nav;
+    ann.url = ctx.url;
+    ann.path = ctx.path;
+    ann.scrollY = ctx.scrollY;
+    ann.text = elementText(el);
+    ann.rect = elementRect(el);
+    return ann;
+  }
+
   function injectCSS() {
     if (!document.querySelector('link[data-ma-css]')) {
       var link = document.createElement('link');
@@ -581,7 +700,7 @@
       var group = 'g' + Date.now() + Math.round(Math.random() * 1000);
       multiSel.forEach(function (item) {
         anchorElement(item.el, item.sel);
-        anns.push({
+        var ann = {
           id: 'ma' + Date.now() + Math.round(Math.random() * 1000),
           n: anns.length + 1,
           sel: item.sel,
@@ -589,7 +708,9 @@
           note: note,
           group: group,
           moves: {}
-        });
+        };
+        applyContext(ann, item.el);
+        anns.push(ann);
       });
       multiSel.forEach(function (item) { if (item.el) item.el.classList.remove('ma-multi-sel'); });
       multiSel = [];
@@ -872,14 +993,16 @@
       var note = ta.value.trim();
       if (!note) { closeDrawer(); return; }
       anchorElement(pending.el, pending.sel);
-      anns.push({
+      var ann = {
         id: 'ma' + Date.now() + Math.round(Math.random() * 1000),
         n: anns.length + 1,
         sel: pending.sel,
         label: pending.label,
         note: note,
         moves: {}
-      });
+      };
+      applyContext(ann, pending.el);
+      anns.push(ann);
       save();
       closeDrawer();
       updateCount();
@@ -1085,6 +1208,8 @@
     openDrawer('export');
     document.getElementById('ma-title').textContent = '导出标注';
     var orient = orientKey();
+    var current = pageContext();
+    var currentLabel = pageLabel(current.nav);
     var exportAnns = anns.map(function (a) {
       var m = getMove(a);
       var row = {
@@ -1102,15 +1227,26 @@
         }
       };
       if (a.group) row.group = a.group;
+      var liveEl = null;
+      try { liveEl = resolveSel(a.sel); } catch (e) {}
+      // 新字段与 sel/label/note 平级；老标注没有记录时按当前页/元素兜底
+      row.nav = a.nav || (liveEl ? current.nav : null);
+      row.url = a.url || current.url;
+      row.path = a.path || current.path;
+      row.scrollY = typeof a.scrollY === 'number' ? a.scrollY : current.scrollY;
+      row.text = a.text || elementText(liveEl);
+      row.rect = a.rect || elementRect(liveEl);
       return row;
     });
-    var text = exportAnns.length ? exportAnns.map(function (a) {
+    var text = '当前页面：' + currentLabel + '\n\n' + (exportAnns.length ? exportAnns.map(function (a) {
       var mt = moveText({ dx: a.dx, dy: a.dy });
-      return a.n + '. 块：' + a.label + (mt ? ' → ' + mt : '') + '，备注：' + (a.note || '（无）');
-    }).join('\n') : '（还没有标注）';
-    var json = JSON.stringify({ page: location.pathname.split('/').pop(), width: window.innerWidth, height: window.innerHeight, orient: orient, anns: exportAnns }, null, 2);
+      var page = a.nav ? pageLabel(a.nav) : '未知页面';
+      return a.n + '. [' + page + '] 块：' + a.label + (mt ? ' → ' + mt : '') + '，备注：' + (a.note || '（无）');
+    }).join('\n') : '（还没有标注）');
+    var json = JSON.stringify({ page: currentLabel, url: current.url, path: current.path, nav: current.nav, scrollY: current.scrollY, width: window.innerWidth, height: window.innerHeight, orient: orient, anns: exportAnns }, null, 2);
     document.getElementById('ma-body').innerHTML =
       '<div id="ma-export">' +
+        '<div id="ma-page-hint" style="margin:0 0 6px;font-size:12px;color:#475569;line-height:1.4">当前页面：' + esc(currentLabel) + '</div>' +
         '<textarea id="ma-export-text" readonly></textarea>' +
         '<div class="ma-actions"><button type="button" id="ma-copy">复制</button><button type="button" class="primary" id="ma-export-close">关闭</button></div>' +
       '</div>';
@@ -1211,7 +1347,10 @@
   function makeMoveEntry(el, forcedSel) {
     var sel = forcedSel || selectorFor(el);
     var a = annForSel(sel);
-    if (a) return a;
+    if (a) {
+      if (!a.nav) applyContext(a, el);
+      return a;
+    }
     a = {
       id: 'ma' + Date.now() + Math.round(Math.random() * 1000),
       n: anns.length + 1,
@@ -1220,6 +1359,7 @@
       note: '',
       moves: {}
     };
+    applyContext(a, el);
     anns.push(a);
     return a;
   }
