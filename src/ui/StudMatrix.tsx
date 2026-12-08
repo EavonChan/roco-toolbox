@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLockBodyScroll } from './primitives/useLockBodyScroll';
-import { GRADE_BODY, gradeLabel, type PetGrade, type TargetMode } from '../domain/petFilters';
+import { gradeLabel, type PetGrade, type TargetMode } from '../domain/petFilters';
 import {
   buildStudMatrix,
   representativeOf,
@@ -10,16 +10,13 @@ import {
 } from '../domain/studMatrix';
 import type { CoverageSlot } from '../domain/studCoverage';
 import { transferPairsForCells, type StudTransferPair } from '../domain/studTransfer';
-import { addStudTransferTask, useStudTransferTasks } from './studTransferTaskStore';
 import type { StudRecommendation } from '../domain/suggestions';
 import { recommendedNaturesForSpecies } from '../domain/studRecommendations';
 import { isBreedableGroup } from '../domain/eggs';
 import { rarityIcon } from '../domain/petIcons';
 import { speciesDisplayName } from '../domain/speciesName';
 import type { OwnedPet, SpeciesEntry } from '../domain/types';
-import type { DemandBody, DemandVoice } from '../shared/collectionGroups';
 import { PetAvatar } from './PetAvatar';
-import { ModalSurface } from './primitives/ModalSurface';
 import { clearStudMatrixPick, setStudMatrixPick, useStudMatrixPicks } from './studMatrixStore';
 import { GapFillDialog } from './GapFillDialog';
 import type { NestPlan } from '../domain/nestPlan';
@@ -61,12 +58,6 @@ export interface StudMatrixProps {
   mode: TargetMode;
   /** 「优质种公推荐」（与看板 / 求种公同源）：用来填还没收集的格子。 */
   recommendations?: StudRecommendation[];
-  /** 收集页没有小组上下文：点淡黄推荐格时按需读取我加入的小组。 */
-  demandGroups?: StudDemandGroup[] | null;
-  demandGroupsLoading?: boolean;
-  demandGroupsError?: string;
-  onLoadDemandGroups?: () => void;
-  onPublishStudDemand?: (input: StudDemandPublishInput) => Promise<void>;
   /** 配窝方案（按号）：算这一格谁家能配、谁家能传蛋 */
   plans?: readonly NestPlan[];
   /** 当前选中的号（不在里面的号算「跨号」） */
@@ -76,16 +67,6 @@ export interface StudMatrixProps {
 export interface StudDemandGroup {
   id: string;
   name: string;
-}
-
-/** 点推荐格发到小组需求中心：种公需求用负数蛋组 id，性别固定公。 */
-export interface StudDemandPublishInput {
-  groupId: string;
-  groupName: string;
-  eggGroupId: number;
-  natureName: string;
-  body: DemandBody;
-  voice: DemandVoice;
 }
 
 interface PickerState {
@@ -128,17 +109,11 @@ export function StudMatrix({
   slots,
   owned,
   transferPets,
-  transferTarget,
   species,
   speciesByGameId,
   eggGroupNames,
   mode,
   recommendations = [],
-  demandGroups = null,
-  demandGroupsLoading = false,
-  demandGroupsError = '',
-  onLoadDemandGroups,
-  onPublishStudDemand,
   plans = [],
   accountNames = [],
 }: StudMatrixProps) {
@@ -151,7 +126,6 @@ export function StudMatrix({
   const grade = grades.includes(activeGrade) ? activeGrade : grades[0] ?? '大婉';
 
   const { picks } = useStudMatrixPicks();
-  const transferTasks = useStudTransferTasks();
   const matrix = useMemo(
     () =>
       buildStudMatrix({ slots, owned, species, speciesByGameId, eggGroupNames, mode, grade }),
@@ -260,56 +234,6 @@ export function StudMatrix({
   const [picker, setPicker] = useState<PickerState | null>(null);
   /** 点缺口格看「怎么补」：堆叠卡切换种公（性格由格子锁定） */
   const [gapCell, setGapCell] = useState<{ grade: PetGrade; cell: StudMatrixCell } | null>(null);
-  /** 点缺口格（淡黄「荐」或灰「缺」）→ 选小组，把这条种公需求发到小组需求中心。 */
-  const [publishCell, setPublishCell] = useState<{
-    eggGroupId: number;
-    groupLabel: string;
-    natureName: string;
-  } | null>(null);
-  const [publishBusy, setPublishBusy] = useState(false);
-  const [publishMessage, setPublishMessage] = useState('');
-  const [publishError, setPublishError] = useState('');
-  const demandBody = GRADE_BODY[grade] as DemandBody;
-  const demandVoice: DemandVoice =
-    grade === '大婉' || grade === '小婉' ? '+100' : '-100';
-  /** 当前弹窗格子里，其他号能出的配对（单账号视角才有）。 */
-  const publishTransferPairs = publishCell
-    ? transferByCell.get(`${publishCell.eggGroupId}::${publishCell.natureName}`)
-    : undefined;
-  const publishNatureName = publishCell?.natureName ?? '';
-
-  const openPublish = (cell: StudMatrixCell) => {
-    setPublishCell({
-      eggGroupId: cell.groupId,
-      groupLabel: eggGroupNames[cell.groupId] ?? `蛋组${cell.groupId}`,
-      natureName: cell.natureName,
-    });
-    setPublishMessage('');
-    setPublishError('');
-    onLoadDemandGroups?.();
-  };
-
-  const publishTo = async (group: StudDemandGroup) => {
-    if (!publishCell || !onPublishStudDemand || publishBusy) return;
-    setPublishBusy(true);
-    setPublishError('');
-    setPublishMessage('');
-    try {
-      await onPublishStudDemand({
-        groupId: group.id,
-        groupName: group.name,
-        eggGroupId: publishCell.eggGroupId,
-        natureName: publishCell.natureName,
-        body: demandBody,
-        voice: demandVoice,
-      });
-      setPublishMessage(`已发到「${group.name}」的需求中心`);
-    } catch (failure) {
-      setPublishError(failure instanceof Error ? failure.message : '发布失败，请稍后再试');
-    } finally {
-      setPublishBusy(false);
-    }
-  };
 
   return (
     <section
@@ -337,7 +261,6 @@ export function StudMatrix({
           ))}
           <span className="ml-auto truncate text-[10px] text-slate-400" data-testid="stud-matrix-hint">
             左右滑动看更多性格
-            {onPublishStudDemand ? ' · 点缺口格可求蛋' : ''}
           </span>
         </div>
       ) : null}
@@ -408,11 +331,8 @@ export function StudMatrix({
                           recommendation={
                             recommendationByCell.get(cellKey) ?? fallbackByCell.get(cellKey)
                           }
-                                          onOpen={() => setPicker({ grade, cell })}
+                          onOpen={() => setPicker({ grade, cell })}
                           onGap={() => setGapCell({ grade, cell })}
-                          onRecommend={
-                            onPublishStudDemand ? () => openPublish(cell) : undefined
-                          }
                           transferFill={transferByCell.has(cellKey)}
                         />
                       </td>
@@ -452,16 +372,6 @@ export function StudMatrix({
               owned,
               species,
             })}
-            onSeekHelp={
-              onPublishStudDemand
-                ? () => {
-                    // 小组求蛋 = 把这个缺口发到小组需求中心（选小组 → 发需求）
-                    const cell = gapCell?.cell;
-                    setGapCell(null);
-                    if (cell) openPublish(cell);
-                  }
-                : undefined
-            }
             onSelectStud={(candidate) => {
               if (!candidate.petKey) return;
               setStudMatrixPick(
@@ -484,140 +394,6 @@ export function StudMatrix({
         />
       ) : null}
 
-      <ModalSurface
-        open={publishCell !== null}
-        title="加到需求中心"
-        onClose={() => setPublishCell(null)}
-        testId="stud-demand-publish"
-        closeTestId="stud-demand-publish-close"
-        backdropTestId="stud-demand-publish-backdrop"
-      >
-        {publishCell ? (
-          <div className="space-y-2 p-3" data-testid="stud-demand-publish-body">
-            <p className="text-xs text-slate-700" data-testid="stud-demand-publish-summary">
-              {publishCell.groupLabel} × {publishCell.natureName} · {gradeLabel(grade, mode)}
-              <span className="ml-1 text-[11px] text-slate-500">
-                公 · {demandBody} · {demandVoice}
-              </span>
-            </p>
-            {publishTransferPairs && publishTransferPairs.length > 0 ? (
-              <div className="rounded-lg bg-sky-50 px-2 py-1.5" data-testid="stud-transfer-pairs">
-                <p className="text-[11px] font-medium text-sky-700">
-                  其他号能出这对蛋（把蛋传过来在本号孵）
-                </p>
-                <ul className="mt-1 space-y-0.5">
-                  {publishTransferPairs.map((pair) => {
-                    const added = Boolean(
-                      transferTarget &&
-                        transferTasks.some(
-                          (task) =>
-                            task.targetAccount === transferTarget &&
-                            task.sourceAccount === pair.account &&
-                            task.eggGameId === pair.eggGameId &&
-                            task.natureName === publishNatureName &&
-                            task.grade === grade,
-                        ),
-                    );
-                    return (
-                      <li
-                        key={`${pair.account}-${pair.eggGameId}`}
-                        className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-700"
-                        data-testid="stud-transfer-pair"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <span className="font-medium text-sky-700">{pair.account}</span>
-                          <span className="ml-1 text-slate-400">母</span>
-                          {speciesDisplayName(speciesByGameId.get(pair.motherGameId), pair.motherName)}
-                          <span className="text-slate-400">({pair.motherNature})</span>
-                          <span className="mx-1 text-slate-400">×</span>
-                          <span className="text-slate-400">公</span>
-                          {speciesDisplayName(speciesByGameId.get(pair.fatherGameId), pair.fatherName)}
-                          <span className="text-slate-400">({pair.fatherNature})</span>
-                          <span className="ml-1 text-[9px] text-sky-700">
-                            {Math.round(pair.chance * 100)}%
-                          </span>
-                        </div>
-                        {transferTarget ? (
-                          <button
-                            type="button"
-                            disabled={added}
-                            onClick={() =>
-                              addStudTransferTask({
-                                targetAccount: transferTarget,
-                                sourceAccount: pair.account,
-                                eggGameId: pair.eggGameId,
-                                motherGameId: pair.motherGameId,
-                                motherName: pair.motherName,
-                                motherNature: pair.motherNature,
-                                motherCaptureId: pair.motherCaptureId,
-                                fatherGameId: pair.fatherGameId,
-                                fatherName: pair.fatherName,
-                                fatherNature: pair.fatherNature,
-                                fatherCaptureId: pair.fatherCaptureId,
-                                natureName: publishNatureName,
-                                grade,
-                                groupIds: pair.groupIds,
-                                chance: pair.chance,
-                              })
-                            }
-                            data-testid={`stud-transfer-add-${pair.account}-${pair.eggGameId}`}
-                            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
-                              added
-                                ? 'bg-slate-100 text-slate-400'
-                                : 'bg-sky-100 font-medium text-sky-700'
-                            }`}
-                          >
-                            {added ? '已加入' : '加入配窝建议'}
-                          </button>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : null}
-            <p className="text-[11px] text-slate-400">选一个小组，把这条种公需求发到需求中心。</p>
-            {publishMessage ? (
-              <p className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-700" data-testid="stud-demand-publish-message">
-                {publishMessage}
-              </p>
-            ) : null}
-            {publishError ? (
-              <p className="rounded bg-rose-50 px-2 py-1 text-xs text-rose-600" data-testid="stud-demand-publish-error">
-                {publishError}
-              </p>
-            ) : null}
-            {demandGroupsLoading ? (
-              <p className="text-xs text-slate-400" data-testid="stud-demand-groups-loading">
-                正在读取你加入的小组…
-              </p>
-            ) : demandGroupsError ? (
-              <p className="text-xs text-rose-600" data-testid="stud-demand-groups-error">
-                {demandGroupsError}
-              </p>
-            ) : demandGroups && demandGroups.length === 0 ? (
-              <p className="text-xs text-slate-400" data-testid="stud-demand-groups-empty">
-                你还没加入小组；先到「收集小组」加入一个，才能发需求。
-              </p>
-            ) : null}
-            <ul className="space-y-1">
-              {(demandGroups ?? []).map((group) => (
-                <li key={group.id}>
-                  <button
-                    type="button"
-                    disabled={publishBusy}
-                    onClick={() => void publishTo(group)}
-                    data-testid={`stud-demand-publish-${group.id}`}
-                    className="min-h-[36px] w-full rounded-lg border border-emerald-500 px-2 text-sm font-medium text-emerald-700 disabled:opacity-40"
-                  >
-                    发到「{group.name}」
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </ModalSurface>
     </section>
   );
 }
@@ -630,7 +406,6 @@ function MatrixCell({
   transferFill,
   onOpen,
   onGap,
-  onRecommend,
 }: {
   cell: StudMatrixCell;
   grade: PetGrade;
@@ -641,8 +416,6 @@ function MatrixCell({
   onOpen: () => void;
   /** 点缺口格开「怎么补」悬浮窗（2026-11-19 用户口径）。 */
   onGap?: () => void;
-  /** 点了缺口格：发到小组需求中心（没有悬浮窗入口时才退回它）。 */
-  onRecommend?: () => void;
 }) {
   if (!cell.targeted) {
     return (
@@ -682,22 +455,10 @@ function MatrixCell({
       );
       const shell =
         'relative flex w-full flex-col items-center justify-center gap-0.5 overflow-hidden rounded bg-amber-50 px-0.5 py-0.5 ring-1 ring-inset ring-amber-200';
-      if (!onRecommend) {
-        return (
-          <div
-            className={shell}
-            style={{ height: CELL_HEIGHT }}
-            data-testid={`stud-cell-recommend-${cell.groupId}-${cell.natureName}`}
-            title={`推荐种公：${recommendation.displayName}`}
-          >
-            {body}
-          </div>
-        );
-      }
       return (
         <button
           type="button"
-          onClick={onGap ?? onRecommend}
+          onClick={onGap}
           className={shell}
           style={{ height: CELL_HEIGHT }}
           data-testid={`stud-cell-recommend-${cell.groupId}-${cell.natureName}`}
@@ -707,26 +468,13 @@ function MatrixCell({
         </button>
       );
     }
-    // 灰格现在也可点：自己号没有、其他号也补不了时，点开直接发需求求组员
     const grayShell =
       'relative flex w-full items-center justify-center overflow-hidden rounded bg-slate-100 text-[10px] text-slate-400';
     const grayBody = <>缺{transferBadge}</>;
-    if (!onRecommend) {
-      return (
-        <span
-          className={grayShell}
-          style={{ height: CELL_HEIGHT }}
-          data-testid={`stud-cell-empty-${cell.groupId}-${cell.natureName}`}
-          title={transferFill ? '其他号能出这颗蛋' : undefined}
-        >
-          {grayBody}
-        </span>
-      );
-    }
     return (
       <button
         type="button"
-        onClick={onGap ?? onRecommend}
+        onClick={onGap}
         className={grayShell}
         style={{ height: CELL_HEIGHT }}
         data-testid={`stud-cell-empty-${cell.groupId}-${cell.natureName}`}

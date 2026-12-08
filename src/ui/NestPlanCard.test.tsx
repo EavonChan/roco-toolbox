@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import {
   type NestPairing,
   type NestPet,
@@ -820,75 +820,6 @@ test('公是八大性格时不写「非八大公」', () => {
   expect(screen.queryByTestId('mother-non-eight-stud')).toBeNull();
 });
 
-test('每条内求线右下角都是「小组求助」，和流转/本号文字同一行，点了回调（2026-11-20 用户口径）', () => {
-  const onSeekHelp = vi.fn();
-  const mother = { ...nestPet('m', '喵喵'), gender: '母' as const, nature: '开朗' };
-  const father = { ...nestPet('f', '喵喵'), gender: '公' as const, nature: '踏实' };
-  const motherSuggestions = new Map([
-    [
-      '账号甲',
-      {
-        gapCount: 2,
-        pairings: [
-          {
-            account: '账号甲',
-            grade: '大婉' as const,
-            eggGameId: 3001,
-            eggName: '喵喵',
-            groupIds: [6],
-            recommendedNatures: ['踏实'],
-            mother,
-            father,
-            natureChance: 0.6,
-            femaleChance: 0.5,
-            motherGain: 0.3,
-            studGain: 0,
-            expectedValue: 0.3,
-            sameSpecies: true,
-            nestsNeeded: 2,
-          },
-        ],
-        tasks: [
-          {
-            account: '账号甲',
-            grade: '大婉' as const,
-            eggGameId: 3002,
-            eggName: '火苗',
-            groupIds: [12],
-            recommendedNatures: ['固执'],
-            sourceAccount: '账号乙',
-            mother: { ...mother, account: '账号乙' },
-            father: { ...father, account: '账号乙' },
-            natureChance: 0.6,
-            femaleChance: 0.5,
-            chance: 0.3,
-            sameSpecies: false,
-          },
-        ],
-        helps: [],
-        nestsUsed: 2,
-      },
-    ],
-  ]);
-  render(
-    <NestPlanCard plans={[planOf([])]} motherSuggestions={motherSuggestions} onSeekHelp={onSeekHelp} />,
-  );
-  // 默认在出蛋号账号甲：本号内线一个按钮，和「本号自己配」同一行
-  let buttons = screen.getAllByTestId('mother-seek-help');
-  expect(buttons).toHaveLength(1);
-  expect(buttons[0]).toHaveTextContent('小组求助');
-  expect(screen.getByTestId('mother-pairing-action').parentElement).toContainElement(buttons[0]);
-  fireEvent.click(buttons[0]);
-  expect(onSeekHelp).toHaveBeenCalledTimes(1);
-
-  // 切到账号乙：跨号线一个按钮，和「传给 账号甲」同一行
-  fireEvent.click(screen.getByRole('button', { name: /账号乙/ }));
-  buttons = screen.getAllByTestId('mother-seek-help');
-  expect(buttons).toHaveLength(1);
-  expect(buttons[0]).toHaveTextContent('小组求助');
-  expect(screen.getByTestId('mother-task-flow').parentElement).toContainElement(buttons[0]);
-});
-
 test('未收集的母本不进「低概率」：低概率只放本号已有母本的线', () => {
   const motherSuggestions = new Map([
     [
@@ -915,7 +846,6 @@ test('未收集的母本不进「低概率」：低概率只放本号已有母�
     <NestPlanCard
       plans={[planOf([])]}
       motherSuggestions={motherSuggestions}
-      onSeekHelp={vi.fn()}
     />,
   );
   // 未收集母本只算缺口，不进低概率；页签仍然在，方便去「缺口」看
@@ -962,7 +892,7 @@ test('本号已有母本、出母只有 20% 的线并进「低概率」，不再
   expect(card).not.toHaveTextContent('未收集');
 });
 
-test('本号有这只母本：求助卡用真实母本 + 配对种公，不换成小组求助卡（2026-11-20）', () => {
+test('本号有这只母本：求助卡用真实母本 + 配对种公，不换成空位卡（2026-11-20）', () => {
   const mother = { ...nestPet('hm', '阿米亚特'), gender: '母' as const, nature: '固执' };
   const father = { ...nestPet('hf', '阿米亚特'), gender: '公' as const, nature: '固执' };
   const motherSuggestions = new Map([
@@ -994,6 +924,44 @@ test('本号有这只母本：求助卡用真实母本 + 配对种公，不换�
   expect(card).toHaveTextContent('阿米亚特');
   expect(within(card).getAllByTestId('breed-pet-card')).toHaveLength(2);
   expect(screen.queryByTestId('mother-help-action-card')).toBeNull();
+});
+
+test('小组下线（2026-12-08）：配窝建议里不再有「小组求助」按钮或字样', () => {
+  const mother = { ...nestPet('gm', '喵喵'), gender: '母' as const, nature: '开朗' };
+  const father = { ...nestPet('gf', '喵喵'), gender: '公' as const, nature: '踏实' };
+  const motherSuggestions = new Map([
+    [
+      '账号甲',
+      {
+        gapCount: 1,
+        pairings: [
+          {
+            account: '账号甲',
+            grade: '大婉' as const,
+            eggGameId: 3001,
+            eggName: '喵喵',
+            groupIds: [6],
+            recommendedNatures: ['踏实'],
+            mother,
+            father,
+            natureChance: 0.6,
+            femaleChance: 0.5,
+            motherGain: 0.3,
+            studGain: 0,
+            expectedValue: 0.3,
+            sameSpecies: true,
+            nestsNeeded: 2,
+          },
+        ],
+        tasks: [],
+        helps: [],
+        nestsUsed: 2,
+      },
+    ],
+  ]);
+  render(<NestPlanCard plans={[planOf([])]} motherSuggestions={motherSuggestions} />);
+  expect(screen.queryByTestId('mother-seek-help')).toBeNull();
+  expect(document.body.textContent).not.toContain('小组');
 });
 
 test('本号已有母本、出母 100% 但推荐性格只有 30% 的蛋也在「低概率」横条', () => {

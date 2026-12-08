@@ -103,26 +103,25 @@ test('有小组时把换蛋的蛋仓原样搬进家园页', async () => {
   expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
 });
 
-test('本地没记住组 ID、服务端有小组：照样渲染蛋仓，不出现「先加入一个小组」', async () => {
+test('本地没记住作用域 ID、服务端有数据：照样渲染蛋仓，不出现空态', async () => {
   // 线上场景：账号在组里，但这台设备从没进过组内广场 → localStorage 没有当前组
   expect(readCurrentGroupId('acc-1')).toBeNull();
-  render(<EggStockView snapshots={[]} onGoGroups={() => {}} />);
+  render(<EggStockView snapshots={[]} />);
   expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
   expect(screen.queryByTestId('egg-stock-need-group')).toBeNull();
   // 回落到的组要记住，下次进来不用再等列表
   expect(readCurrentGroupId('acc-1')).toBe('g1');
 });
 
-test('服务端一个小组都没有：才提示先加入一个小组', async () => {
+test('服务端一个作用域都没有：给重试出口，不再引导去别处', async () => {
   vi.mocked(motherGroupsApi.listMotherGroups).mockResolvedValue([]);
-  const onGoGroups = vi.fn();
-  render(<EggStockView snapshots={[]} onGoGroups={onGoGroups} />);
+  render(<EggStockView snapshots={[]} />);
   expect(await screen.findByTestId('egg-stock-need-group')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '去组内广场' }));
-  expect(onGoGroups).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: '重新同步' })).toBeTruthy();
+  expect(document.body.textContent).not.toContain('小组');
 });
 
-test('小组列表还在加载时只说读取中，不先闪「先加入一个小组」', async () => {
+test('蛋仓数据还在加载时只说读取中，不先闪空态', async () => {
   let resolveList!: (value: typeof summary[]) => void;
   vi.mocked(motherGroupsApi.listMotherGroups).mockReturnValue(
     new Promise<typeof summary[]>((resolve) => { resolveList = resolve; }),
@@ -134,7 +133,7 @@ test('小组列表还在加载时只说读取中，不先闪「先加入一个�
   expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
 });
 
-test('组列表读失败：不说「没有小组」，给重试', async () => {
+test('数据读失败：不说没有蛋仓，给重试', async () => {
   vi.mocked(motherGroupsApi.listMotherGroups).mockRejectedValue(new Error('网络连接失败，请检查网络后重试'));
   render(<EggStockView snapshots={[]} />);
   expect(await screen.findByTestId('egg-stock-group-error')).toBeTruthy();
@@ -229,11 +228,11 @@ test('横屏未登录空态：不留说明，只放居中的去登录按钮', ()
   expect(button.className).toContain('mx-auto');
 });
 
-test('横屏 + 服务端没有小组：空态也能回到家园', async () => {
+test('横屏 + 服务端没有数据：空态也能回到家园', async () => {
   setLandscape(true);
   vi.mocked(motherGroupsApi.listMotherGroups).mockResolvedValue([]);
   const onBack = vi.fn();
-  render(<EggStockView snapshots={[]} onGoGroups={() => {}} onBack={onBack} />);
+  render(<EggStockView snapshots={[]} onBack={onBack} />);
   expect(await screen.findByTestId('egg-stock-need-group')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '返回家园' }));
   expect(onBack).toHaveBeenCalledTimes(1);

@@ -44,7 +44,7 @@ afterEach(async () => {
 });
 
 const renderData = () =>
-  render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+  render(<Profile section="data" onNavigate={vi.fn()} />);
 
 describe('② 采集入口就地展开，不再滚到页尾', () => {
   test('「单次采集」在采集卡下展开进度面板；采集卡带教程锚点 profile-collect-card', async () => {
@@ -90,7 +90,7 @@ describe('④ 点击与切换的反馈', () => {
   });
 
   test('二级分区的「‹ 返回我的」也有按下态', () => {
-    render(<Profile section="identity" returnToGroups={false} onNavigate={vi.fn()} />);
+    render(<Profile section="identity" onNavigate={vi.fn()} />);
 
     const back = screen.getByTestId('profile-section-data');
     expect(back.className).toMatch(/\bactive:/);
@@ -99,12 +99,12 @@ describe('④ 点击与切换的反馈', () => {
 
   test('切 section 时换一个新容器重放 120ms 淡入（不是位移，避免和滚动打架）', () => {
     const { rerender } = render(
-      <Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />,
+      <Profile section="data" onNavigate={vi.fn()} />,
     );
     const fade = screen.getByTestId('profile-section-fade');
     expect(fade.className).toContain('profile-section-fade');
 
-    rerender(<Profile section="identity" returnToGroups={false} onNavigate={vi.fn()} />);
+    rerender(<Profile section="identity" onNavigate={vi.fn()} />);
     const next = screen.getByTestId('profile-section-fade');
     // 换容器 = 动画重新播一遍；不换容器的话 CSS 动画不会重放
     expect(next).not.toBe(fade);

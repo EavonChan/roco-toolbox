@@ -1,11 +1,12 @@
-import type { CollectionGroupType } from '../shared/collectionGroups';
-
 /**
- * 全应用导航合同（2026-10-24 重构任务 1）。
+ * 全应用导航合同（2026-10-24 重构任务 1；2026-12-08 小组下线后收敛）。
  *
- * 目的：跳转要说明「去哪个页面的哪个任务」，而不是只切一个大页签——
- * 之前从看板点「求蛋」只 `setTab('swap')`，而 Swap 自己恢复上次的
- * 「换蛋清单 / 母本共享」子视图，用户可能又被带回小组。
+ * 目的：跳转要说明「去哪个页面的哪个任务」，而不是只切一个大页签。
+ *
+ * 2026-12-08 S35：小组（我的 · 小组）整页下线——
+ * - `ProfileSection` 去掉 `'groups'`，`open-groups` 意图与 `returnToGroups` / `groupType` 一并删除；
+ * - `page: 'groups'` 保留：它现在是「换蛋」页签（计划收集 / 集市 / 蛋仓 / 货架 / 订单），
+ *   不再是小组页。
  *
  * 这里只放纯函数：App 持有唯一状态，页面只发意图（`NavigationIntent`），
  * 不直接改别页内部状态。新视图记忆放内存，不扩展云同步键。
@@ -21,15 +22,12 @@ export type CollectionLocation =
   /** 精灵背包只剩「全部精灵」（2026-10-29：「合格种公」页取消）。 */
   | { kind: 'inventory' };
 
-export type ProfileSection = 'groups' | 'identity' | 'data' | 'points';
+export type ProfileSection = 'identity' | 'data' | 'points';
 
 export interface AppNavigation {
   page: AppPage;
   collection: CollectionLocation;
   profileSection: ProfileSection;
-  returnToGroups: boolean;
-  /** 直达小组页时优先展示的收集类型（个人模式或兼容组）。 */
-  groupType?: CollectionGroupType;
   /**
    * 集市页的落地二级视图（2026-12-07）：「我的」页的「我的货架 / 我的订单」直达。
    * null = 按集市自己的默认视图（集市首页）。
@@ -60,8 +58,7 @@ export interface AppNavigation {
 export type NavigationIntent =
   | { type: 'tab'; page: AppPage }
   | { type: 'open-collection'; location: CollectionLocation }
-  | { type: 'open-profile'; section: ProfileSection; returnToGroups?: boolean }
-  | { type: 'open-groups'; groupType?: CollectionGroupType }
+  | { type: 'open-profile'; section: ProfileSection }
   /** 我的 · 我的蛋仓 → 换蛋页的蛋仓屏 */
   | { type: 'open-egg-stock' }
   /** 我的 · 我的货架 / 我的订单 → 换蛋页·集市的二级视图 */
@@ -76,7 +73,6 @@ const BASE: AppNavigation = {
   page: 'dashboard',
   collection: DEFAULT_COLLECTION,
   profileSection: 'data',
-  returnToGroups: false,
   marketView: null,
   focusRevision: 0,
   consumedFocusRevision: 0,
@@ -91,10 +87,9 @@ const BASE: AppNavigation = {
  * - `import` / 空 / 未知值 → 我的 · 游戏数据（首启默认）
  * - `myPets` → 收集 · 精灵库 · 全部
  * - `coverage` → 收集 · 种公 · 覆盖矩阵
- * - `swap` + `sharing` → 小组；`swap` + `eggs`/空 → 小组 · 求种公
- *   （旧求蛋子页已迁入小组；「个人求蛋」2026-10-30 已删除，统一落到小组页）
+ * - `swap` / `market` → 换蛋页（旧书签里的小组 / 集市都落到这里）
  */
-export function initialNavigation(lastTab: string | null, swapView: string | null): AppNavigation {
+export function initialNavigation(lastTab: string | null, _swapView: string | null): AppNavigation {
   switch (lastTab) {
     case 'dashboard':
       return { ...BASE, page: 'dashboard' };
@@ -105,9 +100,8 @@ export function initialNavigation(lastTab: string | null, swapView: string | nul
     case 'coverage':
       return { ...BASE, page: 'collection', collection: { kind: 'studs', view: 'coverage' } };
     case 'swap':
-      return swapView === 'sharing'
-        ? { ...BASE, page: 'groups' }
-        : { ...BASE, page: 'groups', groupType: 'stud' };
+      // 旧「小组 / 求种公」书签统一落到换蛋页（`swapView` 不再影响落点）。
+      return { ...BASE, page: 'groups' };
     // 2026-12-06 集市并进「换蛋」：旧书签里的 market 一律回落到换蛋页。
     case 'market':
       return { ...BASE, page: 'groups' };
@@ -123,13 +117,11 @@ export function resolveNavigation(
   switch (intent.type) {
     case 'tab': {
       // 普通主导航只改 page：收集页的子视图保留（用户可能正在同一个子视图里翻）。
-      // 但「我的」页签必须回到首页分区：否则从「我的 → 组内/身份」切走再点「我的」，
+      // 但「我的」页签必须回到首页分区：否则从「我的 → 身份」切走再点「我的」，
       // 会继续停在上次的分区，看着像「别的页面的内容跑到了我的页」（2026-11-29 用户反馈）。
       const next = {
         ...current,
         page: intent.page,
-        returnToGroups: false,
-        groupType: undefined,
         eggStockFromProfile: false,
         marketView: null,
       };
@@ -141,8 +133,6 @@ export function resolveNavigation(
         ...current,
         page: 'collection',
         collection: intent.location,
-        returnToGroups: false,
-        groupType: undefined,
         eggStockFromProfile: false,
         marketView: null,
         focusRevision: current.focusRevision + 1,
@@ -152,19 +142,8 @@ export function resolveNavigation(
         ...current,
         page: 'profile',
         profileSection: intent.section,
-        returnToGroups: intent.returnToGroups === true,
         eggStockFromProfile: false,
         marketView: null,
-      };
-    case 'open-groups':
-      return {
-        ...current,
-        page: 'groups',
-        groupType: intent.groupType,
-        returnToGroups: false,
-        eggStockFromProfile: false,
-        marketView: null,
-        focusRevision: current.focusRevision + 1,
       };
     case 'open-egg-stock':
       // 蛋仓长在换蛋页里：切过去并挂一次「请打开蛋仓」请求，由换蛋页消费（见 eggStockPending）。
@@ -172,8 +151,6 @@ export function resolveNavigation(
       return {
         ...current,
         page: 'groups',
-        groupType: undefined,
-        returnToGroups: false,
         eggStockFromProfile: true,
         marketView: null,
         eggStockRevision: current.eggStockRevision + 1,
@@ -183,8 +160,6 @@ export function resolveNavigation(
       return {
         ...current,
         page: 'groups',
-        groupType: undefined,
-        returnToGroups: false,
         eggStockFromProfile: false,
         marketView: intent.view,
       };
@@ -222,8 +197,8 @@ export interface LegacyLocation {
  */
 export function legacyLocation(state: AppNavigation): LegacyLocation {
   if (state.page === 'groups') {
-    // 旧版「交换蛋」页最接近个人求种公；母本组仍记成 sharing
-    return { lastTab: 'swap', swapView: state.groupType === 'stud' ? 'eggs' : 'sharing' };
+    // 换蛋页在旧版里最接近「小组 · 求种公」，统一写 swap/eggs。
+    return { lastTab: 'swap', swapView: 'eggs' };
   }
   if (state.page === 'profile') return { lastTab: 'import', swapView: 'eggs' };
   // 附近 2026-11-21 已并入「我的 · 游戏数据」：落到我的（旧版认 import），

@@ -319,7 +319,7 @@ function checkParentCapacity(state:EggWorkflowState,trade:WorkflowTrade){
 const findGift = (state: EggWorkflowState, groupId: string, id: unknown): EggGift => {
   const giftId = str(id);
   const gift = (state.gifts ?? []).find(g => g.id === giftId && g.groupId === groupId);
-  if (!gift) throw new Error('送蛋记录不存在或小组不匹配');
+  if (!gift) throw new Error('送蛋记录不存在或数据已失效');
   return gift;
 };
 
@@ -500,7 +500,7 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
   }
   const getDemand = (id: unknown) => {
     const demand = state.demands.find(d => d.id === str(id));
-    if (!demand || demand.groupId !== groupId) throw new Error('需求不存在或小组不匹配');
+    if (!demand || demand.groupId !== groupId) throw new Error('需求不存在或数据已失效');
     return demand;
   };
   if (action.type === 'stock-sync') {

@@ -32,7 +32,7 @@ export function markCoverageIntroSeen(): void {
 const LINES = [
   '已通 N / 14 组按当前体型 × 声音目标算；点带数字的格子可以换代表种公',
   '页首「筛选」选蛋组、奖牌与性格（默认八大性格）',
-  '淡黄格 = 还没收集的推荐种公，点一下加到小组需求中心',
+  '淡黄格 = 还没收集的推荐种公，点一下看怎么补',
 ];
 
 export function CoverageIntroCard() {

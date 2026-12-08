@@ -55,7 +55,7 @@ describe('GapFillDialog', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  test('母本缺口：标题、目标卡、求助卡与两段路线都画出来', () => {
+  test('母本缺口：标题、目标卡与两段路线都画出来（右上角求助卡已随小组下线）', () => {
     render(
       <GapFillDialog
         target={target}
@@ -75,28 +75,28 @@ describe('GapFillDialog', () => {
     expect(
       within(screen.getByTestId('gap-target-card')).getByTitle('婉转声'),
     ).toHaveAttribute('src', '/ui/medals/1026-max.png');
-    // 两条线同概率 → 求助卡写最高概率与路线数（上游评审版文案）
-    expect(screen.getByTestId('gap-help-main').textContent).toBe('最高 30%，共 2 条路线');
+    // 2026-12-08 小组下线：不再有「小组求助」概率卡
+    expect(screen.queryByTestId('gap-help-card')).toBeNull();
+    expect(screen.queryByTestId('gap-help-main')).toBeNull();
     expect(screen.getByTestId('gap-route-self')).toBeTruthy();
     expect(screen.getByTestId('gap-route-transfer')).toBeTruthy();
     expect(screen.getByTestId('gap-route-flow').textContent).toBe('云舟 → 昭昭');
     expect(screen.queryByTestId('gap-unpairable')).toBeNull();
   });
 
-  test('目标卡与下方配窝精灵卡同宽，精灵卡与计划卡靠拢居中（母本 / 种公两条复用线同一套）', () => {
+  test('目标卡与下方配窝精灵卡同宽（母本 / 种公两条复用线同一套）', () => {
     const { unmount } = render(
       <GapFillDialog target={target} fill={emptyFill} onClose={() => {}} />,
     );
     const row = screen.getByTestId('gap-top-row');
-    // 目标卡那列与下方配窝卡同宽（50% 减掉路线卡的内边距和间距），求助卡那列固定 112px
+    // 目标卡与下方配窝卡同宽（50% 减掉内边距和间距）；右侧求助格已删除
     expect(row).toHaveClass('grid-cols-[calc(50%_-_10px)_112px]');
     expect(row).toHaveClass('justify-center');
     // 两张卡都吃满各自那一列：不能被 max-w 把整行截短（网页宽屏会留一大块空位）
     expect(row).not.toHaveClass('max-w-[326px]');
     expect(screen.getByTestId('gap-target-card')).toHaveClass('w-full');
-    expect(screen.getByTestId('gap-help-card')).toHaveClass('w-full');
     expect(screen.getByTestId('gap-target-card')).not.toHaveClass('max-w-[160px]');
-    expect(screen.getByTestId('gap-help-card')).not.toHaveClass('max-w-[160px]');
+    expect(screen.queryByTestId('gap-help-card')).toBeNull();
     unmount();
 
     render(
@@ -107,7 +107,7 @@ describe('GapFillDialog', () => {
       />,
     );
     expect(screen.getByTestId('gap-top-row')).toHaveClass('grid-cols-[calc(50%_-_10px)_112px]');
-    expect(screen.getByTestId('gap-help-card')).toHaveClass('w-full');
+    expect(screen.queryByTestId('gap-help-card')).toBeNull();
   });
 
   test('母本配窝卡写出子代概率的性格与性别拆解', () => {
@@ -178,21 +178,6 @@ describe('GapFillDialog', () => {
   });
 
 
-  test('两条路线概率不同时，求助卡写最高概率和总路线数', () => {
-    render(
-      <GapFillDialog
-        target={target}
-        fill={{
-          ...emptyFill,
-          self: route({ chance: 0.6 }),
-          transfer: route({ kind: 'transfer', sourceAccount: '云舟', chance: 0.3 }),
-        }}
-        onClose={() => {}}
-      />,
-    );
-    expect(screen.getByTestId('gap-help-main').textContent).toBe('最高 60%，共 2 条路线');
-  });
-
   test('声音奖牌按目标档位取图：满分大粗用 -100 的 MAX 图，追双牌用普通婉转声', () => {
     const { unmount } = render(
       <GapFillDialog
@@ -253,13 +238,6 @@ describe('GapFillDialog', () => {
       />,
     );
     expect(screen.getByTestId('gap-route-missing').textContent).toContain('无对应母本');
-  });
-
-  test('只能求助时求助卡写对性母概率', () => {
-    render(
-      <GapFillDialog target={target} fill={{ ...emptyFill, helpChance: 0.12 }} onClose={() => {}} />,
-    );
-    expect(screen.getByTestId('gap-help-main').textContent).toBe('对性母 12%');
   });
 
   test('种公缺口：eyebrow 与目标卡状态跟着变', () => {

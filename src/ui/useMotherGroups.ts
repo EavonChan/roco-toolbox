@@ -467,7 +467,7 @@ export function useMotherGroups(input: UseMotherGroupsInput): MotherGroupsHook {
       const groupId = groupRef.current;
       const account = accountRef.current;
       const detail = detailRef.current;
-      if (!groupId || !account || !detail) throw new Error('还没有打开小组');
+      if (!groupId || !account || !detail) throw new Error('还没有可用的蛋仓数据');
       const mine = detail.members.find((member) => member.accountId === account);
       if (!mine) throw new Error('不是该组成员');
       const active = scope(true);
@@ -505,10 +505,10 @@ export function useMotherGroups(input: UseMotherGroupsInput): MotherGroupsHook {
       if (!account) throw new Error('未登录');
       const active = scope(true);
       const created = await createMotherGroup({ name, displayName });
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       saveInviteCode(account, created.group.id, created.inviteCode);
       await refreshGroups();
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       selectGroup(created.group.id);
       return { groupId: created.group.id, inviteCode: created.inviteCode };
     },
@@ -519,9 +519,9 @@ export function useMotherGroups(input: UseMotherGroupsInput): MotherGroupsHook {
     async (inviteCode: string, displayName: string) => {
       const active = scope(true);
       const groupId = await joinMotherGroup({ inviteCode, displayName });
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       await refreshGroups();
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       selectGroup(groupId);
       return groupId;
     },
@@ -531,7 +531,7 @@ export function useMotherGroups(input: UseMotherGroupsInput): MotherGroupsHook {
   const updateProfile = useCallback(
     async (displayName: string) => {
       const groupId = groupRef.current;
-      if (!groupId) throw new Error('还没有打开小组');
+      if (!groupId) throw new Error('还没有可用的蛋仓数据');
       const active = scope(true);
       await updateMotherGroupProfile(groupId, displayName);
       if (!active()) return;
@@ -543,10 +543,10 @@ export function useMotherGroups(input: UseMotherGroupsInput): MotherGroupsHook {
   const resetInvite = useCallback(async () => {
     const groupId = groupRef.current;
     const account = accountRef.current;
-    if (!groupId) throw new Error('还没有打开小组');
+    if (!groupId) throw new Error('还没有可用的蛋仓数据');
     const active = scope(true);
     const code = await resetMotherGroupInvite(groupId);
-    if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+    if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
     if (account) saveInviteCode(account, groupId, code);
     return code;
   }, [scope]);

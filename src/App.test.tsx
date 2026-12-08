@@ -81,7 +81,7 @@ describe('App', () => {
     expect(screen.queryByTestId('import-input')).toBeNull();
   });
 
-  test('没有登录时小组页指向「我的 · 小组」（个人求蛋已删除）', async () => {
+  test('没有蛋仓数据时换蛋页给中性落点，点按钮回「我的 · 游戏数据」', async () => {
     presetFirstRunSeen();
     await saveSnapshot(snapshot('账号甲'));
     resetSnapshotCacheForTest();
@@ -89,13 +89,27 @@ describe('App', () => {
     window.localStorage.setItem('roco.swapView', 'sharing');
 
     render(<App />);
-    // 2026-11-21：登录与管理入口搬到「我的 · 小组」，小组页签只剩广场的空态引导
-    expect(screen.getByTestId('group-feed-hint')).toBeTruthy();
+    // 2026-12-08 S35 小组下线：换蛋页不再引导去「我的 · 小组」
+    const hint = screen.getByTestId('group-feed-hint');
+    expect(hint).toHaveTextContent('集市 · 蛋仓');
     expect(screen.queryByTestId('group-login-hint')).toBeNull();
     fireEvent.click(screen.getByTestId('group-go-profile'));
-    expect(screen.getByTestId('group-login-hint')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeTruthy());
     expect(screen.queryByTestId('personal-eggs')).toBeNull();
     expect(screen.queryByTestId('group-personal')).toBeNull();
+  });
+
+  test('全站渲染文本不出现「小组 / 组内广场 / 我的收集」（反向用例）', async () => {
+    presetFirstRunSeen();
+    render(<App />);
+    for (const label of ['看板', '家园', '收集', '换蛋', '我的']) {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      await waitFor(() => expect(screen.getByRole('heading', { name: '小布助手' })).toBeTruthy());
+      const text = document.body.textContent ?? '';
+      expect(text, `${label} 页`).not.toContain('小组');
+      expect(text, `${label} 页`).not.toContain('组内广场');
+      expect(text, `${label} 页`).not.toContain('我的收集');
+    }
   });
 
   test('顶部「教程」重播当前页引导，关闭后仍停在原页面', () => {

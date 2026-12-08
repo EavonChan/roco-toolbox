@@ -5,7 +5,6 @@ import { readAccountId, subscribeSession } from '../api/session';
 import { AccountPanel } from './AccountPanel';
 import { useAccountName } from './accountMe';
 import { collectAvatarCandidates } from './avatarCandidates';
-import { CollectionGroups } from './CollectionGroups';
 import { Nearby } from './Nearby';
 import { NearbyErrorBoundary } from './NearbyErrorBoundary';
 import { ProfileAvatarPicker } from './ProfileAvatarPicker';
@@ -16,7 +15,6 @@ import { pricedEggIdsOf } from './market/shelfSelector';
 import { marketStore } from './market/marketStore';
 import type { ProfilePageContext } from './profile/types';
 import { useProfileAvatar } from './useProfileAvatar';
-import { Button } from './primitives/Button';
 import { ModalSurface } from './primitives/ModalSurface';
 import { ServerAddressPanel, serverBridge } from './ServerAddressPanel';
 import { serverEnvOf } from './serverEnv';
@@ -28,14 +26,11 @@ export type ProfileDataView = 'import' | 'nearby';
 
 export interface ProfileProps {
   section: ProfileSection;
-  returnToGroups: boolean;
   onNavigate: (intent: NavigationIntent) => void;
   /** 重播「先导入一次」的首启引导（入门卡上的「教程」按钮） */
   onStartTour?: () => void;
   /** 「游戏数据」里的二级视图：导入 / 附近（附近不再是独立页签，2026-11-21） */
   dataView?: ProfileDataView;
-  /** 小组资源的编辑草稿有没有未保存改动（离开时拦一下） */
-  onDraftDirtyChange?: (dirty: boolean) => void;
 }
 
 /** 内测入口：2 秒内连点版本号 5 次，打开「服务器地址」面板（不自动切站） */
@@ -52,14 +47,13 @@ const TAP_WINDOW_MS = 2000;
  * 采集历史与附近筛选摘要在卡片下展开。
  * 2026-11-29 Phase 1.5：按确认原型 v2 收敛——旧「本机采集 / 私有同步」两块从页面移除，
  * 同步进身份卡、采集进采集卡；无数据也常驻卡片；页面底色 / 卡片规格对齐原型。
+ * 2026-12-08 S35：小组下线——「我的 · 小组」二级分区整页删除，`ProfileSection` 不再有 groups。
  */
 export function Profile({
   section,
-  returnToGroups,
   onNavigate,
   onStartTour,
   dataView = 'import',
-  onDraftDirtyChange,
 }: ProfileProps) {
   // 导入后的自动上传冲突仍以 syncNoticeStore 为准，交给 AccountPanel 二选一
   const { conflict: autoConflict } = useSyncFeedback();
@@ -162,8 +156,6 @@ export function Profile({
     onGoPoints: () => setPointsOpen(true),
     onGoShelf: () => onNavigate({ type: 'open-market', view: 'mine' }),
     onGoOrders: () => onNavigate({ type: 'open-market', view: 'orders' }),
-    onGoGroups: () => goSection('groups'),
-    onOpenGroups: () => onNavigate({ type: 'open-groups' }),
     onGoIdentity: () => setIdentityOpen(true),
     onGoNearby: () => onNavigate({ type: 'tab', page: 'nearby' }),
     // 采集历史（2026-11-29 我的页 Phase 1）：看看板真跳；「重新导入」在本页就地打开采集面板
@@ -204,43 +196,9 @@ export function Profile({
 
       {section === 'points' ? <PointsDetail accountId={accountId} onBack={backToProfile} /> : null}
 
-      {section === 'groups' ? (
-        <>
-          {backRow}
-          {returnToGroups ? (
-            <Button
-              variant="secondary"
-              className="active:bg-surface-sunken"
-              onClick={() => onNavigate({ type: 'open-groups' })}
-              data-testid="profile-return-groups"
-            >
-              返回小组
-            </Button>
-          ) : null}
-          <CollectionGroups
-            embedded
-            variant="admin"
-            onDraftDirtyChange={onDraftDirtyChange}
-            onGoAccount={() => goSection('identity')}
-            // 「没有找到你的游戏号？」= 先去导入，不是去登录（2026-11-27）
-            onGoImport={() => goSection('data')}
-          />
-        </>
-      ) : null}
-
       {section === 'identity' ? (
         <>
           {backRow}
-          {returnToGroups ? (
-            <Button
-              variant="secondary"
-              className="active:bg-surface-sunken"
-              onClick={() => onNavigate({ type: 'open-groups' })}
-              data-testid="profile-return-groups"
-            >
-              返回小组
-            </Button>
-          ) : null}
           <StateNotice
             kind="unknown"
             title="我的身份"

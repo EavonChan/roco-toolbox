@@ -170,7 +170,7 @@ export function createTrade(state: EggMatchingState, input: {
 }): EggMatchingState {
   if (!input.id?.trim() || state.trades.some(t => t.id === input.id)) throw new Error('任务标识为空或重复');
   const demand = getDemand(state, input.demandId);
-  if (demand.groupId !== input.groupId) throw new Error('小组不匹配');
+  if (demand.groupId !== input.groupId) throw new Error('数据作用域不匹配');
   if (input.actorAccountId === demand.demanderAccountId) throw new Error('不能与自己换蛋');
   requireOpen(demand);
   const supplierEgg = availableEgg(state, input.actorAccountId, input.supplierEggId);

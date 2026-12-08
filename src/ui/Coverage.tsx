@@ -1,6 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { listCollectionGroups, publishCollectionDemand } from '../api/collectionGroups';
-import { readAccountId } from '../api/session';
+import { useMemo, useState } from 'react';
 import { describeCoverageCells } from '../domain/coverageDetail';
 import { TARGET_MODE_LABELS } from '../domain/petFilters';
 import {
@@ -34,7 +32,7 @@ import {
 } from './CoverageMatrix';
 import { EmptyState } from './EmptyState';
 import { NATURE_STAT_ORDER } from './NatureSelectionContent';
-import { StudMatrix, type StudDemandPublishInput } from './StudMatrix';
+import { StudMatrix } from './StudMatrix';
 import { useCoverageSlots } from './useCoverageSlots';
 
 export interface CoverageProps {
@@ -44,8 +42,7 @@ export interface CoverageProps {
   onGoImport?: () => void;
 }
 
-/** 淡黄格弹层里的小组列表缓存有效期：同一账号 60 秒内只拉一次（与接单页同一口径，R2-4-L05）。 */
-const DEMAND_GROUPS_TTL_MS = 60_000;
+/** 淡黄格弹层不再发小组需求（2026-12-08 小组下线）。 */
 
 /**
  * 自选性格分组（2026-11-19 用户口径）：和精灵背包「全部性格」一致，
@@ -87,67 +84,6 @@ export function Coverage({ expandedGroupId, onToggleGroup, onGoImport }: Coverag
     () => describeCoverageCells({ cells: stud.cells, species, owned, mode }),
     [stud, owned, mode],
   );
-  /** 种公阵列点淡黄推荐格 → 选小组发种公需求：小组列表按需读取，避免进页面就请求。 */
-  const [demandGroups, setDemandGroups] = useState<Array<{ id: string; name: string }> | null>(null);
-  const [demandGroupsLoading, setDemandGroupsLoading] = useState(false);
-  const [demandGroupsError, setDemandGroupsError] = useState('');
-  /** 读出的小组列表本机缓存 + 在途请求：连点多个淡黄格只拉一次（R2-4-L05）。 */
-  const demandGroupsCache = useRef<{
-    accountId: string | null;
-    groups: Array<{ id: string; name: string }>;
-    loadedAt: number;
-  } | null>(null);
-  const demandGroupsRequest = useRef<AbortController | null>(null);
-
-  useEffect(() => () => demandGroupsRequest.current?.abort(), []);
-
-  const loadDemandGroups = useCallback(() => {
-    const accountId = readAccountId();
-    const groupsOf = (list: Array<{ id: string; name: string; groupType: string }>) =>
-      list.filter((group) => group.groupType === 'mother').map((group) => ({ id: group.id, name: group.name }));
-
-    const cached = demandGroupsCache.current;
-    if (cached && cached.accountId === accountId && Date.now() - cached.loadedAt < DEMAND_GROUPS_TTL_MS) {
-      setDemandGroups(cached.groups);
-      setDemandGroupsError('');
-      setDemandGroupsLoading(false);
-      return;
-    }
-
-    demandGroupsRequest.current?.abort();
-    const controller = new AbortController();
-    demandGroupsRequest.current = controller;
-    setDemandGroupsLoading(true);
-    setDemandGroupsError('');
-    void listCollectionGroups(controller.signal)
-      .then((list) => {
-        if (controller.signal.aborted) return;
-        const groups = groupsOf(list);
-        demandGroupsCache.current = { accountId, groups, loadedAt: Date.now() };
-        setDemandGroups(groups);
-      })
-      .catch((failure: unknown) => {
-        // 中止是离开页面 / 换身份的常态，不能当成「读取失败」写进界面
-        if (controller.signal.aborted) return;
-        setDemandGroupsError(
-          failure instanceof Error ? failure.message : '读取小组失败，请稍后再试',
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setDemandGroupsLoading(false);
-      });
-  }, []);
-
-  const publishStudDemand = useCallback(async (input: StudDemandPublishInput) => {
-    await publishCollectionDemand(input.groupId, {
-      eggGameId: -input.eggGroupId,
-      natures: [input.natureName],
-      gender: '公',
-      body: input.body,
-      voice: input.voice,
-    });
-  }, []);
-
   return (
     <main className="mx-auto max-w-md space-y-3 p-4" data-testid="collection-studs" data-tour="collection-studs">
       {!loaded ? (
@@ -369,11 +305,6 @@ export function Coverage({ expandedGroupId, onToggleGroup, onGoImport }: Coverag
             eggGroupNames={eggGroupNames}
             mode={mode}
             recommendations={recommendations}
-            demandGroups={demandGroups}
-            demandGroupsLoading={demandGroupsLoading}
-            demandGroupsError={demandGroupsError}
-            onLoadDemandGroups={loadDemandGroups}
-            onPublishStudDemand={publishStudDemand}
             plans={plans}
             accountNames={accounts.filter((name) => !excluded.has(name))}
           />
