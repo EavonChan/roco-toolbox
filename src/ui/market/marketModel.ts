@@ -394,13 +394,6 @@ export function myOrderRows(
 }
 
 /** 货架状态文案（集市弹层 / 我的货架共用）。 */
-export function listingStatusText(data: MarketData, egg: WorkflowEgg): string {
-  const order = activeOrderForEgg(data, egg.id);
-  if (order) return '已被下单';
-  if (isSold(data, egg.id)) return '已成交';
-  return isEggOnShelf(egg, priceOf(data, egg.id)?.price) ? '在售' : '未上架';
-}
-
 /** 订单状态文案（我的订单）。 */
 export function orderStatusText(order: MarketOrder): string {
   switch (order.status) {

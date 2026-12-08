@@ -11,6 +11,7 @@ import {
 } from '../../api/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { MarketPage, type MarketActions } from './MarketPage';
+import { clearPrice } from './marketActions';
 import { marketStore } from './marketStore';
 import { mergeServerEggs, serverMarketData } from './marketServerModel';
 import { refreshServerMarket, useServerMarket } from './serverMarketStore';
@@ -71,6 +72,7 @@ export function MarketPane({
       },
       unlist: async (egg) => {
         await deleteMarketListing(listingIdOfEgg(egg));
+        marketStore.set(clearPrice(local, egg.id));
         await after();
       },
       buy: async (egg) => {
@@ -96,7 +98,7 @@ export function MarketPane({
         await after();
       },
     };
-  }, [me, listingIdByEgg, server.listings]);
+  }, [local, me, listingIdByEgg, server.listings]);
 
   return (
     <MarketPage

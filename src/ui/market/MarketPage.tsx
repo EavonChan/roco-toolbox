@@ -19,9 +19,8 @@ import { EggArt } from '../plan/EggStockPanel';
 import { bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
 import { EggGroupCard } from '../plan/EggGroupCard';
 import { MarketEggCard } from './MarketEggCard';
-import { setPrice } from './marketActions';
+import { clearPrice, setPrice } from './marketActions';
 import { marketErrorText } from './marketServerModel';
-import { isEggOnShelf } from './tradable';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
@@ -30,7 +29,6 @@ import {
   emptyFilters,
   activeOrderForEgg,
   isSold,
-  listingStatusText,
   marketEggOf,
   marketEggs,
   matchesFilters,
@@ -154,8 +152,8 @@ export function MarketPage({
   const [notice, setNotice] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [uncollectedOnly, setUncollectedOnly] = useState(false);
-  /** 货架筛选：全部 / 未上架 / 在售 / 已下架（2026-12-09） */
-  const [shelfFilter, setShelfFilter] = useState<'all' | 'unlisted' | 'on' | 'off'>('all');
+  /** 货架筛选：全部 / 在售 / 未上架（2026-12-09 下架即清价） */
+  const [shelfFilter, setShelfFilter] = useState<'all' | 'on' | 'unlisted'>('all');
   /** 货架 / 订单上方的搜索词（2026-12-08） */
   const [shelfQuery, setShelfQuery] = useState('');
   const [ordersQuery, setOrdersQuery] = useState('');
@@ -235,9 +233,8 @@ export function MarketPage({
     );
     if (shelfFilter === 'all') return base;
     return base.filter((row) => {
-      if (shelfFilter === 'unlisted') return !row.egg.listed && row.price == null;
-      if (shelfFilter === 'on') return row.egg.listed === true && row.price != null;
-      return !row.egg.listed && row.price != null;
+      const onShelf = row.egg.listed === true && row.price != null;
+      return shelfFilter === 'on' ? onShelf : !onShelf;
     });
   }, [data, eggs, me, shelfFilter, shelfQuery]);
 
@@ -380,13 +377,16 @@ export function MarketPage({
       setPendingEggId(egg.id);
       perform(
         () => actions.unlist(egg).finally(() => setPendingEggId(null)),
-        '已下架，集市里不再显示。',
+        '已撤下，集市里不再显示。',
       );
       return;
     }
     setPendingEggId(egg.id);
     void onToggleListed(egg.id, false)
-      .then(() => setNotice('已下架，集市里不再显示。'))
+      .then(() => {
+        onChange(clearPrice(data, egg.id));
+        setNotice('已撤下，集市里不再显示。');
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : '下架失败'))
       .finally(() => setPendingEggId(null));
   };
@@ -542,9 +542,8 @@ export function MarketPage({
     );
 
   const myListingRow = (row: MarketRow) => {
-    const onShelf = isEggOnShelf(row.egg, row.price) || (row.egg.listed && row.price != null) || row.ordered;
-    const status = listingStatusText(data, row.egg);
-    const sold = status === '已成交';
+    const onShelf = row.egg.listed === true && row.price != null;
+    const sold = isSold(data, row.egg.id);
     // 2026-12-08 标注：我的挂单也复用蛋仓卡样式，点卡片开悬浮窗（不再放改价/下架按钮）
     return (
       <button
@@ -559,7 +558,7 @@ export function MarketPage({
       >
         <header className="flex items-start justify-between gap-1">
           <span className="rounded bg-emerald-50 px-1 text-[9px] leading-[13px] text-emerald-700">
-            {sold ? '已成交' : onShelf ? '在售' : '未上架'}
+            {onShelf ? '在售' : '未上架'}
           </span>
           <span className="max-w-[4.4rem] truncate text-[9px] leading-[13px] text-slate-500">
             {row.egg.nature || '—'}
@@ -600,7 +599,7 @@ export function MarketPage({
           ) : null}
         </span>
         <span className="mt-0.5 block truncate text-[10.5px] leading-[13px] text-slate-600">
-          {row.price != null ? `${row.price} 积分` : '未定价'}
+          {onShelf && row.price != null ? `${row.price} 积分` : ''}
         </span>
       </button>
     );
@@ -618,7 +617,7 @@ export function MarketPage({
           <SearchField label="搜索蛋名" value={shelfQuery} onValueChange={setShelfQuery} />
         </div>
         <div className="mb-1 flex items-center gap-1" data-testid="shelf-filter">
-          {([['all', '全部'], ['unlisted', '未上架'], ['on', '在售'], ['off', '已下架']] as const).map(([value, label]) => (
+          {([['all', '全部'], ['on', '在售'], ['unlisted', '未上架']] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"

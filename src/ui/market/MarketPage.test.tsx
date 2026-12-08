@@ -403,20 +403,31 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(keys()).toEqual([...asc].reverse());
   });
 
-  test('D2：货架筛选只有全部 / 未上架 / 在售 / 已下架', () => {
+  test('D2：货架筛选只有全部 / 在售 / 未上架，且各自集合正确', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(screen.getByTestId('market-tab-mine'));
     expect(screen.getByTestId('shelf-filter-all')).toBeInTheDocument();
-    expect(screen.getByTestId('shelf-filter-unlisted')).toHaveTextContent('未上架');
     expect(screen.getByTestId('shelf-filter-on')).toHaveTextContent('在售');
-    expect(screen.getByTestId('shelf-filter-off')).toHaveTextContent('已下架');
+    expect(screen.getByTestId('shelf-filter-unlisted')).toHaveTextContent('未上架');
+    expect(screen.queryByTestId('shelf-filter-off')).toBeNull();
     expect(screen.queryByTestId('shelf-filter-pre')).toBeNull();
     expect(screen.queryByText(['预', '上架'].join(''))).toBeNull();
-    for (const id of ['unlisted', 'on', 'off', 'all']) {
-      fireEvent.click(screen.getByTestId(`shelf-filter-${id}`));
-      expect(screen.getByTestId(`shelf-filter-${id}`)).toHaveAttribute('aria-pressed', 'true');
-    }
+    expect(screen.queryByText('已成交')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('shelf-filter-on'));
+    const onCards = screen.getAllByTestId('market-my-listing');
+    expect(onCards.length).toBeGreaterThan(0);
+    expect(onCards.every((card) => (card.getAttribute('data-price') ?? '') !== '')).toBe(true);
+
+    fireEvent.click(screen.getByTestId('shelf-filter-unlisted'));
+    const unlistedCards = screen.getAllByTestId('market-my-listing');
+    expect(unlistedCards.length).toBeGreaterThan(0);
+    expect(unlistedCards.every((card) => !card.getAttribute('data-price'))).toBe(true);
+    expect(unlistedCards.every((card) => !card.textContent?.includes('积分'))).toBe(true);
+
+    fireEvent.click(screen.getByTestId('shelf-filter-all'));
+    expect(screen.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('我的货架：未上架可填价；已有订单的改价/下架都禁用；下架走蛋仓 action', async () => {
@@ -428,6 +439,8 @@ describe('集市页（吃蛋仓真实蛋）', () => {
 
     const pending = document.querySelector('[data-testid="market-my-listing"][data-egg-id="e5"]');
     expect(pending).toHaveTextContent('未上架');
+    expect(pending).not.toHaveTextContent('未定价');
+    expect(pending).not.toHaveTextContent('积分');
     expect(pending).not.toBeNull();
     // 2026-12-08：卡片上不再有改价/下架按钮，改价与下架都在点开的悬浮窗里
     expect(within(pending as HTMLElement).queryByTestId('market-reprice')).toBeNull();
@@ -440,7 +453,11 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.click(editable as HTMLElement);
     fireEvent.click(screen.getByTestId('market-unlist'));
     await waitFor(() => expect(onToggleListed).toHaveBeenCalledWith('e1', false));
-    expect(screen.getByRole('status')).toHaveTextContent('已下架');
+    expect(screen.getByRole('status')).toHaveTextContent('已撤下');
+    const after = document.querySelector('[data-testid="market-my-listing"][data-egg-id="e1"]');
+    expect(after).toHaveAttribute('data-price', '');
+    expect(after).toHaveTextContent('未上架');
+    expect(after).not.toHaveTextContent('积分');
   });
 
   test('我的订单：未登录只读，不出现撤单 / 发货 / 确认按钮', () => {

@@ -164,7 +164,7 @@ try {
   await page.waitForSelector('[data-testid="market-my-listing"]');
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${OUT}/390-03-货架卡.png` });
-  await page.screenshot({ path: `${OUT}/390-07-货架筛选四项.png` });
+  await page.screenshot({ path: `${OUT}/390-07-货架筛选三项.png` });
 
   // 4. 我的订单卡
   await page.getByTestId('egg-hub-entry-orders').click();
