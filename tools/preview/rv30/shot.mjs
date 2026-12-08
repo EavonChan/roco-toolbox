@@ -184,6 +184,20 @@ try {
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${OUT}/390-05-需求详情内联编辑.png` });
 
+  // 6. 完整采集后：黄色过期提示消失（dev mock 用 stock-complete=1 切换完整快照）
+  const fresh = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  try {
+    await fresh.goto(`${BASE}?mock=group&stock-complete=1`, { waitUntil: 'load' });
+    await fresh.waitForSelector('nav[data-tour="tab-nav"]', { timeout: 15_000 });
+    await dismissOverlays(fresh);
+    await fresh.getByTestId('egg-hub-entry-stock').click();
+    await fresh.waitForSelector('[data-testid="egg-store-page"]');
+    await fresh.waitForTimeout(300);
+    await fresh.screenshot({ path: `${OUT}/390-12-蛋仓-无过期提示.png` });
+  } finally {
+    await fresh.close();
+  }
+
   console.log(`screenshots: ${OUT}`);
   console.log(`pageerrors: ${errors.length ? errors.join(' | ') : '0'}`);
 } finally {

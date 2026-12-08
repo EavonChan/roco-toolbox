@@ -99,6 +99,29 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
+test('账号 UUID 与快照 uid 混用：显示账号名，不裸露 UUID', async () => {
+  const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
+  window.localStorage.setItem('roco.accountId', uuid);
+  saveCurrentGroupId(uuid, 'g1');
+  h.eggs = [{ ...eggOf('e1', 'uid:1'), accountId: uuid }];
+  render(<SlotHarness snapshots={[snapshotOf(1, '阿甲')]} />);
+  await screen.findAllByTestId('egg-stock-card');
+  expect(screen.getByTestId('egg-store-account')).toHaveTextContent('阿甲');
+  expect(screen.getByTestId('egg-store-account')).not.toHaveTextContent(uuid);
+});
+
+test('账号名对不上时显示「未命名账号」，不显示 UUID', async () => {
+  const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
+  window.localStorage.setItem('roco.accountId', uuid);
+  saveCurrentGroupId(uuid, 'g1');
+  h.eggs = [{ ...eggOf('e1', 'uid:1'), accountId: uuid }];
+  render(<SlotHarness snapshots={[]} />);
+  await screen.findAllByTestId('egg-stock-card');
+  const account = screen.getByTestId('egg-store-account');
+  expect(account).toHaveTextContent('未命名账号');
+  expect(account).not.toHaveTextContent(uuid);
+});
+
 test('有小组时把换蛋的蛋仓原样搬进家园页', async () => {
   saveCurrentGroupId('acc-1', 'g1');
   render(<EggStockView snapshots={[]} />);

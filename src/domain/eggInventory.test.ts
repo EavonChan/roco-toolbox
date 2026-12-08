@@ -27,6 +27,14 @@ test('never invents identity or species; incomplete classification cannot erase 
   expect(result.unresolvedCount).toBe(1);
 });
 
+test('captured 巢穴 source maps to self-bred; 交换 stays external', () => {
+  const result = inventoryFromSnapshot({ ...snapshot, eggs: [
+    { petName: '菊花梨', speciesPetId: 3227, externalEggId: 'nest-1', obtainedAt: '', weightGrams: 2320, sourceType: '巢穴', isOrdinary: true },
+    { petName: '菊花梨', speciesPetId: 3227, externalEggId: 'trade-1', obtainedAt: '', weightGrams: 2320, sourceType: '交换', isOrdinary: true },
+  ] }, 'a');
+  expect(result.eggs.map((egg) => egg.provenance)).toEqual(['self-bred', 'external']);
+});
+
 test('captured egg weight determines its body grade using the game egg thresholds',()=>{
   const result=inventoryFromSnapshot({...snapshot,eggs:[{petName:'菊花梨',speciesPetId:3227,externalEggId:'1',weightGrams:2320,obtainedAt:''},{petName:'菊花梨',speciesPetId:3227,externalEggId:'2',weightGrams:2303,obtainedAt:''}]},'a');
   expect(result.eggs.map(e=>e.body)).toEqual(['满体重','大块头']);
