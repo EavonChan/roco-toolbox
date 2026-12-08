@@ -581,6 +581,7 @@ function MotherCardHead({
   moreNatures = 0,
   naturesTitle,
   effectiveChance,
+  hideTotal = false,
   testId,
 }: {
   natures: Array<{ nature: string; chance: number }>;
@@ -593,6 +594,11 @@ function MotherCardHead({
   naturesTitle?: string;
   /** 性格概率 × 出母比例的实际到手概率（求助卡写「到手 12%」） */
   effectiveChance?: number;
+  /**
+   * 不补「合计」（2026-12-07 用户口径，跨号传蛋卡）：
+   * 卡头只逐个列性格概率，不再给合计；百分比和性别符号仍然保留。
+   */
+  hideTotal?: boolean;
   testId: string;
 }) {
   return (
@@ -609,7 +615,7 @@ function MotherCardHead({
           <GenderMark gender="母" />
         </span>
       ))}
-      {natures.length > 1 ? (
+      {natures.length > 1 && !hideTotal ? (
         <span className="text-[10px] leading-none text-slate-400">
           合计 {percentLabel(natures.reduce((sum, item) => sum + item.chance, 0))}
         </span>
@@ -625,6 +631,26 @@ function MotherCardHead({
       ) : null}
       {fatherNature ? <NonEightStudNote nature={fatherNature} /> : null}
     </div>
+  );
+}
+
+/**
+ * 卡片上的「问小组」（2026-11-19 用户口径）。
+ *
+ * 跨号传蛋和小组求助本质是同一件事（内求 / 外求），所以每条内求的线旁边都留一个外求入口，
+ * 不占额外位置：卡底右侧一个小按钮。
+ */
+function SeekGroupButton({ onSeekHelp }: { onSeekHelp?: () => void }) {
+  if (!onSeekHelp) return null;
+  return (
+    <button
+      type="button"
+      onClick={onSeekHelp}
+      data-testid="mother-seek-help"
+      className="min-h-[24px] shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-500 active:bg-slate-50"
+    >
+      小组求助
+    </button>
   );
 }
 
@@ -716,16 +742,69 @@ function NestPickButton({
   );
 }
 
+/**
+ * 可点的母本卡（2026-12-07 用户口径）：点开复用家园「母本详情」悬浮窗。
+ *
+ * 只有上层传了 `onOpenMother` 才包可点击外壳——收集页、蛋仓等其他调用方保持原样，
+ * 不会因为这次改动凭空多出点击态。点击区域就是卡片本身，不加任何标记。
+ */
+function ClickablePairCard({
+  node,
+  anchor,
+  partners,
+  collectedGroupIds,
+  academy = false,
+  onOpenMother,
+  testId = 'mother-clickable',
+}: {
+  /** 卡片上显示的精灵（种公卡就是种公） */
+  node: NestPet;
+  /** 悬浮窗展示的母本：点种公卡时传对应的母本，默认本卡 */
+  anchor?: NestPet;
+  partners: readonly NestPet[];
+  collectedGroupIds: ReadonlySet<number>;
+  academy?: boolean;
+  onOpenMother?: (mother: NestPet, partners: readonly NestPet[]) => void;
+  testId?: string;
+}) {
+  const card = (
+    <PairingPetCard pet={node} collectedGroupIds={collectedGroupIds} academy={academy} />
+  );
+  if (!onOpenMother) return card;
+  const target = anchor ?? node;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className="min-w-0 cursor-pointer rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
+      data-testid={testId}
+      onClick={() => onOpenMother(target, partners)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onOpenMother(target, partners);
+      }}
+    >
+      {card}
+    </div>
+  );
+}
+
 /** 母本配窝：一条「未收集母本 × 公」的线（同种时同时补种公，记双收益） */
 function MotherPairingCard({
   pairing,
   collectedGroupIds,
+  onSeekHelp,
   low = false,
   picked = false,
   onTogglePick,
+  onOpenMother,
 }: {
   pairing: MotherNestPairing;
   collectedGroupIds: ReadonlySet<number>;
+  onSeekHelp?: () => void;
+  /** 点母本卡：交给上层开家园同款母本详情（2026-12-07） */
+  onOpenMother?: (mother: NestPet, partners: readonly NestPet[]) => void;
   /** 本号内概率不到 30% 的线：列出来，勾选后同样占窝（2026-11-20 用户口径） */
   low?: boolean;
   /** 卡片右上角的占窝圆圈（2026-11-20） */
@@ -770,11 +849,24 @@ function MotherPairingCard({
         />
       </div>
       <div className="mt-1.5 grid grid-cols-2 gap-1">
-        <PairingPetCard pet={pairing.mother} collectedGroupIds={collectedGroupIds} />
-        <PairingPetCard pet={pairing.father} collectedGroupIds={collectedGroupIds} />
+        <ClickablePairCard
+          node={pairing.mother}
+          partners={[pairing.father]}
+          collectedGroupIds={collectedGroupIds}
+          onOpenMother={onOpenMother}
+        />
+        <ClickablePairCard
+          node={pairing.father}
+          anchor={pairing.mother}
+          partners={[pairing.father]}
+          collectedGroupIds={collectedGroupIds}
+          onOpenMother={onOpenMother}
+          testId="stud-clickable"
+        />
       </div>
       {low ? (
         <div className="mt-1 flex justify-end">
+          <SeekGroupButton onSeekHelp={onSeekHelp} />
         </div>
       ) : (
         <div className="mt-1 flex items-center justify-between gap-2">
@@ -784,6 +876,7 @@ function MotherPairingCard({
           >
             本号自己配
           </p>
+          <SeekGroupButton onSeekHelp={onSeekHelp} />
         </div>
       )}
     </li>
@@ -795,14 +888,19 @@ function MotherTaskCard({
   task,
   targets,
   collectedGroupIds,
+  onSeekHelp,
   picked = false,
   onTogglePick,
   readOnly = false,
+  onOpenMother,
 }: {
   task: MotherNestTask;
   /** 这一对要传给哪些号（同一对只出现一次，2026-11-20） */
   targets: string[];
   collectedGroupIds: ReadonlySet<number>;
+  onSeekHelp?: () => void;
+  /** 点母本卡：交给上层开家园同款母本详情（2026-12-07） */
+  onOpenMother?: (mother: NestPet, partners: readonly NestPet[]) => void;
   /** 卡片右上角的占窝圆圈（2026-11-20） */
   picked?: boolean;
   onTogglePick?: () => void;
@@ -834,21 +932,30 @@ function MotherTaskCard({
         />
       )}
       <div className={`flex items-start gap-1.5 ${readOnly ? 'pr-1' : 'pr-7'}`}>
-        <span
-          className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-sky-400"
-          aria-hidden="true"
-        />
         <MotherCardHead
           natures={natureChances}
           voiceDb={voiceDb}
           fatherNature={task.father.nature}
           femaleChance={task.femaleChance}
+          hideTotal
           testId="mother-task-head"
         />
       </div>
       <div className="mt-1.5 grid grid-cols-2 gap-1">
-        <PairingPetCard pet={task.mother} collectedGroupIds={collectedGroupIds} />
-        <PairingPetCard pet={task.father} collectedGroupIds={collectedGroupIds} />
+        <ClickablePairCard
+          node={task.mother}
+          partners={[task.father]}
+          collectedGroupIds={collectedGroupIds}
+          onOpenMother={onOpenMother}
+        />
+        <ClickablePairCard
+          node={task.father}
+          anchor={task.mother}
+          partners={[task.father]}
+          collectedGroupIds={collectedGroupIds}
+          onOpenMother={onOpenMother}
+          testId="stud-clickable"
+        />
       </div>
       <div className="mt-1 flex items-center justify-between gap-2">
         <p
@@ -859,27 +966,30 @@ function MotherTaskCard({
             ? `从 ${task.sourceAccount} 传蛋 · 不占本号窝`
             : `传给 ${targets.slice(0, 2).join('、')}${targets.length > 2 ? ` 等 ${targets.length} 个号` : ''}`}
         </p>
+        <SeekGroupButton onSeekHelp={onSeekHelp} />
       </div>
     </li>
   );
 }
 
-/** 本号没有这只母本时，右边不再是「去求助」按钮，只留一张同高的空位卡（2026-12-08 小组下线）。 */
-function MissingMotherCard() {
+/** 没有这只母本时，右边的种公卡换成小组求助卡（和精灵卡同高，2026-11-20 用户口径） */
+function SeekHelpCard({ onSeekHelp }: { onSeekHelp?: () => void }) {
   return (
-    <div
+    <button
+      type="button"
+      onClick={onSeekHelp}
       data-testid="mother-help-action-card"
-      className="flex h-[86px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 bg-white p-1.5 text-slate-400"
+      className="flex h-[86px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 p-1.5 text-emerald-700 active:bg-emerald-100"
     >
-      <span className="text-[11px] font-semibold">本号还没有这只母本</span>
-    </div>
+      <span className="text-[11px] font-semibold">小组求助</span>
+    </button>
   );
 }
 
 /**
  * 求助里的一只母本（2026-11-20 用户口径）：
  * - 本号有这只母本：左右两张真实精灵卡（母本 + 配对种公）；
- * - 本号没有这只母本：左边只写缺口物种卡（不编分贝/身高/体重/奖牌），右边留同高空位卡。
+ * - 本号没有这只母本：左边只写缺口物种卡（不编分贝/身高/体重/奖牌），右边换成小组求助卡。
  * 卡头写子代推荐性格概率、出母比例和实际到手概率。
  */
 function MotherHelpCard({
@@ -887,11 +997,16 @@ function MotherHelpCard({
   collectedGroupIds,
   targetBodyMedal,
   targetVoiceDb,
+  onSeekHelp,
+  onOpenMother,
 }: {
   help: MotherHelpItem;
   collectedGroupIds: ReadonlySet<number>;
   targetBodyMedal?: string | null;
   targetVoiceDb?: number | null;
+  onSeekHelp?: () => void;
+  /** 点母本卡：交给上层开家园同款母本详情（2026-12-07） */
+  onOpenMother?: (mother: NestPet, partners: readonly NestPet[]) => void;
 }) {
   const mother = help.mother;
   const father = help.father;
@@ -937,13 +1052,25 @@ function MotherHelpCard({
       <div className="mt-1.5 grid grid-cols-2 gap-1">
         {mother && father ? (
           <>
-            <PairingPetCard pet={mother} collectedGroupIds={collectedGroupIds} />
-            <PairingPetCard pet={father} collectedGroupIds={collectedGroupIds} />
+            <ClickablePairCard
+              node={mother}
+              partners={[father]}
+              collectedGroupIds={collectedGroupIds}
+              onOpenMother={onOpenMother}
+            />
+            <ClickablePairCard
+              node={father}
+              anchor={mother}
+              partners={[father]}
+              collectedGroupIds={collectedGroupIds}
+              onOpenMother={onOpenMother}
+              testId="stud-clickable"
+            />
           </>
         ) : (
           <>
             <PairingPetCard pet={missingPet} collectedGroupIds={collectedGroupIds} hideMeasurements />
-            <MissingMotherCard />
+            <SeekHelpCard onSeekHelp={onSeekHelp} />
           </>
         )}
       </div>
@@ -989,15 +1116,6 @@ function PairingCard({
           .join('、')}`}
       />
       <div className="flex items-start gap-1.5 pr-7">
-        <span
-          className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full"
-          style={
-            view.dashed
-              ? { border: `2px solid ${view.color}` } // 与虚线一一对应
-              : { backgroundColor: view.color }
-          }
-          aria-hidden="true"
-        />
         <PairingHead
           natures={view.natures}
           genderShare={view.genderShare}
@@ -1044,6 +1162,7 @@ function SharedStudCard({
   collectedGroupIds,
   picked = false,
   onTogglePick,
+  onOpenMother,
 }: {
   stud: NestPet;
   views: PairingView[];
@@ -1053,6 +1172,8 @@ function SharedStudCard({
   collectedGroupIds: ReadonlySet<number>;
   picked?: boolean;
   onTogglePick?: () => void;
+  /** 点母本卡：交给上层开家园同款母本详情（2026-12-07） */
+  onOpenMother?: (mother: NestPet, partners: readonly NestPet[]) => void;
 }) {
   const motherNames = views.map((view) => view.mother.name).join('、');
   /** 这几窝合起来能帮到的号：同一个号只写一次，按账号名自然排序 */
@@ -1096,10 +1217,14 @@ function SharedStudCard({
         </span>
       </div>
       <div className="mt-1.5 grid grid-cols-2 gap-1">
-        <PairingPetCard
-          pet={stud}
+        <ClickablePairCard
+          node={stud}
+          anchor={views[0]?.mother}
+          partners={views[0]?.partners ?? []}
           collectedGroupIds={collectedGroupIds}
           academy={views.some((view) => view.academyParent?.key === stud.key)}
+          onOpenMother={onOpenMother}
+          testId="stud-clickable"
         />
       </div>
       <div className="mt-1.5 grid grid-cols-2 items-start gap-1">
@@ -1110,10 +1235,12 @@ function SharedStudCard({
               genderShare={view.genderShare}
               voiceDb={averageVoiceOf([view.left, ...view.partners])}
             />
-            <PairingPetCard
-              pet={view.mother}
+            <ClickablePairCard
+              node={view.mother}
+              partners={view.partners}
               collectedGroupIds={collectedGroupIds}
               academy={view.academyParent?.key === view.mother.key}
+              onOpenMother={onOpenMother}
             />
           </div>
         ))}
@@ -1197,6 +1324,8 @@ export function NestPlanCard({
   gapsByAccount,
   collectedGroupIdsByAccount,
   motherSuggestions,
+  onSeekHelp,
+  onOpenMother,
   section,
   tone = 'default',
   targetBodyMedal,
@@ -1228,6 +1357,13 @@ export function NestPlanCard({
   accountFilterActive?: boolean;
   /** 母本配窝建议（2026-11-18）：本号内母本线 + 跨号传蛋；按账号索引 */
   motherSuggestions?: ReadonlyMap<string, MotherNestAccount>;
+  /** 「向小组求助」：去小组发需求（2026-11-19） */
+  onSeekHelp?: () => void;
+  /**
+   * 点配窝建议里的母本卡：交给上层开「母本详情」悬浮窗（2026-12-07 用户口径，
+   * 复用家园那套）；不传 = 母本卡保持原来的不可点。
+   */
+  onOpenMother?: (mother: NestPet, partners: readonly NestPet[]) => void;
   /** 只看种公配对 / 只看母本配窝；不传 = 两段都显示（看板按「看板行动」开关联动，2026-11-20） */
   section?: 'studs' | 'mothers';
   /** 求助卡的奖牌按当前目标写（只画奖牌，不编分贝/身高/体重） */
@@ -1785,6 +1921,7 @@ export function NestPlanCard({
                           onTogglePick={() =>
                             setPicks(active.plan.account, pickKeys, !picked)
                           }
+                          onOpenMother={onOpenMother}
                         />
                       );
                     })}
@@ -1877,10 +2014,12 @@ export function NestPlanCard({
                           collectedGroupIdsByAccount?.get(active.plan.account) ??
                           NO_COLLECTED_GROUPS
                         }
+                        onSeekHelp={onSeekHelp}
                         picked={isPicked(active.plan.account, motherPickKeyOf(item.pairing))}
                         onTogglePick={() =>
                           togglePick(active.plan.account, motherPickKeyOf(item.pairing))
                         }
+                        onOpenMother={onOpenMother}
                       />
                     ) : (
                       <MotherTaskCard
@@ -1891,6 +2030,7 @@ export function NestPlanCard({
                           collectedGroupIdsByAccount?.get(active.plan.account) ??
                           NO_COLLECTED_GROUPS
                         }
+                        onSeekHelp={onSeekHelp}
                         readOnly={item.readOnly === true}
                         picked={
                           !item.readOnly &&
@@ -1901,6 +2041,7 @@ export function NestPlanCard({
                             ? undefined
                             : () => togglePick(active.plan.account, transferPickKeyOf(item.task))
                         }
+                        onOpenMother={onOpenMother}
                       />
                     ),
                   )}
@@ -1928,10 +2069,12 @@ export function NestPlanCard({
                       collectedGroupIds={
                         collectedGroupIdsByAccount?.get(active.plan.account) ?? NO_COLLECTED_GROUPS
                       }
+                      onSeekHelp={onSeekHelp}
                       picked={isPicked(active.plan.account, motherPickKeyOf(pairing, true))}
                       onTogglePick={() =>
                         togglePick(active.plan.account, motherPickKeyOf(pairing, true))
                       }
+                      onOpenMother={onOpenMother}
                     />
                   ))}
                   {lowHelps.map((help) => (
@@ -1943,6 +2086,8 @@ export function NestPlanCard({
                       }
                       targetBodyMedal={targetBodyMedal}
                       targetVoiceDb={targetVoiceDb}
+                      onSeekHelp={onSeekHelp}
+                      onOpenMother={onOpenMother}
                     />
                   ))}
                 </div>

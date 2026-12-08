@@ -98,7 +98,7 @@ function Harness({
 test('我的货架：未上架蛋填价 → actions.list(egg, price)', async () => {
   const act = actions();
   render(<Harness initial={serverData()} eggs={[egg('e1')]} initialTab="mine" act={act} />);
-  fireEvent.click(screen.getByTestId('market-list'));
+  fireEvent.click((document.querySelector('[data-testid="market-my-listing"]') as Element));
   fireEvent.change(screen.getByTestId('market-price-input'), { target: { value: '30' } });
   fireEvent.click(screen.getByTestId('market-sheet-ok'));
   await waitFor(() => expect(act.list).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }), 30));
@@ -110,11 +110,12 @@ test('我的货架：改价 → actions.reprice；下架 → actions.unlist', as
   const data = serverData({ prices: { e1: { price: 40, at: T } } });
   render(<Harness initial={data} eggs={[egg('e1', 'me', { listed: true })]} initialTab="mine" act={act} />);
 
-  fireEvent.click(screen.getByTestId('market-reprice'));
+  fireEvent.click((document.querySelector('[data-testid="market-my-listing"]') as Element));
   fireEvent.change(screen.getByTestId('market-price-input'), { target: { value: '50' } });
   fireEvent.click(screen.getByTestId('market-sheet-ok'));
   await waitFor(() => expect(act.reprice).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }), 50));
 
+  fireEvent.click((document.querySelector('[data-testid="market-my-listing"]') as Element));
   fireEvent.click(screen.getByTestId('market-unlist'));
   await waitFor(() => expect(act.unlist).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' })));
 });
@@ -143,21 +144,20 @@ test('我的订单：卖家 settling 可发货；买家 settling 可确认 / 撤
   render(<Harness initial={data} eggs={[egg('e1')]} initialTab="orders" act={act} />);
 
   const row = (id: string) => document.querySelector(`[data-order-id="${id}"]`) as HTMLElement;
-  expect(within(row('sell-1')).getByTestId('market-ship-order')).toBeTruthy();
-  expect(within(row('sell-1')).getByTestId('market-cancel-order')).toBeTruthy();
-  expect(within(row('sell-1')).queryByTestId('market-confirm-order')).toBeNull();
+  // 2026-12-08：卡上不再有按钮，点卡片开弹窗再操作
+  expect(within(row('sell-1')).queryByTestId('market-ship-order')).toBeNull();
 
-  expect(within(row('buy-1')).getByTestId('market-confirm-order')).toBeTruthy();
-  expect(within(row('buy-1')).getByTestId('market-cancel-order')).toBeTruthy();
 
-  expect(within(row('buy-2')).getByTestId('market-confirm-order')).toBeTruthy();
-  expect(within(row('buy-2')).queryByTestId('market-cancel-order')).toBeNull();
+  expect(within(row('buy-1')).queryByTestId('market-confirm-order')).toBeNull();
 
-  fireEvent.click(within(row('sell-1')).getByTestId('market-ship-order'));
+  fireEvent.click(row('sell-1'));
+  fireEvent.click(screen.getByTestId('market-ship-order'));
   await waitFor(() => expect(act.ship).toHaveBeenCalledWith('sell-1'));
-  fireEvent.click(within(row('buy-1')).getByTestId('market-confirm-order'));
+  fireEvent.click(row('buy-1'));
+  fireEvent.click(screen.getByTestId('market-confirm-order'));
   await waitFor(() => expect(act.confirm).toHaveBeenCalledWith('buy-1'));
-  fireEvent.click(within(row('sell-1')).getByTestId('market-cancel-order'));
+  fireEvent.click(row('sell-1'));
+  fireEvent.click(screen.getByTestId('market-cancel-order'));
   await waitFor(() => expect(act.cancel).toHaveBeenCalledWith('sell-1'));
 });
 
@@ -167,6 +167,7 @@ test('401：按钮动作提示登录，不把服务端错误码甩给用户', as
   });
   const data = serverData({ prices: { e1: { price: 40, at: T } } });
   render(<Harness initial={data} eggs={[egg('e1', 'me', { listed: true })]} initialTab="mine" act={act} />);
+  fireEvent.click((document.querySelector('[data-testid="market-my-listing"]') as Element));
   fireEvent.click(screen.getByTestId('market-unlist'));
   await waitFor(() => expect(screen.getByText('请先登录后再操作')).toBeTruthy());
   expect(screen.queryByText(/UNAUTHENTICATED/)).toBeNull();
@@ -178,6 +179,7 @@ test('网络失败：提示可重试文案，按钮恢复可用', async () => {
   });
   const data = serverData({ prices: { e1: { price: 40, at: T } } });
   render(<Harness initial={data} eggs={[egg('e1', 'me', { listed: true })]} initialTab="mine" act={act} />);
+  fireEvent.click((document.querySelector('[data-testid="market-my-listing"]') as Element));
   fireEvent.click(screen.getByTestId('market-unlist'));
   await waitFor(() => expect(screen.getByText('网络连接失败，请重试')).toBeTruthy());
   expect(screen.getByTestId('market-unlist')).not.toBeDisabled();

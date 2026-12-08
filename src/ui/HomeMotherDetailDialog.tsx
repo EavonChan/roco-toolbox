@@ -185,15 +185,18 @@ export function HomeMotherDetailDialog({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="母本详情"
+        aria-label="配窝卡片"
         className="relative flex max-h-[62%] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[color:var(--color-hero-line)] bg-white"
         style={{ boxShadow: 'var(--shadow-sheet)' }}
         data-testid="home-mother-dialog"
       >
         <div
-          className="relative flex h-9 shrink-0 items-center justify-end border-b border-[color:var(--color-hero-line)]"
+          className="relative flex h-9 shrink-0 items-center justify-between border-b border-[color:var(--color-hero-line)]"
           data-testid="home-mother-dialog-head"
         >
+          <h2 className="pl-3 text-sm font-bold text-slate-700" data-testid="home-mother-dialog-title">
+            配窝卡片
+          </h2>
           <span aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--color-sheet-rule)]" />
           <button
             type="button"

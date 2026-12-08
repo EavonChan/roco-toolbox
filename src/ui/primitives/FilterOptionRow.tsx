@@ -45,6 +45,12 @@ export interface FilterOptionRowProps {
   showCount?: boolean;
   /** 图标 chip 是否叠加计数徽标（背包默认不叠加，集市叠加）。 */
   showIconCount?: boolean;
+  /**
+   * 图标 chip 的选中态（2026-12-08 用户标注）：
+   * - `fill`（默认）：选中盖绿色底，背包沿用；
+   * - `outline`：选中只留深色描边，奖牌本身不变色，集市体型 / 声音用。
+   */
+  selectedTone?: 'fill' | 'outline';
 }
 
 export function FilterOptionRow({
@@ -62,6 +68,7 @@ export function FilterOptionRow({
   testIdPrefix,
   showCount = false,
   showIconCount = false,
+  selectedTone = 'fill',
 }: FilterOptionRowProps) {
   const hasSelectedFilter = Array.from(selected).some((id) => id.startsWith(`${kind}:`));
 
@@ -112,7 +119,9 @@ export function FilterOptionRow({
                 data-testid={testId}
                 className={`relative inline-flex min-h-[31px] shrink-0 items-center justify-center rounded-md border-2 px-1 transition disabled:cursor-not-allowed disabled:opacity-30 ${
                   on
-                    ? 'border-emerald-500 bg-emerald-100 shadow-sm'
+                    ? selectedTone === 'outline'
+                      ? 'border-slate-800 bg-transparent'
+                      : 'border-emerald-500 bg-emerald-100 shadow-sm'
                     : 'border-transparent bg-transparent'
                 }`}
                 title={`${tag.label} ${count} 只`}

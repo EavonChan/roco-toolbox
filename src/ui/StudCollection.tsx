@@ -22,6 +22,7 @@ export function StudCollection({
       expandedGroupId={expandedGroupId}
       onToggleGroup={onToggleGroup}
       onGoImport={() => onNavigate({ type: 'open-profile', section: 'data' })}
+      onNavigate={onNavigate}
     />
   );
 }

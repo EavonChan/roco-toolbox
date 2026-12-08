@@ -14,7 +14,7 @@
 export type AppPage = 'dashboard' | 'home' | 'collection' | 'nearby' | 'groups' | 'profile';
 
 /** 集市页内的二级视图：我的货架 / 我的订单（2026-12-07 我的页四入口）。 */
-export type MarketView = 'mine' | 'orders';
+export type MarketView = 'browse' | 'mine' | 'orders';
 
 export type CollectionLocation =
   | { kind: 'mothers'; status: 'missing' | 'collecting' | 'collected'; eggGameId?: number }

@@ -1,7 +1,8 @@
-import { bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
+import '../theme/base-tokens.css';
+import '../theme/portrait-card.css';
+import { bodyMedalIconByLabel, voiceMedalIconByLabel, GREEN_NEST_ICON } from '../../domain/petIcons';
 import type { EggDemand } from '../../shared/eggMatching';
 import { PetAvatar } from '../PetAvatar';
-import { GREEN_NEST_ICON } from '../../domain/petIcons';
 
 export interface EggDemandCardProps {
   demand: EggDemand;
@@ -11,34 +12,75 @@ export interface EggDemandCardProps {
   onOpen: (demand: EggDemand) => void;
 }
 
-/** Approved prototype: portrait 56px, name 11px, metadata 10px, medals 16px. */
+/**
+ * 换蛋需求卡（2026-12-08 用户标注：与精灵背包竖屏卡**同款样式**）。
+ *
+ * 直接复用 `.pet-card-portrait` 及其内部几何（卡高 121、内边距 4、圆角 14、头像 58、
+ * 名字 12、详情 10、底注 9），所以卡宽 / 卡高 / 元素位置和背包卡是同一份 CSS 算出来的，
+ * 不另写一套。
+ *
+ * 头部通栏：左边空着（需求没有蛋组），右边第一行是绿窝 + 性格（绿窝硬要求在性格左侧），
+ * 第二行是体型 / 声音奖牌——对应背包卡右侧的性别+性格 → 奖牌 → 稀有度。
+ */
 export function EggDemandCard({ demand, name, ownerLabel, statusLabel, onOpen }: EggDemandCardProps) {
   const bodyIcon = bodyMedalIconByLabel(demand.body);
   const voiceIcon = voiceMedalIconByLabel(demand.voice);
+  const natures = demand.natures.join(' / ');
+  // 2026-12-08 标注：卡面不再写「已收 x/y」
+  const detail = ownerLabel ?? '';
 
   return (
     <button
       type="button"
       onClick={() => onOpen(demand)}
-      className="flex min-w-0 flex-col items-stretch overflow-hidden rounded-xl border border-slate-200 bg-white text-center shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+      className="pet-card-portrait text-left"
+      data-gender="未知"
       data-demand-id={demand.id}
+      aria-label={`${name} ${statusLabel}`}
+      title={detail}
     >
-      <span className="flex items-center justify-center pb-0.5 pt-1.5">
-        <PetAvatar gameId={demand.eggGameId} name={name} size={56} />
-      </span>
-      <span className="truncate px-1 text-[11px] font-semibold leading-[15px] text-slate-800">{name}</span>
-      <span className="min-h-[15px] px-0.5 py-px text-[10px] leading-[14px] text-slate-600">
-        {demand.natures.join(' / ') || '不挑性格'}
-      </span>
-      <span className="flex h-[19px] items-center justify-center gap-[3px]">
-        {bodyIcon ? <img src={bodyIcon} alt={demand.body} className="size-4 object-contain" /> : null}
-        {voiceIcon ? <img src={voiceIcon} alt={demand.voice} className="size-4 object-contain" /> : null}
-        {demand.greenNest ? <img src={GREEN_NEST_ICON} alt="绿窝" className="size-4 object-contain"/> : null}
-      </span>
-      <span className="mb-[3px] px-1 text-[10px] leading-4 text-slate-500">
-        {ownerLabel ? `${ownerLabel} · ` : ''}已收 {demand.fulfilled}/{demand.quantity}
-      </span>
-      <span className="mt-auto bg-emerald-50 px-1 text-[10px] leading-5 text-emerald-700">{statusLabel}</span>
+      <header className="pc-head" data-testid="egg-demand-head">
+        <div className="pc-left" />
+        <div className="pc-right">
+          <div className="pc-natureline">
+            {demand.greenNest ? (
+              <span className="pc-gender" title="绿窝">
+                <img src={GREEN_NEST_ICON} alt="绿窝" className="pc-medal" />
+              </span>
+            ) : null}
+            {natures ? (
+              <span className="pc-nature" title={natures}>
+                {natures}
+              </span>
+            ) : null}
+          </div>
+
+          {bodyIcon || voiceIcon ? (
+            <span className="pc-medals">
+              {bodyIcon ? <img className="pc-medal" src={bodyIcon} alt={demand.body} title={demand.body} /> : null}
+              {voiceIcon ? <img className="pc-medal" src={voiceIcon} alt={demand.voice} title={demand.voice} /> : null}
+            </span>
+          ) : null}
+        </div>
+      </header>
+
+      <div className="pc-avatar">
+        <PetAvatar gameId={demand.eggGameId} name={name} size={58} />
+      </div>
+
+      <h3 className="pc-name" title={name}>
+        <span className="pc-name-text">{name}</span>
+      </h3>
+
+      {detail ? (
+        <div className="pc-detail">
+          <span className="pc-detail-text">{detail}</span>
+        </div>
+      ) : null}
+
+      <div className="pc-footer">
+        <span className="pc-footer-inner">{statusLabel}</span>
+      </div>
     </button>
   );
 }

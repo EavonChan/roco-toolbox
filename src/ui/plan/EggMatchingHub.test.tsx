@@ -26,8 +26,7 @@ test('uses approved hub levels and species names, with stock as a utility entry'
   expect(onGoPlan).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('菊花梨蛋')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /菊花梨/ }));
-  expect(screen.getByRole('dialog', { name: '需求详情' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: '调整需求' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: '调整需求' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '撤回' })).toBeTruthy();
   expect(screen.queryByText('去旧需求中心')).toBeNull();
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
@@ -316,7 +315,12 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     const filters = screen.getByTestId('egg-hub-filters');
     expect(within(filters).getByRole('searchbox')).toBeTruthy();
     expect(within(filters).queryByText('集市')).toBeNull();
-    expect(within(screen.getByTestId('egg-hub-main')).getByTestId('egg-hub-entries')).toBeTruthy();
+    // 2026-12-08 用户标注：蛋仓 / 货架 / 订单的计数搬进右侧标题栏，主区不再重复一行
+    expect(within(rail).getByTestId('egg-hub-entries')).toBeTruthy();
+    expect(within(rail).getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓');
+    expect(within(rail).getByTestId('egg-hub-entry-shelf')).toHaveTextContent('货架');
+    expect(within(rail).getByTestId('egg-hub-entry-orders')).toHaveTextContent('订单');
+    expect(within(screen.getByTestId('egg-hub-main')).queryByTestId('egg-hub-entries')).toBeNull();
     expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();
 
     fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));

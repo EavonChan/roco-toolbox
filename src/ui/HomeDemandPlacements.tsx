@@ -175,7 +175,7 @@ function DemandEggCard({
         className="absolute inset-x-1 top-[70px] truncate text-center text-[9px] leading-3 text-slate-400"
         data-testid="home-demand-source"
       >
-        来自「{demand.groupName ?? '需求单'}」 · {demanderLabel}
+        来自「{demand.groupName ?? '收集小组'}」 · {demanderLabel}
       </p>
     </article>
   );
@@ -565,7 +565,7 @@ export function HomeDemandPlacements({ snapshots, labelOf }: HomeDemandPlacement
         ) : null}
         {!preferred && pickPreferences.fallback[rowKey] ? (
           <p className="mt-1 text-[10px] text-amber-700" data-testid="home-demand-pick-fallback">
-            你接单时选的那颗蛋本机排不上（窝位或占用变了），已按默认配对。
+            你在小组页选的那颗蛋本机排不上（窝位或占用变了），已按默认配对。
           </p>
         ) : null}
 

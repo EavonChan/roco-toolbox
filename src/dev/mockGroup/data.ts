@@ -246,6 +246,27 @@ export function createEggWorkflow(now = Date.now()): EggWorkflowState {
     eggRecord(eggC, 'egg-lin-2', MOCK_LIN, 'uid:20001', true),
     eggRecord(eggB, 'egg-yu-1', MOCK_YU, 'uid:30001', true),
     eggRecord(eggC, 'egg-yu-2', MOCK_YU, 'uid:30001', true),
+    // 预览用：100 颗已上架的同种蛋（2026-12-08，用于验证集市/货架/订单列表）
+    // 预览用：100 颗铺到多个物种，偶数属于本号（货架用）、奇数归到别的号（集市用）
+    ...Array.from({ length: 100 }, (_, i) =>
+      eggRecord(
+        speciesAt(i % 8),
+        `egg-bulk-${i}`,
+        i % 2 === 0 ? MOCK_ME : 'uid:20001',
+        i % 2 === 0 ? 'uid:10001' : 'uid:20001',
+        true,
+      ),
+    ).map((egg, i): WorkflowEgg => ({
+      ...egg,
+      provenance: i % 5 === 0 ? 'self-bred' : 'external',
+      // 2026-12-08：预览数据补齐性格 / 体型 / 声音（奖牌）与身高体重，否则卡片样式没法判
+      labelSource: 'system',
+      nature: ['平和', '固执', '勇敢', '淘气', '马虎', '冷静', '天真', '稳重'][i % 8],
+      body: (['大块头', '小不点', '满体重', '零体重'] as const)[i % 4],
+      voice: (['婉转声', '粗嗓门', '+100', '-100'] as const)[i % 4],
+      heightCm: 30 + (i % 9) * 2,
+      weightGrams: 1200 + (i % 7) * 150,
+    })),
   ];
 
   const demands: EggWorkflowState['demands'] = [

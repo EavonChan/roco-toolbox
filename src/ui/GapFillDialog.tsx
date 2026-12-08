@@ -52,6 +52,8 @@ export interface GapFillDialogProps {
   onClose: () => void;
   /** 「加入配窝建议 / 加入计划」：把这条线记进计划（route 可省，右上卡只记链） */
   onAddToPlan?: (route?: GapRoute) => void;
+  /** 去集市筛选（2026-12-08） */
+  onGoMarket?: () => void;
   /** 自定义 eyebrow：看板种公推荐写「种公推荐 · 怎么补」 */
   eyebrow?: string;
   /**
@@ -168,27 +170,38 @@ function TargetCard({ target }: { target: GapTargetView }) {
  */
 function HelpCard({
   onAddToPlan,
+  onGoMarket,
 }: {
   onAddToPlan?: () => void;
+  onGoMarket?: () => void;
 }) {
-  if (!onAddToPlan) return null;
+  if (!onAddToPlan && !onGoMarket) return null;
   return (
     <div
-      className="flex w-full min-w-0 flex-col justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-1.5"
+      className="flex w-full min-w-0 flex-col justify-between gap-1 rounded-xl border border-emerald-200 bg-emerald-50 p-1.5"
       data-testid="gap-help-card"
     >
-      <span className="text-[10px] font-medium leading-3 text-emerald-700">加入计划</span>
-      <p className="mt-1 text-[10px] leading-4 font-semibold text-emerald-800" data-testid="gap-help-main">
-        记到「收集 · 母本」的计划里
-      </p>
-      <button
-        type="button"
-        onClick={onAddToPlan}
-        data-testid="gap-add-to-plan-card"
-        className="mt-1 min-h-[24px] rounded-lg border border-emerald-300 bg-white px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
-      >
-        加入计划 ›
-      </button>
+      {/* 2026-12-08 标注：去掉「加入计划」标签与「记到收集计划里」，保留加入计划并新增去集市筛选 */}
+      {onAddToPlan ? (
+        <button
+          type="button"
+          onClick={onAddToPlan}
+          data-testid="gap-add-to-plan-card"
+          className="min-h-[24px] rounded-lg border border-emerald-300 bg-white px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
+        >
+          加入计划 ›
+        </button>
+      ) : null}
+      {onGoMarket ? (
+        <button
+          type="button"
+          onClick={onGoMarket}
+          data-testid="gap-go-market"
+          className="min-h-[24px] rounded-lg border border-emerald-300 bg-white px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
+        >
+          去集市筛选
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -308,6 +321,7 @@ export function GapFillDialog({
   collectedGroupIds = new Set<number>(),
   onClose,
   onAddToPlan,
+  onGoMarket,
   eyebrow,
   targetReady = true,
   studCandidates,
@@ -385,7 +399,7 @@ export function GapFillDialog({
                 candidates={studCandidates}
                 onSelect={onSelectStud}
                 aside={
-                  <HelpCard onAddToPlan={onAddToPlan} />
+                  <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} />
                 }
               />
             </div>
@@ -395,7 +409,7 @@ export function GapFillDialog({
             data-testid="gap-top-row"
           >
             <TargetCard target={target} />
-            <HelpCard onAddToPlan={onAddToPlan} />
+            <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} />
           </div>
           )}
 

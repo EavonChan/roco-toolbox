@@ -272,7 +272,8 @@ describe('GapFillDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
-  test('母本缺口右上卡改成「加入计划」，不再引导去小组求助（2026-11-24）', () => {
+  test('母本缺口右上卡改成「去集市筛选」，不再引导去小组求助（2026-12-08）', () => {
+    const onGoMarket = vi.fn();
     const onAddToPlan = vi.fn();
     render(
       <GapFillDialog
@@ -280,13 +281,18 @@ describe('GapFillDialog', () => {
         fill={{ ...emptyFill, self: route() }}
         onClose={() => {}}
         onAddToPlan={onAddToPlan}
+        onGoMarket={onGoMarket}
       />,
     );
     const card = screen.getByTestId('gap-help-card');
+    // 2026-12-08 标注：旧文案移除，卡片里留「去集市筛选」
+    expect(card).not.toHaveTextContent('记到「收集 · 母本」的计划里');
     expect(card).toHaveTextContent('加入计划');
-    expect(card).toHaveTextContent('记到「收集 · 母本」的计划里');
+    expect(card).toHaveTextContent('去集市筛选');
     expect(within(card).queryByText('小组求助')).toBeNull();
-    fireEvent.click(screen.getByTestId('gap-add-to-plan-card'));
-    expect(onAddToPlan).toHaveBeenCalledTimes(1);
+    // 两个按钮都在：加入计划 + 去集市筛选
+    expect(screen.getByTestId('gap-add-to-plan-card')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('gap-go-market'));
+    expect(onGoMarket).toHaveBeenCalledTimes(1);
   });
 });
