@@ -4,6 +4,7 @@ import type { SpeciesEntry } from '../../domain/types';
 import { birthLogOf, type BirthRecord } from '../../shared/birthLog';
 import { isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { batchLabelScope, inferLabelsFromParents, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
+import { isPendingLabelEgg } from '../market/tradable';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { applyCaptureSnapshot, LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
 import { hasAcademyParent, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
@@ -153,7 +154,9 @@ export function pendingEggsOf(
   gameAccountKey: string,
 ): WorkflowEgg[] {
   const ids = new Set(pendingLabelEggIds(state, accountId, gameAccountKey));
-  return stockEggsOf(state, accountId, gameAccountKey).filter((egg) => ids.has(egg.id));
+  return stockEggsOf(state, accountId, gameAccountKey).filter(
+    (egg) => ids.has(egg.id) || isPendingLabelEgg(egg),
+  );
 }
 
 /** 串窝蛋单独一区：不可勾、标「串窝」。 */

@@ -10,7 +10,7 @@ import { batchListEggs } from '../../shared/eggStore';
 import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { PairingPetCard, type PairCardPet } from '../NestPlanCard';
-import { TRADABLE_BLOCKED_TEXT, isTradableEgg, tradableBlockedReason } from '../market/tradable';
+import { TRADABLE_BLOCKED_TEXT, eggTradability, tradableBlockedReason } from '../market/tradable';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { useLandscape } from '../useWideLandscape';
@@ -349,7 +349,7 @@ function StockTab({
   }, [accountId, tools]);
   const keyword = stockQuery.trim();
   const visibleEggs = eggs
-    .filter((egg) => !onlyTradable || isTradableEgg(egg))
+    .filter((egg) => !onlyTradable || eggTradability(egg) === 'listable')
     .filter((egg) => !keyword || nameOf(species, egg.eggGameId).includes(keyword));
 
   const toggleGroup = (gameId: number) => {
@@ -485,7 +485,7 @@ function StockTab({
         </div>
       ) : (
         <p data-testid="egg-stock-empty" className="py-6 text-center text-xs text-slate-500">
-          还没有采集到背包蛋
+          {eggs.length ? '没有可上架的蛋，关掉「只看可上架」看待标注' : '还没有采集到背包蛋'}
         </p>
       )}
     </div>
@@ -557,6 +557,7 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
   const bodyIcon = bodyMedalIconByLabel(egg.body);
   const voiceIcon = voiceMedalIconByLabel(egg.voice);
   const blocked = tradableBlockedReason(egg);
+  const labelable = eggTradability(egg) === 'labelable';
   return (
     <button
       type="button"
@@ -589,7 +590,15 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
               className="size-3.5 shrink-0 object-contain"
             />
           ) : null}
-          {blocked ? (
+          {labelable ? (
+            <span
+              data-testid="egg-card-status"
+              data-tradable="pending"
+              className="shrink-0 rounded bg-sky-50 px-1 text-[8.5px] font-semibold leading-none text-sky-700"
+            >
+              待标注
+            </span>
+          ) : blocked ? (
             <span
               data-testid="egg-card-status"
               data-tradable="false"
@@ -599,7 +608,7 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
             </span>
           ) : null}
           {/* 2026-12-08 标注：「已上架」徽标挪到左上角 */}
-          {!blocked && egg.listed ? (
+          {!labelable && !blocked && egg.listed ? (
             <span
               data-testid="egg-card-tradable"
               className="shrink-0 rounded bg-emerald-50 px-1 text-[8.5px] font-semibold leading-none text-emerald-700"
@@ -650,7 +659,7 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
           </span>
         </span>
         {/* 状态条贴卡底，不再占内高（2026-12-08） */}
-        {blocked ? null : egg.listed ? null : (
+        {blocked || labelable ? null : egg.listed ? null : (
           <span
             data-testid="egg-card-tradable"
             className="absolute inset-x-0 bottom-0 text-center text-[8.5px] leading-[12px] text-slate-400"
@@ -818,6 +827,22 @@ function PendingTab({
                   <span className="flex w-full flex-col items-center text-[8.5px] leading-3 text-slate-500">
                     <span>{formatHeight(egg.heightCm)}</span>
                     <span>{formatWeight(egg.weightGrams)}</span>
+                  </span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    data-testid="pending-egg-open"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onOpenEgg(egg.id);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') onOpenEgg(egg.id);
+                    }}
+                    className="mt-0.5 rounded bg-emerald-50 px-1.5 text-[9px] leading-4 text-emerald-700"
+                  >
+                    标注
                   </span>
                 </label>
               );

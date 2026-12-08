@@ -239,6 +239,7 @@ export function createEggWorkflow(now = Date.now()): EggWorkflowState {
   const eggC = speciesAt(9);
 
   const eggMe1 = eggRecord(eggA, 'egg-me-1', MOCK_ME, 'uid:10001', true);
+  eggMe1.labelSource = 'manual';
   eggMe1.parents = {
     mother: {
       id: 'egg-me-1-mother', gameId: eggA.gameId, name: eggA.name,

@@ -83,6 +83,7 @@ function stateS1(): EggWorkflowState {
       egg('annotated', {
         nature: '平和', body: '大块头', voice: '婉转声',
         provenance: 'self-bred', greenNest: true, labelSource: 'manual', confidence: 'manual',
+        parents: parentsOf(parent('annotated-m', 3001), [parent('annotated-f', 3004)]),
       }),
       egg('batch-peer', { eggGameId: 3001 }),
       egg('pending', { eggGameId: 3002 }),
@@ -189,7 +190,8 @@ test('C2：默认只看可上架；关闭后恢复串窝 / 未标注，切页保
   expect(toggle).toHaveAttribute('aria-checked', 'false');
   expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(4);
   expect(screen.getAllByTestId('egg-stock-card').some((card) => card.getAttribute('data-egg-id') === 'chuanwo')).toBe(true);
-  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveAttribute('data-tradable', 'false');
+  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveAttribute('data-tradable', 'pending');
+  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('待标注');
   expect(within(cardOf('chuanwo')).getByTestId('egg-card-chuanwo')).toHaveTextContent('串窝');
 
   first.unmount();
@@ -281,12 +283,22 @@ test('AC-B8：生蛋记录可删单条；删除只影响记录，不影响蛋仓
 test('S1 待标注：左列候选父母、右列待标注蛋；串窝蛋单独区且不可勾', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  expect(screen.getAllByTestId('pending-pair')).toHaveLength(2);
-  expect(screen.getAllByTestId('pending-egg')).toHaveLength(1);
+  expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent('待标注2');
+  expect(screen.getAllByTestId('pending-pair')).toHaveLength(3);
+  expect(screen.getAllByTestId('pending-egg')).toHaveLength(2);
   expect(screen.getByTestId('pending-chuanwo')).toHaveTextContent('串窝');
   expect(screen.getByTestId('pending-chuanwo')).not.toHaveTextContent('本批剩');
   const chuanwo = screen.getByTestId('pending-chuanwo-egg');
   expect(within(chuanwo).queryByRole('checkbox')).toBeNull();
+});
+
+test('待标注列表里的蛋可以直接打开标注编辑器', () => {
+  renderPage();
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getAllByTestId('pending-egg-open')[0]);
+  expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('egg-detail-label'));
+  expect(screen.getByTestId('egg-label-editor')).toBeInTheDocument();
 });
 
 test('AC-D5/D6：选一对父母 + 勾一颗蛋 → 完成标注；蛋从待标注消失、配对重算', () => {
@@ -295,8 +307,8 @@ test('AC-D5/D6：选一对父母 + 勾一颗蛋 → 完成标注；蛋从待标�
   fireEvent.click(screen.getAllByTestId('pending-pair')[0]);
   fireEvent.click(screen.getByLabelText('选择 可爱猿的蛋'));
   fireEvent.click(screen.getByTestId('pending-complete'));
-  expect(screen.queryAllByTestId('pending-egg')).toHaveLength(0);
-  expect(screen.queryAllByTestId('pending-pair')).toHaveLength(0);
+  expect(screen.queryByLabelText('选择 可爱猿的蛋')).toBeNull();
+  expect(screen.getAllByTestId('pending-egg').map((egg) => egg.getAttribute('data-egg-id'))).not.toContain('pending');
   expect(screen.getByTestId('egg-store-notice')).toHaveTextContent('已标注 1 颗');
 
   fireEvent.click(screen.getByTestId('egg-store-tab-stock'));
@@ -378,14 +390,17 @@ test('AC-K2/K3：批量挂出只挂符合条件的蛋，弹窗给出 N/M/已标�
   expect(within(cardOf('annotated')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
   // 串窝 / 未标注的蛋不动；蛋仓仍展示，但标出不可交易原因
   expect(within(cardOf('chuanwo')).getByTestId('egg-card-status')).toHaveTextContent('串窝');
-  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('奖牌不齐');
+  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('待标注');
 });
 
 test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不进批量挂出候选', () => {
   const state: EggWorkflowState = {
     ...emptyEggWorkflow(),
     eggs: [
-      egg('ok', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual' }),
+      egg('ok', {
+        nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
+        parents: parentsOf(parent('ok-m', 3001), [parent('ok-f', 3004)]),
+      }),
       egg('shiny', {
         nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
         kind: 'shiny', specialCategory: 'shiny',
