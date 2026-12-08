@@ -15,6 +15,7 @@ import { shanghaiDayKey } from '../../../src/domain/market';
 import { listBlockedReason, type ListBlockedReason } from '../../../src/shared/eggStore';
 import type { WorkflowEgg } from '../../../src/shared/eggWorkflow';
 import { newId } from '../util';
+import { enqueueMarketEvent, marketEggName } from './events';
 
 export const INITIAL_POINTS = 100;
 export const SIGNIN_POINTS = 50;
@@ -549,8 +550,29 @@ export async function placeOrder(
   }
   const order = await readOrderRow(db, orderId);
   if (!order) throw new MarketError('ORDER_NOT_FOUND', '订单不存在');
+  const view = toOrder(order, input.buyerAccountId);
+  // 下单事件立即入队（不等 tick）；没有绑定群 / 事件写失败都不影响订单本身。
+  try {
+    await enqueueMarketEvent(db, {
+      order: {
+        id: view.id,
+        buyerAccountId: view.buyerAccountId,
+        sellerAccountId: view.sellerAccountId,
+        price: view.price,
+        createdAt: view.createdAt,
+        eggSnapshot: view.eggSnapshot,
+      },
+      kind: 'market.order.created',
+      targetAccountId: view.sellerAccountId,
+      otherAccountId: view.buyerAccountId,
+      message: `有人买了你的蛋：${marketEggName(view.eggSnapshot)} · ${view.price} 积分，请到「我的订单」点已发货`,
+      now,
+    });
+  } catch (error) {
+    console.error('market event:', error);
+  }
   return {
-    order: toOrder(order, input.buyerAccountId),
+    order: view,
     points: await readPoints(db, input.buyerAccountId, now),
   };
 }

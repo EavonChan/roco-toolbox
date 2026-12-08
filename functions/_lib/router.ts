@@ -23,6 +23,7 @@
  *   GET  /api/mother-groups             我加入的母本共享小组（需登录，只含母本组）
  *   GET  /api/collection-groups         我加入的小组（母本组 / 种公组，需登录）
  *   GET  /api/market/listings           在售挂单（需登录）
+ *   POST /api/market/tick               定时任务（外部每分钟调用，Bearer MARKET_TICK_TOKEN）
  *   POST /api/market/listings           上架（需登录；资格不合格带 reason）
  *   PATCH /api/market/listings/:id      改价（需登录；已有订单时 409）
  *   DELETE /api/market/listings/:id     下架（需登录；已有订单时 409）
@@ -51,6 +52,7 @@ import { handleCollectionGroups } from './collectionGroups';
 import { handleEggBotBridge } from './eggBotBridge';
 import { handleEvent, handleStats } from './events';
 import { handleMarket, handlePoints } from './market/http';
+import { handleMarketTick } from './market/tick';
 import { handleMotherGroups } from './motherGroups';
 import { handleSyncGet, handleSyncPut } from './sync';
 import { type Env, corsHeaders, fail, json, resolveOrigin } from './util';
@@ -95,6 +97,10 @@ export async function route(request: Request, env: Env): Promise<Response> {
   }
 
   // 集市一期：挂单 / 订单 / 积分（全部需登录，权限在 handler 内判定）
+  // tick 走独立密钥，不要求登录态，必须在 handleMarket 之前拦。
+  if (pathname === '/api/market/tick') {
+    return handleMarketTick(request, env);
+  }
   if (pathname === '/api/market' || pathname.startsWith('/api/market/')) {
     return handleMarket(request, env, origin);
   }
