@@ -4,7 +4,7 @@ import { EggMatchingHub } from './EggMatchingHub';
 import { EggStorePage } from './EggStorePage';
 import { deriveEggStoreState } from './eggStoreView';
 import { createDemand } from '../../shared/eggMatching';
-import { emptyEggWorkflow } from '../../shared/eggWorkflow';
+import { emptyEggWorkflow, type WorkflowEgg } from '../../shared/eggWorkflow';
 import { emptyMarketData } from '../market/marketModel';
 import { marketStore, resetMarketStoreForTest } from '../market/marketStore';
 const mutate = vi.fn().mockResolvedValue(undefined);
@@ -49,6 +49,8 @@ test('竖屏五个入口合并为一行：计划收集 / 集市 / 蛋仓 / 货�
   expect(within(nav).getByTestId('egg-hub-entry-shelf')).toHaveTextContent('货架');
   expect(within(nav).getByTestId('egg-hub-entry-orders')).toHaveTextContent('订单');
   fireEvent.click(within(nav).getByTestId('egg-hub-entry-stock'));
+  // 换蛋页蛋仓必须走新页（EggStorePage），不再渲染旧 EggStockPanel
+  expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
   // 2026-12-08 标注：蛋仓屏不再有「‹ 返回 + 我的蛋仓」标题，靠上方一行切走
   expect(screen.queryByRole('heading', { name: '我的蛋仓' })).toBeNull();
   expect(screen.getByTestId('egg-hub-nav')).toBeTruthy();
@@ -222,6 +224,8 @@ test('openStock：直接打开蛋仓屏，无「‹ 返回」，靠一行入口�
   const onStockOpened=vi.fn();
   const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened}/>);
   expect(onStockOpened).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
+  expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
   expect(screen.queryByRole('heading',{name:'我的蛋仓'})).toBeNull();
   expect(screen.queryByRole('button',{name:'‹ 返回'})).toBeNull();
   expect(screen.getByTestId('egg-hub-nav')).toBeTruthy();
@@ -239,6 +243,39 @@ test('openStock + onStockBack：仍保留调用方给的道路（横屏 railBack
   expect(screen.queryByRole('button',{name:'‹ 返回'})).toBeNull();
   expect(onStockBack).not.toHaveBeenCalled();
   view.unmount();
+});
+
+test('蛋仓屏只走 EggStorePage：家园蛋不进蛋仓，旧「已离开」不出现', () => {
+  const previous = state.eggs;
+  const stockEgg = (id: string, location: 'bag' | 'home', eggGameId: number): WorkflowEgg => ({
+    id,
+    accountId: 'a',
+    gameAccountKey: 'uid:a',
+    accountName: '我',
+    eggGameId,
+    nature: '固执',
+    body: '大块头',
+    voice: '婉转声',
+    provenance: 'self-bred',
+    confidence: 'manual',
+    kind: 'ordinary',
+    status: 'available',
+    listed: false,
+    location,
+    labelSource: 'manual',
+    leftHomeAt: location === 'home' ? 1 : undefined,
+  });
+  state.eggs = [stockEgg('home-egg', 'home', 3436)];
+  try {
+    const view = render(<EggMatchingHub {...props} openStock />);
+    expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
+    expect(screen.getByTestId('egg-stock-empty')).toBeInTheDocument();
+    expect(document.querySelector('[data-egg-id="home-egg"]')).toBeNull();
+    expect(screen.queryByText('已离开')).toBeNull();
+    view.unmount();
+  } finally {
+    state.eggs = previous;
+  }
 });
 
 test('没有 openStock 时停在换蛋主页（不擅自打开蛋仓）',()=>{

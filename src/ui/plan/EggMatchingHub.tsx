@@ -10,7 +10,8 @@ import { SearchField } from '../primitives/SearchField';
 import { EggDemandCard } from './EggDemandCard';
 import { EggDemandEditor } from './EggDemandEditor';
 import { useEggMatching } from './useEggMatching';
-import { EggStockPanel, EggMedals } from './EggStockPanel';
+import { EggMedals } from './EggStockPanel';
+import { EggStoreScreen } from './EggStockView';
 import { useEggStockSync } from './useEggStockSync';
 import { useLandscape } from '../useWideLandscape';
 import { MarketPane } from '../market/MarketPane';
@@ -116,7 +117,6 @@ export function EggMatchingHub({
 
   const demand = state.demands.find((d) => d.id === detailId);
   const mine = demand?.demanderAccountId === me;
-  const ownEggs = state.eggs.filter((e) => e.accountId === me && e.status !== 'transferred');
   const market = marketStore.use();
   /**
    * 蛋仓徽标 = 蛋仓总颗数（2026-12-08 口径更正）。
@@ -424,13 +424,14 @@ export function EggMatchingHub({
         </>
       )}
       {page === 'stock' ? (
-        <EggStockPanel
-          eggs={ownEggs}
-          species={species}
-          busy={api.busy}
-          mutate={act}
-          collapsibleFilterRail
-          railBack={{ label: stockBackLabel ?? '返回换蛋', onClick: leaveStock }}
+        <EggStoreScreen
+          api={api}
+          groupId={groupId}
+          me={me}
+          snapshots={snapshots}
+          onRetrySync={stock.retrySync}
+          onBack={leaveStock}
+          backLabel={stockBackLabel ?? '返回换蛋'}
         />
       ) : null}
       {demand ? (
