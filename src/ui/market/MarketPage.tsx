@@ -1218,6 +1218,15 @@ export function MarketPage({
               )}
             </div>
           </div>
+          {/* 2026-12-09 标注：筛选 / 排序展开时，点页外（其他按钮、蛋卡、搜索框）自动关闭 */}
+          {filtersOpen || sortOpen ? (
+            <div
+              className="fixed inset-0 z-20"
+              data-testid="market-popover-backdrop"
+              onClick={() => { setFiltersOpen(false); setSortOpen(false); }}
+              aria-hidden
+            />
+          ) : null}
           {filtersOpen ? (
             <div
               className="absolute right-0 top-full z-30 mt-1 w-[min(21rem,92vw)] max-h-[60vh] space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
