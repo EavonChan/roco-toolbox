@@ -265,6 +265,7 @@ test('2026-12-09 三分类：可上架 / 待标注 / 不可交易，标注后升
       egg('missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'manual', parents }),
       egg('no-parents', { body: '大块头', voice: '婉转声', labelSource: 'manual' }),
       egg('system-guess', { body: '大块头', voice: '婉转声', labelSource: 'system', parents }),
+      egg('system-missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'system', parents }),
       egg('shiny', { kind: 'shiny', body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
       egg('chuanwo', { chuanwo: true, body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
     ],
@@ -274,10 +275,11 @@ test('2026-12-09 三分类：可上架 / 待标注 / 不可交易，标注后升
   expect(eggTradability(byId('missing-voice'))).toBe('labelable');
   expect(eggTradability(byId('no-parents'))).toBe('labelable');
   expect(eggTradability(byId('system-guess'))).toBe('labelable');
+  expect(eggTradability(byId('system-missing-voice'))).toBe('labelable');
   expect(eggTradability(byId('shiny'))).toBe('untradable');
   expect(eggTradability(byId('chuanwo'))).toBe('untradable');
   expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id).sort()).toEqual([
-    'missing-voice', 'no-parents', 'system-guess',
+    'missing-voice', 'no-parents', 'system-guess', 'system-missing-voice',
   ]);
 
   const upgraded = labelEggManually(state, 'A', 'missing-voice', {

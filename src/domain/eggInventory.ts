@@ -65,9 +65,9 @@ export function inventoryFromSnapshot(snapshot: AccountSnapshot, accountId: stri
      *   赠送，需回来收紧这条规则。
      * 来源：src/pcap-decoder/tools/pcap-json-app/src/core.js:735-736。
      */
-    provenance: raw.sourceType === '巢穴'
-      ? 'self-bred'
-      : raw.sourceType === '交换' || raw.sourceType === '赠送' ? 'external' : 'unknown',
+    provenance: raw.sourceType === '交换' || raw.sourceType === '赠送'
+      ? 'external'
+      : raw.sourceType === '巢穴' ? 'self-bred' : 'unknown',
       confidence: 'system', kind: capturedEggKind(raw), specialCategory: capturedEggSpecialCategory(raw),
       status: 'available', listed: false,
       isOrdinary:raw.isOrdinary,isShiny:raw.isShiny,preciousEggType:raw.preciousEggType,specialEggConfId:raw.specialEggConfId,appearanceType:raw.appearanceType,extensionType:raw.extensionType,activityEggType:raw.activityEggType,
