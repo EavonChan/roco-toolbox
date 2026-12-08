@@ -22,9 +22,36 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { reportChecklists } from "../tools/checklist-freshness.mjs";
 
 /** 计入「代码」的目录（相对仓库根）。 */
 export const CODE_DIRS = ["src/", "scripts/", "functions/", "android-shell/", "tools/"];
+
+/**
+ * 代码目录（文件数/行数只统计这些；新增顶级代码目录必须同步）
+ * 最近核对：2026-12-08
+ * 核对方式：`ls -d src scripts functions android-shell tools`
+ * 下次核对：新增/重命名代码目录后，或每季度
+ */
+const CHECKLISTS = [
+  { name: "代码目录", checkedAt: "2026-12-08", items: CODE_DIRS },
+  /**
+   * 禁区示例路径（对应下面 FORBIDDEN 的前缀；文件消失说明禁区规则要复核）
+   * 最近核对：2026-12-08
+   * 核对方式：`git ls-files .github/CONTRIBUTING.md scripts/deploy-web.mjs functions/schema.sql android-shell/app/build.gradle`
+   * 下次核对：禁区目录增删/改名后，或每季度
+   */
+  {
+    name: "禁区示例路径",
+    checkedAt: "2026-12-08",
+    items: [
+      ".github/CONTRIBUTING.md",
+      "scripts/deploy-web.mjs",
+      "functions/schema.sql",
+      "android-shell/app/build.gradle",
+    ],
+  },
+];
 
 /** 根目录配置文件（`package.json`、`vite.config.*` 等）。 */
 const ROOT_CONFIG_RE =
@@ -58,6 +85,7 @@ export function parseArgs(raw) {
     maxLines: 400,
     blockFiles: 30,
     blockLines: 1500,
+    strict: false,
   };
   const flags = raw.filter((x) => x.startsWith("--"));
   for (const arg of flags) {
@@ -67,6 +95,7 @@ export function parseArgs(raw) {
     else if (key === "max-lines") opts.maxLines = Number(value);
     else if (key === "block-files") opts.blockFiles = Number(value);
     else if (key === "block-lines") opts.blockLines = Number(value);
+    else if (key === "strict") opts.strict = true;
     else throw new Error(`未知参数：--${key}`);
   }
   return opts;
@@ -118,9 +147,12 @@ export function main(argv = process.argv.slice(2)) {
   }
 
   if (!ref) {
-    console.error("用法：node scripts/review-pr.mjs <ref> [--base=test]");
+    console.error("用法：node scripts/review-pr.mjs <ref> [--base=test] [--strict]");
     return 2;
   }
+
+  const freshness = reportChecklists(CHECKLISTS, { strict: opts.strict, root: process.cwd() });
+  if (freshness.shouldExit) return 1;
 
   const head = git(["rev-parse", "--verify", `${ref}^{commit}`]);
   if (head.code !== 0) {
