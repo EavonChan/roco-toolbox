@@ -3,13 +3,11 @@ import type { HomePair, HomeResident, OwnedPet } from '../domain/types';
 import { buildHomePairClusters, type HomePairCluster, type HomePairNode } from './HomePairDiagram';
 import {
   missingPetsOfPair,
-  MotherClickCard,
   NatureChips,
+  PairClickCard,
   pairNaturesOf,
-  petCardOf,
   voiceOfPair,
 } from './HomePairPets';
-import { PairingPetCard } from './NestPlanCard';
 import { pairingColor } from './pairingColors';
 import { useHomePairSplit } from './useWideLandscape';
 import { HomeMotherDetailDialog } from './HomeMotherDetailDialog';
@@ -134,22 +132,30 @@ function SharedStudLayout({
             <PetHint node={female} />
           </div>
         )}
-        <MotherClickCard node={female} partners={partners} onOpen={onOpenMother} />
+        <PairClickCard node={female} partners={partners} onOpen={onOpenMother} />
       </div>
     );
   };
 
+  /** 点种公时用和她配对的第一只母本作为悬浮窗锚点（一只公配多母时取第一个窝） */
+  const motherOfMale = (male: HomePairNode): HomePairNode =>
+    females.find((female) => (partnerMap.get(female.actorId) ?? []).includes(male)) ?? females[0];
+
   // 种公卡片上方不写文案：只保留卡片本身，配了几只母本由页头统一说明
-  const maleCard = (male: HomePairNode) => (
-    <div key={male.actorId} className="flex min-w-0 flex-col gap-1">
-      <PairingPetCard
-        pet={petCardOf(male)}
-        collectedGroupIds={new Set()}
-        academy={male.academy}
-        home
-      />
-    </div>
-  );
+  const maleCard = (male: HomePairNode) => {
+    const anchor = motherOfMale(male);
+    return (
+      <div key={male.actorId} className="flex min-w-0 flex-col gap-1">
+        <PairClickCard
+          node={male}
+          anchor={anchor}
+          partners={partnerMap.get(anchor.actorId) ?? []}
+          onOpen={onOpenMother}
+          testId="home-pair-stud-clickable"
+        />
+      </div>
+    );
+  };
 
   return (
     <li
@@ -236,13 +242,14 @@ function TriplePairCard({
                 )}
               </div>
               {isMother ? (
-                <MotherClickCard node={node} partners={partners} onOpen={onOpenMother} />
+                <PairClickCard node={node} partners={partners} onOpen={onOpenMother} />
               ) : (
-                <PairingPetCard
-                  pet={petCardOf(node)}
-                  collectedGroupIds={new Set()}
-                  academy={node.academy}
-                  home
+                <PairClickCard
+                  node={node}
+                  anchor={females[0] ?? node}
+                  partners={females[0] ? partnerMalesOf(cluster, females[0]) : []}
+                  onOpen={onOpenMother}
+                  testId="home-pair-stud-clickable"
                 />
               )}
             </div>
@@ -296,12 +303,13 @@ function VerticalPairCard({
             <PetHint node={female} />
           </div>
         )}
-        <MotherClickCard node={female} partners={partners} onOpen={onOpenMother} />
-        <PairingPetCard
-          pet={petCardOf(male)}
-          collectedGroupIds={new Set()}
-          academy={male.academy}
-          home
+        <PairClickCard node={female} partners={partners} onOpen={onOpenMother} />
+        <PairClickCard
+          node={male}
+          anchor={female}
+          partners={partners}
+          onOpen={onOpenMother}
+          testId="home-pair-stud-clickable"
         />
       </div>
     </li>
@@ -408,7 +416,7 @@ function HomePairCard({
           data-testid="home-pair-females"
         >
           {firstMother ? (
-            <MotherClickCard node={firstMother} partners={firstPartners} onOpen={onOpenMother} />
+            <PairClickCard node={firstMother} partners={firstPartners} onOpen={onOpenMother} />
           ) : null}
           {females.slice(1).map((female) => (
             <div key={female.actorId} className="flex min-w-0 flex-col gap-1">
@@ -424,7 +432,7 @@ function HomePairCard({
               ) : (
                 <PetHint node={female} />
               )}
-              <MotherClickCard node={female} partners={males} onOpen={onOpenMother} />
+              <PairClickCard node={female} partners={males} onOpen={onOpenMother} />
             </div>
           ))}
         </div>
@@ -433,12 +441,13 @@ function HomePairCard({
           data-testid="home-pair-males"
         >
           {males.map((male) => (
-            <PairingPetCard
+            <PairClickCard
               key={male.actorId}
-              pet={petCardOf(male)}
-              collectedGroupIds={new Set()}
-              academy={male.academy}
-              home
+              node={male}
+              anchor={firstMother ?? male}
+              partners={firstPartners}
+              onOpen={onOpenMother}
+              testId="home-pair-stud-clickable"
             />
           ))}
         </div>

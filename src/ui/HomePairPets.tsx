@@ -1,3 +1,5 @@
+import type { NestPet } from '../domain/nestPlan';
+import type { OwnedPet } from '../domain/types';
 import type { HomePairNode } from './HomePairDiagram';
 import { averageVoiceOf, PairingPetCard, type PairCardPet } from './NestPlanCard';
 
@@ -83,29 +85,39 @@ export function NatureChips({ natures }: { natures: NatureChance[] }) {
 }
 
 /**
- * 母本卡（2026-12-05 用户口径）：家园配窝卡里只有母本可点，点开是母本详情悬浮窗。
- * 不加绿点 / 任何标记，纯靠卡本身可点；键盘 Enter / 空格也能开。
+ * 可点开「配窝卡片」悬浮窗的精灵卡（2026-12-05 / 2026-12-07 用户口径）：
+ * 母本和种公都算入口，点哪张都打开同一张配窝卡片；不加任何标记，纯靠卡本身可点，
+ * 键盘 Enter / 空格也能开。
+ *
+ * `anchor` 是悬浮窗要展示的母本（点种公时也传这只），`partners` 是她的种公。
  */
-export function MotherClickCard({
+export function PairClickCard({
   node,
+  anchor = node,
   partners,
   onOpen,
+  testId = 'home-pair-mother-clickable',
 }: {
+  /** 卡片上显示的精灵（种公卡就是种公本身） */
   node: HomePairNode;
+  /** 悬浮窗展示的母本：点种公卡时传与她对应的母本，默认就是本卡 */
+  anchor?: HomePairNode;
   partners: readonly HomePairNode[];
   onOpen: (mother: HomePairNode, partners: readonly HomePairNode[]) => void;
+  /** 母本 / 种公卡用不同 testid，方便测试与样式分别定位 */
+  testId?: string;
 }) {
   return (
     <div
       role="button"
       tabIndex={0}
       className="min-w-0 cursor-pointer rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
-      data-testid="home-pair-mother-clickable"
-      onClick={() => onOpen(node, partners)}
+      data-testid={testId}
+      onClick={() => onOpen(anchor, partners)}
       onKeyDown={(event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
-        onOpen(node, partners);
+        onOpen(anchor, partners);
       }}
     >
       <PairingPetCard
@@ -116,4 +128,43 @@ export function MotherClickCard({
       />
     </div>
   );
+}
+
+/**
+ * 配窝建议里的 `NestPet` → 家园节点（2026-12-07 用户口径）：
+ * 看板点母本卡复用家园「母本详情」悬浮窗，但配窝建议给的是 `NestPet`，
+ * 悬浮窗要 `HomePairNode` 才能算子代与待补母本。
+ *
+ * 优先按「账号 + 物种 + 性格 + 分贝」找回真实背包个体（拿 `captureId` 去重、三维补全）；
+ * 找不到就用卡片字段拼一个最小个体，保证悬浮窗不因为缺实例而报错。
+ */
+export function homeNodeOfNestPet(pet: NestPet, allPets: readonly OwnedPet[]): HomePairNode {
+  const real = allPets.find(
+    (owned) =>
+      owned.account === pet.account &&
+      owned.gameId === pet.gameId &&
+      owned.nature === pet.nature &&
+      owned.voiceDb === pet.voiceDb,
+  );
+  return {
+    actorId: pet.key,
+    name: pet.name,
+    gender: pet.gender,
+    academy: false,
+    missing: false,
+    nature: pet.nature,
+    pet:
+      real ?? {
+        account: pet.account,
+        gameId: pet.gameId,
+        name: pet.name,
+        gender: pet.gender,
+        nature: pet.nature,
+        voiceDb: pet.voiceDb,
+        medalBody: pet.medalBody,
+        heightPercent: pet.heightPercent ?? undefined,
+        weightPercent: pet.weightPercent ?? undefined,
+        isShiny: false,
+      },
+  };
 }
