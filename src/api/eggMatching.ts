@@ -1,5 +1,5 @@
 import { authFetch } from './session';
-import { neutralGroupWords } from './collectionGroups';
+import { neutralGroupWords } from '../shared/neutralCopy';
 import type { EggWorkflowState } from '../shared/eggWorkflow';
 import { isDemandBody, isDemandVoice } from '../shared/collectionGroups';
 

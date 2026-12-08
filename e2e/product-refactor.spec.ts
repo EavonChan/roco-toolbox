@@ -29,7 +29,7 @@ test('旧共享记忆不影响看板求蛋：点「全部」落到收集 · 种�
   await expect(page.getByTestId('empty-state')).toBeVisible();
 });
 
-test('看板两类进度一步直达目标，种公求蛋已迁到小组', async ({ page }) => {
+test('看板两类进度一步直达目标；换蛋页只剩计划收集 / 集市 / 蛋仓', async ({ page }) => {
   await importSample(page);
 
   // 种公进度卡 → 收集 · 种公（种公阵列）；「合格种公」页已取消
@@ -43,17 +43,16 @@ test('看板两类进度一步直达目标，种公求蛋已迁到小组', async
   await expect(page.getByTestId('mother-chain-filter-uncollected')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('mother-search')).toBeVisible();
 
-  // 收集 · 种公只剩筛选 + 覆盖度 + 种公阵列；求蛋入口在小组 · 个人求种公
+  // 收集 · 种公只剩筛选 + 覆盖度 + 种公阵列
   await page.getByTestId('collection-kind-studs').click();
   await expect(page.getByTestId('stud-matrix')).toBeVisible();
   await expect(page.getByTestId('coverage-filter-card')).toBeVisible();
   await expect(page.getByTestId('coverage-groups-toggle')).toBeVisible();
   await expect(page.getByTestId('stud-tool-eggs')).toHaveCount(0);
-  // 2026-11-21：小组管理搬到「我的 · 小组」，原来的「小组」页签改名叫「换蛋」只剩广场
-  await page.getByRole('button', { name: '我的', exact: true }).click();
-  await page.getByTestId('profile-section-groups').click();
-  // 个人求蛋已删除：未登录取小组页只给登录 / 新建加入，不再有求种公清单
+  // 2026-12-08 S35：换蛋页签直接进，不再经「我的 · 小组」；没有蛋仓数据时给中性落点
+  await page.getByRole('button', { name: '换蛋', exact: true }).click();
   await expect(page.getByTestId('collection-groups')).toBeVisible();
+  await expect(page.getByTestId('group-login-hint')).toHaveCount(0);
   await expect(page.getByTestId('personal-eggs')).toHaveCount(0);
 });
 

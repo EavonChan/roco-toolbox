@@ -111,7 +111,7 @@ test('母本页：四列卡与三页签；未收集点卡看怎么补、可加�
   await firstRow.getByTestId('mother-plan-toggle').click();
   await expect(firstRow).toHaveAttribute('data-mother-status', 'planned');
 
-  // 收集中：同一张母本卡 + 小组/状态筛选；没有小组时给「去小组」提示
+  // 收集中：同一张母本卡 + 状态筛选（小组筛选已随小组下线删除）
   await page.getByTestId('mother-chain-filter-collecting').click();
   await expect(page.getByTestId('mother-collecting-view')).toBeVisible();
   await expect(page.getByTestId('mother-collecting-card')).toHaveCount(1);

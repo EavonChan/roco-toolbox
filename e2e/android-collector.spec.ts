@@ -120,7 +120,8 @@ test('角色精灵和分页蛋仓收齐后，内容连续稳定后自动停止�
   // 自动导入（2026-10-25）：弹窗等本机导入与云同步结束后才出现，按钮只剩「取消」
   await expect(done.getByTestId('capture-complete-outcome')).toContainText('导入完成');
   await expect(done.getByTestId('capture-complete-cloud')).toContainText('私有同步未开启');
-  await expect(done.getByTestId('capture-complete-group')).toContainText('小组资源');
+  // 小组下线（2026-12-08 S35）：完成弹窗不再有「小组资源」那一行
+  await expect(done.getByTestId('capture-complete-group')).toHaveCount(0);
   await expect(page.getByTestId('capture-progress')).toHaveCount(0);
   await expect(card.getByRole('button', { name: '开始采集', exact: true })).toBeVisible();
   await done.getByRole('button', { name: '取消', exact: true }).click();
