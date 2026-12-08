@@ -186,7 +186,7 @@ export function useClaimedDemands(): ClaimedDemandsState {
         cache = { accountId, items: merged, names: mergedNames, loadedAt: Date.now() };
         setItems(merged);
         setNames(mergedNames);
-        setError(failed > 0 ? `${failed} 个小组读取失败，先显示已读到的单` : '');
+        setError(failed > 0 ? `${failed} 份数据读取失败，先显示已读到的单` : '');
       } catch (cause) {
         // 中止是页面卸载 / 换号的正常结果，不能当成「读取失败」写进界面
         if (cancelled || controller.signal.aborted || requestRef.current !== requestId) return;

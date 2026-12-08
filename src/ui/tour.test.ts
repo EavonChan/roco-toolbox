@@ -22,9 +22,9 @@ describe('测试版不自动弹新手引导', () => {
 });
 
 // 2026-11-29 v7：「我的」页 Phase 1.5 改版，首屏结构 / 采集入口 / 同步入口全部换位置
-describe('教程大纲（v7）', () => {
-  test('版本号升到 7（改版后让老用户重看一次）', () => {
-    expect(TOUR_VERSION).toBe('7');
+describe('教程大纲（v8）', () => {
+  test('版本号升到 8（小组下线后让老用户重看一次）', () => {
+    expect(TOUR_VERSION).toBe('8');
   });
 
   test('首启：有采集桥 7 步（含同步 + 收尾），网页版 6 步（登录同步合并进第 2 步）', () => {
@@ -107,20 +107,20 @@ describe('教程大纲（v7）', () => {
     expect(homeStep?.body).toContain('跳');
   });
 
-  test('蛋仓入口那步明说门槛：要登录并加入小组', () => {
+  test('蛋仓入口那步明说门槛：要登录', () => {
     const steps = startStepsFor({ hasCapture: false, desktop: false });
     const eggStep = steps.find((step) => String(step.selector).includes('home-egg-stock'));
     expect(eggStep).toBeTruthy();
     expect(eggStep?.body).toContain('登录');
-    expect(eggStep?.body).toContain('小组');
+    expect(eggStep?.body).not.toContain('小组');
   });
 
-  test('各页步数：看板 2 / 家园 4 / 收集 3 / 附近 2 / 换蛋 4 / 我的 5', () => {
+  test('各页步数：看板 2 / 家园 4 / 收集 3 / 附近 2 / 换蛋 3 / 我的 5', () => {
     expect(TOUR_SEGMENTS.dashboard).toHaveLength(2);
     expect(TOUR_SEGMENTS.home).toHaveLength(4);
     expect(TOUR_SEGMENTS.collection).toHaveLength(3);
     expect(TOUR_SEGMENTS.nearby).toHaveLength(2);
-    expect(TOUR_SEGMENTS.groups).toHaveLength(4);
+    expect(TOUR_SEGMENTS.groups).toHaveLength(3);
     expect(TOUR_SEGMENTS.profile).toHaveLength(5);
   });
 
@@ -173,10 +173,9 @@ describe('教程大纲（v7）', () => {
       ...TOUR_SEGMENTS.groups.filter((step) => step.anchor === 'egg-matching-hub'),
       ...TOUR_SEGMENTS.groups.filter((step) => step.anchor === 'egg-hub-market-tab'),
       ...TOUR_SEGMENTS.groups.filter((step) => step.anchor === 'market-balance'),
-      ...TOUR_SEGMENTS.groups.filter((step) => String(step.selector).includes('group-feed-hint')),
-      ...TOUR_SEGMENTS.groups.filter((step) => String(step.selector).includes('group-edit-resources')),
+      ...TOUR_SEGMENTS.groups.filter((step) => String(step.selector).includes('egg-hub-nav')),
     ];
-    expect(conditional.length).toBeGreaterThanOrEqual(8);
+    expect(conditional.length).toBeGreaterThanOrEqual(7);
     for (const step of conditional) {
       expect(step.skipWhenMissing, `${step.id} 应标 skipWhenMissing`).toBe(true);
     }
@@ -200,36 +199,25 @@ describe('教程大纲（v7）', () => {
     }
   });
 
-  test('换蛋段：入组 / 集市 / 签到积分各有一步（组内广场已换成集市）', () => {
+  test('换蛋段：五个入口 / 集市 / 签到积分各一步', () => {
     const titles = TOUR_SEGMENTS.groups.map((step) => step.title).join('|');
-    expect(titles).toContain('入组');
+    expect(titles).toContain('入口');
     expect(titles).toContain('集市');
     expect(titles).toContain('积分');
   });
 
-  test('换蛋段「入组」之后补一步：把游戏账号绑到小组（机器人同步蛋仓的前提）', () => {
-    const steps = TOUR_SEGMENTS.groups;
-    const bindIndex = steps.findIndex((step) => step.id === 'group-bind');
-    const joinIndex = steps.findIndex((step) => step.id === 'group-join');
-    // 顺序：入组 → 绑定 → 集市 → 签到积分
-    expect(joinIndex).toBeGreaterThanOrEqual(0);
-    expect(bindIndex).toBe(joinIndex + 1);
-
-    const bind = steps[bindIndex];
-    expect(bind.title).toContain('绑');
-    // 按钮在「我的 · 小组」，不是换蛋页签
-    expect(bind.profileSection).toBe('groups');
-    expect(bind.selector).toContain('group-edit-resources');
-    // 必须讲清「不绑会怎样」，否则这一步的意义看不出来
-    expect(bind.body).toContain('机器人');
-    expect(bind.body).toContain('蛋仓');
-    // 用户「不知道这个怎么操作」：要有编号步骤，并写明可以多选
-    expect(bind.body).toContain('①');
-    expect(bind.body).toContain('②');
-    expect(bind.body).toContain('③');
-    expect(bind.body).toContain('多选');
-    // 按钮只在「已登录 + 已入组」时渲染
-    expect(bind.skipWhenMissing).toBe(true);
+  test('小组下线（2026-12-08）：教程里不再出现小组 / 组内广场 / 我的收集', () => {
+    const text = TOUR_SEGMENT_ORDER.flatMap((segment) => TOUR_SEGMENTS[segment])
+      .map((step) => `${step.title}${step.body}`)
+      .join('|');
+    expect(text).not.toContain('小组');
+    expect(text).not.toContain('组内广场');
+    expect(text).not.toContain('我的收集');
+    for (const segment of TOUR_SEGMENT_ORDER) {
+      for (const step of TOUR_SEGMENTS[segment]) {
+        expect(step.profileSection).not.toBe('groups');
+      }
+    }
   });
 
   test('家园段讲三块 + 蛋仓，不再说「分两页」', () => {
@@ -247,9 +235,9 @@ describe('教程大纲（v7）', () => {
     expect(TOUR_SEGMENTS.start).toBe(TOUR_SEGMENTS.start);
   });
 
-  test('全部步骤都能取到，且 id 不重复（网页 26 步 / 有采集桥 27 步）', () => {
+  test('全部步骤都能取到，且 id 不重复（网页 25 步 / 有采集桥 26 步）', () => {
     const web = TOUR_SEGMENT_ORDER.flatMap((segment) => TOUR_SEGMENTS[segment]);
-    expect(web).toHaveLength(26);
+    expect(web).toHaveLength(25);
 
     const capture = [
       ...startStepsFor({ hasCapture: true, desktop: false }),
@@ -257,7 +245,7 @@ describe('教程大纲（v7）', () => {
         (segment) => TOUR_SEGMENTS[segment],
       ),
     ];
-    expect(capture).toHaveLength(27);
+    expect(capture).toHaveLength(26);
 
     const ids = capture.map((step) => step.id);
     expect(new Set(ids).size).toBe(ids.length);

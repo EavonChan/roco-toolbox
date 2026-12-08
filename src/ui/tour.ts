@@ -3,7 +3,7 @@
  *
  * 这一版仍是一条任务线，但落点全部换成改版后的首屏结构：
  *   身份卡（注册 / 登录，或同步 / 切换账号 + 角色 chips）
- *   → 蛋仓 / 小组（一行两个）→ 采集 / 附近（一行两个）→ 设置四行。
+ *   → 蛋仓 / 积分 / 货架 / 订单（四个入口）→ 采集 / 附近（一行两个）→ 设置四行。
  *
  * 与 v6 的差别（改版后过时的描述一律删掉）：
  * - 不再有独立的「本机采集」「私有同步」卡：采集在采集卡里就地展开，同步收进身份卡的「同步」；
@@ -32,8 +32,10 @@ const TOUR_SEEN_PREFIX = 'roco.tourSeen.';
  *
  * 7 = 2026-11-29「我的」页 Phase 1.5 改版（首屏换成身份卡 / 蛋仓·小组 / 采集·附近 / 设置，
  *     删掉独立的本机采集与私有同步卡）：旧文案与旧锚点全部对不上，所有分段让用户重看一次。
+ * 8 = 2026-12-08 S35 小组下线：换蛋段重写（计划收集 / 集市 / 蛋仓 / 货架 / 订单），
+ *     不再有「我的 · 小组」「组内广场」「我的收集」这些说法。
  */
-export const TOUR_VERSION = '7';
+export const TOUR_VERSION = '8';
 
 /** 目标元素上挂的锚点属性；找不到时退化成居中说明卡（除非该步标了 skipWhenMissing）。 */
 export const TOUR_ANCHOR_ATTR = 'data-tour';
@@ -50,7 +52,7 @@ export type TourCollection =
   | { kind: 'mothers'; status: 'missing' | 'collecting' | 'collected' }
   | { kind: 'studs'; view: 'coverage' }
   | { kind: 'inventory' };
-export type TourProfileSection = 'groups' | 'identity' | 'data';
+export type TourProfileSection = 'identity' | 'data';
 
 /** 引导分段：`start` 是首启主线，其余与页签名一一对应。 */
 export type TourSegment = 'start' | TourPage;
@@ -171,7 +173,7 @@ export function startStepsFor(env: TourStartEnv): TourStep[] {
       title: '先让数据进来',
       body:
         '这个工具的一切都按你采集 / 同步进来的数据算，没有数据等于全空。先到「我的」：' +
-        '最上面是身份卡，下面是蛋仓 / 小组、采集 / 附近，最下面是设置。',
+        '最上面是身份卡，下面是蛋仓 / 积分 / 货架 / 订单四个入口，最下面是设置。',
       // 顶部页签是动态渲染的（data-tour={`tab-${id}`}），框整条导航比框单个页签稳
       anchor: 'tab-nav',
     },
@@ -189,13 +191,13 @@ export function startStepsFor(env: TourStartEnv): TourStep[] {
     {
       id: 'start-fix',
       title: '点开一张卡看「怎么补」',
-      body: '点开任意一张配窝卡 →「怎么补」：本号直配、跨号传蛋、组里谁能补。',
+      body: '点开任意一张配窝卡 →「怎么补」：本号直配、跨号传蛋、加入计划。',
       anchor: 'dashboard-nest',
     },
     {
       id: 'start-egg',
       title: '你孵的蛋在这儿',
-      body: '我们跳到「家园」：右上角「蛋仓」要登录并加入小组才看得到；自产 / 绿窝会打标，点开能标注和挂出。',
+      body: '我们跳到「家园」：右上角「蛋仓」要登录后才看得到；自产 / 绿窝会打标，点开能标注和挂出。',
       page: 'home',
       homeView: 'nests',
       selector: '[data-testid="home-egg-stock"]',
@@ -253,7 +255,7 @@ export const TOUR_SEGMENTS: Record<TourSegment, TourStep[]> = {
     {
       id: 'collection-mothers',
       title: '母本三种状态',
-      body: '未收集（含「其他号可补」）/ 收集中（计划·需求·已接单）/ 已收集；点未收集的卡进「怎么补」。',
+      body: '未收集（含「其他号可补」）/ 收集中（计划·进度）/ 已收集；点未收集的卡进「怎么补」。',
       collection: { kind: 'mothers', status: 'missing' },
       anchor: 'collection-mothers',
     },
@@ -284,26 +286,13 @@ export const TOUR_SEGMENTS: Record<TourSegment, TourStep[]> = {
   ],
   groups: [
     {
-      id: 'group-join',
-      title: '换蛋要先入组',
-      body: '点这里去「我的 · 小组」新建或加入；进组后才有组内广场和我的收集。',
-      page: 'groups',
-      selector: '[data-testid="group-feed-hint"]',
-      skipWhenMissing: true,
-    },
-    {
-      id: 'group-bind',
-      title: '把游戏账号绑到小组',
-      // 用户「不知道这个怎么操作」：写成编号步骤，并写明可以多选（一人多号是常态）
+      id: 'group-hub',
+      title: '换蛋页的五个入口',
       body:
-        '到「我的 · 小组」的组卡里点「绑定游戏账号」：' +
-        '① 勾上要用的游戏号（可以多选，绑几个都行）→ ② 点「发布我的资源」→ ③ 回群里查蛋，机器人就能把蛋同步进蛋仓。' +
-        '没列出你要的号？点列表下面「＋ 没有找到你的游戏号？」，先在那个号上采集一次（或登录同步）。' +
-        '不绑的话机器人同步不了蛋仓——会回「这个 UID 还没绑定到小组成员」。',
-      // 按钮在「我的 · 小组」，不在换蛋页签
-      profileSection: 'groups',
-      selector: '[data-testid="group-edit-resources"]',
-      // 只在「已登录 + 已入组」时渲染
+        '计划收集 / 集市 / 蛋仓 / 货架 / 订单 都在这一行：' +
+        '集市是买卖现蛋的地方，蛋仓按账号同步本机采集到的蛋，货架是你在卖的，订单是买卖记录。',
+      page: 'groups',
+      selector: '[data-testid="egg-hub-nav"]',
       skipWhenMissing: true,
     },
     {
@@ -353,7 +342,7 @@ export const TOUR_SEGMENTS: Record<TourSegment, TourStep[]> = {
     {
       id: 'home-stock-label',
       title: '标注与挂出',
-      body: '点开一颗蛋 → 标注性格/体型/声音/绿窝，或「标注所有同类蛋」；「挂出」后才会进换蛋广场。五项齐全会自动挂出，你手动下架过的不会被挂回。',
+      body: '点开一颗蛋 → 标注性格/体型/声音/绿窝，或「标注所有同类蛋」；「挂出」后才会进集市。五项齐全会自动挂出，你手动下架过的不会被挂回。',
       page: 'home',
       homeView: 'stock',
       selector: '[data-testid="egg-stock-grid"]',

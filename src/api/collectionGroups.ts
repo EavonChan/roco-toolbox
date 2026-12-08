@@ -106,6 +106,13 @@ const snippetOf = (text: string): string => {
   return compact.length > 60 ? `${compact.slice(0, 60)}…` : compact;
 };
 
+/**
+ * 服务端话术里可能仍带旧概念（小组 / 组员 / 组长）：界面上统一改成中性说法。
+ * 2026-12-08 S35 小组下线；`functions/**` 不在本轮改动范围，所以在客户端这一层收口。
+ */
+export const neutralGroupWords = (text: string): string =>
+  text.replace(/组内广场/g, '集市').replace(/小组/g, '数据').replace(/组员/g, '对方').replace(/组长/g, '管理员');
+
 async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   const response = await authFetch(path, init);
   const text = await response.text().catch(() => '');
@@ -118,7 +125,7 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   if (!response.ok) {
     const record = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
     const code = isMotherApiErrorCode(record.code) ? record.code : 'HTTP_ERROR';
-    const message = typeof record.error === 'string' ? record.error : `请求失败（${response.status}）`;
+    const message = typeof record.error === 'string' ? neutralGroupWords(record.error) : `请求失败（${response.status}）`;
     throw new MotherGroupsApiError(
       response.status,
       code,

@@ -18,13 +18,11 @@ describe('importOutcomeStore', () => {
       operationId: id,
       local: 'importing',
       cloud: 'not-enabled',
-      group: 'unverified',
     });
     updateImportOutcome(id, { local: 'saved', cloud: 'syncing', message: '新增 1 个账号' });
     expect(getImportOutcome()).toMatchObject({
       local: 'saved',
       cloud: 'syncing',
-      group: 'unverified',
     });
     updateImportOutcome(id, { cloud: 'failed' });
     expect(getImportOutcome().cloud).toBe('failed');

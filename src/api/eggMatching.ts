@@ -1,4 +1,5 @@
 import { authFetch } from './session';
+import { neutralGroupWords } from './collectionGroups';
 import type { EggWorkflowState } from '../shared/eggWorkflow';
 import { isDemandBody, isDemandVoice } from '../shared/collectionGroups';
 
@@ -49,7 +50,7 @@ async function read(response: Response): Promise<EggMatchingResponse> {
   if (!response.ok) {
     const detail = object(data) ? data : null;
     throw new EggMatchingError(
-      detail && typeof detail.error === 'string' ? detail.error : '换蛋服务暂不可用',
+      detail && typeof detail.error === 'string' ? neutralGroupWords(detail.error) : '换蛋服务暂不可用',
       response.status,
       detail && typeof detail.code === 'string' ? detail.code : undefined,
       detail && Number.isSafeInteger(detail.version) ? Number(detail.version) : undefined,

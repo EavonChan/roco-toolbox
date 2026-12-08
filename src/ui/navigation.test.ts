@@ -42,11 +42,11 @@ describe('initialNavigation：旧页签 / 子视图映射', () => {
     });
   });
 
-  test('旧 swap + 旧求蛋子视图落到小组 · 个人求种公', () => {
+  test('旧 swap / market 书签统一落到换蛋页', () => {
     expect(initialNavigation('swap', 'nonsense').page).toBe('groups');
-    expect(initialNavigation('swap', 'nonsense').groupType).toBe('stud');
-    expect(initialNavigation('swap', 'eggs').groupType).toBe('stud');
-    expect(initialNavigation('swap', 'sharing').groupType).toBeUndefined();
+    expect(initialNavigation('swap', 'eggs').page).toBe('groups');
+    expect(initialNavigation('swap', 'sharing').page).toBe('groups');
+    expect(initialNavigation('market', null).page).toBe('groups');
   });
 
   test('默认（空存储）落在我的 · 游戏数据', () => {
@@ -64,17 +64,6 @@ describe('initialNavigation：旧页签 / 子视图映射', () => {
 });
 
 describe('resolveNavigation：意图', () => {
-  test('从共享恢复后，种公求蛋意图切回小组并带类型', () => {
-    const restored = initialNavigation('swap', 'sharing');
-    expect(restored.page).toBe('groups');
-    const next = resolveNavigation(restored, {
-      type: 'open-groups',
-      groupType: 'stud',
-    });
-    expect(next.page).toBe('groups');
-    expect(next.groupType).toBe('stud');
-  });
-
   test('切普通主导航只改 page，保留同次会话子视图', () => {
     const inEggs = openCollection(initialNavigation('dashboard', null), EGG_LOCATION);
     const dashboard = resolveNavigation(inEggs, { type: 'tab', page: 'dashboard' });
@@ -86,26 +75,26 @@ describe('resolveNavigation：意图', () => {
     expect(back.collection).toEqual(EGG_LOCATION);
   });
 
-  test('点「我的」页签回到首页分区（从组内/身份回来不再停在旧分区）', () => {
-    // 我的 → 组内
-    const inGroups = resolveNavigation(initialNavigation('profile', null), {
-      type: 'open-profile',
-      section: 'groups',
-    });
-    expect(inGroups.profileSection).toBe('groups');
-
-    // 切走再点「我的」：必须回首页（data），不能继续显示组内那一屏
-    const away = resolveNavigation(inGroups, { type: 'tab', page: 'dashboard' });
-    const back = resolveNavigation(away, { type: 'tab', page: 'profile' });
-    expect(back.page).toBe('profile');
-    expect(back.profileSection).toBe('data');
-
-    // 身份分区同理
+  test('点「我的」页签回到首页分区（从身份/积分回来不再停在旧分区）', () => {
+    // 我的 → 身份
     const inIdentity = resolveNavigation(initialNavigation('profile', null), {
       type: 'open-profile',
       section: 'identity',
     });
-    expect(resolveNavigation(inIdentity, { type: 'tab', page: 'profile' }).profileSection).toBe('data');
+    expect(inIdentity.profileSection).toBe('identity');
+
+    // 切走再点「我的」：必须回首页（data），不能继续显示身份那一屏
+    const away = resolveNavigation(inIdentity, { type: 'tab', page: 'dashboard' });
+    const back = resolveNavigation(away, { type: 'tab', page: 'profile' });
+    expect(back.page).toBe('profile');
+    expect(back.profileSection).toBe('data');
+
+    // 积分分区同理
+    const inPoints = resolveNavigation(initialNavigation('profile', null), {
+      type: 'open-profile',
+      section: 'points',
+    });
+    expect(resolveNavigation(inPoints, { type: 'tab', page: 'profile' }).profileSection).toBe('data');
   });
 
   test('重复直达同一目标也递增 focusRevision（聚焦 effect 必须重跑）', () => {
@@ -123,28 +112,16 @@ describe('resolveNavigation：意图', () => {
     expect(focused.collection).toMatchObject({ groupId: 5 });
   });
 
-  test('打开我的可要求「返回小组」，切普通主导航会清掉它', () => {
+  test('切普通主导航后再打开我的：分区回到首页', () => {
     const profile = resolveNavigation(initialNavigation('swap', 'sharing'), {
       type: 'open-profile',
       section: 'identity',
-      returnToGroups: true,
     });
     expect(profile.page).toBe('profile');
     expect(profile.profileSection).toBe('identity');
-    expect(profile.returnToGroups).toBe(true);
-    expect(resolveNavigation(profile, { type: 'tab', page: 'dashboard' }).returnToGroups).toBe(false);
-  });
-
-  test('打开小组可带收集类型，手动切页后清掉', () => {
-    const groups = resolveNavigation(initialNavigation('dashboard', null), {
-      type: 'open-groups',
-      groupType: 'stud',
-    });
-    expect(groups.page).toBe('groups');
-    expect(groups.groupType).toBe('stud');
-    expect(
-      resolveNavigation(groups, { type: 'tab', page: 'groups' }).groupType,
-    ).toBeUndefined();
+    expect(resolveNavigation(profile, { type: 'tab', page: 'dashboard' }).profileSection).toBe(
+      'identity',
+    );
   });
 });
 
@@ -171,7 +148,6 @@ describe('货架 / 订单直达（2026-12-07 我的页四入口）', () => {
       { type: 'tab', page: 'groups' },
       { type: 'open-profile', section: 'data' },
       { type: 'open-egg-stock' },
-      { type: 'open-groups' },
     ];
     for (const intent of intents) expect(resolveNavigation(opened, intent).marketView).toBeNull();
   });
@@ -197,12 +173,11 @@ describe('蛋仓直达（U2「我的」→ 换蛋 · 蛋仓，2026-11-25）', ()
     expect(consumed.eggStockFromProfile).toBe(true);
   });
 
-  test('离开换蛋页（切页签 / 打开我的 / 打开小组 / 去收集）后来源作废', () => {
+  test('离开换蛋页（切页签 / 打开我的 / 去收集）后来源作废', () => {
     const opened = resolveNavigation(initialNavigation('profile', null), { type: 'open-egg-stock' });
     const intents: NavigationIntent[] = [
       { type: 'tab', page: 'groups' },
       { type: 'open-profile', section: 'data' },
-      { type: 'open-groups' },
       { type: 'open-collection', location: EGG_LOCATION },
     ];
     for (const intent of intents) {
@@ -261,21 +236,10 @@ describe('focusRevision 消费', () => {
 describe('legacyLocation：新页面写回旧键', () => {
   const base = initialNavigation('dashboard', null);
 
-  test('小组 → swap/sharing', () => {
+  test('换蛋页 → swap/eggs', () => {
     expect(legacyLocation({ ...base, page: 'groups' })).toEqual({
       lastTab: 'swap',
-      swapView: 'sharing',
-    });
-  });
-
-  test('种公组 → swap/eggs；母本组 → swap/sharing', () => {
-    expect(legacyLocation({ ...base, page: 'groups', groupType: 'stud' })).toEqual({
-      lastTab: 'swap',
       swapView: 'eggs',
-    });
-    expect(legacyLocation({ ...base, page: 'groups', groupType: 'mother' })).toEqual({
-      lastTab: 'swap',
-      swapView: 'sharing',
     });
   });
 

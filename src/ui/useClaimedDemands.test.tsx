@@ -159,7 +159,7 @@ describe('useClaimedDemands', () => {
     await waitFor(() => expect(view.result.current.loading).toBe(false));
 
     expect(view.result.current.items).toHaveLength(1);
-    expect(view.result.current.error).toContain('1 个小组读取失败');
+    expect(view.result.current.error).toContain('1 份数据读取失败');
   });
 
   test('解析需求方昵称，未出现在成员表里的账号查不到', async () => {

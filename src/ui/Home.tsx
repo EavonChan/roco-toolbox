@@ -27,8 +27,6 @@ import { EggStockView } from './plan/EggStockView';
  */
 export interface HomeLandProps {
   onGoImport?: () => void;
-  /** 蛋仓要跟着小组走：没入组时给一个直接去组内广场的出口 */
-  onGoGroups?: () => void;
   /** 没登录时同样给出口，不在家园页里做登录表单 */
   onGoAccount?: () => void;
 }
@@ -263,7 +261,7 @@ function AccountHome({
 }
 
 /** 家园现状默认展示首个账号；接单上窝可从页头切换。 */
-export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps = {}) {
+export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
   const { snapshots, loaded } = useSnapshots();
   const homeRefresh = useHomeRefresh();
   const labelOf = useMemo(() => labelerFor(snapshots), [snapshots]);
@@ -395,10 +393,9 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
       <HomeDemandPlacements snapshots={snapshots} labelOf={labelOf} />
     )
   ) : view === 'stock' ? (
-    // 蛋仓跟着小组走，和有没有家园数据无关，所以排在家园判空前面。
+    // 蛋仓跟着账号走，和有没有家园数据无关，所以排在家园判空前面。
     <EggStockView
       snapshots={snapshots}
-      onGoGroups={onGoGroups}
       onGoAccount={onGoAccount}
       onBack={() => changeView('nests')}
       headerSlot={eggStockHeaderSlot}

@@ -4,7 +4,6 @@ import { EggMatchingHub } from './EggMatchingHub';
 import { EggStorePage } from './EggStorePage';
 import { deriveEggStoreState } from './eggStoreView';
 import { createDemand } from '../../shared/eggMatching';
-import { act } from '@testing-library/react';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
 import { emptyMarketData } from '../market/marketModel';
 import { marketStore, resetMarketStoreForTest } from '../market/marketStore';
@@ -14,7 +13,7 @@ const state = { ...emptyEggWorkflow(), demands: [createDemand({ id: 'd', groupId
 vi.mock('./useEggMatching', () => ({ useEggMatching: () => ({ data: { version: 0, state }, loading: false,
   busy: false, error: null, refresh: vi.fn(), mutate }) }));
 const props = { groupId: 'g', viewerAccountId: 'a', species: [{ gameId: 3227, eggGameId: 3227, name: '菊花梨',
-  key: '3227', number: '1', eggGroups: [2] }], members: [{ accountId: 'a', displayName: '我' }], snapshots: [] };
+  key: '3227', number: '1', eggGroups: [2] }], snapshots: [] };
 test('uses approved hub levels and species names, with stock as a utility entry', () => {
   const onGoPlan = vi.fn();
   render(<EggMatchingHub {...props} onGoPlan={onGoPlan} />);
@@ -129,7 +128,7 @@ test('蛋仓徽标 = 快照总颗数，与蛋仓页列表条数一致', () => {
   }
 });
 
-test('换蛋默认计划收集；切「集市」显示蛋卡 / 筛选 / 货架入口（不再有组内广场）', async () => {
+test('换蛋默认计划收集；切「集市」显示蛋卡 / 筛选 / 货架入口（不再有需求广场）', async () => {
   const previous = state.eggs;
   state.eggs = [{
     id: 'market-egg',
@@ -179,45 +178,6 @@ test('换蛋默认计划收集；切「集市」显示蛋卡 / 筛选 / 货架�
   }
 });
 
-test('收到别人意向时卡片写明谁想换，不使用模糊占用提示', () => {
-  const data = state as typeof state & { trades: unknown[] };
-  data.trades = [{
-    id: 'incoming',
-    groupId: 'g',
-    demandId: 'd',
-    supplierAccountId: 'b',
-    demanderAccountId: 'a',
-    give: {
-      id: 'egg-b',
-      accountId: 'b',
-      gameAccountKey: 'uid:b',
-      eggGameId: 3227,
-      nature: '固执',
-      body: '大块头',
-      voice: '婉转声',
-      kind: 'ordinary',
-      status: 'available',
-      listed: true,
-      provenance: 'unknown',
-      confidence: 'manual',
-      labelSource: 'unknown',
-    },
-    receive: null,
-    type: 'spot',
-    status: 'proposed',
-    placed: false,
-    createdAt: 1,
-    initiatorAccountId: 'b',
-  }];
-  try {
-    render(<EggMatchingHub {...props} members={[...props.members, { accountId: 'b', displayName: '小布' }]} />);
-    expect(screen.getByText('小布想换')).toBeTruthy();
-    expect(screen.queryByText(/已被其他交换占用/)).toBeNull();
-    expect(screen.queryByText(/需求已满/)).toBeNull();
-  } finally {
-    data.trades = [];
-  }
-});
 
 test('a home scene alone syncs its eggs with homeComplete',async()=>{
   mutate.mockClear();mutate.mockResolvedValue(undefined);
@@ -245,37 +205,7 @@ test('a failed capture sync is attempted once until the user retries',async()=>{
   mutate.mockResolvedValue(undefined);
 });
 
-test('my demand lists who has eggs and who can hatch, then opens their needs',()=>{
-  const line={id:'l',accountId:'b',eggGameId:3227,nature:'固执',body:'大块头' as const,voice:'婉转声' as const,gameAccountKey:'uid:2',motherId:'m',fatherId:'f'};
-  const data=state as typeof state & {lines:typeof line[]};data.lines=[line];
-  render(<EggMatchingHub {...props} members={[...props.members,{accountId:'b',displayName:'乙'}]}/>);
-  fireEvent.click(screen.getByRole('button',{name:/菊花梨/}));
-  expect(screen.getByText('组内现蛋')).toBeTruthy();
-  expect(screen.getByText('组内能帮我孵')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'看他的需求'}));
-  expect(screen.getByRole('dialog',{name:'我能满足他的需求'})).toBeTruthy();
-  expect(screen.getByRole('button',{name:'计划收集'}).getAttribute('aria-pressed')).toBe('true');
-  data.lines=[];
-});
 
-test('demander picks my own egg for the peer and confirms before the trade is sent',()=>{
-  mutate.mockClear();
-  state.demands.push(createDemand({id:'d2',groupId:'g',demanderAccountId:'b',eggGameId:3227,natures:['固执'],body:'',voice:'',quantity:1}));
-  const base={eggGameId:3227,nature:'固执',body:'大块头' as const,voice:'婉转声' as const,
-    kind:'ordinary' as const,status:'available' as const,listed:true,provenance:'unknown' as const,confidence:'manual' as const,labelSource:'unknown' as const};
-  const data=state as typeof state & {eggs:(typeof base & {id:string;accountId:string;gameAccountKey:string})[]};
-  data.eggs=[{...base,id:'mine',accountId:'a',gameAccountKey:'uid:1'},{...base,id:'theirs',accountId:'b',gameAccountKey:'uid:2'}];
-  render(<EggMatchingHub {...props} members={[...props.members,{accountId:'b',displayName:'乙'}]}/>);
-  fireEvent.click(screen.getByRole('button',{name:/菊花梨/}));
-  fireEvent.click(screen.getByRole('button',{name:'看他的需求'}));
-  expect(screen.getByRole('dialog',{name:'我能满足他的需求'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'选这颗'}));
-  expect(screen.getByRole('dialog',{name:'发起换蛋'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'确认发起'}));
-  expect(mutate).toHaveBeenCalledTimes(1);
-  expect(mutate.mock.calls[0][0]).toMatchObject({type:'request',supplierAccountId:'b'});
-  data.eggs=[];state.demands.length=1;
-});
 
 test('completed collections remain accessible in a collapsed history',()=>{
   state.demands.push({...state.demands[0],id:'done',quantity:1,fulfilled:1,status:'fulfilled'});
@@ -287,15 +217,6 @@ test('completed collections remain accessible in a collapsed history',()=>{
   view.unmount();state.demands.pop();
 });
 
-test('retry also retries a failed published-line sync',async()=>{
-  mutate.mockClear();mutate.mockRejectedValueOnce(new Error('产线网络失败')).mockResolvedValue(undefined);
-  const data=state as typeof state & {lines:{id:string;accountId:string}[]};data.lines=[{id:'old',accountId:'a',eggGameId:3227,nature:'',body:'',voice:'',gameAccountKey:'uid:1',motherId:'m',fatherId:'f'}];
-  const view=render(<EggMatchingHub {...props}/>);
-  await waitFor(()=>expect(screen.getByRole('button',{name:'重试同步'})).toBeTruthy());
-  await act(async()=>fireEvent.click(screen.getByRole('button',{name:'重试同步'})));
-  await waitFor(()=>expect(mutate).toHaveBeenCalledTimes(2));
-  view.unmount();data.lines=[];
-});
 
 test('openStock：直接打开蛋仓屏，无「‹ 返回」，靠一行入口离开',()=>{
   const onStockOpened=vi.fn();

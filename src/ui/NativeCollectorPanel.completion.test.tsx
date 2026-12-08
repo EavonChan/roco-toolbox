@@ -151,11 +151,11 @@ describe('采集完成自动停止与自动导入', () => {
     expect(bridge.importCapture).toHaveBeenCalledTimes(3);
   });
 
-  test('完成弹窗带出云同步结果与小组自动更新提示', async () => {
+  test('完成弹窗带出云同步结果', async () => {
     const bridge = setup();
     bridge.importCapture.mockImplementation(() => {
       const operationId = finishImport('synced');
-      updateImportOutcome(operationId, { group: 'updated', groupCount: 2 });
+      updateImportOutcome(operationId, { local: 'saved' });
       return '';
     });
 
@@ -163,7 +163,8 @@ describe('采集完成自动停止与自动导入', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '导入完成' });
     expect(within(dialog).getByTestId('capture-complete-cloud')).toHaveTextContent('私有云已同步');
-    expect(within(dialog).getByTestId('capture-complete-group')).toHaveTextContent('2 个小组');
+    // 小组那一行已随小组下线删除
+    expect(within(dialog).queryByTestId('capture-complete-group')).toBeNull();
   });
 
   test('等待保存期间切页：自动导入在后台继续跑完，回来弹「导入完成」且不重复导入', async () => {

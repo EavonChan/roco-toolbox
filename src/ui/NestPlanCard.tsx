@@ -629,26 +629,6 @@ function MotherCardHead({
 }
 
 /**
- * 卡片上的「问小组」（2026-11-19 用户口径）。
- *
- * 跨号传蛋和小组求助本质是同一件事（内求 / 外求），所以每条内求的线旁边都留一个外求入口，
- * 不占额外位置：卡底右侧一个小按钮。
- */
-function SeekGroupButton({ onSeekHelp }: { onSeekHelp?: () => void }) {
-  if (!onSeekHelp) return null;
-  return (
-    <button
-      type="button"
-      onClick={onSeekHelp}
-      data-testid="mother-seek-help"
-      className="min-h-[24px] shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-500 active:bg-slate-50"
-    >
-      小组求助
-    </button>
-  );
-}
-
-/**
  * 配窝建议的「显示更多」（2026-11-24 用户口径）：
  * 默认 5 条，点一次 +20 条；剩下不足 20 条时直接写「显示全部 N 条」。
  */
@@ -740,14 +720,12 @@ function NestPickButton({
 function MotherPairingCard({
   pairing,
   collectedGroupIds,
-  onSeekHelp,
   low = false,
   picked = false,
   onTogglePick,
 }: {
   pairing: MotherNestPairing;
   collectedGroupIds: ReadonlySet<number>;
-  onSeekHelp?: () => void;
   /** 本号内概率不到 30% 的线：列出来，勾选后同样占窝（2026-11-20 用户口径） */
   low?: boolean;
   /** 卡片右上角的占窝圆圈（2026-11-20） */
@@ -797,7 +775,6 @@ function MotherPairingCard({
       </div>
       {low ? (
         <div className="mt-1 flex justify-end">
-          <SeekGroupButton onSeekHelp={onSeekHelp} />
         </div>
       ) : (
         <div className="mt-1 flex items-center justify-between gap-2">
@@ -807,7 +784,6 @@ function MotherPairingCard({
           >
             本号自己配
           </p>
-          <SeekGroupButton onSeekHelp={onSeekHelp} />
         </div>
       )}
     </li>
@@ -819,7 +795,6 @@ function MotherTaskCard({
   task,
   targets,
   collectedGroupIds,
-  onSeekHelp,
   picked = false,
   onTogglePick,
   readOnly = false,
@@ -828,7 +803,6 @@ function MotherTaskCard({
   /** 这一对要传给哪些号（同一对只出现一次，2026-11-20） */
   targets: string[];
   collectedGroupIds: ReadonlySet<number>;
-  onSeekHelp?: () => void;
   /** 卡片右上角的占窝圆圈（2026-11-20） */
   picked?: boolean;
   onTogglePick?: () => void;
@@ -885,30 +859,27 @@ function MotherTaskCard({
             ? `从 ${task.sourceAccount} 传蛋 · 不占本号窝`
             : `传给 ${targets.slice(0, 2).join('、')}${targets.length > 2 ? ` 等 ${targets.length} 个号` : ''}`}
         </p>
-        <SeekGroupButton onSeekHelp={onSeekHelp} />
       </div>
     </li>
   );
 }
 
-/** 没有这只母本时，右边的种公卡换成小组求助卡（和精灵卡同高，2026-11-20 用户口径） */
-function SeekHelpCard({ onSeekHelp }: { onSeekHelp?: () => void }) {
+/** 本号没有这只母本时，右边不再是「去求助」按钮，只留一张同高的空位卡（2026-12-08 小组下线）。 */
+function MissingMotherCard() {
   return (
-    <button
-      type="button"
-      onClick={onSeekHelp}
+    <div
       data-testid="mother-help-action-card"
-      className="flex h-[86px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 p-1.5 text-emerald-700 active:bg-emerald-100"
+      className="flex h-[86px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 bg-white p-1.5 text-slate-400"
     >
-      <span className="text-[11px] font-semibold">小组求助</span>
-    </button>
+      <span className="text-[11px] font-semibold">本号还没有这只母本</span>
+    </div>
   );
 }
 
 /**
  * 求助里的一只母本（2026-11-20 用户口径）：
  * - 本号有这只母本：左右两张真实精灵卡（母本 + 配对种公）；
- * - 本号没有这只母本：左边只写缺口物种卡（不编分贝/身高/体重/奖牌），右边换成小组求助卡。
+ * - 本号没有这只母本：左边只写缺口物种卡（不编分贝/身高/体重/奖牌），右边留同高空位卡。
  * 卡头写子代推荐性格概率、出母比例和实际到手概率。
  */
 function MotherHelpCard({
@@ -916,13 +887,11 @@ function MotherHelpCard({
   collectedGroupIds,
   targetBodyMedal,
   targetVoiceDb,
-  onSeekHelp,
 }: {
   help: MotherHelpItem;
   collectedGroupIds: ReadonlySet<number>;
   targetBodyMedal?: string | null;
   targetVoiceDb?: number | null;
-  onSeekHelp?: () => void;
 }) {
   const mother = help.mother;
   const father = help.father;
@@ -974,7 +943,7 @@ function MotherHelpCard({
         ) : (
           <>
             <PairingPetCard pet={missingPet} collectedGroupIds={collectedGroupIds} hideMeasurements />
-            <SeekHelpCard onSeekHelp={onSeekHelp} />
+            <MissingMotherCard />
           </>
         )}
       </div>
@@ -1228,7 +1197,6 @@ export function NestPlanCard({
   gapsByAccount,
   collectedGroupIdsByAccount,
   motherSuggestions,
-  onSeekHelp,
   section,
   tone = 'default',
   targetBodyMedal,
@@ -1260,8 +1228,6 @@ export function NestPlanCard({
   accountFilterActive?: boolean;
   /** 母本配窝建议（2026-11-18）：本号内母本线 + 跨号传蛋；按账号索引 */
   motherSuggestions?: ReadonlyMap<string, MotherNestAccount>;
-  /** 「向小组求助」：去小组发需求（2026-11-19） */
-  onSeekHelp?: () => void;
   /** 只看种公配对 / 只看母本配窝；不传 = 两段都显示（看板按「看板行动」开关联动，2026-11-20） */
   section?: 'studs' | 'mothers';
   /** 求助卡的奖牌按当前目标写（只画奖牌，不编分贝/身高/体重） */
@@ -1911,7 +1877,6 @@ export function NestPlanCard({
                           collectedGroupIdsByAccount?.get(active.plan.account) ??
                           NO_COLLECTED_GROUPS
                         }
-                        onSeekHelp={onSeekHelp}
                         picked={isPicked(active.plan.account, motherPickKeyOf(item.pairing))}
                         onTogglePick={() =>
                           togglePick(active.plan.account, motherPickKeyOf(item.pairing))
@@ -1926,7 +1891,6 @@ export function NestPlanCard({
                           collectedGroupIdsByAccount?.get(active.plan.account) ??
                           NO_COLLECTED_GROUPS
                         }
-                        onSeekHelp={onSeekHelp}
                         readOnly={item.readOnly === true}
                         picked={
                           !item.readOnly &&
@@ -1964,7 +1928,6 @@ export function NestPlanCard({
                       collectedGroupIds={
                         collectedGroupIdsByAccount?.get(active.plan.account) ?? NO_COLLECTED_GROUPS
                       }
-                      onSeekHelp={onSeekHelp}
                       picked={isPicked(active.plan.account, motherPickKeyOf(pairing, true))}
                       onTogglePick={() =>
                         togglePick(active.plan.account, motherPickKeyOf(pairing, true))
@@ -1980,7 +1943,6 @@ export function NestPlanCard({
                       }
                       targetBodyMedal={targetBodyMedal}
                       targetVoiceDb={targetVoiceDb}
-                      onSeekHelp={onSeekHelp}
                     />
                   ))}
                 </div>

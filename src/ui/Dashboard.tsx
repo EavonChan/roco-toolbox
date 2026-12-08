@@ -1,4 +1,4 @@
-﻿import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { TARGET_MODE_LABELS, type TargetMode } from '../domain/petFilters';
 import {
   effectiveMotherVoices,
@@ -303,7 +303,6 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 tone="studio"
                 targetBodyMedal={gapTargetBody}
                 targetVoiceDb={gapTargetVoiceDb}
-                onSeekHelp={() => onNavigate({ type: 'open-groups', groupType: 'mother' })}
               />
               {transferTasks.length > 0 ? (
                 <div
@@ -671,11 +670,6 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         onClose={() => setGapDialog(null)}
         eyebrow={gapDialog?.eyebrow}
         targetReady={selectedGrade != null}
-        onSeekHelp={() => {
-          const nextGroupType = gapDialog?.target.kind === 'stud' ? 'stud' : 'mother';
-          setGapDialog(null);
-          onNavigate({ type: 'open-groups', groupType: nextGroupType });
-        }}
         onAddToPlan={
           gapDialog?.canAddToPlan
             ? () => {

@@ -92,7 +92,6 @@ function EmptyStockState({ testId, reason, action, onBack, hideReason = false }:
  */
 export interface EggStockViewProps {
   snapshots: readonly AccountSnapshot[];
-  onGoGroups?: () => void;
   onGoAccount?: () => void;
   /** 回家园页（横屏标题栏里的「返回家园」） */
   onBack?: () => void;
@@ -167,7 +166,7 @@ function StockBody({ groupId, me, snapshots, onBack, headerSlot }: {
   );
 }
 
-export function EggStockView({ snapshots, onGoGroups, onGoAccount, onBack, headerSlot }: EggStockViewProps) {
+export function EggStockView({ snapshots, onGoAccount, onBack, headerSlot }: EggStockViewProps) {
   /**
    * 成员资格以**服务端返回的组列表**为准（2026-11-23 F2 线上 bug）。
    *
@@ -211,7 +210,7 @@ export function EggStockView({ snapshots, onGoGroups, onGoAccount, onBack, heade
       {!accountId ? (
         <EmptyStockState
           testId="egg-stock-need-account"
-          reason="蛋仓跟着账号走：先登录，蛋仓才会和组内广场那边对得上。"
+          reason="蛋仓跟着账号走：先登录，蛋仓才会同步到这台设备。"
           action={onGoAccount ? { label: '去登录', onClick: onGoAccount } : undefined}
           onBack={onBack}
           hideReason
@@ -228,21 +227,21 @@ export function EggStockView({ snapshots, onGoGroups, onGoAccount, onBack, heade
       ) : groupsLoaded ? (
         <EmptyStockState
           testId="egg-stock-need-group"
-          reason="蛋仓按小组同步：先加入一个小组，蛋仓才能收集和换出去。"
-          action={onGoGroups ? { label: '去组内广场', onClick: onGoGroups } : undefined}
+          reason="这个账号还没有可同步的蛋仓数据：先在「我的 · 游戏数据」里采集或同步一次。"
+          action={{ label: '重新同步', onClick: () => void mothers.refresh() }}
           onBack={onBack}
         />
       ) : error ? (
         <EmptyStockState
           testId="egg-stock-group-error"
-          reason={`小组信息没读出来：${error}`}
+          reason={`蛋仓数据没读出来：${error}`}
           action={{ label: '重试', onClick: () => void mothers.refresh() }}
           onBack={onBack}
         />
       ) : (
-        // 组列表还在路上：只说读取中，不先闪「先加入一个小组」。
+        // 数据还在路上：只说读取中，不先闪「没有蛋仓」。
         <p className="text-xs text-slate-600" data-testid="egg-stock-loading-groups">
-          {loading ? '正在读取你的小组…' : '小组列表还没读出来，稍等一下'}
+          {loading ? '正在读取蛋仓…' : '蛋仓数据还没读出来，稍等一下'}
         </p>
       )}
     </section>

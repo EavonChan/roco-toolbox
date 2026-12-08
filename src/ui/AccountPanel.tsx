@@ -284,7 +284,7 @@ export function AccountPanel({
     run('delete', async () => {
       if (
         !window.confirm(
-          '注销会把云端数据全部删掉（本机数据保留）；你创建的小组会解散，你在其他小组共享的母本会撤回。确定吗？',
+          '注销会把云端数据全部删掉（本机数据保留）；你发布过的共享资源会撤回。确定吗？',
         )
       ) {
         return;
@@ -413,7 +413,7 @@ export function AccountPanel({
 
           {credentialForm === 'setup' ? (
             <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2" data-testid="account-setup-form">
-              <p className="text-[11px] text-slate-500">设置后换设备用用户名和密码登录，现有数据和小组都保留。</p>
+              <p className="text-[11px] text-slate-500">设置后换设备用用户名和密码登录，现有数据都保留。</p>
               <input
                 value={usernameInput}
                 onChange={(event) => setUsernameInput(event.target.value)}

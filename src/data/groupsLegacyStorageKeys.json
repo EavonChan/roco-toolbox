@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "comment": "小组（2026-12-08 下线）在本机留下的 localStorage 键。src/ui/groupsLegacyCleanup.ts 与 scripts/cleanup-groups.mjs 都读这一份，避免两处口径漂移。只清本机，不动服务端 D1。",
+  "exact": [
+    "roco.collectionGroups.pendingInvite",
+    "roco.motherGroups.pendingInvite",
+    "roco.demandPick",
+    "roco.demandCollapsedAccounts",
+    "roco.groupTargetCriteria"
+  ],
+  "prefixes": [
+    "roco.collectionGroups:",
+    "roco.collectionGroupCache:",
+    "roco.collectionGroupDetail:",
+    "roco.collectionGroupDemands:",
+    "roco.motherGroups:",
+    "roco.motherGroupCache:",
+    "roco.eggStockCache.",
+    "roco.eggStoreOverlay.v1:",
+    "roco.demandPlacements:",
+    "roco.demandPlacementChoice:"
+  ]
+}

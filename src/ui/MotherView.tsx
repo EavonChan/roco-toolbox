@@ -1,4 +1,4 @@
-﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { GRADE_BODY, GRADE_VOICE, type MotherGroup, type PetGrade, type TargetMode } from '../domain/petFilters';
 import type { OwnedPet } from '../domain/types';
 import { species as catalogSpecies } from '../data/catalog';
@@ -89,9 +89,7 @@ export interface MotherViewProps {
     voiceDb: number | null;
     weightPercent: number | null;
   };
-  /** 悬浮窗里的「去求蛋」：打开小组求助 */
-  onSeekHelp?: () => void;
-  /** 收集中页发布/查看小组需求 */
+  /** 收集中页的返回 / 去换蛋引导 */
   onNavigate?: (intent: NavigationIntent) => void;
   /** 收集页右侧筛选栏是否收起：收起后才考虑把蛋组排成三列（2026-11-21 用户口径） */
   filterCollapsed?: boolean;
@@ -174,7 +172,6 @@ export function MotherView({
   motherSuggestions,
   accountNames = [],
   gapTarget,
-  onSeekHelp,
   onNavigate,
   filterCollapsed = false,
 }: MotherViewProps) {
@@ -1046,11 +1043,6 @@ export function MotherView({
         eyebrow="母本缺口 · 怎么补"
         targetReady={gapTarget != null && gapTarget.label !== '目标未选'}
         onClose={() => setGapDialog(null)}
-        onSeekHelp={() => {
-          // 去求蛋 = 跳小组页，悬浮窗顺手关掉，回来不会挡着列表
-          setGapDialog(null);
-          onSeekHelp?.();
-        }}
         onAddToPlan={() => {
           if (gapDialog) mergeMotherPlan([gapDialog.chainKey]);
           setGapDialog(null);

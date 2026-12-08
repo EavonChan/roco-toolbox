@@ -481,7 +481,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
       criteria: Pick<CollectionDemand, 'gender' | 'body' | 'voice' | 'requireGreenNest'>,
     ) => {
       const groupId = groupRef.current;
-      if (!groupId) throw new Error('还没有打开小组');
+      if (!groupId) throw new Error('还没有可用的蛋仓数据');
       const saved = await publishDemandApi(groupId, { eggGameId, natures, ...criteria });
       saved.forEach(mergeDemand);
       return saved;
@@ -496,7 +496,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
     ) => {
       const groupId = groupRef.current;
       const account = accountRef.current;
-      if (!groupId) throw new Error('还没有打开小组');
+      if (!groupId) throw new Error('还没有可用的蛋仓数据');
       const active = scope(true);
       await withdrawDemandApi(groupId, eggGameId, criteria);
       // 切组 / 换身份后旧响应不再写回：否则新组列表会被旧组结果覆盖，旧组缓存也会被写脏
@@ -529,7 +529,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
       >,
     ) => {
       const groupId = groupRef.current;
-      if (!groupId) throw new Error('还没有打开小组');
+      if (!groupId) throw new Error('还没有可用的蛋仓数据');
       const call =
         action === 'claim' ? claimDemandApi : action === 'release' ? releaseDemandApi : completeDemandApi;
       try {
@@ -1007,7 +1007,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
       const groupId = groupRef.current;
       const account = accountRef.current;
       const detail = detailRef.current;
-      if (!groupId || !account || !detail) throw new Error('还没有打开小组');
+      if (!groupId || !account || !detail) throw new Error('还没有可用的蛋仓数据');
       const mine = detail.members.find((member) => member.accountId === account);
       if (!mine) throw new Error('不是该组成员');
       const active = scope(true);
@@ -1053,7 +1053,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
   );
 
   const publish = useCallback(async () => {
-    if (publishPreview.kind === 'none') throw new Error('个人模式没有可发布的小组资源');
+    if (publishPreview.kind === 'none') throw new Error('没有可发布的蛋仓资源');
     if (!publishPreview.resource) throw new Error(publishPreview.error || '还没有可发布的资源');
     await publishResource(publishPreview.resource);
   }, [publishPreview, publishResource]);
@@ -1062,7 +1062,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
     const { catalogVersion } = inputRef.current;
     const groupId = groupRef.current;
     const account = accountRef.current;
-    if (!groupId) throw new Error('还没有打开小组');
+    if (!groupId) throw new Error('还没有可用的蛋仓数据');
     if (groupType === 'stud') {
       const target = currentGroup?.group.target;
       if (!target || target.kind !== 'stud') throw new Error('本组目标还没确认');
@@ -1086,7 +1086,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
     async (targetKey: string) => {
       const groupId = groupRef.current;
       const account = accountRef.current;
-      if (!groupId || !account) throw new Error('还没有打开小组');
+      if (!groupId || !account) throw new Error('还没有可用的蛋仓数据');
       const current = tasksView.tasks.find((task) => task.targetKey === targetKey);
       // 服务器是唯一裁决方：等成功后再刷新，不在离线/失败时先显示「我认领了」
       const active = scope(true);
@@ -1112,7 +1112,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
   const releaseTask = useCallback(
     async (targetKey: string) => {
       const groupId = groupRef.current;
-      if (!groupId) throw new Error('还没有打开小组');
+      if (!groupId) throw new Error('还没有可用的蛋仓数据');
       const current = tasksView.tasks.find((task) => task.targetKey === targetKey);
       const active = scope(true);
       try {
@@ -1136,7 +1136,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
   const transferTask = useCallback(
     async (targetKey: string, toAccountId: string) => {
       const groupId = groupRef.current;
-      if (!groupId) throw new Error('还没有打开小组');
+      if (!groupId) throw new Error('还没有可用的蛋仓数据');
       const current = tasksView.tasks.find((task) => task.targetKey === targetKey);
       const active = scope(true);
       try {
@@ -1183,10 +1183,10 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
         groupType,
         target: target ?? undefined,
       });
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       saveCollectionInviteCode(account, created.group.id, created.inviteCode);
       await refreshGroups();
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       selectGroup(created.group.id, created.group.groupType);
       return { groupId: created.group.id, inviteCode: created.inviteCode };
     },
@@ -1198,10 +1198,10 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
       const account = accountRef.current;
       const active = scope(true);
       const joined = await joinCollectionGroupApi({ inviteCode, displayName });
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       if (account) saveLastGroupId(account, joined.groupType, joined.groupId);
       await refreshGroups();
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       selectGroup(joined.groupId);
       return joined;
     },
@@ -1215,7 +1215,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
   const updateProfile = useCallback(
     async (displayName: string) => {
       const groupId = groupRef.current;
-      if (!groupId) throw new Error('还没有打开小组');
+      if (!groupId) throw new Error('还没有可用的蛋仓数据');
       const active = scope(true);
       await updateCollectionGroupProfile(groupId, displayName);
       if (!active()) return;
@@ -1227,10 +1227,10 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
   const resetInvite = useCallback(async () => {
     const groupId = groupRef.current;
     const account = accountRef.current;
-    if (!groupId) throw new Error('还没有打开小组');
+    if (!groupId) throw new Error('还没有可用的蛋仓数据');
     const active = scope(true);
     const code = await resetCollectionGroupInvite(groupId);
-    if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+    if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
     if (account) saveCollectionInviteCode(account, groupId, code);
     return code;
   }, [scope]);
@@ -1238,10 +1238,10 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
   const removeMember = useCallback(
     async (memberAccountId: string) => {
       const groupId = groupRef.current;
-      if (!groupId) throw new Error('还没有打开小组');
+      if (!groupId) throw new Error('还没有可用的蛋仓数据');
       const active = scope(true);
       await removeMemberApi(groupId, memberAccountId);
-      if (!active()) throw new Error('身份或小组已切换，请在原身份中查看操作结果');
+      if (!active()) throw new Error('身份已切换，请在原身份中查看操作结果');
       await reloadCurrent();
       await refreshGroups().catch(() => {});
     },

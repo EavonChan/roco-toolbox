@@ -39,9 +39,6 @@ export interface ProfilePageContext {
   /** 我的货架 / 我的订单 → 换蛋页·集市的对应二级视图（2026-12-07）。 */
   onGoShelf: () => void;
   onGoOrders: () => void;
-  onGoGroups: () => void;
-  /** 导入结果里的「去小组查看」走导航意图（open-groups），与入口格子的分区跳转不同 */
-  onOpenGroups: () => void;
   onGoIdentity: () => void;
   onGoNearby: () => void;
   /** 采集历史「看看板」：跳到看板页（2026-11-29 我的页 Phase 1） */
