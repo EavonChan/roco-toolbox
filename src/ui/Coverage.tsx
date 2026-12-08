@@ -1,3 +1,4 @@
+import type { NavigationIntent } from './navigation';
 import { useMemo, useState } from 'react';
 import { describeCoverageCells } from '../domain/coverageDetail';
 import { TARGET_MODE_LABELS } from '../domain/petFilters';
@@ -36,6 +37,8 @@ import { StudMatrix } from './StudMatrix';
 import { useCoverageSlots } from './useCoverageSlots';
 
 export interface CoverageProps {
+  /** 去集市筛选等跳转（2026-12-08） */
+  onNavigate?: (intent: NavigationIntent) => void;
   expandedGroupId?: number | null;
   onToggleGroup?: (groupId: number | null) => void;
   /** 空数据时「去导入数据」按钮的跳转 */
@@ -53,7 +56,7 @@ const CUSTOM_NATURE_ROWS = NATURE_STAT_ORDER.map((stat) => ({
   names: allNatureNames.filter((name) => naturePlusStats.get(name) === stat),
 })).filter((row) => row.names.length > 0);
 
-export function Coverage({ expandedGroupId, onToggleGroup, onGoImport }: CoverageProps = {}) {
+export function Coverage({ expandedGroupId, onToggleGroup, onGoImport, onNavigate }: CoverageProps = {}) {
   // 与看板同一份摘要（2026-10-24）：覆盖矩阵不再自己算一遍
   const { loaded, owned, mode, stud, recommendations, plans } = useCollectionSummary();
   const { accounts } = useOwnedPets();
@@ -307,6 +310,7 @@ export function Coverage({ expandedGroupId, onToggleGroup, onGoImport }: Coverag
             recommendations={recommendations}
             plans={plans}
             accountNames={accounts.filter((name) => !excluded.has(name))}
+            onNavigate={onNavigate}
           />
 
           </div>

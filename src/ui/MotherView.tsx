@@ -39,6 +39,7 @@ import { MotherCriteriaMedals, selectedGradesFor } from './MotherCriteriaMedals'
 import { findMotherGapFill, type GapFill } from '../domain/gapFill';
 import type { MotherNestAccount } from '../domain/motherNest';
 import { GapFillDialog, type GapTargetView } from './GapFillDialog';
+import { setMarketIntent } from './market/marketIntent';
 import { MotherCollectingView } from './plan/MotherCollectingView';
 import type { NavigationIntent } from './navigation';
 
@@ -1046,6 +1047,20 @@ export function MotherView({
         onAddToPlan={() => {
           if (gapDialog) mergeMotherPlan([gapDialog.chainKey]);
           setGapDialog(null);
+        }}
+        onGoMarket={() => {
+          const gapTarget = gapDialog?.target ?? null;
+          const speciesName = gapTarget?.gameId
+            ? catalogSpecies.find((entry) => entry.gameId === gapTarget.gameId)?.name
+            : undefined;
+          setMarketIntent({
+            query: speciesName ?? gapTarget?.name ?? '',
+            natures: gapTarget?.natures ?? [],
+            bodies: gapTarget?.bodyMedal ? [gapTarget.bodyMedal] : [],
+            voices: gapTarget?.voiceTarget ? [gapTarget.voiceTarget] : [],
+          });
+          setGapDialog(null);
+          onNavigate?.({ type: 'open-market', view: 'browse' });
         }}
       />
 

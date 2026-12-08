@@ -21,6 +21,7 @@ import { eggCharactersOf } from './eggCharacter';
 import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay } from './eggStoreOverlay';
 import { deriveEggStoreState, eggStockCountOf, stockEggsOf } from './eggStoreView';
 import { RailLayout, RailAside, RailNav, RailNavItem, useRailCollapsed } from '../primitives/RailLayout';
+import { setMarketIntent } from '../market/marketIntent';
 
 /** 换蛋页右侧筛选列是否收起（2026-11-22 规范：按设备记，收起后主区变宽）。 */
 const SWAP_RAIL_KEY = 'roco.swapRailCollapsed';
@@ -179,11 +180,44 @@ export function EggMatchingHub({
       <b className="font-semibold tabular-nums text-emerald-700">{count}</b>
     </button>
   );
-  const entriesRow = (
-    <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-entries">
-      {navEntry('蛋仓', eggStockCount, () => setPage('stock'), 'egg-hub-entry-stock', false)}
-      {navEntry('货架', shelfCount, () => openMarket('mine'), 'egg-hub-entry-shelf', false)}
-      {navEntry('订单', orderCount, () => openMarket('orders'), 'egg-hub-entry-orders', false, true)}
+  // 蛋仓 / 货架 / 订单（2026-12-08 用户标注）：横屏时跟着进右侧标题栏，不再占主区一行。
+  const railEntries = (
+    <div data-testid="egg-hub-entries">
+      <RailNav label="换蛋入口">
+        <RailNavItem
+          active={page === 'stock'}
+          title={`蛋仓 ${eggStockCount}`}
+          testId="egg-hub-entry-stock"
+          onClick={() => setPage('stock')}
+        >
+          蛋仓
+          <b className="rail-nav-count">{eggStockCount}</b>
+        </RailNavItem>
+        <RailNavItem
+          active={tab === 'market' && !page && marketTab === 'mine'}
+          title={`货架 ${shelfCount}`}
+          testId="egg-hub-entry-shelf"
+          onClick={() => {
+            setPage(null);
+            openMarket('mine');
+          }}
+        >
+          货架
+          <b className="rail-nav-count">{shelfCount}</b>
+        </RailNavItem>
+        <RailNavItem
+          active={tab === 'market' && !page && marketTab === 'orders'}
+          title={`订单 ${orderCount}`}
+          testId="egg-hub-entry-orders"
+          onClick={() => {
+            setPage(null);
+            openMarket('orders');
+          }}
+        >
+          订单
+          <b className="rail-nav-count">{orderCount}</b>
+        </RailNavItem>
+      </RailNav>
     </div>
   );
   const searchField = (
@@ -253,7 +287,7 @@ export function EggMatchingHub({
   const cardList = api.loading ? (
     <div className={empty}>正在读取…</div>
   ) : visible.length ? (
-    <div className="egg-demand-grid grid grid-cols-3 gap-[7px]">
+    <div className="egg-demand-grid grid grid-cols-4 gap-1">
       {visible.map((d) => (
         <EggDemandCard
           key={d.id}
@@ -273,7 +307,7 @@ export function EggMatchingHub({
   const completedList = completed.length ? (
     <details className="rounded-xl border border-slate-200 p-2">
       <summary className="cursor-pointer text-xs text-slate-500">已完成 · {completed.length}</summary>
-      <div className="egg-demand-grid mt-2 grid grid-cols-3 gap-[7px]">
+      <div className="egg-demand-grid mt-2 grid grid-cols-4 gap-1">
         {completed.map((d) => (
           <EggDemandCard
             key={d.id}
@@ -308,7 +342,7 @@ export function EggMatchingHub({
       ))}
     </RailNav>
   );
-  // 蛋仓 / 货架 / 订单统一走竖屏入口行，横屏不再在右侧标题栏重复一份。
+  // 竖屏走一行五入口（navRow）；横屏的蛋仓 / 货架 / 订单进右侧标题栏（railEntries，2026-12-08 标注）。
   const rail = (
     <RailAside
       title="换蛋"
@@ -317,6 +351,7 @@ export function EggMatchingHub({
       testIds={{ aside: 'egg-hub-rail', toggle: 'egg-hub-rail-toggle' }}
     >
       {railTabs}
+      {railEntries}
     </RailAside>
   );
 
@@ -369,7 +404,6 @@ export function EggMatchingHub({
             aside={rail}
             testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
           >
-            <div className="mt-2">{entriesRow}</div>
             <MarketPane
               key={`market-${marketTab}`}
               eggs={state.eggs}
@@ -393,7 +427,6 @@ export function EggMatchingHub({
             aside={rail}
             testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main', filters: 'egg-hub-filters' }}
           >
-            <div className="mt-2">{entriesRow}</div>
             {cardList}
             {completedList}
           </RailLayout>
@@ -437,17 +470,24 @@ export function EggMatchingHub({
       {demand ? (
         <ModalSurface open title="需求详情" onClose={() => setDetailId(null)} size="lg">
           <div className="flex flex-col gap-2 p-3">
-            <div className="flex items-center gap-2">
-              <PetAvatar gameId={demand.eggGameId} name={name(demand.eggGameId)} size={44} />
-              <div>
-                <strong className="text-sm">{name(demand.eggGameId)}</strong>
-                <div className="text-xs text-slate-500">
+            {/* 2026-12-08 标注：需求详情头部复用蛋卡样式 */}
+            <div className="mx-auto w-[95px] rounded-xl border border-slate-200 bg-white p-2" data-testid="demand-detail-card">
+              <header className="flex items-start justify-between gap-1">
+                <span className="text-[10px] leading-[13px] text-slate-500">
                   已收 {demand.fulfilled}/{demand.quantity}
-                </div>
-                <div className="flex items-center gap-1 text-[11px] text-slate-600">
-                  {demand.natures.join(' / ')}
-                  <EggMedals body={demand.body} voice={demand.voice} />
-                </div>
+                </span>
+                <span className="max-w-[9rem] truncate text-[10px] leading-[13px] text-slate-600">
+                  {demand.natures.join(' / ') || '不挑性格'}
+                </span>
+              </header>
+              <div className="mt-1 flex items-center justify-center">
+                <PetAvatar gameId={demand.eggGameId} name={name(demand.eggGameId)} size={58} />
+              </div>
+              <div className="mt-1 text-center text-[12px] font-semibold leading-4 text-slate-800">
+                {name(demand.eggGameId)}
+              </div>
+              <div className="mt-0.5 flex items-center justify-center">
+                <EggMedals body={demand.body} voice={demand.voice} />
               </div>
             </div>
             {mine && demand.status === 'open' ? (
@@ -457,6 +497,24 @@ export function EggMatchingHub({
                 </Button>
                 <Button variant="danger" size="sm" onClick={() => setWithdraw(true)}>
                   撤回
+                </Button>
+                {/* 2026-12-08 标注：去集市筛选排在行末 */}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="demand-go-market"
+                  onClick={() => {
+                    setMarketIntent({
+                      query: name(demand.eggGameId),
+                      natures: demand.natures,
+                      bodies: demand.body ? [demand.body] : [],
+                      voices: demand.voice ? [demand.voice] : [],
+                    });
+                    setDetailId(null);
+                    openMarket('browse');
+                  }}
+                >
+                  去集市筛选
                 </Button>
               </div>
             ) : null}

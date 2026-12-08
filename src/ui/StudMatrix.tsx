@@ -1,3 +1,5 @@
+import type { NavigationIntent } from './navigation';
+import { setMarketIntent } from './market/marketIntent';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLockBodyScroll } from './primitives/useLockBodyScroll';
 import { gradeLabel, type PetGrade, type TargetMode } from '../domain/petFilters';
@@ -62,6 +64,8 @@ export interface StudMatrixProps {
   plans?: readonly NestPlan[];
   /** 当前选中的号（不在里面的号算「跨号」） */
   accountNames?: readonly string[];
+  /** 去集市筛选（2026-12-08） */
+  onNavigate?: (intent: NavigationIntent) => void;
 }
 
 export interface StudDemandGroup {
@@ -116,6 +120,7 @@ export function StudMatrix({
   recommendations = [],
   plans = [],
   accountNames = [],
+  onNavigate,
 }: StudMatrixProps) {
   const grades = useMemo(() => {
     const order: PetGrade[] = ['大婉', '小婉', '大粗', '小粗'];
@@ -364,6 +369,13 @@ export function StudMatrix({
               targetLabel: gradeLabel(gapCell.grade, mode),
             }}
             fill={findStudGapFill(key, plans, accountNames)}
+            onGoMarket={() => {
+              setMarketIntent({
+                query: label,
+                natures: [gapCell.cell.natureName],
+              });
+              onNavigate?.({ type: 'open-market', view: 'browse' });
+            }}
             eyebrow="种公缺口 · 怎么补"
             studCandidates={buildStudCandidates({
               cell: key,
