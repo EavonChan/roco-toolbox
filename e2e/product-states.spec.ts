@@ -33,7 +33,7 @@ test('我的：身份 / 游戏数据各自可达，同步在身份卡里', async
   await expect(page.getByTestId('profile-sync-block')).toHaveCount(0);
 });
 
-test('入库成功：本机 / 私有云两阶段分别反馈（小组那一行已随小组下线删除）', async ({ page }) => {
+test('入库成功：本机 / 私有云两阶段分别反馈（小组阶段已下线）', async ({ page }) => {
   await page.goto('/');
   await importFixtures(page, ['src/domain/__fixtures__/backup-sample.json']);
 
@@ -45,6 +45,7 @@ test('入库成功：本机 / 私有云两阶段分别反馈（小组那一行�
   await expect(outcome).toContainText('已保存到本机');
   // 2026-11-29 Phase 1.5：只讲事实 + 动作，不写免责腔
   await expect(outcome).toContainText('未开启私有同步');
+  // 小组阶段与「去小组查看」入口都已删除：显式断言不存在，防止回潮
   await expect(page.getByTestId('import-outcome-group')).toHaveCount(0);
   await expect(page.getByTestId('import-outcome-open-groups')).toHaveCount(0);
 });

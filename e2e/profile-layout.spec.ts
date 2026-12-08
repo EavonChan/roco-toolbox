@@ -73,7 +73,7 @@ test('AC-30 四入口 2×2：同行等高、第二行与第一行同列对齐', 
   // 同列对齐
   expect(near(egg.x, shelf.x), `左列没有对齐：蛋仓 ${egg.x} / 货架 ${shelf.x}`).toBe(true);
   expect(near(points.x, order.x), `右列没有对齐：积分 ${points.x} / 订单 ${order.x}`).toBe(true);
-  // 反向：小组入口不存在
+  // 反向：小组入口已下线，必须不存在
   await expect(page.getByTestId('profile-section-groups')).toHaveCount(0);
   await expect(page.getByTestId('profile-group-card')).toHaveCount(0);
 });

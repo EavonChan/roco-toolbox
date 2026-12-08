@@ -5,7 +5,7 @@ import { enterGroup, loginAs, mockMotherGroups } from './helpers/motherGroupsMoc
 /**
  * S30 蛋仓三页（2026-12-07）：真页面 390 截图 + 320/375/390 不横滚。
  *
- * 只 mock 小组与 egg-matching 两个接口；页面里读的是真实的 `EggStockView` /
+ * 只 mock collection-groups（换蛋 / 蛋仓的服务端作用域，不是小组界面）与 egg-matching 两个接口；页面里读的是真实的 `EggStockView` /
  * `EggStorePage`。截图落在 `docs/preview/蛋仓三页-2026-12-07/`。
  */
 const OUT = 'docs/preview/蛋仓三页-2026-12-07';
