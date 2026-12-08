@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { MarketOrder } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
-import { MarketPage } from './MarketPage';
+import { MarketPage, type MarketActions } from './MarketPage';
 import { countOnShelf, countTradable, isTradableEgg, pricedEggIdsOf } from './tradable';
 import { QuickEntriesSection } from '../profile/sections/QuickEntriesSection';
 import { makeCtx } from '../profile/testContext';
@@ -102,6 +102,7 @@ function Harness({
   embedded = false,
   eggDetails,
   onToggleListed = async () => undefined,
+  actions,
 }: {
   initial: MarketData;
   eggs: readonly WorkflowEgg[];
@@ -109,6 +110,7 @@ function Harness({
   embedded?: boolean;
   eggDetails?: Record<string, MarketEggDetail>;
   onToggleListed?: (eggId: string, listed: boolean) => Promise<void>;
+  actions?: MarketActions;
 }) {
   const [data, setData] = useState(initial);
   return (
@@ -122,6 +124,7 @@ function Harness({
       eggDetails={eggDetails}
       onChange={setData}
       onToggleListed={onToggleListed}
+      actions={actions}
     />
   );
 }
@@ -136,6 +139,14 @@ const groupCard = (groupKey: string): HTMLElement => {
 const cardOf = (eggId: string): HTMLElement | null => {
   const card = document.querySelector(`[data-testid="market-egg-card"][data-egg-id="${eggId}"]`);
   return card instanceof HTMLElement ? card : null;
+};
+
+/** 货架里的卡片（这里面的卡才会开改价浮窗）；找不到就报出蛋 id，别让 fireEvent 拿到 null。 */
+const shelfCardOf = (eggId: string): HTMLElement => {
+  const card = [...document.querySelectorAll('[data-testid="market-my-listing"]')]
+    .find((element) => element.getAttribute('data-egg-id') === eggId);
+  if (!(card instanceof HTMLElement)) throw new Error(`找不到货架卡 ${eggId}`);
+  return card;
 };
 
 const openedCards = (): HTMLElement[] =>
@@ -317,16 +328,17 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.click(groupCard('species:3227'));
     expect(openedCards()).toHaveLength(2);
     fireEvent.click(screen.getByTestId('market-filters-toggle'));
+    // 2026-12-09：性格改成与背包页一致的页内多选下拉
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
 
     // 性格：只留平和（e1；e4 已被下单，不在集市）
-    fireEvent.click(screen.getByTestId('market-nature-平和'));
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:平和'));
     expect(openedCards()).toHaveLength(1);
     expect(cardOf('e2')).toBeNull();
     expect(groupCard('species:3227')).toHaveAttribute('data-egg-count', '1');
 
-    // 价格区间 44~46：只剩 45 分的 e2
-    fireEvent.click(screen.getByTestId('market-nature-平和'));
+    // 价格区间 44~46：只剩 45 分的 e2（多选下拉选完不收起，直接再点选项取消）
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:平和'));
     fireEvent.change(screen.getByTestId('market-price-min'), { target: { value: '44' } });
     fireEvent.change(screen.getByTestId('market-price-max'), { target: { value: '46' } });
     expect(openedCards()).toHaveLength(1);
@@ -338,26 +350,26 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     }
   });
 
-  test('筛选面板复用背包手风琴：计数、摘要、0 禁用、重置清搜索', () => {
+  test('筛选面板：蛋组 / 性格是背包同款下拉，0 计数禁用，重置清搜索', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(screen.getByTestId('market-filters-toggle'));
 
-    // 体型/声音始终可见；0 计数未选禁用
+    // 体型/声音仍常驻；0 计数未选禁用
     expect(screen.getByTestId('filter-row-body')).toBeInTheDocument();
     expect(screen.getByTestId('filter-row-voice')).toBeInTheDocument();
-    expect(screen.getByTestId('market-body-满体重')).toBeDisabled();
+    // 2026-12-09 标注：奖牌 0 命中也要能点选（不再置灰）
+    expect(screen.getByTestId('market-body-满体重')).toBeEnabled();
 
-    // 同一时刻只开一个维度：先开性格，再开物种，性格面板收起
-    fireEvent.click(screen.getByTestId('filter-tile-nature'));
-    expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
-    expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(2)');
-    fireEvent.click(screen.getByTestId('filter-tile-species'));
-    expect(screen.queryByTestId('filter-panel-nature')).toBeNull();
-    expect(screen.getByTestId('filter-panel-species')).toBeInTheDocument();
+    // 蛋组 / 性格 两个下拉都在筛选浮层里
+    expect(screen.getByTestId('filter-tile-eggGroup')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-tile-nature')).toBeInTheDocument();
+    // 物种入口整块移除，不再出现瓦片 / 下拉
+    expect(screen.queryByTestId('filter-tile-species')).toBeNull();
+    expect(screen.queryByTestId('market-filter-species')).toBeNull();
 
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
-    fireEvent.click(screen.getByTestId('market-nature-平和'));
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:平和'));
     expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('已选：平和');
     expect(screen.getByTestId('market-filters-toggle')).toHaveTextContent('筛选（1）');
 
@@ -369,6 +381,85 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByTestId('market-search')).toHaveValue('');
   });
 
+  test('筛选维度只剩蛋组、性格：物种瓦片已移除（2026-12-09 标注）', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-filters-toggle'));
+
+    const tiles = [...screen.getByTestId('market-filters').querySelectorAll('[data-testid^="filter-tile-"]')]
+      .map((el) => el.getAttribute('data-testid'));
+    expect(tiles).toEqual(['filter-tile-nature', 'filter-tile-eggGroup']);
+    expect(screen.queryByTestId('filter-tile-species')).toBeNull();
+  });
+
+  test('绿窝筛选：开关带图标+文字，命中绿窝蛋、计数 +1、重置清空', () => {
+    const priced = {
+      e1: { price: 30, at: T + 1 },
+      e2: { price: 45, at: T + 2 },
+    };
+    const eggs = [
+      egg('e1', { greenNest: true }), // 绿窝
+      egg('e2'),                      // 非绿窝
+    ];
+    render(<Harness initial={{ ...s0(), prices: priced }} eggs={eggs} />);
+    fireEvent.click(groupCard('species:3227'));
+    expect(openedCards()).toHaveLength(2);
+
+    fireEvent.click(screen.getByTestId('market-filters-toggle'));
+    // 绿窝开关是体型行的行尾，无需展开性格面板即可见。
+    const green = screen.getByTestId('market-filter-green-nest');
+    const bodyRow = screen.getByTestId('filter-row-body');
+    expect(bodyRow).toContainElement(green);
+    // 未收集移到声音行内，与声音奖牌同一行右侧（testid 不变）。
+    const voiceRow = screen.getByTestId('filter-row-voice');
+    const uncollectedSlot = screen.getByTestId('market-uncollected-slot');
+    expect(voiceRow).toContainElement(uncollectedSlot);
+    expect(within(voiceRow).getByTestId('market-filter-uncollected')).toBeInTheDocument();
+    // 提示不是纯图标：有「绿窝」文字，且图标是绿窝资源。
+    expect(green).toHaveTextContent('绿窝');
+    expect(green.querySelector('img')).toHaveAttribute('src', '/ui/nest/green-nest.png');
+
+    fireEvent.click(green);
+    expect(green).toHaveAttribute('aria-pressed', 'true');
+    expect(openedCards()).toHaveLength(1);
+    expect(cardOf('e1')).not.toBeNull();
+    expect(cardOf('e2')).toBeNull();
+    expect(screen.getByTestId('market-filters-toggle')).toHaveTextContent('筛选（1）');
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('绿窝');
+
+    // 重置清空绿窝筛选。
+    fireEvent.click(screen.getByTestId('market-filters-reset'));
+    expect(screen.getByTestId('market-filters-toggle')).toHaveTextContent('筛选');
+    expect(openedCards()).toHaveLength(2);
+  });
+
+  test('未收集 chip 在声音行行尾，与声音奖牌同行，不占搜索行', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    expect(within(screen.getByTestId('market-search-row')).queryByTestId('market-filter-uncollected')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('market-filters-toggle'));
+    const slot = screen.getByTestId('market-uncollected-slot');
+    const voiceRow = screen.getByTestId('filter-row-voice');
+    expect(voiceRow).toContainElement(slot);
+    expect(within(slot).getByTestId('market-filter-uncollected')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('market-filter-uncollected'));
+    expect(screen.getByTestId('market-filter-uncollected')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('价格行整行居中（结构：标签+两输入+积分同一行）', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-filters-toggle'));
+
+    const priceRow = screen.getByTestId('market-filter-price');
+    expect(priceRow).toHaveClass('justify-center');
+    expect(within(priceRow).getByTestId('market-price-min')).toBeInTheDocument();
+    expect(within(priceRow).getByTestId('market-price-max')).toBeInTheDocument();
+    expect(priceRow).toHaveTextContent('价格');
+    expect(priceRow).toHaveTextContent('积分');
+  });
+
   test('排序：上架时间让最新定价的卡排到前面', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
@@ -376,21 +467,38 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     const first = () => openedCards()[0];
     expect(first()).toHaveAttribute('data-egg-id', 'e1');
 
+    // 排序项收进「排序▾」下拉；默认价格、展开后三项都可见并选中打勾（物种排序已移除）。
+    fireEvent.click(screen.getByTestId('market-sort-toggle'));
+    for (const id of ['market-sort-price', 'market-sort-listed', 'market-sort-number']) {
+      expect(screen.getByTestId(id)).toBeInTheDocument();
+    }
+    expect(screen.queryByTestId('market-sort-species')).toBeNull();
+    expect(screen.getByTestId('market-sort-popover').children).toHaveLength(3);
+    expect(screen.getByTestId('market-sort-price')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('market-sort-listed')).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByTestId('market-sort-listed'));
+    // 选中后浮层自动收起，不再查选项本身；验证排序结果与收起状态。
+    expect(screen.queryByTestId('market-sort-listed')).toBeNull();
+    expect(screen.getByTestId('market-sort-toggle')).toHaveAttribute('aria-expanded', 'false');
     expect(first()).toHaveAttribute('data-egg-id', 'e2');
   });
 
-  test('排序：最右可切正序倒序', () => {
+  test('排序：编号按蛋编号排，正序倒序仍工作；排序项默认收在下拉里', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     const keys = () => [...document.querySelectorAll('[data-group-key]')].map((el) => el.getAttribute('data-group-key'));
 
-    expect(screen.queryByTestId('market-sort-number')).toBeNull();
-    expect(screen.queryByTestId('market-sort-group')).toBeNull();
+    // 未展开下拉时三项排序都不直接出现；方向 chip 仍在搜索行。
+    for (const id of ['market-sort-price', 'market-sort-listed', 'market-sort-number']) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
     expect(screen.getByTestId('market-sort-asc')).toHaveAttribute('aria-pressed', 'true');
 
-    fireEvent.click(screen.getByTestId('market-sort-species'));
+    fireEvent.click(screen.getByTestId('market-sort-toggle'));
+    fireEvent.click(screen.getByTestId('market-sort-number'));
     const asc = keys();
+    expect(asc).toEqual([...asc].sort((a, b) => Number(a!.split(':')[1]) - Number(b!.split(':')[1])));
+
     fireEvent.click(screen.getByTestId('market-sort-desc'));
     expect(screen.getByTestId('market-sort-desc')).toHaveAttribute('aria-pressed', 'true');
     expect(keys()).toEqual([...asc].reverse());
@@ -420,6 +528,142 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByRole('status')).toHaveTextContent('已下架');
   });
 
+  test('悬浮窗状态与外侧卡同一份：被下单的蛋两边都写「已被下单」', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+
+    const ordered = document.querySelector('[data-testid="market-my-listing"][data-egg-id="e8"]') as HTMLElement;
+    expect(ordered).toHaveTextContent('已被下单');
+    fireEvent.click(ordered);
+
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText('已被下单')).toBeInTheDocument();
+    expect(within(sheet).queryByText('在售')).toBeNull();
+  });
+
+  test('悬浮窗：listed 没价时只出「保存 / 下架」，不再同时出现「上架」', () => {
+    // listed 只是蛋仓的「可挂出」标记，没填价不等于在售
+    const marked = egg('e6', { listed: true });
+    render(<Harness initial={s0()} eggs={[marked]} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+
+    const row = document.querySelector('[data-testid="market-my-listing"][data-egg-id="e6"]') as HTMLElement;
+    expect(row).toHaveTextContent('未上架');
+    fireEvent.click(row);
+
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByTestId('market-sheet-ok')).toHaveTextContent('保存');
+    expect(within(sheet).getByTestId('market-unlist')).toHaveTextContent('下架');
+    expect(within(sheet).queryByText('上架')).toBeNull();
+  });
+
+  test('价格悬浮窗标题统一是「蛋详情」，按钮文案不变（2026-12-09 标注）', () => {
+    // 两颗都要在货架上（`listed` 或“有价”）：e1 已上架，e6 已下架但存过价 → 主按钮分别是保存 / 上架
+    const data: MarketData = {
+      ...emptyMarketData(),
+      prices: { e1: { price: 30, at: T + 1 }, e6: { price: 88, at: T + 2 } },
+    };
+    render(<Harness initial={data} eggs={[egg('e1'), egg('e6', { listed: false })]} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+
+    // 已上架且有价：标题「蛋详情」，主按钮「保存」
+    fireEvent.click(shelfCardOf('e1'));
+    let sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByRole('heading', { name: '蛋详情' })).toBeInTheDocument();
+    expect(within(sheet).queryByText('修改价格')).toBeNull();
+    expect(within(sheet).getByTestId('market-sheet-ok')).toHaveTextContent('保存');
+
+    // 已下架但有价：标题也是「蛋详情」，主按钮「上架」
+    fireEvent.click(screen.getByTestId('market-sheet-cancel'));
+    fireEvent.click(shelfCardOf('e6'));
+    sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByRole('heading', { name: '蛋详情' })).toBeInTheDocument();
+    expect(within(sheet).queryByText('上架到集市')).toBeNull();
+    expect(within(sheet).getByTestId('market-sheet-ok')).toHaveTextContent('上架');
+  });
+
+  test('货架悬浮窗：性格在上、体型/声音用奖牌图标，底行只写价格', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+    fireEvent.click(
+      document.querySelector('[data-testid="market-my-listing"][data-egg-id="e1"]') as HTMLElement,
+    );
+
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText('平和')).toBeInTheDocument();
+    const medals = within(sheet).getByTestId('market-sheet-medals');
+    expect(within(medals).getByAltText('大块头')).toBeInTheDocument();
+    expect(within(medals).getByAltText('婉转声')).toBeInTheDocument();
+    // 不再把体型 / 声音拼成一行文字
+    expect(sheet).not.toHaveTextContent('大块头 · 婉转声');
+    expect(within(sheet).getByText('30 积分')).toBeInTheDocument();
+  });
+
+  test('货架悬浮窗：没价格时底行写「未定价」', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+    fireEvent.click(
+      document.querySelector('[data-testid="market-my-listing"][data-egg-id="e5"]') as HTMLElement,
+    );
+
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText('未定价')).toBeInTheDocument();
+  });
+
+  test('货架蛋卡：卡底只写尺寸 / 重量一行，价格加粗加深（2026-12-09 标注）', () => {
+    const rich = egg('e-rich', { heightCm: 92, weightGrams: 1180, obtainedAt: '2026-12-08T10:30:00+08:00' });
+    const bare = egg('e-bare', { heightCm: undefined, weightGrams: undefined, obtainedAt: undefined, lastConfirmedAt: undefined });
+    render(<Harness initial={emptyMarketData()} eggs={[rich, bare]} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+
+    const richRow = document.querySelector('[data-testid="market-my-listing"][data-egg-id="e-rich"]') as HTMLElement;
+    const bareRow = document.querySelector('[data-testid="market-my-listing"][data-egg-id="e-bare"]') as HTMLElement;
+    // 尺寸 / 重量合并成一行；获取时间不再出现在卡面
+    expect(within(richRow).getByTestId('market-listing-meta')).toHaveTextContent('高0.920 m');
+    expect(within(richRow).getByTestId('market-listing-meta')).toHaveTextContent('重1.180 kg');
+    expect(within(richRow).getByTestId('market-listing-meta')).not.toHaveTextContent('12-08 10:30');
+    expect(within(bareRow).getByTestId('market-listing-meta')).toHaveTextContent('未采集');
+    // 价格行加粗、颜色更深，比其它小字显眼
+    // 2026-12-09 标注：积分字号与尺寸重量一致（9px），仍保留加粗强调
+    expect(within(richRow).getByTestId('market-listing-price')).toHaveClass('font-semibold');
+    expect(within(richRow).getByTestId('market-listing-price')).toHaveClass('text-[9px]');
+  });
+
+  test('货架悬浮窗：蛋详情写尺寸 / 重量 / 声音 / 获取时间，缺值写「—」（2026-12-09 标注）', () => {
+    const rich = egg('e-rich', { heightCm: 92, weightGrams: 1180, obtainedAt: '2026-12-08T10:30:00+08:00' });
+    const bare = egg('e-bare', { heightCm: undefined, weightGrams: undefined, obtainedAt: undefined, lastConfirmedAt: undefined });
+    render(<Harness initial={emptyMarketData()} eggs={[rich, bare]} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+
+    fireEvent.click(document.querySelector('[data-testid="market-my-listing"][data-egg-id="e-rich"]') as HTMLElement);
+    const richDialog = screen.getByRole('dialog');
+    const richFacts = within(richDialog).getByTestId('market-sheet-facts');
+    // 2026-12-09 标注：尺寸 / 重量 / 声音 三个格子一行
+    expect(richFacts.querySelectorAll('[data-fact]').length).toBe(3);
+    expect(richFacts).toHaveTextContent('尺寸');
+    expect(richFacts).toHaveTextContent('0.920 m');
+    expect(richFacts).toHaveTextContent('重量');
+    expect(richFacts).toHaveTextContent('1.180 kg');
+    expect(richFacts).toHaveTextContent('声音');
+    expect(richFacts).toHaveTextContent('婉转声');
+    // 获取时间单独一行
+    const richObtained = within(richDialog).getByTestId('market-sheet-obtained');
+    expect(richObtained).toHaveTextContent('获取时间');
+    expect(richObtained).toHaveTextContent('12-08 10:30');
+
+    fireEvent.click(screen.getByTestId('market-sheet-cancel'));
+    fireEvent.click(document.querySelector('[data-testid="market-my-listing"][data-egg-id="e-bare"]') as HTMLElement);
+    const bareDialog = screen.getByRole('dialog');
+    const bareFacts = within(bareDialog).getByTestId('market-sheet-facts');
+    expect(bareFacts.querySelectorAll('[data-fact]').length).toBe(3);
+    const bareObtained = within(bareDialog).getByTestId('market-sheet-obtained');
+    expect(bareObtained).toHaveTextContent('获取时间');
+    expect(bareObtained).toHaveTextContent('—');
+  });
+
   test('我的订单：未登录只读，不出现撤单 / 发货 / 确认按钮', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
@@ -433,6 +677,79 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(within(order).queryByTestId('market-cancel-order')).toBeNull();
     expect(screen.queryByTestId('market-ship-order')).toBeNull();
     expect(screen.queryByTestId('market-confirm-order')).toBeNull();
+  });
+
+  test('订单筛选：已取消订单在「全部」和「已取消」出现，「已完成」不出现（2026-12-09 标注）', () => {
+    const { data, eggs } = s1States();
+    const cancelled = { ...orderOf('l-e8', 'e8', 'me', 'a', 35, T + 11), id: 'o-cancelled', status: 'cancelled' as const };
+    const done = { ...orderOf('l-e8', 'e8', 'me', 'a', 35, T + 12), id: 'o-done', status: 'done' as const };
+    const withStatuses: MarketData = { ...data, orders: [cancelled, done] };
+    render(<Harness initial={withStatuses} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-tab-orders'));
+
+    const idsOf = () => screen.getAllByTestId('market-my-order').map((row) => row.getAttribute('data-order-id'));
+    expect(screen.getByTestId('order-filter-cancelled')).toBeTruthy();
+    expect(idsOf()).toContain('o-cancelled');
+    expect(idsOf()).toContain('o-done');
+
+    fireEvent.click(screen.getByTestId('order-filter-cancelled'));
+    expect(idsOf()).toEqual(['o-cancelled']);
+
+    fireEvent.click(screen.getByTestId('order-filter-done'));
+    expect(idsOf()).toEqual(['o-done']);
+    expect(idsOf()).not.toContain('o-cancelled');
+  });
+
+  test('订单弹窗：撤单按钮文案是「撤单」（不是错字「撒单」）', () => {
+    const { data, eggs } = s1States();
+    const act: MarketActions = {
+      list: vi.fn(),
+      reprice: vi.fn(),
+      unlist: vi.fn(),
+      buy: vi.fn(),
+      cancel: vi.fn(),
+      ship: vi.fn(),
+      confirm: vi.fn(),
+      signIn: vi.fn(),
+    };
+    render(<Harness initial={data} eggs={eggs} actions={act} />);
+    fireEvent.click(screen.getByTestId('market-tab-orders'));
+    const order = screen.getAllByTestId('market-my-order')
+      .find((row) => row.getAttribute('data-side') === 'buy')!;
+    fireEvent.click(order);
+    const dialog = screen.getByTestId('market-order-dialog');
+    expect(within(dialog).getByTestId('market-cancel-order')).toHaveTextContent('撤单');
+    expect(within(dialog).queryByText('撒单')).toBeNull();
+  });
+
+  test('订单弹窗：右侧时间行下方也显示蛋详情四项，共用同一实现（2026-12-09 标注）', () => {
+    const ordered = egg('e9', { heightCm: 41, weightGrams: 500, voice: '婉转声', obtainedAt: '2026-12-08T10:30:00+08:00' });
+    const data: MarketData = { ...emptyMarketData(), orders: [orderOf('l-e9', 'e9', 'me', 'a', 35, T + 1)] };
+    render(<Harness initial={data} eggs={[ordered]} eggDetails={{ e9: { voiceDb: 100 } }} />);
+    fireEvent.click(screen.getByTestId('market-tab-orders'));
+
+    const order = screen.getAllByTestId('market-my-order')
+      .find((row) => row.getAttribute('data-side') === 'sell')!;
+    // 2026-12-09 标注：订单列表卡也补尺寸 / 重量
+    expect(within(order).getByTestId('market-order-meta')).toHaveTextContent('高0.410 m');
+    expect(within(order).getByTestId('market-order-meta')).toHaveTextContent('重0.500 kg');
+    fireEvent.click(order);
+
+    const dialog = screen.getByTestId('market-order-dialog');
+    const orderFacts = within(dialog).getByTestId('market-order-facts');
+    expect(orderFacts.querySelectorAll('[data-fact]').length).toBe(3);
+    expect(orderFacts).toHaveTextContent('0.410 m');
+    expect(orderFacts).toHaveTextContent('0.500 kg');
+    // 声音与卡面同一口径：有分贝写分贝（不是档位文字）
+    expect(orderFacts).toHaveTextContent('+100dB');
+    const orderObtained = within(dialog).getByTestId('market-order-obtained');
+    expect(orderObtained).toHaveTextContent('获取时间');
+    expect(orderObtained).toHaveTextContent('12-08 10:30');
+    // 2026-12-09 标注：蛋详情放在「下单时间」上方
+    const times = within(dialog).getByTestId('order-times');
+    expect(orderFacts.compareDocumentPosition(times) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 两个浮窗不会同时打开，也要求 testid 不重复
+    expect(within(dialog).queryByTestId('market-sheet-obtained')).toBeNull();
   });
 
   test('签到：未登录按钮置灰，不写本地账本、不加分', () => {
@@ -482,8 +799,11 @@ describe('集市蛋卡片（悬浮窗里的卡面）', () => {
     expect(within(partial).getByTestId('market-egg-weight')).toHaveTextContent('—');
     expect(within(partial).getByTestId('market-egg-voice')).toHaveTextContent('-45dB');
 
-    // demo:3 蛋高 / 蛋重 / 分贝全缺：三列都是「—」
-    expect(within(cardOf('demo:3')!).getAllByText('—')).toHaveLength(3);
+    // demo:3 蛋高 / 蛋重缺：尺寸 / 重量两列「—」；
+    // 2026-12-08 标注后声音列不再只看分贝，有档位就显示档位文字。
+    const bare = cardOf('demo:3')!;
+    expect(within(bare).getAllByText('—')).toHaveLength(2);
+    expect(within(bare).getByTestId('market-egg-voice')).toHaveTextContent('婉转声');
   });
 
   test('没有亲本数据就不渲染「查看亲本」', () => {

@@ -84,7 +84,8 @@ describe('egg trade lifecycle', () => {
     const state = initial();
     const input = { id: 't1', demandId: 'd1', groupId: 'g1', actorAccountId: 'impostor', supplierEggId: 'e1', demanderEggId: 'e2' };
     expect(() => createTrade(state, input)).toThrow(/供给/);
-    expect(() => createTrade(state, { ...input, actorAccountId: 'other', groupId: 'g2' })).toThrow(/小组/);
+    // 2026-12-09：实现实际抛「数据作用域不匹配」，断言跟实现对齐
+    expect(() => createTrade(state, { ...input, actorAccountId: 'other', groupId: 'g2' })).toThrow(/数据作用域不匹配/);
     expect(() => createTrade(state, { ...input, actorAccountId: 'me', supplierEggId: 'e2' })).toThrow(/自己/);
     const two = propose(propose(), 't2');
     const accepted = acceptTrade(two, 't1', 'me');

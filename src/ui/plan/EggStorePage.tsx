@@ -14,8 +14,9 @@ import { TRADABLE_BLOCKED_TEXT, tradableBlockedReason } from '../market/tradable
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { useLandscape } from '../useWideLandscape';
+import { EggFacts } from '../EggFacts';
 import { EggArt } from './EggStockPanel';
-import { formatEggObtainedAtFull } from './eggTime';
+import { formatEggObtainedAt, formatEggObtainedAtFull } from './eggTime';
 import {
   batchLabelConfirmOf,
   batchListConfirmOf,
@@ -46,7 +47,8 @@ export type EggStoreTab = 'stock' | 'birth' | 'pending';
 export interface EggStorePageProps {
   state: EggWorkflowState;
   accountId: string;
-  gameAccountKey: string;
+  /** 选中的游戏角色（2026-12-08 多选口径：蛋仓 = 这些角色蛋的合并） */
+  gameAccountKeys: readonly string[];
   species: readonly SpeciesEntry[];
   onChange: (next: EggWorkflowState) => void;
   /** 采集快照无效：页面提示「数据可能过期」。 */
@@ -55,15 +57,38 @@ export interface EggStorePageProps {
   busy?: boolean;
   /** 横屏标题栏的返回（家园页传入）。 */
   railBack?: { label?: string; onClick: () => void };
-  /** 顶部 tabs 右侧的账号（上层传入账号名 / 切换器；不传则不显示）。 */
-  accountLabel?: ReactNode;
-  /** 角色筛选节点（竖屏由家园页 portal 到标题行；横屏放筛选栏）。 */
+  /** 角色筛选节点（换蛋页 / 蛋仓直接给；横竖屏都放 tab 行右侧）。 */
   characterSelect?: ReactNode;
   /** 批量挂出的服务端接口位（S29）；未接时只走本地叠加层。 */
   onPublishListings?: (eggIds: readonly string[]) => void;
 }
 
 const NO_GROUPS = new Set<number>();
+
+/**
+ * 蛋仓「折叠同种蛋」开关的持久化（2026-12-09 标注：切页回来要记住）。
+ * 按账号 + 选中角色存，避免一个角色折叠影响另一个角色；隐私模式 / 配额满时只影响本次会话。
+ */
+const eggStockCollapsedKey = (accountId: string, gameAccountKeys: readonly string[]): string =>
+  `roco.eggStock.collapsed:${accountId}:${[...gameAccountKeys].sort().join(',')}`;
+
+function readEggStockCollapsed(accountId: string, gameAccountKeys: readonly string[]): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(eggStockCollapsedKey(accountId, gameAccountKeys)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveEggStockCollapsed(accountId: string, gameAccountKeys: readonly string[], collapsed: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(eggStockCollapsedKey(accountId, gameAccountKeys), collapsed ? '1' : '0');
+  } catch {
+    /* 隐私模式 / 配额满：本次照样生效 */
+  }
+}
 
 const nameOf = (species: readonly SpeciesEntry[], gameId: number): string =>
   species.find((entry) => entry.gameId === gameId)?.name ?? '未收录精灵';
@@ -93,7 +118,7 @@ function pairPetOf(parent: EggParentInfo, gender: '母' | '公'): PairCardPet {
 export function EggStorePage({
   state,
   accountId,
-  gameAccountKey,
+  gameAccountKeys,
   species,
   onChange,
   stale = false,
@@ -101,30 +126,31 @@ export function EggStorePage({
   busy = false,
   railBack,
   characterSelect,
-  accountLabel,
   onPublishListings,
 }: EggStorePageProps) {
   const [tab, setTab] = useState<EggStoreTab>(initialTab);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // 2026-12-09 标注：折叠状态按账号 + 角色持久化，切页回来保持（初值读本机存储）
+  const [collapsed, setCollapsed] = useState(() => readEggStockCollapsed(accountId, gameAccountKeys));
   const [confirm, setConfirm] = useState<'list' | 'batch-label' | null>(null);
   const [batchInput, setBatchInput] = useState<BatchLabelInput | null>(null);
   const [notice, setNotice] = useState('');
   const landscape = useLandscape();
 
-  const stock = useMemo(() => stockEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const stock = useMemo(() => stockEggsOf(state, accountId, gameAccountKeys), [state, accountId, gameAccountKeys]);
   const stockCount = useMemo(
-    () => eggStockCountOf(state, accountId, gameAccountKey),
-    [state, accountId, gameAccountKey],
+    () => eggStockCountOf(state, accountId, gameAccountKeys),
+    [state, accountId, gameAccountKeys],
   );
-  const pending = useMemo(() => pendingEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
-  const chuanwo = useMemo(() => chuanwoEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const pending = useMemo(() => pendingEggsOf(state, accountId, gameAccountKeys), [state, accountId, gameAccountKeys]);
+  const chuanwo = useMemo(() => chuanwoEggsOf(state, accountId, gameAccountKeys), [state, accountId, gameAccountKeys]);
   const pairs = useMemo(
-    () => candidatePairsOf(state, accountId, gameAccountKey, species),
-    [state, accountId, gameAccountKey, species],
+    () => candidatePairsOf(state, accountId, gameAccountKeys, species),
+    [state, accountId, gameAccountKeys, species],
   );
   const birth = useMemo(() => (state.birthLog ?? [])
-    .filter((record) => record.accountId === accountId && record.gameAccountKey === gameAccountKey)
-    .sort((a, b) => b.firstSeenAt - a.firstSeenAt), [state, accountId, gameAccountKey]);
+    .filter((record) => record.accountId === accountId && gameAccountKeys.includes(record.gameAccountKey))
+    .sort((a, b) => b.firstSeenAt - a.firstSeenAt), [state, accountId, gameAccountKeys]);
   const selected = state.eggs.find((egg) => egg.id === selectedId) ?? null;
   const listConfirm = batchListConfirmOf(stock);
 
@@ -160,9 +186,10 @@ export function EggStorePage({
           </button>
         );
       })}
-      {accountLabel ? (
-        <span className="ml-auto shrink-0" data-testid="egg-store-account">
-          {accountLabel}
+      {characterSelect ? (
+        // 2026-12-08 用户标注：角色选择器放 tab 行右侧（原来这里是账号名，已按同一标注移除）
+        <span className="ml-auto flex min-w-0 shrink-0 items-center" data-testid="egg-store-character">
+          {characterSelect}
         </span>
       ) : null}
     </div>
@@ -170,7 +197,6 @@ export function EggStorePage({
 
   const page = (
     <div className="flex min-w-0 flex-col gap-2" data-testid="egg-store-page" data-tab={tab}>
-      {characterSelect ? <div className="flex min-w-0 items-center" data-testid="egg-store-character">{characterSelect}</div> : null}
       {tabBar}
       {stale ? (
         <p role="status" data-testid="egg-store-stale" className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] leading-4 text-amber-800">
@@ -182,6 +208,11 @@ export function EggStorePage({
         <StockTab
           eggs={stock}
           species={species}
+          collapsed={collapsed}
+          onCollapsedChange={(value) => {
+            setCollapsed(value);
+            saveEggStockCollapsed(accountId, gameAccountKeys, value);
+          }}
           onOpen={(id) => setSelectedId(id)}
           onBatchList={() => setConfirm('list')}
           busy={busy}
@@ -242,24 +273,25 @@ export function EggStorePage({
       ) : null}
       <ModalSurface
         open={confirm === 'list'}
-        title="批量挂出"
+        title="批量预上架"
         onClose={() => setConfirm(null)}
         footer={(
-          <div className="flex gap-1.5">
+          // 2026-12-08 用户标注：两个按钮居中
+          <div className="flex justify-center gap-1.5">
             <Button
               size="sm"
               busy={busy}
               disabled={listConfirm.listable.length === 0}
               data-testid="egg-batch-list-confirm"
               onClick={() => {
-                const result = batchListEggs(state, accountId, gameAccountKey);
+                const result = batchListEggs(state, accountId, gameAccountKeys);
                 change(result.state);
                 onPublishListings?.(result.listed);
                 setConfirm(null);
-                setNotice(`已挂出 ${result.listed.length} 颗，跳过 ${result.skipped.chuanwo + result.skipped.unlabeled + result.skipped.medal + result.skipped.unavailable} 颗`);
+                setNotice(`已预上架 ${result.listed.length} 颗，跳过 ${result.skipped.chuanwo + result.skipped.unlabeled + result.skipped.medal + result.skipped.unavailable} 颗`);
               }}
             >
-              确认挂出 {listConfirm.listable.length} 颗
+              确认预上架 {listConfirm.listable.length} 颗
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setConfirm(null)}>取消</Button>
           </div>
@@ -267,7 +299,7 @@ export function EggStorePage({
       >
         <div className="flex flex-col gap-2 p-3 text-sm" data-testid="egg-batch-list-sheet">
           <p data-testid="egg-batch-list-text">
-            {`将挂出 ${listConfirm.listable.length} 颗，跳过 ${listConfirm.skipped} 颗（已标注 ${listConfirm.annotated} / 待标注 ${listConfirm.pending}）`}
+            {`将预上架 ${listConfirm.listable.length} 颗，跳过 ${listConfirm.skipped} 颗（已标注 ${listConfirm.annotated} / 待标注 ${listConfirm.pending}）`}
           </p>
           <p className="text-[11px] leading-4 text-slate-500">
             {`跳过原因：串窝 ${listConfirm.chuanwo} · 未标注 ${listConfirm.unlabeled} · 奖牌不齐 ${listConfirm.medal} · 异色 ${listConfirm.shiny} · 特殊 ${listConfirm.special} · 已上架 ${listConfirm.alreadyListed} · 其它 ${listConfirm.unavailable}`}
@@ -279,7 +311,7 @@ export function EggStorePage({
         open={confirm === 'batch-label' && batchInput !== null}
         state={state}
         accountId={accountId}
-        gameAccountKey={gameAccountKey}
+        gameAccountKeys={gameAccountKeys}
         input={batchInput}
         busy={busy}
         onClose={() => setConfirm(null)}
@@ -295,19 +327,23 @@ export function EggStorePage({
 function StockTab({
   eggs,
   species,
+  collapsed,
+  onCollapsedChange,
   onOpen,
   onBatchList,
   busy,
 }: {
   eggs: readonly WorkflowEgg[];
   species: readonly SpeciesEntry[];
+  collapsed: boolean;
+  onCollapsedChange: (value: boolean) => void;
   onOpen: (id: string) => void;
   onBatchList: () => void;
   busy: boolean;
 }) {
-  // 2026-12-08 标注：折叠同种蛋；展开的子卡按「右侧放得下就放右侧」的规则排
-  const [collapsed, setCollapsed] = useState(false);
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<number>>(new Set());
+  // 2026-12-08 标注：折叠同种蛋；展开的子卡按「右侧放得下就放右侧」的规则排。
+  // 2026-12-09：开关状态上提到 EggStorePage，按账号 + 角色持久化。
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
   /** 筛选条件上方的搜索词（2026-12-08） */
   const [stockQuery, setStockQuery] = useState('');
   const keyword = stockQuery.trim();
@@ -315,11 +351,11 @@ function StockTab({
     ? eggs.filter((egg) => nameOf(species, egg.eggGameId).includes(keyword))
     : eggs;
 
-  const toggleGroup = (gameId: number) => {
+  const toggleGroup = (key: string) => {
     setOpenGroups((current) => {
       const next = new Set(current);
-      if (next.has(gameId)) next.delete(gameId);
-      else next.add(gameId);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };
@@ -345,21 +381,21 @@ function StockTab({
     }
     flush();
   } else {
-    for (const { egg, count, group } of groupSameEggs(visibleEggs)) {
+    for (const { egg, count, group, key } of groupSameEggs(visibleEggs)) {
       if (count === 1) {
         row.push(cardOf(egg));
         if (row.length === 4) flush();
         continue;
       }
-      const open = openGroups.has(egg.eggGameId);
+      const open = openGroups.has(key);
       const groupCard = (
         <GroupEggCard
-          key={egg.id}
+          key={key}
           egg={egg}
           name={nameOf(species, egg.eggGameId)}
           count={count}
           open={open}
-          onToggle={() => toggleGroup(egg.eggGameId)}
+          onToggle={() => toggleGroup(key)}
         />
       );
       if (!open) {
@@ -392,7 +428,7 @@ function StockTab({
       <div className="flex items-center justify-between gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" variant="secondary" busy={busy} data-testid="egg-batch-list" onClick={onBatchList}>
-            批量挂出
+            批量预上架
           </Button>
         </div>
         <button
@@ -401,7 +437,7 @@ function StockTab({
           aria-checked={collapsed}
           aria-label={collapsed ? '展开同种蛋' : '折叠同种蛋'}
           data-testid="egg-stock-tools-toggle"
-          onClick={() => setCollapsed((value) => !value)}
+          onClick={() => onCollapsedChange(!collapsed)}
           className="relative flex h-[24px] w-[64px] shrink-0 items-center overflow-hidden rounded-[6px] border border-slate-200 bg-slate-100 text-[9px] leading-none"
         >
           <span
@@ -439,17 +475,23 @@ function StockTab({
   );
 }
 
-/** 同种蛋折叠：每个精灵只留一张组卡，并带上全部子卡（2026-12-08 标注）。 */
+/** 同种蛋折叠：每个物种 × 普通/异色(含特殊)各留一张组卡，并带上全部子卡（2026-12-08 / 12-09 标注）。 */
+const eggKindGroupOf = (egg: WorkflowEgg): 'ordinary' | 'special' =>
+  egg.kind !== 'ordinary' ? 'special' : 'ordinary';
+
+const sameEggGroupKey = (egg: WorkflowEgg): string => `${egg.eggGameId}:${eggKindGroupOf(egg)}`;
+
 function groupSameEggs(
   eggs: readonly WorkflowEgg[],
-): readonly { egg: WorkflowEgg; count: number; group: readonly WorkflowEgg[] }[] {
-  const map = new Map<number, { egg: WorkflowEgg; group: WorkflowEgg[] }>();
+): readonly { egg: WorkflowEgg; count: number; group: readonly WorkflowEgg[]; key: string }[] {
+  const map = new Map<string, { egg: WorkflowEgg; group: WorkflowEgg[] }>();
   for (const egg of eggs) {
-    const hit = map.get(egg.eggGameId);
+    const key = sameEggGroupKey(egg);
+    const hit = map.get(key);
     if (hit) hit.group.push(egg);
-    else map.set(egg.eggGameId, { egg, group: [egg] });
+    else map.set(key, { egg, group: [egg] });
   }
-  return [...map.values()].map((item) => ({ egg: item.egg, count: item.group.length, group: item.group }));
+  return [...map.entries()].map(([key, item]) => ({ egg: item.egg, count: item.group.length, group: item.group, key }));
 }
 
 /** 折叠后的组卡（2026-12-08 标注）：只显示头像、名字与「N颗」；点一下在下方展开子卡。 */
@@ -471,6 +513,7 @@ function GroupEggCard({
       type="button"
       onClick={onToggle}
       data-testid="egg-stock-group"
+      data-group-key={`${egg.eggGameId}:${eggKindGroupOf(egg)}`}
       data-open={open ? 'true' : 'false'}
       aria-expanded={open}
       className="relative flex h-[119px] min-w-0 flex-col items-center overflow-hidden rounded-lg border border-slate-200 bg-white text-left"
@@ -499,6 +542,11 @@ function GroupEggCard({
     </button>
   );
 }
+
+/** 2026-12-09：蛋仓卡面用的短时间 MM-DD HH:mm；缺就看最近确认，都没有留空。 */
+const obtainedOf = (egg: WorkflowEgg): string =>
+  formatEggObtainedAt(egg.obtainedAt) ||
+  (egg.lastConfirmedAt ? formatEggObtainedAt(new Date(egg.lastConfirmedAt).toISOString()) : '');
 
 function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species: readonly SpeciesEntry[]; onOpen: (id: string) => void; count?: number }) {
   const bodyIcon = bodyMedalIconByLabel(egg.body);
@@ -585,6 +633,10 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
           </span>
           <span className="w-full truncate text-center text-[10px] leading-[12px] text-slate-600">
             {typeof egg.weightGrams === 'number' && egg.weightGrams > 0 ? `重${formatWeight(egg.weightGrams)}` : '未采集'}
+          </span>
+          {/* 2026-12-09 标注：蛋仓单卡也显示获取时间（短格式，与货架卡一致） */}
+          <span data-testid="egg-card-obtained" className="w-full truncate text-center text-[9px] leading-[11px] text-slate-400">
+            {obtainedOf(egg)}
           </span>
         </span>
         {/* 状态条贴卡底，不再占内高（2026-12-08） */}
@@ -738,7 +790,7 @@ function PendingTab({
             {eggs.map((egg) => {
               const checked = selected.includes(egg.id);
               return (
-                <label
+                <div
                   key={egg.id}
                   data-testid="pending-egg"
                   data-egg-id={egg.id}
@@ -751,13 +803,21 @@ function PendingTab({
                     onChange={() => toggleEgg(egg.id)}
                     aria-label={`选择 ${nameOf(species, egg.eggGameId)}的蛋`}
                   />
-                  <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={32} />
-                  <strong className="w-full truncate text-center text-[10px]">{nameOf(species, egg.eggGameId)}</strong>
+                  {/* 2026-12-09：奖牌不齐的蛋没有候选父母、没法走「完成」，点名字打开详情手动补标注 */}
+                  <button
+                    type="button"
+                    data-testid="pending-egg-detail"
+                    onClick={() => onOpenEgg(egg.id)}
+                    className="flex min-w-0 w-full flex-col items-center"
+                  >
+                    <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={32} />
+                    <strong className="w-full truncate text-center text-[10px]">{nameOf(species, egg.eggGameId)}</strong>
+                  </button>
                   <span className="flex w-full flex-col items-center text-[8.5px] leading-3 text-slate-500">
                     <span>{formatHeight(egg.heightCm)}</span>
                     <span>{formatWeight(egg.weightGrams)}</span>
                   </span>
-                </label>
+                </div>
               );
             })}
           </div>
@@ -908,19 +968,17 @@ function EggDetail({
       )}
     >
       <div className="flex flex-col gap-2 p-3 text-sm" data-testid="egg-detail">
-        <div className="flex items-center gap-2">
-          <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={56} kind={egg.kind} itemConfId={egg.itemConfId} />
-          <div className="min-w-0 flex-1">
-            <strong className="block truncate text-sm">{nameOf(species, egg.eggGameId)}的蛋</strong>
-            <span className="flex flex-wrap items-center gap-1 text-[10px] leading-4">
-              {egg.chuanwo ? <span data-testid="egg-detail-chuanwo" className="rounded bg-amber-50 px-1 text-amber-700">串窝</span> : null}
-              {sourceLabelsOf(egg).map((label) => (
-                <span key={label} className="rounded bg-emerald-50 px-1 text-emerald-700">{label}</span>
-              ))}
+        {/* 2026-12-09 标注：蛋仓详情整体照搬货架蛋详情——左侧 95px 小卡，右侧蛋详情 */}
+        <div className="flex items-start gap-2">
+          <div
+            className="relative flex h-[119px] w-[95px] shrink-0 flex-col rounded-xl border border-slate-200 bg-white px-1 pb-1 pt-1 text-center"
+            data-testid="egg-detail-mini"
+          >
+            <header className="flex items-start justify-between gap-1">
               <span
                 data-testid="egg-detail-status"
                 data-tradable={tradableBlockedReason(egg) === null ? 'true' : 'false'}
-                className={`rounded px-1 ${
+                className={`min-w-0 max-w-[4.6rem] truncate rounded px-1 text-[9px] leading-[13px] ${
                   tradableBlockedReason(egg) !== null
                     ? 'bg-amber-50 text-amber-700'
                     : egg.listed
@@ -930,17 +988,50 @@ function EggDetail({
               >
                 {statusTextOf(egg)}
               </span>
+              <span
+                data-testid="egg-detail-nature"
+                className="max-w-[3.4rem] shrink-0 truncate text-[9px] leading-[13px] text-slate-500"
+              >
+                {egg.nature || '未标注'}
+              </span>
+            </header>
+            <span className="absolute right-0.5 top-[15px] z-10 flex flex-col items-end gap-0.5">
+              {bodyMedalIconByLabel(egg.body) ? (
+                <img src={bodyMedalIconByLabel(egg.body) as string} alt={egg.body} title={egg.body} className="size-3.5 object-contain" />
+              ) : null}
+              {voiceMedalIconByLabel(egg.voice) ? (
+                <img src={voiceMedalIconByLabel(egg.voice) as string} alt={egg.voice} title={egg.voice} className="size-3.5 object-contain" />
+              ) : null}
+            </span>
+            <div className="flex flex-1 items-center justify-center">
+              <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={43} kind={egg.kind} itemConfId={egg.itemConfId} />
+            </div>
+            <strong className="block truncate text-[10.5px] leading-[13px] text-slate-800">
+              {nameOf(species, egg.eggGameId)}
+            </strong>
+            <span className="mt-0.5 flex flex-wrap items-center justify-center gap-0.5 text-[8px] leading-[11px] text-slate-500">
+              {egg.chuanwo ? <span data-testid="egg-detail-chuanwo" className="rounded bg-amber-50 px-1 text-amber-700">串窝</span> : null}
+              {sourceLabelsOf(egg).map((label) => (
+                <span key={label} className="rounded bg-emerald-50 px-1 text-emerald-700">{label}</span>
+              ))}
             </span>
           </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <EggFacts
+              heightCm={egg.heightCm}
+              weightGrams={egg.weightGrams}
+              voice={egg.voice}
+              obtainedAt={egg.obtainedAt}
+              lastConfirmedAt={egg.lastConfirmedAt}
+              blockTestId="egg-detail-facts"
+              obtainedTestId="egg-detail-obtained"
+            />
+            <dl className="grid grid-cols-2 gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[10px] leading-4">
+              <div><dt className="text-slate-400">标注来源</dt><dd data-testid="egg-detail-label-source" className="text-slate-700">{labelSourceText(egg)}</dd></div>
+              <div><dt className="text-slate-400">体型</dt><dd className="text-slate-700">{egg.body === 'unknown' ? '未标注' : egg.body}</dd></div>
+            </dl>
+          </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[10px] leading-4">
-          <div><dt className="text-slate-400">蛋高</dt><dd data-testid="egg-detail-height" className="tabular-nums text-slate-700">{formatHeight(egg.heightCm)}</dd></div>
-          <div><dt className="text-slate-400">蛋重</dt><dd data-testid="egg-detail-weight" className="tabular-nums text-slate-700">{formatWeight(egg.weightGrams)}</dd></div>
-          <div><dt className="text-slate-400">获得时间</dt><dd className="truncate tabular-nums text-slate-700" title={egg.obtainedAt}>{egg.obtainedAt ? timeText(Date.parse(egg.obtainedAt)) : '采集没有提供'}</dd></div>
-          <div><dt className="text-slate-400">标注来源</dt><dd data-testid="egg-detail-label-source" className="text-slate-700">{labelSourceText(egg)}</dd></div>
-          <div><dt className="text-slate-400">性格</dt><dd data-testid="egg-detail-nature" className="text-slate-700">{egg.nature || '未标注'}</dd></div>
-          <div><dt className="text-slate-400">体型 / 声音</dt><dd className="text-slate-700">{egg.body === 'unknown' ? '未标注' : egg.body} / {egg.voice === 'unknown' ? '未标注' : egg.voice}</dd></div>
-        </dl>
         {allParents.length ? (
           <div data-testid="egg-detail-parents" className="flex flex-col gap-1">
             <h4 className="text-[11px] font-semibold text-slate-700">实际父母</h4>
@@ -1012,7 +1103,7 @@ function BatchLabelConfirm({
   open,
   state,
   accountId,
-  gameAccountKey,
+  gameAccountKeys,
   input,
   busy,
   onClose,
@@ -1022,14 +1113,14 @@ function BatchLabelConfirm({
   open: boolean;
   state: EggWorkflowState;
   accountId: string;
-  gameAccountKey: string;
+  gameAccountKeys: readonly string[];
   input: BatchLabelInput | null;
   busy: boolean;
   onClose: () => void;
   onNotice: (notice: string) => void;
   onChange: (next: EggWorkflowState) => void;
 }) {
-  const confirm = batchLabelConfirmOf(state, accountId, gameAccountKey, input?.eggGameId ?? 0);
+  const confirm = batchLabelConfirmOf(state, accountId, gameAccountKeys, input?.eggGameId ?? 0);
   return (
     <ModalSurface
       open={open}
@@ -1044,7 +1135,7 @@ function BatchLabelConfirm({
             disabled={!input || confirm.editable === 0}
             onClick={() => {
               if (!input) return;
-              const result = batchLabelEggs(state, accountId, gameAccountKey, input);
+              const result = batchLabelEggs(state, accountId, gameAccountKeys, input);
               onChange(result.state);
               const skipped = result.skipped.labeled + result.skipped.pending;
               onNotice(`已更新 ${result.changed} 颗，跳过 ${skipped} 颗（已标注 ${result.skipped.labeled} / 待标注 ${result.skipped.pending}）`);

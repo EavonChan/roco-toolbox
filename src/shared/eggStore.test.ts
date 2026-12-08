@@ -149,6 +149,20 @@ describe('K. 挂出与红点（数据层）', () => {
     expect(result.state.eggs.find(egg => egg.id === 'manual-good')?.listed).toBe(true);
     expect(result.state.eggs.find(egg => egg.id === 'other-role')?.listed).toBe(false);
   });
+
+  test('AC-K2/K3 多选（2026-12-08）：传角色数组时批量挂出跨角色合并', () => {
+    const good = { nature: '固执', body: '大块头' as const, voice: '+100' as const, labelSource: 'manual' as const };
+    const state = stateOf([
+      eggOf('r1-good', { ...good }),
+      eggOf('r2-good', { ...good, gameAccountKey: 'uid:2' }),
+      eggOf('r3-good', { ...good, gameAccountKey: 'uid:3' }),
+      eggOf('r2-unlabeled', { gameAccountKey: 'uid:2' }),
+    ]);
+    const result = batchListEggs(state, 'a', ['uid:1', 'uid:2']);
+    expect(result.listed.sort()).toEqual(['r1-good', 'r2-good']);
+    expect(result.skipped).toMatchObject({ unlabeled: 1 });
+    expect(result.state.eggs.find(egg => egg.id === 'r3-good')?.listed).toBe(false);
+  });
 });
 
 describe('采集 → 回填 → 自动标注 串起来', () => {

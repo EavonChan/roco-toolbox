@@ -33,7 +33,8 @@ import type { MarketEgg } from './marketModel';
  *    函数开头映射成旧文件用的局部变量，JSX 里的引用与旧文件一致；
  * 2. 卡面 id 与本分支 `MarketPage.test.tsx` 的 `data-part` 约定对齐（属性，不影响布局）；
  * 3. 「加入购物车」仍是占位：产品还没有购物车，点了只给「购物车暂未开放」，不建购物车；
- * 4. 声音有数值才写 `+100dB`；真实数据只有「婉转声 / 粗嗓门」文字，没有数值就不编。
+ * 4. 声音三级兜底（2026-12-08 标注）：有数值写 `+100dB`；档位写成 `+100` / `-100` 也写成分贝；
+ *    只有「婉转声 / 粗嗓门」这种档位文字就原样显示（**不编数字**）；都没有才「—」。
  */
 export interface MarketEggCardProps {
   egg: MarketEgg;
@@ -118,10 +119,21 @@ export const voiceDbText = (voiceDb?: number): string | null =>
   isNumber(voiceDb) ? `${voiceDb > 0 ? '+' : ''}${voiceDb}dB` : null;
 
 /**
- * 声音显示：有数值用 `+100dB`；没有数值就「—」（蛋仓只有「婉转声 / 粗嗓门」档位文字，
- * 卡面这一列按本分支现状只放数值，**不编数字**）。
+ * 声音显示（2026-12-08 标注）：卡面以前只认 `voiceDb`，蛋上只有档位文字时这一列就显示「—」。
+ * 按三级兜底、**不编数据**：
+ * 1. 有数值 → `+100dB`（沿用 `voiceDbText`）；
+ * 2. 没数值但档位写成 `+100` / `-100` → 也写成 `+100dB` / `-100dB`；
+ * 3. 只有档位文字（婉转声 / 粗嗓门）→ 原样显示；
+ * 4. 都没有（含库存里表示「没声音」的 `unknown` 哨兵）才「—」。
  */
-export const voiceText = (voiceDb?: number): string => voiceDbText(voiceDb) ?? DASH;
+export const voiceText = (voice?: string, voiceDb?: number): string => {
+  const db = voiceDbText(voiceDb);
+  if (db) return db;
+  const raw = voice?.trim() ?? '';
+  if (!raw || raw === 'unknown') return DASH;
+  if (/^[+-]?\d+$/.test(raw)) return voiceDbText(Number(raw)) ?? DASH;
+  return raw;
+};
 
 /**
  * 奖牌只看文字；没有文字、只有数值时按原型口径反推（>=100 婉转声 / <=-100 粗嗓门，
@@ -215,7 +227,7 @@ export function MarketEggCard({
   const rows: Array<[EggCardPart, string, string]> = [
     ['size', '尺寸', heightText(heightCm)],
     ['weight', '重量', weightText(weightGrams)],
-    ['voice', '声音', voiceText(voiceDb)],
+    ['voice', '声音', voiceText(voice, voiceDb)],
   ];
 
   return (

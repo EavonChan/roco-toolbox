@@ -118,6 +118,20 @@ test('AC-A8 / AC-A2：蛋仓只显示背包蛋，家园蛋与已换出的蛋都�
   expect(stockEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['bag-1']);
 });
 
+test('多选：stockEggsOf 传角色数组 = 各角色蛋合并（2026-12-08）', () => {
+  const state = stateOf({
+    eggs: [
+      egg('bag-1'),
+      egg('bag-2', { gameAccountKey: 'uid:2' }),
+      egg('bag-3', { gameAccountKey: 'uid:3' }),
+      egg('home-1', { location: 'home' }),
+      egg('sold-1', { status: 'transferred' }),
+    ],
+  });
+  expect(stockEggsOf(state, 'A', ['uid:1', 'uid:2']).map((item) => item.id)).toEqual(['bag-1', 'bag-2']);
+  expect(stockEggsOf(state, 'A', []).map((item) => item.id)).toEqual(['bag-1', 'bag-2', 'bag-3']);
+});
+
 test('AC-A1/A3：完整采集快照覆盖蛋仓，新蛋出现、旧背包蛋消失', () => {
   const state = stateOf({ eggs: [egg('old-1'), egg('old-2')] });
   const derived = deriveEggStoreState(state, [snapshotOf([
@@ -207,6 +221,19 @@ test('蛋仓总颗数：只数当前角色背包蛋，不含家园 / 已换出',
     ],
   };
   expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(3);
+});
+
+test('多选：蛋仓总颗数 = 选中角色合计数（2026-12-08）', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('1'), egg('2'), egg('3'),
+      egg('4', { gameAccountKey: 'uid:2' }),
+      egg('5', { gameAccountKey: 'uid:3' }),
+    ],
+  };
+  expect(eggStockCountOf(state, 'A', ['uid:1', 'uid:2'])).toBe(4);
+  expect(eggStockCountOf(state, 'A', ['uid:1', 'uid:2', 'uid:3'])).toBe(5);
 });
 
 test('快照 3 颗：derive 后蛋仓总颗数 = 3', () => {
@@ -316,6 +343,22 @@ test('AC-H1/H2：批量标注只改未标注/系统标注，跳过手动标注',
   const confirm = batchLabelConfirmOf(state, 'A', 'uid:1', 3001);
   expect(confirm.editable).toBe(2);
   expect(confirm.annotated).toBe(1);
+  expect(confirm.pending).toBe(0);
+});
+
+test('多选：批量标注确认数 = 各选中角色合计（2026-12-08）', () => {
+  const state = stateOf({
+    eggs: [
+      egg('r1-unlabeled', { nature: '大块头' }),
+      egg('r1-manual', { nature: '固执', labelSource: 'manual' }),
+      egg('r2-unlabeled', { gameAccountKey: 'uid:2', nature: '大块头' }),
+      egg('r2-manual', { gameAccountKey: 'uid:2', nature: '固执', labelSource: 'manual' }),
+    ],
+    birthLog: [record('r1', parentsOf(parent('m1', 3001), [parent('f1', 3002)]))],
+  });
+  const confirm = batchLabelConfirmOf(state, 'A', ['uid:1', 'uid:2'], 3001);
+  expect(confirm.editable).toBe(2);
+  expect(confirm.annotated).toBe(2);
   expect(confirm.pending).toBe(0);
 });
 

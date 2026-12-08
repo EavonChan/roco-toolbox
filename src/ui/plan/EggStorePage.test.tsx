@@ -113,16 +113,14 @@ function Harness({ initial }: { initial: EggWorkflowState }) {
     <EggStorePage
       state={state}
       accountId="A"
-      gameAccountKey="uid:1"
+      gameAccountKeys={['uid:1']}
       species={species}
       onChange={setState}
     />
   );
 }
 
-const renderPage = (initial: EggWorkflowState = stateS1()) => {
-  render(<Harness initial={initial} />);
-};
+const renderPage = (initial: EggWorkflowState = stateS1()) => render(<Harness initial={initial} />);
 
 const cardOf = (id: string): HTMLElement => {
   const card = screen.getAllByTestId('egg-stock-card').find((item) => item.getAttribute('data-egg-id') === id);
@@ -162,9 +160,9 @@ test('S1 蛋仓：每颗蛋显示蛋图/名字/身高/体重/体型与声音奖�
   expect(within(cardOf('chuanwo')).getByTestId('egg-card-chuanwo')).toHaveTextContent('串窝');
 });
 
-test('S1 蛋仓：顶部工具行只保留批量挂出，待标注入口已移除（2026-12-08 标注）', () => {
+test('S1 蛋仓：顶部工具行只保留批量预上架，待标注入口已移除（2026-12-08 标注）', () => {
   renderPage();
-  expect(screen.getByTestId('egg-batch-list')).toHaveTextContent('批量挂出');
+  expect(screen.getByTestId('egg-batch-list')).toHaveTextContent('批量预上架');
   expect(screen.queryByTestId('egg-pending-link')).toBeNull();
 });
 
@@ -173,7 +171,7 @@ test('AC-A4 页面：采集快照无效时提示数据可能过期', () => {
     <EggStorePage
       state={stateS1()}
       accountId="A"
-      gameAccountKey="uid:1"
+      gameAccountKeys={['uid:1']}
       species={species}
       onChange={() => {}}
       stale
@@ -288,10 +286,10 @@ test('AC-H4：批量标注确认弹窗写明改 N 颗、跳过 M 颗（已标注
 
 /* ─────────── K 组 ─────────── */
 
-test('AC-K2/K3：批量挂出只挂符合条件的蛋，弹窗给出 N/M/已标注/待标注', () => {
+test('AC-K2/K3：批量预上架只挂符合条件的蛋，弹窗给出 N/M/已标注/待标注', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-batch-list'));
-  expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 3 颗（已标注 1 / 待标注 2）');
+  expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将预上架 1 颗，跳过 3 颗（已标注 1 / 待标注 2）');
   expect(screen.getByTestId('egg-batch-list-sheet')).toHaveTextContent('串窝 1');
   fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
   expect(within(cardOf('annotated')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
@@ -325,7 +323,7 @@ test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不�
 
   // 批次只算可交易的那颗；异色 / 特殊各单列原因。
   fireEvent.click(screen.getByTestId('egg-batch-list'));
-  expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 2 颗');
+  expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将预上架 1 颗，跳过 2 颗');
   const sheet = screen.getByTestId('egg-batch-list-sheet');
   expect(sheet).toHaveTextContent('异色 1');
   expect(sheet).toHaveTextContent('特殊 1');
@@ -333,6 +331,35 @@ test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不�
   expect(within(cardOf('ok')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
   expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
   expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
+});
+
+test('多选（2026-12-08）：EggStorePage 传角色数组时蛋仓/生蛋记录/批量都按合计算', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('r1', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual' }),
+      egg('r2', { gameAccountKey: 'uid:2', nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual' }),
+      egg('r3', { gameAccountKey: 'uid:3', nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual' }),
+    ],
+    birthLog: [
+      record('rec1', parentsOf(parent('m1', 3001), [parent('f1', 3004)]), { gameAccountKey: 'uid:1' }),
+      record('rec2', parentsOf(parent('m2', 3001), [parent('f2', 3004)]), { gameAccountKey: 'uid:2' }),
+      record('rec3', parentsOf(parent('m3', 3001), [parent('f3', 3004)]), { gameAccountKey: 'uid:3' }),
+    ],
+  };
+  const HarnessMulti = () => {
+    const [value, setValue] = useState(state);
+    return <EggStorePage state={value} accountId="A" gameAccountKeys={['uid:1', 'uid:2']} species={species} onChange={setValue} />;
+  };
+  render(<HarnessMulti />);
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(2);
+  fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
+  expect(screen.getAllByTestId('birth-record')).toHaveLength(2);
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock'));
+  fireEvent.click(screen.getByTestId('egg-batch-list'));
+  expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将预上架 2 颗，跳过 0 颗');
+  fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
+  expect(screen.getAllByTestId('egg-stock-card').filter((item) => item.textContent?.includes('已上架'))).toHaveLength(2);
 });
 
 test('AC-K4：右侧开关折叠「同种蛋」，收起后每个精灵只留一张卡（2026-12-08 标注）', () => {
@@ -352,6 +379,50 @@ test('AC-K4：右侧开关折叠「同种蛋」，收起后每个精灵只留一
   expect(screen.getByTestId('egg-stock-grid')).toHaveAttribute('data-collapsed', 'false');
 });
 
+test('待标注页：奖牌不齐且没有候选记录的蛋出现在待标注列表（2026-12-09 标注）', () => {
+  window.localStorage.removeItem('roco.eggStock.collapsed:A:uid:1');
+  try {
+    const state: EggWorkflowState = {
+      ...emptyEggWorkflow(),
+      eggs: [egg('medal-short', { nature: '平和', body: 'unknown', voice: 'unknown', labelSource: 'system', confidence: 'system' })],
+    };
+    renderPage(state);
+    fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+    const pending = screen.getAllByTestId('pending-egg');
+    expect(pending).toHaveLength(1);
+    expect(pending[0].getAttribute('data-egg-id')).toBe('medal-short');
+    // 从待标注点开详情可以手动标注（补性格 / 体型 / 声音）
+    fireEvent.click(within(pending[0]).getByTestId('pending-egg-detail'));
+    fireEvent.click(screen.getByTestId('egg-detail-label'));
+    fireEvent.click(screen.getByTestId('egg-detail-label'));
+    expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('手动标注');
+  } finally {
+    window.localStorage.removeItem('roco.eggStock.collapsed:A:uid:1');
+  }
+});
+
+test('AC-K4-2：折叠状态按账号 + 角色写入 localStorage，重新 render 仍保持折叠（2026-12-09 标注）', () => {
+  const key = 'roco.eggStock.collapsed:A:uid:1';
+  window.localStorage.removeItem(key);
+  try {
+    const { unmount } = renderPage();
+    fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
+    expect(window.localStorage.getItem(key)).toBe('1');
+    expect(screen.getByTestId('egg-stock-grid')).toHaveAttribute('data-collapsed', 'true');
+    unmount();
+
+    renderPage();
+    // 同一 localStorage 下重新 render，默认仍是折叠
+    expect(screen.getByTestId('egg-stock-grid')).toHaveAttribute('data-collapsed', 'true');
+    expect(screen.getByTestId('egg-stock-tools-toggle')).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
+    expect(window.localStorage.getItem(key)).toBe('0');
+    expect(screen.getByTestId('egg-stock-grid')).toHaveAttribute('data-collapsed', 'false');
+  } finally {
+    window.localStorage.removeItem(key);
+  }
+});
+
 test('AC-K5：折叠后组卡只显示头像 / 名字 / N颗，点开在下方展开子卡（2026-12-08 标注）', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
@@ -368,4 +439,32 @@ test('AC-K5：折叠后组卡只显示头像 / 名字 / N颗，点开在下方�
   expect(screen.getAllByTestId('egg-stock-card').length).toBeGreaterThan(cardsBefore);
   fireEvent.click(screen.getAllByTestId('egg-stock-group')[0]);
   expect(screen.getAllByTestId('egg-stock-card').length).toBe(cardsBefore);
+});
+
+test('AC-K5-2：同物种的普通与异色蛋分开分组，各自显示颗数（2026-12-09 标注）', () => {
+  window.localStorage.removeItem('roco.eggStock.collapsed:A:uid:1');
+  try {
+    const state: EggWorkflowState = {
+      ...emptyEggWorkflow(),
+      eggs: [
+        egg('ordinary-1', { eggGameId: 3001 }),
+        egg('ordinary-2', { eggGameId: 3001 }),
+        egg('shiny-1', { eggGameId: 3001, kind: 'shiny', specialCategory: 'shiny' }),
+        egg('shiny-2', { eggGameId: 3001, kind: 'shiny', specialCategory: 'shiny' }),
+      ],
+    };
+    renderPage(state);
+    fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
+
+    const groups = screen.getAllByTestId('egg-stock-group');
+    expect(groups).toHaveLength(2);
+    const ordinary = groups.find((item) => item.getAttribute('data-group-key') === '3001:ordinary');
+    const shiny = groups.find((item) => item.getAttribute('data-group-key') === '3001:special');
+    expect(ordinary).toBeTruthy();
+    expect(shiny).toBeTruthy();
+    expect(within(ordinary!).getByTestId('egg-stock-group-count')).toHaveTextContent('2颗');
+    expect(within(shiny!).getByTestId('egg-stock-group-count')).toHaveTextContent('2颗');
+  } finally {
+    window.localStorage.removeItem('roco.eggStock.collapsed:A:uid:1');
+  }
 });

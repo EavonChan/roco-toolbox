@@ -422,11 +422,14 @@ test('横屏：右侧筛选栏能切换游戏角色，选项带蛋数、一次�
   const view = render(<EggStockPanel {...props} character="uid:1" />);
   expect(screen.getAllByTestId('stock-card')).toHaveLength(2);
   const filters = screen.getByTestId('egg-stock-filters');
-  const select = within(filters).getByRole('combobox', { name: '按游戏角色筛选' });
-  expect(within(select).getAllByRole('option').map((option) => option.textContent))
-    .toEqual(['阿甲（2）', '阿乙（1）']);
-  expect(within(select).queryByRole('option', { name: '全部角色' })).toBeNull();
-  fireEvent.change(select, { target: { value: 'uid:2' } });
+  // 2026-12-08 标注：横屏筛选栏里的角色选择也换成按钮 + 浮层
+  const trigger = within(filters).getByRole('button', { name: '按游戏角色筛选' });
+  expect(trigger).toHaveTextContent('阿甲（2）');
+  fireEvent.click(trigger);
+  const options = within(filters).getAllByTestId(/^egg-stock-character-rail-option-/);
+  expect(options.map((option) => option.textContent)).toEqual(['阿甲（2）', '阿乙（1）']);
+  expect(options.some((option) => option.textContent === '全部角色')).toBe(false);
+  fireEvent.click(within(filters).getByTestId('egg-stock-character-rail-option-uid:2'));
   expect(onCharacterChange).toHaveBeenCalledWith('uid:2');
   view.rerender(<EggStockPanel {...props} character="uid:2" />);
   expect(screen.getAllByTestId('stock-card')).toHaveLength(1);

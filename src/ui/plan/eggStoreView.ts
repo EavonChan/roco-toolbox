@@ -72,17 +72,34 @@ export function deriveEggStoreState(
   return { state: next, stale, replaced, backfilled, autoLabeled, pending };
 }
 
+/**
+ * 角色筛选参数：新调用方传 `readonly string[]`（多选），只传字符串的旧调用也兼容（2026-12-08）。
+ * undefined / 空数组都表示「不限角色」（与旧接口不传 gameAccountKey 同义）。
+ */
+export type GameAccountKeys = readonly string[] | string | undefined;
+
+const keysOf = (keys: GameAccountKeys): readonly string[] | undefined => {
+  if (keys === undefined || keys === '') return undefined;
+  const list = typeof keys === 'string' ? [keys] : keys;
+  return list.length ? list : undefined;
+};
+
+const matchesKeys = (key: string | undefined, keys: GameAccountKeys): boolean => {
+  const list = keysOf(keys);
+  return !list || (!!key && list.includes(key));
+};
+
 /** 当前账号 / 角色的背包蛋：不读家园蛋（AC-A8），已换出的也不显示。 */
 export function stockEggsOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKey?: string,
+  gameAccountKeys?: GameAccountKeys,
 ): WorkflowEgg[] {
   return state.eggs.filter((egg) =>
     egg.accountId === accountId &&
     (egg.location ?? 'bag') === 'bag' &&
     egg.status !== 'transferred' &&
-    (!gameAccountKey || egg.gameAccountKey === gameAccountKey),
+    matchesKeys(egg.gameAccountKey, gameAccountKeys),
   );
 }
 
@@ -128,27 +145,45 @@ export function statusTextOf(egg: WorkflowEgg): string {
 export function eggStockCountOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKey: string,
+  gameAccountKeys?: GameAccountKeys,
 ): number {
-  return stockEggsOf(state, accountId, gameAccountKey).length;
+  return stockEggsOf(state, accountId, gameAccountKeys).length;
 }
 
 export function pendingEggsOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKey: string,
+  gameAccountKeys?: GameAccountKeys,
 ): WorkflowEgg[] {
-  const ids = new Set(pendingLabelEggIds(state, accountId, gameAccountKey));
-  return stockEggsOf(state, accountId, gameAccountKey).filter((egg) => ids.has(egg.id));
+  const ids = new Set(pendingLabelEggIdsOf(state, accountId, gameAccountKeys));
+  return stockEggsOf(state, accountId, gameAccountKeys).filter((egg) => ids.has(egg.id));
 }
 
 /** 串窝蛋单独一区：不可勾、标「串窝」。 */
 export function chuanwoEggsOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKey: string,
+  gameAccountKeys?: GameAccountKeys,
 ): WorkflowEgg[] {
-  return stockEggsOf(state, accountId, gameAccountKey).filter((egg) => egg.chuanwo === true);
+  return stockEggsOf(state, accountId, gameAccountKeys).filter((egg) => egg.chuanwo === true);
+}
+
+/**
+ * 待标注 id：逐个角色算完合并（2026-12-08 多选口径）。兼容字符串旧调用。
+ */
+export function pendingLabelEggIdsOf(
+  state: EggWorkflowState,
+  accountId: string,
+  gameAccountKeys?: GameAccountKeys,
+): string[] {
+  const list = keysOf(gameAccountKeys);
+  // 没有选中角色就没有待标注（不会出现「不限角色」的调用：多选模式下选中集合至少一颗）
+  if (!list) return [];
+  const result = new Set<string>();
+  for (const key of list) {
+    for (const id of pendingLabelEggIds(state, accountId, key)) result.add(id);
+  }
+  return [...result];
 }
 
 export interface CandidatePair {
@@ -207,13 +242,14 @@ export function pairCanProduce(
 export function candidatePairsOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKey: string,
+  gameAccountKeys: GameAccountKeys,
   species: readonly SpeciesEntry[],
 ): CandidatePair[] {
-  const pending = pendingEggsOf(state, accountId, gameAccountKey);
+  const pending = pendingEggsOf(state, accountId, gameAccountKeys);
   if (!pending.length) return [];
   const groups = new Map<string, { parents: EggParentsInfo; records: BirthRecord[] }>();
-  for (const record of birthLogOf(state, accountId, gameAccountKey)) {
+  for (const record of birthLogOf(state, accountId)) {
+    if (!matchesKeys(record.gameAccountKey, gameAccountKeys)) continue;
     if (record.takenAt === undefined) continue;
     if (!record.parents.mother) continue;
     const key = pairKeyOf(record.parents);
@@ -338,14 +374,24 @@ export interface BatchLabelConfirm {
 export function batchLabelConfirmOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKey: string,
+  gameAccountKeys: GameAccountKeys,
   eggGameId: number,
 ): BatchLabelConfirm {
-  const scope = batchLabelScope(state, accountId, gameAccountKey, eggGameId);
+  const list = keysOf(gameAccountKeys);
+  // 逐角色算作用域再合计数（2026-12-08 多选口径）
+  let editable = 0;
+  let labeled = 0;
+  let pending = 0;
+  for (const key of list ?? []) {
+    const scope = batchLabelScope(state, accountId, key, eggGameId);
+    editable += scope.editable.length;
+    labeled += scope.skipped.labeled;
+    pending += scope.skipped.pending;
+  }
   return {
-    editable: scope.editable.length,
-    skipped: scope.skipped.labeled + scope.skipped.pending,
-    annotated: scope.skipped.labeled,
-    pending: scope.skipped.pending,
+    editable,
+    skipped: labeled + pending,
+    annotated: labeled,
+    pending,
   };
 }

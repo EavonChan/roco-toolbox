@@ -229,8 +229,27 @@ export function autoLabelEggs(state: EggWorkflowState, accountId: string, gameAc
 }
 
 /**
+ * 奖牌不齐的蛋（缺体型 / 声音奖牌）需要补标注。
+ *
+ * 2026-12-09 用户标注：这些蛋原本不在 `eligibleEggs`（自动标注不会给它们落值），
+ * 又没有候选生蛋记录，导致 `pendingEggsOf` 为 0、用户没法补性格/体型/声音。
+ * 这里单独把它们纳入待标注，**不改变上架门槛**：`tradableBlockedReason` 的 MEDAL 判定照旧，
+ * 补完标注仍要由批量预上架的条件决定能不能上架。
+ * 只排除串窝 / 已转出 / 不在背包；手动标注过的不再重复进待标注。
+ */
+const needsManualLabelForMedal = (egg: WorkflowEgg): boolean =>
+  egg.chuanwo !== true &&
+  egg.status !== 'transferred' &&
+  (egg.location ?? 'bag') === 'bag' &&
+  // 只补「系统标注过但奖牌不齐」的蛋：它们被 eligibleEggs 排除，常规候选路径也够不着。
+  // 未标注（unknown）的普通蛋仍走原来的候选记录路径，避免跨角色多选时误伤批量标注作用域。
+  egg.labelSource === 'system' &&
+  (!isDemandBody(egg.body) || egg.body === '' || !isDemandVoice(egg.voice) || egg.voice === '');
+
+/**
  * 待标注清单里的蛋：候选生蛋记录的父母组合不唯一（需要用户精确标注），
  * 或候选唯一但推算不出任何值。已自动标注 / 已手动标注 / 已打串窝标记的不在其中。
+ * 2026-12-09：额外纳入「奖牌不齐」的蛋（见 `needsManualLabelForMedal`）。
  */
 export function pendingLabelEggIds(state: EggWorkflowState, accountId: string, gameAccountKey: string): string[] {
   const eggs = eligibleEggs(state, accountId, gameAccountKey);
@@ -249,6 +268,20 @@ export function pendingLabelEggIds(state: EggWorkflowState, accountId: string, g
     const hasValue = !!inferred.nature || inferred.body !== 'unknown' || inferred.voice !== 'unknown';
     // 串窝候选由自动标注打标，不算「待标注」；只有推算不出值的才需要用户精确标注。
     if (!inferred.chuanwo && !hasValue) result.push(...batch.map(egg => egg.id));
+  }
+  // 奖牌不齐的蛋即使没有候选生蛋记录、也进待标注（改动面小，不动 eligibleEggs，避免影响自动标注）。
+  // 只补「本物种没有候选记录」的那些：有候选的普通未标注蛋本来就走上面的路径，不重复纳入。
+  const seen = new Set(result);
+  const speciesWithCandidates = new Set<number>();
+  for (const eggGameId of bySpecies.keys()) {
+    if (labelCandidates(state, accountId, gameAccountKey, eggGameId).length) speciesWithCandidates.add(eggGameId);
+  }
+  for (const egg of state.eggs) {
+    if (egg.accountId !== accountId || egg.gameAccountKey !== gameAccountKey) continue;
+    if (seen.has(egg.id) || speciesWithCandidates.has(egg.eggGameId)) continue;
+    if (!needsManualLabelForMedal(egg)) continue;
+    seen.add(egg.id);
+    result.push(egg.id);
   }
   return result;
 }
@@ -307,11 +340,35 @@ export interface BatchLabelScope {
   skipped: { labeled: number; pending: number };
 }
 
+/** 角色筛选：新调用方传数组（多选）；旧的单字符串调用也兼容（2026-12-08）。 */
+export type GameAccountKeys = readonly string[] | string;
+
+const keysOf = (keys: GameAccountKeys): readonly string[] =>
+  typeof keys === 'string' ? [keys] : keys;
+
 /**
- * 批量标注的作用域（2026-12-06 方案 A）：当前角色 + 同物种，
+ * 批量标注的作用域（2026-12-06 方案 A）：选中角色 + 同物种，
  * 只改「未标注 / 系统标注」，跳过手动标注与待标注清单里的蛋，绿窝不批量写。
+ * 多个角色时逐角色算完合并（2026-12-08 多选口径）。
  */
 export function batchLabelScope(
+  state: EggWorkflowState,
+  accountId: string,
+  gameAccountKeys: GameAccountKeys,
+  eggGameId: number,
+): BatchLabelScope {
+  const editable: string[] = [];
+  const skipped = { labeled: 0, pending: 0 };
+  for (const gameAccountKey of keysOf(gameAccountKeys)) {
+    const scope = batchLabelScopeOfRole(state, accountId, gameAccountKey, eggGameId);
+    editable.push(...scope.editable);
+    skipped.labeled += scope.skipped.labeled;
+    skipped.pending += scope.skipped.pending;
+  }
+  return { editable, skipped };
+}
+
+function batchLabelScopeOfRole(
   state: EggWorkflowState,
   accountId: string,
   gameAccountKey: string,
@@ -343,10 +400,10 @@ export function batchLabelScope(
 export function batchLabelEggs(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKey: string,
+  gameAccountKeys: GameAccountKeys,
   input: BatchLabelInput,
 ): { state: EggWorkflowState; changed: number; skipped: BatchLabelScope['skipped'] } {
-  const scope = batchLabelScope(state, accountId, gameAccountKey, input.eggGameId);
+  const scope = batchLabelScope(state, accountId, gameAccountKeys, input.eggGameId);
   if (!scope.editable.length) return { state, changed: 0, skipped: scope.skipped };
   const targets = new Set(scope.editable);
   return {

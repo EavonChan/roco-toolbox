@@ -297,9 +297,10 @@ describe('MyPets', () => {
     // 模式切换在二级卡片里独占一行，上下留白更足
     expect(eggGroupModes.parentElement).toHaveClass('mb-2', 'w-full');
     for (const mode of ['multi', 'dual']) {
+      // 2026-12-09 标注：多选/双组按钮定宽、整行居中
       expect(screen.getByTestId(`egg-group-mode-${mode}`)).toHaveClass(
         'min-h-[30px]',
-        'flex-1',
+        'shrink-0',
         'py-1',
       );
     }

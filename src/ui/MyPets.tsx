@@ -15,12 +15,13 @@ import { speciesDisplayName } from '../domain/speciesName';
 import {
   allNatureNames,
   eggGroupNames,
-  naturePlusStats,
   species,
   targetNaturePool,
 } from '../data/catalog';
 import { EmptyState } from './EmptyState';
 import { PetList } from './PetList';
+import { EggGroupModeActions } from './primitives/EggGroupModeActions';
+import { NatureFilterPanel } from './primitives/NatureFilterPanel';
 import { FilterAccordion } from './FilterAccordion';
 import { formatPercent } from './formatPercent';
 import { FilterPanel } from './primitives/FilterPanel';
@@ -59,36 +60,6 @@ const sortBodyFirst = <T extends { label: string }>(tags: T[]): T[] =>
 const VOICE_TAG_ORDER = ['婉转声', '粗嗓门', '+100', '-100'];
 const sortVoiceFirst = <T extends { label: string }>(tags: T[]): T[] =>
   [...tags].sort((a, b) => VOICE_TAG_ORDER.indexOf(a.label) - VOICE_TAG_ORDER.indexOf(b.label));
-
-const NATURE_STAT_ORDER = ['物攻', '物防', '魔攻', '魔防', '速度', '生命'];
-const NATURE_CATALOG_ORDER = new Map(allNatureNames.map((name, index) => [name, index]));
-
-function groupNatureTags(tags: PetTag[]): {
-  target: PetTag[];
-  stats: Array<{ stat: string; tags: PetTag[] }>;
-  other: PetTag[];
-} {
-  const byName = new Map(tags.map((tag) => [tag.label, tag]));
-  const target = targetNaturePool
-    .map((entry) => byName.get(entry.name))
-    .filter((tag): tag is PetTag => tag !== undefined);
-  const orderedTags = [...tags].sort((a, b) => {
-    const aOrder = NATURE_CATALOG_ORDER.get(a.label) ?? Number.MAX_SAFE_INTEGER;
-    const bOrder = NATURE_CATALOG_ORDER.get(b.label) ?? Number.MAX_SAFE_INTEGER;
-    return aOrder - bOrder || a.label.localeCompare(b.label);
-  });
-  const stats = NATURE_STAT_ORDER.map((stat) => ({
-    stat,
-    tags: orderedTags.filter((tag) => naturePlusStats.get(tag.label) === stat),
-  })).filter((group) => group.tags.length > 0);
-  const groupedNames = new Set(stats.flatMap((group) => group.tags.map((tag) => tag.label)));
-
-  return {
-    target,
-    stats,
-    other: orderedTags.filter((tag) => !groupedNames.has(tag.label)),
-  };
-}
 
 const formatPercentInput = (value: number): string => formatPercent(value).replace(/%$/, '');
 
@@ -458,190 +429,29 @@ export function MyPets({
       (tag) => tag.kind === kind && (labels === undefined || labels.includes(tag.label)),
     );
   const selectedEggGroupIds = [...selected].filter((id) => id.startsWith('eggGroup:'));
-  const natureGroups = groupNatureTags(tagsOfKind('nature'));
-  const renderNatureOption = (tag: PetTag, showCount = true) => {
-    const on = selected.has(tag.id);
-    const count = facetCounts[tag.id] ?? 0;
-    return (
-      <button
-        key={tag.id}
-        type="button"
-        aria-pressed={on}
-        aria-label={showCount ? undefined : `${tag.label}，${count}只`}
-        title={showCount ? undefined : `${count}只`}
-        onClick={() => toggle(tag.id)}
-        data-testid={`filter-opt-nature-${tag.id}`}
-        className={`flex min-h-[30px] w-full items-center justify-center rounded-md border px-1.5 py-1 text-xs transition ${
-          on
-            ? 'bg-emerald-500 font-semibold text-white shadow'
-            : 'bg-slate-100 font-medium text-slate-500'
-        }`}
-      >
-        {showCount ? `${tag.label} (${count})` : tag.label}
-      </button>
-    );
-  };
   const natureContent = (
-    <div className="space-y-1.5" data-testid="nature-filter-groups">
-      {natureGroups.target.length > 0 ? (
-        <section data-testid="filter-nature-group-target">
-          <div
-            className="relative mb-1 flex w-full flex-nowrap items-center justify-center gap-1"
-            data-testid="nature-group-controls"
-          >
-            <button
-              type="button"
-              aria-pressed={!showAllNatures}
-              onClick={() => setShowAllNatures(false)}
-              className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
-                !showAllNatures
-                  ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
-                  : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
-              }`}
-              data-testid="filter-nature-target-toggle"
-            >
-              八大性格
-            </button>
-            <button
-              type="button"
-              aria-pressed={natureGroups.target.every((tag) => selected.has(tag.id))}
-              onClick={() => toggleNatureTags(natureGroups.target)}
-              className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
-                natureGroups.target.every((tag) => selected.has(tag.id))
-                  ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
-                  : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
-              }`}
-              data-testid="filter-nature-select-all"
-            >
-              全选
-            </button>
-            <button
-              type="button"
-              aria-pressed={showAllNatures}
-              onClick={() => setShowAllNatures(true)}
-              className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
-                showAllNatures
-                  ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
-                  : 'border-slate-200 bg-white font-medium text-emerald-700'
-              }`}
-              data-testid="nature-show-all-toggle"
-            >
-              全部性格
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setMyPetsSelected(new Set([...selected].filter((id) => !id.startsWith('nature:'))))
-              }
-              className="absolute right-0 rounded px-1 text-[11px] font-medium text-emerald-600"
-              data-testid="filter-clear-nature"
-            >
-              清除
-            </button>
-          </div>
-          {!showAllNatures ? (
-            <div className="grid grid-cols-4 justify-items-center gap-1">
-              {natureGroups.target.map((tag) => renderNatureOption(tag))}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-      {showAllNatures ? (
-        <>
-          {natureGroups.stats.map(({ stat, tags: natureTags }) => {
-            const allSelected = natureTags.every((tag) => selected.has(tag.id));
-            return (
-              <section
-                key={stat}
-                className="max-w-full"
-                data-testid={`filter-nature-group-${stat}`}
-              >
-                <div className="grid grid-cols-6 items-center gap-1">
-                  <div className="flex items-center justify-center gap-0.5 whitespace-nowrap">
-                    <button
-                      type="button"
-                      aria-pressed={allSelected}
-                      onClick={() => toggleNatureTags(natureTags)}
-                      className={`rounded-md border px-1.5 py-1 text-xs transition ${
-                        allSelected
-                          ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
-                          : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
-                      }`}
-                      data-testid={`filter-nature-stat-${stat}`}
-                    >
-                      {stat}
-                    </button>
-                    <span className="text-xs">:</span>
-                  </div>
-                  {natureTags.map((tag) => renderNatureOption(tag, false))}
-                </div>
-              </section>
-            );
-          })}
-          {natureGroups.other.length > 0 ? (
-            <section className="max-w-full" data-testid="filter-nature-group-other">
-              <div className="flex flex-nowrap items-center justify-center gap-0.5 whitespace-nowrap">
-                <button
-                  type="button"
-                  aria-pressed={natureGroups.other.every((tag) => selected.has(tag.id))}
-                  onClick={() => toggleNatureTags(natureGroups.other)}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-0.5 py-0.5 text-[10px] font-medium text-slate-600 transition"
-                  data-testid="filter-nature-stat-other"
-                >
-                  其他
-                </button>
-                <span className="text-[10px]">:</span>
-                {natureGroups.other.map((tag) => renderNatureOption(tag, false))}
-              </div>
-            </section>
-          ) : null}
-        </>
-      ) : null}
-    </div>
+    <NatureFilterPanel
+      tags={tagsOfKind('nature')}
+      counts={facetCounts}
+      selected={selected}
+      onToggle={toggle}
+      onToggleMany={(tags) => toggleNatureTags([...tags])}
+      onClear={() =>
+        setMyPetsSelected(new Set([...selected].filter((id) => !id.startsWith('nature:'))))
+      }
+      showAll={showAllNatures}
+      onShowAllChange={setShowAllNatures}
+    />
   );
   const eggGroupModeActions = (
-    <div
-      className="flex w-full items-center gap-1"
-      role="group"
-      aria-label="蛋组筛选方式"
-      data-testid="egg-group-match-mode"
-    >
-      {([
-        ['multi', '多选'],
-        ['dual', '双组'],
-      ] as const).map(([mode, label]) => {
-        const disabled = mode === 'dual' && eggGroupMatchMode !== 'dual' && selectedEggGroupIds.length > 2;
-        return (
-          <button
-            key={mode}
-            type="button"
-            aria-pressed={eggGroupMatchMode === mode}
-            disabled={disabled}
-            title={disabled ? '请先在多选模式下将已选蛋组减至两个以内' : undefined}
-            onClick={() => setMyPetsEggGroupMatchMode(mode)}
-            className={`min-h-[30px] flex-1 rounded-md border px-2 py-1 text-[11px] transition disabled:cursor-not-allowed disabled:opacity-40 ${
-              eggGroupMatchMode === mode
-                ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
-                : 'border-slate-200 bg-slate-50 font-medium text-slate-500'
-            }`}
-            data-testid={`egg-group-mode-${mode}`}
-          >
-            {label}
-          </button>
-        );
-      })}
-      {/* 清除并进多选/双组这一行，宽度按文字自适应（2026-11-18 用户口径） */}
-      <button
-        type="button"
-        onClick={() =>
-          setMyPetsSelected(new Set([...selected].filter((id) => !id.startsWith('eggGroup:'))))
-        }
-        className="min-h-[30px] shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-emerald-600 transition"
-        data-testid="egg-group-clear"
-      >
-        清除
-      </button>
-    </div>
+    <EggGroupModeActions
+      mode={eggGroupMatchMode}
+      onModeChange={setMyPetsEggGroupMatchMode}
+      onClear={() =>
+        setMyPetsSelected(new Set([...selected].filter((id) => !id.startsWith('eggGroup:'))))
+      }
+      selectedCount={selectedEggGroupIds.length}
+    />
   );
   const filterDimensions = FILTER_DIMENSIONS.filter(({ kind }) =>
     displayTags.some((tag) => tag.kind === kind),
@@ -659,9 +469,10 @@ export function MyPets({
           !on;
         return {
           value: tag.id,
-          label: `${tag.label} (${facetCounts[tag.id] ?? 0})`,
+          // 2026-12-09 标注：组别选项不显示数量
+          label: tag.label,
           // 已选项即使当前命中 0 也必须能取消（已选但被置灰就点不掉，只能整页重置；R2-4-M02）
-          disabled: ((facetCounts[tag.id] ?? 0) === 0 && !on) || limitReached,
+          disabled: limitReached,
         };
       }),
       selected: groupTags.filter((tag) => selected.has(tag.id)).map((tag) => tag.id),
@@ -805,6 +616,7 @@ export function MyPets({
             inline
             popover={!filtersOnly}
             centered
+            panelPortal={phoneLandscape}
             dimensions={filterDimensions}
           />
         </div>
@@ -824,6 +636,7 @@ export function MyPets({
             onToggle={toggle}
             onClear={() => clearTagKind('body')}
             compact
+            disableZeroCount={false}
           />
           <FilterOptionRow
             kind="voice"
@@ -836,6 +649,7 @@ export function MyPets({
             onToggle={toggle}
             onClear={() => clearTagKind('voice')}
             compact
+            disableZeroCount={false}
           />
         </div>
       </FilterPanel>

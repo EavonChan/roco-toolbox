@@ -117,7 +117,7 @@ test('蛋仓徽标 = 快照总颗数，与蛋仓页列表条数一致', () => {
       <EggStorePage
         state={deriveEggStoreState(state, snapshots, 'a').state}
         accountId="a"
-        gameAccountKey="uid:1"
+        gameAccountKeys={['uid:1']}
         species={props.species}
         busy={false}
         onChange={() => undefined}
@@ -216,6 +216,76 @@ test('completed collections remain accessible in a collapsed history',()=>{
   expect(history?.open).toBe(false);
   expect(history?.querySelector('[data-demand-id="done"]')).toBeTruthy();
   view.unmount();state.demands.pop();
+});
+
+/**
+ * 2026-12-08 用户标注：计划收集要能筛「全部 / 计划中 / 已完成」，默认全部，
+ * 全部 = 原来的「进行中网格 + 已完成折叠块」，已完成 = 直接铺网格。
+ */
+test('计划收集三段筛选：全部 / 计划中 / 已完成，默认全部',()=>{
+  state.demands.push({...state.demands[0],id:'done',quantity:1,fulfilled:1,status:'fulfilled'});
+  const view=render(<EggMatchingHub {...props}/>);
+  try{
+    const filter=screen.getByTestId('egg-hub-status-filter');
+    expect(within(filter).getByTestId('egg-hub-status-all')).toHaveAttribute('aria-pressed','true');
+    expect(within(filter).getByTestId('egg-hub-status-all')).toHaveTextContent('2');
+    expect(within(filter).getByTestId('egg-hub-status-progress')).toHaveTextContent('计划中1');
+    expect(within(filter).getByTestId('egg-hub-status-done')).toHaveTextContent('已完成1');
+    // 全部：进行中在网格里，已完成收在折叠块里
+    expect(document.querySelector('[data-demand-id="d"]')).toBeTruthy();
+    expect(screen.getByText('已完成 · 1').closest('details')?.open).toBe(false);
+
+    // 计划中：只剩进行中，已完成折叠块不出现
+    fireEvent.click(within(filter).getByTestId('egg-hub-status-progress'));
+    expect(document.querySelector('[data-demand-id="d"]')).toBeTruthy();
+    expect(document.querySelector('[data-demand-id="done"]')).toBeNull();
+    expect(screen.queryByText('已完成 · 1')).toBeNull();
+
+    // 已完成：直接铺网格，不再套折叠壳
+    fireEvent.click(within(filter).getByTestId('egg-hub-status-done'));
+    expect(document.querySelector('[data-demand-id="done"]')).toBeTruthy();
+    expect(document.querySelector('[data-demand-id="d"]')).toBeNull();
+    expect(screen.queryByText('已完成 · 1')).toBeNull();
+    expect(screen.getByTestId('egg-hub-done-grid')).toBeTruthy();
+
+    // 回到全部：两边都回来
+    fireEvent.click(within(filter).getByTestId('egg-hub-status-all'));
+    expect(document.querySelector('[data-demand-id="d"]')).toBeTruthy();
+    expect(screen.getByText('已完成 · 1')).toBeTruthy();
+  }finally{
+    view.unmount();state.demands.pop();
+  }
+});
+
+/**
+ * 2026-12-08 用户标注（第 2 轮）：tab 行右侧改放角色选择器，账号名落点直接删掉——
+ * 蛋仓页不再出现 `egg-store-account`，也不再把 accountKey / 「当前账号」写在 tab 行。
+ */
+test('蛋仓：不再有账号名落点，tab 行右侧留给角色选择器',()=>{
+  const view=render(<EggMatchingHub {...props} openStock />);
+  expect(screen.queryByTestId('egg-store-account')).toBeNull();
+  expect(screen.getByTestId('egg-store-tabs')).not.toHaveTextContent('当前账号');
+  view.unmount();
+});
+
+/** 2026-12-08 用户标注：蛋仓要能直接换角色，竖屏也要有选择器（以前只在横屏给）。 */
+test('蛋仓竖屏也有角色选择器：多个角色时能换',()=>{
+  const previous=state.eggs;
+  const stockEgg=(id:string,key:string,accountName:string):WorkflowEgg=>({
+    id,accountId:'a',gameAccountKey:key,accountName,eggGameId:3227,nature:'固执',body:'大块头',voice:'婉转声',
+    provenance:'self-bred',confidence:'manual',kind:'ordinary',status:'available',listed:false,location:'bag',labelSource:'manual',
+  });
+  state.eggs=[stockEgg('c1','uid:1','甲'),stockEgg('c2','uid:2','乙')];
+  try{
+    const view=render(<EggMatchingHub {...props} openStock />);
+    // 2026-12-08 第 2 轮标注：选择器在 tab 行右侧，不再单独占一行
+    const tabs=screen.getByTestId('egg-store-tabs');
+    expect(within(tabs).getByTestId('egg-store-character')).toBeInTheDocument();
+    expect(screen.getAllByTestId('egg-stock-card').length).toBeGreaterThan(0);
+    view.unmount();
+  }finally{
+    state.eggs=previous;
+  }
 });
 
 
