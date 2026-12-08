@@ -2,7 +2,7 @@
  * 集市事件 → 小阿布队列（2026-12-08）。
  *
  * 复用 `egg_patrol_notifications` 的 claim / lease / ack 通道（见 `eggBotBridge.ts`），
- * 只是把 `payload.kind` 扩展成 `market.*` 四类。事件 id 稳定，机器人按 eventId 去重。
+ * 只是把 `payload.kind` 扩展成 `market.*` 五类。事件 id 稳定，机器人按 eventId 去重。
  *
  * 集市是全局的，而队列行必须挂在一个已绑定机器人的小组上，所以投递组按这个顺序选：
  * 1) 买卖双方共同在、且机器人已启用的组（一条消息能同时 @ 到双方）；
@@ -14,6 +14,7 @@ import catalog from '../../../src/data/catalog.gen.json';
 export type MarketEventKind =
   | 'market.order.created'
   | 'market.ship.remind'
+  | 'market.confirm.remind'
   | 'market.confirm.overdue'
   | 'market.ship.timeout';
 
@@ -203,6 +204,7 @@ export function eventIdOf(kind: MarketEventKind, orderId: string, attempt?: numb
 export const MARKET_EVENT_SIDES: Record<MarketEventKind, string> = {
   'market.order.created': 'market-order-created',
   'market.ship.remind': 'market-ship-remind',
+  'market.confirm.remind': 'market-confirm-remind',
   'market.confirm.overdue': 'market-confirm-overdue',
   'market.ship.timeout': 'market-ship-timeout',
 };
@@ -211,14 +213,16 @@ export function sideOf(kind: MarketEventKind): string {
   return MARKET_EVENT_SIDES[kind];
 }
 
-/** 目标 QQ 对应的游戏 uid 列表：created=卖家，remind=买家，overdue/timeout=双方。 */
+/** 目标 QQ 对应的游戏 uid 列表：created=卖家，ship.remind=卖家，confirm.remind=买家，overdue/timeout=双方。 */
 export function uidsOf(
   kind: MarketEventKind,
   sellerUid: string | undefined,
   buyerUid: string | undefined,
 ): string[] {
-  if (kind === 'market.order.created') return sellerUid ? [sellerUid] : [];
-  if (kind === 'market.ship.remind') return buyerUid ? [buyerUid] : [];
+  if (kind === 'market.order.created' || kind === 'market.ship.remind') {
+    return sellerUid ? [sellerUid] : [];
+  }
+  if (kind === 'market.confirm.remind') return buyerUid ? [buyerUid] : [];
   return [...new Set([sellerUid, buyerUid].filter((uid): uid is string => Boolean(uid)))];
 }
 
@@ -240,6 +244,8 @@ export async function marketNotificationCurrent(
     case 'market.order.created':
       return row.status === 'settling' || row.status === 'shipped';
     case 'market.ship.remind':
+      return row.status === 'settling';
+    case 'market.confirm.remind':
       return row.status === 'shipped';
     case 'market.confirm.overdue':
       return row.status === 'completed';
