@@ -48,6 +48,9 @@ const eggOf = (id: string, gameAccountKey: string, accountName?: string, eggGame
   eggGameId, nature: '固执', body: '大块头', voice: '婉转声', kind: 'ordinary',
   status: 'available', listed: true, provenance: 'unknown', confidence: 'manual',
   labelSource: 'manual', location: 'bag', lastConfirmedAt: 1,
+  parents: {
+    mother: { id: `mother-${id}`, gameId: eggGameId, name: '母本', nature: '固执', body: '大块头', voice: '婉转声' },
+  },
 });
 
 const snapshotOf = (gameId: number, accountName: string): AccountSnapshot => ({

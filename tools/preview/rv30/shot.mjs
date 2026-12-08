@@ -113,6 +113,11 @@ try {
   await page.getByTestId('egg-stock-only-tradable').click();
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${OUT}/390-01-蛋仓卡.png` });
+  await page.getByTestId('egg-store-tab-pending').click();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/390-11-待标注.png` });
+  await page.getByTestId('egg-store-tab-stock').click();
+  await page.waitForTimeout(150);
 
   // 1b. 标注编辑器：绿窝图标 + 文字（找一颗未上架、可编辑的蛋）
   const cards = page.getByTestId('egg-stock-card');

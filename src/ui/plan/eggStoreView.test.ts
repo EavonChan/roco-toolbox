@@ -3,7 +3,8 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
-import { pendingLabelEggIds } from '../../shared/eggLabeling';
+import { labelEggManually, pendingLabelEggIds } from '../../shared/eggLabeling';
+import { eggTradability } from '../market/tradable';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import {
   batchLabelConfirmOf,
@@ -243,6 +244,36 @@ test('改前/改后证据：同一份 3 颗快照蛋，旧待标注口径 0，�
   expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(3);
 });
 
+test('2026-12-09 三分类：可上架 / 待标注 / 不可交易，标注后升级', () => {
+  const parents = parentsOf(parent('m1', 3001), [parent('f1', 3002)]);
+  const state = stateOf({
+    eggs: [
+      egg('listable', { body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
+      egg('missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'manual', parents }),
+      egg('no-parents', { body: '大块头', voice: '婉转声', labelSource: 'manual' }),
+      egg('system-guess', { body: '大块头', voice: '婉转声', labelSource: 'system', parents }),
+      egg('shiny', { kind: 'shiny', body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
+      egg('chuanwo', { chuanwo: true, body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
+    ],
+  });
+  const byId = (id: string) => state.eggs.find((item) => item.id === id)!;
+  expect(eggTradability(byId('listable'))).toBe('listable');
+  expect(eggTradability(byId('missing-voice'))).toBe('labelable');
+  expect(eggTradability(byId('no-parents'))).toBe('labelable');
+  expect(eggTradability(byId('system-guess'))).toBe('labelable');
+  expect(eggTradability(byId('shiny'))).toBe('untradable');
+  expect(eggTradability(byId('chuanwo'))).toBe('untradable');
+  expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id).sort()).toEqual([
+    'missing-voice', 'no-parents', 'system-guess',
+  ]);
+
+  const upgraded = labelEggManually(state, 'A', 'missing-voice', {
+    nature: '平和', body: '大块头', voice: '婉转声', parents,
+  });
+  expect(eggTradability(upgraded.eggs.find((item) => item.id === 'missing-voice')!)).toBe('listable');
+  expect(pendingEggsOf(upgraded, 'A', 'uid:1').map((item) => item.id)).not.toContain('missing-voice');
+});
+
 test('AC-D1/D5：一对父母可以对应多颗同物种蛋，候选只出现一次', () => {
   const state = stateOf({
     eggs: [egg('pending-1'), egg('pending-2')],
@@ -260,7 +291,10 @@ test('AC-D1/D5：一对父母可以对应多颗同物种蛋，候选只出现一
 
 test('AC-D6：没有待标注蛋时左列不再出现任何配对', () => {
   const state = stateOf({
-    eggs: [egg('labeled', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual' })],
+    eggs: [egg('labeled', {
+      nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
+      parents: parentsOf(parent('m1', 3001), [parent('f1', 3002)]),
+    })],
     birthLog: [record('r1', parentsOf(parent('m1', 3001), [parent('f1', 3002)]))],
   });
   expect(candidatePairsOf(state, 'A', 'uid:1', species)).toEqual([]);
