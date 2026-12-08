@@ -148,9 +148,10 @@ describe('MyPets', () => {
     fireEvent.click(screen.getByTestId('pet-filters-toggle'));
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     const naturePanel = screen.getByTestId('filter-panel-nature');
-    expect(naturePanel).toHaveClass('absolute');
-    expect(naturePanel).toHaveClass('w-[calc(100vw-2rem)]');
+    expect(naturePanel).not.toHaveClass('absolute');
+    expect(naturePanel).toHaveClass('mt-1.5', 'p-2');
     expect(naturePanel.querySelector('.grid-cols-4')).not.toBeNull();
+    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
     expect(screen.getByTestId('filter-nature-group-target')).toBeInTheDocument();
     targetNaturePool.forEach(({ name }) => {
       expect(screen.getByTestId(`filter-opt-nature-nature:${name}`)).toBeInTheDocument();
@@ -285,7 +286,8 @@ describe('MyPets', () => {
     fireEvent.click(screen.getByTestId('pet-filters-toggle'));
     fireEvent.click(screen.getByTestId('filter-tile-eggGroup'));
     const eggGroupPanel = screen.getByTestId('filter-panel-eggGroup');
-    expect(eggGroupPanel).toHaveClass('absolute', 'w-[calc(100vw-2rem)]');
+    expect(eggGroupPanel).not.toHaveClass('absolute');
+    expect(eggGroupPanel).toHaveClass('mt-1.5', 'p-2');
     const eggGroupOption = screen.getByTestId(
       `filter-opt-eggGroup-eggGroup:${firstTwoEggGroups[0]}`,
     );

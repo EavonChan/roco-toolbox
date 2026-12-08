@@ -293,6 +293,20 @@ test('S1 待标注：左列候选父母、右列待标注蛋；串窝蛋单独�
   expect(within(chuanwo).queryByRole('checkbox')).toBeNull();
 });
 
+test('已上架的蛋不进待标注，卡面显示已上架', () => {
+  const state = {
+    ...emptyEggWorkflow(),
+    eggs: [egg('listed-pending', {
+      body: '大块头', voice: 'unknown', labelSource: 'system', listed: true,
+      parents: parentsOf(parent('lp-m', 3001), [parent('lp-f', 3004)]),
+    })],
+  };
+  renderPage(state);
+  expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent('待标注0');
+  expect(within(cardOf('listed-pending')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
+  expect(within(cardOf('listed-pending')).queryByTestId('egg-card-status')).toBeNull();
+});
+
 test('系统标注缺声音：进待标注，详情写明父母无声音数据', () => {
   const state = {
     ...emptyEggWorkflow(),

@@ -803,7 +803,7 @@ export function MyPets({
           </div>
           <FilterAccordion
             inline
-            popover={!filtersOnly}
+            popover={false}
             centered
             dimensions={filterDimensions}
           />

@@ -358,10 +358,21 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     // 同一时刻只开一个维度：先开性格，再开蛋组，性格面板收起
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
+    expect(screen.getByTestId('market-nature-target-toggle')).toHaveTextContent('八大性格');
+    expect(screen.getByTestId('market-nature-show-all')).toHaveTextContent('全部性格');
+    expect(screen.getByTestId('market-nature-select-all')).toHaveTextContent('全选');
+    expect(screen.getByTestId('market-nature-clear')).toHaveTextContent('清除');
     expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(2)');
+    fireEvent.click(screen.getByTestId('market-nature-show-all'));
+    expect(screen.getByTestId('market-nature-group-物攻')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('filter-tile-eggGroup'));
     expect(screen.queryByTestId('filter-panel-nature')).toBeNull();
     expect(screen.getByTestId('filter-panel-eggGroup')).toBeInTheDocument();
+    expect(screen.getByTestId('market-eggGroup-mode-multi')).toHaveTextContent('多选');
+    expect(screen.getByTestId('market-eggGroup-mode-dual')).toHaveTextContent('双组');
+    expect(screen.getByTestId('market-eggGroup-clear')).toHaveTextContent('清除');
+    expect(screen.getByTestId('filter-panel-eggGroup').querySelector('.grid-cols-4')).not.toBeNull();
+    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
 
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     fireEvent.click(screen.getByTestId('market-nature-平和'));

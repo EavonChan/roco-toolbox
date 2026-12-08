@@ -163,6 +163,10 @@ try {
   await page.waitForSelector('[data-testid="filter-panel-nature"]');
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${OUT}/390-09-筛选-性格可展开.png` });
+  await page.getByTestId('filter-tile-eggGroup').click();
+  await page.waitForSelector('[data-testid="filter-panel-eggGroup"]');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/390-13-筛选-蛋组四列.png` });
 
   // 3. 我的货架（自己已上架 + 订单入口计数）
   await page.getByTestId('egg-hub-entry-shelf').click();
