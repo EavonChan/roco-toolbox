@@ -5,8 +5,13 @@ import { birthLogOf, type BirthRecord } from '../../shared/birthLog';
 import { isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { batchLabelScope, inferLabelsFromParents, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
-import { applyCaptureSnapshot, listBlockedReason } from '../../shared/eggStore';
+import { applyCaptureSnapshot, LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
 import { hasAcademyParent, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
+import {
+  isTradableEgg,
+  tradableBlockedLabel,
+  tradableBlockedReason,
+} from '../market/tradable';
 
 /**
  * 蛋仓 / 生蛋记录 / 待标注的展示模型（2026-12-07，S30）。
@@ -20,8 +25,9 @@ import { hasAcademyParent, type EggWorkflowState, type WorkflowEgg } from '../..
  * - `docs/验收/蛋仓-生蛋记录-待标注-验收用例-2026-12-06.md`
  */
 
-export const BODY_MEDALS: readonly string[] = ['大块头', '小不点', '满体重', '零体重'];
-export const VOICE_MEDALS: readonly string[] = ['+100', '-100', '婉转声', '粗嗓门'];
+/** 奖牌列表与集市服务端共用 `shared/eggStore` 那一份，页面不再各写一遍。 */
+export const BODY_MEDALS = LIST_BODY_MEDALS;
+export const VOICE_MEDALS = LIST_VOICE_MEDALS;
 
 /** 一条采集快照叠到状态上；多份快照按顺序应用，各自只覆盖自己的游戏角色。 */
 export interface DerivedEggStore {
@@ -108,7 +114,13 @@ export function sourceLabelsOf(egg: WorkflowEgg): string[] {
   return labels;
 }
 
-export function statusTextOf(egg: WorkflowEgg): '已上架' | '未上架' {
+/**
+ * 蛋仓卡片的状态文案：不可交易的蛋写原因（「不可交易（异色）」），
+ * 可交易的才按挂出标记写「已上架 / 未上架」。判定统一走 `market/tradable`。
+ */
+export function statusTextOf(egg: WorkflowEgg): string {
+  const blocked = tradableBlockedReason(egg);
+  if (blocked) return tradableBlockedLabel(blocked);
   return egg.listed ? '已上架' : '未上架';
 }
 
@@ -255,11 +267,17 @@ export interface BatchListConfirm {
   pending: number;
   chuanwo: number;
   medal: number;
+  unlabeled: number;
+  shiny: number;
+  special: number;
   alreadyListed: number;
   unavailable: number;
 }
 
-/** 批量挂出确认数字：非串窝 + 双奖牌 + 已标注；已上架的不重复算「改」。 */
+/**
+ * 批量挂出确认数字：走 `market/tradable` 的同一个 `isTradableEgg`（= 服务端上架口径），
+ * 已上架的不重复算「改」。异色 / 特殊蛋按用户 2026-12-08 口径单列，不再混进「其它」。
+ */
 export function batchListConfirmOf(eggs: readonly WorkflowEgg[]): BatchListConfirm {
   const result: BatchListConfirm = {
     total: eggs.length,
@@ -269,12 +287,14 @@ export function batchListConfirmOf(eggs: readonly WorkflowEgg[]): BatchListConfi
     pending: 0,
     chuanwo: 0,
     medal: 0,
+    unlabeled: 0,
+    shiny: 0,
+    special: 0,
     alreadyListed: 0,
     unavailable: 0,
   };
   for (const egg of eggs) {
-    const reason = listBlockedReason(egg);
-    if (reason === null && egg.listed !== true) {
+    if (isTradableEgg(egg) && egg.listed !== true) {
       result.listable.push(egg.id);
       continue;
     }
@@ -282,10 +302,27 @@ export function batchListConfirmOf(eggs: readonly WorkflowEgg[]): BatchListConfi
     if (isAnnotated(egg)) result.annotated += 1;
     else result.pending += 1;
     if (egg.listed === true) result.alreadyListed += 1;
-    else if (reason === 'chuanwo') result.chuanwo += 1;
-    else if (reason === 'medal') result.medal += 1;
-    else if (reason === 'unlabeled') result.pending += 0;
-    else result.unavailable += 1;
+    else {
+      switch (tradableBlockedReason(egg)) {
+        case 'CHUANWO':
+          result.chuanwo += 1;
+          break;
+        case 'MEDAL':
+          result.medal += 1;
+          break;
+        case 'SHINY':
+          result.shiny += 1;
+          break;
+        case 'SPECIAL':
+          result.special += 1;
+          break;
+        case 'UNLABELED':
+          result.unlabeled += 1;
+          break;
+        default:
+          result.unavailable += 1;
+      }
+    }
   }
   return result;
 }

@@ -10,6 +10,7 @@ import { batchListEggs } from '../../shared/eggStore';
 import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { PairingPetCard, type PairCardPet } from '../NestPlanCard';
+import { tradableBlockedReason } from '../market/tradable';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { useLandscape } from '../useWideLandscape';
@@ -263,9 +264,9 @@ export function EggStorePage({
             {`将挂出 ${listConfirm.listable.length} 颗，跳过 ${listConfirm.skipped} 颗（已标注 ${listConfirm.annotated} / 待标注 ${listConfirm.pending}）`}
           </p>
           <p className="text-[11px] leading-4 text-slate-500">
-            跳过原因：串窝 {listConfirm.chuanwo} · 奖牌不齐 {listConfirm.medal} · 已上架 {listConfirm.alreadyListed} · 其它 {listConfirm.unavailable}
+            {`跳过原因：串窝 ${listConfirm.chuanwo} · 未标注 ${listConfirm.unlabeled} · 奖牌不齐 ${listConfirm.medal} · 异色 ${listConfirm.shiny} · 特殊 ${listConfirm.special} · 已上架 ${listConfirm.alreadyListed} · 其它 ${listConfirm.unavailable}`}
           </p>
-          <p className="text-[11px] leading-4 text-slate-500">条件：非串窝 + 双奖牌 + 已标注。</p>
+          <p className="text-[11px] leading-4 text-slate-500">条件：非串窝 + 双奖牌 + 已标注；异色 / 特殊蛋不可交易。</p>
         </div>
       </ModalSurface>
       <BatchLabelConfirm
@@ -375,7 +376,14 @@ function StockCard({ egg, species, onOpen }: { egg: WorkflowEgg; species: readon
         </span>
         <span
           data-testid="egg-card-status"
-          className={`mt-0.5 w-full text-center text-[9.5px] leading-5 ${egg.listed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-50 text-slate-500'}`}
+          data-tradable={tradableBlockedReason(egg) === null ? 'true' : 'false'}
+          className={`mt-0.5 w-full text-center text-[9.5px] leading-5 ${
+            tradableBlockedReason(egg) !== null
+              ? 'bg-amber-50 text-amber-700'
+              : egg.listed
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-slate-50 text-slate-500'
+          }`}
         >
           {statusTextOf(egg)}
         </span>
@@ -684,7 +692,19 @@ function EggDetail({
               {sourceLabelsOf(egg).map((label) => (
                 <span key={label} className="rounded bg-emerald-50 px-1 text-emerald-700">{label}</span>
               ))}
-              <span className={`rounded px-1 ${egg.listed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-50 text-slate-500'}`}>{statusTextOf(egg)}</span>
+              <span
+                data-testid="egg-detail-status"
+                data-tradable={tradableBlockedReason(egg) === null ? 'true' : 'false'}
+                className={`rounded px-1 ${
+                  tradableBlockedReason(egg) !== null
+                    ? 'bg-amber-50 text-amber-700'
+                    : egg.listed
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-slate-50 text-slate-500'
+                }`}
+              >
+                {statusTextOf(egg)}
+              </span>
             </span>
           </div>
         </div>

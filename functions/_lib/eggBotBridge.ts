@@ -5,6 +5,7 @@ import { parsePatrolScene, type PatrolScene } from '../../src/shared/eggPatrol';
 import type { IngestedHomeEgg } from '../../src/shared/eggPatrolStock';
 import { reminderCurrent, type ReminderPayload } from './eggReminders';
 import { exchangeNotificationCurrent, type ExchangeNotificationPayload } from './eggExchangeNotifications';
+import { marketNotificationCurrent } from './market/events';
 import { type Env, json, newToken, newRecoveryCode, sha256Hex, rateLimit } from './util';
 
 type Row = Record<string, unknown>;
@@ -50,6 +51,9 @@ async function currentNotification(db: D1Database, row: NotificationRow, tasks: 
   const payload = JSON.parse(row.payload_json) as Row;
   if (payload.kind === 'reminder') return reminderCurrent(db, row.group_id, row.trade_id, payload as unknown as ReminderPayload);
   if (payload.kind === 'exchange') return exchangeNotificationCurrent(db, row.group_id, row.trade_id, payload as unknown as ExchangeNotificationPayload);
+  if (typeof payload.kind === 'string' && payload.kind.startsWith('market.')) {
+    return marketNotificationCurrent(db, payload);
+  }
   return tasks.some(task => task.groupId === row.group_id && task.tradeId === row.trade_id && task.side === row.side &&
     task.bindingVersion === row.binding_version && patrolTaskKey(task) === payload.taskKey);
 }

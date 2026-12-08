@@ -295,7 +295,42 @@ test('AC-K2/K3：批量挂出只挂符合条件的蛋，弹窗给出 N/M/已标�
   expect(screen.getByTestId('egg-batch-list-sheet')).toHaveTextContent('串窝 1');
   fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
   expect(within(cardOf('annotated')).getByTestId('egg-card-status')).toHaveTextContent('已上架');
-  // 串窝 / 未标注的蛋不动
-  expect(within(cardOf('chuanwo')).getByTestId('egg-card-status')).toHaveTextContent('未上架');
-  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('未上架');
+  // 串窝 / 未标注的蛋不动；蛋仓仍展示，但标出不可交易原因
+  expect(within(cardOf('chuanwo')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（串窝）');
+  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（奖牌不齐）');
+});
+
+test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不进批量挂出候选', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('ok', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual' }),
+      egg('shiny', {
+        nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
+        kind: 'shiny', specialCategory: 'shiny',
+      }),
+      egg('boss', {
+        nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
+        kind: 'special', specialCategory: 'boss',
+      }),
+    ],
+  };
+  renderPage(state);
+
+  // 不可交易的蛋仍然是库存：三张卡都在，只是状态写原因。
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(3);
+  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（异色）');
+  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（特殊）');
+  expect(within(cardOf('ok')).getByTestId('egg-card-status')).toHaveTextContent('未上架');
+
+  // 批次只算可交易的那颗；异色 / 特殊各单列原因。
+  fireEvent.click(screen.getByTestId('egg-batch-list'));
+  expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 2 颗');
+  const sheet = screen.getByTestId('egg-batch-list-sheet');
+  expect(sheet).toHaveTextContent('异色 1');
+  expect(sheet).toHaveTextContent('特殊 1');
+  fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
+  expect(within(cardOf('ok')).getByTestId('egg-card-status')).toHaveTextContent('已上架');
+  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（异色）');
+  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（特殊）');
 });

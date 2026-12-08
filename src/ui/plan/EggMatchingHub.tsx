@@ -14,7 +14,7 @@ import { EggStockPanel, EggMedals } from './EggStockPanel';
 import { useEggStockSync } from './useEggStockSync';
 import { useLandscape } from '../useWideLandscape';
 import { MarketPane } from '../market/MarketPane';
-import { countOnShelf, pricedEggIdsOf } from '../market/shelfSelector';
+import { countOnShelf, pricedEggIdsOf } from '../market/tradable';
 import { marketStore } from '../market/marketStore';
 import { eggCharactersOf } from './eggCharacter';
 import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay } from './eggStoreOverlay';

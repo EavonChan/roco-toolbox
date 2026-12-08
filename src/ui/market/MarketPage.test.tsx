@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { MarketOrder } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { MarketPage } from './MarketPage';
-import { countOnShelf, pricedEggIdsOf } from './shelfSelector';
+import { countOnShelf, countTradable, isTradableEgg, pricedEggIdsOf } from './tradable';
 import { QuickEntriesSection } from '../profile/sections/QuickEntriesSection';
 import { makeCtx } from '../profile/testContext';
 import { MARKET_DEMO_DETAILS, marketDemoEggs, marketDemoMarketData } from './marketDemo';
@@ -39,6 +39,7 @@ const egg = (id: string, patch: Partial<WorkflowEgg> = {}): WorkflowEgg => ({
   status: 'available',
   listed: true,
   location: 'bag',
+  labelSource: 'system',
   lastConfirmedAt: 1,
   ...patch,
 });
@@ -223,7 +224,8 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     const { data, eggs } = s1States();
     const { container } = render(<Harness initial={data} eggs={eggs} />);
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 — · 结算中 —');
-    expect(container.querySelectorAll('[data-testid="stock-group-card"]')).toHaveLength(3);
+    // e7 是特殊蛋（不可交易）：不再出现在集市，只剩 3227 / 3436 两组。
+    expect(container.querySelectorAll('[data-testid="stock-group-card"]')).toHaveLength(2);
     expect(screen.getByText('2 颗在售')).toBeInTheDocument();
     expect(screen.queryByText('未上架')).toBeNull();
     // 不再有行内展开块
@@ -244,6 +246,47 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.queryByRole('dialog', { name: '确认购买' })).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent('登录后才能购买');
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 — · 结算中 —');
+  });
+
+  test('不可交易的蛋不进集市：串窝 / 缺声音奖牌 / 异色 / 特殊；页面张数与 selector 一致', () => {
+    const eggs = [
+      egg('e-ok'),
+      egg('e-chuanwo', { chuanwo: true }),
+      egg('e-no-voice', { voice: 'unknown' }),
+      egg('e-shiny', { kind: 'shiny' }),
+      egg('e-special', { kind: 'special' }),
+    ];
+    const prices = Object.fromEntries(eggs.map((item) => [item.id, { price: 30, at: T }]));
+    render(<Harness initial={{ ...emptyMarketData(), prices }} eggs={eggs} me="buyer" />);
+
+    // 只剩 e-ok 一张聚合卡；selector 数出来的可交易颗数与页面一致。
+    expect(countTradable(eggs)).toBe(1);
+    expect(document.querySelectorAll('[data-testid="stock-group-card"]')).toHaveLength(countTradable(eggs));
+    fireEvent.click(groupCard('species:3227'));
+    const shown = openedCards().map((card) => card.getAttribute('data-egg-id'));
+    expect(shown).toEqual(eggs.filter(isTradableEgg).map((item) => item.id));
+    expect(shown).toEqual(['e-ok']);
+  });
+
+  test('我的货架：不可交易的蛋不进候选；可交易的上架 / 未上架才显示', () => {
+    const eggs = [
+      egg('e-ok'),
+      egg('e-shiny', { kind: 'shiny' }),
+      egg('e-chuanwo', { chuanwo: true }),
+      egg('e-no-voice', { voice: 'unknown' }),
+      egg('e-unlabeled', { labelSource: 'unknown' }),
+    ];
+    const prices = { 'e-ok': { price: 30, at: T }, 'e-shiny': { price: 10, at: T } };
+    render(<Harness initial={{ ...emptyMarketData(), prices }} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+
+    const rows = [...document.querySelectorAll('[data-testid="market-my-listing"]')];
+    expect(rows.map((row) => row.getAttribute('data-egg-id'))).toEqual(
+      eggs.filter(isTradableEgg).map((item) => item.id),
+    );
+    expect(rows.map((row) => row.getAttribute('data-egg-id'))).toEqual(['e-ok']);
+    // 异色蛋有价也仍不显示（不冒充电架在售）
+    expect(screen.getByTestId('market-page')).not.toHaveTextContent('不可交易');
   });
 
   test('集市「我的货架」入口已上移到换蛋页一行（market 内不再重复）', () => {
