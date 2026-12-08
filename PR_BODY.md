@@ -32,6 +32,18 @@
 ### 6. 预览 mock（仅 dev）
 - `src/dev/mockGroup` 补 `/api/market/listings`、`/api/market/orders`、`/api/points`、`/api/points/ledger`，并造 100 条挂单 / 100 条订单用于列表验证。
 
+
+### 6. 需求详情：内联编辑（新增）
+- 「调整需求」不再是按钮：弹窗标题就是「调整需求」，左侧蛋卡、右侧直接展开编辑表单，不再弹第二个悬浮窗。
+- 条件改版：体型 / 声音改**奖牌图标按钮**（去掉了「不限」）；性格默认只显示八大，其余收进「更多性格」浮层（不挤压布局，带关闭）；绿窝移到「更多性格」右侧。
+- 按钮一行：`撤回 / 取消 / 去集市筛选 / 保存调整`，最右是 `+N条需求`：按已选性格数批量新增需求（`publish-batch`），未选性格时置灰。
+- 需求卡不再重复显示「已收 x/y」（只保留底部一处置）。
+
+### 需求详情 前后对比
+| 改前 | 改后 |
+| --- | --- |
+| ![](https://raw.githubusercontent.com/EavonChan/roco-toolbox/pr/market-stock-polish-1208/docs/pr/market-stock-polish-1208/before-demand.png) | ![](https://raw.githubusercontent.com/EavonChan/roco-toolbox/pr/market-stock-polish-1208/docs/pr/market-stock-polish-1208/after-demand.png) |
+
 ## 前后对比
 
 ### 蛋仓
@@ -60,7 +72,7 @@
 
 ```
 tsc -p tsconfig.app.json --noEmit        → 无输出
-vitest run src/ui/market src/ui/plan     → 10 files / 91 passed
+vitest run src/ui/plan src/ui/market      → 28 files / 266 passed
 ```
 
 ## 拆分（5 个 commit）
@@ -70,6 +82,7 @@ vitest run src/ui/market src/ui/plan     → 10 files / 91 passed
 3. `feat(market)` 集市筛选浮层、未收集筛选、货架/订单卡片化与弹窗
 4. `feat(plan)` 需求详情与缺口卡接入「去集市筛选」并带条件
 5. `chore(dev)` 预览模式补齐市场接口与 100 条假数据
+6. `feat(plan)` 需求详情内联编辑、奖牌式条件、+N 条需求批量新增
 
 ## 没做什么
 
