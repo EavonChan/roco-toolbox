@@ -107,7 +107,7 @@ export interface EggStockViewProps {
  * - 家园页「我的蛋仓」→ `EggStockView` 里的 `StockBody`；
  * - 换蛋页「蛋仓」屏 → `EggMatchingHub` 直接传自己的 `api`，避免再起一套同步。
  */
-export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot }: {
+export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange }: {
   api: ReturnType<typeof useEggMatching>;
   groupId: string;
   me: string;
@@ -117,6 +117,7 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
   onBack?: () => void;
   backLabel?: string;
   headerSlot?: HTMLElement | null;
+  onCharacterChange?: (character: string, characters: readonly { key: string; name: string; count: number }[]) => void;
 }) {
   const landscape = useLandscape();
   /**
@@ -140,9 +141,12 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
     snapshots.find((snapshot) => snapshot.accountKey === me)?.accountName ??
     (me ? me.replace(/^uid:/, '') : '');
 
-  const characterSelect = characters.length > 1
+  const characterSelect = characters.length >= 1
     ? <EggCharacterSelect value={activeCharacter} characters={characters} onChange={setCharacter} />
     : null;
+  useEffect(() => {
+    onCharacterChange?.(activeCharacter, characters);
+  }, [activeCharacter, characters, onCharacterChange]);
   return (
     <div className="flex flex-col gap-2" data-testid="egg-stock-body">
       {headerSlot && !landscape && characterSelect ? createPortal(characterSelect, headerSlot) : null}

@@ -338,23 +338,30 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     }
   });
 
-  test('筛选面板复用背包手风琴：计数、摘要、0 禁用、重置清搜索', () => {
+  test('筛选面板复用背包手风琴：计数、摘要、0 不禁用、重置清搜索', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(screen.getByTestId('market-filters-toggle'));
 
-    // 体型/声音始终可见；0 计数未选禁用
+    // 体型/声音始终可见；集市是过滤器，0 命中的选项也要能选（A3）
     expect(screen.getByTestId('filter-row-body')).toBeInTheDocument();
     expect(screen.getByTestId('filter-row-voice')).toBeInTheDocument();
-    expect(screen.getByTestId('market-body-满体重')).toBeDisabled();
+    expect(screen.getByTestId('market-body-满体重')).not.toBeDisabled();
+    expect(screen.getByTestId('market-voice-+100')).not.toBeDisabled();
+    expect(screen.queryByTestId('filter-tile-species')).toBeNull();
+    // A1：筛选浮层横向铺满，不再固定 21rem 偏窄
+    const panel = screen.getByTestId('market-filters');
+    expect(panel.className).toContain('left-0');
+    expect(panel.className).toContain('right-0');
+    expect(panel.className).toContain('max-w-none');
 
-    // 同一时刻只开一个维度：先开性格，再开物种，性格面板收起
+    // 同一时刻只开一个维度：先开性格，再开蛋组，性格面板收起
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
     expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(2)');
-    fireEvent.click(screen.getByTestId('filter-tile-species'));
+    fireEvent.click(screen.getByTestId('filter-tile-eggGroup'));
     expect(screen.queryByTestId('filter-panel-nature')).toBeNull();
-    expect(screen.getByTestId('filter-panel-species')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-panel-eggGroup')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     fireEvent.click(screen.getByTestId('market-nature-平和'));
@@ -394,6 +401,22 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.click(screen.getByTestId('market-sort-desc'));
     expect(screen.getByTestId('market-sort-desc')).toHaveAttribute('aria-pressed', 'true');
     expect(keys()).toEqual([...asc].reverse());
+  });
+
+  test('D2：货架筛选只有全部 / 未上架 / 在售 / 已下架', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+    expect(screen.getByTestId('shelf-filter-all')).toBeInTheDocument();
+    expect(screen.getByTestId('shelf-filter-unlisted')).toHaveTextContent('未上架');
+    expect(screen.getByTestId('shelf-filter-on')).toHaveTextContent('在售');
+    expect(screen.getByTestId('shelf-filter-off')).toHaveTextContent('已下架');
+    expect(screen.queryByTestId('shelf-filter-pre')).toBeNull();
+    expect(screen.queryByText(['预', '上架'].join(''))).toBeNull();
+    for (const id of ['unlisted', 'on', 'off', 'all']) {
+      fireEvent.click(screen.getByTestId(`shelf-filter-${id}`));
+      expect(screen.getByTestId(`shelf-filter-${id}`)).toHaveAttribute('aria-pressed', 'true');
+    }
   });
 
   test('我的货架：未上架可填价；已有订单的改价/下架都禁用；下架走蛋仓 action', async () => {

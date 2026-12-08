@@ -1,16 +1,16 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
-import { bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
-import { allNatureNames, targetNatureNames } from '../../data/catalog';
+import { GREEN_NEST_ICON, bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
+import { allNatureNames, eggGroupNames, targetNatureNames } from '../../data/catalog';
 import { deleteBirthRecord, type BirthRecord } from '../../shared/birthLog';
 import { DEMAND_NATURE_MAX, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { batchLabelEggs, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
 import type { EggParentInfo } from '../../shared/eggMatching';
-import { batchListEggs, listBlockedReason } from '../../shared/eggStore';
+import { batchListEggs } from '../../shared/eggStore';
 import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { PairingPetCard, type PairCardPet } from '../NestPlanCard';
-import { TRADABLE_BLOCKED_TEXT, tradableBlockedReason } from '../market/tradable';
+import { TRADABLE_BLOCKED_TEXT, isTradableEgg, tradableBlockedReason } from '../market/tradable';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { useLandscape } from '../useWideLandscape';
@@ -64,6 +64,32 @@ export interface EggStorePageProps {
 }
 
 const NO_GROUPS = new Set<number>();
+
+/** 蛋仓工具行的本机记忆（C1 折叠 / C2 只看可上架），按账号分开。 */
+const TOOLS_KEY = (accountId: string): string => `roco.eggStockTools.v1:${accountId}`;
+type EggStockTools = { collapsed: boolean; onlyTradable: boolean };
+
+function readTools(accountId: string): EggStockTools {
+  try {
+    const raw = window.localStorage.getItem(TOOLS_KEY(accountId));
+    if (!raw) return { collapsed: false, onlyTradable: true };
+    const parsed = JSON.parse(raw) as Partial<EggStockTools> | null;
+    return {
+      collapsed: parsed?.collapsed === true,
+      onlyTradable: parsed?.onlyTradable !== false,
+    };
+  } catch {
+    return { collapsed: false, onlyTradable: true };
+  }
+}
+
+function writeTools(accountId: string, tools: EggStockTools): void {
+  try {
+    window.localStorage.setItem(TOOLS_KEY(accountId), JSON.stringify(tools));
+  } catch {
+    // 隐私模式写不了：本次仍生效
+  }
+}
 
 const nameOf = (species: readonly SpeciesEntry[], gameId: number): string =>
   species.find((entry) => entry.gameId === gameId)?.name ?? '未收录精灵';
@@ -181,6 +207,7 @@ export function EggStorePage({
       {tab === 'stock' ? (
         <StockTab
           eggs={stock}
+          accountId={accountId}
           species={species}
           onOpen={(id) => setSelectedId(id)}
           onBatchList={() => setConfirm('list')}
@@ -294,26 +321,36 @@ export function EggStorePage({
 
 function StockTab({
   eggs,
+  accountId,
   species,
   onOpen,
   onBatchList,
   busy,
 }: {
   eggs: readonly WorkflowEgg[];
+  accountId: string;
   species: readonly SpeciesEntry[];
   onOpen: (id: string) => void;
   onBatchList: () => void;
   busy: boolean;
 }) {
   // 2026-12-08 标注：折叠同种蛋；展开的子卡按「右侧放得下就放右侧」的规则排
-  const [collapsed, setCollapsed] = useState(false);
+  const [tools, setTools] = useState<EggStockTools>(() => readTools(accountId));
+  const collapsed = tools.collapsed;
+  const onlyTradable = tools.onlyTradable;
+  const setCollapsed = (update: (value: boolean) => boolean) => {
+    setTools((current) => ({ ...current, collapsed: update(current.collapsed) }));
+  };
   const [openGroups, setOpenGroups] = useState<ReadonlySet<number>>(new Set());
   /** 筛选条件上方的搜索词（2026-12-08） */
   const [stockQuery, setStockQuery] = useState('');
+  useEffect(() => {
+    writeTools(accountId, tools);
+  }, [accountId, tools]);
   const keyword = stockQuery.trim();
-  const visibleEggs = keyword
-    ? eggs.filter((egg) => nameOf(species, egg.eggGameId).includes(keyword))
-    : eggs;
+  const visibleEggs = eggs
+    .filter((egg) => !onlyTradable || isTradableEgg(egg))
+    .filter((egg) => !keyword || nameOf(species, egg.eggGameId).includes(keyword));
 
   const toggleGroup = (gameId: number) => {
     setOpenGroups((current) => {
@@ -395,30 +432,46 @@ function StockTab({
             批量挂出
           </Button>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={collapsed}
-          aria-label={collapsed ? '展开同种蛋' : '折叠同种蛋'}
-          data-testid="egg-stock-tools-toggle"
-          onClick={() => setCollapsed((value) => !value)}
-          className="relative flex h-[24px] w-[64px] shrink-0 items-center overflow-hidden rounded-[6px] border border-slate-200 bg-slate-100 text-[9px] leading-none"
-        >
-          <span
-            aria-hidden
-            className={`absolute top-[1px] h-[20px] w-[30px] rounded-[4px] bg-emerald-500 shadow-sm transition-transform duration-200 ${
-              collapsed ? 'translate-x-[1px]' : 'translate-x-[31px]'
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={onlyTradable}
+            data-testid="egg-stock-only-tradable"
+            onClick={() => setTools((current) => ({ ...current, onlyTradable: !current.onlyTradable }))}
+            className={`min-h-[24px] whitespace-nowrap rounded-[6px] border px-1.5 text-[9px] leading-none ${
+              onlyTradable
+                ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
+                : 'border-slate-200 bg-white text-slate-500'
             }`}
-          />
-          <span className={`relative z-10 flex-1 text-center ${collapsed ? 'font-semibold text-white' : 'text-slate-500'}`}>
-            折叠
-          </span>
-          <span className={`relative z-10 flex-1 text-center ${collapsed ? 'text-slate-500' : 'font-semibold text-white'}`}>
-            展开
-          </span>
-        </button>
+          >
+            只看可上架
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={collapsed}
+            aria-label={collapsed ? '展开同种蛋' : '折叠同种蛋'}
+            data-testid="egg-stock-tools-toggle"
+            onClick={() => setCollapsed((value) => !value)}
+            className="relative flex h-[24px] w-[64px] shrink-0 items-center overflow-hidden rounded-[6px] border border-slate-200 bg-slate-100 text-[9px] leading-none"
+          >
+            <span
+              aria-hidden
+              className={`absolute top-[1px] h-[20px] w-[30px] rounded-[4px] bg-emerald-500 shadow-sm transition-transform duration-200 ${
+                collapsed ? 'translate-x-[1px]' : 'translate-x-[31px]'
+              }`}
+            />
+            <span className={`relative z-10 flex-1 text-center ${collapsed ? 'font-semibold text-white' : 'text-slate-500'}`}>
+              折叠
+            </span>
+            <span className={`relative z-10 flex-1 text-center ${collapsed ? 'text-slate-500' : 'font-semibold text-white'}`}>
+              展开
+            </span>
+          </button>
+        </div>
       </div>
-      {eggs.length ? (
+      {visibleEggs.length ? (
         <div
           className="egg-stock-grid flex flex-col gap-1"
           data-testid="egg-stock-grid"
@@ -526,6 +579,15 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
           ) : null}
           {egg.chuanwo ? (
             <span data-testid="egg-card-chuanwo" className="shrink-0 rounded bg-amber-50 px-1 text-[8.5px] font-semibold leading-none text-amber-700">串窝</span>
+          ) : null}
+          {egg.greenNest ? (
+            <img
+              data-testid="egg-card-green-nest"
+              src={GREEN_NEST_ICON}
+              alt="绿窝"
+              title="绿窝"
+              className="size-3.5 shrink-0 object-contain"
+            />
           ) : null}
           {blocked ? (
             <span
@@ -879,23 +941,6 @@ function EggDetail({
             <span className="text-[11px] leading-5 text-slate-500">已上架，标注只读</span>
           ) : (
             <>
-              <Button
-                size="sm"
-                variant="secondary"
-                busy={busy}
-                data-testid="egg-detail-prelist"
-                onClick={() => {
-                  const reason = listBlockedReason(egg);
-                  if (reason) {
-                    setError(reason === 'unlabeled' ? '先标注再预上架' : '这颗蛋暂时不能上架');
-                    return;
-                  }
-                  onChange({ ...state, eggs: state.eggs.map((item) => (item.id === egg.id ? { ...item, listed: true } : item)) });
-                  onClose();
-                }}
-              >
-                预上架
-              </Button>
               <Button size="sm" variant="secondary" busy={busy} data-testid="egg-detail-label" onClick={() => (labeling ? save() : begin())}>
                 {labeling ? '保存标注' : '标注此蛋'}
               </Button>
@@ -944,16 +989,31 @@ function EggDetail({
         {allParents.length ? (
           <div data-testid="egg-detail-parents" className="flex flex-col gap-1">
             <h4 className="text-[11px] font-semibold text-slate-700">实际父母</h4>
-            <div className="flex flex-wrap gap-1">
-              {allParents.map((parent, index) => (
-                <PairingPetCard
-                  key={`${parent.id}-${index}`}
-                  pet={pairPetOf(parent, index === 0 ? '母' : '公')}
-                  collectedGroupIds={NO_GROUPS}
-                  academy={parent.academy}
-                  hideMeasurements
-                />
-              ))}
+            <div className="grid grid-cols-2 gap-1.5">
+              {allParents.map((parent, index) => {
+                const groups = (species.find((entry) => entry.gameId === parent.gameId)?.eggGroups ?? [])
+                  .map((id) => eggGroupNames[id])
+                  .filter(Boolean);
+                const gender = index === 0 ? '母' : '公';
+                const displayName = parent.name || nameOf(species, parent.gameId);
+                return (
+                  <div
+                    key={`${parent.id}-${index}`}
+                    data-testid="egg-detail-parent"
+                    title={`编号 ${parent.id}`}
+                    className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5"
+                  >
+                    <div className="flex items-center gap-1 text-[10px] leading-4 text-slate-500">
+                      <span className="font-semibold text-slate-700">{gender === '母' ? '♀' : '♂'}</span>
+                      <span>{parent.nature || '性格未知'}</span>
+                    </div>
+                    <strong className="truncate text-[12px] leading-4 text-slate-800">{displayName}</strong>
+                    <div className="truncate text-[9.5px] leading-3 text-slate-500">
+                      {groups.length ? groups.join(' / ') : '蛋组未知'}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         ) : null}
@@ -996,6 +1056,7 @@ function EggDetail({
             </div>
             <label className="flex min-h-[24px] items-center gap-1.5 text-[11px] text-slate-500">
               <input type="checkbox" checked={greenNest} onChange={(event) => setGreenNest(event.target.checked)} className="size-3.5 accent-emerald-600" />
+              <img src={GREEN_NEST_ICON} alt="" aria-hidden data-testid="egg-label-green-nest-icon" className="size-3.5 shrink-0 object-contain" />
               绿窝蛋
             </label>
           </div>

@@ -80,6 +80,11 @@ export function EggMatchingHub({
   const [marketTab, setMarketTab] = useState<'browse' | 'mine' | 'orders'>(marketView ?? 'browse');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<'stock' | null>(null);
+  const [characterSlot, setCharacterSlot] = useState<HTMLElement | null>(null);
+  const [stockCharacter, setStockCharacter] = useState('');
+  useEffect(() => {
+    setStockCharacter('');
+  }, [me]);
   /** 「我的」页蛋仓入口的直达请求：打开一次就回报，避免返回后被弹回来（2026-11-25 U2） */
   const stockOpenedRef = useRef(onStockOpened);
   stockOpenedRef.current = onStockOpened;
@@ -129,9 +134,9 @@ export function EggMatchingHub({
     return applyEggStoreOverlay(derived, readEggStoreOverlay(eggStoreOverlayKey(groupId, me)));
   }, [state, snapshots, me, groupId]);
   const eggStockCount = useMemo(() => {
-    const character = eggCharactersOf(stockEggsOf(stockState, me), snapshots)[0]?.key ?? '';
+    const character = stockCharacter || eggCharactersOf(stockEggsOf(stockState, me), snapshots)[0]?.key || '';
     return eggStockCountOf(stockState, me, character);
-  }, [stockState, snapshots, me]);
+  }, [stockState, snapshots, me, stockCharacter]);
   // 货架 / 订单与服务端同一份快照；未就绪时退回本地演示口径。
   const serverMarket = useServerMarket(me);
   const serverReady = serverMarket.loaded && serverMarket.status === 'ready';
@@ -405,7 +410,11 @@ export function EggMatchingHub({
       ) : null}
       {page ? (
         landscape && page === 'stock' ? null : (
-          <div className="flex flex-col gap-1.5">{navRow}</div>
+          <div className="flex min-w-0 items-center gap-2">
+            <Button variant="text" size="sm" onClick={leaveStock}>‹ 返回</Button>
+            <h3 className="shrink-0 text-sm font-semibold">{page === 'stock' ? '我的蛋仓' : '换蛋记录'}</h3>
+            {page === 'stock' ? <span ref={setCharacterSlot} className="ml-auto min-w-0" data-testid="egg-stock-character-slot" /> : null}
+          </div>
         )
       ) : landscape ? (
         tab === 'market' ? (
@@ -475,6 +484,8 @@ export function EggMatchingHub({
           onRetrySync={stock.retrySync}
           onBack={leaveStock}
           backLabel={stockBackLabel ?? '返回换蛋'}
+          headerSlot={characterSlot}
+          onCharacterChange={(character) => setStockCharacter(character)}
         />
       ) : null}
       {demand ? (

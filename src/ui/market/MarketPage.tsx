@@ -8,7 +8,7 @@ import {
 } from '../../domain/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import type { PetTag } from '../../domain/petFilters';
-import { eggGroupNames, species } from '../../data/catalog';
+import { allNatureNames, eggGroupNames } from '../../data/catalog';
 import { FilterAccordion } from '../FilterAccordion';
 import { Button } from '../primitives/Button';
 import { FilterOptionRow } from '../primitives/FilterOptionRow';
@@ -37,7 +37,6 @@ import {
   myListingRows,
   myOrderRows,
   nameOf,
-  natureOptions,
   orderStatusText,
   priceOf,
   sortRows,
@@ -155,8 +154,8 @@ export function MarketPage({
   const [notice, setNotice] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [uncollectedOnly, setUncollectedOnly] = useState(false);
-  /** 货架筛选：全部 / 预上架 / 在售 / 已下架（2026-12-08） */
-  const [shelfFilter, setShelfFilter] = useState<'all' | 'pre' | 'on' | 'off'>('all');
+  /** 货架筛选：全部 / 未上架 / 在售 / 已下架（2026-12-09） */
+  const [shelfFilter, setShelfFilter] = useState<'all' | 'unlisted' | 'on' | 'off'>('all');
   /** 货架 / 订单上方的搜索词（2026-12-08） */
   const [shelfQuery, setShelfQuery] = useState('');
   const [ordersQuery, setOrdersQuery] = useState('');
@@ -236,15 +235,14 @@ export function MarketPage({
     );
     if (shelfFilter === 'all') return base;
     return base.filter((row) => {
-      if (shelfFilter === 'pre') return row.egg.listed && row.price == null;
-      if (shelfFilter === 'on') return isEggOnShelf(row.egg, row.price);
+      if (shelfFilter === 'unlisted') return !row.egg.listed && row.price == null;
+      if (shelfFilter === 'on') return row.egg.listed === true && row.price != null;
       return !row.egg.listed && row.price != null;
     });
   }, [data, eggs, me, shelfFilter, shelfQuery]);
 
-  const natures = useMemo(() => natureOptions(eggs, data), [eggs, data]);
+  const natures = allNatureNames;
   const selectedFilterCount =
-    filters.species.length +
     filters.eggGroups.length +
     filters.natures.length +
     filters.bodies.length +
@@ -259,17 +257,7 @@ export function MarketPage({
     const counts: Record<string, number> = {};
     const countWith = (patch: Partial<MarketFilters>): number =>
       marketBase.filter((egg) => matchesFilters(egg, data, { ...filters, ...patch })).length;
-    const speciesIds = [...new Set(marketBase.map((egg) => String(egg.eggGameId)))];
-    speciesIds.forEach((id) => {
-      counts[`species:${id}`] = countWith({ species: [id] });
-    });
-    const groupIds = [
-      ...new Set(
-        marketBase.flatMap(
-          (egg) => species.find((entry) => entry.gameId === egg.eggGameId)?.eggGroups ?? [],
-        ),
-      ),
-    ];
+    const groupIds = Object.keys(eggGroupNames).map(Number);
     groupIds.forEach((id) => {
       counts[`eggGroup:${id}`] = countWith({ eggGroups: [String(id)] });
     });
@@ -289,35 +277,23 @@ export function MarketPage({
     kind: kind as PetTag['kind'],
     label: value,
   });
-  const speciesTags = [...new Set(marketBase.map((egg) => String(egg.eggGameId)))]
-    .map((id) => ({ id, label: nameOf(Number(id)) }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'zh'))
-    .map(({ id, label }): PetTag => ({ id: `species:${id}`, kind: 'nature' as PetTag['kind'], label }));
-  const eggGroupTags = [
-    ...new Set(
-      marketBase.flatMap(
-        (egg) => species.find((entry) => entry.gameId === egg.eggGameId)?.eggGroups ?? [],
-      ),
-    ),
-  ]
-    .map((id): PetTag => ({
+  const eggGroupTags = Object.entries(eggGroupNames)
+    .map(([id, label]): PetTag => ({
       id: `eggGroup:${id}`,
       kind: 'eggGroup',
-      label: eggGroupNames[id] ?? `蛋组${id}`,
+      label,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, 'zh'));
   const natureTags = natures.map((value) => tag('nature', value));
   const bodyTags = BODY_OPTIONS.map((value) => tag('body', value));
   const voiceTags = VOICE_OPTIONS.map((value) => tag('voice', value));
   const selectedTagIds = new Set([
-    ...filters.species.map((value) => `species:${value}`),
     ...filters.eggGroups.map((value) => `eggGroup:${value}`),
     ...filters.natures.map((value) => `nature:${value}`),
     ...filters.bodies.map((value) => `body:${value}`),
     ...filters.voices.map((value) => `voice:${value}`),
   ]);
   const selectedFilterLabels = [
-    ...filters.species.map((value) => nameOf(Number(value))),
     ...filters.eggGroups.map((value) => eggGroupNames[Number(value)] ?? `蛋组${value}`),
     ...filters.natures,
     ...filters.bodies,
@@ -415,7 +391,7 @@ export function MarketPage({
       .finally(() => setPendingEggId(null));
   };
 
-  const toggleFilter = (kind: 'species' | 'eggGroups' | 'natures' | 'bodies' | 'voices', value: string): void => {
+  const toggleFilter = (kind: 'eggGroups' | 'natures' | 'bodies' | 'voices', value: string): void => {
     setFilters((current) => {
       const list = current[kind];
       return {
@@ -566,7 +542,7 @@ export function MarketPage({
     );
 
   const myListingRow = (row: MarketRow) => {
-    const onShelf = isEggOnShelf(row.egg, row.price) || row.ordered;
+    const onShelf = isEggOnShelf(row.egg, row.price) || (row.egg.listed && row.price != null) || row.ordered;
     const status = listingStatusText(data, row.egg);
     const sold = status === '已成交';
     // 2026-12-08 标注：我的挂单也复用蛋仓卡样式，点卡片开悬浮窗（不再放改价/下架按钮）
@@ -642,7 +618,7 @@ export function MarketPage({
           <SearchField label="搜索蛋名" value={shelfQuery} onValueChange={setShelfQuery} />
         </div>
         <div className="mb-1 flex items-center gap-1" data-testid="shelf-filter">
-          {([['all', '全部'], ['pre', '预上架'], ['on', '在售'], ['off', '已下架']] as const).map(([value, label]) => (
+          {([['all', '全部'], ['unlisted', '未上架'], ['on', '在售'], ['off', '已下架']] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"
@@ -797,10 +773,10 @@ export function MarketPage({
       </>
     );
 
-  const toggleTag = (kind: 'species' | 'eggGroups' | 'natures' | 'bodies' | 'voices', tagId: string): void => {
+  const toggleTag = (kind: 'eggGroups' | 'natures' | 'bodies' | 'voices', tagId: string): void => {
     toggleFilter(kind, tagId.split(':').slice(1).join(':'));
   };
-  const clearTag = (kind: 'species' | 'eggGroups' | 'natures' | 'bodies' | 'voices'): void => {
+  const clearTag = (kind: 'eggGroups' | 'natures' | 'bodies' | 'voices'): void => {
     setFilters((current) => ({ ...current, [kind]: [] }));
   };
   const filterDimensions = [
@@ -822,27 +798,7 @@ export function MarketPage({
           onClear={() => clearTag('natures')}
           testIdPrefix="market-nature"
           showCount
-        />
-      ),
-    },
-    {
-      id: 'species',
-      label: '物种',
-      options: [],
-      selected: filters.species,
-      onToggle: () => undefined,
-      onClear: () => clearTag('species'),
-      hideClear: true,
-      content: (
-        <FilterOptionRow
-          kind="species"
-          tags={speciesTags}
-          selected={selectedTagIds}
-          counts={facetCounts}
-          onToggle={(tagId) => toggleTag('species', tagId)}
-          onClear={() => clearTag('species')}
-          testIdPrefix="market-species"
-          showCount
+          disableEmpty={false}
         />
       ),
     },
@@ -864,6 +820,7 @@ export function MarketPage({
           onClear={() => clearTag('eggGroups')}
           testIdPrefix="market-eggGroup"
           showCount
+          disableEmpty={false}
         />
       ),
     },
@@ -871,7 +828,7 @@ export function MarketPage({
 
   const filterBody = (
     <>
-      <FilterAccordion inline popover centered tileColumns={3} dimensions={filterDimensions} />
+      <FilterAccordion inline centered tileColumns={3} dimensions={filterDimensions} />
       <div className="mt-1 space-y-0.5">
         <FilterOptionRow
           kind="body"
@@ -883,6 +840,7 @@ export function MarketPage({
           onClear={() => clearTag('bodies')}
           testIdPrefix="market-body"
           selectedTone="outline"
+          disableEmpty={false}
         />
         <FilterOptionRow
           kind="voice"
@@ -894,6 +852,7 @@ export function MarketPage({
           onClear={() => clearTag('voices')}
           testIdPrefix="market-voice"
           selectedTone="outline"
+          disableEmpty={false}
         />
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-1" data-testid="market-filter-price">
@@ -1088,7 +1047,7 @@ export function MarketPage({
           </div>
           {filtersOpen ? (
             <div
-              className="absolute right-0 top-full z-30 mt-1 w-[min(21rem,92vw)] max-h-[60vh] space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+              className="absolute left-0 right-0 top-full z-30 mt-1 max-h-[60vh] w-auto max-w-none space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
               data-testid="market-filters"
             >
               {filterBody}
