@@ -243,25 +243,30 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     setMarketTab(view);
     setQuery('');
   };
+  /**
+   * 带计数的入口（2026-12-08 口径更正，以用户 07:5x 口述为准）：
+   * - 标签与计数**同一行**（朋友版是上下两行）；
+   * - 不再带小 `›`（蛋仓 / 货架 / 订单 三个后面的箭头全部去掉）。
+   */
   const navEntry = (label: string, count: number, onClick: () => void, testId: string, active: boolean, last = false) => (
-    <button type="button" data-testid={testId} onClick={onClick} className={'flex min-h-[38px] items-center justify-center gap-1 ' + (last ? '' : 'border-r border-slate-200 ') + (active ? 'font-semibold text-emerald-700' : 'text-slate-600')}>
-      <span className="flex flex-col items-center leading-tight"><span>{label}</span><b className="font-semibold tabular-nums text-emerald-700">{count}</b></span>
-      <span className="text-slate-300">›</span>
+    <button type="button" data-testid={testId} onClick={onClick} className={'flex min-h-[38px] items-center justify-center gap-0.5 whitespace-nowrap px-0.5 ' + (last ? '' : 'border-r border-slate-200 ') + (active ? 'font-semibold text-emerald-700' : 'text-slate-600')}>
+      <span>{label}</span><b className="font-semibold tabular-nums text-emerald-700">{count}</b>
     </button>
   );
   const entriesRow = <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-entries">
     {navEntry('蛋仓', eggStockCount, () => setPage('stock'), 'egg-hub-entry-stock', false)}
-    {navEntry('我的货架', shelfCount, () => openMarket('mine'), 'egg-hub-entry-shelf', false)}
-    {navEntry('我的订单', orderCount, () => openMarket('orders'), 'egg-hub-entry-orders', false, true)}
+    {navEntry('货架', shelfCount, () => openMarket('mine'), 'egg-hub-entry-shelf', false)}
+    {navEntry('订单', orderCount, () => openMarket('orders'), 'egg-hub-entry-orders', false, true)}
   </div>;
   const searchField = <SearchField label="搜索需求" value={query} onValueChange={setQuery} placeholder="搜索精灵名" className="text-left [&_input]:text-left" />;
   // 2026-12-08 用户标注（425 宽）：五个入口合并为一行；蛋仓屏不再单独有返回/标题
+  // 标签口径（用户 07:5x 明确）：计划收集 ｜ 集市 ｜ 蛋仓 ｜ 货架 ｜ 订单
   const navRow = <div className="grid min-w-0 grid-cols-5 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-nav">
-    <button type="button" aria-pressed={tab === 'mine' && !page} data-testid="egg-hub-tab-mine" onClick={() => { setPage(null); setTab('mine'); setQuery(''); }} className={'flex min-h-[38px] items-center justify-center border-r border-slate-200 ' + (tab === 'mine' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')}>我的收集</button>
-    <button type="button" aria-pressed={tab === 'market' && !page} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => { setPage(null); openMarket('browse'); }} className={'flex min-h-[38px] items-center justify-center border-r border-slate-200 ' + (tab === 'market' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')}>集市</button>
+    <button type="button" aria-pressed={tab === 'mine' && !page} data-testid="egg-hub-tab-mine" onClick={() => { setPage(null); setTab('mine'); setQuery(''); }} className={'flex min-h-[38px] items-center justify-center whitespace-nowrap px-0.5 border-r border-slate-200 ' + (tab === 'mine' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')}>计划收集</button>
+    <button type="button" aria-pressed={tab === 'market' && !page} data-testid="egg-hub-tab-market" data-tour="egg-hub-market-tab" onClick={() => { setPage(null); openMarket('browse'); }} className={'flex min-h-[38px] items-center justify-center whitespace-nowrap px-0.5 border-r border-slate-200 ' + (tab === 'market' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')}>集市</button>
     {navEntry('蛋仓', eggStockCount, () => setPage('stock'), 'egg-hub-entry-stock', page === 'stock')}
-    {navEntry('我的货架', shelfCount, () => { setPage(null); openMarket('mine'); }, 'egg-hub-entry-shelf', tab === 'market' && !page && marketTab === 'mine')}
-    {navEntry('我的订单', orderCount, () => { setPage(null); openMarket('orders'); }, 'egg-hub-entry-orders', tab === 'market' && !page && marketTab === 'orders', true)}
+    {navEntry('货架', shelfCount, () => { setPage(null); openMarket('mine'); }, 'egg-hub-entry-shelf', tab === 'market' && !page && marketTab === 'mine')}
+    {navEntry('订单', orderCount, () => { setPage(null); openMarket('orders'); }, 'egg-hub-entry-orders', tab === 'market' && !page && marketTab === 'orders', true)}
   </div>;
   // 我的收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
   const planAction = <div className="flex items-center justify-end"><Button variant="text" size="sm" disabled={!onGoPlan} onClick={onGoPlan}>去计划添加</Button></div>;
@@ -269,17 +274,17 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     statusLabel={statusOfMine(d)}
     onOpen={d => { setDetailId(d.id); setError(''); }} />)}</div> : <div className={empty}>还没有想收的精灵</div>;
   const completedList = completed.length?<details className="rounded-xl border border-slate-200 p-2"><summary className="cursor-pointer text-xs text-slate-500">已完成 · {completed.length}</summary><div className="egg-demand-grid mt-2 grid grid-cols-3 gap-[7px]">{completed.map(d=><EggDemandCard key={d.id} demand={d} name={name(d.eggGameId)} statusLabel="已完成" onOpen={d=>setDetailId(d.id)}/>)}</div></details>:null;
-  // 我的收集 / 集市是换蛋页的两个视角，横屏进纵向标题栏（2026-11-22 规范）
+  // 计划收集 / 集市是换蛋页的两个视角，横屏进纵向标题栏（2026-11-22 规范）
   const railTabs = <RailNav label="换蛋视图">
     {(['mine','market'] as const).map(t => <RailNavItem
       key={t}
       active={tab === t}
-      title={t === 'mine' ? '我的收集' : '集市'}
+      title={t === 'mine' ? '计划收集' : '集市'}
       testId={`egg-hub-tab-${t}`}
       onClick={() => { if (t === 'market') openMarket('browse'); else { setTab('mine'); setQuery(''); } }}
-    >{t === 'mine' ? '我的收集' : '集市'}</RailNavItem>)}
+    >{t === 'mine' ? '计划收集' : '集市'}</RailNavItem>)}
   </RailNav>;
-  // 蛋仓 / 货架 / 订单统一走第二行入口，横屏不再在右侧标题栏重复一份。
+  // 蛋仓 / 货架 / 订单统一走竖屏入口行，横屏不再在右侧标题栏重复一份。
   const rail = <RailAside
     title="换蛋"
     hideTitle
@@ -352,7 +357,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
         />
       </>
     ) : <>
-      {/* 我的收集 / 集市 / 蛋仓 / 我的货架 / 我的订单：2026-12-08 合并为一行 */}
+      {/* 计划收集 / 集市 / 蛋仓 / 货架 / 订单：2026-12-08 合并为一行 */}
       {navRow}
       {/* 2026-12-07 用户批注：搜索框与「去计划添加」同一行，省掉一整行高度。 */}
       <div className="flex items-center gap-1.5" data-testid="egg-hub-search-row">

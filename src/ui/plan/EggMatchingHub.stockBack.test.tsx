@@ -8,7 +8,7 @@ import { EggMatchingHub } from './EggMatchingHub';
  *
  * 旧口径（2026-11-25 U3）：蛋仓屏有「‹ 返回」，从「我的」进来时回「我的」。
  * 新口径：竖屏蛋仓屏不再有返回按钮和「我的蛋仓」标题，离场靠顶部一行入口
- * （我的收集 / 集市 / 蛋仓 / 我的货架 / 我的订单）。横屏 railBack 仍保留。
+ * （计划收集 / 集市 / 蛋仓 / 货架 / 订单）。横屏 railBack 仍保留。
  */
 const mutate = vi.fn().mockResolvedValue(undefined);
 const state = emptyEggWorkflow();
@@ -31,7 +31,7 @@ test('蛋仓屏不再有「‹ 返回」和「我的蛋仓」标题，顶部是�
   expect(screen.getByTestId('egg-hub-nav')).toBeTruthy();
 });
 
-test('从「我的」进蛋仓：点「我的收集」回到换蛋页（不再走 onStockBack）', () => {
+test('从「我的」进蛋仓：点「计划收集」回到换蛋页（不再走 onStockBack）', () => {
   const onStockBack = vi.fn();
   render(<EggMatchingHub {...props} onStockBack={onStockBack} stockBackLabel="返回我的" />);
   openStock();
