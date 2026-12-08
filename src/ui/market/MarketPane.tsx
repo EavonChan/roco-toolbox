@@ -57,7 +57,7 @@ export function MarketPane({
     const after = () => refreshServerMarket(me);
     const listingIdOfEgg = (egg: WorkflowEgg): string => {
       const id = listingIdByEgg.get(egg.id);
-      if (!id) throw new Error('这个蛋还没有挂单，请刷新后重试');
+      if (!id) throw new Error('这个蛋还没有上架，请刷新后重试');
       return id;
     };
     return {
@@ -75,7 +75,7 @@ export function MarketPane({
       },
       buy: async (egg) => {
         const listing = server.listings.find((item) => item.eggKey === egg.id);
-        if (!listing) throw new Error('这个挂单已经不在售，请刷新后重试');
+        if (!listing) throw new Error('这个蛋已经不在售，请刷新后重试');
         await createMarketOrder(listing.id);
         await after();
       },

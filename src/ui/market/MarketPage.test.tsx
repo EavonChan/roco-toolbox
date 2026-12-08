@@ -87,7 +87,7 @@ function s1States(): { data: MarketData; eggs: WorkflowEgg[] } {
     e7: { price: 42, at: T + 5 },
     e8: { price: 35, at: T + 6 },
   };
-  // 订单只是展示数据（谁的挂单被下单）；积分不从这里算。
+  // 订单只是展示数据（谁的上架被下单）；积分不从这里算。
   const orders = [
     orderOf('l-e4', 'e4', 'a', 'me', 60, T + 10),
     orderOf('l-e8', 'e8', 'me', 'a', 35, T + 11),

@@ -65,7 +65,7 @@ const order = (overrides: Partial<MarketOrderView> = {}): MarketOrderView => ({
   ...overrides,
 });
 
-test('服务端挂单的 eggSnapshot → 蛋；坏快照不渲染', () => {
+test('服务端上架记录的 eggSnapshot → 蛋；坏快照不渲染', () => {
   const egg = serverEggOf(listing());
   expect(egg).toMatchObject({
     id: 'egg-1',
@@ -80,7 +80,7 @@ test('服务端挂单的 eggSnapshot → 蛋；坏快照不渲染', () => {
   expect(serverEggOf(listing({ eggSnapshot: null }))).toBeNull();
 });
 
-test('合并服务端蛋：同 id 用挂单快照，本地独有的蛋保留', () => {
+test('合并服务端蛋：同 id 用上架快照，本地独有的蛋保留', () => {
   const local = [
     { ...snapshot, id: 'egg-1', accountId: 'me', listed: false } as never,
     { ...snapshot, id: 'egg-2', accountId: 'me' } as never,

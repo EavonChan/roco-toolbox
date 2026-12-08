@@ -139,7 +139,7 @@ export function useProfileTodos(
     );
   }, [eggState, accountId]);
 
-  // 在售：服务端有快照时读同一份挂单；否则退回「蛋仓快照 + 本机价格」兜底。
+  // 在售：服务端有快照时读同一份在售记录；否则退回「蛋仓快照 + 本机价格」兜底。
   const eggListed = useMemo(() => {
     if (serverMarket.loaded && serverMarket.status === 'ready' && accountId) {
       return (serverMarket.listings ?? []).filter((listing) =>
