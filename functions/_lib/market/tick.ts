@@ -4,11 +4,12 @@
  * Cloudflare Pages Functions 没有 cron，所以由外部常驻方每分钟调 `POST /api/market/tick`；
  * 本文件只做「到点结算 + 产事件」，鉴权用 `MARKET_TICK_TOKEN`（未配置一律 401）。
  *
- * 规则（2026-12-08 BOT 对齐）：
- * - 发货提醒：shipped 后距发货 ≥ 0 / 8 / 16 / 24h，提醒买家确认收货（uids = 买家），
- *   只补「最高到期档」，避免离线后一次刷 4 条；
- * - 自动确认：shipped 且距下单 ≥ 48h → 确认收货、结算给卖家、listing sold；
- * - 未发货退款：settling 且距下单 ≥ 72h → 取消、全额退回、listing 恢复在售。
+ * 规则（2026-12-08 用户 10:5x 拍板：两段都要）：
+ * - 未发货：settling 距下单 0 / 8 / 16 / 24h → market.ship.remind（@卖家，催发货）；
+ * - 未发货超时：settling 距下单 72h → 取消退款；
+ * - 已发货：shipped 距发货 0 / 8 / 16 / 24h → market.confirm.remind（@买家，催确认）；
+ * - 已发货超时：shipped 距发货 48h → 自动确认收货。
+ * 两类提醒只补「最高到期档」，避免离线后一次刷 4 条。
  *
  * 为什么 settling 不在 48h 自动确认：方案 §12.3 的「未发货就退款」与 72h 规则要求
  * settling 保留到 72h 退款；若按 brief 表把 settling 也纳入 48h 自动确认，72h 退款永远不会触发。
@@ -106,17 +107,19 @@ export async function runMarketTick(
   for (const row of rows.results) {
     const order = orderOf(row);
     const age = now - row.created_at;
+    const shippedAt = row.shipped_at ?? row.created_at;
+    const sinceShip = row.status === 'shipped' ? now - shippedAt : 0;
     const eggName = marketEggName(order.eggSnapshot);
 
     try {
-      // 48h 自动确认优先：shipped 的单子先确认，绝不进入 72h 退款。
-      if (row.status === 'shipped' && age >= AUTO_CONFIRM_HOURS * HOUR) {
+      // 发货后 48h 自动确认优先：shipped 的单子先确认，绝不进入退款。
+      if (row.status === 'shipped' && sinceShip >= AUTO_CONFIRM_HOURS * HOUR) {
         await safeEnqueue(env.DB, {
           order,
           kind: 'market.confirm.overdue',
           targetAccountId: order.buyerAccountId,
           otherAccountId: order.sellerAccountId,
-          autoConfirmAt: order.createdAt + AUTO_CONFIRM_HOURS * HOUR,
+          autoConfirmAt: shippedAt + AUTO_CONFIRM_HOURS * HOUR,
           message: `订单超过 ${AUTO_CONFIRM_HOURS} 小时未确认，系统已自动确认收货；${order.price} 积分已结算给卖家，如未收到请尽快申诉`,
           now,
         });
@@ -141,13 +144,29 @@ export async function runMarketTick(
         continue;
       }
 
+      if (row.status === 'settling') {
+        const attempt = highestRemindAttempt(age);
+        if (attempt == null) continue;
+        const waited = Math.max(0, Math.floor(age / HOUR));
+        const inserted = await safeEnqueue(env.DB, {
+          order,
+          kind: 'market.ship.remind',
+          targetAccountId: order.sellerAccountId,
+          otherAccountId: order.buyerAccountId,
+          attempt,
+          message: `你上架的${eggName}有新订单（买家已等待 ${waited} 小时），请到「我的订单」点已发货`,
+          now,
+        });
+        if (inserted) reminded += 1;
+        continue;
+      }
+
       if (row.status === 'shipped') {
-        const sinceShip = now - (row.shipped_at ?? row.created_at);
         const attempt = highestRemindAttempt(sinceShip);
         if (attempt == null) continue;
         const inserted = await safeEnqueue(env.DB, {
           order,
-          kind: 'market.ship.remind',
+          kind: 'market.confirm.remind',
           targetAccountId: order.buyerAccountId,
           otherAccountId: order.sellerAccountId,
           attempt,
