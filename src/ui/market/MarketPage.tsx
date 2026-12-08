@@ -366,7 +366,7 @@ export function MarketPage({
     }
     setError('');
     setNotice('');
-    // 上架 = 第一次填价（POST）；改价 = 已有挂单（PATCH）。
+    // 上架 = 第一次填价（POST）；改价 = 已上架（PATCH）。
     const existing = data.prices[sheet.egg.id] != null;
     if (actions) {
       perform(

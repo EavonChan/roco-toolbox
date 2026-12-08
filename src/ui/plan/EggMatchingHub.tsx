@@ -16,6 +16,7 @@ import { useLandscape } from '../useWideLandscape';
 import { MarketPane } from '../market/MarketPane';
 import { countOnShelf, pricedEggIdsOf } from '../market/tradable';
 import { marketStore } from '../market/marketStore';
+import { useServerMarket } from '../market/serverMarketStore';
 import { eggCharactersOf } from './eggCharacter';
 import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay } from './eggStoreOverlay';
 import { deriveEggStoreState, eggStockCountOf, stockEggsOf } from './eggStoreView';
@@ -121,6 +122,7 @@ export function EggMatchingHub({
    * 蛋仓徽标 = 蛋仓总颗数（2026-12-08 口径更正）。
    *
    * 必须和蛋仓页同一份数据源：服务端状态 → 本机快照 → 本地叠加层，再取页面默认角色。
+   * 不再数「待标注」；待标注只是蛋仓页内部的提示。
    */
   const stockState = useMemo(() => {
     const derived = deriveEggStoreState(state, snapshots, me).state;
@@ -130,15 +132,25 @@ export function EggMatchingHub({
     const character = eggCharactersOf(stockEggsOf(stockState, me), snapshots)[0]?.key ?? '';
     return eggStockCountOf(stockState, me, character);
   }, [stockState, snapshots, me]);
-  const shelfCount = useMemo(
-    () => countOnShelf(stockState.eggs, pricedEggIdsOf(market.prices), me),
-    [stockState.eggs, market.prices, me],
-  );
-  const orderCount = market.orders.filter(
-    (order) =>
-      order.buyerAccountId === me &&
-      (order.status === 'placed' || order.status === 'delivered'),
-  ).length;
+  // 货架 / 订单与服务端同一份快照；未就绪时退回本地演示口径。
+  const serverMarket = useServerMarket(me);
+  const serverReady = serverMarket.loaded && serverMarket.status === 'ready';
+  const shelfCount = useMemo(() => {
+    if (serverReady) {
+      return serverMarket.listings.filter((listing) =>
+        listing.accountId === me && listing.status === 'active').length;
+    }
+    return countOnShelf(stockState.eggs, pricedEggIdsOf(market.prices), me);
+  }, [serverReady, serverMarket.listings, stockState.eggs, market.prices, me]);
+  const orderCount = serverReady
+    ? serverMarket.orders.filter((order) =>
+      (order.sellerAccountId === me && order.status === 'settling') ||
+      (order.buyerAccountId === me && (order.status === 'settling' || order.status === 'shipped'))).length
+    : market.orders.filter(
+      (order) =>
+        order.buyerAccountId === me &&
+        (order.status === 'placed' || order.status === 'delivered'),
+    ).length;
   /** 计划收集：只列自己发的需求（2026-12-06 组内广场已换成集市）。 */
   const visible = useMemo(
     () =>
