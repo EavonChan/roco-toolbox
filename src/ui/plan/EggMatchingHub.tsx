@@ -79,7 +79,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     setPage('stock');
     stockOpenedRef.current?.();
   }, [openStock]);
-  // 同一页内再点「我的货架 / 我的订单」时（marketView 变化）也要切回集市。
+  // 同一页内再点「货架 / 订单」时（marketView 变化）也要切回集市。
   useEffect(() => {
     if (!marketView) return;
     setTab('market');
@@ -175,7 +175,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
   /** 我这一侧能提供的现蛋 / 产线：需求详情里的「组内现蛋」用。 */
   const myEggs=useMemo(()=>state.eggs.filter(e=>e.accountId===me&&e.location!=='home'&&canCirculateEgg(e)),[state.eggs,me]);
   const myLines=useMemo(()=>(state.lines??[]).filter(l=>l.accountId===me),[state.lines,me]);
-  /** 我的收集：只列自己发的需求（组内广场已换成集市）。 */
+  /** 计划收集：只列自己发的需求（组内广场已换成集市）。 */
   const visible=useMemo(()=>state.demands.filter(d => d.demanderAccountId === me &&
     d.status === 'open' && (!query || name(d.eggGameId).includes(query) || owner(d.demanderAccountId).includes(query))),
     [state.demands,me,query]);
@@ -268,7 +268,7 @@ export function EggMatchingHub({ groupId, viewerAccountId: me, species, members,
     {navEntry('货架', shelfCount, () => { setPage(null); openMarket('mine'); }, 'egg-hub-entry-shelf', tab === 'market' && !page && marketTab === 'mine')}
     {navEntry('订单', orderCount, () => { setPage(null); openMarket('orders'); }, 'egg-hub-entry-orders', tab === 'market' && !page && marketTab === 'orders', true)}
   </div>;
-  // 我的收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
+  // 计划收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
   const planAction = <div className="flex items-center justify-end"><Button variant="text" size="sm" disabled={!onGoPlan} onClick={onGoPlan}>去计划添加</Button></div>;
   const cardList = api.loading ? <div className={empty}>正在读取…</div> : visible.length ? <div className="egg-demand-grid grid grid-cols-3 gap-[7px]">{visible.map(d => <EggDemandCard key={d.id} demand={d} name={name(d.eggGameId)}
     statusLabel={statusOfMine(d)}
