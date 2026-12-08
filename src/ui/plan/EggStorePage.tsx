@@ -4,7 +4,7 @@ import { GREEN_NEST_ICON, bodyMedalIconByLabel, voiceMedalIconByLabel } from '..
 import { allNatureNames, eggGroupNames, targetNatureNames } from '../../data/catalog';
 import { deleteBirthRecord, type BirthRecord } from '../../shared/birthLog';
 import { DEMAND_NATURE_MAX, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
-import { batchLabelEggs, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
+import { batchLabelEggs, inferLabelsFromParents, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
 import type { EggParentInfo } from '../../shared/eggMatching';
 import { batchListEggs } from '../../shared/eggStore';
 import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
@@ -921,6 +921,14 @@ function EggDetail({
   const [error, setError] = useState('');
   const parents = egg.parents;
   const allParents = [parents?.mother, ...(parents?.fathers ?? [])].filter((parent): parent is EggParentInfo => !!parent);
+  const voiceReason = egg.voice === 'unknown' ? inferLabelsFromParents(parents).voiceReason : undefined;
+  const voiceReasonText = voiceReason === 'no-voice-data'
+    ? '父母无声音数据'
+    : voiceReason === 'voice-mismatch'
+      ? '父母声音档位不一致'
+      : voiceReason === 'no-parents'
+        ? '缺少父母信息'
+        : '';
   const visibleNatures = moreNatures ? allNatureNames : targetNatureNames;
   const moreCount = allNatureNames.length - targetNatureNames.length;
   const extraNatures = natures.filter((value) => !targetNatureNames.includes(value));
@@ -1011,6 +1019,11 @@ function EggDetail({
           <div><dt className="text-slate-400">性格</dt><dd data-testid="egg-detail-nature" className="text-slate-700">{egg.nature || '未标注'}</dd></div>
           <div><dt className="text-slate-400">体型 / 声音</dt><dd className="text-slate-700">{egg.body === 'unknown' ? '未标注' : egg.body} / {egg.voice === 'unknown' ? '未标注' : egg.voice}</dd></div>
         </dl>
+        {voiceReasonText ? (
+          <p data-testid="egg-detail-voice-reason" className="rounded-lg bg-amber-50 px-2 py-1 text-[10px] leading-4 text-amber-800">
+            声音未标注：{voiceReasonText}
+          </p>
+        ) : null}
         {allParents.length ? (
           <div data-testid="egg-detail-parents" className="flex flex-col gap-1">
             <h4 className="text-[11px] font-semibold text-slate-700">实际父母</h4>

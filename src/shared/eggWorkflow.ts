@@ -535,7 +535,7 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
       if (before) {
         egg.status = before.status;
         if (before.kind === 'special' || before.kind === 'shiny') egg.kind = before.kind;
-        if (egg.provenance === 'unknown') egg.provenance = before.provenance;
+        if (egg.provenance === 'unknown' || before.provenance === 'self-bred') egg.provenance = before.provenance;
         if (!egg.specialCategory && (before.kind === 'special' || before.kind === 'shiny')) {
           egg.specialCategory = before.specialCategory;
         }

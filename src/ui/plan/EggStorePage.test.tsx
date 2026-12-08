@@ -160,6 +160,7 @@ test('S1 蛋仓：每颗蛋显示蛋图/名字/身高/体重/体型与声音奖�
   expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(4);
 
   const annotated = cardOf('annotated');
+  expect(within(annotated).getByTestId('egg-card-self-bred')).toHaveTextContent('自产');
   expect(annotated).toHaveTextContent('圣剑侍从');
   expect(within(annotated).getByTestId('egg-card-measure')).toHaveTextContent('0.310 m');
   expect(within(annotated).getByTestId('egg-card-measure')).toHaveTextContent('18.800 kg');
@@ -290,6 +291,26 @@ test('S1 待标注：左列候选父母、右列待标注蛋；串窝蛋单独�
   expect(screen.getByTestId('pending-chuanwo')).not.toHaveTextContent('本批剩');
   const chuanwo = screen.getByTestId('pending-chuanwo-egg');
   expect(within(chuanwo).queryByRole('checkbox')).toBeNull();
+});
+
+test('系统标注缺声音：进待标注，详情写明父母无声音数据', () => {
+  const state = {
+    ...emptyEggWorkflow(),
+    eggs: [egg('system-voice', {
+      nature: '平和', body: '大块头', voice: 'unknown', labelSource: 'system',
+      parents: parentsOf(
+        parent('voice-m', 3001, { voice: 'unknown', voiceDb: undefined }),
+        [parent('voice-f', 3004, { voice: 'unknown', voiceDb: undefined })],
+      ),
+    })],
+  };
+  renderPage(state);
+  const tab = screen.getByTestId('egg-store-tab-pending');
+  expect(tab).toHaveTextContent('待标注1');
+  fireEvent.click(tab);
+  expect(screen.getAllByTestId('pending-egg')).toHaveLength(1);
+  fireEvent.click(screen.getByTestId('pending-egg-open'));
+  expect(screen.getByTestId('egg-detail-voice-reason')).toHaveTextContent('父母无声音数据');
 });
 
 test('待标注列表里的蛋可以直接打开标注编辑器', () => {
