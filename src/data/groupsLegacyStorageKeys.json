@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "comment": "小组（2026-12-08 下线）在本机留下的 localStorage 键。src/ui/groupsLegacyCleanup.ts 与 scripts/cleanup-groups.mjs 都读这一份，避免两处口径漂移。只清本机，不动服务端 D1。",
+  "version": 2,
+  "comment": "小组（2026-12-08 下线）在本机留下的 localStorage 键。src/ui/groupsLegacyCleanup.ts 与 scripts/cleanup-groups.mjs 都读这一份，避免两处口径漂移。只清本机，不动服务端 D1。注意：roco.eggStoreOverlay.v1:* 是 S30 蛋仓叠加层（用户手改的蛋、父母、串窝标记、生蛋记录的唯一副本），不是小组数据，绝对不在这里出现。",
   "exact": [
     "roco.collectionGroups.pendingInvite",
     "roco.motherGroups.pendingInvite",
@@ -16,7 +16,6 @@
     "roco.motherGroups:",
     "roco.motherGroupCache:",
     "roco.eggStockCache.",
-    "roco.eggStoreOverlay.v1:",
     "roco.demandPlacements:",
     "roco.demandPlacementChoice:"
   ]
