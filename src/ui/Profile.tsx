@@ -17,6 +17,7 @@ import { marketStore } from './market/marketStore';
 import type { ProfilePageContext } from './profile/types';
 import { useProfileAvatar } from './useProfileAvatar';
 import { Button } from './primitives/Button';
+import { ModalSurface } from './primitives/ModalSurface';
 import { ServerAddressPanel, serverBridge } from './ServerAddressPanel';
 import { serverEnvOf } from './serverEnv';
 import { StateNotice } from './primitives/StateNotice';
@@ -89,6 +90,9 @@ export function Profile({
   }, []);
   // 「服务器地址」只在内测壳里存在：浏览器没有 RocoServer，连点也不会开
   const [serverPanelOpen, setServerPanelOpen] = useState(false);
+  // 2026-12-08 标注：我的积分 / 我的身份 改成悬浮窗，不再切二级页
+  const [pointsOpen, setPointsOpen] = useState(false);
+  const [identityOpen, setIdentityOpen] = useState(false);
   const versionTaps = useRef<number[]>([]);
   /**
    * 采集入口（头像弹层的「去导入」等）：递增请求号，采集卡收到就展开本机采集面板。
@@ -155,12 +159,12 @@ export function Profile({
     onOpenAvatar: openAvatarPicker,
     collectorRequest,
     onGoEggStock: () => onNavigate({ type: 'open-egg-stock' }),
-    onGoPoints: () => goSection('points'),
+    onGoPoints: () => setPointsOpen(true),
     onGoShelf: () => onNavigate({ type: 'open-market', view: 'mine' }),
     onGoOrders: () => onNavigate({ type: 'open-market', view: 'orders' }),
     onGoGroups: () => goSection('groups'),
     onOpenGroups: () => onNavigate({ type: 'open-groups' }),
-    onGoIdentity: () => goSection('identity'),
+    onGoIdentity: () => setIdentityOpen(true),
     onGoNearby: () => onNavigate({ type: 'tab', page: 'nearby' }),
     // 采集历史（2026-11-29 我的页 Phase 1）：看看板真跳；「重新导入」在本页就地打开采集面板
     onGoDashboard: () => onNavigate({ type: 'tab', page: 'dashboard' }),
@@ -318,6 +322,26 @@ export function Profile({
 
       {serverPanelOpen ? (
         <ServerAddressPanel onClose={() => setServerPanelOpen(false)} />
+      ) : null}
+
+      {identityOpen ? (
+        <ModalSurface open title="我的身份" onClose={() => setIdentityOpen(false)} size="md">
+          <div className="p-3">
+            <AccountPanel
+              section="identity"
+              autoConflict={autoConflict}
+              onAutoConflictHandled={() => setSyncConflict(null)}
+            />
+          </div>
+        </ModalSurface>
+      ) : null}
+
+      {pointsOpen ? (
+        <ModalSurface open title="我的积分" onClose={() => setPointsOpen(false)} size="lg">
+          <div className="p-3">
+            <PointsDetail accountId={accountId} />
+          </div>
+        </ModalSurface>
       ) : null}
 
     </main>
