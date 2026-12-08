@@ -135,6 +135,11 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
    * 状态从 2026-11-25 起抽进 `useEggStockCharacter`，换蛋广场的蛋仓也用同一份（别再抄一遍）。
    */
   const { characters, activeCharacter, setCharacter } = useEggStockCharacter({ eggs: myEggs, snapshots });
+  // 快照里查不到名字时兜底显示账号 id 尾巴（2026-12-08）
+  const accountName =
+    snapshots.find((snapshot) => snapshot.accountKey === me)?.accountName ??
+    (me ? me.replace(/^uid:/, '') : '');
+
   const characterSelect = characters.length > 1
     ? <EggCharacterSelect value={activeCharacter} characters={characters} onChange={setCharacter} />
     : null;
@@ -166,6 +171,11 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           onChange={store.commit}
           railBack={onBack?{ label: backLabel, onClick:onBack }:undefined}
           characterSelect={landscape ? characterSelect : undefined}
+          accountLabel={
+            accountName ? (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] leading-none text-slate-600">{accountName}</span>
+            ) : undefined
+          }
           onPublishListings={(eggIds) => { void syncEggListings({ eggIds, listed: true }); }}
         />
       )}

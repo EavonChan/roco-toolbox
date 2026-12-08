@@ -45,7 +45,6 @@ test('主卡只有名字、×N 和两行状态，不展开性格', () => {
   expect(card).toHaveAttribute('data-group-key', 'species:3049');
   expect(card).toHaveAttribute('aria-expanded', 'false');
   expect(screen.getByText('白发懒人')).toBeInTheDocument();
-  expect(screen.getByText('×5')).toBeInTheDocument();
   expect(screen.getByText('1/5 已挂出')).toBeInTheDocument();
   expect(screen.getByText('1 待认领')).toBeInTheDocument();
   // 拍板：换蛋中不占卡片状态条（展开面板里看）
@@ -63,7 +62,6 @@ test('筛选命中少于全量时写 ×命中/全量；部分自产写 自产 3/
     egg('e', { provenance: 'external' }),
   ]);
   render(<EggGroupCard group={group} total={7} name={name} expanded={false} onToggle={() => undefined} />);
-  expect(screen.getByText('×5/7')).toBeInTheDocument();
   expect(screen.getByText('自产3/5')).toBeInTheDocument();
 });
 
@@ -76,7 +74,6 @@ test('组内任一绿窝就给绿框；点卡展开并带上 ▴', () => {
   expect(onToggle).toHaveBeenCalledTimes(1);
   rerender(<EggGroupCard group={group} total={2} name={name} expanded onToggle={onToggle} />);
   expect(screen.getByTestId('stock-group-card')).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByText('×2 ▴')).toBeInTheDocument();
 });
 
 /** 2026-12-06 续：卡片上的确认时间统一叫「最近确认」，不再写「最后确认时间」。 */

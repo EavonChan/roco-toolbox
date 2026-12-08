@@ -154,18 +154,18 @@ test('S1 蛋仓：每颗蛋显示蛋图/名字/身高/体重/体型与声音奖�
   expect(within(annotated).getByTestId('egg-card-measure')).toHaveTextContent('18.800 kg');
   expect(within(annotated).getByTestId('egg-body-medal')).toHaveAttribute('alt', '大块头');
   expect(within(annotated).getByTestId('egg-voice-medal')).toHaveAttribute('alt', '婉转声');
-  expect(within(annotated).getByTestId('egg-card-source')).toHaveTextContent('自产/绿窝');
-  expect(within(annotated).getByTestId('egg-card-status')).toHaveTextContent('未上架');
+  expect(within(annotated).queryByTestId('egg-card-source')).toBeNull();
+  expect(within(annotated).getByTestId('egg-card-tradable')).toHaveTextContent('未上架');
 
   const unlabeled = cardOf('batch-peer');
-  expect(within(unlabeled).getByTestId('egg-voice-unlabeled')).toHaveTextContent('声音未标注');
+  expect(within(unlabeled).getByTestId('egg-voice-unlabeled')).toHaveTextContent('—');
   expect(within(cardOf('chuanwo')).getByTestId('egg-card-chuanwo')).toHaveTextContent('串窝');
 });
 
-test('S1 蛋仓：待标注数与批量挂出按钮在顶部', () => {
+test('S1 蛋仓：顶部工具行只保留批量挂出，待标注入口已移除（2026-12-08 标注）', () => {
   renderPage();
-  expect(screen.getByTestId('egg-pending-link')).toHaveTextContent('待标注 1 颗');
   expect(screen.getByTestId('egg-batch-list')).toHaveTextContent('批量挂出');
+  expect(screen.queryByTestId('egg-pending-link')).toBeNull();
 });
 
 test('AC-A4 页面：采集快照无效时提示数据可能过期', () => {
@@ -294,10 +294,10 @@ test('AC-K2/K3：批量挂出只挂符合条件的蛋，弹窗给出 N/M/已标�
   expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 3 颗（已标注 1 / 待标注 2）');
   expect(screen.getByTestId('egg-batch-list-sheet')).toHaveTextContent('串窝 1');
   fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
-  expect(within(cardOf('annotated')).getByTestId('egg-card-status')).toHaveTextContent('已上架');
+  expect(within(cardOf('annotated')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
   // 串窝 / 未标注的蛋不动；蛋仓仍展示，但标出不可交易原因
-  expect(within(cardOf('chuanwo')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（串窝）');
-  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（奖牌不齐）');
+  expect(within(cardOf('chuanwo')).getByTestId('egg-card-status')).toHaveTextContent('串窝');
+  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('奖牌不齐');
 });
 
 test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不进批量挂出候选', () => {
@@ -319,9 +319,9 @@ test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不�
 
   // 不可交易的蛋仍然是库存：三张卡都在，只是状态写原因。
   expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(3);
-  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（异色）');
-  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（特殊）');
-  expect(within(cardOf('ok')).getByTestId('egg-card-status')).toHaveTextContent('未上架');
+  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
+  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
+  expect(within(cardOf('ok')).getByTestId('egg-card-tradable')).toHaveTextContent('未上架');
 
   // 批次只算可交易的那颗；异色 / 特殊各单列原因。
   fireEvent.click(screen.getByTestId('egg-batch-list'));
@@ -330,7 +330,42 @@ test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不�
   expect(sheet).toHaveTextContent('异色 1');
   expect(sheet).toHaveTextContent('特殊 1');
   fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
-  expect(within(cardOf('ok')).getByTestId('egg-card-status')).toHaveTextContent('已上架');
-  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（异色）');
-  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('不可交易（特殊）');
+  expect(within(cardOf('ok')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
+  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
+  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
+});
+
+test('AC-K4：右侧开关折叠「同种蛋」，收起后每个精灵只留一张卡（2026-12-08 标注）', () => {
+  renderPage();
+  const grid = screen.getByTestId('egg-stock-grid');
+  expect(grid).toHaveAttribute('data-collapsed', 'false');
+  const before = grid.querySelectorAll('[data-testid="egg-stock-card"]').length;
+
+  fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
+  expect(screen.getByTestId('egg-stock-grid')).toHaveAttribute('data-collapsed', 'true');
+  const after = screen.getByTestId('egg-stock-grid').querySelectorAll('[data-testid="egg-stock-card"]').length;
+  expect(after).toBeLessThanOrEqual(before);
+  // 工具行本身不受影响
+  expect(screen.getByTestId('egg-batch-list')).toBeTruthy();
+
+  fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
+  expect(screen.getByTestId('egg-stock-grid')).toHaveAttribute('data-collapsed', 'false');
+});
+
+test('AC-K5：折叠后组卡只显示头像 / 名字 / N颗，点开在下方展开子卡（2026-12-08 标注）', () => {
+  renderPage();
+  fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
+
+  const groups = screen.getAllByTestId('egg-stock-group');
+  expect(groups.length).toBeGreaterThan(0);
+  expect(within(groups[0]).getByTestId('egg-stock-group-count')).toHaveTextContent('颗');
+  // 组卡不带奖牌 / 尺寸行
+  expect(within(groups[0]).queryByTestId('egg-body-medal')).toBeNull();
+  expect(within(groups[0]).queryByTestId('egg-card-measure')).toBeNull();
+
+  const cardsBefore = screen.getAllByTestId('egg-stock-card').length;
+  fireEvent.click(groups[0]);
+  expect(screen.getAllByTestId('egg-stock-card').length).toBeGreaterThan(cardsBefore);
+  fireEvent.click(screen.getAllByTestId('egg-stock-group')[0]);
+  expect(screen.getAllByTestId('egg-stock-card').length).toBe(cardsBefore);
 });
