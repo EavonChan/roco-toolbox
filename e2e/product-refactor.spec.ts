@@ -49,7 +49,7 @@ test('看板两类进度一步直达目标；换蛋页只剩计划收集 / 集�
   await expect(page.getByTestId('coverage-filter-card')).toBeVisible();
   await expect(page.getByTestId('coverage-groups-toggle')).toBeVisible();
   await expect(page.getByTestId('stud-tool-eggs')).toHaveCount(0);
-  // 2026-12-08 S35：换蛋页签直接进，不再经「我的 · 小组」；没有蛋仓数据时给中性落点
+  // 2026-12-08 S35：换蛋页签直接进（小组入口已下线）；没有蛋仓数据时给中性落点
   await page.getByRole('button', { name: '换蛋', exact: true }).click();
   await expect(page.getByTestId('collection-groups')).toBeVisible();
   await expect(page.getByTestId('group-login-hint')).toHaveCount(0);

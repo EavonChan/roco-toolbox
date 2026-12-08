@@ -10,7 +10,7 @@ const CATALOG_VERSION = (
 ).dataVersion;
 
 /**
- * 静态 preview（没有 Functions）下的小组收集 mock。
+ * 静态 preview（没有 Functions）下 collection-groups 的 mock（换蛋 / 蛋仓的数据作用域，不是小组界面）。
  *
  * 用真实图鉴里的蛋 ID，保证覆盖行能真正渲染：
  * 3003 = 火花（同蛋还有火神 3006 / 焰火 3032）、3002 = 水蓝蓝、3001 = 喵喵。
