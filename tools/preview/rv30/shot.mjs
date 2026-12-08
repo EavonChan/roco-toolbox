@@ -37,7 +37,7 @@ const eggSnapshot = (accountId, name, eggGameId, nature = '平和') => ({
 });
 
 const now = Date.now();
-const ownEgg = eggSnapshot('mock-me', '阿岚', 3003);
+const ownEgg = { ...eggSnapshot('mock-me', '阿岚', 3003), listed: false };
 const otherEgg = eggSnapshot('mock-lin', '阿林', 3003, '冷静');
 const listings = [
   {
@@ -105,13 +105,46 @@ try {
   await dismissOverlays(page);
   await page.waitForTimeout(500);
 
-  // 1. 蛋仓卡
+  // 1. 蛋仓：默认只看可上架（mock 蛋未标注，先留默认态，再关掉看全量卡）
   await page.getByTestId('egg-hub-entry-stock').click();
   await page.waitForSelector('[data-testid="egg-store-page"]');
   await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/390-06-蛋仓-默认只看可上架.png` });
+  await page.getByTestId('egg-stock-only-tradable').click();
+  await page.waitForTimeout(200);
   await page.screenshot({ path: `${OUT}/390-01-蛋仓卡.png` });
 
-  // 集市接口只在截图中补；先回计划收集，再进集市。
+  // 1b. 标注编辑器：绿窝图标 + 文字（找一颗未上架、可编辑的蛋）
+  const cards = page.getByTestId('egg-stock-card');
+  const cardCount = await cards.count();
+  for (let i = 0; i < Math.min(cardCount, 6); i += 1) {
+    await cards.nth(i).click();
+    await page.waitForSelector('[data-testid="egg-detail"]', { timeout: 3000 }).catch(() => {});
+    if (await page.getByTestId('egg-detail-label').count()) break;
+    await page.keyboard.press('Escape');
+  }
+  if (!(await page.getByTestId('egg-detail-label').count())) {
+    await page.screenshot({ path: `${OUT}/debug-detail.png` });
+    throw new Error(`no editable egg detail; cards=${cardCount}; body=${(await page.locator('body').innerText()).slice(0, 500)}`);
+  }
+  await page.getByTestId('egg-detail-label').click();
+  await page.getByTestId('egg-label-green-nest-icon').waitFor();
+  await page.screenshot({ path: `${OUT}/390-08-绿窝标注.png` });
+  await page.keyboard.press('Escape');
+  // 1c. 父母卡（找一颗带 parents 的蛋）
+  for (let i = 0; i < Math.min(cardCount, 10); i += 1) {
+    await cards.nth(i).click();
+    await page.waitForSelector('[data-testid="egg-detail"]', { timeout: 3000 }).catch(() => {});
+    if (await page.getByTestId('egg-detail-parents').count()) {
+      await page.screenshot({ path: `${OUT}/390-10-父母卡.png` });
+      break;
+    }
+    await page.keyboard.press('Escape');
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '‹ 返回' }).click();
+
+  // 集市接口只在截图中补；回计划收集，再进集市。
   await page.getByTestId('egg-hub-tab-mine').click();
   await installMarketMock(page);
   await page.getByTestId('egg-hub-tab-market').click();
@@ -120,12 +153,18 @@ try {
   await page.getByTestId('market-filters-toggle').click();
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${OUT}/390-02-集市筛选.png` });
+  // B：三个 tile 可点开（物种已删，验证性格 / 蛋组）
+  await page.getByTestId('filter-tile-nature').click();
+  await page.waitForSelector('[data-testid="filter-panel-nature"]');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/390-09-筛选-性格可展开.png` });
 
   // 3. 我的货架（自己已上架 + 订单入口计数）
   await page.getByTestId('egg-hub-entry-shelf').click();
   await page.waitForSelector('[data-testid="market-my-listing"]');
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${OUT}/390-03-货架卡.png` });
+  await page.screenshot({ path: `${OUT}/390-07-货架筛选四项.png` });
 
   // 4. 我的订单卡
   await page.getByTestId('egg-hub-entry-orders').click();

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
@@ -122,7 +122,17 @@ function Harness({ initial }: { initial: EggWorkflowState }) {
 
 const renderPage = (initial: EggWorkflowState = stateS1()) => {
   render(<Harness initial={initial} />);
+  const onlyTradable = screen.getByTestId('egg-stock-only-tradable');
+  if (onlyTradable.getAttribute('aria-checked') === 'true') fireEvent.click(onlyTradable);
 };
+
+/** 保留默认「只看可上架」状态，用于 C2 / 持久化用例。 */
+const renderDefaultPage = (initial: EggWorkflowState = stateS1()) =>
+  render(<Harness initial={initial} />);
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 const cardOf = (id: string): HTMLElement => {
   const card = screen.getAllByTestId('egg-stock-card').find((item) => item.getAttribute('data-egg-id') === id);
@@ -166,6 +176,40 @@ test('S1 蛋仓：顶部工具行只保留批量挂出，待标注入口已移�
   renderPage();
   expect(screen.getByTestId('egg-batch-list')).toHaveTextContent('批量挂出');
   expect(screen.queryByTestId('egg-pending-link')).toBeNull();
+});
+
+test('C2：默认只看可上架；关闭后恢复串窝 / 未标注，切页保持', () => {
+  const first = renderDefaultPage();
+  const toggle = screen.getByTestId('egg-stock-only-tradable');
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(1);
+  expect(screen.queryByTestId('egg-stock-card')?.getAttribute('data-egg-id')).toBe('annotated');
+
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(4);
+  expect(screen.getAllByTestId('egg-stock-card').some((card) => card.getAttribute('data-egg-id') === 'chuanwo')).toBe(true);
+  expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveAttribute('data-tradable', 'false');
+  expect(within(cardOf('chuanwo')).getByTestId('egg-card-chuanwo')).toHaveTextContent('串窝');
+
+  first.unmount();
+  renderDefaultPage();
+  expect(screen.getByTestId('egg-stock-only-tradable')).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(4);
+});
+
+test('C1：折叠 / 展开状态按账号持久化，切页回来保持', () => {
+  const first = renderDefaultPage();
+  const toggle = screen.getByTestId('egg-stock-tools-toggle');
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByTestId('egg-stock-grid')).toHaveAttribute('data-collapsed', 'true');
+
+  first.unmount();
+  renderDefaultPage();
+  expect(screen.getByTestId('egg-stock-tools-toggle')).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByTestId('egg-stock-grid')).toHaveAttribute('data-collapsed', 'true');
 });
 
 test('AC-A4 页面：采集快照无效时提示数据可能过期', () => {
@@ -261,8 +305,45 @@ test('AC-D5/D6：选一对父母 + 勾一颗蛋 → 完成标注；蛋从待标�
   expect(screen.getByTestId('egg-detail-parents')).toBeTruthy();
 });
 
-test('AC-E8：串窝蛋可从待标注区打开详情手动标注，串窝标保留', () => {
+test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字', () => {
   renderPage();
+  expect(within(cardOf('annotated')).getByTestId('egg-card-green-nest')).toBeInTheDocument();
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-label'));
+  const editor = screen.getByTestId('egg-label-editor');
+  const label = within(editor).getByText('绿窝蛋').closest('label');
+  expect(label).not.toBeNull();
+  expect(within(label as HTMLElement).getByTestId('egg-label-green-nest-icon')).toBeInTheDocument();
+  const checkbox = within(label as HTMLElement).getByRole('checkbox');
+  expect(checkbox).toBeChecked();
+  fireEvent.click(checkbox);
+  expect(checkbox).not.toBeChecked();
+  fireEvent.click(checkbox);
+  fireEvent.click(screen.getByTestId('egg-detail-label'));
+  expect(screen.getAllByText('绿窝').length).toBeGreaterThan(0);
+});
+
+test('E：父母卡两列同宽，分层显示性别性格 / 物种 / 蛋组', () => {
+  const initial = stateS1();
+  const annotated = initial.eggs.find((item) => item.id === 'annotated')!;
+  annotated.parents = {
+    mother: parent('mother-1', 3001, { name: '母本' }),
+    fathers: [parent('father-1', 3004, { name: '父本' })],
+  };
+  renderPage(initial);
+  fireEvent.click(cardOf('annotated'));
+  const parentCards = screen.getAllByTestId('egg-detail-parent');
+  expect(parentCards).toHaveLength(2);
+  expect(parentCards[0]).toHaveTextContent('♀');
+  expect(parentCards[0]).toHaveTextContent('平和');
+  expect(parentCards[0]).toHaveTextContent('母本');
+  expect(parentCards[0]).not.toHaveTextContent('蛋组未知');
+  expect(parentCards[1]).toHaveTextContent('♂');
+  expect(parentCards[1]).toHaveTextContent('父本');
+  expect(screen.getByTestId('egg-detail-parents').querySelector('.grid-cols-2')).not.toBeNull();
+});
+
+test('AC-E8：串窝蛋可从待标注区打开详情手动标注，串窝标保留', () => {  renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   fireEvent.click(screen.getByTestId('pending-chuanwo-egg'));
   expect(screen.getByTestId('egg-detail-chuanwo')).toHaveTextContent('串窝');

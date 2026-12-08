@@ -54,7 +54,7 @@ export function FilterAccordion({
   const active = dimensions.find((d) => d.id === activeId) ?? null;
 
   return (
-    <div className={inline ? 'min-w-0 flex-1' : ''}>
+    <div className={inline ? 'relative min-w-0 flex-1' : ''}>
       <div className={inline ? (tileColumns === 3 ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-2 gap-1') : 'grid grid-cols-3 gap-2'}>
         {dimensions.map((d) => {
           const open = d.id === activeId;

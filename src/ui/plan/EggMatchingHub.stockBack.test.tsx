@@ -4,11 +4,8 @@ import { emptyEggWorkflow } from '../../shared/eggWorkflow';
 import { EggMatchingHub } from './EggMatchingHub';
 
 /**
- * 蛋仓屏的离场方式（2026-12-08 用户标注）。
- *
- * 旧口径（2026-11-25 U3）：蛋仓屏有「‹ 返回」，从「我的」进来时回「我的」。
- * 新口径：竖屏蛋仓屏不再有返回按钮和「我的蛋仓」标题，离场靠顶部一行入口
- * （计划收集 / 集市 / 蛋仓 / 货架 / 订单）。横屏 railBack 仍保留。
+ * 蛋仓屏的离场方式（2026-12-09 恢复角色切换后）。
+ * 竖屏标题行恢复「‹ 返回 + 我的蛋仓 + 角色切换器」。
  */
 const mutate = vi.fn().mockResolvedValue(undefined);
 const state = emptyEggWorkflow();
@@ -23,20 +20,18 @@ const props = {
 
 const openStock = () => fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
 
-test('蛋仓屏不再有「‹ 返回」和「我的蛋仓」标题，顶部是一行入口', () => {
+test('蛋仓屏有「‹ 返回」、标题和角色切换槽位', () => {
   render(<EggMatchingHub {...props} />);
   openStock();
-  expect(screen.queryByRole('button', { name: '‹ 返回' })).toBeNull();
-  expect(screen.queryByRole('heading', { name: '我的蛋仓' })).toBeNull();
-  expect(screen.getByTestId('egg-hub-nav')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '‹ 返回' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '我的蛋仓' })).toBeTruthy();
+  expect(screen.getByTestId('egg-stock-character-slot')).toBeTruthy();
 });
 
-test('从「我的」进蛋仓：点「计划收集」回到换蛋页（不再走 onStockBack）', () => {
+test('从「我的」进蛋仓：点返回走 onStockBack', () => {
   const onStockBack = vi.fn();
   render(<EggMatchingHub {...props} onStockBack={onStockBack} stockBackLabel="返回我的" />);
   openStock();
-  expect(screen.getByTestId('egg-hub-nav')).toBeTruthy();
-  fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
-  expect(onStockBack).not.toHaveBeenCalled();
-  expect(screen.getByText('还没有想收的精灵')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '‹ 返回' }));
+  expect(onStockBack).toHaveBeenCalledTimes(1);
 });

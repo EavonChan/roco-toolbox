@@ -17,6 +17,7 @@ import {
   isAnnotated,
   labelInputOfPair,
   pendingEggsOf,
+  sameAccount,
   sourceLabelsOf,
   statusTextOf,
   stockEggsOf,
@@ -116,6 +117,20 @@ test('AC-A8 / AC-A2：蛋仓只显示背包蛋，家园蛋与已换出的蛋都�
     ],
   });
   expect(stockEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['bag-1']);
+});
+
+test('AC-A8：账号 UUID 与 uid 前缀混用时仍能按账号 / 角色拿到蛋', () => {
+  const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
+  const state = stateOf({
+    eggs: [
+      egg('uuid-egg', { accountId: uuid, gameAccountKey: 'uid:2987777' }),
+      egg('other', { accountId: 'someone-else', gameAccountKey: 'uid:2' }),
+    ],
+  });
+  expect(stockEggsOf(state, 'uid:2987777').map((item) => item.id)).toEqual(['uuid-egg']);
+  expect(stockEggsOf(state, uuid).map((item) => item.id)).toEqual(['uuid-egg']);
+  expect(sameAccount('uid:2987777', '2987777')).toBe(true);
+  expect(sameAccount(uuid, uuid)).toBe(true);
 });
 
 test('AC-A1/A3：完整采集快照覆盖蛋仓，新蛋出现、旧背包蛋消失', () => {
