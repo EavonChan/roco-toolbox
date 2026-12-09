@@ -211,17 +211,25 @@ export interface BatchListResult {
   skipped: { chuanwo: number; unlabeled: number; medal: number; unavailable: number };
 }
 
-/** 批量挂出：把当前角色下满足「非串窝 + 双奖牌 + 已标注」的蛋一次挂出。 */
+/** 角色筛选：新调用方传数组（多选）；旧的单字符串调用也兼容（2026-12-08）。 */
+export type GameAccountKeys = readonly string[] | string;
+
+const matchesGameAccountKeys = (key: string | undefined, keys: GameAccountKeys): boolean => {
+  if (typeof keys === 'string') return keys === '' || key === keys; // 旧接口空串 = 不限角色
+  return keys.includes(key ?? '');
+};
+
+/** 批量挂出：把选中角色下满足「非串窝 + 双奖牌 + 已标注」的蛋一次挂出（跨角色合并，2026-12-08）。 */
 export function batchListEggs(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKey: string,
+  gameAccountKeys: GameAccountKeys,
 ): BatchListResult {
   const listed: string[] = [];
   const skipped = { chuanwo: 0, unlabeled: 0, medal: 0, unavailable: 0 };
   let changed = false;
   const eggs = state.eggs.map(egg => {
-    if (egg.accountId !== accountId || egg.gameAccountKey !== gameAccountKey) return egg;
+    if (egg.accountId !== accountId || !matchesGameAccountKeys(egg.gameAccountKey, gameAccountKeys)) return egg;
     const reason = listBlockedReason(egg);
     if (reason) {
       skipped[reason] += 1;

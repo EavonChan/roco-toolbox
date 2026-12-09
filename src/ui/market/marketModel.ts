@@ -46,7 +46,7 @@ export const emptyMarketData = (): MarketData => ({
   syncedAt: null,
 });
 
-export type MarketSort = 'price' | 'listed' | 'species';
+export type MarketSort = 'price' | 'listed' | 'number' | 'species';
 
 /** 排序方向：正序 = 各排序键的默认方向（价格低→高、上架新→旧、名称与编号 A→Z）。 */
 export type MarketSortOrder = 'asc' | 'desc';
@@ -59,6 +59,8 @@ export interface MarketFilters {
   natures: string[];
   bodies: string[];
   voices: string[];
+  /** 只看绿窝蛋（亲本学院小窝标记，口径同 groupFacts.isGreenNest）。 */
+  greenNest: boolean;
   /** 输入框原值；空串 = 不限。 */
   minPrice: string;
   maxPrice: string;
@@ -71,6 +73,7 @@ export const emptyFilters = (): MarketFilters => ({
   natures: [],
   bodies: [],
   voices: [],
+  greenNest: false,
   minPrice: '',
   maxPrice: '',
 });
@@ -219,9 +222,12 @@ const rowOf = (egg: WorkflowEgg, data: MarketData, me: string): MarketRow => {
   };
 };
 
+/** 绿窝口径：只有逐颗标记 greenNest=true 才算（与蛋仓 groupFacts 同一份）。 */
+export const isGreenNest = (egg: WorkflowEgg): boolean => egg.greenNest === true;
+
 const groupFacts: EggGroupFacts = {
   natureText: (egg) => egg.nature,
-  isGreenNest: (egg) => egg.greenNest === true,
+  isGreenNest,
   isSelfProduced: () => false,
   isAnnotated: () => true,
   isSpecial: (egg) => egg.kind !== undefined && egg.kind !== 'ordinary',
@@ -259,6 +265,7 @@ export const myShelfEggs = (
   );
 
 /** 筛选只作用于展开后的行（2026-12-06 用户口径）。 */
+/** 双组匹配：选中蛋组必须全部命中（蛋组 id 是数字，统一转字符串比较）。 */
 export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: MarketFilters): boolean {
   if (filters.query && !nameOf(egg.eggGameId).includes(filters.query)) return false;
   if (filters.eggGroups.length > 0) {
@@ -271,6 +278,7 @@ export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: Mark
   if (filters.natures.length > 0 && !filters.natures.includes(egg.nature)) return false;
   if (filters.bodies.length > 0 && !filters.bodies.includes(egg.body)) return false;
   if (filters.voices.length > 0 && !filters.voices.includes(egg.voice)) return false;
+  if (filters.greenNest && !isGreenNest(egg)) return false;
   const min = numberOrNull(filters.minPrice);
   const max = numberOrNull(filters.maxPrice);
   if (min != null || max != null) {
@@ -337,7 +345,9 @@ export function browseGroups(
       ? minPriceOf(a) - minPriceOf(b)
       : sort === 'listed'
         ? latestListedAt(b) - latestListedAt(a)
-        : nameOf(a.group.eggGameId).localeCompare(nameOf(b.group.eggGameId), 'zh');
+        : sort === 'number'
+          ? a.group.eggGameId - b.group.eggGameId
+          : nameOf(a.group.eggGameId).localeCompare(nameOf(b.group.eggGameId), 'zh');
     return order === 'desc' ? -base : base;
   });
 }
@@ -354,6 +364,12 @@ export function sortRows(
       return (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY);
     }
     if (sort === 'listed') return (b.listedAt ?? 0) - (a.listedAt ?? 0);
+    if (sort === 'number') {
+      return (
+        a.egg.eggGameId - b.egg.eggGameId ||
+        a.egg.nature.localeCompare(b.egg.nature, 'zh')
+      );
+    }
     return (
       nameOf(a.egg.eggGameId).localeCompare(nameOf(b.egg.eggGameId), 'zh') ||
       a.egg.nature.localeCompare(b.egg.nature, 'zh')

@@ -45,6 +45,8 @@ export interface FilterOptionRowProps {
   showCount?: boolean;
   /** 图标 chip 是否叠加计数徽标（背包默认不叠加，集市叠加）。 */
   showIconCount?: boolean;
+  /** 0 命中的选项是否禁用（默认禁用；集市奖牌要允许点选） */
+  disableZeroCount?: boolean;
   /**
    * 图标 chip 的选中态（2026-12-08 用户标注）：
    * - `fill`（默认）：选中盖绿色底，背包沿用；
@@ -52,7 +54,6 @@ export interface FilterOptionRowProps {
    */
   selectedTone?: 'fill' | 'outline';
   /** 无命中时是否禁用；集市筛选要求全集可选，传 false。 */
-  disableEmpty?: boolean;
 }
 
 export function FilterOptionRow({
@@ -70,8 +71,8 @@ export function FilterOptionRow({
   testIdPrefix,
   showCount = false,
   showIconCount = false,
+  disableZeroCount = true,
   selectedTone = 'fill',
-  disableEmpty = true,
 }: FilterOptionRowProps) {
   const hasSelectedFilter = Array.from(selected).some((id) => id.startsWith(`${kind}:`));
 
@@ -117,7 +118,7 @@ export function FilterOptionRow({
                 type="button"
                 aria-pressed={on}
                 aria-label={showIconCount ? `${tag.label} (${count})` : tag.label}
-                disabled={disableEmpty && count === 0 && !on}
+                disabled={disableZeroCount && count === 0 && !on}
                 onClick={() => onToggle(tag.id)}
                 data-testid={testId}
                 className={`relative inline-flex min-h-[31px] shrink-0 items-center justify-center rounded-md border-2 px-1 transition disabled:cursor-not-allowed disabled:opacity-30 ${
@@ -143,7 +144,7 @@ export function FilterOptionRow({
               key={tag.id}
               type="button"
               aria-pressed={on}
-              disabled={count === 0 && !on}
+              disabled={disableZeroCount && count === 0 && !on}
               onClick={() => onToggle(tag.id)}
               data-testid={testId}
               className={`inline-flex min-h-[31px] shrink-0 items-center justify-center gap-1 rounded-md border px-1 text-[12px] py-0.5 transition disabled:cursor-not-allowed ${

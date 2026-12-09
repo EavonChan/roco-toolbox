@@ -10,6 +10,7 @@ import { batchListEggs } from '../../shared/eggStore';
 import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { PairingPetCard, type PairCardPet } from '../NestPlanCard';
+import { EggFacts } from '../EggFacts';
 import { TRADABLE_BLOCKED_TEXT, eggTradability, tradableBlockedReason } from '../market/tradable';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
@@ -1009,39 +1010,52 @@ function EggDetail({
       )}
     >
       <div className="flex flex-col gap-2 p-3 text-sm" data-testid="egg-detail">
-        <div className="flex items-center gap-2">
-          <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={56} kind={egg.kind} itemConfId={egg.itemConfId} />
-          <div className="min-w-0 flex-1">
-            <strong className="block truncate text-sm">{nameOf(species, egg.eggGameId)}的蛋</strong>
-            <span className="flex flex-wrap items-center gap-1 text-[10px] leading-4">
-              {egg.chuanwo ? <span data-testid="egg-detail-chuanwo" className="rounded bg-amber-50 px-1 text-amber-700">串窝</span> : null}
-              {sourceLabelsOf(egg).map((label) => (
-                <span key={label} className="rounded bg-emerald-50 px-1 text-emerald-700">{label}</span>
-              ))}
-              <span
-                data-testid="egg-detail-status"
-                data-tradable={tradableBlockedReason(egg) === null ? 'true' : 'false'}
-                className={`rounded px-1 ${
-                  tradableBlockedReason(egg) !== null
-                    ? 'bg-amber-50 text-amber-700'
-                    : egg.listed
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-slate-50 text-slate-500'
-                }`}
-              >
-                {statusTextOf(egg)}
-              </span>
+        {/* 2026-12-09 标注：与货架蛋详情同构——左小卡 + 三格（尺寸/重量/声音）+ 获取时间 */}
+        <span className="flex flex-wrap items-center gap-1 text-[10px] leading-4">
+          {egg.chuanwo ? <span data-testid="egg-detail-chuanwo" className="rounded bg-amber-50 px-1 text-amber-700">串窝</span> : null}
+          {sourceLabelsOf(egg).map((label) => (
+            <span key={label} className="rounded bg-emerald-50 px-1 text-emerald-700">{label}</span>
+          ))}
+          <span
+            data-testid="egg-detail-status"
+            data-tradable={tradableBlockedReason(egg) === null ? 'true' : 'false'}
+            className={`rounded px-1 ${
+              tradableBlockedReason(egg) !== null
+                ? 'bg-amber-50 text-amber-700'
+                : egg.listed
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-slate-50 text-slate-500'
+            }`}
+          >
+            {statusTextOf(egg)}
+          </span>
+        </span>
+        <div className="flex items-start gap-2">
+          <div className="w-[95px] shrink-0 rounded-xl border border-slate-200 bg-white px-1 py-1 text-center">
+            <div className="flex items-center justify-center">
+              <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} size={43} kind={egg.kind} itemConfId={egg.itemConfId} />
+            </div>
+            <strong className="mt-1 block truncate text-[10.5px] leading-[13px] text-slate-800">
+              {nameOf(species, egg.eggGameId)}
+            </strong>
+            <span data-testid="egg-detail-nature" className="mt-0.5 block truncate text-[10px] leading-[12px] text-slate-500">
+              {egg.nature || '未标注'}
             </span>
           </div>
+          <div className="min-w-0 flex-1">
+            <EggFacts
+              heightCm={egg.heightCm}
+              weightGrams={egg.weightGrams}
+              voice={egg.voice}
+              obtainedAt={egg.obtainedAt}
+              blockTestId="egg-detail-facts"
+              obtainedTestId="egg-detail-obtained"
+            />
+            <p data-testid="egg-detail-label-source" className="mt-1 text-[10px] leading-4 text-slate-500">
+              标注来源：{labelSourceText(egg)}
+            </p>
+          </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-2 py-1.5 text-[10px] leading-4">
-          <div><dt className="text-slate-400">蛋高</dt><dd data-testid="egg-detail-height" className="tabular-nums text-slate-700">{formatHeight(egg.heightCm)}</dd></div>
-          <div><dt className="text-slate-400">蛋重</dt><dd data-testid="egg-detail-weight" className="tabular-nums text-slate-700">{formatWeight(egg.weightGrams)}</dd></div>
-          <div><dt className="text-slate-400">获得时间</dt><dd className="truncate tabular-nums text-slate-700" title={egg.obtainedAt}>{egg.obtainedAt ? timeText(Date.parse(egg.obtainedAt)) : '采集没有提供'}</dd></div>
-          <div><dt className="text-slate-400">标注来源</dt><dd data-testid="egg-detail-label-source" className="text-slate-700">{labelSourceText(egg)}</dd></div>
-          <div><dt className="text-slate-400">性格</dt><dd data-testid="egg-detail-nature" className="text-slate-700">{egg.nature || '未标注'}</dd></div>
-          <div><dt className="text-slate-400">体型 / 声音</dt><dd className="text-slate-700">{egg.body === 'unknown' ? '未标注' : egg.body} / {egg.voice === 'unknown' ? '未标注' : egg.voice}</dd></div>
-        </dl>
         {voiceReasonText ? (
           <p data-testid="egg-detail-voice-reason" className="rounded-lg bg-amber-50 px-2 py-1 text-[10px] leading-4 text-amber-800">
             声音未标注：{voiceReasonText}
