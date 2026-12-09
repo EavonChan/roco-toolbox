@@ -219,8 +219,16 @@ export function FilterAccordion({
               <span className="flex items-center gap-1">
                 {d.selected.length === 0 ? (
                   <span className="filter-tile-hint text-[9px] font-normal text-slate-300">{emptyHint}</span>
+                ) : d.selected.length === 1 ? (
+                  /* 2026-12-09：只选一个时显示它的名字（性格/蛋组同理） */
+                  <span
+                    className="max-w-[7rem] truncate text-[9px] font-medium text-emerald-600"
+                    data-testid={`filter-tile-single-${d.id}`}
+                  >
+                    {d.options.find((o) => o.value === d.selected[0])?.label ?? d.selected[0]}
+                  </span>
                 ) : (
-                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-semibold text-white">
+                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-semibold text-white" data-testid={`filter-tile-count-${d.id}`}>
                     {d.selected.length}
                   </span>
                 )}
