@@ -134,7 +134,7 @@ export function FilterAccordion({
         <div
           className={`rounded-2xl border border-slate-100 bg-white shadow-sm ${
             panelPortal
-              ? 'z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
+              ? 'fixed z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
               : panelToRail
                 ? 'z-[70] overflow-visible rounded-2xl p-2 shadow-xl'
               : popover
