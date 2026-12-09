@@ -42,7 +42,8 @@ test('custom offer carries actual parent IDs; no receipt before placement, no sp
 test('cross-group actions, special eggs and spoofed owners cannot mutate state', () => {
   const state = sync(sync(initial(), 'a', 'back', 3436), 'b', 'give', 3227);
   const action = { type: 'propose', id: 't', demandId: 'd', giveId: 'give', receiveId: 'back' };
-  expect(() => applyEggAction(state, 'other', 'b', action, 2)).toThrow(/小组/);
+  // 2026-12-08 小组下线后错误话术中性化：不再是「小组不匹配」，而是「需求不存在或数据已失效」
+  expect(() => applyEggAction(state, 'other', 'b', action, 2)).toThrow(/需求不存在|数据已失效/);
   expect(() => applyEggAction(state, 'g', 'c', { type: 'list', id: 'back', listed: true }, 2)).toThrow();
   const special = applyEggAction(state, 'g', 'b', { type: 'stock-sync', gameAccountKey: 'uid:1', capturedAt: 2, complete: true,
     eggs: [{ ...stock('give', 3227), kind: 'shiny' }] }, 2);
