@@ -13,7 +13,9 @@ export interface PetCardPortraitProps {
   avatarGameId: number | null | undefined;
   isShiny: boolean;
   eggGroups: readonly string[];
-  showEggGroups: boolean;
+  labelUnit?: 'number' | 'eggGroup';
+  number?: string;
+  showEggGroups?: boolean;
   nature?: string | null;
   bodyIcon?: string | null;
   bodyName?: string | null;
@@ -43,6 +45,8 @@ export function PetCardPortrait({
   avatarGameId,
   isShiny,
   eggGroups,
+  labelUnit,
+  number,
   showEggGroups,
   nature,
   bodyIcon,
@@ -73,6 +77,9 @@ export function PetCardPortrait({
     });
   }, [name]);
 
+  const showNumber = labelUnit === 'number' && showEggGroups !== true;
+  const showGroups = showEggGroups === true || labelUnit === 'eggGroup';
+
   return (
     <article
       className="pet-card-portrait"
@@ -82,7 +89,9 @@ export function PetCardPortrait({
     >
       <header className="pc-head" data-testid="pet-card-header">
         <div className="pc-left">
-          {showEggGroups && eggGroups.length > 0 ? (
+          {showNumber && number ? (
+            <span className="pc-eggs" data-testid="pet-card-number">No.{number}</span>
+          ) : showGroups && eggGroups.length > 0 ? (
             <span className="pc-eggs" data-testid="pet-card-egg-groups">
               {eggGroups.map((group) => (
                 <span key={group} className="pc-egg" title={group}>
