@@ -1702,3 +1702,20 @@ body:has(main[data-testid='dashboard-page']) {
     margin-right: -0.875rem;
   }
 }
+
+/* 2026-12-09：横屏浮层内的选项缩小，保证一页全部展示（不滚动） */
+@media (orientation: landscape) {
+  .collection-rail [data-testid^="filter-panel-"] [data-testid^="filter-opt-"] {
+    min-height: 18px;
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
+    font-size: 9px;
+  }
+  .collection-rail [data-testid^="filter-panel-"] .grid {
+    gap: 0.1rem;
+  }
+  .collection-rail [data-testid^="filter-panel-"] {
+    max-height: none;
+    overflow: visible;
+  }
+}

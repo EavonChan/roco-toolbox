@@ -75,7 +75,14 @@ export function FilterAccordion({
     const trigger = rootRef.current?.getBoundingClientRect();
     const rect = rail?.getBoundingClientRect();
     if (!rect || !trigger) { setRailPos(null); return; }
-    setRailPos({ top: trigger.bottom + 4, left: rect.left, width: rect.width });
+    // 2026-12-09：贴合触发控件——居中对齐它，并限在视口内
+    const width = rect.width;
+    const tile = rootRef.current?.querySelector(
+      `[data-testid="filter-tile-${active.id}"]`,
+    );
+    const anchor = tile?.getBoundingClientRect() ?? trigger;
+    const left = Math.min(Math.max(8, anchor.left), window.innerWidth - width - 8);
+    setRailPos({ top: anchor.bottom + 4, left, width });
   }, [panelToRail, active, activeId]);
   useLayoutEffect(() => {
     if (!panelPortal || !active) {
@@ -101,8 +108,10 @@ export function FilterAccordion({
   const panel = active ? (
         <div
           className={`rounded-2xl border border-slate-100 bg-white shadow-sm ${
-            panelPortal || panelToRail
+            panelPortal
               ? 'z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
+              : panelToRail
+                ? 'z-[70] overflow-visible rounded-2xl p-2 shadow-xl'
               : popover
                 ? (align === 'end'
                   ? 'absolute left-auto right-0 top-full z-30 mt-1.5 max-h-[calc(100dvh-9rem)] overflow-y-auto p-2 shadow-xl'
