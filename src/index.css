@@ -1740,9 +1740,12 @@ body:has(main[data-testid='dashboard-page']) {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* 蛋组浮层：5 列排布，14 个组一屏可见（高度不超视口） */
+  /* 蛋组浮层：4 列排布，14 个组排四行，卡片高度按四行留足 */
   .collection-rail [data-testid="filter-panel-eggGroup"] .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.1rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.12rem;
+  }
+  .collection-rail [data-testid="filter-panel-eggGroup"] {
+    min-height: 132px;
   }
 }
