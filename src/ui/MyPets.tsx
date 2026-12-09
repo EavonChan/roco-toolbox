@@ -240,6 +240,7 @@ export function MyPets({
   const [showAllNatures, setShowAllNatures] = useState(false);
   /** 身高筛选默认收起（2026-12-09 标注：改成折叠按钮），展开后才渲染输入框 */
   const [heightOpen, setHeightOpen] = useState(false);
+
   // 搜索是本次会话的临时查看条件（切页保留、重启清空），放 listViewStore
   const nameQuery = usePersonalList('inventory-all').query;
   const setNameQuery = (value: string) => setPersonalQuery('inventory-all', value);
@@ -262,6 +263,19 @@ export function MyPets({
    */
   const landscape = useLandscape();
   const phoneLandscape = usePhoneLandscape();
+  /** 2026-12-09：横屏身高面板也是浮层，贴合自己的瓦片、留在筛选栏内。 */
+  const [heightPanel, setHeightPanel] = useState<{ top: number; left: number; width: number } | null>(null);
+  useEffect(() => {
+    if (!phoneLandscape || !heightOpen) { setHeightPanel(null); return; }
+    const tile = document.querySelector('[data-testid="height-filter-toggle"]');
+    const rail = tile?.closest('.collection-rail');
+    if (!tile || !rail) { setHeightPanel(null); return; }
+    const t = tile.getBoundingClientRect();
+    const r = rail.getBoundingClientRect();
+    const width = r.width;
+    const left = Math.min(Math.max(r.left, t.left), Math.max(r.left, r.right - width));
+    setHeightPanel({ top: t.bottom + 4, left, width });
+  }, [phoneLandscape, heightOpen]);
   const sixteenTen = useSixteenTenLandscape();
   /* 2026-12-05：横屏筛选栏吃掉滚动（事件委派）。必须放在所有早退之前，
      否则账号为空与否会改变 hook 数量，触发 “Rendered more hooks than during the previous render”。 */
@@ -602,20 +616,6 @@ export function MyPets({
     </span>
     </button>
   );
-
-  /** 2026-12-09：横屏身高面板也是浮层，贴合自己的瓦片、留在筛选栏内。 */
-  const [heightPanel, setHeightPanel] = useState<{ top: number; left: number; width: number } | null>(null);
-  useEffect(() => {
-    if (!phoneLandscape || !heightOpen) { setHeightPanel(null); return; }
-    const tile = document.querySelector('[data-testid="height-filter-toggle"]');
-    const rail = tile?.closest('.collection-rail');
-    if (!tile || !rail) { setHeightPanel(null); return; }
-    const t = tile.getBoundingClientRect();
-    const r = rail.getBoundingClientRect();
-    const width = r.width;
-    const left = Math.min(Math.max(r.left, t.left), Math.max(r.left, r.right - width));
-    setHeightPanel({ top: t.bottom + 4, left, width });
-  }, [phoneLandscape, heightOpen]);
 
   const filterRail = (
     <div
