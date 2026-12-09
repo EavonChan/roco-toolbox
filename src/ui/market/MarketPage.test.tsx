@@ -461,7 +461,7 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('平和');
     expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('大块头');
     expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('婉转声');
-    fireEvent.click(screen.getByTestId('market-sheet-label'));
+    fireEvent.click(screen.getByTestId('market-sheet-view-detail'));
     expect(onOpenEggDetail).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }));
   });
 

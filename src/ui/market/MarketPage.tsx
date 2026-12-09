@@ -1240,19 +1240,6 @@ export function MarketPage({
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[10px] leading-4" data-testid="market-sheet-detail">
                   <div className="mb-1 flex items-center justify-between">
                     <strong className="text-[11px] text-slate-700">蛋信息</strong>
-                    {onOpenEggDetail ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        data-testid="market-sheet-label"
-                        onClick={() => {
-                          onOpenEggDetail(sheet.egg);
-                          setSheet(null);
-                        }}
-                      >
-                        标注
-                      </Button>
-                    ) : null}
                   </div>
                   <dl className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-slate-600">
                     <div><dt className="text-slate-400">蛋高</dt><dd>{sheet.egg.heightCm ? `${(sheet.egg.heightCm / 100).toFixed(3)} m` : '未采集'}</dd></div>
@@ -1273,6 +1260,21 @@ export function MarketPage({
                       .map((parent) => parent?.name || '未知名')
                       .join(' × ') || '未记录'}
                   </p>
+                  {onOpenEggDetail ? (
+                    <div className="mt-1 flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        data-testid="market-sheet-view-detail"
+                        onClick={() => {
+                          onOpenEggDetail(sheet.egg);
+                          setSheet(null);
+                        }}
+                      >
+                        查看详情
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="flex items-start gap-2">
                 {/* 2026-12-08 标注：复用外侧蛋卡，价格行放卡片右侧 */}

@@ -974,12 +974,18 @@ function EggDetail({
       onClose={onClose}
       footer={(
         <div className="flex flex-wrap justify-center gap-1.5">
-          <Button size="sm" variant="secondary" busy={busy} data-testid="egg-detail-label" onClick={() => (labeling ? save() : begin())}>
-            {labeling ? '保存标注' : '标注此蛋'}
-          </Button>
-          <Button size="sm" variant="secondary" busy={busy} data-testid="egg-detail-batch-label" onClick={() => onBatchLabel(batchValues())}>
-            批量标注同类蛋
-          </Button>
+          {egg.listed ? (
+            <span className="text-[11px] leading-5 text-slate-500">已上架，标注只读</span>
+          ) : (
+            <>
+              <Button size="sm" variant="secondary" busy={busy} data-testid="egg-detail-label" onClick={() => (labeling ? save() : begin())}>
+                {labeling ? '保存标注' : '标注此蛋'}
+              </Button>
+              <Button size="sm" variant="secondary" busy={busy} data-testid="egg-detail-batch-label" onClick={() => onBatchLabel(batchValues())}>
+                批量标注同类蛋
+              </Button>
+            </>
+          )}
         </div>
       )}
     >

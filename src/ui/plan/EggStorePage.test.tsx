@@ -293,7 +293,7 @@ test('S1 待标注：左列候选父母、右列待标注蛋；串窝蛋单独�
   expect(within(chuanwo).queryByRole('checkbox')).toBeNull();
 });
 
-test('已上架的蛋仍可打开标注并保存', () => {
+test('已上架的蛋在详情里标注只读', () => {
   const state = {
     ...emptyEggWorkflow(),
     eggs: [egg('listed-label', {
@@ -303,10 +303,8 @@ test('已上架的蛋仍可打开标注并保存', () => {
   };
   renderPage(state);
   fireEvent.click(cardOf('listed-label'));
-  expect(screen.getByTestId('egg-detail-label')).toBeInTheDocument();
-  fireEvent.click(screen.getByTestId('egg-detail-label'));
-  fireEvent.click(screen.getByTestId('egg-detail-label'));
-  expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('手动标注');
+  expect(screen.queryByTestId('egg-detail-label')).toBeNull();
+  expect(screen.getByText('已上架，标注只读')).toBeInTheDocument();
 });
 
 test('已上架的蛋不进待标注，卡面显示已上架', () => {
