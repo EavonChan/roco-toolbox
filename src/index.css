@@ -1613,3 +1613,12 @@ main.mx-auto.max-w-md.collection-sim-page {
 body:has(main[data-testid='dashboard-page']) {
   background: var(--color-page);
 }
+
+/* 2026-12-09：横屏筛选栏限高，蛋组/性格展开时不把下面的内容挤出屏幕（样式不变，栏内滚） */
+@media (orientation: landscape) {
+  .collection-rail {
+    max-height: calc(100dvh - 4.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
