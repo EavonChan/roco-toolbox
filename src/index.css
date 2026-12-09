@@ -1753,7 +1753,7 @@ body:has(main[data-testid='dashboard-page']) {
 
 /* 2026-12-09：性格分组行——属性按钮固定 2.4rem，剩下宽度给 5 个性格（每行 6 格） */
 @media (orientation: landscape) {
-  .collection-rail [data-testid^="filter-nature-group-"] > div > button:first-child {
+  .collection-rail [data-testid^="filter-nature-group-"]:not([data-testid="filter-nature-group-target"]) > div > button:first-child {
     width: 2.4rem !important;
     flex: 0 0 2.4rem;
     min-width: 2.4rem;
