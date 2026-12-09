@@ -279,7 +279,8 @@ describe('筛选通知不换 heightRange 引用（续载不被重置）', () => 
     const first = result.current.heightRange;
 
     act(() => {
-      store.setMyPetsFiltersOpen(!store.getMyPetsFiltersOpen());
+      // 2026-12-09：展开筛选的状态已随「筛选▲」按钮一起移除，改用其它无关通知
+      store.setMyPetsEggGroupMatchMode('dual');
     });
     expect(result.current.heightRange).toBe(first);
 

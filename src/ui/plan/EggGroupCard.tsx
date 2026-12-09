@@ -9,7 +9,7 @@ import type { EggGroup } from './eggStockGroups';
  * 性格 / 体型 / 声音的差异**不在卡上展开**——点开卡片看明细（二级分组卡已随死代码删除）。
  * `×N` 做在蛋图右下角，像「一堆蛋」的计数，不占名字宽度。
  */
-export function EggGroupCard({ group, total, name, expanded, onToggle, footerText, badge }: {
+export function EggGroupCard({ group, total, name, expanded, onToggle, footerText, badge, hideObtained = false }: {
   group: EggGroup;
   /** 当前筛选/搜索下该物种总颗数；大于卡上颗数时写 `×N/M`。 */
   total: number;
@@ -23,6 +23,8 @@ export function EggGroupCard({ group, total, name, expanded, onToggle, footerTex
   footerText?: string;
   /** 2026-12-07 用户批注：按编号/蛋组排序时，在卡左上角显示对应的角标。 */
   badge?: string;
+  /** 2026-12-09 标注：集市聚合卡不显示获取时间（多个蛋混在一起，时间不准）。 */
+  hideObtained?: boolean;
 }) {
   const latest = group.latestObtainedAt ? formatEggObtainedAt(group.latestObtainedAt) : '';
   const latestConfirmed = !latest && group.home === group.count && group.latestConfirmedAt > 0
@@ -64,11 +66,13 @@ export function EggGroupCard({ group, total, name, expanded, onToggle, footerTex
 
       </span>
       <strong className="w-full truncate text-[10.5px] text-slate-900">{name(group.eggGameId)}</strong>
-      {latest
-        ? <span className="text-[9px] leading-[11px] tabular-nums text-slate-400" title="最新获得时间">{latest}</span>
-        : latestConfirmed
-          ? <span className="text-[9px] leading-[11px] tabular-nums text-emerald-700" title="最近确认">{latestConfirmed}</span>
-          : null}
+      {hideObtained
+        ? null
+        : latest
+          ? <span className="text-[9px] leading-[11px] tabular-nums text-slate-400" title="最新获得时间">{latest}</span>
+          : latestConfirmed
+            ? <span className="text-[9px] leading-[11px] tabular-nums text-emerald-700" title="最近确认">{latestConfirmed}</span>
+            : null}
     </div>
     <div className="mt-auto flex w-full flex-col">
       {footerText ? (

@@ -5,9 +5,12 @@
 
 | 文件 | 来源 | 大小 | SHA-256 |
 | --- | --- | --- | --- |
-| `annotator.js` | `docs/preview/mobile-annotator.js` @ `feat/market-1206` `6a3a806`（四合一版：单按钮悬浮 / 挪动桥复位 / 多选 testid / 抽屉收起） | 59,308 B | `D1EB180C9BB49A8813B29D579F548766811A217AF83FA02AA5503E516FECD138` |
+| `annotator.js` | `docs/preview/mobile-annotator.js` @ `feat/market-1206` `6a3a806`（四合一版）+ **S22 页面上下文补丁（2026-12-09）** | 66,908 B | `37BFBE7395B1E7BB219C66034327E070468B5006D4F4D22C8E6C517C6B36A567` |
 | `mobile-annotator.css` | `docs/preview/mobile-annotator.css` @ 同一提交 | 15,153 B | `250584A93F694BD4E27ED5D1C4A2523069AD3DB9F848DB25F3FC2E5F3FEB0DBE` |
 | `host-bridge.js` | 本会话新增（注入胶水，不属于 S10 交互） | — | 构建时随 bundle 生成 |
+
+> 2026-12-09 起 `docs/preview/mobile-annotator.js` 与 `tools/annotator/annotator.js` **同内容、同哈希**；
+> 页面上下文补丁两边一起改，提交前用 `Get-FileHash` 对一下。
 
 S10 这一版变化（2026-12-07 早上）：
 - **单按钮悬浮**：常态只有 `#ma-main`，点开向上展开紧凑竖排（`#ma-fab-list`：标注 / 列表 N / 挪动 / 设置），
@@ -49,12 +52,42 @@ S10 `6a3a806` 起 `applyAllMoves()` 按 `data-ma-moved-id`（标注 id）反查�
 已知时序：S10 的 init 在 React 渲染前跑，刷新页面后「位移」要等下一次 applyAllMoves（例如 resize /
 旋转）才会补回；「按选择器定位」不受影响（实测命中）。
 
+## 页面上下文补丁（S22，2026-12-09）
+
+导出 JSON 新增字段，全部与 `sel` / `label` / `note` / `dx` / `dy` **平级**，老字段一个不少：
+
+| 字段 | 内容 | 兜底 |
+| --- | --- | --- |
+| `nav` | `{ tab, view, modal }`：一级 tab（看板/家园/收集/换蛋/我的）、二级视图（计划收集/集市/蛋仓/货架/订单）、弹窗标题 | 读不到就是 `''` / `null`，不猜 |
+| `url` | `location.href` 全量 | 永远有 |
+| `path` | `pathname + search + hash` | 永远有 |
+| `scrollY` | 保存时的滚动位置（整数） | `0` |
+| `text` | 元素 `textContent` 前 40 字 | `''` |
+| `rect` | `getBoundingClientRect()` → `{x,y,w,h}`（视口坐标） | `null` |
+
+识别顺序（代码在 `readTab/readView/readModal`）：
+
+1. `tab`：`nav[data-tour="tab-nav"] [aria-current="page"]` → 任意 `[aria-current]` →
+   `[role="tab"][aria-selected="true"]`；都没有就是空。
+2. `view`：`egg-store-tab-stock`（蛋仓）→ `shelf-filter`（货架）→ `order-filter`（订单）→
+   `market-tab-*`（集市/我的货架/我的订单）→ `#egg-hub-nav [aria-pressed="true"]`（计划收集/集市）→
+   已知视图名的 `aria-pressed` 兜底。
+3. `modal`：可见的 `[role="dialog"]`（排除标注器自己的 `#ma-dialog`）→ `aria-labelledby` 指向的标题 →
+   `aria-label` → 窗内第一个标题 → `'弹窗'`。
+4. 三者都读不到时 `nav = {tab:'',view:'',modal:null}`，导出面板显示「当前页面：未知页面」，
+   老字段照常导出（实测：去掉顶栏 `aria-current` 后 nav 为空、`sel/label/note` 不变）。
+
+导出面板顶部固定一行「当前页面：换蛋 · 蛋仓」（有弹窗时追加「· 弹窗：我的积分」），复制出来的文本第一行也是它。
+
 ## S10 更新后怎么换
 
-1. 用新文件整份覆盖 `tools/annotator/annotator.js`（以及需要时的 `mobile-annotator.css`），
-   **不要在注入侧改它的交互**；
-2. 重新构建：`VITE_ANNOTATOR=1 npm run build`，插件 banner 与
+1. 用新文件整份覆盖 `docs/preview/mobile-annotator.js`，把「页面上下文补丁」那段重新贴回去
+   （`visibleEl/cleanText/stripBadge/readTab/readView/readModal/pageContext/pageLabel/elementText/elementRect/applyContext`，
+   以及 `compose` / `composeMulti` / `makeMoveEntry` / `openExport` 里的调用），再整份复制到
+   `tools/annotator/annotator.js`；两边必须同哈希；
+2. **不要在注入侧改它的交互**；
+3. 重新构建：`VITE_ANNOTATOR=1 npm run build`，插件 banner 与
    `dist/annotator.js` 会自动带上新哈希；
-3. `node --test tools/test/annotator-injection.test.mjs` 与
+4. `node --test tools/test/annotator-injection.test.mjs` 与
    `node --test tools/test/annotator-mobile.test.mjs` 复跑一遍；
-4. 若 S10 的最终版自带横竖屏控件，删掉 `host-bridge.js` 里第 3 段即可。
+5. 若 S10 的最终版自带横竖屏控件，删掉 `host-bridge.js` 里第 3 段即可。

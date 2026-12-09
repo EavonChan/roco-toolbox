@@ -4,7 +4,7 @@ import { heightMetersOf, weightKgOf } from '../domain/petFilters';
 import { petBodyMedalIcon, petVoiceMedalIcon, rarityIcon, voiceMedalName } from '../domain/petIcons';
 import { speciesDisplayName } from '../domain/speciesName';
 import { formatPercent } from './formatPercent';
-import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsSizeUnit } from './myPetsFilterStore';
+import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsCardLabel, getMyPetsSizeUnit } from './myPetsFilterStore';
 import { PetCard } from './PetCard';
 import { PetCardPortrait } from './PetCardPortrait';
 import { useLandscape } from './useWideLandscape';
@@ -153,6 +153,7 @@ export function PetList({
   const renderedPets = limit >= pets.length ? pets : pets.slice(0, limit);
   /** 蛋组 / 图鉴号开关（默认关）：横屏与竖屏卡共用同一个筛选区开关 */
   const showEggGroups = getMyPetsShowEggGroups();
+  const cardLabel = getMyPetsCardLabel();
 
   return (
     <div className="space-y-2">
@@ -188,6 +189,7 @@ export function PetList({
                 species={speciesByGameId.get(pet.gameId)}
                 eggGroupNames={eggGroupNames}
                 showEggGroups={showEggGroups}
+                labelUnit={cardLabel}
               />
             )}
           </li>

@@ -123,6 +123,24 @@ describe('C. 自动标注', () => {
     expect(result.labeled).toBe(1);
     expect(result.state.eggs[0]).toMatchObject({ voice: '婉转声', labelSource: 'system' });
   });
+
+  test('2026-12-09：奖牌不齐且没有候选记录的蛋进待标注，手动标注后退出待标注', () => {
+    // 这颗蛋系统标注过但体型/声音奖牌不齐（capture 给了非奖牌值），也没有生蛋记录候选。
+    const medalShort = eggOf('medal-short', {
+      nature: '平和', body: 'unknown', voice: 'unknown',
+      labelSource: 'system', confidence: 'system',
+    });
+    const state = stateOf([medalShort]);
+    expect(pendingLabelEggIds(state, 'a', 'uid:1')).toEqual(['medal-short']);
+
+    const labeled = labelEggManually(state, 'a', 'medal-short', {
+      nature: '平和', body: '大块头', voice: '婉转声',
+    });
+    expect(labeled.eggs[0]).toMatchObject({
+      nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
+    });
+    expect(pendingLabelEggIds(labeled, 'a', 'uid:1')).toEqual([]);
+  });
 });
 
 describe('E. 串窝与绿窝', () => {
@@ -263,5 +281,20 @@ describe('H. 批量标注的作用域', () => {
     expect(result.changed).toBe(2);
     expect(result.state.eggs.find(egg => egg.id === 'green')?.greenNest).toBe(true);
     expect(result.state.eggs.find(egg => egg.id === 'plain')?.greenNest).toBeUndefined();
+  });
+
+  test('多选（2026-12-08）：传角色数组时批量标注跨角色合并，跳过其它角色', () => {
+    const state = baseState([
+      eggOf('r1-open'),
+      eggOf('r2-open', { gameAccountKey: 'uid:2' }),
+      eggOf('r3-open', { gameAccountKey: 'uid:3' }),
+      eggOf('r2-manual', { gameAccountKey: 'uid:2', nature: '冷静', labelSource: 'manual', confidence: 'manual' }),
+    ], [recordOf('r1')]);
+    const scope = batchLabelScope(state, 'a', ['uid:1', 'uid:2'], 3062);
+    expect(scope.editable.sort()).toEqual(['r1-open', 'r2-open']);
+    expect(scope.skipped).toEqual({ labeled: 1, pending: 0 });
+    const result = batchLabelEggs(state, 'a', ['uid:1', 'uid:2'], labelInput);
+    expect(result.changed).toBe(2);
+    expect(result.state.eggs.find(egg => egg.id === 'r3-open')?.labelSource).toBe('unknown');
   });
 });

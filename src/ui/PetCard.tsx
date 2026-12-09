@@ -21,10 +21,15 @@ export interface PetCardProps {
   eggGroupNames: Record<number, string>;
   /** 图鉴号与蛋组是否显示（筛选区「蛋组」开关；默认关闭，2026-12-02 用户口径） */
   showEggGroups?: boolean;
+  /** 2026-12-09：卡片标签二选一——图鉴编号 / 蛋组（传入时优先） */
+  labelUnit?: 'number' | 'eggGroup';
 }
 
 /** 精灵背包中的标准卡片。 */
-export function PetCard({ pet, species, eggGroupNames, showEggGroups = true }: PetCardProps) {
+export function PetCard({ pet, species, eggGroupNames, showEggGroups = true, labelUnit }: PetCardProps) {
+  /** 传了 labelUnit 就按二选一；不传沿用旧行为（showEggGroups）。 */
+  const showNumber = labelUnit ? labelUnit === 'number' : showEggGroups;
+  const showGroups = labelUnit ? labelUnit === 'eggGroup' : showEggGroups;
   const displayName = speciesDisplayName(species, pet.name);
   const avatarGameId = species?.gameId ?? pet.gameId;
   const rarityKind = pet.isShiny && pet.isColorful
@@ -64,8 +69,8 @@ export function PetCard({ pet, species, eggGroupNames, showEggGroups = true }: P
       name={displayName}
       size="tall"
       gender={pet.gender}
-      number={showEggGroups ? species?.number : undefined}
-      eggGroups={showEggGroups ? eggGroups : []}
+      number={showNumber ? species?.number : undefined}
+      eggGroups={showGroups ? eggGroups : []}
       natures={pet.nature ? [pet.nature] : []}
       naturePrefix={
         <span className="shrink-0" data-testid="pet-card-gender">

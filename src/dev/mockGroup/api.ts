@@ -178,6 +178,10 @@ export function handleMockApi(
           location: 'bag',
           provenance: 'external',
           confidence: 'system',
+          // 2026-12-09：预览数据补齐身高 / 体重 / 获取时间，卡面与蛋详情才有真实数值可看
+          heightCm: 30 + (index % 9) * 2,
+          weightGrams: 1200 + (index % 7) * 150,
+          obtainedAt: new Date(now - (index % 48) * 3600_000).toISOString(),
         },
         price: 100 + (index % 40) * 5,
         status: 'active',
@@ -219,6 +223,10 @@ export function handleMockApi(
         body: (['大块头', '小不点', '满体重', '零体重'] as const)[index % 4],
         voice: (['婉转声', '粗嗓门', '+100', '-100'] as const)[index % 4],
         listed: true,
+        // 2026-12-09：订单里的蛋也补上三项，订单浮窗的蛋详情才不会全是横杠
+        heightCm: 30 + (index % 9) * 2,
+        weightGrams: 1200 + (index % 7) * 150,
+        obtainedAt: new Date(now - (index % 48) * 3600_000).toISOString(),
       },
       listingStatus: 'active',
       buyerName: '琳',

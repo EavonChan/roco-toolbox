@@ -221,6 +221,10 @@ const eggRecord = (
   gameAccountKey: accountKey,
   listed,
   accountName: accountId === MOCK_ME ? '主号' : accountId === MOCK_LIN ? '大号' : '小号',
+  // 2026-12-09：预览数据统一带获取时间 / 身高 / 体重，蛋仓与店契卡面不留空
+  obtainedAt: new Date(Date.parse('2026-12-06T02:00:00Z') - 3600_000 * (id.length % 12)).toISOString(),
+  heightCm: 40 + (id.length % 7) * 3,
+  weightGrams: 1400 + (id.length % 5) * 120,
 });
 
 /** 换蛋记录里存的是「纯蛋记录」：挂出状态和账号键只属于库存，不进交换单。 */
@@ -278,6 +282,8 @@ export function createEggWorkflow(now = Date.now()): EggWorkflowState {
       voice: (['婉转声', '粗嗓门', '+100', '-100'] as const)[i % 4],
       heightCm: 30 + (i % 9) * 2,
       weightGrams: 1200 + (i % 7) * 150,
+      // 2026-12-09：补获取时间，蛋详情与订单卡才有该项可显
+      obtainedAt: new Date(Date.parse('2026-12-06T02:00:00Z') + i * 1800_000).toISOString(),
     })),
   ];
 
