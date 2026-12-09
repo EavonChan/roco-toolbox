@@ -182,6 +182,8 @@ export function PetList({
                 pet={pet}
                 species={speciesByGameId.get(pet.gameId)}
                 eggGroupNames={eggGroupNames}
+                labelUnit={cardLabel}
+                number={speciesByGameId.get(pet.gameId)?.number}
               />
             ) : (
               <PetCard
@@ -223,10 +225,14 @@ function PortraitPetCard({
   pet,
   species,
   eggGroupNames,
+  labelUnit,
+  number,
 }: {
   pet: OwnedPet;
   species: SpeciesEntry | undefined;
   eggGroupNames: Record<number, string>;
+  labelUnit?: 'number' | 'eggGroup';
+  number?: string;
 }) {
   const displayName = speciesDisplayName(species, pet.name) || '未知精灵';
   const avatarGameId = species?.gameId ?? pet.gameId;
@@ -269,6 +275,8 @@ function PortraitPetCard({
       avatarGameId={avatarGameId}
       isShiny={Boolean(pet.isShiny)}
       eggGroups={eggGroups}
+      labelUnit={labelUnit}
+      number={number}
       showEggGroups={showEggGroups}
       nature={pet.nature}
       bodyIcon={bodyIcon}
