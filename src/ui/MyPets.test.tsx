@@ -175,7 +175,8 @@ describe('MyPets', () => {
     expect(natureGroupControls).toContainElement(screen.getByTestId('nature-show-all-toggle'));
     expect(natureGroupControls).toContainElement(screen.getByTestId('filter-clear-nature'));
     expect(natureGroupControls).toHaveClass('relative', 'w-full');
-    expect(screen.getByTestId('filter-clear-nature')).toHaveClass('absolute', 'right-0');
+    // 2026-12-09：「清除」改成「全部性格」右侧的行内按钮，不再绝对定位
+    expect(screen.getByTestId('filter-clear-nature')).not.toHaveClass('absolute');
 
     const showAllButton = screen.getByTestId('nature-show-all-toggle');
     expect(showAllButton).toHaveTextContent('全部性格');
