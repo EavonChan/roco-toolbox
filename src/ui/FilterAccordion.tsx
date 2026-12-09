@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 
@@ -86,20 +86,27 @@ export function FilterAccordion({
       Math.max(rect.left, anchor.left),
       Math.max(rect.left, rect.right - width),
     );
-    setRailPos({ top: anchor.bottom + 4, left, width });
-  }, [panelToRail, active, activeId]);
+    setRailPos((prev) => (prev && prev.top === anchor.bottom + 4 && prev.left === left && prev.width === width ? prev : { top: anchor.bottom + 4, left, width }));
+    // 内容高度/列数会变（如「全部性格」展开），所以每次渲染重算，首次展开也贴合
+  });
   useLayoutEffect(() => {
     if (!panelPortal || !active) {
       setPortalPos(null);
       return;
     }
     const update = (): void => {
-      const rect = rootRef.current?.getBoundingClientRect();
-      if (!rect) return;
+      const rootRect = rootRef.current?.getBoundingClientRect();
+      if (!rootRect) return;
+      const tileSel = `[data-testid="filter-tile-${active.id}"]`;
+      const tileEl = rootRef.current?.querySelector(tileSel) ?? document.querySelector(tileSel);
+      const anchor = tileEl?.getBoundingClientRect() ?? rootRect;
       const preferred = window.innerWidth >= 640 ? 560 : 416;
       const width = Math.min(preferred, window.innerWidth - 16);
-      const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
-      setPortalPos({ top: rect.bottom + 4, left, width });
+      const maxLeft = window.innerWidth - width - 8;
+      let left = anchor.left;
+      if (left > maxLeft) left = anchor.right - width;
+      left = Math.min(Math.max(8, left), maxLeft);
+      setPortalPos({ top: anchor.bottom + 4, left, width });
     };
     update();
     window.addEventListener('resize', update);
@@ -109,11 +116,25 @@ export function FilterAccordion({
       window.removeEventListener('scroll', update, true);
     };
   }, [panelPortal, active, activeId]);
+  // 2026-12-09：浮层展开时点外部自动收起（不吞掉点击）
+  useEffect(() => {
+    if (!activeId || window.location.search.includes('keepPanel')) return undefined;
+    const closeIfOutside = (event: Event): void => {
+      const target = event.target as Element | null;
+      if (!target) return;
+      if (rootRef.current?.contains(target)) return;
+      if (target.closest('[data-testid^="filter-panel-"]')) return;
+      setActiveId(null);
+    };
+    document.addEventListener('pointerdown', closeIfOutside, true);
+    return () => document.removeEventListener('pointerdown', closeIfOutside, true);
+  }, [activeId]);
+
   const panel = active ? (
         <div
           className={`rounded-2xl border border-slate-100 bg-white shadow-sm ${
             panelPortal
-              ? 'z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
+              ? 'fixed z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
               : panelToRail
                 ? 'z-[70] overflow-visible rounded-2xl p-2 shadow-xl'
               : popover
