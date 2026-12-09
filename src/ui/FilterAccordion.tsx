@@ -95,10 +95,8 @@ export function FilterAccordion({
       return;
     }
     const update = (): void => {
-      const rootRect = rootRef.current?.getBoundingClientRect();
-      if (!rootRect) return;
-      const tileEl = rootRef.current?.querySelector(`[data-testid="filter-tile-${active.id}"]`);
-      const rect = tileEl?.getBoundingClientRect() ?? rootRect;
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (!rect) return;
       const preferred = window.innerWidth >= 640 ? 560 : 416;
       const width = Math.min(preferred, window.innerWidth - 16);
       const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
