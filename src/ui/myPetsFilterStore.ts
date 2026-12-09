@@ -130,7 +130,6 @@ let heightRange =
     : hasLegacyFullHeight && !hasLegacyZeroHeight
       ? { min: 100, max: 100 }
       : { ...DEFAULT_HEIGHT_RANGE });
-let filtersOpen = true;
 
 /**
  * 卡片身高 / 体重的显示单位（2026-11-18 用户口径：只是显示开关，**不参与筛选**）。
@@ -197,10 +196,6 @@ export function getMyPetsSelected(): ReadonlySet<string> {
   return selected;
 }
 
-export function getMyPetsFiltersOpen(): boolean {
-  return filtersOpen;
-}
-
 export function getMyPetsHeightRange(): HeightRange {
   return { ...heightRange };
 }
@@ -223,11 +218,6 @@ export function setMyPetsHeightRange(next: HeightRange): void {
   const min = Math.max(0, Math.min(100, Number.isFinite(next.min) ? next.min : 0));
   const max = Math.max(0, Math.min(100, Number.isFinite(next.max) ? next.max : 100));
   heightRange = min <= max ? { min, max } : { min: max, max: min };
-  commit();
-}
-
-export function setMyPetsFiltersOpen(next: boolean): void {
-  filtersOpen = next;
   commit();
 }
 
@@ -298,7 +288,6 @@ export function clearInventoryFilters(): void {
 
 export function useMyPetsFilters(): {
   selected: ReadonlySet<string>;
-  filtersOpen: boolean;
   heightRange: HeightRange;
   sizeUnit: SizeUnit;
   eggGroupMatchMode: EggGroupMatchMode;
@@ -308,7 +297,6 @@ export function useMyPetsFilters(): {
 } {
   const [value, setValue] = useState({
     selected,
-    filtersOpen,
     // heightRange 直接引用模块里的对象：只有 setMyPetsHeightRange 真正改值时才换新引用。
     // 每次通知都复制新对象的话，依赖它的 useMemo（精灵背包的 visiblePets）在无关重渲染
     // 时也会换新数组，PetList 会把已渲染数量重置回 20 并取消续载（2026-12-02 修复）。
@@ -324,7 +312,6 @@ export function useMyPetsFilters(): {
     const listener = () =>
       setValue({
         selected,
-        filtersOpen,
         heightRange,
         sizeUnit,
         eggGroupMatchMode,
@@ -345,7 +332,6 @@ export function useMyPetsFilters(): {
 /** 供单元测试复位。 */
 export function resetMyPetsFiltersForTest(): void {
   selected = new Set();
-  filtersOpen = false;
   heightRange = { ...DEFAULT_HEIGHT_RANGE };
   sizeUnit = 'percent';
   eggGroupMatchMode = 'multi';
