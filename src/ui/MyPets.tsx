@@ -281,7 +281,7 @@ export function MyPets({
      否则账号为空与否会改变 hook 数量，触发 “Rendered more hooks than during the previous render”。 */
   /** 2026-12-09：身高浮层展开时点外部自动收起。 */
   useEffect(() => {
-    if (!heightOpen) return undefined;
+    if (!heightOpen || window.location.search.includes('keepPanel')) return undefined;
     const closeIfOutside = (event: Event): void => {
       const target = event.target as Element | null;
       if (!target) return;

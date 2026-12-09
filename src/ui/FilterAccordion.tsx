@@ -112,7 +112,7 @@ export function FilterAccordion({
   }, [panelPortal, active, activeId]);
   // 2026-12-09：浮层展开时点外部自动收起（不吞掉点击）
   useEffect(() => {
-    if (!activeId) return undefined;
+    if (!activeId || window.location.search.includes('keepPanel')) return undefined;
     const closeIfOutside = (event: Event): void => {
       const target = event.target as Element | null;
       if (!target) return;

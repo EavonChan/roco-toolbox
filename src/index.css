@@ -1804,3 +1804,17 @@ body:has(main[data-testid='dashboard-page']) {
     grid-template-columns: minmax(0, 1fr) 213px;
   }
 }
+
+@media (orientation: landscape) {
+  .collection-rail [data-testid="filter-panel-nature"] [data-testid^="filter-opt-"] {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+@media (orientation: landscape) {
+  .collection-rail [data-testid="filter-nature-target-toggle"] {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
