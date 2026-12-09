@@ -141,6 +141,16 @@ export function EggMatchingHub({
   // 货架 / 订单与服务端同一份快照；未就绪时退回本地演示口径。
   const serverMarket = useServerMarket(me);
   const serverReady = serverMarket.loaded && serverMarket.status === 'ready';
+  /** 服务端真实 listing/订单的蛋 key；蛋仓卡以它为准，避免本地自动挂出造成假「已上架」。 */
+  const serverListedEggIds = useMemo(
+    () => serverReady
+      ? new Set([
+        ...serverMarket.listings.map((listing) => listing.eggKey),
+        ...serverMarket.orders.flatMap((order) => order.eggKey ? [order.eggKey] : []),
+      ])
+      : undefined,
+    [serverReady, serverMarket.listings, serverMarket.orders],
+  );
   const shelfCount = useMemo(() => {
     if (serverReady) {
       return serverMarket.listings.filter((listing) =>
@@ -496,6 +506,7 @@ export function EggMatchingHub({
           backLabel={stockBackLabel ?? '返回换蛋'}
           headerSlot={characterSlot}
           initialSelectedId={focusEggId}
+          listedEggIds={serverListedEggIds}
           onCharacterChange={(character) => setStockCharacter(character)}
         />
       ) : null}

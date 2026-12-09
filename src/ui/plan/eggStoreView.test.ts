@@ -120,6 +120,23 @@ test('AC-A8 / AC-A2：蛋仓只显示背包蛋，家园蛋与已换出的蛋都�
   expect(stockEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['bag-1']);
 });
 
+test('同一物种 3 颗只有第 2 颗已上架：重新采集后只有第 2 颗保持已上架', () => {
+  const id = (value: string) => JSON.stringify(['uid:1', value]);
+  const state = stateOf({
+    eggs: [egg(id('a')), egg(id('b')), egg(id('c'))],
+  });
+  state.eggs[1].listed = true;
+  const raw = (value: string) => ({
+    petName: '布是石', speciesPetId: 3004, externalEggId: value, obtainedAt: '', weightGrams: 0,
+  });
+  const derived = deriveEggStoreState(state, [snapshotOf([raw('a'), raw('b'), raw('c')])], 'A');
+  expect(derived.state.eggs.map((item) => [item.id, item.listed])).toEqual([
+    [id('a'), false],
+    [id('b'), true],
+    [id('c'), false],
+  ]);
+});
+
 test('AC-A8：账号 UUID 与 uid 前缀混用时仍能按账号 / 角色拿到蛋', () => {
   const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
   const state = stateOf({

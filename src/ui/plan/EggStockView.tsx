@@ -107,7 +107,7 @@ export interface EggStockViewProps {
  * - 家园页「我的蛋仓」→ `EggStockView` 里的 `StockBody`；
  * - 换蛋页「蛋仓」屏 → `EggMatchingHub` 直接传自己的 `api`，避免再起一套同步。
  */
-export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange, initialSelectedId }: {
+export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange, initialSelectedId, listedEggIds }: {
   api: ReturnType<typeof useEggMatching>;
   groupId: string;
   me: string;
@@ -119,6 +119,7 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
   headerSlot?: HTMLElement | null;
   onCharacterChange?: (character: string, characters: readonly { key: string; name: string; count: number }[]) => void;
   initialSelectedId?: string | null;
+  listedEggIds?: ReadonlySet<string>;
 }) {
   const landscape = useLandscape();
   /**
@@ -177,6 +178,7 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           accountId={me}
           gameAccountKey={activeCharacter}
           initialSelectedId={initialSelectedId}
+          listedEggIds={listedEggIds}
           species={species}
           busy={api.busy}
           stale={derived.stale}
