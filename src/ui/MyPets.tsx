@@ -686,7 +686,7 @@ export function MyPets({
                   : `${formatPercent(heightRange.min)}–${formatPercent(heightRange.max)}`}
               </span>
             ) : (
-              <span className="text-[9px] font-normal text-slate-300">不限</span>
+              <span className="filter-tile-hint text-[9px] font-normal text-slate-300">不限</span>
             )}
             <span
               aria-hidden="true"

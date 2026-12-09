@@ -218,7 +218,7 @@ export function FilterAccordion({
               </span>
               <span className="flex items-center gap-1">
                 {d.selected.length === 0 ? (
-                  <span className="text-[9px] font-normal text-slate-300">{emptyHint}</span>
+                  <span className="filter-tile-hint text-[9px] font-normal text-slate-300">{emptyHint}</span>
                 ) : (
                   <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-semibold text-white">
                     {d.selected.length}

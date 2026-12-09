@@ -1638,3 +1638,25 @@ body:has(main[data-testid='dashboard-page']) {
     overflow-y: auto;
   }
 }
+
+/* 2026-12-09：横屏第 3 行只有约 206px，身高/性格/蛋组三个入口压窄才能不折行 */
+@media (orientation: landscape) {
+  .collection-rail [data-testid="inventory-primary-filters"] {
+    gap: 0.15rem;
+    flex-wrap: nowrap;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] button {
+    font-size: 9px;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    gap: 0.15rem;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] button span {
+    font-size: 9px;
+  }
+}
+
+/* 2026-12-09：横屏第 3 行窄，未选中时的「不限」摘要收起，只留名称 + 箭头 */
+@media (orientation: landscape) {
+  .collection-rail .filter-tile-hint { display: none; }
+}
