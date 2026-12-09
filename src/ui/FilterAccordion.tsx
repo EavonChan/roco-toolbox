@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 
 export interface AccordionOption<V extends string> {
@@ -41,6 +42,8 @@ export function FilterAccordion({
   popover = false,
   centered = false,
   tileColumns = 2,
+  compact = false,
+  panelPortal = false,
 }: {
   dimensions: AccordionDimension<string>[];
   emptyHint?: string;
@@ -49,81 +52,57 @@ export function FilterAccordion({
   centered?: boolean;
   /** 头部瓦片每行几个（inline 默认 2，集市要 3） */
   tileColumns?: 2 | 3;
+  /** 紧凑：瓦片按内容宽度排成一行，不拉满整行（2026-12-09 集市对齐背包页） */
+  compact?: boolean;
+  /** 展开面板用 portal 居中渲染，可突破父容器宽度（2026-12-09 集市性格/蛋组） */
+  panelPortal?: boolean;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const active = dimensions.find((d) => d.id === activeId) ?? null;
-
-  return (
-    <div className={inline ? 'relative min-w-0 flex-1' : ''}>
-      <div className={inline ? (tileColumns === 3 ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-2 gap-1') : 'grid grid-cols-3 gap-2'}>
-        {dimensions.map((d) => {
-          const open = d.id === activeId;
-          return (
-            <button
-              key={d.id}
-              type="button"
-              aria-expanded={open}
-              onClick={() => setActiveId(open ? null : d.id)}
-              data-testid={`filter-tile-${d.id}`}
-              className={`relative flex items-center ${
-                centered ? 'justify-center' : 'justify-between'
-              } rounded-lg border text-left transition ${
-                inline
-                  ? 'min-h-[28px] gap-1 px-2 py-1'
-                  : 'min-h-[36px] gap-1.5 px-2.5 py-1.5'
-              } ${
-                open
-                  ? 'border-emerald-100 bg-emerald-50'
-                  : 'border-transparent bg-slate-50 active:scale-[.97]'
-              } ${d.fullWidth ? (inline ? 'col-span-2' : 'col-span-3') : ''}`}
-            >
-              <span
-                className={`${inline ? 'text-[10px]' : 'text-xs'} ${
-                  open ? 'font-semibold text-emerald-600' : 'font-medium text-slate-600'
-                }`}
-              >
-                {d.label}
-              </span>
-              <span className="flex items-center gap-1">
-                {d.selected.length === 0 ? (
-                  <span className="text-[9px] font-normal text-slate-300">{emptyHint}</span>
-                ) : (
-                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-semibold text-white">
-                    {d.selected.length}
-                  </span>
-                )}
-                <span className={`text-[10px] text-slate-300 transition-transform ${open ? 'rotate-180' : ''}`}>
-                  ▼
-                </span>
-              </span>
-              {open ? (
-                <span className="absolute bottom-1.5 left-3 right-3 h-0.5 rounded-full bg-emerald-500" aria-hidden />
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-
-      {active ? (
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** panelPortal 模式：贴合触发元素下方定位（2026-12-09 标注），宽度可突破父容器 */
+  const [portalPos, setPortalPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!panelPortal || !active) {
+      setPortalPos(null);
+      return;
+    }
+    const update = (): void => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const preferred = window.innerWidth >= 640 ? 560 : 416;
+      const width = Math.min(preferred, window.innerWidth - 16);
+      const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
+      setPortalPos({ top: rect.bottom + 4, left, width });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [panelPortal, active, activeId]);
+  const panel = active ? (
         <div
           className={`rounded-2xl border border-slate-100 bg-white shadow-sm ${
-            popover
-              ? 'absolute left-1/2 right-auto top-full z-30 mt-1.5 w-[calc(100vw-2rem)] max-w-[28rem] -translate-x-1/2 max-h-[70vh] overflow-y-auto p-2 shadow-xl'
-              : inline
-                ? 'mt-1.5 p-2'
-                : 'mt-2 p-3'
+            panelPortal
+              ? 'fixed z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
+              : popover
+                ? 'absolute left-1/2 right-auto top-full z-30 mt-1.5 w-[calc(100vw-2rem)] max-w-[28rem] -translate-x-1/2 max-h-[70vh] overflow-y-auto p-2 shadow-xl'
+                : inline
+                  ? 'mt-1.5 p-2'
+                  : 'mt-2 p-3'
           }`}
           data-testid={`filter-panel-${active.id}`}
+          style={panelPortal && portalPos ? { top: portalPos.top, left: portalPos.left, width: portalPos.width } : undefined}
         >
-          {!popover || active.headerActions || !active.hideClear ? (
+          {active.headerActions || !active.hideClear ? (
             <div
               className={`relative flex items-center px-0.5 ${
                 centered ? 'justify-center' : 'justify-between'
               } ${inline ? 'pb-1' : 'pb-2'}`}
             >
-              {!popover ? (
-                <span className="text-xs font-medium text-slate-700">{active.label}</span>
-              ) : null}
               {active.headerActions ? (
                 <div
                   className={`flex items-center gap-1 ${
@@ -194,7 +173,61 @@ export function FilterAccordion({
             </div>
           )}
         </div>
-      ) : null}
+  ) : null;
+
+  return (
+    <div ref={rootRef} className={inline ? (compact ? 'min-w-0 shrink-0' : 'min-w-0 flex-1') : ''}>
+      <div className={inline ? (compact ? 'flex flex-nowrap items-center gap-1' : (tileColumns === 3 ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-2 gap-1')) : 'grid grid-cols-3 gap-2'}>
+        {dimensions.map((d) => {
+          const open = d.id === activeId;
+
+  return (
+            <button
+              key={d.id}
+              type="button"
+              aria-expanded={open}
+              onClick={() => setActiveId(open ? null : d.id)}
+              data-testid={`filter-tile-${d.id}`}
+              className={`relative flex items-center ${
+                centered ? 'justify-center' : 'justify-between'
+              } rounded-lg border text-left transition ${
+                inline
+                  ? 'min-h-[28px] gap-1 px-2 py-1'
+                  : 'min-h-[36px] gap-1.5 px-2.5 py-1.5'
+              } ${
+                open
+                  ? 'border-emerald-100 bg-emerald-50'
+                  : 'border-transparent bg-slate-50 active:scale-[.97]'
+              } ${d.fullWidth ? (inline ? 'col-span-2' : 'col-span-3') : ''}`}
+            >
+              <span
+                className={`${inline ? 'text-[10px]' : 'text-xs'} ${
+                  open ? 'font-semibold text-emerald-600' : 'font-medium text-slate-600'
+                }`}
+              >
+                {d.label}
+              </span>
+              <span className="flex items-center gap-1">
+                {d.selected.length === 0 ? (
+                  <span className="text-[9px] font-normal text-slate-300">{emptyHint}</span>
+                ) : (
+                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-semibold text-white">
+                    {d.selected.length}
+                  </span>
+                )}
+                <span className={`text-[10px] text-slate-300 transition-transform ${open ? 'rotate-180' : ''}`}>
+                  ▼
+                </span>
+              </span>
+              {open ? (
+                <span className="absolute bottom-1.5 left-3 right-3 h-0.5 rounded-full bg-emerald-500" aria-hidden />
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {panelPortal && panel ? createPortal(panel, document.body) : panel}
     </div>
   );
 }
