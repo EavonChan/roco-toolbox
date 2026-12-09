@@ -311,7 +311,14 @@ export function MyPets({
         kind: 'nature' as const,
         label: name,
       }));
-    return [...visible, ...missingNatures];
+    // 2026-12-09：蛋组必须列出目录里的全部组（不依赖当前数据里出现过哪些）
+    const missingEggGroups = Object.entries(eggGroupNames)
+      .map(([key, name]) => ({ index: Number(key), name: String(name) }))
+      // 「未发现」是占位组，不作为筛选项（2026-12-09）
+      .filter(({ name }) => name !== '未发现')
+      .filter(({ index }) => !present.has('eggGroup:' + index))
+      .map(({ index, name }) => ({ id: 'eggGroup:' + index, kind: 'eggGroup' as const, label: name }));
+    return [...visible, ...missingNatures, ...missingEggGroups];
   }, [tags]);
 
   /** 身高范围筛选（百分比口径，2026-11-17 起：卡片显示开关不参与筛选）。 */
