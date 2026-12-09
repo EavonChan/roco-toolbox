@@ -99,7 +99,7 @@ export function FilterAccordion({
       if (!rect) return;
       const preferred = window.innerWidth >= 640 ? 560 : 416;
       const width = Math.min(preferred, window.innerWidth - 16);
-      const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
+      const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
       setPortalPos({ top: rect.bottom + 4, left, width });
     };
     update();
