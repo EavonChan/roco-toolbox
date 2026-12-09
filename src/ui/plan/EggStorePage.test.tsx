@@ -108,7 +108,7 @@ function stateS1(): EggWorkflowState {
   };
 }
 
-function Harness({ initial }: { initial: EggWorkflowState }) {
+function Harness({ initial, listedEggIds }: { initial: EggWorkflowState; listedEggIds?: ReadonlySet<string> }) {
   const [state, setState] = useState(initial);
   return (
     <EggStorePage
@@ -116,6 +116,7 @@ function Harness({ initial }: { initial: EggWorkflowState }) {
       accountId="A"
       gameAccountKey="uid:1"
       species={species}
+      listedEggIds={listedEggIds}
       onChange={setState}
     />
   );
@@ -291,6 +292,17 @@ test('S1 待标注：左列候选父母、右列待标注蛋；串窝蛋单独�
   expect(screen.getByTestId('pending-chuanwo')).not.toHaveTextContent('本批剩');
   const chuanwo = screen.getByTestId('pending-chuanwo-egg');
   expect(within(chuanwo).queryByRole('checkbox')).toBeNull();
+});
+
+test('服务端没有 listing 时，本地 listed 不能冒充已上架', () => {
+  const state = { ...emptyEggWorkflow(), eggs: [egg('local-listed', {
+    body: '大块头', voice: 'unknown', labelSource: 'system', listed: true,
+    parents: parentsOf(parent('ll2-m', 3001), [parent('ll2-f', 3004)]),
+  })] };
+  render(<Harness initial={state} listedEggIds={new Set()} />);
+  fireEvent.click(screen.getByTestId('egg-stock-only-tradable'));
+  expect(document.querySelector('[data-testid="egg-card-tradable"]')).toBeNull();
+  expect(within(cardOf('local-listed')).getByTestId('egg-card-status')).toHaveTextContent('待标注');
 });
 
 test('已上架的蛋在详情里标注只读', () => {

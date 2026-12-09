@@ -61,6 +61,8 @@ export interface EggStorePageProps {
   characterSelect?: ReactNode;
   /** 从集市改价弹窗「标注」跳进来时，直接打开这颗蛋。 */
   initialSelectedId?: string | null;
+  /** 服务端实际 listing 的蛋 id；传了就以此覆盖本地 listed，避免假「已上架」。 */
+  listedEggIds?: ReadonlySet<string>;
   /** 批量挂出的服务端接口位（S29）；未接时只走本地叠加层。 */
   onPublishListings?: (eggIds: readonly string[]) => void;
 }
@@ -127,6 +129,7 @@ export function EggStorePage({
   stale = false,
   initialTab = 'stock',
   initialSelectedId = null,
+  listedEggIds,
   busy = false,
   railBack,
   characterSelect,
@@ -143,12 +146,21 @@ export function EggStorePage({
   const [notice, setNotice] = useState('');
   const landscape = useLandscape();
 
-  const stock = useMemo(() => stockEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const withServerListed = (egg: WorkflowEgg): WorkflowEgg => listedEggIds
+    ? { ...egg, listed: listedEggIds.has(egg.id) || listedEggIds.has(egg.capturedEggId ?? '') }
+    : egg;
+  const stock = useMemo(
+    () => stockEggsOf(state, accountId, gameAccountKey).map(withServerListed),
+    [state, accountId, gameAccountKey, listedEggIds],
+  );
   const stockCount = useMemo(
     () => eggStockCountOf(state, accountId, gameAccountKey),
     [state, accountId, gameAccountKey],
   );
-  const pending = useMemo(() => pendingEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const pending = useMemo(
+    () => pendingEggsOf(state, accountId, gameAccountKey).map(withServerListed),
+    [state, accountId, gameAccountKey, listedEggIds],
+  );
   const chuanwo = useMemo(() => chuanwoEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
   const pairs = useMemo(
     () => candidatePairsOf(state, accountId, gameAccountKey, species),
@@ -157,7 +169,8 @@ export function EggStorePage({
   const birth = useMemo(() => (state.birthLog ?? [])
     .filter((record) => record.accountId === accountId && record.gameAccountKey === gameAccountKey)
     .sort((a, b) => b.firstSeenAt - a.firstSeenAt), [state, accountId, gameAccountKey]);
-  const selected = state.eggs.find((egg) => egg.id === selectedId) ?? null;
+  const selectedBase = state.eggs.find((egg) => egg.id === selectedId) ?? null;
+  const selected = selectedBase ? withServerListed(selectedBase) : null;
   const listConfirm = batchListConfirmOf(stock);
 
   const change = (next: EggWorkflowState) => {
