@@ -1728,11 +1728,17 @@ body:has(main[data-testid='dashboard-page']) {
     flex-wrap: nowrap;
     gap: 0.15rem;
   }
-  .collection-rail [data-testid="egg-group-match-mode"] button {
+  .collection-rail [data-testid="egg-group-match-mode"] button,
+  .collection-rail [data-testid="egg-group-match-mode"] > * {
+    flex: 1 1 0;
+    min-width: 0;
     font-size: 9px;
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
     min-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* 蛋组浮层：5 列排布，14 个组一屏可见（高度不超视口） */
   .collection-rail [data-testid="filter-panel-eggGroup"] .grid {
