@@ -37,7 +37,7 @@ import {
   setMyPetsSelected,
   setMyPetsSizeUnit,
   setMyPetsCardDetail,
-  setMyPetsShowEggGroups,
+  setMyPetsCardLabel,
   useMyPetsFilters,
 } from './myPetsFilterStore';
 import { useLandscape, usePhoneLandscape, useSixteenTenLandscape } from './useWideLandscape';
@@ -235,7 +235,7 @@ export function MyPets({
     sizeUnit,
     eggGroupMatchMode,
     detailMetric,
-    showEggGroups,
+    cardLabel,
   } = useMyPetsFilters();
   const [showAllNatures, setShowAllNatures] = useState(false);
   /** 身高筛选默认收起（2026-12-09 标注：改成折叠按钮），展开后才渲染输入框 */
@@ -489,6 +489,89 @@ export function MyPets({
     };
   });
 
+  /** 2026-12-09：横屏三行头部的零件，从页头/正文里提出来复用。 */
+  const genderFilter = (
+    <FilterOptionRow
+    kind="gender"
+    tags={tagsOfKind('gender', ['公', '母'])}
+    selected={selected}
+    counts={facetCounts}
+    onToggle={toggle}
+    className="shrink-0"
+    />
+  );
+
+  const rarityFilter = (
+    <div className="shrink-0" data-testid="pet-rarity-filter">
+    <FilterOptionRow
+    kind="shiny"
+    tags={tagsOfKind('shiny', ['炫彩', '异色', '异色炫彩'])}
+    selected={selected}
+    counts={facetCounts}
+    onToggle={toggle}
+    compact
+    className="shrink-0"
+    />
+    </div>
+  );
+
+  /** 卡片显示切换（百分比/数值、编号/蛋组），横屏第一行用。 */
+  const cardSizeToggle = (
+    <div
+    className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap"
+    data-testid="card-size-display"
+    >
+    <span className="flex items-center gap-0.5 rounded-md bg-slate-100 p-0.5">
+    {(
+    [
+    ['percent', '百分比'],
+    ['value', '数值'],
+    ] as const
+    ).map(([value, text]) => (
+    <button
+    key={value}
+    type="button"
+    aria-pressed={sizeUnit === value}
+    onClick={() => setMyPetsSizeUnit(value)}
+    className={`min-h-[23px] whitespace-nowrap rounded px-1.5 text-[10px] font-medium transition ${
+    sizeUnit === value ? 'bg-emerald-500 text-on-accent shadow' : 'text-slate-500'
+    }`}
+    data-testid={`card-size-${value}`}
+    >
+    {text}
+    </button>
+    ))}
+    </span>
+    </div>
+  );
+
+  /** 2026-12-09：卡片标签二选一滑块——图鉴编号 / 蛋组。 */
+  const eggGroupsToggle = (
+    <span
+      className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md bg-slate-100 p-0.5"
+      data-testid="card-label-toggle"
+    >
+      {([['number', '编号'], ['eggGroup', '蛋组']] as const).map(([value, text]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={cardLabel === value}
+          onClick={() => setMyPetsCardLabel(value)}
+          className={`min-h-[23px] whitespace-nowrap rounded px-1.5 text-[10px] font-medium transition ${cardLabel === value ? 'bg-emerald-500 text-on-accent shadow' : 'text-slate-500'}`}
+          data-testid={`card-label-${value}`}
+        >
+          {text}
+        </button>
+      ))}
+    </span>
+  );
+
+  /** 2026-12-09：清除/重置逻辑抽出来，横屏三行头部里重置按钮复用。 */
+  const clearAllFilters = () => {
+    clearInventoryFilters();
+    setNameQuery('');
+  };
+
   const filterRail = (
     <div
       className={`collection-rail space-y-1${filtersOnly || phoneLandscape ? ' inventory-filter-only-rail' : ''}`}
@@ -510,54 +593,42 @@ export function MyPets({
         title={`筛选${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
         dense
         collapsible={false}
-        onClear={() => {
-          clearInventoryFilters();
-          setNameQuery('');
-        }}
+        onClear={clearAllFilters}
         clearLabel={`重置${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
         testId="pet-filters"
         toggleTestId="pet-filters-toggle"
         clearTestId="pet-filters-reset"
         summary={selectedLabels.length > 0 ? `已选：${selectedLabels.join('、')}` : undefined}
         summaryTestId="pet-filters-selected"
+        headerOverride={phoneLandscape ? (
+          <div className="space-y-1">
+            {/* 2026-12-09 横屏第一行：百分比/数值 ｜ 编号/蛋组 ｜ 重置 */}
+            <div className="flex flex-wrap items-center gap-1" data-testid="inventory-row-1">
+              {cardSizeToggle}
+              {eggGroupsToggle}
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                data-testid="pet-filters-reset"
+                className="ml-auto min-h-[23px] shrink-0 whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-1.5 text-[10px] font-medium text-red-600"
+              >
+                {`重置${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
+              </button>
+            </div>
+            {/* 2026-12-09 横屏第二行：公 ｜ 母 ｜ 特殊奖牌 */}
+            <div className="flex flex-wrap items-center gap-1" data-testid="inventory-row-2">
+              {genderFilter}
+              {rarityFilter}
+            </div>
+          </div>
+        ) : undefined}
         headerExtra={
           <>
-            {/* 2026-12-09 标注：公母挪到「百分比 / 数值」左侧 */}
-            <FilterOptionRow
-              kind="gender"
-              tags={tagsOfKind('gender', ['公', '母'])}
-              selected={selected}
-              counts={facetCounts}
-              onToggle={toggle}
-              className="shrink-0"
-            />
+            {!phoneLandscape ? genderFilter : null}
+            {cardSizeToggle}
+
             {/* 卡片显示方式：身高和体重共用一个「百分比 / 数值」开关（只改卡片写法，不参与筛选） */}
-            <div
-              className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap"
-              data-testid="card-size-display"
-            >
-              <span className="flex items-center gap-0.5 rounded-md bg-slate-100 p-0.5">
-                {(
-                  [
-                    ['percent', '百分比'],
-                    ['value', '数值'],
-                  ] as const
-                ).map(([value, text]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={sizeUnit === value}
-                    onClick={() => setMyPetsSizeUnit(value)}
-                    className={`min-h-[23px] whitespace-nowrap rounded px-1.5 text-[10px] font-medium transition ${
-                      sizeUnit === value ? 'bg-emerald-500 text-on-accent shadow' : 'text-slate-500'
-                    }`}
-                    data-testid={`card-size-${value}`}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </span>
-            </div>
+
             {/* 竖屏四列卡：详情行只显示一个成长数据（原型默认体重，2026-11-30 用户口径） */}
             <div
               className="flex shrink-0 flex-nowrap items-center gap-0.5 whitespace-nowrap rounded-md bg-slate-100 p-0.5"
@@ -583,20 +654,8 @@ export function MyPets({
                 </button>
               ))}
             </div>
-            {/* 蛋组标签默认隐藏，顶部按钮切换（原型「实现提醒」） */}
-            <button
-              type="button"
-              aria-pressed={showEggGroups}
-              onClick={() => setMyPetsShowEggGroups(!showEggGroups)}
-              className={`min-h-[23px] shrink-0 whitespace-nowrap rounded-md border px-1.5 text-[10px] font-medium transition ${
-                showEggGroups
-                  ? 'border-emerald-500 bg-emerald-500 text-on-accent shadow'
-                  : 'border-slate-200 bg-slate-100 text-slate-500'
-              }`}
-              data-testid="card-egg-groups-toggle"
-            >
-              蛋组
-            </button>
+            {eggGroupsToggle}
+
           </>
         }
       >
@@ -606,17 +665,8 @@ export function MyPets({
           className="relative flex min-w-0 flex-nowrap items-center gap-1"
           data-testid="inventory-primary-filters"
         >
-          <div className="shrink-0" data-testid="pet-rarity-filter">
-            <FilterOptionRow
-              kind="shiny"
-              tags={tagsOfKind('shiny', ['炫彩', '异色', '异色炫彩'])}
-              selected={selected}
-              counts={facetCounts}
-              onToggle={toggle}
-              compact
-              className="shrink-0"
-            />
-          </div>
+          {!phoneLandscape ? rarityFilter : null}
+
           <button
             type="button"
             aria-expanded={heightOpen}

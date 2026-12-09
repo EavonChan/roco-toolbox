@@ -36,6 +36,8 @@ interface PersistedFilter {
   detailMetric?: unknown;
   /** 竖屏卡是否显示蛋组标签（2026-11-30 用户口径，默认隐藏） */
   showEggGroups?: unknown;
+  /** 2026-12-09：卡片标签二选一——图鉴编号 / 蛋组 */
+  cardLabel?: unknown;
 }
 
 const readPersisted = (): PersistedFilter => {
@@ -164,6 +166,9 @@ let detailMetric: CardDetailMetric = persisted.detailMetric === 'weight' ? 'weig
 
 /** 竖屏卡是否显示蛋组标签（原型默认隐藏，由顶部「蛋组」按钮切换）。 */
 let showEggGroups = persisted.showEggGroups === true;
+/** 2026-12-09：“编号 / 蛋组”滑块的选中值（默认蛋组，沿用旧行为） */
+let cardLabel: 'number' | 'eggGroup' =
+  persisted.cardLabel === 'number' ? 'number' : 'eggGroup';
 
 const listeners = new Set<Listener>();
 
@@ -178,6 +183,7 @@ const persist = (): void => {
     // 竖屏卡显示口径：体重/身高、蛋组显隐（2026-11-30 用户口径）
     if (detailMetric !== 'height') value.detailMetric = detailMetric;
     if (showEggGroups) value.showEggGroups = true;
+    if (cardLabel === 'number') value.cardLabel = 'number';
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(value),
@@ -198,6 +204,15 @@ export function getMyPetsSelected(): ReadonlySet<string> {
 
 export function getMyPetsHeightRange(): HeightRange {
   return { ...heightRange };
+}
+
+export function getMyPetsCardLabel(): 'number' | 'eggGroup' {
+  return cardLabel;
+}
+
+export function setMyPetsCardLabel(next: 'number' | 'eggGroup'): void {
+  cardLabel = next;
+  commit();
 }
 
 export function getMyPetsEggGroupMatchMode(): EggGroupMatchMode {
@@ -294,6 +309,7 @@ export function useMyPetsFilters(): {
   columns: CardColumns;
   detailMetric: CardDetailMetric;
   showEggGroups: boolean;
+  cardLabel: 'number' | 'eggGroup';
 } {
   const [value, setValue] = useState({
     selected,
@@ -306,6 +322,7 @@ export function useMyPetsFilters(): {
     columns,
     detailMetric,
     showEggGroups,
+    cardLabel,
   });
 
   useEffect(() => {
@@ -318,6 +335,7 @@ export function useMyPetsFilters(): {
         columns,
         detailMetric,
         showEggGroups,
+        cardLabel,
       });
     listeners.add(listener);
     listener();
