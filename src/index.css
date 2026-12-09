@@ -1750,21 +1750,3 @@ body:has(main[data-testid='dashboard-page']) {
   }
 }
 
-/* 2026-12-09：性格分组每行 6 个（属性 + 5 个性格），30 个一页显示完 */
-@media (orientation: landscape) {
-  .collection-rail [data-testid^="filter-nature-group-"] > div {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0.08rem;
-  }
-  .collection-rail [data-testid^="filter-nature-group-"] button {
-    min-width: 0;
-    min-height: 18px;
-    padding-left: 0.05rem;
-    padding-right: 0.05rem;
-    font-size: 8.5px;
-    white-space: nowrap;
-    overflow: visible;
-    text-overflow: clip;
-  }
-}
