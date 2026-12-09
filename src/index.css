@@ -1785,11 +1785,7 @@ body:has(main[data-testid='dashboard-page']) {
 
 /* 2026-12-09：横屏收集页父容器与仿真页同宽（去掉左右内边距），列比例按仿真页 2.79:1 */
 @media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
-  body .collection-scope > main {
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-  }
   .collection-layout {
-    grid-template-columns: minmax(0, 2.755fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
   }
 }
