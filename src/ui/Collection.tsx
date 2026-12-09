@@ -206,7 +206,7 @@ export function Collection({
     return () => window.clearTimeout(timer);
   }, [orientationHint]);
 
-  /** 竖屏入口：放在精灵背包筛选头部「百分比 / 数值」左侧；竖屏点它只提示横屏，人留在精灵背包 */
+  /** 竖屏入口：放在精灵背包搜索框右侧（2026-12-09 标注）；竖屏点它只提示横屏，人留在精灵背包 */
   const simEntry = !landscape ? (
     <button
       type="button"
