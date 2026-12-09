@@ -279,6 +279,21 @@ export function MyPets({
   const sixteenTen = useSixteenTenLandscape();
   /* 2026-12-05：横屏筛选栏吃掉滚动（事件委派）。必须放在所有早退之前，
      否则账号为空与否会改变 hook 数量，触发 “Rendered more hooks than during the previous render”。 */
+  /** 2026-12-09：身高浮层展开时点外部自动收起。 */
+  useEffect(() => {
+    if (!heightOpen) return undefined;
+    const closeIfOutside = (event: Event): void => {
+      const target = event.target as Element | null;
+      if (!target) return;
+      if (target.closest('[data-testid="height-filter-toggle"]')) return;
+      if (target.closest('[data-testid="height-filter-panel"]')) return;
+      if (target.closest('[data-testid="height-filter-section"]')) return;
+      setHeightOpen(false);
+    };
+    document.addEventListener('pointerdown', closeIfOutside, true);
+    return () => document.removeEventListener('pointerdown', closeIfOutside, true);
+  }, [heightOpen]);
+
   useNoScrollThrough(landscape || phoneLandscape);
   /**
    * 卡片比例两态一致（2026-12-02 用户口径）：16:10 以上横屏展开筛选排 4 列、

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 
@@ -110,6 +110,20 @@ export function FilterAccordion({
       window.removeEventListener('scroll', update, true);
     };
   }, [panelPortal, active, activeId]);
+  // 2026-12-09：浮层展开时点外部自动收起（不吞掉点击）
+  useEffect(() => {
+    if (!activeId) return undefined;
+    const closeIfOutside = (event: Event): void => {
+      const target = event.target as Element | null;
+      if (!target) return;
+      if (rootRef.current?.contains(target)) return;
+      if (target.closest('[data-testid^="filter-panel-"]')) return;
+      setActiveId(null);
+    };
+    document.addEventListener('pointerdown', closeIfOutside, true);
+    return () => document.removeEventListener('pointerdown', closeIfOutside, true);
+  }, [activeId]);
+
   const panel = active ? (
         <div
           className={`rounded-2xl border border-slate-100 bg-white shadow-sm ${
