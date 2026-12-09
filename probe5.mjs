@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 425, height: 871 } });
+await page.goto('http://127.0.0.1:5173/?mock=group', { waitUntil: 'networkidle' });
+await page.waitForTimeout(2000);
+await page.getByTestId('tour-skip').click({ force: true }).catch(() => {});
+await page.waitForTimeout(600);
+await page.screenshot({ path: '/tmp/v-plan.png' });
+await page.getByTestId('egg-hub-entry-stock').click({ force: true });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: '/tmp/v-stock.png' });
+const t = await page.evaluate(() => document.body.innerText);
+console.log('STOCK', t.slice(0, 420).replace(/\n+/g, ' | '));
+await page.getByTestId('egg-batch-list').click({ force: true }).catch(() => {});
+await page.waitForTimeout(800);
+await page.screenshot({ path: '/tmp/v-sheet.png' });
+await browser.close();

@@ -44,7 +44,7 @@ export function EggGroupModeActions({
             disabled={disabled}
             title={disabled ? '请先在多选模式下将已选蛋组减至两个以内' : undefined}
             onClick={() => onModeChange(value)}
-            className={`min-h-[30px] min-w-[6.5rem] shrink-0 rounded-md border px-3 py-1 text-[11px] transition disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`min-h-[26px] min-w-[3.25rem] shrink-0 rounded-md border px-2 py-0.5 text-[10px] transition disabled:cursor-not-allowed disabled:opacity-40 ${
               mode === value
                 ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
                 : 'border-slate-200 bg-slate-50 font-medium text-slate-500'
@@ -58,7 +58,7 @@ export function EggGroupModeActions({
       <button
         type="button"
         onClick={onClear}
-        className="min-h-[30px] min-w-[4.5rem] shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-emerald-600 transition"
+        className="min-h-[26px] min-w-[2.75rem] shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-emerald-600 transition"
         data-testid="egg-group-clear"
       >
         清除

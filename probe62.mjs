@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 425, height: 871 } });
+const skip = async () => { for (let i = 0; i < 6; i++) { const b = page.getByTestId('tour-skip'); if (!(await b.count())) break; await b.first().click({ force: true }).catch(() => {}); await page.waitForTimeout(200); } };
+await page.goto('http://127.0.0.1:5173/?mock=group', { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+await skip();
+await page.getByTestId('egg-hub-tab-market').click({ force: true });
+await page.waitForTimeout(800);
+await page.getByTestId('egg-hub-entry-shelf').click({ force: true });
+await page.waitForTimeout(900);
+console.log('SHELF_CARDS', await page.getByTestId('market-my-listing').count());
+await page.screenshot({ path: '/tmp/pr-my-shelf.png' });
+await page.getByTestId('egg-hub-entry-orders').click({ force: true });
+await page.waitForTimeout(900);
+console.log('ORDER_CARDS', await page.getByTestId('market-my-order').count());
+await page.screenshot({ path: '/tmp/pr-my-orders.png' });
+await browser.close();

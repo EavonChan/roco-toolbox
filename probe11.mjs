@@ -1,0 +1,23 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 425, height: 871 } });
+await page.goto('http://127.0.0.1:5173/?mock=group', { waitUntil: 'networkidle' });
+await page.waitForTimeout(1800);
+for (let i = 0; i < 5; i++) { const b = page.getByTestId('tour-skip'); if (!(await b.count())) break; await b.first().click({ force: true }).catch(() => {}); await page.waitForTimeout(300); }
+await page.getByTestId('egg-hub-tab-market').click({ force: true });
+await page.waitForTimeout(1000);
+await page.screenshot({ path: '/tmp/f-search-row.png' });
+const row = await page.evaluate(() => [...(document.querySelector('[data-testid="market-search-row"]')?.children || [])].map(e => e.getAttribute('data-testid') || e.textContent?.trim().slice(0,12)));
+console.log('SEARCH_ROW', JSON.stringify(row));
+await page.getByTestId('market-filters-toggle').click({ force: true });
+await page.waitForTimeout(500);
+await page.screenshot({ path: '/tmp/f-filters.png' });
+const hasGreen = await page.getByTestId('market-filter-green-nest').count();
+const uncollectedInSearch = await page.evaluate(() => !!document.querySelector('[data-testid="market-search-row"] [data-testid="market-filter-uncollected"]'));
+console.log('GREEN', hasGreen, 'UNCOLLECTED_IN_SEARCH', uncollectedInSearch);
+await page.getByTestId('market-sort-toggle').click({ force: true });
+await page.waitForTimeout(400);
+await page.screenshot({ path: '/tmp/f-sort.png' });
+const sortItems = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="market-sort-"]')].map(e => e.getAttribute('data-testid')));
+console.log('SORT_ITEMS', JSON.stringify(sortItems));
+await browser.close();

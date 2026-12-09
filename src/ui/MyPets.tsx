@@ -33,7 +33,6 @@ import { useOwnedPets } from './useOwnedPets';
 import {
   clearInventoryFilters,
   setMyPetsEggGroupMatchMode,
-  setMyPetsFiltersOpen,
   setMyPetsHeightRange,
   setMyPetsSelected,
   setMyPetsSizeUnit,
@@ -232,7 +231,6 @@ export function MyPets({
   // 筛选状态提升到模块级 store：切页签 / 切视角都不丢（2026-10-04 用户拍板）
   const {
     selected,
-    filtersOpen,
     heightRange,
     sizeUnit,
     eggGroupMatchMode,
@@ -240,6 +238,8 @@ export function MyPets({
     showEggGroups,
   } = useMyPetsFilters();
   const [showAllNatures, setShowAllNatures] = useState(false);
+  /** 身高筛选默认收起（2026-12-09 标注：改成折叠按钮），展开后才渲染输入框 */
+  const [heightOpen, setHeightOpen] = useState(false);
   // 搜索是本次会话的临时查看条件（切页保留、重启清空），放 listViewStore
   const nameQuery = usePersonalList('inventory-all').query;
   const setNameQuery = (value: string) => setPersonalQuery('inventory-all', value);
@@ -482,7 +482,8 @@ export function MyPets({
       actionsRow: kind === 'eggGroup' ? eggGroupModeActions : undefined,
       content: kind === 'nature' ? natureContent : undefined,
       centerOptions: kind === 'eggGroup',
-      columns: kind === 'eggGroup' ? 4 as const : undefined,
+      // 横屏筛选页只有约 230px：蛋组 4 列会把三字组名截断，窄栏改 3 列（2026-12-09）
+      columns: kind === 'eggGroup' ? ((phoneLandscape ? 3 : 4) as 3 | 4) : undefined,
       hideClear: kind === 'nature' || kind === 'eggGroup',
     };
   });
@@ -492,19 +493,22 @@ export function MyPets({
       className={`collection-rail space-y-1${filtersOnly || phoneLandscape ? ' inventory-filter-only-rail' : ''}`}
       data-testid="inventory-filter-rail"
     >
-          {/* 搜索常显、独立于高级筛选（2026-10-24 统一控件） */}
-          <SearchField
-        label="搜索精灵名"
-        value={nameQuery}
-        onValueChange={setNameQuery}
-        placeholder="搜索精灵名"
-        testId="pet-name-search"
-      />
+          {/* 搜索常显、独立于高级筛选（2026-10-24 统一控件）；竖屏的「仿真背包」入口在搜索框右侧（2026-12-09） */}
+          <div className="flex items-center gap-1" data-testid="pet-search-row">
+            <SearchField
+              className="min-w-0 flex-1"
+              label="搜索精灵名"
+              value={nameQuery}
+              onValueChange={setNameQuery}
+              placeholder="搜索精灵名"
+              testId="pet-name-search"
+            />
+            {simEntry}
+          </div>
       <FilterPanel
         title={`筛选${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
         dense
-        open={filtersOpen}
-        onOpenChange={setMyPetsFiltersOpen}
+        collapsible={false}
         onClear={() => {
           clearInventoryFilters();
           setNameQuery('');
@@ -517,7 +521,15 @@ export function MyPets({
         summaryTestId="pet-filters-selected"
         headerExtra={
           <>
-            {simEntry}
+            {/* 2026-12-09 标注：公母挪到「百分比 / 数值」左侧 */}
+            <FilterOptionRow
+              kind="gender"
+              tags={tagsOfKind('gender', ['公', '母'])}
+              selected={selected}
+              counts={facetCounts}
+              onToggle={toggle}
+              className="shrink-0"
+            />
             {/* 卡片显示方式：身高和体重共用一个「百分比 / 数值」开关（只改卡片写法，不参与筛选） */}
             <div
               className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap"
@@ -587,20 +599,12 @@ export function MyPets({
           </>
         }
       >
-        {/* 卡片显示方式已上移到筛选面板上方：身高和体重共用一个百分比 / 数值开关（2026-11-18 用户口径） */}
+        {
+          /* 稀有在前；身高折叠按钮紧贴性格瓦片左侧（2026-12-09 标注） */}
         <div
           className="relative flex min-w-0 flex-nowrap items-center gap-1"
           data-testid="inventory-primary-filters"
         >
-          <FilterOptionRow
-            kind="gender"
-            tags={tagsOfKind('gender', ['公', '母'])}
-            selected={selected}
-            counts={facetCounts}
-            onToggle={toggle}
-            className="shrink-0"
-          />
-          {/* 稀有和公母 / 性格 / 蛋组同一行，不再单独占一行（2026-11-18 用户口径） */}
           <div className="shrink-0" data-testid="pet-rarity-filter">
             <FilterOptionRow
               kind="shiny"
@@ -612,17 +616,46 @@ export function MyPets({
               className="shrink-0"
             />
           </div>
+          <button
+            type="button"
+            aria-expanded={heightOpen}
+            onClick={() => setHeightOpen((open) => !open)}
+            data-testid="height-filter-toggle"
+            className={`flex min-h-[28px] shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] transition ${
+              heightOpen
+                ? 'border-emerald-100 bg-emerald-50 font-semibold text-emerald-600'
+                : 'border-transparent bg-slate-50 font-medium text-slate-600'
+            }`}
+          >
+            身高
+            {heightRangeActive ? (
+              <span className="font-normal text-emerald-600" data-testid="height-filter-summary">
+                {isHeightPreset(heightRange)
+                  ? `${formatPercent(heightRange.min)}`
+                  : `${formatPercent(heightRange.min)}–${formatPercent(heightRange.max)}`}
+              </span>
+            ) : (
+              <span className="text-[9px] font-normal text-slate-300">不限</span>
+            )}
+            <span
+              aria-hidden="true"
+              className={`text-[10px] text-slate-300 transition-transform ${heightOpen ? 'rotate-180' : ''}`}
+            >
+              ▼
+            </span>
+          </button>
           <FilterAccordion
             inline
-            popover={!filtersOnly}
+            popover={!filtersOnly && !phoneLandscape}
             centered
-            panelPortal={phoneLandscape}
             dimensions={filterDimensions}
           />
         </div>
-        <div className="space-y-0.5 bg-white px-1.5 pb-0 pt-0.5">
-          <HeightRangeControl range={heightRange} onChange={setMyPetsHeightRange} />
-        </div>
+        {heightOpen ? (
+          <div className="space-y-0.5 bg-white px-1.5 pb-0 pt-1" data-testid="height-filter-section">
+            <HeightRangeControl range={heightRange} onChange={setMyPetsHeightRange} />
+          </div>
+        ) : null}
         <div className="space-y-0.5 bg-white px-1.5 pb-1.5 pt-0.5" data-testid="pet-medal-filters">
           {/* 体型 / 声音不再有「极限」开关：两档极限直接作为选项排在普通档后面 */}
           <FilterOptionRow

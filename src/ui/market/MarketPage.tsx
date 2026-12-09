@@ -171,28 +171,6 @@ export function MarketPage({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [naturesShowAll, setNaturesShowAll] = useState(true);
   const [sortOpen, setSortOpen] = useState(false);
-  // 2026-12-09 标注：筛选 / 排序展开时，点页外（其他按钮、蛋卡、搜索框）自动关闭。
-  // 用 document 捕获阶段的 pointerdown，只改开合状态、不阻止事件，所以点其他按钮时
-  // 「面板关闭」和「按钮本身的动作」会一起生效。
-  useEffect(() => {
-    if (!filtersOpen && !sortOpen) return undefined;
-    const closeIfOutside = (event: Event): void => {
-      const target = event.target as Element | null;
-      if (!target) return;
-      // 浮层内部（含性格/蛋组 portal 面板）放行
-      const insidePanel = target.closest(
-        '[data-testid="market-filters"], [data-testid="market-sort-popover"], [data-testid^="filter-panel-"]',
-      );
-      if (insidePanel) return;
-      // 当前打开那个浮层自己的触发按钮放行：由它自己的 onClick 负责收起（避免关掉又立刻重开）
-      if (filtersOpen && target.closest('[data-testid="market-filters-toggle"]')) return;
-      if (sortOpen && target.closest('[data-testid="market-sort-toggle"]')) return;
-      setFiltersOpen(false);
-      setSortOpen(false);
-    };
-    document.addEventListener('pointerdown', closeIfOutside, true);
-    return () => document.removeEventListener('pointerdown', closeIfOutside, true);
-  }, [filtersOpen, sortOpen]);
   const [uncollectedOnly, setUncollectedOnly] = useState(false);
   /** 货架筛选：全部 / 预上架 / 在售 / 已下架（2026-12-08） */
   const [shelfFilter, setShelfFilter] = useState<'all' | 'pre' | 'on' | 'off'>('all');
@@ -1180,7 +1158,7 @@ export function MarketPage({
               type="button"
               data-testid="market-filters-reset"
               onClick={() => setFilters(emptyFilters())}
-              className="min-h-[30px] shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[10.5px] text-slate-500"
+              className="min-h-[30px] shrink-0 whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-2 text-[10.5px] font-medium text-red-600 transition hover:bg-red-100"
             >
               重置{selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}
             </button>
@@ -1240,6 +1218,15 @@ export function MarketPage({
               )}
             </div>
           </div>
+          {/* 2026-12-09 标注：筛选 / 排序展开时，点页外（其他按钮、蛋卡、搜索框）自动关闭 */}
+          {filtersOpen || sortOpen ? (
+            <div
+              className="fixed inset-0 z-20"
+              data-testid="market-popover-backdrop"
+              onClick={() => { setFiltersOpen(false); setSortOpen(false); }}
+              aria-hidden
+            />
+          ) : null}
           {filtersOpen ? (
             <div
               className="absolute right-0 top-full z-30 mt-1 w-[min(21rem,92vw)] max-h-[60vh] space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg"

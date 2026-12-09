@@ -694,6 +694,16 @@ main.mx-auto.max-w-md.collection-sim-page {
 .inventory-filter-only {
   height: 100%; min-height: 0;
   overflow-y: auto; overscroll-behavior: contain; background: rgb(var(--p-white));
+  /* 展开的性格 / 蛋组面板现在就在这一栏里（2026-12-09），按栏宽决定列数 */
+  container-type: inline-size;
+}
+
+/* 横屏筛选页只有约 230px：蛋组 4 列会把三字组名截断 → 3 列。
+   性格分组已改成「组名一行 + 自动换行」，不再需要按列宽改列数。 */
+@container (max-width: 260px) {
+  .inventory-filter-only [data-testid="filter-panel-eggGroup"] .grid-cols-4 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .inventory-filter-only-rail {
   position: static; top: auto; max-height: none;
@@ -1030,10 +1040,11 @@ main.mx-auto.max-w-md.collection-sim-page {
 
 /* 竖屏收集页的仿真背包入口：贴在精灵背包筛选头部「百分比 / 数值」左侧（2026-12-06） */
 .inventory-sim-entry {
-  flex: 0 0 auto; min-height: 23px; padding: 0 0.4rem;
-  border: 1px solid rgb(var(--p-slate-200)); border-radius: 0.375rem;
+  flex: 0 0 auto; display: inline-flex; align-items: center;
+  min-height: 36px; padding: 0 0.75rem;
+  border: 1px solid rgb(var(--p-slate-200)); border-radius: 0.5rem;
   background: rgb(var(--p-slate-100)); color: rgb(var(--p-slate-500));
-  font-size: 10px; font-weight: 500; line-height: 1; white-space: nowrap;
+  font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
 }
 
 /* 竖屏点入口时的提示：仿真背包要横屏（2026-12-06） */

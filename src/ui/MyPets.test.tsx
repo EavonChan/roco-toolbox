@@ -87,19 +87,27 @@ describe('MyPets', () => {
     const onTotalCountChange = vi.fn();
     render(<MyPets onTotalCountChange={onTotalCountChange} />);
     expect(onTotalCountChange).toHaveBeenLastCalledWith(2);
-    fireEvent.click(screen.getByTestId('pet-filters-toggle'));
+    // 2026-12-09 标注：移除「筛选▲」折叠按钮，筛选内容常显
+    expect(screen.queryByTestId('pet-filters-toggle')).toBeNull();
 
     for (const kind of ['gender', 'body', 'voice', 'height']) {
       expect(screen.queryByTestId(`filter-tile-${kind}`)).toBeNull();
     }
     const primaryFilters = screen.getByTestId('inventory-primary-filters');
     expect(primaryFilters).toHaveClass('flex-nowrap');
-    expect(primaryFilters.children[0]).toBe(screen.getByTestId('filter-row-gender'));
+    // 2026-12-09 标注：公母上移到开关行（百分比 / 数值左侧），身高折叠按钮进主行、在性格左侧
+    expect(screen.getByTestId('pet-filters')).toContainElement(screen.getByTestId('filter-row-gender'));
+    expect(primaryFilters).not.toContainElement(screen.getByTestId('filter-row-gender'));
+    expect(primaryFilters.children[0]).toBe(screen.getByTestId('pet-rarity-filter'));
+    expect(primaryFilters.children[1]).toBe(screen.getByTestId('height-filter-toggle'));
     expect(primaryFilters).toContainElement(screen.getByTestId('filter-tile-nature'));
     expect(primaryFilters).toContainElement(screen.getByTestId('filter-tile-eggGroup'));
     expect(screen.getByTestId('filter-tile-nature')).toHaveClass('justify-center');
     expect(screen.getByTestId('filter-tile-eggGroup')).toHaveClass('justify-center');
     expect(screen.getByTestId('filter-row-gender')).not.toHaveTextContent('性别');
+    // 2026-12-09 标注：身高默认收起，点折叠按钮后才出现控件
+    expect(screen.queryByTestId('height-filter-controls')).toBeNull();
+    fireEvent.click(screen.getByTestId('height-filter-toggle'));
     const heightControls = screen.getByTestId('height-filter-controls');
     expect(heightControls).toBeInTheDocument();
     expect(heightControls).toHaveClass('py-0');
@@ -145,7 +153,6 @@ describe('MyPets', () => {
     expect(targetNaturePool).toHaveLength(8);
     expect(allNatureNames).toHaveLength(30);
     render(<MyPets />);
-    fireEvent.click(screen.getByTestId('pet-filters-toggle'));
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     const naturePanel = screen.getByTestId('filter-panel-nature');
     expect(naturePanel).toHaveClass('absolute');
@@ -191,11 +198,13 @@ describe('MyPets', () => {
           .querySelectorAll('[data-testid^="filter-opt-nature-nature:"]'),
       ).toHaveLength(5);
       const natureGroup = screen.getByTestId(`filter-nature-group-${stat}`);
-      expect(natureGroup.firstElementChild).toHaveClass('grid-cols-6');
-      expect(natureGroup.firstElementChild?.querySelectorAll('button')).toHaveLength(6);
+      // 2026-12-09 标注：属性名在左，性格五个一行（五列）
+      const fiveCols = natureGroup.querySelector('.grid-cols-5');
+      expect(fiveCols).not.toBeNull();
+      expect(fiveCols?.querySelectorAll('button')).toHaveLength(5);
       natureGroup
         .querySelectorAll('[data-testid^="filter-opt-nature-nature:"]')
-        .forEach((button) => expect(button).toHaveClass('min-h-[30px]', 'text-xs'));
+        .forEach((button) => expect(button).toHaveClass('min-h-[30px]', 'text-[10px]'));
     }
     expect(naturePanel.lastElementChild).toContainElement(natureGroupControls);
     const physicalAttackGroup = screen.getByTestId('filter-nature-group-物攻');
@@ -282,7 +291,6 @@ describe('MyPets', () => {
     pets[0].gameId = speciesWithTwoEggGroups.gameId;
     pets[1].gameId = speciesWithFirstEggGroupOnly.gameId;
     render(<MyPets />);
-    fireEvent.click(screen.getByTestId('pet-filters-toggle'));
     fireEvent.click(screen.getByTestId('filter-tile-eggGroup'));
     const eggGroupPanel = screen.getByTestId('filter-panel-eggGroup');
     expect(eggGroupPanel).toHaveClass('absolute', 'w-[calc(100vw-2rem)]');
@@ -297,11 +305,13 @@ describe('MyPets', () => {
     // 模式切换在二级卡片里独占一行，上下留白更足
     expect(eggGroupModes.parentElement).toHaveClass('mb-2', 'w-full');
     for (const mode of ['multi', 'dual']) {
-      // 2026-12-09 标注：多选/双组按钮定宽、整行居中
+      // 2026-12-09 标注：多选/双组按钮定宽、整行居中；按钮已压窄，横屏筛选页也能一行放下
       expect(screen.getByTestId(`egg-group-mode-${mode}`)).toHaveClass(
-        'min-h-[30px]',
+        'min-h-[26px]',
+        'min-w-[3.25rem]',
         'shrink-0',
-        'py-1',
+        'py-0.5',
+        'text-[10px]',
       );
     }
 
@@ -319,7 +329,7 @@ describe('MyPets', () => {
   test('身高文本框、快捷按钮和清除都能更新筛选范围', () => {
     render(<MyPets />);
 
-    fireEvent.click(screen.getByTestId('pet-filters-toggle'));
+    fireEvent.click(screen.getByTestId('height-filter-toggle'));
     fireEvent.change(screen.getByTestId('height-range-min'), { target: { value: '50' } });
     fireEvent.blur(screen.getByTestId('height-range-min'));
 
@@ -343,7 +353,6 @@ describe('MyPets', () => {
 
   test('极限奖牌直接作为选项；各分类的不限按钮只清除对应筛选', () => {
     render(<MyPets />);
-    fireEvent.click(screen.getByTestId('pet-filters-toggle'));
 
     const rarity = screen.getByTestId('filter-opt-shiny-shiny:异色');
     // 不再有「极限」开关：满体重 / 零体重、+100 / -100 直接是选项
@@ -391,7 +400,6 @@ describe('MyPets', () => {
     pets.push({ ...pets[1], gameId: 900003, name: '婉转小不点', voiceDb: 100 });
     try {
     render(<MyPets />);
-    fireEvent.click(screen.getByTestId('pet-filters-toggle'));
 
     const bigBody = screen.getByTestId('filter-opt-body-body:大块头');
     const smallBody = screen.getByTestId('filter-opt-body-body:小不点');
@@ -415,7 +423,8 @@ describe('MyPets', () => {
 
   test('身高和体重共用一个显示开关，切换不影响筛选', () => {
     render(<MyPets />);
-    fireEvent.click(screen.getByTestId('pet-filters-toggle'));
+    // 身高默认收起，展开后才能读到输入框（2026-12-09 标注）
+    fireEvent.click(screen.getByTestId('height-filter-toggle'));
     expectVisiblePetCount(2);
 
     // 不再有身高 / 体重各自的开关，只剩一个百分比 / 数值

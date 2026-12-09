@@ -58,7 +58,11 @@ export function NatureFilterPanel({
   testId = 'nature-filter-groups',
 }: NatureFilterPanelProps): ReactElement {
   const groups = groupNatureTags(tags);
-  const renderOption = (tag: PetTag): ReactElement => {
+  const renderOption = (
+    tag: PetTag,
+    widthClass = 'w-full',
+    sizeClass = 'px-1.5 text-xs',
+  ): ReactElement => {
     const on = selected.has(tag.id);
     const count = counts[tag.id] ?? 0;
     return (
@@ -70,7 +74,7 @@ export function NatureFilterPanel({
         title={`${count}只`}
         onClick={() => onToggle(tag.id)}
         data-testid={`filter-opt-nature-${tag.id}`}
-        className={`flex min-h-[30px] w-full items-center justify-center rounded-md border px-1.5 py-1 text-xs transition ${
+        className={`flex min-h-[30px] ${widthClass} items-center justify-center rounded-md border ${sizeClass} py-1 transition ${
           on ? 'bg-emerald-500 font-semibold text-white shadow' : 'bg-slate-100 font-medium text-slate-500'
         }`}
       >
@@ -84,14 +88,14 @@ export function NatureFilterPanel({
       {groups.target.length > 0 ? (
         <section data-testid="filter-nature-group-target">
           <div
-            className="relative mb-1 flex w-full flex-nowrap items-center justify-center gap-1"
+            className="relative mb-1 flex w-full flex-nowrap items-center justify-center gap-1 pr-7"
             data-testid="nature-group-controls"
           >
             <button
               type="button"
               aria-pressed={!showAll}
               onClick={() => onShowAllChange(false)}
-              className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
+              className={`whitespace-nowrap rounded-md border px-1 py-0.5 text-[10px] transition ${
                 !showAll
                   ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
                   : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
@@ -104,7 +108,7 @@ export function NatureFilterPanel({
               type="button"
               aria-pressed={groups.target.every((tag) => selected.has(tag.id))}
               onClick={() => onToggleMany(groups.target)}
-              className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
+              className={`whitespace-nowrap rounded-md border px-1 py-0.5 text-[10px] transition ${
                 groups.target.every((tag) => selected.has(tag.id))
                   ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
                   : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
@@ -117,7 +121,7 @@ export function NatureFilterPanel({
               type="button"
               aria-pressed={showAll}
               onClick={() => onShowAllChange(true)}
-              className={`rounded-md border px-2 py-0.5 text-[11px] transition ${
+              className={`whitespace-nowrap rounded-md border px-1 py-0.5 text-[10px] transition ${
                 showAll
                   ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
                   : 'border-slate-200 bg-white font-medium text-emerald-700'
@@ -129,7 +133,7 @@ export function NatureFilterPanel({
             <button
               type="button"
               onClick={onClear}
-              className="absolute right-0 rounded px-1 text-[11px] font-medium text-emerald-600"
+              className="absolute right-0 rounded px-0.5 text-[10px] font-medium text-emerald-600"
               data-testid="filter-clear-nature"
             >
               清除
@@ -148,42 +152,43 @@ export function NatureFilterPanel({
             const allSelected = statTags.every((tag) => selected.has(tag.id));
             return (
               <section key={stat} className="max-w-full" data-testid={`filter-nature-group-${stat}`}>
-                <div className="grid grid-cols-6 items-center gap-1">
-                  <div className="flex items-center justify-center gap-0.5 whitespace-nowrap">
-                    <button
-                      type="button"
-                      aria-pressed={allSelected}
-                      onClick={() => onToggleMany(statTags)}
-                      className={`rounded-md border px-1.5 py-1 text-xs transition ${
-                        allSelected
-                          ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
-                          : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
-                      }`}
-                      data-testid={`filter-nature-stat-${stat}`}
-                    >
-                      {stat}
-                    </button>
-                    <span className="text-xs">:</span>
+                {/* 2026-12-09 标注：属性名在左，右边 5 个性格等宽五列、一行排完 */}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-pressed={allSelected}
+                    onClick={() => onToggleMany(statTags)}
+                    className={`w-[2.4rem] shrink-0 whitespace-nowrap rounded-md border py-0.5 text-[10px] transition ${
+                      allSelected
+                        ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
+                        : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
+                    }`}
+                    data-testid={`filter-nature-stat-${stat}`}
+                  >
+                    {stat}
+                  </button>
+                  <div className="grid min-w-0 flex-1 grid-cols-5 gap-0.5">
+                    {statTags.map((tag) => renderOption(tag, 'w-full', 'px-0.5 text-[10px]'))}
                   </div>
-                  {statTags.map((tag) => renderOption(tag))}
                 </div>
               </section>
             );
           })}
           {groups.other.length > 0 ? (
             <section className="max-w-full" data-testid="filter-nature-group-other">
-              <div className="flex flex-nowrap items-center justify-center gap-0.5 whitespace-nowrap">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   aria-pressed={groups.other.every((tag) => selected.has(tag.id))}
                   onClick={() => onToggleMany(groups.other)}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-0.5 py-0.5 text-[10px] font-medium text-slate-600 transition"
+                  className="w-[2.4rem] shrink-0 rounded-md border border-slate-200 bg-slate-50 py-0.5 text-[10px] font-medium text-slate-600 transition"
                   data-testid="filter-nature-stat-other"
                 >
                   其他
                 </button>
-                <span className="text-[10px]">:</span>
-                {groups.other.map((tag) => renderOption(tag))}
+                <div className="grid min-w-0 flex-1 grid-cols-5 gap-0.5">
+                  {groups.other.map((tag) => renderOption(tag, 'w-full', 'px-0.5 text-[10px]'))}
+                </div>
               </div>
             </section>
           ) : null}

@@ -1,0 +1,26 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 425, height: 871 } });
+await page.goto('http://127.0.0.1:5173/?mock=group', { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+for (let i = 0; i < 5; i++) { const b = page.getByTestId('tour-skip'); if (!(await b.count())) break; await b.first().click({ force: true }).catch(() => {}); await page.waitForTimeout(250); }
+await page.getByTestId('egg-hub-tab-market').click({ force: true });
+await page.waitForTimeout(900);
+await page.getByTestId('market-filters-toggle').click({ force: true });
+await page.waitForTimeout(400);
+console.log('TILES', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[data-testid^="filter-tile-"]')].map(e=>e.getAttribute('data-testid')))));
+await page.screenshot({ path: '/tmp/s-filters-nospecies.png' });
+await page.getByTestId('market-filters-toggle').click({ force: true });
+await page.waitForTimeout(300);
+await page.getByTestId('market-sort-toggle').click({ force: true });
+await page.waitForTimeout(300);
+console.log('SORT_ITEMS', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[data-testid^="market-sort-"]')].map(e=>e.getAttribute('data-testid')))));
+await page.keyboard.press('Escape').catch(()=>{});
+await page.getByTestId('egg-hub-entry-shelf').click({ force: true });
+await page.waitForTimeout(900);
+const meta = await page.evaluate(() => [...document.querySelectorAll('[data-testid="market-listing-meta"]')].slice(0,3).map(e=>e.textContent?.trim()));
+const price = await page.evaluate(() => { const c=document.querySelector('[data-testid="market-my-listing"]'); const spans=[...(c?.querySelectorAll('span')||[])]; return spans.map(s=>s.textContent?.trim()).filter(Boolean).slice(0,6); });
+console.log('META', JSON.stringify(meta));
+console.log('CARD_TEXTS', JSON.stringify(price));
+await page.screenshot({ path: '/tmp/s-shelf3.png' });
+await browser.close();
