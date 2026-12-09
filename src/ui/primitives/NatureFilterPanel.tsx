@@ -133,7 +133,7 @@ export function NatureFilterPanel({
             <button
               type="button"
               onClick={onClear}
-              className="absolute right-0 rounded px-0.5 text-[10px] font-medium text-emerald-600"
+              className="rounded px-0.5 text-[10px] font-medium text-emerald-600"
               data-testid="filter-clear-nature"
             >
               清除
