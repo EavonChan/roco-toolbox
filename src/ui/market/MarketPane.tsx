@@ -29,6 +29,7 @@ export function MarketPane({
   busy,
   initialTab,
   onToggleListed,
+  onOpenEggDetail,
 }: {
   eggs: readonly WorkflowEgg[];
   me: string;
@@ -36,6 +37,7 @@ export function MarketPane({
   /** 从「我的」页的货架 / 订单入口进来时落地到对应视图（2026-12-07）。 */
   initialTab?: 'browse' | 'mine' | 'orders';
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
+  onOpenEggDetail?: (egg: WorkflowEgg) => void;
 }) {
   const local = marketStore.use();
   const server = useServerMarket(me || null);
@@ -109,6 +111,7 @@ export function MarketPane({
       busy={busy || (Boolean(me) && server.status === 'loading')}
       embedded
       initialTab={initialTab}
+      onOpenEggDetail={onOpenEggDetail}
       onChange={(next) => {
         // 服务端模式不把快照（尤其 points / serverMode）写回本地；本地只留演示价格。
         if (!serverMode) marketStore.set(next);

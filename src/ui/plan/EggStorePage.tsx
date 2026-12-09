@@ -59,6 +59,8 @@ export interface EggStorePageProps {
   accountLabel?: ReactNode;
   /** 角色筛选节点（竖屏由家园页 portal 到标题行；横屏放筛选栏）。 */
   characterSelect?: ReactNode;
+  /** 从集市改价弹窗「标注」跳进来时，直接打开这颗蛋。 */
+  initialSelectedId?: string | null;
   /** 批量挂出的服务端接口位（S29）；未接时只走本地叠加层。 */
   onPublishListings?: (eggIds: readonly string[]) => void;
 }
@@ -124,6 +126,7 @@ export function EggStorePage({
   onChange,
   stale = false,
   initialTab = 'stock',
+  initialSelectedId = null,
   busy = false,
   railBack,
   characterSelect,
@@ -131,7 +134,10 @@ export function EggStorePage({
   onPublishListings,
 }: EggStorePageProps) {
   const [tab, setTab] = useState<EggStoreTab>(initialTab);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? null);
+  useEffect(() => {
+    if (initialSelectedId) setSelectedId(initialSelectedId);
+  }, [initialSelectedId]);
   const [confirm, setConfirm] = useState<'list' | 'batch-label' | null>(null);
   const [batchInput, setBatchInput] = useState<BatchLabelInput | null>(null);
   const [notice, setNotice] = useState('');

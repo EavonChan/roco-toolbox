@@ -102,6 +102,8 @@ export interface MarketPageProps {
    */
   eggDetails?: Record<string, MarketEggDetail>;
   onChange: (next: MarketData) => void;
+  /** 从改价弹窗打开蛋详情 / 标注（上层跳蛋仓详情）。 */
+  onOpenEggDetail?: (egg: WorkflowEgg) => void;
   /** 蛋仓「下架」：与 EggStockPanel 的 `{type:'list', id, listed}` 同一个 action。 */
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
   /** 服务端动作；不传 = 未登录，只展示商品与蛋，购买 / 签到 / 撤单不可用。 */
@@ -140,6 +142,7 @@ export function MarketPage({
   initialTab,
   eggDetails,
   onChange,
+  onOpenEggDetail,
   onToggleListed,
   actions,
   server,
@@ -1233,7 +1236,47 @@ export function MarketPage({
             {sheet.kind === 'buy' ? (
               <p className="text-[11px] text-slate-500">{`${sheet.name} · ${sheet.sellerName}`}</p>
             ) : (
-              <div className="flex items-start gap-2">
+              <>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[10px] leading-4" data-testid="market-sheet-detail">
+                  <div className="mb-1 flex items-center justify-between">
+                    <strong className="text-[11px] text-slate-700">蛋信息</strong>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-slate-600">
+                    <div><dt className="text-slate-400">蛋高</dt><dd>{sheet.egg.heightCm ? `${(sheet.egg.heightCm / 100).toFixed(3)} m` : '未采集'}</dd></div>
+                    <div><dt className="text-slate-400">蛋重</dt><dd>{sheet.egg.weightGrams ? `${(sheet.egg.weightGrams / 1000).toFixed(3)} kg` : '未采集'}</dd></div>
+                    <div><dt className="text-slate-400">获得时间</dt><dd className="truncate">{sheet.egg.obtainedAt ? timeTextOf(Date.parse(sheet.egg.obtainedAt)) : '未采集'}</dd></div>
+                    <div><dt className="text-slate-400">标注来源</dt><dd>{sheet.egg.labelSource === 'manual' ? '手动标注' : sheet.egg.labelSource === 'system' ? '系统标注' : '未标注'}</dd></div>
+                    <div><dt className="text-slate-400">性格</dt><dd>{sheet.egg.nature || '未标注'}</dd></div>
+                    <div className="flex items-center gap-1"><dt className="text-slate-400">体型 / 声音</dt><dd className="flex min-w-0 items-center gap-1 truncate">
+                      {bodyMedalIconByLabel(sheet.egg.body) ? <img src={bodyMedalIconByLabel(sheet.egg.body) as string} alt={sheet.egg.body} className="size-3" /> : null}
+                      <span>{sheet.egg.body || '未标注'}</span>
+                      {voiceMedalIconByLabel(sheet.egg.voice) ? <img src={voiceMedalIconByLabel(sheet.egg.voice) as string} alt={sheet.egg.voice} className="size-3" /> : null}
+                      <span>{sheet.egg.voice === 'unknown' ? '未标注' : sheet.egg.voice}</span>
+                    </dd></div>
+                  </dl>
+                  <p className="mt-1 truncate text-slate-500" data-testid="market-sheet-parents">
+                    父母：{[sheet.egg.parents?.mother, ...(sheet.egg.parents?.fathers ?? [])]
+                      .filter(Boolean)
+                      .map((parent) => parent?.name || '未知名')
+                      .join(' × ') || '未记录'}
+                  </p>
+                  {onOpenEggDetail ? (
+                    <div className="mt-1 flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        data-testid="market-sheet-view-detail"
+                        onClick={() => {
+                          onOpenEggDetail(sheet.egg);
+                          setSheet(null);
+                        }}
+                      >
+                        查看详情
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="flex items-start gap-2">
                 {/* 2026-12-08 标注：复用外侧蛋卡，价格行放卡片右侧 */}
                 <div className="w-[95px] shrink-0 rounded-xl border border-slate-200 bg-white px-1 pb-1 pt-1 text-center">
                   <header className="flex items-start justify-between gap-1">
@@ -1285,6 +1328,7 @@ export function MarketPage({
                   </div>
                 </div>
               </div>
+              </>
             )}
             {sheet.kind === 'price' ? (
               /* 2026-12-08 标注：按钮单独一行在蛋卡下方，右侧是取消 */

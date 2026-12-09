@@ -80,6 +80,7 @@ export function EggMatchingHub({
   const [marketTab, setMarketTab] = useState<'browse' | 'mine' | 'orders'>(marketView ?? 'browse');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<'stock' | null>(null);
+  const [focusEggId, setFocusEggId] = useState<string | null>(null);
   const [characterSlot, setCharacterSlot] = useState<HTMLElement | null>(null);
   const [stockCharacter, setStockCharacter] = useState('');
   useEffect(() => {
@@ -375,6 +376,7 @@ export function EggMatchingHub({
    * 调用方传了 `onStockBack` 就按来源走——例如「我的 → 蛋仓」进来时要回「我的」。
    */
   const leaveStock = () => {
+    setFocusEggId(null);
     if (onStockBack) {
       onStockBack();
       return;
@@ -432,6 +434,10 @@ export function EggMatchingHub({
               onToggleListed={async (eggId, listed) => {
                 await api.mutate({ type: 'list', id: eggId, listed });
               }}
+              onOpenEggDetail={(egg) => {
+                setFocusEggId(egg.id);
+                setPage('stock');
+              }}
             />
           </RailLayout>
         ) : (
@@ -462,6 +468,10 @@ export function EggMatchingHub({
             onToggleListed={async (eggId, listed) => {
               await api.mutate({ type: 'list', id: eggId, listed });
             }}
+            onOpenEggDetail={(egg) => {
+              setFocusEggId(egg.id);
+              setPage('stock');
+            }}
           />
         </>
       ) : (
@@ -485,6 +495,7 @@ export function EggMatchingHub({
           onBack={leaveStock}
           backLabel={stockBackLabel ?? '返回换蛋'}
           headerSlot={characterSlot}
+          initialSelectedId={focusEggId}
           onCharacterChange={(character) => setStockCharacter(character)}
         />
       ) : null}

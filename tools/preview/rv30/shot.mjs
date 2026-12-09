@@ -174,6 +174,11 @@ try {
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${OUT}/390-03-货架卡.png` });
   await page.screenshot({ path: `${OUT}/390-07-货架筛选三项.png` });
+  await page.getByTestId('market-my-listing').first().click();
+  await page.waitForSelector('[data-testid="market-sheet-detail"]');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/390-14-改价弹窗详情.png` });
+  await page.getByTestId('market-sheet-cancel').click();
 
   // 4. 我的订单卡
   await page.getByTestId('egg-hub-entry-orders').click();
