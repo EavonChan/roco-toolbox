@@ -23,9 +23,11 @@ const openStock = () => fireEvent.click(screen.getByTestId('egg-hub-entry-stock'
 test('蛋仓屏有「‹ 返回」、标题和角色切换槽位', () => {
   render(<EggMatchingHub {...props} />);
   openStock();
-  expect(screen.getByRole('button', { name: '‹ 返回' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: '我的蛋仓' })).toBeTruthy();
-  expect(screen.getByTestId('egg-stock-character-slot')).toBeTruthy();
+  // 2026-12-09 用户口径：hub 内蛋仓按 tab 处理，不再显示「‹ 返回」
+  expect(screen.queryByRole('button', { name: '‹ 返回' })).toBeNull();
+  expect(screen.getByTestId('egg-hub-entry-stock')).toBeTruthy();
+  // 2026-12-09 用户口径：hub 内蛋仓是 tab，不渲染标题与角色槽位
+  expect(screen.queryByRole('heading', { name: '我的蛋仓' })).toBeNull();
 });
 
 test('从「我的」进蛋仓：点返回走 onStockBack', () => {

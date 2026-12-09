@@ -430,12 +430,14 @@ export function EggMatchingHub({
         </div>
       ) : null}
       {page ? (
-        landscape && page === 'stock' ? null : (
+        onStockBack ? (
           <div className="flex min-w-0 items-center gap-2">
             <Button variant="text" size="sm" onClick={leaveStock}>‹ 返回</Button>
-            <h3 className="shrink-0 text-sm font-semibold">{page === 'stock' ? '我的蛋仓' : '换蛋记录'}</h3>
-            {page === 'stock' ? <span ref={setCharacterSlot} className="ml-auto min-w-0" data-testid="egg-stock-character-slot" /> : null}
+            <h3 className="shrink-0 text-sm font-semibold">我的蛋仓</h3>
+            <span ref={setCharacterSlot} className="ml-auto min-w-0" data-testid="egg-stock-character-slot" />
           </div>
+        ) : landscape && page === 'stock' ? null : (
+          <div className="flex flex-col gap-1.5">{navRow}</div>
         )
       ) : landscape ? (
         tab === 'market' ? (
@@ -511,7 +513,7 @@ export function EggMatchingHub({
           me={me}
           snapshots={snapshots}
           onRetrySync={stock.retrySync}
-          onBack={leaveStock}
+          onBack={onStockBack ? leaveStock : undefined}
           backLabel={stockBackLabel ?? '返回换蛋'}
           headerSlot={characterSlot}
           initialSelectedId={focusEggId}
