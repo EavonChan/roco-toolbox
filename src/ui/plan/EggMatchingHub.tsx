@@ -144,9 +144,18 @@ export function EggMatchingHub({
   /** 服务端真实 listing/订单的蛋 key；蛋仓卡以它为准，避免本地自动挂出造成假「已上架」。 */
   const serverListedEggIds = useMemo(
     () => serverReady
+      ? new Set(serverMarket.listings.map((listing) => listing.eggKey))
+      : undefined,
+    [serverReady, serverMarket.listings],
+  );
+  /** 已上架 + 未结单 / 已完成订单的蛋：不再属于蛋仓。 */
+  const serverHiddenEggIds = useMemo(
+    () => serverReady
       ? new Set([
         ...serverMarket.listings.map((listing) => listing.eggKey),
-        ...serverMarket.orders.flatMap((order) => order.eggKey ? [order.eggKey] : []),
+        ...serverMarket.orders
+          .filter((order) => order.status !== 'cancelled')
+          .flatMap((order) => order.eggKey ? [order.eggKey] : []),
       ])
       : undefined,
     [serverReady, serverMarket.listings, serverMarket.orders],
@@ -507,6 +516,7 @@ export function EggMatchingHub({
           headerSlot={characterSlot}
           initialSelectedId={focusEggId}
           listedEggIds={serverListedEggIds}
+          hiddenEggIds={serverHiddenEggIds}
           onCharacterChange={(character) => setStockCharacter(character)}
         />
       ) : null}

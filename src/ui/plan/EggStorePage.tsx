@@ -21,7 +21,6 @@ import {
   batchListConfirmOf,
   candidatePairsOf,
   chuanwoEggsOf,
-  eggStockCountOf,
   formatHeight,
   formatWeight,
   labelInputOfPair,
@@ -63,6 +62,8 @@ export interface EggStorePageProps {
   initialSelectedId?: string | null;
   /** 服务端实际 listing 的蛋 id；传了就以此覆盖本地 listed，避免假「已上架」。 */
   listedEggIds?: ReadonlySet<string>;
+  /** 已上架 / 有未结单 / 已完成的蛋：不进蛋仓列表。 */
+  hiddenEggIds?: ReadonlySet<string>;
   /** 批量挂出的服务端接口位（S29）；未接时只走本地叠加层。 */
   onPublishListings?: (eggIds: readonly string[]) => void;
 }
@@ -130,6 +131,7 @@ export function EggStorePage({
   initialTab = 'stock',
   initialSelectedId = null,
   listedEggIds,
+  hiddenEggIds,
   busy = false,
   railBack,
   characterSelect,
@@ -149,19 +151,23 @@ export function EggStorePage({
   const withServerListed = (egg: WorkflowEgg): WorkflowEgg => listedEggIds
     ? { ...egg, listed: listedEggIds.has(egg.id) || listedEggIds.has(egg.capturedEggId ?? '') }
     : egg;
+  const isHeldByUser = (egg: WorkflowEgg): boolean =>
+    egg.listed !== true &&
+    !hiddenEggIds?.has(egg.id) &&
+    !hiddenEggIds?.has(egg.capturedEggId ?? '');
   const stock = useMemo(
-    () => stockEggsOf(state, accountId, gameAccountKey).map(withServerListed),
-    [state, accountId, gameAccountKey, listedEggIds],
+    () => stockEggsOf(state, accountId, gameAccountKey).map(withServerListed).filter(isHeldByUser),
+    [state, accountId, gameAccountKey, listedEggIds, hiddenEggIds],
   );
-  const stockCount = useMemo(
-    () => eggStockCountOf(state, accountId, gameAccountKey),
-    [state, accountId, gameAccountKey],
-  );
+  const stockCount = stock.length;
   const pending = useMemo(
-    () => pendingEggsOf(state, accountId, gameAccountKey).map(withServerListed),
-    [state, accountId, gameAccountKey, listedEggIds],
+    () => pendingEggsOf(state, accountId, gameAccountKey).map(withServerListed).filter(isHeldByUser),
+    [state, accountId, gameAccountKey, listedEggIds, hiddenEggIds],
   );
-  const chuanwo = useMemo(() => chuanwoEggsOf(state, accountId, gameAccountKey), [state, accountId, gameAccountKey]);
+  const chuanwo = useMemo(
+    () => chuanwoEggsOf(state, accountId, gameAccountKey).filter(isHeldByUser),
+    [state, accountId, gameAccountKey, listedEggIds, hiddenEggIds],
+  );
   const pairs = useMemo(
     () => candidatePairsOf(state, accountId, gameAccountKey, species),
     [state, accountId, gameAccountKey, species],
@@ -632,7 +638,15 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
             >
               {TRADABLE_BLOCKED_TEXT[blocked]}
             </span>
-          ) : null}
+          ) : (
+            <span
+              data-testid="egg-card-status"
+              data-tradable="unlisted"
+              className="shrink-0 rounded bg-slate-100 px-1 text-[8.5px] font-semibold leading-none text-slate-500"
+            >
+              未上架
+            </span>
+          )}
         </span>
         <span
           data-testid="egg-card-nature"
@@ -675,15 +689,7 @@ function StockCard({ egg, species, onOpen, count }: { egg: WorkflowEgg; species:
             {typeof egg.weightGrams === 'number' && egg.weightGrams > 0 ? `重${formatWeight(egg.weightGrams)}` : '未采集'}
           </span>
         </span>
-        {/* 状态条贴卡底，不再占内高（2026-12-08） */}
-        {blocked || labelable ? null : egg.listed ? null : (
-          <span
-            data-testid="egg-card-tradable"
-            className="absolute inset-x-0 bottom-0 text-center text-[8.5px] leading-[12px] text-slate-400"
-          >
-            未上架
-          </span>
-        )}
+        {/* 状态统一在左上角，卡底不再重复 */}
       </div>
     </button>
   );
