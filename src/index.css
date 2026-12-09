@@ -1660,3 +1660,38 @@ body:has(main[data-testid='dashboard-page']) {
 @media (orientation: landscape) {
   .collection-rail .filter-tile-hint { display: none; }
 }
+
+/* 2026-12-09：横屏第 1 行强制显示百分比/数值（旧规则误伤），第 3 行三等宽 */
+@media (orientation: landscape) {
+  .collection-rail [data-testid="inventory-row-1"] [data-testid="card-size-display"] {
+    display: flex !important;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.15rem;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] > div {
+    display: contents;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] > div > div {
+    display: contents;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* 2026-12-09：横屏第 1 行三项压窄，避免重置折行 */
+@media (orientation: landscape) {
+  .collection-rail [data-testid="inventory-row-1"] {
+    gap: 0.1rem;
+    flex-wrap: nowrap;
+  }
+  .collection-rail [data-testid="inventory-row-1"] button {
+    font-size: 9px;
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
+  }
+}
