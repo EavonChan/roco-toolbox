@@ -1719,3 +1719,12 @@ body:has(main[data-testid='dashboard-page']) {
     overflow: visible;
   }
 }
+
+/* 2026-12-09：横屏浮层内操作行不得溢出筛选栏 */
+@media (orientation: landscape) {
+  .collection-rail [data-testid="egg-group-match-mode"],
+  .collection-rail [data-testid="filter-nature-group-target"] {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
