@@ -603,6 +603,20 @@ export function MyPets({
     </button>
   );
 
+  /** 2026-12-09：横屏身高面板也是浮层，贴合自己的瓦片、留在筛选栏内。 */
+  const [heightPanel, setHeightPanel] = useState<{ top: number; left: number; width: number } | null>(null);
+  useEffect(() => {
+    if (!phoneLandscape || !heightOpen) { setHeightPanel(null); return; }
+    const tile = document.querySelector('[data-testid="height-filter-toggle"]');
+    const rail = tile?.closest('.collection-rail');
+    if (!tile || !rail) { setHeightPanel(null); return; }
+    const t = tile.getBoundingClientRect();
+    const r = rail.getBoundingClientRect();
+    const width = r.width;
+    const left = Math.min(Math.max(r.left, t.left), Math.max(r.left, r.right - width));
+    setHeightPanel({ top: t.bottom + 4, left, width });
+  }, [phoneLandscape, heightOpen]);
+
   const filterRail = (
     <div
       className={`collection-rail space-y-1${filtersOnly || phoneLandscape ? ' inventory-filter-only-rail' : ''}`}
@@ -722,7 +736,15 @@ export function MyPets({
             </>
           )}
         </div>
-        {heightOpen ? (
+        {heightOpen && phoneLandscape && heightPanel ? (
+          <div
+            className="fixed z-[70] rounded-2xl border border-slate-100 bg-white p-2 shadow-xl"
+            style={{ top: heightPanel.top, left: heightPanel.left, width: heightPanel.width }}
+            data-testid="height-filter-panel"
+          >
+            <HeightRangeControl range={heightRange} onChange={setMyPetsHeightRange} />
+          </div>
+        ) : heightOpen && !phoneLandscape ? (
           <div className="space-y-0.5 bg-white px-1.5 pb-0 pt-1" data-testid="height-filter-section">
             <HeightRangeControl range={heightRange} onChange={setMyPetsHeightRange} />
           </div>

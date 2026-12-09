@@ -81,7 +81,11 @@ export function FilterAccordion({
       `[data-testid="filter-tile-${active.id}"]`,
     );
     const anchor = tile?.getBoundingClientRect() ?? trigger;
-    const left = Math.min(Math.max(8, anchor.left), window.innerWidth - width - 8);
+    // 2026-12-09：浮层必须留在筛选栏内（不跳到蛋卡区），并与触发瓦片对齐
+    const left = Math.min(
+      Math.max(rect.left, anchor.left),
+      Math.max(rect.left, rect.right - width),
+    );
     setRailPos({ top: anchor.bottom + 4, left, width });
   }, [panelToRail, active, activeId]);
   useLayoutEffect(() => {
