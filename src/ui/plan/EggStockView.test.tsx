@@ -46,7 +46,7 @@ const h = vi.hoisted(() => ({ eggs: [] as Array<Record<string, unknown>> }));
 const eggOf = (id: string, gameAccountKey: string, accountName?: string, eggGameId = 3227): Record<string, unknown> => ({
   id, accountId: 'acc-1', gameAccountKey, ...(accountName ? { accountName } : {}),
   eggGameId, nature: '固执', body: '大块头', voice: '婉转声', kind: 'ordinary',
-  status: 'available', listed: true, provenance: 'unknown', confidence: 'manual',
+  status: 'available', listed: false, provenance: 'unknown', confidence: 'manual',
   labelSource: 'manual', location: 'bag', lastConfirmedAt: 1,
   parents: {
     mother: { id: `mother-${id}`, gameId: eggGameId, name: '母本', nature: '固执', body: '大块头', voice: '婉转声' },

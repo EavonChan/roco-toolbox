@@ -108,7 +108,12 @@ function stateS1(): EggWorkflowState {
   };
 }
 
-function Harness({ initial, listedEggIds }: { initial: EggWorkflowState; listedEggIds?: ReadonlySet<string> }) {
+function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId }: {
+  initial: EggWorkflowState;
+  listedEggIds?: ReadonlySet<string>;
+  hiddenEggIds?: ReadonlySet<string>;
+  initialSelectedId?: string | null;
+}) {
   const [state, setState] = useState(initial);
   return (
     <EggStorePage
@@ -117,6 +122,8 @@ function Harness({ initial, listedEggIds }: { initial: EggWorkflowState; listedE
       gameAccountKey="uid:1"
       species={species}
       listedEggIds={listedEggIds}
+      hiddenEggIds={hiddenEggIds}
+      initialSelectedId={initialSelectedId}
       onChange={setState}
     />
   );
@@ -168,7 +175,7 @@ test('S1 蛋仓：每颗蛋显示蛋图/名字/身高/体重/体型与声音奖�
   expect(within(annotated).getByTestId('egg-body-medal')).toHaveAttribute('alt', '大块头');
   expect(within(annotated).getByTestId('egg-voice-medal')).toHaveAttribute('alt', '婉转声');
   expect(within(annotated).queryByTestId('egg-card-source')).toBeNull();
-  expect(within(annotated).getByTestId('egg-card-tradable')).toHaveTextContent('未上架');
+  expect(within(annotated).getByTestId('egg-card-status')).toHaveTextContent('未上架');
 
   const unlabeled = cardOf('batch-peer');
   expect(within(unlabeled).getByTestId('egg-voice-unlabeled')).toHaveTextContent('—');
@@ -294,6 +301,25 @@ test('S1 待标注：左列候选父母、右列待标注蛋；串窝蛋单独�
   expect(within(chuanwo).queryByRole('checkbox')).toBeNull();
 });
 
+test('蛋仓只留未挂出、未下单、未完成的蛋；其余不显示', () => {
+  const state = { ...emptyEggWorkflow(), eggs: [
+    egg('A', { eggGameId: 3005, listed: true, nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual', parents: parentsOf(parent('am', 3005), [parent('af', 3005)]) }),
+    egg('B', { eggGameId: 3005, nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual', parents: parentsOf(parent('bm', 3005), [parent('bf', 3005)]) }),
+    egg('C', { eggGameId: 3005, nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual', parents: parentsOf(parent('cm', 3005), [parent('cf', 3005)]) }),
+    egg('D', { eggGameId: 3005, nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual', parents: parentsOf(parent('dm', 3005), [parent('df', 3005)]) }),
+  ] };
+  const hidden = new Set(['A', 'B', 'C']);
+  render(<Harness initial={state} hiddenEggIds={hidden} />);
+  fireEvent.click(screen.getByTestId('egg-stock-only-tradable'));
+  expect(screen.getByTestId('egg-store-tab-stock')).toHaveTextContent('蛋仓1');
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(1);
+  expect(cardOf('D')).toBeTruthy();
+  for (const id of ['A', 'B', 'C']) {
+    expect(document.querySelector(`[data-testid="egg-stock-card"][data-egg-id="${id}"]`)).toBeNull();
+  }
+  expect(within(cardOf('D')).getByTestId('egg-card-status')).toHaveTextContent('未上架');
+});
+
 test('服务端没有 listing 时，本地 listed 不能冒充已上架', () => {
   const state = { ...emptyEggWorkflow(), eggs: [egg('local-listed', {
     body: '大块头', voice: 'unknown', labelSource: 'system', listed: true,
@@ -313,8 +339,7 @@ test('已上架的蛋在详情里标注只读', () => {
       parents: parentsOf(parent('ll-m', 3001), [parent('ll-f', 3004)]),
     })],
   };
-  renderPage(state);
-  fireEvent.click(cardOf('listed-label'));
+  render(<Harness initial={state} initialSelectedId="listed-label" />);
   expect(screen.queryByTestId('egg-detail-label')).toBeNull();
   expect(screen.getByText('已上架，标注只读')).toBeInTheDocument();
 });
@@ -329,8 +354,7 @@ test('已上架的蛋不进待标注，卡面显示已上架', () => {
   };
   renderPage(state);
   expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent('待标注0');
-  expect(within(cardOf('listed-pending')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
-  expect(within(cardOf('listed-pending')).queryByTestId('egg-card-status')).toBeNull();
+  expect(document.querySelector('[data-testid="egg-stock-card"][data-egg-id="listed-pending"]')).toBeNull();
 });
 
 test('系统标注缺声音：进待标注，详情写明父母无声音数据', () => {
@@ -448,7 +472,7 @@ test('AC-K2/K3：批量挂出只挂符合条件的蛋，弹窗给出 N/M/已标�
   expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 3 颗（已标注 1 / 待标注 2）');
   expect(screen.getByTestId('egg-batch-list-sheet')).toHaveTextContent('串窝 1');
   fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
-  expect(within(cardOf('annotated')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
+  expect(document.querySelector('[data-testid="egg-stock-card"][data-egg-id="annotated"]')).toBeNull();
   // 串窝 / 未标注的蛋不动；蛋仓仍展示，但标出不可交易原因
   expect(within(cardOf('chuanwo')).getByTestId('egg-card-status')).toHaveTextContent('串窝');
   expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('待标注');
@@ -478,7 +502,7 @@ test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不�
   expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(3);
   expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
   expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
-  expect(within(cardOf('ok')).getByTestId('egg-card-tradable')).toHaveTextContent('未上架');
+  expect(within(cardOf('ok')).getByTestId('egg-card-status')).toHaveTextContent('未上架');
 
   // 批次只算可交易的那颗；异色 / 特殊各单列原因。
   fireEvent.click(screen.getByTestId('egg-batch-list'));
@@ -487,7 +511,7 @@ test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不�
   expect(sheet).toHaveTextContent('异色 1');
   expect(sheet).toHaveTextContent('特殊 1');
   fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
-  expect(within(cardOf('ok')).getByTestId('egg-card-tradable')).toHaveTextContent('已上架');
+  expect(document.querySelector('[data-testid="egg-stock-card"][data-egg-id="ok"]')).toBeNull();
   expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
   expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
 });
