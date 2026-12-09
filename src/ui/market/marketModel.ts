@@ -53,10 +53,9 @@ export type MarketSortOrder = 'asc' | 'desc';
 
 export interface MarketFilters {
   query: string;
-  species: string[];
   eggGroups: string[];
-  /** 蛋组筛选方式（2026-12-09，与背包页共用同一口径）：多选 = 命中任一组，双组 = 必须同时命中两组。 */
-  eggGroupMode: 'multi' | 'dual';
+  /** 蛋组匹配：多选 = 命中任一；双组 = 同时命中两个（2026-12-09）。 */
+  eggGroupMode?: 'multi' | 'dual';
   natures: string[];
   bodies: string[];
   voices: string[];
@@ -69,7 +68,6 @@ export interface MarketFilters {
 
 export const emptyFilters = (): MarketFilters => ({
   query: '',
-  species: [],
   eggGroups: [],
   eggGroupMode: 'multi',
   natures: [],
@@ -261,25 +259,21 @@ export const myShelfEggs = (
 ): WorkflowEgg[] =>
   eggs.filter(
     (egg) =>
-      isTradableEgg(egg) &&
+      // 服务端已接受的上架，信任服务端：即使本机判定更严，也不能让货架「隐身」。
+      (isTradableEgg(egg) || (data.serverMode === true && egg.listed === true)) &&
       (egg.listed === true || priceOf(data, egg.id) != null || data.serverMode === true),
   );
 
 /** 筛选只作用于展开后的行（2026-12-06 用户口径）。 */
 /** 双组匹配：选中蛋组必须全部命中（蛋组 id 是数字，统一转字符串比较）。 */
-const speciesGroupsHaveAll = (groups: readonly number[], wanted: readonly string[]): boolean =>
-  wanted.every((value) => groups.some((group) => String(group) === value));
-
 export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: MarketFilters): boolean {
   if (filters.query && !nameOf(egg.eggGameId).includes(filters.query)) return false;
-  if (filters.species.length > 0 && !filters.species.includes(String(egg.eggGameId))) return false;
   if (filters.eggGroups.length > 0) {
     const groups = species.find((entry) => entry.gameId === egg.eggGameId)?.eggGroups ?? [];
-    // 双组：两个选中蛋组必须都在该物种的蛋组里；多选：命中任意一个即可
-    if (filters.eggGroupMode === 'dual') {
-      if (!speciesGroupsHaveAll(groups, filters.eggGroups)) return false;
-    }
-    else if (!groups.some((group) => filters.eggGroups.includes(String(group)))) return false;
+    const hit = filters.eggGroupMode === 'dual'
+      ? filters.eggGroups.every((groupId) => groups.includes(Number(groupId)))
+      : filters.eggGroups.some((groupId) => groups.includes(Number(groupId)));
+    if (!hit) return false;
   }
   if (filters.natures.length > 0 && !filters.natures.includes(egg.nature)) return false;
   if (filters.bodies.length > 0 && !filters.bodies.includes(egg.body)) return false;
@@ -422,13 +416,6 @@ export function myOrderRows(
 }
 
 /** 货架状态文案（集市弹层 / 我的货架共用）。 */
-export function listingStatusText(data: MarketData, egg: WorkflowEgg): string {
-  const order = activeOrderForEgg(data, egg.id);
-  if (order) return '已被下单';
-  if (isSold(data, egg.id)) return '已成交';
-  return isEggOnShelf(egg, priceOf(data, egg.id)?.price) ? '在售' : '未上架';
-}
-
 /** 订单状态文案（我的订单）。 */
 export function orderStatusText(order: MarketOrder): string {
   switch (order.status) {

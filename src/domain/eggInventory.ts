@@ -54,7 +54,20 @@ export function inventoryFromSnapshot(snapshot: AccountSnapshot, accountId: stri
     const body:EggRecord['body']=!weight||!(grams>0)?'unknown':grams===Math.round(weight.max*1000)?'满体重':grams===Math.round(weight.min*1000)?'零体重':weight.big!=null&&grams>=Math.round(weight.big*1000)?'大块头':weight.small!=null&&grams<=Math.round(weight.small*1000)?'小不点':'';
     eggs.push({ id: JSON.stringify([gameAccountKey, instance]), accountId, gameAccountKey, accountName: snapshot.accountName,
       eggGameId: raw.speciesPetId!, nature: raw.nature ?? '', body, voice,
-      provenance: raw.sourceType === '交换' || raw.sourceType === '赠送' ? 'external' : 'unknown',
+      /**
+     * 采集蛋的「来源」到 WorkflowEgg.provenance 的唯一映射。
+     *
+     * 原始字段：sourceType 来自采集侧 core.js 对蛋条目 detail field 10（category）的映射：
+     *   category 6 → '巢穴'；3 → '普通'/'交换'；2 → '首领'；0 → '活动'；其余 → '特殊'。
+     * 为什么「巢穴」= 自产：巢穴即自家巢穴产出的蛋；两份真实 pcap（117 颗）实测分布
+     *   巢穴 79 / 活动 34 / 普通 4，巢穴是主体；用户 2026-12-09 拍板认定。
+     * 优先级与反悔条件：已有 self-bred（认领继承）不被覆盖；若日后发现巢穴蛋含他人
+     *   赠送，需回来收紧这条规则。
+     * 来源：src/pcap-decoder/tools/pcap-json-app/src/core.js:735-736。
+     */
+    provenance: raw.sourceType === '交换' || raw.sourceType === '赠送'
+      ? 'external'
+      : raw.sourceType === '巢穴' ? 'self-bred' : 'unknown',
       confidence: 'system', kind: capturedEggKind(raw), specialCategory: capturedEggSpecialCategory(raw),
       status: 'available', listed: false,
       isOrdinary:raw.isOrdinary,isShiny:raw.isShiny,preciousEggType:raw.preciousEggType,specialEggConfId:raw.specialEggConfId,appearanceType:raw.appearanceType,extensionType:raw.extensionType,activityEggType:raw.activityEggType,

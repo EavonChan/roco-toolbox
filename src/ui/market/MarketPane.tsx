@@ -11,6 +11,7 @@ import {
 } from '../../api/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { MarketPage, type MarketActions } from './MarketPage';
+import { clearPrice } from './marketActions';
 import { marketStore } from './marketStore';
 import { mergeServerEggs, serverMarketData } from './marketServerModel';
 import { refreshServerMarket, useServerMarket } from './serverMarketStore';
@@ -28,6 +29,7 @@ export function MarketPane({
   busy,
   initialTab,
   onToggleListed,
+  onOpenEggDetail,
 }: {
   eggs: readonly WorkflowEgg[];
   me: string;
@@ -35,6 +37,7 @@ export function MarketPane({
   /** 从「我的」页的货架 / 订单入口进来时落地到对应视图（2026-12-07）。 */
   initialTab?: 'browse' | 'mine' | 'orders';
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
+  onOpenEggDetail?: (egg: WorkflowEgg) => void;
 }) {
   const local = marketStore.use();
   const server = useServerMarket(me || null);
@@ -57,7 +60,7 @@ export function MarketPane({
     const after = () => refreshServerMarket(me);
     const listingIdOfEgg = (egg: WorkflowEgg): string => {
       const id = listingIdByEgg.get(egg.id);
-      if (!id) throw new Error('这个蛋还没有挂单，请刷新后重试');
+      if (!id) throw new Error('这个蛋还没有上架，请刷新后重试');
       return id;
     };
     return {
@@ -71,11 +74,12 @@ export function MarketPane({
       },
       unlist: async (egg) => {
         await deleteMarketListing(listingIdOfEgg(egg));
+        marketStore.set(clearPrice(local, egg.id));
         await after();
       },
       buy: async (egg) => {
         const listing = server.listings.find((item) => item.eggKey === egg.id);
-        if (!listing) throw new Error('这个挂单已经不在售，请刷新后重试');
+        if (!listing) throw new Error('这个蛋已经不在售，请刷新后重试');
         await createMarketOrder(listing.id);
         await after();
       },
@@ -96,7 +100,7 @@ export function MarketPane({
         await after();
       },
     };
-  }, [me, listingIdByEgg, server.listings]);
+  }, [local, me, listingIdByEgg, server.listings]);
 
   return (
     <MarketPage
@@ -107,6 +111,7 @@ export function MarketPane({
       busy={busy || (Boolean(me) && server.status === 'loading')}
       embedded
       initialTab={initialTab}
+      onOpenEggDetail={onOpenEggDetail}
       onChange={(next) => {
         // 服务端模式不把快照（尤其 points / serverMode）写回本地；本地只留演示价格。
         if (!serverMode) marketStore.set(next);

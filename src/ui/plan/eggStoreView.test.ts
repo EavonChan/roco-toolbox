@@ -3,7 +3,8 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
-import { pendingLabelEggIds } from '../../shared/eggLabeling';
+import { labelEggManually, pendingLabelEggIds } from '../../shared/eggLabeling';
+import { eggTradability } from '../market/tradable';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import {
   batchLabelConfirmOf,
@@ -17,6 +18,7 @@ import {
   isAnnotated,
   labelInputOfPair,
   pendingEggsOf,
+  sameAccount,
   sourceLabelsOf,
   statusTextOf,
   stockEggsOf,
@@ -118,18 +120,35 @@ test('AC-A8 / AC-A2：蛋仓只显示背包蛋，家园蛋与已换出的蛋都�
   expect(stockEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['bag-1']);
 });
 
-test('多选：stockEggsOf 传角色数组 = 各角色蛋合并（2026-12-08）', () => {
+test('同一物种 3 颗只有第 2 颗已上架：重新采集后只有第 2 颗保持已上架', () => {
+  const id = (value: string) => JSON.stringify(['uid:1', value]);
+  const state = stateOf({
+    eggs: [egg(id('a')), egg(id('b')), egg(id('c'))],
+  });
+  state.eggs[1].listed = true;
+  const raw = (value: string) => ({
+    petName: '布是石', speciesPetId: 3004, externalEggId: value, obtainedAt: '', weightGrams: 0,
+  });
+  const derived = deriveEggStoreState(state, [snapshotOf([raw('a'), raw('b'), raw('c')])], 'A');
+  expect(derived.state.eggs.map((item) => [item.id, item.listed])).toEqual([
+    [id('a'), false],
+    [id('b'), true],
+    [id('c'), false],
+  ]);
+});
+
+test('AC-A8：账号 UUID 与 uid 前缀混用时仍能按账号 / 角色拿到蛋', () => {
+  const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
   const state = stateOf({
     eggs: [
-      egg('bag-1'),
-      egg('bag-2', { gameAccountKey: 'uid:2' }),
-      egg('bag-3', { gameAccountKey: 'uid:3' }),
-      egg('home-1', { location: 'home' }),
-      egg('sold-1', { status: 'transferred' }),
+      egg('uuid-egg', { accountId: uuid, gameAccountKey: 'uid:2987777' }),
+      egg('other', { accountId: 'someone-else', gameAccountKey: 'uid:2' }),
     ],
   });
-  expect(stockEggsOf(state, 'A', ['uid:1', 'uid:2']).map((item) => item.id)).toEqual(['bag-1', 'bag-2']);
-  expect(stockEggsOf(state, 'A', []).map((item) => item.id)).toEqual(['bag-1', 'bag-2', 'bag-3']);
+  expect(stockEggsOf(state, 'uid:2987777').map((item) => item.id)).toEqual(['uuid-egg']);
+  expect(stockEggsOf(state, uuid).map((item) => item.id)).toEqual(['uuid-egg']);
+  expect(sameAccount('uid:2987777', '2987777')).toBe(true);
+  expect(sameAccount(uuid, uuid)).toBe(true);
 });
 
 test('AC-A1/A3：完整采集快照覆盖蛋仓，新蛋出现、旧背包蛋消失', () => {
@@ -148,6 +167,19 @@ test('AC-A4：采集不完整时保留上一次并标记数据可能过期', () 
   const derived = deriveEggStoreState(state, [incomplete], 'A');
   expect(derived.stale).toBe(true);
   expect(derived.state.eggs.map((item) => item.id)).toEqual(['keep-1']);
+});
+
+test('AC-A4：完整采集成功后清掉「数据可能过期」标记', () => {
+  const state = stateOf({ eggs: [egg('keep-1')] });
+  const incomplete = { ...snapshotOf([]), eggInventoryComplete: false };
+  const stale = deriveEggStoreState(state, [incomplete], 'A');
+  expect(stale.stale).toBe(true);
+  expect(stale.state.bagSnapshotStale).toBeDefined();
+  const fresh = deriveEggStoreState(stale.state, [snapshotOf([
+    { petName: '圣剑侍从', weightGrams: 40_000, externalEggId: 'fresh-1', speciesPetId: 3001, obtainedAt: '' },
+  ])], 'A');
+  expect(fresh.stale).toBe(false);
+  expect(fresh.state.bagSnapshotStale).toBeUndefined();
 });
 
 test('蛋高 / 蛋重按用户口径保留三位小数；缺数据写未采集', () => {
@@ -223,19 +255,6 @@ test('蛋仓总颗数：只数当前角色背包蛋，不含家园 / 已换出',
   expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(3);
 });
 
-test('多选：蛋仓总颗数 = 选中角色合计数（2026-12-08）', () => {
-  const state: EggWorkflowState = {
-    ...emptyEggWorkflow(),
-    eggs: [
-      egg('1'), egg('2'), egg('3'),
-      egg('4', { gameAccountKey: 'uid:2' }),
-      egg('5', { gameAccountKey: 'uid:3' }),
-    ],
-  };
-  expect(eggStockCountOf(state, 'A', ['uid:1', 'uid:2'])).toBe(4);
-  expect(eggStockCountOf(state, 'A', ['uid:1', 'uid:2', 'uid:3'])).toBe(5);
-});
-
 test('快照 3 颗：derive 后蛋仓总颗数 = 3', () => {
   const derived = deriveEggStoreState(emptyEggWorkflow(), [snapshotOf([
     { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 's1', speciesPetId: 3001 },
@@ -255,6 +274,38 @@ test('改前/改后证据：同一份 3 颗快照蛋，旧待标注口径 0，�
   expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(3);
 });
 
+test('2026-12-09 三分类：可上架 / 待标注 / 不可交易，标注后升级', () => {
+  const parents = parentsOf(parent('m1', 3001), [parent('f1', 3002)]);
+  const state = stateOf({
+    eggs: [
+      egg('listable', { body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
+      egg('missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'manual', parents }),
+      egg('no-parents', { body: '大块头', voice: '婉转声', labelSource: 'manual' }),
+      egg('system-guess', { body: '大块头', voice: '婉转声', labelSource: 'system', parents }),
+      egg('system-missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'system', parents }),
+      egg('shiny', { kind: 'shiny', body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
+      egg('chuanwo', { chuanwo: true, body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
+    ],
+  });
+  const byId = (id: string) => state.eggs.find((item) => item.id === id)!;
+  expect(eggTradability(byId('listable'))).toBe('listable');
+  expect(eggTradability(byId('missing-voice'))).toBe('labelable');
+  expect(eggTradability(byId('no-parents'))).toBe('labelable');
+  expect(eggTradability(byId('system-guess'))).toBe('labelable');
+  expect(eggTradability(byId('system-missing-voice'))).toBe('labelable');
+  expect(eggTradability(byId('shiny'))).toBe('untradable');
+  expect(eggTradability(byId('chuanwo'))).toBe('untradable');
+  expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id).sort()).toEqual([
+    'missing-voice', 'no-parents', 'system-guess', 'system-missing-voice',
+  ]);
+
+  const upgraded = labelEggManually(state, 'A', 'missing-voice', {
+    nature: '平和', body: '大块头', voice: '婉转声', parents,
+  });
+  expect(eggTradability(upgraded.eggs.find((item) => item.id === 'missing-voice')!)).toBe('listable');
+  expect(pendingEggsOf(upgraded, 'A', 'uid:1').map((item) => item.id)).not.toContain('missing-voice');
+});
+
 test('AC-D1/D5：一对父母可以对应多颗同物种蛋，候选只出现一次', () => {
   const state = stateOf({
     eggs: [egg('pending-1'), egg('pending-2')],
@@ -272,7 +323,10 @@ test('AC-D1/D5：一对父母可以对应多颗同物种蛋，候选只出现一
 
 test('AC-D6：没有待标注蛋时左列不再出现任何配对', () => {
   const state = stateOf({
-    eggs: [egg('labeled', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual' })],
+    eggs: [egg('labeled', {
+      nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
+      parents: parentsOf(parent('m1', 3001), [parent('f1', 3002)]),
+    })],
     birthLog: [record('r1', parentsOf(parent('m1', 3001), [parent('f1', 3002)]))],
   });
   expect(candidatePairsOf(state, 'A', 'uid:1', species)).toEqual([]);
@@ -343,22 +397,6 @@ test('AC-H1/H2：批量标注只改未标注/系统标注，跳过手动标注',
   const confirm = batchLabelConfirmOf(state, 'A', 'uid:1', 3001);
   expect(confirm.editable).toBe(2);
   expect(confirm.annotated).toBe(1);
-  expect(confirm.pending).toBe(0);
-});
-
-test('多选：批量标注确认数 = 各选中角色合计（2026-12-08）', () => {
-  const state = stateOf({
-    eggs: [
-      egg('r1-unlabeled', { nature: '大块头' }),
-      egg('r1-manual', { nature: '固执', labelSource: 'manual' }),
-      egg('r2-unlabeled', { gameAccountKey: 'uid:2', nature: '大块头' }),
-      egg('r2-manual', { gameAccountKey: 'uid:2', nature: '固执', labelSource: 'manual' }),
-    ],
-    birthLog: [record('r1', parentsOf(parent('m1', 3001), [parent('f1', 3002)]))],
-  });
-  const confirm = batchLabelConfirmOf(state, 'A', ['uid:1', 'uid:2'], 3001);
-  expect(confirm.editable).toBe(2);
-  expect(confirm.annotated).toBe(2);
   expect(confirm.pending).toBe(0);
 });
 

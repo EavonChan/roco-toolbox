@@ -3,7 +3,7 @@ import type { EggParentInfo } from './eggMatching';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from './eggWorkflow';
 import type { BirthRecord } from './birthLog';
 import {
-  autoLabelEggs, batchLabelEggs, batchLabelScope, chuanwoOfParents, labelEggManually,
+  autoLabelEggs, batchLabelEggs, batchLabelScope, chuanwoOfParents, inferLabelsFromParents, labelEggManually,
   pendingLabelEggIds,
 } from './eggLabeling';
 
@@ -31,6 +31,24 @@ const eggOf = (id: string, over: Partial<WorkflowEgg> = {}): WorkflowEgg => ({
 
 const stateOf = (eggs: WorkflowEgg[], records: BirthRecord[] = []): EggWorkflowState => ({
   ...emptyEggWorkflow(), eggs, birthLog: records,
+});
+
+test('声音推算原因：父母无声音数据 / 档位不一致 / 无父母', () => {
+  const noVoice = parentsOf(
+    parent('m', { voice: 'unknown' }),
+    [parent('f', { voice: 'unknown' })],
+  );
+  expect(inferLabelsFromParents(noVoice).voice).toBe('unknown');
+  expect(inferLabelsFromParents(noVoice).voiceReason).toBe('no-voice-data');
+
+  const mismatch = parentsOf(
+    parent('m', { voice: '+100' }),
+    [parent('f', { voice: '-100' })],
+  );
+  expect(inferLabelsFromParents(mismatch).voice).toBe('unknown');
+  expect(inferLabelsFromParents(mismatch).voiceReason).toBe('voice-mismatch');
+
+  expect(inferLabelsFromParents(undefined).voiceReason).toBe('no-parents');
 });
 
 describe('C. 自动标注', () => {

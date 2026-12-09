@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { CATALOG_VERSION, species } from '../../data/catalog';
 import type { AccountSnapshot } from '../../domain/parseBackup';
@@ -8,7 +8,7 @@ import { CARD } from '../primitives/styles';
 import { useMotherGroups } from '../useMotherGroups';
 import { EggCharacterSelect } from './EggCharacterSelect';
 import { EggStorePage } from './EggStorePage';
-import { deriveEggStoreState, stockEggsOf } from './eggStoreView';
+import { deriveEggStoreState, sameAccount, stockEggsOf } from './eggStoreView';
 import { useEggStoreOverlay } from './useEggStore';
 import { syncEggListings } from '../market/marketListings';
 import { useEggMatching } from './useEggMatching';
@@ -107,7 +107,7 @@ export interface EggStockViewProps {
  * - 家园页「我的蛋仓」→ `EggStockView` 里的 `StockBody`；
  * - 换蛋页「蛋仓」屏 → `EggMatchingHub` 直接传自己的 `api`，避免再起一套同步。
  */
-export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot }: {
+export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange, initialSelectedId, listedEggIds, hiddenEggIds }: {
   api: ReturnType<typeof useEggMatching>;
   groupId: string;
   me: string;
@@ -117,6 +117,10 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
   onBack?: () => void;
   backLabel?: string;
   headerSlot?: HTMLElement | null;
+  onCharacterChange?: (character: string, characters: readonly { key: string; name: string; count: number }[]) => void;
+  initialSelectedId?: string | null;
+  listedEggIds?: ReadonlySet<string>;
+  hiddenEggIds?: ReadonlySet<string>;
 }) {
   const landscape = useLandscape();
   /**
@@ -130,38 +134,28 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
   const store = useEggStoreOverlay({ groupId, accountId: me, base: derived.state });
   const myEggs = useMemo(() => stockEggsOf(store.state, me), [store.state, me]);
   /**
-   * 默认全选，可同时勾多个（2026-12-08 用户口径，取代 2026-11-24「一次只显示一个角色」）。
+   * 一次只显示一个角色（2026-11-24 用户口径）：默认账号角色列表的第一个（一般是主号），
+   * 有多个角色时标题行/筛选栏可切换，没有「全部角色」。
    * 状态从 2026-11-25 起抽进 `useEggStockCharacter`，换蛋广场的蛋仓也用同一份（别再抄一遍）。
    */
-  const { characters, selectedKeys, toggleCharacter, selectAll } = useEggStockCharacter({ eggs: myEggs, snapshots });
-  /** 2026-12-09：批量上架同步到服务端失败时给用户看得见的提示（不静默吞掉）。 */
-  const [listingSyncError, setListingSyncError] = useState('');
-  const lastPublishedRef = useRef<readonly string[]>([]);
-  const retryListings = () => {
-    const ids = lastPublishedRef.current;
-    if (!ids.length) return;
-    setListingSyncError('');
-    void (async () => {
-      const failed: string[] = [];
-      for (const id of ids) {
-        try {
-          await api.mutate({ type: 'list', id, listed: true });
-        } catch {
-          failed.push(id);
-        }
-      }
-      if (failed.length) setListingSyncError(`有 ${failed.length} 颗上架没能同步到服务端，点重试再试一次`);
-    })();
-  };
+  const { characters, activeCharacter, setCharacter } = useEggStockCharacter({ eggs: myEggs, snapshots });
+  // 快照里查不到名字时不要再把 UUID / uid 原样显示给用户（2026-12-09）
+  const accountKeys = [
+    me,
+    ...myEggs
+      .filter((egg) => sameAccount(egg.accountId, me))
+      .map((egg) => egg.gameAccountKey ?? ''),
+  ].filter(Boolean);
+  const accountName =
+    snapshots.find((snapshot) => accountKeys.some((key) => sameAccount(snapshot.accountKey, key)))?.accountName?.trim() ||
+    '未命名账号';
 
-  const characterSelect = characters.length > 1
-    ? <EggCharacterSelect
-        selectedKeys={selectedKeys}
-        characters={characters}
-        onToggle={toggleCharacter}
-        onSelectAll={selectAll}
-      />
+  const characterSelect = characters.length >= 1
+    ? <EggCharacterSelect value={activeCharacter} characters={characters} onChange={setCharacter} />
     : null;
+  useEffect(() => {
+    onCharacterChange?.(activeCharacter, characters);
+  }, [activeCharacter, characters, onCharacterChange]);
   return (
     <div className="flex flex-col gap-2" data-testid="egg-stock-body">
       {headerSlot && !landscape && characterSelect ? createPortal(characterSelect, headerSlot) : null}
@@ -177,47 +171,28 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           <Button size="sm" variant="text" onClick={() => void api.refresh()}>重试</Button>
         </div>
       ) : null}
-      {listingSyncError ? (
-        <div role="alert" className="flex items-center justify-between rounded-lg bg-rose-50 p-2 text-xs text-rose-700">
-          <span>{listingSyncError}</span>
-          <Button size="sm" variant="text" disabled={api.busy} onClick={retryListings}>重试</Button>
-        </div>
-      ) : null}
       {!api.data ? (
         <p className="py-6 text-center text-xs text-slate-500">{api.loading ? '正在读取蛋仓…' : '蛋仓还没读出来，点上面的重试'}</p>
       ) : (
         <EggStorePage
           state={store.state}
           accountId={me}
-          gameAccountKeys={selectedKeys}
+          gameAccountKey={activeCharacter}
+          initialSelectedId={initialSelectedId}
+          listedEggIds={listedEggIds}
+          hiddenEggIds={hiddenEggIds}
           species={species}
           busy={api.busy}
           stale={derived.stale}
           onChange={store.commit}
           railBack={onBack?{ label: backLabel, onClick:onBack }:undefined}
-          // 2026-12-08 第 2 轮标注：蛋仓不再显示账号名（tab 行右侧换成角色选择器），
-          // 原来「按 accountKey 反查账号名、查不到写当前账号」的兜底随之删除，
-          // 避免继续把 `101c195f-…` 这种 ID 露给用户。
-          characterSelect={landscape || !headerSlot ? characterSelect : undefined}
-          // 2026-12-09 标注：批量上架不能只写本地 overlay——集市读的是服务端状态。
-          // 服务端 egg-matching 的 `list` action 只写 listed:true（不需要价格），
-          // 同步后切到「我的货架」能看到这颗预上架蛋；真正的 market 挂单仍需另行填价。
-          onPublishListings={(eggIds) => {
-            lastPublishedRef.current = eggIds;
-            setListingSyncError('');
-            void (async () => {
-              const failed: string[] = [];
-              for (const id of eggIds) {
-                try {
-                  await api.mutate({ type: 'list', id, listed: true });
-                } catch {
-                  failed.push(id);
-                }
-              }
-              if (failed.length) setListingSyncError(`有 ${failed.length} 颗上架没能同步到服务端，点重试再试一次`);
-              void syncEggListings({ eggIds, listed: true });
-            })();
-          }}
+          characterSelect={landscape ? characterSelect : undefined}
+          accountLabel={
+            accountName ? (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] leading-none text-slate-600">{accountName}</span>
+            ) : undefined
+          }
+          onPublishListings={(eggIds) => { void syncEggListings({ eggIds, listed: true }); }}
         />
       )}
     </div>

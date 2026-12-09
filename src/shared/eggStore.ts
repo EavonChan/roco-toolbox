@@ -80,7 +80,11 @@ function nextEggOf(
     nature,
     body,
     voice,
-    provenance: raw.provenance ?? old?.provenance ?? 'unknown',
+    provenance: old?.provenance === 'self-bred'
+      ? 'self-bred'
+      : raw.provenance === 'unknown'
+        ? old?.provenance ?? 'unknown'
+        : raw.provenance ?? old?.provenance ?? 'unknown',
     confidence: manual ? 'manual' : labelSource === 'system' ? 'system' : 'unknown',
     kind: raw.kind ?? old?.kind ?? 'ordinary',
     ...(raw.specialCategory ? { specialCategory: raw.specialCategory } : old?.specialCategory ? { specialCategory: old.specialCategory } : {}),

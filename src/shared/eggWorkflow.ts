@@ -39,7 +39,7 @@ export interface WorkflowEgg extends EggRecord {
    *
    * `listingOptOut` 是本轮新加的字段，升级前手动下架过的蛋在旧数据里只有 `listed=false`、
    * 没有 `listingOptOut`——单看这两个字段无法区分「新采集的蛋」与「升级前手动下架的蛋」，
-   * 直接自动挂出会把用户私藏的蛋挂到组内广场。所以：**没有这个标记的历史行一律视为已下架**，
+   * 直接自动挂出会把用户私藏的蛋挂到组内广场。所以：**没有这个标记的历史行一律视为曾撤下**，
    * 只有 stock-sync 里第一次出现的新行才由服务端写入 `true`。
    *
    * 不回填 `listingOptOut`（那是「用户下架过」的事实，不能凭空写）。
@@ -241,7 +241,7 @@ export const hasAcademyParent = (parents: EggParentsInfo | undefined): boolean =
  * - 只置 true，**永不置 false**——取消挂出只由用户手动下架或 reserved/transferred 状态机负责；
  * - 尊重 `listingOptOut`（用户手动下架过，例如满重蛋、绿窝蛋要收藏）；
  * - **只挂「本轮以后第一次采集确认出现」的蛋**（`autoListEligible`）。升级前就存在的行没有这个
- *   标记：旧数据的 `listed=false` 分不清「还没挂过」还是「用户手动下架过」，一律当已下架，
+ *   标记：旧数据的 `listed=false` 分不清「还没挂过」还是「用户手动撤下过」，一律当撤下过，
  *   不做批量回填（R4-01）。用户手动挂出不受这条限制（`list` 动作直接写 `listed`）；
  * - 父母本**不是**门槛（后续支持用户自填）；
  * - 已换出 / 不可交换按现有 `canCirculateEgg`（status available 且非异色/特殊）排除。
@@ -535,7 +535,7 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
       if (before) {
         egg.status = before.status;
         if (before.kind === 'special' || before.kind === 'shiny') egg.kind = before.kind;
-        if (egg.provenance === 'unknown') egg.provenance = before.provenance;
+        if (egg.provenance === 'unknown' || before.provenance === 'self-bred') egg.provenance = before.provenance;
         if (!egg.specialCategory && (before.kind === 'special' || before.kind === 'shiny')) {
           egg.specialCategory = before.specialCategory;
         }
@@ -558,7 +558,7 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
         if (before.leftHomeAt !== undefined) egg.leftHomeAt = before.leftHomeAt;
         if (!egg.capturedEggId) egg.capturedEggId = before.capturedEggId;
         if (egg.listingOptOut === undefined && before.listingOptOut === true) egg.listingOptOut = true;
-        // 自动挂出资格跟行走：老行没有这个字段就永远没有（历史数据 = 已下架，R4-01）。
+        // 自动挂出资格跟行走：老行没有这个字段就永远没有（历史数据 = 撤下过，R4-01）。
         if (before.autoListEligible === true) egg.autoListEligible = true;
         if (!egg.parents) egg.parents = before.parents;
         if (egg.heightCm === undefined) egg.heightCm = before.heightCm;

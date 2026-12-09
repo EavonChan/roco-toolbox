@@ -4,6 +4,7 @@ import type { SpeciesEntry } from '../../domain/types';
 import { birthLogOf, type BirthRecord } from '../../shared/birthLog';
 import { isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { batchLabelScope, inferLabelsFromParents, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
+import { isPendingLabelEgg } from '../market/tradable';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { applyCaptureSnapshot, LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
 import { hasAcademyParent, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
@@ -72,35 +73,32 @@ export function deriveEggStoreState(
   return { state: next, stale, replaced, backfilled, autoLabeled, pending };
 }
 
-/**
- * 角色筛选参数：新调用方传 `readonly string[]`（多选），只传字符串的旧调用也兼容（2026-12-08）。
- * undefined / 空数组都表示「不限角色」（与旧接口不传 gameAccountKey 同义）。
- */
-export type GameAccountKeys = readonly string[] | string | undefined;
-
-const keysOf = (keys: GameAccountKeys): readonly string[] | undefined => {
-  if (keys === undefined || keys === '') return undefined;
-  const list = typeof keys === 'string' ? [keys] : keys;
-  return list.length ? list : undefined;
-};
-
-const matchesKeys = (key: string | undefined, keys: GameAccountKeys): boolean => {
-  const list = keysOf(keys);
-  return !list || (!!key && list.includes(key));
-};
+/** 账号身份格式收口：`uid:2987777` 与裸数字 / UUID 与同一串都按同一账号比较。 */
+export function sameAccount(a: string | undefined, b: string | undefined): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const norm = (value: string): string => value.replace(/^uid:/, '').trim().toLowerCase();
+  return norm(a) === norm(b);
+}
 
 /** 当前账号 / 角色的背包蛋：不读家园蛋（AC-A8），已换出的也不显示。 */
 export function stockEggsOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKeys?: GameAccountKeys,
+  gameAccountKey?: string,
 ): WorkflowEgg[] {
-  return state.eggs.filter((egg) =>
-    egg.accountId === accountId &&
-    (egg.location ?? 'bag') === 'bag' &&
-    egg.status !== 'transferred' &&
-    matchesKeys(egg.gameAccountKey, gameAccountKeys),
-  );
+  return state.eggs.filter((egg) => {
+    const accountMatch =
+      sameAccount(egg.accountId, accountId) ||
+      sameAccount(egg.gameAccountKey, accountId);
+    const characterMatch = !gameAccountKey || sameAccount(egg.gameAccountKey, gameAccountKey);
+    return (
+      accountMatch &&
+      characterMatch &&
+      (egg.location ?? 'bag') === 'bag' &&
+      egg.status !== 'transferred'
+    );
+  });
 }
 
 export function isAnnotated(egg: WorkflowEgg): boolean {
@@ -145,45 +143,29 @@ export function statusTextOf(egg: WorkflowEgg): string {
 export function eggStockCountOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKeys?: GameAccountKeys,
+  gameAccountKey: string,
 ): number {
-  return stockEggsOf(state, accountId, gameAccountKeys).length;
+  return stockEggsOf(state, accountId, gameAccountKey).length;
 }
 
 export function pendingEggsOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKeys?: GameAccountKeys,
+  gameAccountKey: string,
 ): WorkflowEgg[] {
-  const ids = new Set(pendingLabelEggIdsOf(state, accountId, gameAccountKeys));
-  return stockEggsOf(state, accountId, gameAccountKeys).filter((egg) => ids.has(egg.id));
+  const ids = new Set(pendingLabelEggIds(state, accountId, gameAccountKey));
+  return stockEggsOf(state, accountId, gameAccountKey).filter(
+    (egg) => ids.has(egg.id) || isPendingLabelEgg(egg),
+  );
 }
 
 /** 串窝蛋单独一区：不可勾、标「串窝」。 */
 export function chuanwoEggsOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKeys?: GameAccountKeys,
+  gameAccountKey: string,
 ): WorkflowEgg[] {
-  return stockEggsOf(state, accountId, gameAccountKeys).filter((egg) => egg.chuanwo === true);
-}
-
-/**
- * 待标注 id：逐个角色算完合并（2026-12-08 多选口径）。兼容字符串旧调用。
- */
-export function pendingLabelEggIdsOf(
-  state: EggWorkflowState,
-  accountId: string,
-  gameAccountKeys?: GameAccountKeys,
-): string[] {
-  const list = keysOf(gameAccountKeys);
-  // 没有选中角色就没有待标注（不会出现「不限角色」的调用：多选模式下选中集合至少一颗）
-  if (!list) return [];
-  const result = new Set<string>();
-  for (const key of list) {
-    for (const id of pendingLabelEggIds(state, accountId, key)) result.add(id);
-  }
-  return [...result];
+  return stockEggsOf(state, accountId, gameAccountKey).filter((egg) => egg.chuanwo === true);
 }
 
 export interface CandidatePair {
@@ -242,14 +224,13 @@ export function pairCanProduce(
 export function candidatePairsOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKeys: GameAccountKeys,
+  gameAccountKey: string,
   species: readonly SpeciesEntry[],
 ): CandidatePair[] {
-  const pending = pendingEggsOf(state, accountId, gameAccountKeys);
+  const pending = pendingEggsOf(state, accountId, gameAccountKey);
   if (!pending.length) return [];
   const groups = new Map<string, { parents: EggParentsInfo; records: BirthRecord[] }>();
-  for (const record of birthLogOf(state, accountId)) {
-    if (!matchesKeys(record.gameAccountKey, gameAccountKeys)) continue;
+  for (const record of birthLogOf(state, accountId, gameAccountKey)) {
     if (record.takenAt === undefined) continue;
     if (!record.parents.mother) continue;
     const key = pairKeyOf(record.parents);
@@ -374,24 +355,14 @@ export interface BatchLabelConfirm {
 export function batchLabelConfirmOf(
   state: EggWorkflowState,
   accountId: string,
-  gameAccountKeys: GameAccountKeys,
+  gameAccountKey: string,
   eggGameId: number,
 ): BatchLabelConfirm {
-  const list = keysOf(gameAccountKeys);
-  // 逐角色算作用域再合计数（2026-12-08 多选口径）
-  let editable = 0;
-  let labeled = 0;
-  let pending = 0;
-  for (const key of list ?? []) {
-    const scope = batchLabelScope(state, accountId, key, eggGameId);
-    editable += scope.editable.length;
-    labeled += scope.skipped.labeled;
-    pending += scope.skipped.pending;
-  }
+  const scope = batchLabelScope(state, accountId, gameAccountKey, eggGameId);
   return {
-    editable,
-    skipped: labeled + pending,
-    annotated: labeled,
-    pending,
+    editable: scope.editable.length,
+    skipped: scope.skipped.labeled + scope.skipped.pending,
+    annotated: scope.skipped.labeled,
+    pending: scope.skipped.pending,
   };
 }

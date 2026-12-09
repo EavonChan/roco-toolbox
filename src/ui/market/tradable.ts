@@ -68,6 +68,32 @@ export function isTradableEgg(egg: WorkflowEgg): boolean {
   return tradableBlockedReason(egg) === null;
 }
 
+/**
+ * 三分类（2026-12-09 用户口径）：
+ * - listable：普通 + 非串窝 + 双奖牌 + 手动标注 + 有父母，能直接上架；
+ * - labelable：普通 + 非串窝，但缺奖牌 / 缺父母 / 来源未确认，标完就能上架；
+ * - untradable：异色 / 首领 / 活动 / 特殊 / 串窝，不可交易，不给上架入口。
+ */
+export type EggTradability = 'listable' | 'labelable' | 'untradable';
+
+export function eggTradability(egg: WorkflowEgg): EggTradability {
+  if (egg.kind === 'shiny' || egg.kind === 'special' || egg.chuanwo === true) return 'untradable';
+  if (!canCirculateEgg(egg) || (egg.location ?? 'bag') !== 'bag') return 'untradable';
+  // 已经上架 = 已完成标注，不能再被当成待标注（用户 2026-12-09 验收）。
+  if (egg.listed === true) return 'listable';
+  if (tradableBlockedReason(egg) === 'UNAVAILABLE') return 'untradable';
+
+  const hasParents = Boolean(egg.parents?.mother);
+  const trustedLabel = egg.labelSource === 'manual' || egg.labelSource === 'system';
+  if (isTradableEgg(egg) && trustedLabel && hasParents && egg.labelSource === 'manual') return 'listable';
+  // 系统猜测、缺奖牌、缺父母都还能靠手动标注救回来；特殊 / 串窝已在上面排除。
+  return 'labelable';
+}
+
+export function isPendingLabelEgg(egg: WorkflowEgg): boolean {
+  return egg.listed !== true && eggTradability(egg) === 'labelable';
+}
+
 export function tradableEggs(eggs: readonly WorkflowEgg[]): WorkflowEgg[] {
   return eggs.filter(isTradableEgg);
 }

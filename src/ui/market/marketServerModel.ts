@@ -28,14 +28,14 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
 /**
- * 服务端挂单里的 `eggSnapshot` 是客户端上架时上报的整颗蛋。
- * 这里只做形状校验；不合格的挂单不渲染，避免把半截数据当蛋。
+ * 服务端上架记录里的 `eggSnapshot` 是客户端上架时上报的整颗蛋。
+ * 这里只做形状校验；不合格的记录不渲染，避免把半截数据当蛋。
  */
 export function serverEggOf(listing: MarketListing): WorkflowEgg | null {
   return serverEggFromSnapshot(listing.eggSnapshot, listing.eggKey, listing.accountId, listing.sellerName);
 }
 
-/** 挂单 / 订单里的蛋快照 → 蛋；`eggKey` + 卖家账号由外层补。 */
+/** 上架记录 / 订单里的蛋快照 → 蛋；`eggKey` + 卖家账号由外层补。 */
 export function serverEggFromSnapshot(
   snapshot: unknown,
   eggKey: string,
@@ -73,7 +73,7 @@ export function serverEggFromSnapshot(
 }
 
 /**
- * 把服务端在售挂单合并进蛋列表：同 id 用服务端快照（带卖家名 / 已上架），
+ * 把服务端在售记录合并进蛋列表：同 id 用服务端快照（带卖家名 / 已上架），
  * 本地有、服务端没有的蛋原样保留（我的货架还要靠它们上架）。
  */
 export function mergeServerEggs(
@@ -86,7 +86,7 @@ export function mergeServerEggs(
     const egg = serverEggOf(listing);
     if (egg) patched.set(egg.id, egg);
   }
-  // 已下单的挂单不再出现在 /listings，但订单列表还要用它显示蛋名 / 蛋图。
+  // 已下单的上架记录不再出现在 /listings，但订单列表还要用它显示蛋名 / 蛋图。
   for (const order of orders ?? []) {
     if (!order.eggKey || patched.has(order.eggKey)) continue;
     const egg = serverEggFromSnapshot(order.eggSnapshot, order.eggKey, order.sellerAccountId, order.sellerName);
@@ -153,7 +153,7 @@ export function serverMarketData(snapshot: ServerMarketSnapshot, accountId: stri
   for (const listing of snapshot.listings ?? []) {
     prices[listing.eggKey] = { price: listing.price, at: listing.createdAt };
   }
-  // 挂单进入 ordered 后不再出现在 GET /listings，但我的货架仍要知道它已被下单。
+  // 上架记录进入 ordered 后不再出现在 GET /listings，但我的货架仍要知道它已被下单。
   for (const order of snapshot.orders ?? []) {
     if (!order.eggKey) continue;
     prices[order.eggKey] = { price: order.price, at: order.createdAt };

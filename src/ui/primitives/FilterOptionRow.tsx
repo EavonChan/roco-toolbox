@@ -53,6 +53,7 @@ export interface FilterOptionRowProps {
    * - `outline`：选中只留深色描边，奖牌本身不变色，集市体型 / 声音用。
    */
   selectedTone?: 'fill' | 'outline';
+  /** 无命中时是否禁用；集市筛选要求全集可选，传 false。 */
 }
 
 export function FilterOptionRow({

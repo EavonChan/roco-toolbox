@@ -242,8 +242,20 @@ export function createEggWorkflow(now = Date.now()): EggWorkflowState {
   const eggB = speciesAt(2);
   const eggC = speciesAt(9);
 
+  const eggMe1 = eggRecord(eggA, 'egg-me-1', MOCK_ME, 'uid:10001', true);
+  eggMe1.labelSource = 'manual';
+  eggMe1.parents = {
+    mother: {
+      id: 'egg-me-1-mother', gameId: eggA.gameId, name: eggA.name,
+      nature: natureOf(eggA), body: '大块头', voice: '+100',
+    },
+    fathers: [{
+      id: 'egg-me-1-father', gameId: eggB.gameId, name: eggB.name,
+      nature: natureOf(eggB), body: '大块头', voice: '婉转声',
+    }],
+  };
   const eggs: WorkflowEgg[] = [
-    eggRecord(eggA, 'egg-me-1', MOCK_ME, 'uid:10001', true),
+    eggMe1,
     eggRecord(eggB, 'egg-me-2', MOCK_ME, 'uid:10001', true),
     eggRecord(eggC, 'egg-me-3', MOCK_ME, 'uid:10001', false),
     eggRecord(eggA, 'egg-lin-1', MOCK_LIN, 'uid:20001', true),
