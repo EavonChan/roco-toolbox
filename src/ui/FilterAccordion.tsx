@@ -40,6 +40,7 @@ export function FilterAccordion({
   emptyHint = '不限',
   inline = false,
   popover = false,
+  align = 'center',
   centered = false,
   tileColumns = 2,
   compact = false,
@@ -49,6 +50,8 @@ export function FilterAccordion({
   emptyHint?: string;
   inline?: boolean;
   popover?: boolean;
+  /** 浮层挂靠方式：center = 居中于瓦片（竖屏）；end = 右缘对齐瓦片（横屏右栏，避免溢出）。 */
+  align?: 'center' | 'end';
   centered?: boolean;
   /** 头部瓦片每行几个（inline 默认 2，集市要 3） */
   tileColumns?: 2 | 3;
@@ -89,13 +92,19 @@ export function FilterAccordion({
             panelPortal
               ? 'fixed z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
               : popover
-                ? 'absolute left-1/2 right-auto top-full z-30 mt-1.5 w-[calc(100vw-2rem)] max-w-[28rem] -translate-x-1/2 max-h-[70vh] overflow-y-auto p-2 shadow-xl'
+                ? (align === 'end'
+                  ? 'absolute left-auto right-0 top-full z-30 mt-1.5 max-h-[calc(100dvh-9rem)] overflow-y-auto p-2 shadow-xl'
+                  : 'absolute left-1/2 right-auto top-full z-30 mt-1.5 w-[calc(100vw-2rem)] max-w-[28rem] -translate-x-1/2 max-h-[70vh] overflow-y-auto p-2 shadow-xl')
                 : inline
                   ? 'mt-1.5 p-2'
                   : 'mt-2 p-3'
           }`}
           data-testid={`filter-panel-${active.id}`}
-          style={panelPortal && portalPos ? { top: portalPos.top, left: portalPos.left, width: portalPos.width } : undefined}
+          style={(panelPortal && portalPos
+            ? { top: portalPos.top, left: portalPos.left, width: portalPos.width }
+            : popover && align === 'end'
+              ? { width: 'min(26rem, calc(100vw - 2rem))' }
+              : undefined)}
         >
           {active.headerActions || !active.hideClear ? (
             <div

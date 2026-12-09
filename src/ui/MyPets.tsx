@@ -483,7 +483,8 @@ export function MyPets({
       content: kind === 'nature' ? natureContent : undefined,
       centerOptions: kind === 'eggGroup',
       // 横屏筛选页只有约 230px：蛋组 4 列会把三字组名截断，窄栏改 3 列（2026-12-09）
-      columns: kind === 'eggGroup' ? ((phoneLandscape ? 3 : 4) as 3 | 4) : undefined,
+      // 2026-12-09：蛋组统一 4 列（横屏筛选栏约 230px，四列排得下三字组名）
+      columns: kind === 'eggGroup' ? (4 as const) : undefined,
       hideClear: kind === 'nature' || kind === 'eggGroup',
     };
   });
@@ -646,7 +647,9 @@ export function MyPets({
           </button>
           <FilterAccordion
             inline
-            popover={!filtersOnly && !phoneLandscape}
+            // 2026-12-09：横屏也走悬浮，挂靠在自己那一组的瓦片上，不占文档流、不挤走下面的奖牌
+            popover={!filtersOnly}
+            align={phoneLandscape ? 'end' : 'center'}
             centered
             dimensions={filterDimensions}
           />
