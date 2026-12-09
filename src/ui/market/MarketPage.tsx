@@ -185,6 +185,7 @@ export function MarketPage({
   // 2026-12-09 标注：筛选 / 排序展开时，点页外（其他按钮、蛋卡、搜索框）自动关闭。
   useEffect(() => {
     if (!filtersOpen && !sortOpen) return undefined;
+    if (window.location.search.includes('keepPanel')) return undefined;
     const closeIfOutside = (event: Event): void => {
       const target = event.target as Element | null;
       if (!target) return;
