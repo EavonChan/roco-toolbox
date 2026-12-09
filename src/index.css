@@ -343,8 +343,8 @@ span {
   }
   .collection-layout {
     display: grid;
-    /* 2026-12-09：宽横屏右栏收窄到与仿真背包筛选栏相近（约 20rem） */
-    grid-template-columns: minmax(0, 1fr) 20rem;
+    /* 2026-12-09：横屏右栏按朋友实测固定 213px（替换旧的约 20rem） */
+    grid-template-columns: minmax(0, 1fr) 213px;
     column-gap: 1rem; row-gap: 0;
     align-items: start;
   }
@@ -1598,8 +1598,8 @@ main.mx-auto.max-w-md.collection-sim-page {
    - 只作用于手机横屏（<1120 且 16:10 以上）；宽横屏保持已确认的 22rem 右栏 + 5/6 列
    ========================================================================== */
 @media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
-  /* 2026-12-09：筛选栏宽度跟仿真背包同比例（约 26.4%），横屏不再只有手机一种屏宽 */
-  .collection-layout { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); column-gap: 0; }
+  /* 2026-12-09：筛选栏宽度按朋友实测固定 213px（替换旧的 26.4% / 2.2fr） */
+  .collection-layout { grid-template-columns: minmax(0, 1fr) 213px; column-gap: 0; }
   .collection-layout > .inventory-filter-only {
     grid-column: 2; grid-row: 1;
     min-width: 0; height: 100dvh; overflow: hidden;
@@ -1786,7 +1786,7 @@ body:has(main[data-testid='dashboard-page']) {
 /* 2026-12-09：横屏收集页父容器与仿真页同宽（去掉左右内边距），列比例按仿真页 2.79:1 */
 @media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
   .collection-layout {
-    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 213px;
   }
 }
 

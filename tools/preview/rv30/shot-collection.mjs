@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const BASE = process.env.S30_BASE ?? 'http://localhost:5237/';
-const OUT = 'docs/preview/s30-merge-2026-12-09';
+const OUT = 'docs/preview/s30-micropatch-2026-12-10';
 mkdirSync(OUT, { recursive: true });
 
 async function dismissOverlays(page) {
@@ -51,7 +51,37 @@ try {
 
   await page.setViewportSize({ width: 887, height: 361 });
   await page.waitForTimeout(500);
+  const layoutMetrics = await page.evaluate(() => {
+    const rect = (selector) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { width: Math.round(r.width), height: Math.round(r.height), left: Math.round(r.left) };
+    };
+    const layout = document.querySelector('.collection-layout');
+    return {
+      layoutColumns: layout ? getComputedStyle(layout).gridTemplateColumns : null,
+      accountButton: rect('[data-testid="sim-account-switch-btn"]'),
+      rail: rect('.collection-rail'),
+      cardCount: document.querySelectorAll('[data-testid="pet-list-items"] > li').length,
+      firstCard: rect('[data-testid="pet-list-items"] > li'),
+    };
+  });
+  console.log('landscape layout metrics', JSON.stringify(layoutMetrics));
   await page.screenshot({ path: `${OUT}/887x361-collection-inventory.png` });
+  await page.getByTestId('collection-sim-backpack').click();
+  await page.waitForSelector('[data-testid="sim-shell"]');
+  await page.waitForTimeout(500);
+  const simMetrics = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="sim-account-switch-btn"]');
+    const r = el?.getBoundingClientRect();
+    return {
+      accountButton: r ? { width: Math.round(r.width), height: Math.round(r.height) } : null,
+      simShell: Boolean(document.querySelector('[data-testid="sim-shell"]')),
+    };
+  });
+  console.log('sim backpack metrics', JSON.stringify(simMetrics));
+  await page.screenshot({ path: `${OUT}/887x361-collection-sim-backpack.png` });
   console.log(`screenshots: ${OUT}, pageerrors: ${errors.length}`);
   if (errors.length) console.log(errors.join('\n'));
 } finally {
