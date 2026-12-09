@@ -1773,3 +1773,12 @@ body:has(main[data-testid='dashboard-page']) {
     text-overflow: clip;
   }
 }
+
+/* 2026-12-09：收集页筛选栏与仿真页同款盒模型（无内边距 + 1px 左边框），宽度与内容宽都对齐 */
+@media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
+  .collection-layout > .inventory-filter-only,
+  .collection-layout > .collection-rail {
+    padding: 0;
+    border-left: 1px solid rgb(var(--p-slate-200));
+  }
+}
