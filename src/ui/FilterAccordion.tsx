@@ -86,8 +86,9 @@ export function FilterAccordion({
       Math.max(rect.left, anchor.left),
       Math.max(rect.left, rect.right - width),
     );
-    setRailPos({ top: anchor.bottom + 4, left, width });
-  }, [panelToRail, active, activeId]);
+    setRailPos((prev) => (prev && prev.top === anchor.bottom + 4 && prev.left === left && prev.width === width ? prev : { top: anchor.bottom + 4, left, width }));
+    // 内容高度/列数会变（如「全部性格」展开），所以每次渲染重算，首次展开也贴合
+  });
   useLayoutEffect(() => {
     if (!panelPortal || !active) {
       setPortalPos(null);
