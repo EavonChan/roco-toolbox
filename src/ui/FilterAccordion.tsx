@@ -95,12 +95,18 @@ export function FilterAccordion({
       return;
     }
     const update = (): void => {
-      const rect = rootRef.current?.getBoundingClientRect();
-      if (!rect) return;
+      const rootRect = rootRef.current?.getBoundingClientRect();
+      if (!rootRect) return;
+      // 2026-12-09 A 方案：竖直贴当前瓦片，横向左缘对齐，放不下则右缘对齐
+      const tileEl = rootRef.current?.querySelector(`[data-testid="filter-tile-${active.id}"]`);
+      const anchor = tileEl?.getBoundingClientRect() ?? rootRect;
       const preferred = window.innerWidth >= 640 ? 560 : 416;
       const width = Math.min(preferred, window.innerWidth - 16);
-      const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
-      setPortalPos({ top: rect.bottom + 4, left, width });
+      const maxLeft = window.innerWidth - width - 8;
+      let left = anchor.left;
+      if (left > maxLeft) left = anchor.right - width;
+      left = Math.min(Math.max(8, left), maxLeft);
+      setPortalPos({ top: anchor.bottom + 4, left, width });
     };
     update();
     window.addEventListener('resize', update);
