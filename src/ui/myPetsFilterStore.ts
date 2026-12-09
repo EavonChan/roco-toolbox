@@ -138,12 +138,9 @@ let heightRange =
  * 2026-11-18 晚：身高和体重不再分开设置，共用一个「百分比 / 数值」开关。
  */
 let sizeUnit: SizeUnit =
-  persisted.sizeUnit === 'value' ||
-  persisted.sizeUnit === 'percent'
+  persisted.sizeUnit === 'value' || persisted.sizeUnit === 'percent'
     ? persisted.sizeUnit
-    : persisted.heightUnit === 'value' || persisted.weightUnit === 'value'
-      ? 'value'
-      : 'percent';
+    : 'percent';
 
 /** 卡片网格列数（2026-11-18 用户口径：三列时卡片整体放大、一行铺满；默认四列）。 */
 export type CardColumns = 3 | 4 | 5 | 6;
@@ -168,7 +165,7 @@ let detailMetric: CardDetailMetric = persisted.detailMetric === 'weight' ? 'weig
 let showEggGroups = persisted.showEggGroups === true;
 /** 2026-12-09：“编号 / 蛋组”滑块的选中值（默认蛋组，沿用旧行为） */
 let cardLabel: 'number' | 'eggGroup' =
-  persisted.cardLabel === 'number' ? 'number' : 'eggGroup';
+  persisted.cardLabel === 'eggGroup' ? 'eggGroup' : 'number';
 
 const listeners = new Set<Listener>();
 
@@ -183,7 +180,7 @@ const persist = (): void => {
     // 竖屏卡显示口径：体重/身高、蛋组显隐（2026-11-30 用户口径）
     if (detailMetric !== 'height') value.detailMetric = detailMetric;
     if (showEggGroups) value.showEggGroups = true;
-    if (cardLabel === 'number') value.cardLabel = 'number';
+    if (cardLabel === 'eggGroup') value.cardLabel = 'eggGroup';
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(value),
