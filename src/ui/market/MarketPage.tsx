@@ -182,6 +182,24 @@ export function MarketPage({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showAllNatures, setShowAllNatures] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  // 2026-12-09 标注：筛选 / 排序展开时，点页外（其他按钮、蛋卡、搜索框）自动关闭。
+  useEffect(() => {
+    if (!filtersOpen && !sortOpen) return undefined;
+    const closeIfOutside = (event: Event): void => {
+      const target = event.target as Element | null;
+      if (!target) return;
+      const insidePanel = target.closest(
+        '[data-testid="market-filters"], [data-testid="market-sort-popover"], [data-testid^="filter-panel-"]',
+      );
+      if (insidePanel) return;
+      if (filtersOpen && target.closest('[data-testid="market-filters-toggle"]')) return;
+      if (sortOpen && target.closest('[data-testid="market-sort-toggle"]')) return;
+      setFiltersOpen(false);
+      setSortOpen(false);
+    };
+    document.addEventListener('pointerdown', closeIfOutside, true);
+    return () => document.removeEventListener('pointerdown', closeIfOutside, true);
+  }, [filtersOpen, sortOpen]);
   const [uncollectedOnly, setUncollectedOnly] = useState(false);
   /** 货架筛选：全部 / 在售 / 未上架（2026-12-09 下架即清价） */
   const [shelfFilter, setShelfFilter] = useState<'all' | 'on' | 'unlisted'>('all');
