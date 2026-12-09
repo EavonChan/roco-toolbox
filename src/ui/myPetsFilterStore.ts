@@ -20,7 +20,7 @@ export type EggGroupMatchMode = 'multi' | 'dual';
  *
  * 2026-10-29：种公视角收进种公阵列后，本 store 只保留「全部」页标签。
  */
-const STORAGE_KEY = 'roco.myPetsFilter';
+const STORAGE_KEY = 'roco.myPetsFilter.v2';
 interface PersistedFilter {
   selected?: string[];
   heightRange?: unknown;
