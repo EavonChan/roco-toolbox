@@ -238,11 +238,22 @@ test('openStock：打开蛋仓屏，标题行有返回与角色切换器',()=>{
 test('openStock + onStockBack：仍保留调用方给的道路（横屏 railBack 用）',()=>{
   const onStockOpened=vi.fn();
   const onStockBack=vi.fn();
-  const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened} onStockBack={onStockBack} stockBackLabel="返回我的"/>);
-  // 竖屏标题行的返回交给调用方 onStockBack
-  fireEvent.click(screen.getByRole('button',{name:'‹ 返回'}));
-  expect(onStockBack).toHaveBeenCalledTimes(1);
-  view.unmount();
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('landscape'), media: query, onchange: null,
+    addEventListener: () => undefined, removeEventListener: () => undefined,
+    addListener: () => undefined, removeListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  try {
+    const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened} onStockBack={onStockBack} stockBackLabel="返回我的"/>);
+    // 2026-12-09 上游口径：返回由标题栏承担（横屏）
+    fireEvent.click(screen.getByTestId('egg-stock-rail-back'));
+    expect(onStockBack).toHaveBeenCalledTimes(1);
+    view.unmount();
+  } finally {
+    window.matchMedia = original;
+  }
 });
 
 test('蛋仓屏只走 EggStorePage：家园蛋不进蛋仓，旧「已离开」不出现', () => {

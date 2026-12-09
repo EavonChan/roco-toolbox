@@ -81,7 +81,6 @@ export function EggMatchingHub({
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<'stock' | null>(null);
   const [focusEggId, setFocusEggId] = useState<string | null>(null);
-  const [characterSlot, setCharacterSlot] = useState<HTMLElement | null>(null);
   const [stockCharacter, setStockCharacter] = useState('');
   useEffect(() => {
     setStockCharacter('');
@@ -390,18 +389,6 @@ export function EggMatchingHub({
     </RailAside>
   );
 
-  /**
-   * 蛋仓屏的「返回」（2026-11-25 U3）：**默认回换蛋页**（现有行为）；
-   * 调用方传了 `onStockBack` 就按来源走——例如「我的 → 蛋仓」进来时要回「我的」。
-   */
-  const leaveStock = () => {
-    setFocusEggId(null);
-    if (onStockBack) {
-      onStockBack();
-      return;
-    }
-    setPage(null);
-  };
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="egg-matching-hub" data-tour="egg-matching-hub">
@@ -430,15 +417,8 @@ export function EggMatchingHub({
         </div>
       ) : null}
       {page ? (
-        onStockBack ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <Button variant="text" size="sm" onClick={leaveStock}>‹ 返回</Button>
-            <h3 className="shrink-0 text-sm font-semibold">我的蛋仓</h3>
-            <span ref={setCharacterSlot} className="ml-auto min-w-0" data-testid="egg-stock-character-slot" />
-          </div>
-        ) : landscape && page === 'stock' ? null : (
-          <div className="flex flex-col gap-1.5">{navRow}</div>
-        )
+        // 2026-12-09 用户口径：蛋仓就是 tab，任何入口进来都不再显示「‹ 返回 + 标题」
+        landscape && page === 'stock' ? null : <div className="flex flex-col gap-1.5">{navRow}</div>
       ) : landscape ? (
         tab === 'market' ? (
           <RailLayout
@@ -513,9 +493,8 @@ export function EggMatchingHub({
           me={me}
           snapshots={snapshots}
           onRetrySync={stock.retrySync}
-          onBack={onStockBack ? leaveStock : undefined}
+          onBack={onStockBack}
           backLabel={stockBackLabel ?? '返回换蛋'}
-          headerSlot={characterSlot}
           initialSelectedId={focusEggId}
           listedEggIds={serverListedEggIds}
           hiddenEggIds={serverHiddenEggIds}
