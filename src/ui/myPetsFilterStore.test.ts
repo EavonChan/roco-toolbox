@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
  *
  * 2026-10-29：种公视角取消后只剩「全部」页标签，旧版本残留的 stud* 字段一律忽略。
  */
-const KEY = 'roco.myPetsFilter';
+const KEY = 'roco.myPetsFilter.v2';
 
 afterEach(() => {
   localStorage.clear();
@@ -173,12 +173,12 @@ describe('myPetsFilterStore 持久化读取', () => {
     expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).not.toHaveProperty('sizeUnit');
   });
 
-  test('旧版身高 / 体重各自开关迁移成一个开关：任一边选过数值就保持数值', async () => {
+  test('旧版身高 / 体重字段不再影响默认：统一用百分比', async () => {
     localStorage.setItem(KEY, JSON.stringify({ heightUnit: 'value', weightUnit: 'percent' }));
 
     const store = await import('./myPetsFilterStore');
 
-    expect(store.getMyPetsSizeUnit()).toBe('value');
+    expect(store.getMyPetsSizeUnit()).toBe('percent');
   });
 
   test('两边都是百分比时迁移后仍是百分比', async () => {

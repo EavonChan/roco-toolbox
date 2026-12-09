@@ -703,8 +703,8 @@ export function MyPets({
             >
               {(
                 [
-                  ['weight', '体重'],
                   ['height', '身高'],
+                  ['weight', '体重'],
                 ] as const
               ).map(([value, text]) => (
                 <button

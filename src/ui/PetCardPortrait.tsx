@@ -13,6 +13,8 @@ export interface PetCardPortraitProps {
   avatarGameId: number | null | undefined;
   isShiny: boolean;
   eggGroups: readonly string[];
+  labelUnit?: 'number' | 'eggGroup';
+  number?: string;
   showEggGroups: boolean;
   nature?: string | null;
   bodyIcon?: string | null;
@@ -43,6 +45,8 @@ export function PetCardPortrait({
   avatarGameId,
   isShiny,
   eggGroups,
+  labelUnit,
+  number,
   showEggGroups,
   nature,
   bodyIcon,
@@ -82,7 +86,9 @@ export function PetCardPortrait({
     >
       <header className="pc-head" data-testid="pet-card-header">
         <div className="pc-left">
-          {showEggGroups && eggGroups.length > 0 ? (
+          {labelUnit === 'number' && number ? (
+            <span className="pc-eggs" data-testid="pet-card-number">No.{number}</span>
+          ) : (labelUnit ? labelUnit === 'eggGroup' : showEggGroups) && eggGroups.length > 0 ? (
             <span className="pc-eggs" data-testid="pet-card-egg-groups">
               {eggGroups.map((group) => (
                 <span key={group} className="pc-egg" title={group}>

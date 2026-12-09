@@ -80,6 +80,8 @@ export function EggMatchingHub({
   const [marketTab, setMarketTab] = useState<'browse' | 'mine' | 'orders'>(marketView ?? 'browse');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<'stock' | null>(null);
+  /** 2026-12-09 恢复计划收集三段筛选：全部 / 计划中 / 已完成 */
+  const [planStatus, setPlanStatus] = useState<'all' | 'progress' | 'done'>('all');
   const [focusEggId, setFocusEggId] = useState<string | null>(null);
   const [stockCharacter, setStockCharacter] = useState('');
   useEffect(() => {
@@ -338,6 +340,21 @@ export function EggMatchingHub({
   ) : (
     <div className={empty}>还没有想收的精灵</div>
   );
+  const doneCards = completed.length ? (
+    <div className="egg-demand-grid grid grid-cols-4 gap-1" data-testid="egg-hub-done-grid">
+      {completed.map((d) => (
+        <EggDemandCard
+          key={d.id}
+          demand={d}
+          name={name(d.eggGameId)}
+          statusLabel="已完成"
+          onOpen={(value) => setDetailId(value.id)}
+        />
+      ))}
+    </div>
+  ) : (
+    <div className={empty}>还没有完成的需求</div>
+  );
   const completedList = completed.length ? (
     <details className="rounded-xl border border-slate-200 p-2">
       <summary className="cursor-pointer text-xs text-slate-500">已完成 · {completed.length}</summary>
@@ -354,6 +371,38 @@ export function EggMatchingHub({
       </div>
     </details>
   ) : null;
+  /** 2026-12-09：全部 / 计划中 / 已完成 三段筛选。 */
+  const planStatusFilter = (
+    <div className="flex min-w-0 items-center gap-1" data-testid="egg-hub-status-filter">
+      {([
+        ['all', '全部', visible.length + completed.length, 'egg-hub-status-all'],
+        ['progress', '计划中', visible.length, 'egg-hub-status-progress'],
+        ['done', '已完成', completed.length, 'egg-hub-status-done'],
+      ] as const).map(([value, label, count, testId]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={planStatus === value}
+          data-testid={testId}
+          onClick={() => setPlanStatus(value)}
+          className={
+            planStatus === value
+              ? 'min-h-[24px] rounded-lg bg-emerald-50 px-1.5 text-[10.5px] font-semibold text-emerald-700'
+              : 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] text-slate-500'
+          }
+        >
+          <span>{label}</span>
+          <b className="ml-0.5 font-semibold tabular-nums">{count}</b>
+        </button>
+      ))}
+    </div>
+  );
+  const planLists = (
+    <>
+      {planStatus === 'done' ? null : cardList}
+      {planStatus === 'all' ? completedList : planStatus === 'done' ? doneCards : null}
+    </>
+  );
   // 计划收集 / 集市是换蛋页的两个视角，横屏进纵向标题栏（2026-11-22 规范）
   const railTabs = (
     <RailNav label="换蛋视图">
@@ -482,8 +531,8 @@ export function EggMatchingHub({
             <div className="min-w-0 flex-1">{searchField}</div>
             <div className="shrink-0">{planAction}</div>
           </div>
-          {cardList}
-          {completedList}
+          {planStatusFilter}
+          {planLists}
         </>
       )}
       {page === 'stock' ? (
