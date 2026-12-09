@@ -98,7 +98,7 @@ export function FilterAccordion({
       const rootRect = rootRef.current?.getBoundingClientRect();
       if (!rootRect) return;
       // 2026-12-09 A 方案：竖直贴当前瓦片，横向左缘对齐，放不下则右缘对齐
-      const tileEl = document.querySelector(`[data-testid="filter-tile-${active.id}"]`);
+      const tileEl = rootRef.current?.querySelector(`[data-testid="filter-tile-${active.id}"]`);
       const anchor = tileEl?.getBoundingClientRect() ?? rootRect;
       const preferred = window.innerWidth >= 640 ? 560 : 416;
       const width = Math.min(preferred, window.innerWidth - 16);
