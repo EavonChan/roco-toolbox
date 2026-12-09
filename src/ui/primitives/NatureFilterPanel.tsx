@@ -140,8 +140,8 @@ export function NatureFilterPanel({
             </button>
           </div>
           {!showAll ? (
-            <div className="grid grid-cols-4 justify-items-center gap-1">
-              {groups.target.map((tag) => renderOption(tag))}
+            <div className="grid w-full grid-cols-4 gap-1">
+              {groups.target.map((tag) => renderOption(tag, 'w-full'))}
             </div>
           ) : null}
         </section>
