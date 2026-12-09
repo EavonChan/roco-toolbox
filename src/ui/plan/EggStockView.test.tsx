@@ -46,8 +46,11 @@ const h = vi.hoisted(() => ({ eggs: [] as Array<Record<string, unknown>> }));
 const eggOf = (id: string, gameAccountKey: string, accountName?: string, eggGameId = 3227): Record<string, unknown> => ({
   id, accountId: 'acc-1', gameAccountKey, ...(accountName ? { accountName } : {}),
   eggGameId, nature: '固执', body: '大块头', voice: '婉转声', kind: 'ordinary',
-  status: 'available', listed: true, provenance: 'unknown', confidence: 'manual',
-  labelSource: 'unknown', location: 'bag', lastConfirmedAt: 1,
+  status: 'available', listed: false, provenance: 'unknown', confidence: 'manual',
+  labelSource: 'manual', location: 'bag', lastConfirmedAt: 1,
+  parents: {
+    mother: { id: `mother-${id}`, gameId: eggGameId, name: '母本', nature: '固执', body: '大块头', voice: '婉转声' },
+  },
 });
 
 const snapshotOf = (gameId: number, accountName: string): AccountSnapshot => ({
@@ -94,6 +97,29 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+});
+
+test('账号 UUID 与快照 uid 混用：显示账号名，不裸露 UUID', async () => {
+  const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
+  window.localStorage.setItem('roco.accountId', uuid);
+  saveCurrentGroupId(uuid, 'g1');
+  h.eggs = [{ ...eggOf('e1', 'uid:1'), accountId: uuid }];
+  render(<SlotHarness snapshots={[snapshotOf(1, '阿甲')]} />);
+  await screen.findAllByTestId('egg-stock-card');
+  expect(screen.getByTestId('egg-store-account')).toHaveTextContent('阿甲');
+  expect(screen.getByTestId('egg-store-account')).not.toHaveTextContent(uuid);
+});
+
+test('账号名对不上时显示「未命名账号」，不显示 UUID', async () => {
+  const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
+  window.localStorage.setItem('roco.accountId', uuid);
+  saveCurrentGroupId(uuid, 'g1');
+  h.eggs = [{ ...eggOf('e1', 'uid:1'), accountId: uuid }];
+  render(<SlotHarness snapshots={[]} />);
+  await screen.findAllByTestId('egg-stock-card');
+  const account = screen.getByTestId('egg-store-account');
+  expect(account).toHaveTextContent('未命名账号');
+  expect(account).not.toHaveTextContent(uuid);
 });
 
 test('有小组时把换蛋的蛋仓原样搬进家园页', async () => {
@@ -188,10 +214,22 @@ test('蛋上没带角色名：用本机快照里的账号名顶上，顺序仍�
     .toEqual(['阿乙（1）', '阿甲（1）']);
 });
 
-test('只有一个游戏角色：不出现角色筛选，别白占标题行', async () => {
+test('只有一个游戏角色：仍显示当前角色，点开可确认', async () => {
   render(<SlotHarness />);
   expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
-  expect(within(screen.getByTestId('header-slot')).queryByRole('combobox')).toBeNull();
+  const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+  expect(select.value).toBe('uid:1');
+  expect(within(select).getAllByRole('option')).toHaveLength(1);
+});
+
+test('多角色：切换后只显示该角色的蛋', async () => {
+  h.eggs = [eggOf('a1', 'uid:1', '阿甲'), eggOf('b1', 'uid:2', '阿乙')];
+  render(<SlotHarness />);
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(1);
+  const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+  fireEvent.change(select, { target: { value: 'uid:2' } });
+  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(1);
+  expect(screen.getByTestId('egg-stock-card')).toHaveAttribute('data-egg-id', 'b1');
 });
 
 test('横屏蛋仓的标题栏带返回家园，点了回家园页', async () => {

@@ -50,13 +50,15 @@ test('竖屏五个入口合并为一行：计划收集 / 集市 / 蛋仓 / 货�
   fireEvent.click(within(nav).getByTestId('egg-hub-entry-stock'));
   // 换蛋页蛋仓必须走新页（EggStorePage），不再渲染旧 EggStockPanel
   expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
-  // 2026-12-08 标注：蛋仓屏不再有「‹ 返回 + 我的蛋仓」标题，靠上方一行切走
-  expect(screen.queryByRole('heading', { name: '我的蛋仓' })).toBeNull();
-  expect(screen.getByTestId('egg-hub-nav')).toBeTruthy();
-  // 从蛋仓点「货架」要真的离开蛋仓屏
+  // 2026-12-09：蛋仓恢复标题行 + 角色切换器，返回由标题行承担
+  expect(screen.getByRole('heading', { name: '我的蛋仓' })).toBeTruthy();
+  expect(screen.getByTestId('egg-stock-character-slot')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '‹ 返回' })).toBeTruthy();
+  // 标题行返回到换蛋主页后，才能点顶部「货架」离开蛋仓
+  fireEvent.click(screen.getByRole('button', { name: '‹ 返回' }));
   fireEvent.click(screen.getByTestId('egg-hub-entry-shelf'));
   expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
-  fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
+  expect(screen.getByTestId('egg-hub-tab-mine')).toBeTruthy();
   fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
   expect(screen.getByText('菊花梨')).toBeTruthy();
 });
@@ -123,6 +125,8 @@ test('蛋仓徽标 = 快照总颗数，与蛋仓页列表条数一致', () => {
         onChange={() => undefined}
       />,
     );
+    // 默认「只看可上架」会隐藏未标注的采集蛋；这里验证总数，先展开全量
+    fireEvent.click(screen.getByTestId('egg-stock-only-tradable'));
     expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(3);
   } finally {
     state.eggs = previous;
@@ -219,18 +223,15 @@ test('completed collections remain accessible in a collapsed history',()=>{
 });
 
 
-test('openStock：直接打开蛋仓屏，无「‹ 返回」，靠一行入口离开',()=>{
+test('openStock：打开蛋仓屏，标题行有返回与角色切换器',()=>{
   const onStockOpened=vi.fn();
   const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened}/>);
   expect(onStockOpened).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
   expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
-  expect(screen.queryByRole('heading',{name:'我的蛋仓'})).toBeNull();
-  expect(screen.queryByRole('button',{name:'‹ 返回'})).toBeNull();
-  expect(screen.getByTestId('egg-hub-nav')).toBeTruthy();
-  fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
-  expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
-  expect(screen.getByText('菊花梨')).toBeTruthy();
+  expect(screen.getByRole('heading',{name:'我的蛋仓'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'‹ 返回'})).toBeInTheDocument();
+  expect(screen.getByTestId('egg-stock-character-slot')).toBeInTheDocument();
   view.unmount();
 });
 
@@ -238,9 +239,9 @@ test('openStock + onStockBack：仍保留调用方给的道路（横屏 railBack
   const onStockOpened=vi.fn();
   const onStockBack=vi.fn();
   const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened} onStockBack={onStockBack} stockBackLabel="返回我的"/>);
-  // 竖屏不再弹返回按钮，去向由顶部一行入口接管
-  expect(screen.queryByRole('button',{name:'‹ 返回'})).toBeNull();
-  expect(onStockBack).not.toHaveBeenCalled();
+  // 竖屏标题行的返回交给调用方 onStockBack
+  fireEvent.click(screen.getByRole('button',{name:'‹ 返回'}));
+  expect(onStockBack).toHaveBeenCalledTimes(1);
   view.unmount();
 });
 

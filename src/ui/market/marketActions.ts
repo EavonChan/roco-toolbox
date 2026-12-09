@@ -32,3 +32,11 @@ export function setPrice(
   if (activeOrderForEgg(data, eggId)) fail('已有订单，需先撤单或等单子结束');
   return { ...data, prices: { ...data.prices, [eggId]: { price, at } } };
 }
+
+/** 下架即清空价格：价格只在集市里有意义（2026-12-09 用户口径）。 */
+export function clearPrice(data: MarketData, eggId: string): MarketData {
+  if (data.prices[eggId] == null) return data;
+  const prices = { ...data.prices };
+  delete prices[eggId];
+  return { ...data, prices };
+}

@@ -17,6 +17,8 @@ export interface ParentConclusion {
   nature: string;
   body: DemandBody | 'unknown';
   voice: DemandVoice | 'unknown';
+  /** 声音推算不出来时给出可读原因，详情页直接展示。 */
+  voiceReason?: 'no-parents' | 'no-voice-data' | 'voice-mismatch';
   greenNest?: boolean;
   chuanwo: boolean;
 }
@@ -82,17 +84,25 @@ export function inferLabelsFromParents(parents: EggParentsInfo | undefined): Par
     fatherBodies.every(value => value === motherBody) ? motherBody : 'unknown';
 
   let voice: DemandVoice | 'unknown' = 'unknown';
+  let voiceReason: ParentConclusion['voiceReason'];
   const motherDb = mother?.voiceDb;
   const fatherDbs = fathers.map(father => father.voiceDb);
-  if (mother && typeof motherDb === 'number' && fathers.length > 0 &&
+  if (!all.length) {
+    voiceReason = 'no-parents';
+  } else if (mother && typeof motherDb === 'number' && fathers.length > 0 &&
     fatherDbs.every((db): db is number => typeof db === 'number')) {
     const labels = new Set(fatherDbs.map(db => voiceLabelOf(averageVoice(db, motherDb))));
     if (labels.size === 1) voice = [...labels][0] as DemandVoice | 'unknown';
+    else voiceReason = 'voice-mismatch';
   } else {
     // 拿不到分贝（迁移前旧记录 / 抓包）时退回档位字符串：父母档位一致才落值。
     const labels = knownValues(all.map(parent => parent.voice));
     if (all.length > 0 && labels.length === 1 && all.every(parent => isDemandVoice(parent.voice))) {
       voice = labels[0] as DemandVoice;
+    } else {
+      const hasAnyVoiceData = all.some(parent =>
+        typeof parent.voiceDb === 'number' || (!!parent.voice && parent.voice !== 'unknown'));
+      voiceReason = hasAnyVoiceData ? 'voice-mismatch' : 'no-voice-data';
     }
   }
 
@@ -100,6 +110,7 @@ export function inferLabelsFromParents(parents: EggParentsInfo | undefined): Par
     nature,
     body,
     voice,
+    ...(voiceReason ? { voiceReason } : {}),
     greenNest: greenNestOfParents(parents),
     chuanwo: chuanwoOfParents(parents),
   };

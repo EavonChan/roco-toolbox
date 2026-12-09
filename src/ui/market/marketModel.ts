@@ -53,8 +53,9 @@ export type MarketSortOrder = 'asc' | 'desc';
 
 export interface MarketFilters {
   query: string;
-  species: string[];
   eggGroups: string[];
+  /** 蛋组匹配：多选 = 命中任一；双组 = 同时命中两个（2026-12-09）。 */
+  eggGroupMode?: 'multi' | 'dual';
   natures: string[];
   bodies: string[];
   voices: string[];
@@ -65,8 +66,8 @@ export interface MarketFilters {
 
 export const emptyFilters = (): MarketFilters => ({
   query: '',
-  species: [],
   eggGroups: [],
+  eggGroupMode: 'multi',
   natures: [],
   bodies: [],
   voices: [],
@@ -252,17 +253,20 @@ export const myShelfEggs = (
 ): WorkflowEgg[] =>
   eggs.filter(
     (egg) =>
-      isTradableEgg(egg) &&
+      // 服务端已接受的上架，信任服务端：即使本机判定更严，也不能让货架「隐身」。
+      (isTradableEgg(egg) || (data.serverMode === true && egg.listed === true)) &&
       (egg.listed === true || priceOf(data, egg.id) != null || data.serverMode === true),
   );
 
 /** 筛选只作用于展开后的行（2026-12-06 用户口径）。 */
 export function matchesFilters(egg: WorkflowEgg, data: MarketData, filters: MarketFilters): boolean {
   if (filters.query && !nameOf(egg.eggGameId).includes(filters.query)) return false;
-  if (filters.species.length > 0 && !filters.species.includes(String(egg.eggGameId))) return false;
   if (filters.eggGroups.length > 0) {
     const groups = species.find((entry) => entry.gameId === egg.eggGameId)?.eggGroups ?? [];
-    if (!groups.some((group) => filters.eggGroups.includes(String(group)))) return false;
+    const hit = filters.eggGroupMode === 'dual'
+      ? filters.eggGroups.every((groupId) => groups.includes(Number(groupId)))
+      : filters.eggGroups.some((groupId) => groups.includes(Number(groupId)));
+    if (!hit) return false;
   }
   if (filters.natures.length > 0 && !filters.natures.includes(egg.nature)) return false;
   if (filters.bodies.length > 0 && !filters.bodies.includes(egg.body)) return false;
@@ -396,13 +400,6 @@ export function myOrderRows(
 }
 
 /** 货架状态文案（集市弹层 / 我的货架共用）。 */
-export function listingStatusText(data: MarketData, egg: WorkflowEgg): string {
-  const order = activeOrderForEgg(data, egg.id);
-  if (order) return '已被下单';
-  if (isSold(data, egg.id)) return '已成交';
-  return isEggOnShelf(egg, priceOf(data, egg.id)?.price) ? '在售' : '未上架';
-}
-
 /** 订单状态文案（我的订单）。 */
 export function orderStatusText(order: MarketOrder): string {
   switch (order.status) {

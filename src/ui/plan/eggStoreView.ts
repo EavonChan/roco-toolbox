@@ -4,6 +4,7 @@ import type { SpeciesEntry } from '../../domain/types';
 import { birthLogOf, type BirthRecord } from '../../shared/birthLog';
 import { isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { batchLabelScope, inferLabelsFromParents, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
+import { isPendingLabelEgg } from '../market/tradable';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { applyCaptureSnapshot, LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
 import { hasAcademyParent, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
@@ -72,18 +73,32 @@ export function deriveEggStoreState(
   return { state: next, stale, replaced, backfilled, autoLabeled, pending };
 }
 
+/** 账号身份格式收口：`uid:2987777` 与裸数字 / UUID 与同一串都按同一账号比较。 */
+export function sameAccount(a: string | undefined, b: string | undefined): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const norm = (value: string): string => value.replace(/^uid:/, '').trim().toLowerCase();
+  return norm(a) === norm(b);
+}
+
 /** 当前账号 / 角色的背包蛋：不读家园蛋（AC-A8），已换出的也不显示。 */
 export function stockEggsOf(
   state: EggWorkflowState,
   accountId: string,
   gameAccountKey?: string,
 ): WorkflowEgg[] {
-  return state.eggs.filter((egg) =>
-    egg.accountId === accountId &&
-    (egg.location ?? 'bag') === 'bag' &&
-    egg.status !== 'transferred' &&
-    (!gameAccountKey || egg.gameAccountKey === gameAccountKey),
-  );
+  return state.eggs.filter((egg) => {
+    const accountMatch =
+      sameAccount(egg.accountId, accountId) ||
+      sameAccount(egg.gameAccountKey, accountId);
+    const characterMatch = !gameAccountKey || sameAccount(egg.gameAccountKey, gameAccountKey);
+    return (
+      accountMatch &&
+      characterMatch &&
+      (egg.location ?? 'bag') === 'bag' &&
+      egg.status !== 'transferred'
+    );
+  });
 }
 
 export function isAnnotated(egg: WorkflowEgg): boolean {
@@ -139,7 +154,9 @@ export function pendingEggsOf(
   gameAccountKey: string,
 ): WorkflowEgg[] {
   const ids = new Set(pendingLabelEggIds(state, accountId, gameAccountKey));
-  return stockEggsOf(state, accountId, gameAccountKey).filter((egg) => ids.has(egg.id));
+  return stockEggsOf(state, accountId, gameAccountKey).filter(
+    (egg) => ids.has(egg.id) || isPendingLabelEgg(egg),
+  );
 }
 
 /** 串窝蛋单独一区：不可勾、标「串窝」。 */

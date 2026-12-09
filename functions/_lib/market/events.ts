@@ -155,6 +155,16 @@ export async function enqueueMarketEvent(
   ]);
   const eventId = eventIdOf(input.kind, order.id, input.attempt);
   const uids = uidsOf(input.kind, sellerUid, buyerUid);
+  const side = sideOf(input.kind);
+  // 同一订单同一 kind 只留一条（提醒按 attempt 分档，所以两类 remind 不套这个守卫）。
+  // 这是 eventId 主键之外的第二道保险：老数据 / 改过 id 规则时也不会重复通知。
+  if (input.kind !== 'market.ship.remind' && input.kind !== 'market.confirm.remind') {
+    const existing = await db
+      .prepare('SELECT 1 AS found FROM egg_patrol_notifications WHERE trade_id = ? AND side = ? LIMIT 1')
+      .bind(order.id, side)
+      .first<{ found: number }>();
+    if (existing) return false;
+  }
   const payload: MarketEventPayload = {
     eventId,
     kind: input.kind,
@@ -183,7 +193,7 @@ export async function enqueueMarketEvent(
       binding.group_id,
       binding.binding_version,
       order.id,
-      sideOf(input.kind),
+      side,
       uids[0] ?? '',
       input.targetAccountId,
       JSON.stringify(payload),

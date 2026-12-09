@@ -51,6 +51,8 @@ export interface FilterOptionRowProps {
    * - `outline`：选中只留深色描边，奖牌本身不变色，集市体型 / 声音用。
    */
   selectedTone?: 'fill' | 'outline';
+  /** 无命中时是否禁用；集市筛选要求全集可选，传 false。 */
+  disableEmpty?: boolean;
 }
 
 export function FilterOptionRow({
@@ -69,6 +71,7 @@ export function FilterOptionRow({
   showCount = false,
   showIconCount = false,
   selectedTone = 'fill',
+  disableEmpty = true,
 }: FilterOptionRowProps) {
   const hasSelectedFilter = Array.from(selected).some((id) => id.startsWith(`${kind}:`));
 
@@ -114,7 +117,7 @@ export function FilterOptionRow({
                 type="button"
                 aria-pressed={on}
                 aria-label={showIconCount ? `${tag.label} (${count})` : tag.label}
-                disabled={count === 0 && !on}
+                disabled={disableEmpty && count === 0 && !on}
                 onClick={() => onToggle(tag.id)}
                 data-testid={testId}
                 className={`relative inline-flex min-h-[31px] shrink-0 items-center justify-center rounded-md border-2 px-1 transition disabled:cursor-not-allowed disabled:opacity-30 ${

@@ -87,7 +87,7 @@ function s1States(): { data: MarketData; eggs: WorkflowEgg[] } {
     e7: { price: 42, at: T + 5 },
     e8: { price: 35, at: T + 6 },
   };
-  // 订单只是展示数据（谁的挂单被下单）；积分不从这里算。
+  // 订单只是展示数据（谁的上架被下单）；积分不从这里算。
   const orders = [
     orderOf('l-e4', 'e4', 'a', 'me', 60, T + 10),
     orderOf('l-e8', 'e8', 'me', 'a', 35, T + 11),
@@ -102,6 +102,7 @@ function Harness({
   embedded = false,
   eggDetails,
   onToggleListed = async () => undefined,
+  onOpenEggDetail,
 }: {
   initial: MarketData;
   eggs: readonly WorkflowEgg[];
@@ -109,6 +110,7 @@ function Harness({
   embedded?: boolean;
   eggDetails?: Record<string, MarketEggDetail>;
   onToggleListed?: (eggId: string, listed: boolean) => Promise<void>;
+  onOpenEggDetail?: (egg: WorkflowEgg) => void;
 }) {
   const [data, setData] = useState(initial);
   return (
@@ -122,6 +124,7 @@ function Harness({
       eggDetails={eggDetails}
       onChange={setData}
       onToggleListed={onToggleListed}
+      onOpenEggDetail={onOpenEggDetail}
     />
   );
 }
@@ -338,23 +341,41 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     }
   });
 
-  test('筛选面板复用背包手风琴：计数、摘要、0 禁用、重置清搜索', () => {
+  test('筛选面板复用背包手风琴：计数、摘要、0 不禁用、重置清搜索', () => {
     const { data, eggs } = s1States();
     render(<Harness initial={data} eggs={eggs} />);
     fireEvent.click(screen.getByTestId('market-filters-toggle'));
 
-    // 体型/声音始终可见；0 计数未选禁用
+    // 体型/声音始终可见；集市是过滤器，0 命中的选项也要能选（A3）
     expect(screen.getByTestId('filter-row-body')).toBeInTheDocument();
     expect(screen.getByTestId('filter-row-voice')).toBeInTheDocument();
-    expect(screen.getByTestId('market-body-满体重')).toBeDisabled();
+    expect(screen.getByTestId('market-body-满体重')).not.toBeDisabled();
+    expect(screen.getByTestId('market-voice-+100')).not.toBeDisabled();
+    expect(screen.queryByTestId('filter-tile-species')).toBeNull();
+    // A1：筛选浮层横向铺满，不再固定 21rem 偏窄
+    const panel = screen.getByTestId('market-filters');
+    expect(panel.className).toContain('left-0');
+    expect(panel.className).toContain('right-0');
+    expect(panel.className).toContain('max-w-none');
 
-    // 同一时刻只开一个维度：先开性格，再开物种，性格面板收起
+    // 同一时刻只开一个维度：先开性格，再开蛋组，性格面板收起
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
+    expect(screen.getByTestId('market-nature-target-toggle')).toHaveTextContent('八大性格');
+    expect(screen.getByTestId('market-nature-show-all')).toHaveTextContent('全部性格');
+    expect(screen.getByTestId('market-nature-select-all')).toHaveTextContent('全选');
+    expect(screen.getByTestId('market-nature-clear')).toHaveTextContent('清除');
     expect(screen.getByTestId('market-nature-平和')).toHaveTextContent('(2)');
-    fireEvent.click(screen.getByTestId('filter-tile-species'));
+    fireEvent.click(screen.getByTestId('market-nature-show-all'));
+    expect(screen.getByTestId('market-nature-group-物攻')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('filter-tile-eggGroup'));
     expect(screen.queryByTestId('filter-panel-nature')).toBeNull();
-    expect(screen.getByTestId('filter-panel-species')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-panel-eggGroup')).toBeInTheDocument();
+    expect(screen.getByTestId('market-eggGroup-mode-multi')).toHaveTextContent('多选');
+    expect(screen.getByTestId('market-eggGroup-mode-dual')).toHaveTextContent('双组');
+    expect(screen.getByTestId('market-eggGroup-clear')).toHaveTextContent('清除');
+    expect(screen.getByTestId('filter-panel-eggGroup').querySelector('.grid-cols-4')).not.toBeNull();
+    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
 
     fireEvent.click(screen.getByTestId('filter-tile-nature'));
     fireEvent.click(screen.getByTestId('market-nature-平和'));
@@ -396,6 +417,54 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(keys()).toEqual([...asc].reverse());
   });
 
+  test('D2：货架筛选只有全部 / 在售 / 未上架，且各自集合正确', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+    expect(screen.getByTestId('shelf-filter-all')).toBeInTheDocument();
+    expect(screen.getByTestId('shelf-filter-on')).toHaveTextContent('在售');
+    expect(screen.getByTestId('shelf-filter-unlisted')).toHaveTextContent('未上架');
+    expect(screen.queryByTestId('shelf-filter-off')).toBeNull();
+    expect(screen.queryByTestId('shelf-filter-pre')).toBeNull();
+    expect(screen.queryByText(['预', '上架'].join(''))).toBeNull();
+    expect(screen.queryByText('已成交')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('shelf-filter-on'));
+    const onCards = screen.getAllByTestId('market-my-listing');
+    expect(onCards.length).toBeGreaterThan(0);
+    expect(onCards.every((card) => (card.getAttribute('data-price') ?? '') !== '')).toBe(true);
+
+    fireEvent.click(screen.getByTestId('shelf-filter-unlisted'));
+    const unlistedCards = screen.getAllByTestId('market-my-listing');
+    expect(unlistedCards.length).toBeGreaterThan(0);
+    expect(unlistedCards.every((card) => !card.getAttribute('data-price'))).toBe(true);
+    expect(unlistedCards.every((card) => !card.textContent?.includes('积分'))).toBe(true);
+
+    fireEvent.click(screen.getByTestId('shelf-filter-all'));
+    expect(screen.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('改价弹窗显示蛋详情，并可打开标注', () => {
+    const { data } = s1States();
+    const eggWithInfo = egg('e1', {
+      heightCm: 31, weightGrams: 18_800, parents: {
+        mother: { id: 'm1', gameId: 3227, name: '母本', nature: '平和', body: '大块头', voice: '婉转声' },
+        fathers: [{ id: 'f1', gameId: 3436, name: '父本', nature: '固执', body: '大块头', voice: '+100' }],
+      },
+    });
+    const onOpenEggDetail = vi.fn();
+    render(<Harness initial={data} eggs={[eggWithInfo]} onOpenEggDetail={onOpenEggDetail} />);
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+    fireEvent.click(document.querySelector('[data-testid="market-my-listing"]') as HTMLElement);
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('0.310 m');
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('18.800 kg');
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('平和');
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('大块头');
+    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('婉转声');
+    fireEvent.click(screen.getByTestId('market-sheet-view-detail'));
+    expect(onOpenEggDetail).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }));
+  });
+
   test('我的货架：未上架可填价；已有订单的改价/下架都禁用；下架走蛋仓 action', async () => {
     const { data, eggs } = s1States();
     const onToggleListed = vi.fn().mockResolvedValue(undefined);
@@ -405,6 +474,8 @@ describe('集市页（吃蛋仓真实蛋）', () => {
 
     const pending = document.querySelector('[data-testid="market-my-listing"][data-egg-id="e5"]');
     expect(pending).toHaveTextContent('未上架');
+    expect(pending).not.toHaveTextContent('未定价');
+    expect(pending).not.toHaveTextContent('积分');
     expect(pending).not.toBeNull();
     // 2026-12-08：卡片上不再有改价/下架按钮，改价与下架都在点开的悬浮窗里
     expect(within(pending as HTMLElement).queryByTestId('market-reprice')).toBeNull();
@@ -417,7 +488,11 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.click(editable as HTMLElement);
     fireEvent.click(screen.getByTestId('market-unlist'));
     await waitFor(() => expect(onToggleListed).toHaveBeenCalledWith('e1', false));
-    expect(screen.getByRole('status')).toHaveTextContent('已下架');
+    expect(screen.getByRole('status')).toHaveTextContent('已撤下');
+    const after = document.querySelector('[data-testid="market-my-listing"][data-egg-id="e1"]');
+    expect(after).toHaveAttribute('data-price', '');
+    expect(after).toHaveTextContent('未上架');
+    expect(after).not.toHaveTextContent('积分');
   });
 
   test('我的订单：未登录只读，不出现撤单 / 发货 / 确认按钮', () => {
