@@ -29,7 +29,7 @@ export function SimAccountSwitch({
         aria-label={`当前账号 ${value}`}
         title={`当前账号 ${value}`}
         data-testid="sim-account-switch-btn"
-        className={`flex min-h-[44px] w-full min-w-0 items-center justify-center gap-0.5 rounded-lg border px-1 text-[10px] text-slate-700 shadow-sm ${
+        className={`flex min-h-[30px] w-full min-w-0 items-center justify-center gap-0.5 rounded-lg border px-1 text-[10px] text-slate-700 shadow-sm hover:border-emerald-300 ${
           open ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'
         }`}
       >
