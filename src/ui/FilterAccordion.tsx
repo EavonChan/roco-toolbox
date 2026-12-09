@@ -41,6 +41,7 @@ export function FilterAccordion({
   inline = false,
   popover = false,
   align = 'center',
+  panelToRail = false,
   centered = false,
   tileColumns = 2,
   compact = false,
@@ -52,6 +53,8 @@ export function FilterAccordion({
   popover?: boolean;
   /** 浮层挂靠方式：center = 居中于瓦片（竖屏）；end = 右缘对齐瓦片（横屏右栏，避免溢出）。 */
   align?: 'center' | 'end';
+  /** 2026-12-09：浮层宽度跟筛选栏一致（横屏第三行） */
+  panelToRail?: boolean;
   centered?: boolean;
   /** 头部瓦片每行几个（inline 默认 2，集市要 3） */
   tileColumns?: 2 | 3;
@@ -65,6 +68,15 @@ export function FilterAccordion({
   const rootRef = useRef<HTMLDivElement>(null);
   /** panelPortal 模式：贴合触发元素下方定位（2026-12-09 标注），宽度可突破父容器 */
   const [portalPos, setPortalPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [railPos, setRailPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!panelToRail || !active) { setRailPos(null); return; }
+    const rail = rootRef.current?.closest('.collection-rail');
+    const trigger = rootRef.current?.getBoundingClientRect();
+    const rect = rail?.getBoundingClientRect();
+    if (!rect || !trigger) { setRailPos(null); return; }
+    setRailPos({ top: trigger.bottom + 4, left: rect.left, width: rect.width });
+  }, [panelToRail, active, activeId]);
   useLayoutEffect(() => {
     if (!panelPortal || !active) {
       setPortalPos(null);
@@ -89,8 +101,8 @@ export function FilterAccordion({
   const panel = active ? (
         <div
           className={`rounded-2xl border border-slate-100 bg-white shadow-sm ${
-            panelPortal
-              ? 'fixed z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
+            panelPortal || panelToRail
+              ? 'z-[70] max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-xl'
               : popover
                 ? (align === 'end'
                   ? 'absolute left-auto right-0 top-full z-30 mt-1.5 max-h-[calc(100dvh-9rem)] overflow-y-auto p-2 shadow-xl'
@@ -102,8 +114,8 @@ export function FilterAccordion({
           data-testid={`filter-panel-${active.id}`}
           style={(panelPortal && portalPos
             ? { top: portalPos.top, left: portalPos.left, width: portalPos.width }
-            : popover && align === 'end'
-              ? { width: 'min(26rem, calc(100vw - 2rem))' }
+            : panelToRail && railPos
+              ? { position: 'fixed', top: railPos.top, left: railPos.left, width: railPos.width, zIndex: 70 }
               : undefined)}
         >
           {active.headerActions || !active.hideClear ? (
@@ -219,13 +231,18 @@ export function FilterAccordion({
               <span className="flex items-center gap-1">
                 {d.selected.length === 0 ? (
                   <span className="filter-tile-hint text-[9px] font-normal text-slate-300">{emptyHint}</span>
-                ) : d.selected.length === 1 ? (
+                ) : d.selected.length <= 2 ? (
                   /* 2026-12-09：只选一个时显示它的名字（性格/蛋组同理） */
+                  /* 2026-12-09：最多展示两项，各占一行（控件高度不变） */
                   <span
-                    className="max-w-[7rem] truncate text-[9px] font-medium text-emerald-600"
+                    className="flex min-w-0 flex-col items-end gap-0 leading-[10px] text-emerald-600"
                     data-testid={`filter-tile-single-${d.id}`}
                   >
-                    {d.options.find((o) => o.value === d.selected[0])?.label ?? d.selected[0]}
+                    {d.selected.slice(0, 2).map((value) => (
+                      <span key={value} className="max-w-[6.5rem] truncate text-[9px] font-medium">
+                        {d.options.find((o) => o.value === value)?.label ?? value}
+                      </span>
+                    ))}
                   </span>
                 ) : (
                   <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-semibold text-white" data-testid={`filter-tile-count-${d.id}`}>

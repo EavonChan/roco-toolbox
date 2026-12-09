@@ -1695,3 +1695,10 @@ body:has(main[data-testid='dashboard-page']) {
     padding-right: 0.2rem;
   }
 }
+
+@media (orientation: landscape) {
+  .collection-rail [data-testid="inventory-primary-filters"] {
+    margin-left: -0.875rem;
+    margin-right: -0.875rem;
+  }
+}

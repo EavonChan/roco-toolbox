@@ -572,6 +572,37 @@ export function MyPets({
     setNameQuery('');
   };
 
+  const heightToggle = (
+    <button
+    type="button"
+    aria-expanded={heightOpen}
+    onClick={() => setHeightOpen((open) => !open)}
+    data-testid="height-filter-toggle"
+    className={`flex min-h-[28px] shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] transition ${
+    heightOpen
+    ? 'border-emerald-100 bg-emerald-50 font-semibold text-emerald-600'
+    : 'border-transparent bg-slate-50 font-medium text-slate-600'
+    }`}
+    >
+    身高
+    {heightRangeActive ? (
+    <span className="font-normal text-emerald-600" data-testid="height-filter-summary">
+    {isHeightPreset(heightRange)
+    ? `${formatPercent(heightRange.min)}`
+    : `${formatPercent(heightRange.min)}–${formatPercent(heightRange.max)}`}
+    </span>
+    ) : (
+    <span className="filter-tile-hint text-[9px] font-normal text-slate-300">不限</span>
+    )}
+    <span
+    aria-hidden="true"
+    className={`text-[10px] text-slate-300 transition-transform ${heightOpen ? 'rotate-180' : ''}`}
+    >
+    ▼
+    </span>
+    </button>
+  );
+
   const filterRail = (
     <div
       className={`collection-rail space-y-1${filtersOnly || phoneLandscape ? ' inventory-filter-only-rail' : ''}`}
@@ -667,34 +698,19 @@ export function MyPets({
         >
           {!phoneLandscape ? rarityFilter : null}
 
-          <button
-            type="button"
-            aria-expanded={heightOpen}
-            onClick={() => setHeightOpen((open) => !open)}
-            data-testid="height-filter-toggle"
-            className={`flex min-h-[28px] shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[10px] transition ${
-              heightOpen
-                ? 'border-emerald-100 bg-emerald-50 font-semibold text-emerald-600'
-                : 'border-transparent bg-slate-50 font-medium text-slate-600'
-            }`}
-          >
-            身高
-            {heightRangeActive ? (
-              <span className="font-normal text-emerald-600" data-testid="height-filter-summary">
-                {isHeightPreset(heightRange)
-                  ? `${formatPercent(heightRange.min)}`
-                  : `${formatPercent(heightRange.min)}–${formatPercent(heightRange.max)}`}
-              </span>
-            ) : (
-              <span className="filter-tile-hint text-[9px] font-normal text-slate-300">不限</span>
-            )}
-            <span
-              aria-hidden="true"
-              className={`text-[10px] text-slate-300 transition-transform ${heightOpen ? 'rotate-180' : ''}`}
-            >
-              ▼
-            </span>
-          </button>
+          {phoneLandscape ? (
+            <>
+              <div className="min-w-0 flex-1">{heightToggle}</div>
+              <div className="min-w-0 flex-1">
+                <FilterAccordion inline compact popover align="end" panelToRail dimensions={filterDimensions.filter((d) => d.id === 'nature')} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <FilterAccordion inline compact popover align="end" panelToRail dimensions={filterDimensions.filter((d) => d.id === 'eggGroup')} />
+              </div>
+            </>
+          ) : (
+            <>
+          {heightToggle}
           <FilterAccordion
             inline
             // 2026-12-09：横屏也走悬浮，挂靠在自己那一组的瓦片上，不占文档流、不挤走下面的奖牌
@@ -703,6 +719,8 @@ export function MyPets({
             centered
             dimensions={filterDimensions}
           />
+            </>
+          )}
         </div>
         {heightOpen ? (
           <div className="space-y-0.5 bg-white px-1.5 pb-0 pt-1" data-testid="height-filter-section">
