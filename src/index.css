@@ -1599,7 +1599,7 @@ main.mx-auto.max-w-md.collection-sim-page {
    ========================================================================== */
 @media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
   /* 2026-12-09：筛选栏宽度跟仿真背包同比例（约 26.4%），横屏不再只有手机一种屏宽 */
-  .collection-layout { grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); column-gap: 0; }
+  .collection-layout { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); column-gap: 0; }
   .collection-layout > .inventory-filter-only {
     grid-column: 2; grid-row: 1;
     min-width: 0; height: 100dvh; overflow: hidden;
