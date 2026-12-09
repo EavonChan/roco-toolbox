@@ -1793,7 +1793,7 @@ body:has(main[data-testid='dashboard-page']) {
 /* 2026-12-09：精灵背包横屏与仿真背包对齐（右内边距 9px、筛选栏 0 内边距 + 1px 左边框、列 2.25:1） */
 @media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
   body .collection-scope > main {
-    padding-right: 9px !important;
+    padding-right: 0 !important;
   }
   .collection-scope .collection-rail,
   .collection-scope .inventory-filter-only-rail {
@@ -1801,6 +1801,6 @@ body:has(main[data-testid='dashboard-page']) {
     border-left: 1px solid rgb(var(--p-slate-200));
   }
   .collection-scope .collection-layout {
-    grid-template-columns: minmax(0, 2.24fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 213px;
   }
 }
