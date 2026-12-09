@@ -87,7 +87,7 @@ export function PetCardPortrait({
       <header className="pc-head" data-testid="pet-card-header">
         <div className="pc-left">
           {labelUnit === 'number' && number ? (
-            <span className="pc-eggs" data-testid="pet-card-number">{number}</span>
+            <span className="pc-eggs" data-testid="pet-card-number">No.{number}</span>
           ) : (labelUnit ? labelUnit === 'eggGroup' : showEggGroups) && eggGroups.length > 0 ? (
             <span className="pc-eggs" data-testid="pet-card-egg-groups">
               {eggGroups.map((group) => (
