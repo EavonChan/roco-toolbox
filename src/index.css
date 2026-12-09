@@ -1725,6 +1725,18 @@ body:has(main[data-testid='dashboard-page']) {
   .collection-rail [data-testid="egg-group-match-mode"],
   .collection-rail [data-testid="filter-nature-group-target"] {
     max-width: 100%;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 0.15rem;
+  }
+  .collection-rail [data-testid="egg-group-match-mode"] button {
+    font-size: 9px;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    min-height: 20px;
+  }
+  /* 蛋组浮层：5 列排布，14 个组一屏可见（高度不超视口） */
+  .collection-rail [data-testid="filter-panel-eggGroup"] .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.1rem;
   }
 }
