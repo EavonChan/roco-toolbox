@@ -38,7 +38,6 @@ import {
   activeOrderForEgg,
   isSold,
   marketEggOf,
-  marketEggOf,
   marketEggs,
   matchesFilters,
   myListingRows,
