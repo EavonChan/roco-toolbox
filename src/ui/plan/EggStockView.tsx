@@ -2,11 +2,13 @@ import { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { CATALOG_VERSION, species } from '../../data/catalog';
 import type { AccountSnapshot } from '../../domain/parseBackup';
+import { voiceLabelOf } from '../../shared/eggLabels';
 import { saveCurrentGroupId } from '../motherGroupStore';
 import { Button } from '../primitives/Button';
 import { CARD } from '../primitives/styles';
 import { useMotherGroups } from '../useMotherGroups';
 import { EggCharacterSelect } from './EggCharacterSelect';
+import type { ParentPoolPet } from './EggParentPicker';
 import { EggStorePage } from './EggStorePage';
 import { deriveEggStoreState, sameAccount, stockEggsOf } from './eggStoreView';
 import { useEggStoreOverlay } from './useEggStore';
@@ -134,6 +136,36 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
   const store = useEggStoreOverlay({ groupId, accountId: me, base: derived.state });
   const myEggs = useMemo(() => stockEggsOf(store.state, me), [store.state, me]);
   /**
+   * 「选择亲本」的候选池（2026-12-10）：只从本机采集快照的精灵背包里取。
+   * 没有采集过精灵就是空池 → 页面把「选择亲本」置灰并提示还没有采集到的精灵。
+   * 同一只精灵可能同时出现在多份快照里（增量采集），按 `captureId` 去重、后者覆盖前者。
+   */
+  const parentPool = useMemo<ParentPoolPet[]>(() => {
+    const byId = new Map<string, ParentPoolPet>();
+    for (const snapshot of snapshots) {
+      for (const pet of snapshot.pets ?? []) {
+        if (!pet.captureId) continue;
+        // 选择亲本弹窗直接渲染家园精灵卡（2026-12-10）：除 `EggParentInfo` 的基础字段外，
+        // 补齐卡片要用的性别 / 分贝 / 体型奖牌 / 身高体重百分位；`body` / `voice` 仍留给
+        // `labelInputOfParents` 那套标注逻辑，不能被卡片字段替掉。
+        byId.set(pet.captureId, {
+          id: pet.captureId,
+          gameId: pet.gameId,
+          name: pet.name,
+          nature: pet.nature ?? '',
+          body: pet.medalBody ?? '',
+          voice: voiceLabelOf(pet.voiceDb),
+          gender: pet.gender,
+          voiceDb: pet.voiceDb,
+          medalBody: pet.medalBody,
+          heightPercent: pet.heightPercent ?? null,
+          weightPercent: pet.weightPercent ?? null,
+        });
+      }
+    }
+    return [...byId.values()];
+  }, [snapshots]);
+  /**
    * 一次只显示一个角色（2026-11-24 用户口径）：默认账号角色列表的第一个（一般是主号），
    * 有多个角色时标题行/筛选栏可切换，没有「全部角色」。
    * 状态从 2026-11-25 起抽进 `useEggStockCharacter`，换蛋广场的蛋仓也用同一份（别再抄一遍）。
@@ -178,6 +210,7 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           state={store.state}
           accountId={me}
           gameAccountKey={activeCharacter}
+          parentPool={parentPool}
           initialSelectedId={initialSelectedId}
           listedEggIds={listedEggIds}
           hiddenEggIds={hiddenEggIds}
