@@ -53,6 +53,7 @@ export type MarketSortOrder = 'asc' | 'desc';
 
 export interface MarketFilters {
   query: string;
+  species: string[];
   eggGroups: string[];
   /** 蛋组匹配：多选 = 命中任一；双组 = 同时命中两个（2026-12-09）。 */
   eggGroupMode?: 'multi' | 'dual';
@@ -68,6 +69,7 @@ export interface MarketFilters {
 
 export const emptyFilters = (): MarketFilters => ({
   query: '',
+  species: [],
   eggGroups: [],
   eggGroupMode: 'multi',
   natures: [],
@@ -107,6 +109,13 @@ export const isSold = (data: MarketData, eggId: string): boolean =>
       order.status === 'done' &&
       (order.listingId === listingIdOf(eggId) || order.eggId === eggId),
   );
+
+/** 上架状态文案（2026-12-08 口径：外侧卡与悬浮窗共用一份）。 */
+export const listingStatusText = (data: MarketData, egg: WorkflowEgg): string => {
+  if (activeOrderForEgg(data, egg.id)) return '已被下单';
+  if (isSold(data, egg.id)) return '已成交';
+  return egg.listed === true && priceOf(data, egg.id) != null ? '在售' : '未上架';
+};
 
 /** 余额 / 签到只用到账本与单据，不需要上架记录。 */
 export const stateOf = (data: MarketData): MarketState => ({
