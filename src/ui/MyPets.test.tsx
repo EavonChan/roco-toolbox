@@ -149,6 +149,20 @@ describe('MyPets', () => {
     expect(onTotalCountChange).toHaveBeenLastCalledWith(2);
   });
 
+  test.each([320, 375, 390])('展开筛选浮层后 %i 宽无横向溢出', (width) => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+    try {
+      render(<MyPets />);
+      fireEvent.click(screen.getByTestId('filter-tile-nature'));
+      expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
+      expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+      expect(document.body.scrollWidth).toBe(document.body.clientWidth);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: originalWidth, configurable: true });
+    }
+  });
+
   test('性格保留八大默认选项，奖牌依次排列为稀有度、体型、声音', () => {
     expect(targetNaturePool).toHaveLength(8);
     expect(allNatureNames).toHaveLength(30);

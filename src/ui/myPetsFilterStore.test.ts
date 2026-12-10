@@ -48,6 +48,34 @@ describe('myPetsFilterStore 持久化读取', () => {
     expect([...store.getMyPetsSelected()]).toEqual(['nature:开朗']);
   });
 
+  test('只有旧键时迁移到 v2，筛选仍生效', async () => {
+    localStorage.setItem(
+      'roco.myPetsFilter',
+      JSON.stringify({ selected: ['nature:开朗'], heightRange: { min: 10, max: 90 } }),
+    );
+
+    const store = await import('./myPetsFilterStore');
+
+    expect([...store.getMyPetsSelected()]).toEqual(['nature:开朗']);
+    expect(store.getMyPetsHeightRange()).toEqual({ min: 10, max: 90 });
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toMatchObject({
+      selected: ['nature:开朗'],
+      heightRange: { min: 10, max: 90 },
+    });
+  });
+
+  test('v2 为空或损坏时回退旧键', async () => {
+    localStorage.setItem(KEY, '{bad json');
+    localStorage.setItem('roco.myPetsFilter', JSON.stringify({ selected: ['nature:固执'] }));
+
+    const store = await import('./myPetsFilterStore');
+
+    expect([...store.getMyPetsSelected()]).toEqual(['nature:固执']);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toMatchObject({
+      selected: ['nature:固执'],
+    });
+  });
+
   test('保留性别、体型、声音标签，并读取身高范围', async () => {
     localStorage.setItem(
       KEY,

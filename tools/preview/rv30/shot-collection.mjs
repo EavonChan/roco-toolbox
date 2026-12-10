@@ -27,6 +27,9 @@ async function dismissOverlays(page) {
 const browser = await chromium.launch();
 const errors = [];
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+await page.addInitScript(() => {
+  localStorage.setItem('roco.myPetsFilter', JSON.stringify({ selected: ['nature:开朗'] }));
+});
 page.on('pageerror', (error) => errors.push(error.message));
 try {
   await page.goto(`${BASE}?mock=group`, { waitUntil: 'load' });
@@ -41,6 +44,8 @@ try {
   await page.screenshot({ path: `${OUT}/390-collection-inventory.png` });
   await page.getByTestId('filter-tile-nature').click();
   await page.waitForSelector('[data-testid="filter-panel-nature"]');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/390-filter-migrated-old-key.png` });
   const verticalMetrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,

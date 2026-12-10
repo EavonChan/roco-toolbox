@@ -21,6 +21,8 @@ export type EggGroupMatchMode = 'multi' | 'dual';
  * 2026-10-29：种公视角收进种公阵列后，本 store 只保留「全部」页标签。
  */
 const STORAGE_KEY = 'roco.myPetsFilter.v2';
+/** 旧版键：v2 为空 / 解析失败时回退读取并迁移，避免老用户筛选全回默认。 */
+const LEGACY_STORAGE_KEY = 'roco.myPetsFilter';
 interface PersistedFilter {
   selected?: string[];
   heightRange?: unknown;
@@ -41,14 +43,28 @@ interface PersistedFilter {
 }
 
 const readPersisted = (): PersistedFilter => {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+  const parse = (raw: string | null): PersistedFilter => {
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as PersistedFilter;
-    return typeof parsed === 'object' && parsed !== null ? parsed : {};
+    try {
+      const parsed = JSON.parse(raw) as PersistedFilter;
+      return typeof parsed === 'object' && parsed !== null ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+  const hasValue = (value: PersistedFilter): boolean =>
+    Object.values(value).some((item) => Array.isArray(item) ? item.length > 0 : item != null);
+  const current = parse(window.localStorage.getItem(STORAGE_KEY));
+  if (hasValue(current)) return current;
+  const legacy = parse(window.localStorage.getItem(LEGACY_STORAGE_KEY));
+  if (!hasValue(legacy)) return {};
+  // 读到旧值后写回 v2；旧键保留但不再作为权威。
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
   } catch {
-    return {};
+    // 隐私模式写不了：本次仍按读到的旧值生效。
   }
+  return legacy;
 };
 
 const persisted = readPersisted();
