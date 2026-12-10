@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
-import type { EggParentsInfo } from '../../shared/eggMatching';
+import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { EggStorePage } from './EggStorePage';
 
 /**
@@ -14,14 +14,20 @@ import { EggStorePage } from './EggStorePage';
  * - A1/A3/A5/A6/A7/A8：蛋仓只读背包快照、显示蛋图/名字/身高/体重/奖牌/来源/状态；
  * - I1/I2/I3 反向：页面不得出现「已换出 / 换蛋中 / 待认领 / 家园蛋」；
  * - B1/B4/B5/B8/B10：生蛋记录两段时间、父母、窝型、删单条、无标注/上架按钮；
- * - D1/D5/D6/D11：左候选 / 右多选 / 完成后移除 / 串窝不可勾；
+ * - D1/D5/D6/D11：4 列待标注网格（无标题行 / 无底部批量栏）/ 点卡开蛋详情；
+ * - 2026-12-10：选择亲本弹窗（母亲同物种、父亲共蛋组）、确认当即落库、详情三按钮、串窝区反向；
+ * - 2026-12-10：详情小卡按蛋重推算体型奖牌（deriveBody），列表卡仍只看蛋自己的标注；
  * - H4：批量标注确认弹窗数字；
  * - K2/K3：批量挂出确认弹窗数字与状态变化。
  */
 
 const species: SpeciesEntry[] = [
   { key: 'sword', gameId: 3001, name: '圣剑侍从', number: '1', eggGroups: [2] },
-  { key: 'monkey', gameId: 3002, name: '可爱猿', number: '2', eggGroups: [2] },
+  {
+    key: 'monkey', gameId: 3002, name: '可爱猿', number: '2', eggGroups: [2],
+    // 2026-12-10：蛋重百分比 / 蛋重奖牌用例要用的蛋重区间（克）。
+    eggSize: { min: 1000, miniMax: 1010, hugeMin: 1350, max: 1400 },
+  },
   { key: 'lazy', gameId: 3003, name: '白发懒人', number: '3', eggGroups: [4] },
   { key: 'stone', gameId: 3004, name: '布是石', number: '4', eggGroups: [2] },
 ];
@@ -108,11 +114,12 @@ function stateS1(): EggWorkflowState {
   };
 }
 
-function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId }: {
+function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool }: {
   initial: EggWorkflowState;
   listedEggIds?: ReadonlySet<string>;
   hiddenEggIds?: ReadonlySet<string>;
   initialSelectedId?: string | null;
+  parentPool?: readonly EggParentInfo[];
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -121,6 +128,7 @@ function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId }: {
       accountId="A"
       gameAccountKey="uid:1"
       species={species}
+      parentPool={parentPool}
       listedEggIds={listedEggIds}
       hiddenEggIds={hiddenEggIds}
       initialSelectedId={initialSelectedId}
@@ -129,8 +137,8 @@ function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId }: {
   );
 }
 
-const renderPage = (initial: EggWorkflowState = stateS1()) => {
-  render(<Harness initial={initial} />);
+const renderPage = (initial: EggWorkflowState = stateS1(), parentPool?: readonly EggParentInfo[]) => {
+  render(<Harness initial={initial} parentPool={parentPool} />);
   const onlyTradable = screen.getByTestId('egg-stock-only-tradable');
   if (onlyTradable.getAttribute('aria-checked') === 'true') fireEvent.click(onlyTradable);
 };
@@ -149,6 +157,23 @@ const cardOf = (id: string): HTMLElement => {
   return card;
 };
 
+/** 待标注页的卡片外层（内部卡片是 StockCard）。 */
+const pendingCardOf = (id: string): HTMLElement => {
+  const card = screen.getAllByTestId('pending-egg').find((item) => item.getAttribute('data-egg-id') === id);
+  if (!card) throw new Error(`找不到待标注蛋 ${id}`);
+  return card;
+};
+
+/** 「选择亲本」候选池：3001 / 3002 / 3004 同蛋组（2），3003 是另一组（4）。 */
+const parentPoolFixture: EggParentInfo[] = [
+  { id: 'm1', gameId: 3001, name: '母一', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'm2', gameId: 3001, name: '母二', nature: '固执', body: '大块头', voice: '婉转声' },
+  { id: 'm3', gameId: 3002, name: '母三', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'f1', gameId: 3002, name: '父一', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'f2', gameId: 3003, name: '父二', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'f3', gameId: 3004, name: '父三', nature: '平和', body: '大块头', voice: '婉转声' },
+];
+
 /* ─────────── S0 ─────────── */
 
 test('S0：三个 tab 都在；蛋仓 / 生蛋记录 / 待标注各自显示空态', () => {
@@ -159,6 +184,26 @@ test('S0：三个 tab 都在；蛋仓 / 生蛋记录 / 待标注各自显示空�
   expect(screen.getByTestId('birth-log-empty')).toHaveTextContent('还没有生蛋记录');
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   expect(screen.getByTestId('pending-empty')).toHaveTextContent('现在没有待标注的蛋');
+});
+
+/* ─────────── 下划线式页签（2026-12-10） ─────────── */
+
+test('蛋仓分区下划线：切页签后选中态与下划线跟随（jsdom 不量像素）', () => {
+  renderPage();
+  const underlines = (): HTMLElement[] => screen.getAllByTestId('egg-store-tabs-underline');
+  expect(screen.getByTestId('egg-store-tabs-underline')).toBeTruthy();
+  expect(underlines()).toHaveLength(1);
+  expect(screen.getByTestId('egg-store-tab-stock')).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
+  expect(screen.getByTestId('egg-store-tab-birth')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('egg-store-tab-stock')).toHaveAttribute('aria-pressed', 'false');
+  expect(underlines()).toHaveLength(1);
+
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock'));
+  expect(screen.getByTestId('egg-store-tab-stock')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('egg-store-tab-birth')).toHaveAttribute('aria-pressed', 'false');
+  expect(underlines()).toHaveLength(1);
 });
 
 /* ─────────── A 组 + I 组 ─────────── */
@@ -255,6 +300,136 @@ test('AC-A6/A7：蛋详情只有标注，没有上架/下架按钮；外观不�
   expect(within(detail).queryByText(/送人|待送出/)).toBeNull();
 });
 
+test('2026-12-10：蛋详情左侧小卡复用 StockCard——列表卡 egg-stock-card 与详情卡 egg-detail-mini-card 同时各一张', () => {
+  renderPage({
+    ...emptyEggWorkflow(),
+    eggs: [egg('mini', {
+      nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
+      parents: parentsOf(parent('mini-m', 3001), [parent('mini-f', 3004)]),
+    })],
+  });
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(1);
+  expect(screen.queryByTestId('egg-detail-mini-card')).toBeNull();
+
+  fireEvent.click(cardOf('mini'));
+
+  // 详情卡单独用 egg-detail-mini-card：列表卡计数不受影响，也不再出现两个同 testid 的元素
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(1);
+  expect(screen.getAllByTestId('egg-detail-mini-card')).toHaveLength(1);
+
+  const mini = screen.getByTestId('egg-detail-mini-card');
+  // 只读：不是 <button>，不带 role / tabIndex，避免弹窗里多出一个可点开列表卡的按钮
+  expect(mini.tagName).toBe('DIV');
+  expect(mini.getAttribute('role')).toBeNull();
+  expect(mini.getAttribute('tabindex')).toBeNull();
+  // 与外侧蛋仓卡同一套展示：状态 / 性格 / 体型奖牌 / 尺寸重量
+  expect(within(mini).getByTestId('egg-card-status')).toHaveTextContent('未上架');
+  expect(within(mini).getByTestId('egg-card-nature')).toHaveTextContent('平和');
+  expect(within(mini).getByTestId('egg-body-medal')).toHaveAttribute('alt', '大块头');
+  expect(within(mini).getByTestId('egg-card-measure')).toHaveTextContent('0.310 m');
+});
+
+/* ─────────── 详情小卡按蛋重推算体型（2026-12-10 用户口径） ─────────── */
+
+/**
+ * 未标注体型的普通蛋：物种 3002 的蛋重区间是 1000~1400 g（miniMax 1010 / hugeMin 1350），
+ * 用来区分「蛋重推算得出来」与「推算不出来」。
+ */
+const unlabeledBodyEgg = (id: string, weightGrams: number): WorkflowEgg => egg(id, {
+  kind: 'ordinary', eggGameId: 3002, body: '', weightGrams,
+});
+
+test('2026-12-10：详情小卡用蛋重推算体型——未标注 + 蛋重到 hugeMin 以上 → 「大块头」奖牌', () => {
+  renderPage({ ...emptyEggWorkflow(), eggs: [unlabeledBodyEgg('derived-huge', 1380)] });
+  fireEvent.click(cardOf('derived-huge'));
+  const mini = screen.getByTestId('egg-detail-mini-card');
+  expect(within(mini).getByTestId('egg-body-medal')).toHaveAttribute('alt', '大块头');
+});
+
+test('反向：蛋重落在区间中部（不到 hugeMin 也不到 miniMax）→ 详情小卡不画体型奖牌，也不写假值', () => {
+  renderPage({ ...emptyEggWorkflow(), eggs: [unlabeledBodyEgg('derived-mid', 1200)] });
+  fireEvent.click(cardOf('derived-mid'));
+  const mini = screen.getByTestId('egg-detail-mini-card');
+  expect(within(mini).queryByTestId('egg-body-medal')).toBeNull();
+  expect(within(mini).getByTestId('egg-body-unlabeled')).toHaveTextContent('—');
+});
+
+test('列表卡回归：未标注体型的蛋在蛋仓列表里仍然显示「—」，deriveBody 不影响列表', () => {
+  renderPage({ ...emptyEggWorkflow(), eggs: [unlabeledBodyEgg('list-unlabeled', 1380)] });
+  const listCard = cardOf('list-unlabeled');
+  expect(within(listCard).getByTestId('egg-body-unlabeled')).toHaveTextContent('—');
+  expect(within(listCard).queryByTestId('egg-body-medal')).toBeNull();
+});
+
+test('特殊蛋（kind=special）：蛋详情不显示「声音未标注」提示与所有标注按钮', () => {
+  renderPage({
+    ...emptyEggWorkflow(),
+    eggs: [egg('special-boss', { kind: 'special', specialCategory: 'boss' })],
+  });
+  fireEvent.click(cardOf('special-boss'));
+  expect(screen.getByTestId('egg-detail')).toBeTruthy();
+  expect(screen.queryByTestId('egg-detail-voice-reason')).toBeNull();
+  expect(screen.queryByTestId('egg-detail-label')).toBeNull();
+  expect(screen.queryByTestId('egg-detail-batch-label')).toBeNull();
+  expect(screen.queryByTestId('egg-detail-pick-parents')).toBeNull();
+});
+
+test('异色蛋（kind=shiny）：蛋详情同样不显示「声音未标注」提示与所有标注按钮', () => {
+  renderPage({
+    ...emptyEggWorkflow(),
+    eggs: [egg('shiny-one', { kind: 'shiny', specialCategory: 'shiny' })],
+  });
+  fireEvent.click(cardOf('shiny-one'));
+  expect(screen.getByTestId('egg-detail')).toBeTruthy();
+  expect(screen.queryByTestId('egg-detail-voice-reason')).toBeNull();
+  expect(screen.queryByTestId('egg-detail-label')).toBeNull();
+  expect(screen.queryByTestId('egg-detail-batch-label')).toBeNull();
+  expect(screen.queryByTestId('egg-detail-pick-parents')).toBeNull();
+});
+
+test('反向：普通蛋声音未标注时，「声音未标注」提示与标注按钮仍然都在', () => {
+  renderPage({
+    ...emptyEggWorkflow(),
+    eggs: [egg('ordinary-mismatch', {
+      kind: 'ordinary',
+      voice: 'unknown',
+      parents: parentsOf(parent('om', 3001, { voice: '婉转声' }), [parent('of', 3004, { voice: '粗嗓门' })]),
+    })],
+  });
+  fireEvent.click(cardOf('ordinary-mismatch'));
+  expect(screen.getByTestId('egg-detail-voice-reason')).toHaveTextContent('声音未标注：父母声音档位不一致');
+  expect(screen.getByTestId('egg-detail-label')).toHaveTextContent('标注此蛋');
+  expect(screen.getByTestId('egg-detail-batch-label')).toHaveTextContent('批量标注同类蛋');
+});
+
+/* ─────────── 蛋重百分比（2026-12-10，按物种 eggSize 克） ─────────── */
+
+test('蛋详情：物种有蛋重区间且有采集值时，只有「重量」下方显示一行百分比', () => {
+  renderPage({
+    ...emptyEggWorkflow(),
+    // 3002 蛋重区间 1000~1400 g；1200 g 落在 50%（按克算，不是 kg）。
+    eggs: [egg('sized', { eggGameId: 3002, heightCm: 100, weightGrams: 1200 })],
+  });
+  fireEvent.click(cardOf('sized'));
+  expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+  const weightPercent = screen.getByTestId('egg-fact-weight-percent');
+  expect(weightPercent).toHaveTextContent(/^\d+%$/);
+  expect(weightPercent).toHaveTextContent('50%');
+  // 「尺寸」没有蛋高区间：不显示百分比，也不编数字。
+  expect(screen.queryByTestId('egg-fact-height-percent')).toBeNull();
+});
+
+test('反向：物种查不到时，重量 / 尺寸百分比行都不显示（不写假数据）', () => {
+  renderPage({
+    ...emptyEggWorkflow(),
+    eggs: [egg('no-species', { eggGameId: 3999, heightCm: 100, weightGrams: 25_000 })],
+  });
+  fireEvent.click(cardOf('no-species'));
+  expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+  expect(screen.queryByTestId('egg-fact-height-percent')).toBeNull();
+  expect(screen.queryByTestId('egg-fact-weight-percent')).toBeNull();
+});
+
 /* ─────────── B 组 ─────────── */
 
 test('S1 生蛋记录：两段取蛋时间（巡查发现标约 / 采集）、父母、窝型都在；没有标注/上架按钮', () => {
@@ -289,16 +464,33 @@ test('AC-B8：生蛋记录可删单条；删除只影响记录，不影响蛋仓
 
 /* ─────────── D / E 组 ─────────── */
 
-test('S1 待标注：左列候选父母、右列待标注蛋；串窝蛋单独区且不可勾', () => {
+test('A：待标注页 4 列网格、卡片直接复用 egg-stock-card，点卡打开蛋详情；不再有标题行与底部栏（2026-12-10）', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent('待标注2');
-  expect(screen.getAllByTestId('pending-pair')).toHaveLength(3);
-  expect(screen.getAllByTestId('pending-egg')).toHaveLength(2);
-  expect(screen.getByTestId('pending-chuanwo')).toHaveTextContent('串窝');
-  expect(screen.getByTestId('pending-chuanwo')).not.toHaveTextContent('本批剩');
-  const chuanwo = screen.getByTestId('pending-chuanwo-egg');
-  expect(within(chuanwo).queryByRole('checkbox')).toBeNull();
+  expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent(/待标注/);
+  // 左列候选父母已删除
+  expect(screen.queryByTestId('pending-candidate-column')).toBeNull();
+  expect(screen.queryByTestId('pending-pair')).toBeNull();
+
+  expect(screen.getByTestId('pending-egg-grid').className).toContain('grid-cols-4');
+  // 2026-12-10：标题行与底部批量栏整体删掉，网格直接顶上去
+  expect(screen.queryByText('待标注蛋')).toBeNull();
+  expect(screen.queryByTestId('pending-footer')).toBeNull();
+  const card = within(pendingCardOf('pending')).getByTestId('egg-stock-card');
+  expect(within(card).getByTestId('egg-card-measure')).toHaveTextContent('0.310 m');
+
+  fireEvent.click(card);
+  expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+});
+
+test('A2：串窝区同构——4 列 + egg-stock-card', () => {
+  renderPage();
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  const chuanwo = screen.getByTestId('pending-chuanwo');
+  expect(chuanwo.className).toContain('flex-col');
+  expect(chuanwo.querySelector('.grid-cols-4')).not.toBeNull();
+  expect(within(chuanwo).getAllByTestId('pending-chuanwo-egg')).toHaveLength(1);
+  expect(within(chuanwo).getByTestId('egg-stock-card')).toBeTruthy();
 });
 
 test('蛋仓只留未挂出、未下单、未完成的蛋；其余不显示', () => {
@@ -373,33 +565,17 @@ test('系统标注缺声音：进待标注，详情写明父母无声音数据',
   expect(tab).toHaveTextContent('待标注1');
   fireEvent.click(tab);
   expect(screen.getAllByTestId('pending-egg')).toHaveLength(1);
-  fireEvent.click(screen.getByTestId('pending-egg-open'));
+  fireEvent.click(within(screen.getByTestId('pending-egg')).getByTestId('egg-stock-card'));
   expect(screen.getByTestId('egg-detail-voice-reason')).toHaveTextContent('父母无声音数据');
 });
 
 test('待标注列表里的蛋可以直接打开标注编辑器', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click(screen.getAllByTestId('pending-egg-open')[0]);
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
   expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
   fireEvent.click(screen.getByTestId('egg-detail-label'));
   expect(screen.getByTestId('egg-label-editor')).toBeInTheDocument();
-});
-
-test('AC-D5/D6：选一对父母 + 勾一颗蛋 → 完成标注；蛋从待标注消失、配对重算', () => {
-  renderPage();
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click(screen.getAllByTestId('pending-pair')[0]);
-  fireEvent.click(screen.getByLabelText('选择 可爱猿的蛋'));
-  fireEvent.click(screen.getByTestId('pending-complete'));
-  expect(screen.queryByLabelText('选择 可爱猿的蛋')).toBeNull();
-  expect(screen.getAllByTestId('pending-egg').map((egg) => egg.getAttribute('data-egg-id'))).not.toContain('pending');
-  expect(screen.getByTestId('egg-store-notice')).toHaveTextContent('已标注 1 颗');
-
-  fireEvent.click(screen.getByTestId('egg-store-tab-stock'));
-  fireEvent.click(cardOf('pending'));
-  expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('手动标注');
-  expect(screen.getByTestId('egg-detail-parents')).toBeTruthy();
 });
 
 test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字', () => {
@@ -442,7 +618,7 @@ test('E：父母卡两列同宽，分层显示性别性格 / 物种 / 蛋组', (
 
 test('AC-E8：串窝蛋可从待标注区打开详情手动标注，串窝标保留', () => {  renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click(screen.getByTestId('pending-chuanwo-egg'));
+  fireEvent.click(within(screen.getByTestId('pending-chuanwo-egg')).getByTestId('egg-stock-card'));
   expect(screen.getByTestId('egg-detail-chuanwo')).toHaveTextContent('串窝');
   expect(screen.getByTestId('egg-detail-label')).toHaveTextContent('标注此蛋');
   fireEvent.click(screen.getByTestId('egg-detail-label'));
@@ -461,7 +637,101 @@ test('AC-H4：批量标注确认弹窗写明改 N 颗、跳过 M 颗（已标注
   fireEvent.click(screen.getByTestId('egg-batch-label-confirm'));
   expect(screen.getByTestId('egg-store-notice')).toHaveTextContent('已更新 1 颗，跳过 1 颗（已标注 1 / 待标注 0）');
   fireEvent.click(cardOf('batch-peer'));
-  expect(screen.getByTestId('egg-detail-nature')).toHaveTextContent('平和');
+  // 2026-12-10：性格由详情左侧的只读 StockCard 渲染（旧 egg-detail-nature 已随手写小卡移除）
+  expect(within(screen.getByTestId('egg-detail-mini-card')).getByTestId('egg-card-nature')).toHaveTextContent('平和');
+});
+
+/* ─────────── 详情弹窗 / 选择亲本（2026-12-10） ─────────── */
+
+test('B：详情有且仅有三个按钮：选择亲本 / 标注此蛋 / 批量标注同类蛋（按此顺序）', () => {
+  renderPage();
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(within(pendingCardOf('pending')).getByTestId('egg-stock-card'));
+
+  const ids = ['egg-detail-pick-parents', 'egg-detail-label', 'egg-detail-batch-label'];
+  expect(ids.map((id) => screen.getByTestId(id).textContent))
+    .toEqual(['选择亲本', '标注此蛋', '批量标注同类蛋']);
+  const order = ids.map((id) => screen.getByTestId(id));
+  for (let index = 1; index < order.length; index += 1) {
+    expect(order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  // 批量那套已整体去掉：没有「加入 / 移出本次标注」
+  expect(screen.queryByTestId('egg-detail-select')).toBeNull();
+  expect(screen.queryByText(/加入本次标注|移出本次标注/)).toBeNull();
+});
+
+test('D：parentPool 不传时「选择亲本」禁用，并提示还没有采集到的精灵', () => {
+  renderPage();
+  fireEvent.click(cardOf('annotated'));
+  expect(screen.getByTestId('egg-detail-pick-parents')).toBeDisabled();
+  expect(screen.getByTestId('egg-detail-no-parents-pool')).toHaveTextContent('还没有采集到的精灵');
+});
+
+test('E-亲本：母亲只列同物种；父亲只列与母亲共蛋组的；换母亲会清空父亲', () => {
+  renderPage(stateS1(), parentPoolFixture);
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  expect(screen.getByTestId('egg-parent-picker')).toBeInTheDocument();
+
+  // 母亲：只有 gameId = 3001 的两只
+  expect(screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id')))
+    .toEqual(['m1', 'm2']);
+  // 还没选母亲：父亲列表为空
+  expect(screen.queryAllByTestId('picker-father-option')).toHaveLength(0);
+  expect(screen.getByTestId('picker-confirm')).toBeDisabled();
+
+  fireEvent.click(screen.getAllByTestId('picker-mother-option')[0]);
+  const fathers = screen.getAllByTestId('picker-father-option').map((item) => item.getAttribute('data-parent-id'));
+  expect(fathers).toContain('f1');
+  expect(fathers).toContain('f3');
+  expect(fathers).not.toContain('f2');
+
+  // 选上父亲（同为 3001 的 m2）→ 可以确认
+  fireEvent.click(screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'm2')!);
+  expect(screen.getByTestId('picker-confirm')).not.toBeDisabled();
+
+  // 换母亲成 m2（= 已选父亲）→ 父亲被清空，确认再次禁用
+  fireEvent.click(screen.getAllByTestId('picker-mother-option').find((item) => item.getAttribute('data-parent-id') === 'm2')!);
+  expect(screen.queryAllByTestId('picker-father-option').some((item) => item.getAttribute('aria-pressed') === 'true')).toBe(false);
+  expect(screen.getByTestId('picker-confirm')).toBeDisabled();
+});
+
+test('P：传 parentPool 时，确认这对父母即落库——蛋离开待标注、notice 已标注 1 颗', () => {
+  renderPage(stateS1(), parentPoolFixture);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(within(pendingCardOf('pending')).getByTestId('egg-stock-card'));
+
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  // 母亲只列同物种：蛋是 3002，只有「母三」可选
+  fireEvent.click(screen.getAllByTestId('picker-mother-option').find((item) => item.getAttribute('data-parent-id') === 'm3')!);
+  fireEvent.click(screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'f1')!);
+  fireEvent.click(screen.getByTestId('picker-confirm'));
+
+  // 两个弹窗都关掉，notice 立即出现（不再有「完成」这一步）
+  expect(screen.queryByTestId('egg-parent-picker')).toBeNull();
+  expect(screen.queryByTestId('egg-detail')).toBeNull();
+  expect(screen.getByTestId('egg-store-notice')).toHaveTextContent('已标注 1 颗');
+
+  // 已经落库：待标注里没有这颗蛋了
+  expect(screen.queryAllByTestId('pending-egg').map((item) => item.getAttribute('data-egg-id'))).not.toContain('pending');
+
+  // 切到蛋仓打开它：标注来源与父母都已经写进蛋本身
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock'));
+  fireEvent.click(cardOf('pending'));
+  expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('手动标注');
+  expect(screen.getByTestId('egg-detail-parents')).toHaveTextContent('母三');
+  expect(screen.getByTestId('egg-detail-parents')).toHaveTextContent('父一');
+});
+
+test('F：反向——串窝蛋详情没有「本次标注」按钮，标注按钮照旧', () => {
+  renderPage();
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  expect(screen.getByTestId('pending-chuanwo')).not.toHaveTextContent('加入本次标注');
+  fireEvent.click(within(screen.getByTestId('pending-chuanwo-egg')).getByTestId('egg-stock-card'));
+  expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+  expect(screen.queryByTestId('egg-detail-select')).toBeNull();
+  expect(screen.getByTestId('egg-detail-label')).toHaveTextContent('标注此蛋');
+  expect(screen.getByTestId('egg-detail-batch-label')).toHaveTextContent('批量标注同类蛋');
 });
 
 /* ─────────── K 组 ─────────── */
