@@ -11,12 +11,14 @@ import type { PetTag } from '../../domain/petFilters';
 import {
   allNatureNames,
   eggGroupNames,
+  species,
 } from '../../data/catalog';
 import { FilterAccordion } from '../FilterAccordion';
 import { Button } from '../primitives/Button';
 import { FilterOptionRow } from '../primitives/FilterOptionRow';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { SearchField } from '../primitives/SearchField';
+import { useSlidingHighlight } from '../primitives/useSlidingHighlight';
 import { CARD } from '../primitives/styles';
 import { EggArt } from '../plan/EggStockPanel';
 import { bodyMedalIconByLabel, voiceMedalIconByLabel, GREEN_NEST_ICON } from '../../domain/petIcons';
@@ -25,7 +27,7 @@ import { MarketEggCard } from './MarketEggCard';
 import { clearPrice, setPrice } from './marketActions';
 import { EggGroupModeActions } from '../primitives/EggGroupModeActions';
 import { NatureFilterPanel } from '../primitives/NatureFilterPanel';
-import { EggFacts } from '../EggFacts';
+import { EggFacts, eggWeightPercentOf } from '../EggFacts';
 import { formatHeight, formatWeight } from '../plan/eggStoreView';
 import { formatEggObtainedAt } from '../plan/eggTime';
 import { marketErrorText } from './marketServerModel';
@@ -157,6 +159,18 @@ const obtainedShortOf = (egg: WorkflowEgg): string =>
   (egg.lastConfirmedAt ? formatEggObtainedAt(new Date(egg.lastConfirmedAt).toISOString()) : '') ||
   '—';
 
+/**
+ * 蛋的蛋重百分比（0~100，2026-12-10 修正）：按蛋对应物种的 `eggSize`（蛋重区间，**克**）
+ * 线性换算；物种查不到 / 没有 `eggSize` 时给 null，`EggFacts` 就不渲染百分比行（不编数字）。
+ * 公式在 `EggFacts.eggWeightPercentOf`，这里只做查物种；不再算身高百分比（没有蛋高区间）。
+ */
+const eggPercentsOf = (
+  egg: Pick<WorkflowEgg, 'eggGameId' | 'weightGrams'>,
+): number | null => {
+  const entry = species.find((item) => item.gameId === egg.eggGameId);
+  return eggWeightPercentOf(entry?.eggSize, egg.weightGrams);
+};
+
 
 export function MarketPage({
   data,
@@ -209,6 +223,15 @@ export function MarketPage({
   const [ordersQuery, setOrdersQuery] = useState('');
   /** 订单筛选：全部 / 待确定（placed）/ 待交付（delivered）/ 已完成（done）/ 已取消（cancelled）（2026-12-08 / 12-09） */
   const [orderFilter, setOrderFilter] = useState<'all' | 'placed' | 'delivered' | 'done' | 'cancelled'>('all');
+  /**
+   * 2026-12-10 用户口径「保持外观，只加动画」：货架 / 订单筛选的选中底色改由滑块滑过去。
+   * 用 state 存元素（不是 ref）：state 变化会再提交一次，`useLayoutEffect` 才能量到真实尺寸；
+   * 选中按钮卸载时 React 会把 ref 传 null，正好把 state 置空。
+   */
+  const [shelfFilterEl, setShelfFilterEl] = useState<HTMLButtonElement | null>(null);
+  const shelfFilterBox = useSlidingHighlight(shelfFilterEl);
+  const [orderFilterEl, setOrderFilterEl] = useState<HTMLButtonElement | null>(null);
+  const orderFilterBox = useSlidingHighlight(orderFilterEl);
   /** 点订单卡打开的弹窗：交付 / 确认收货 / 撤单都在里面（2026-12-08） */
   const [orderSheet, setOrderSheet] = useState<{
     id: string;
@@ -698,15 +721,22 @@ export function MarketPage({
     ) : (
       <>
         {/* 2026-12-08 晚标注：筛选 chips 在上、搜索在下（整行互换，间距不变） */}
-        <div className="mb-1 flex items-center gap-1" data-testid="shelf-filter">
+        <div className="relative mb-1 flex items-center gap-1" data-testid="shelf-filter">
+          <span
+            aria-hidden="true"
+            data-testid="shelf-filter-highlight"
+            className="pointer-events-none absolute inset-y-0 rounded bg-emerald-50 transition-[left,width] duration-200 ease-out motion-reduce:transition-none"
+            style={{ left: shelfFilterBox.left, width: shelfFilterBox.width }}
+          />
           {([['all', '全部'], ['on', '在售'], ['unlisted', '未上架']] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"
               data-testid={`shelf-filter-${value}`}
               aria-pressed={shelfFilter === value}
+              ref={shelfFilter === value ? setShelfFilterEl : undefined}
               onClick={() => setShelfFilter(value)}
-              className={shelfFilter === value ? 'min-h-[24px] rounded-lg bg-emerald-50 px-1.5 text-[10.5px] font-semibold text-emerald-700' : 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] text-slate-500'}
+              className={shelfFilter === value ? 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] font-semibold text-emerald-700 relative z-10' : 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] text-slate-500 relative z-10'}
             >
               {label}
             </button>
@@ -732,15 +762,22 @@ export function MarketPage({
       </div>
     ) : (
       <>
-<div className="mb-1 flex items-center gap-1" data-testid="order-filter">
+<div className="relative mb-1 flex items-center gap-1" data-testid="order-filter">
+          <span
+            aria-hidden="true"
+            data-testid="order-filter-highlight"
+            className="pointer-events-none absolute inset-y-0 rounded bg-emerald-50 transition-[left,width] duration-200 ease-out motion-reduce:transition-none"
+            style={{ left: orderFilterBox.left, width: orderFilterBox.width }}
+          />
           {([['all', '全部'], ['placed', '待确定'], ['delivered', '待交付'], ['done', '已完成'], ['cancelled', '已取消']] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"
               data-testid={`order-filter-${value}`}
               aria-pressed={orderFilter === value}
+              ref={orderFilter === value ? setOrderFilterEl : undefined}
               onClick={() => setOrderFilter(value)}
-              className={orderFilter === value ? 'min-h-[24px] rounded-lg bg-emerald-50 px-1.5 text-[10.5px] font-semibold text-emerald-700' : 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] text-slate-500'}
+              className={orderFilter === value ? 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] font-semibold text-emerald-700 relative z-10' : 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] text-slate-500 relative z-10'}
             >
               {label}
             </button>
@@ -1071,6 +1108,9 @@ export function MarketPage({
   /** 悬浮窗小卡上的奖牌（2026-12-08 用户要求：不再写「大块头 · 婉转声」文字） */
   const sheetBodyIcon = sheet?.kind === 'price' ? bodyMedalIconByLabel(sheet.egg.body) : null;
   const sheetVoiceIcon = sheet?.kind === 'price' ? voiceMedalIconByLabel(sheet.egg.voice) : null;
+  /** 改价浮窗 / 订单浮窗的蛋重百分比（2026-12-10 修正）；查不到物种或没 eggSize 就是 null，不显示百分比行。 */
+  const sheetWeightPercent = sheet?.kind === 'price' ? eggPercentsOf(sheet.egg) : null;
+  const orderWeightPercent = orderSheet?.egg ? eggPercentsOf(orderSheet.egg) : null;
 
   return (
     <section
@@ -1290,44 +1330,6 @@ export function MarketPage({
               <p className="text-[11px] text-slate-500">{`${sheet.name} · ${sheet.sellerName}`}</p>
             ) : (
               <>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[10px] leading-4" data-testid="market-sheet-detail">
-                  <div className="mb-1 flex items-center justify-between">
-                    <strong className="text-[11px] text-slate-700">蛋信息</strong>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-slate-600">
-                    <div><dt className="text-slate-400">蛋高</dt><dd>{sheet.egg.heightCm ? `${(sheet.egg.heightCm / 100).toFixed(3)} m` : '未采集'}</dd></div>
-                    <div><dt className="text-slate-400">蛋重</dt><dd>{sheet.egg.weightGrams ? `${(sheet.egg.weightGrams / 1000).toFixed(3)} kg` : '未采集'}</dd></div>
-                    <div><dt className="text-slate-400">获得时间</dt><dd className="truncate">{sheet.egg.obtainedAt ? timeTextOf(Date.parse(sheet.egg.obtainedAt)) : '未采集'}</dd></div>
-                    <div><dt className="text-slate-400">标注来源</dt><dd>{sheet.egg.labelSource === 'manual' ? '手动标注' : sheet.egg.labelSource === 'system' ? '系统标注' : '未标注'}</dd></div>
-                    <div className="flex items-center gap-1"><dt className="text-slate-400">体型 / 声音</dt><dd className="flex min-w-0 items-center gap-1 truncate">
-                      {bodyMedalIconByLabel(sheet.egg.body) ? <img src={bodyMedalIconByLabel(sheet.egg.body) as string} alt={sheet.egg.body} className="size-3" /> : null}
-                      <span>{sheet.egg.body || '未标注'}</span>
-                      {voiceMedalIconByLabel(sheet.egg.voice) ? <img src={voiceMedalIconByLabel(sheet.egg.voice) as string} alt={sheet.egg.voice} className="size-3" /> : null}
-                      <span>{sheet.egg.voice === 'unknown' ? '未标注' : sheet.egg.voice}</span>
-                    </dd></div>
-                  </dl>
-                  <p className="mt-1 truncate text-slate-500" data-testid="market-sheet-parents">
-                    父母：{[sheet.egg.parents?.mother, ...(sheet.egg.parents?.fathers ?? [])]
-                      .filter(Boolean)
-                      .map((parent) => parent?.name || '未知名')
-                      .join(' × ') || '未记录'}
-                  </p>
-                  {onOpenEggDetail ? (
-                    <div className="mt-1 flex justify-end">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        data-testid="market-sheet-view-detail"
-                        onClick={() => {
-                          onOpenEggDetail(sheet.egg);
-                          setSheet(null);
-                        }}
-                      >
-                        查看详情
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
                 <div className="flex items-start gap-2">
                 {/* 2026-12-08 标注：复用外侧蛋卡，价格行放卡片右侧 */}
                 <div className="w-[95px] shrink-0 rounded-xl border border-slate-200 bg-white px-1 pb-1 pt-1 text-center">
@@ -1374,6 +1376,7 @@ export function MarketPage({
                   <EggFacts
                     heightCm={sheet.egg.heightCm}
                     weightGrams={sheet.egg.weightGrams}
+                    weightPercent={sheetWeightPercent}
                     voice={sheet.egg.voice}
                     voiceDb={eggDetails?.[sheet.egg.id]?.voiceDb}
                     obtainedAt={sheet.egg.obtainedAt}
@@ -1405,6 +1408,28 @@ export function MarketPage({
                   </div>
                 </div>
               </div>
+              {/* 2026-12-10：浮窗上方的详情块（标题 + dl）整块删除；父母与「查看详情」挪到蛋卡下方 */}
+              <p className="truncate text-[10px] leading-4 text-slate-500" data-testid="market-sheet-parents">
+                父母：{[sheet.egg.parents?.mother, ...(sheet.egg.parents?.fathers ?? [])]
+                  .filter(Boolean)
+                  .map((parent) => parent?.name || '未知名')
+                  .join(' × ') || '未记录'}
+              </p>
+              {onOpenEggDetail ? (
+                <div className="flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-testid="market-sheet-view-detail"
+                    onClick={() => {
+                      onOpenEggDetail(sheet.egg);
+                      setSheet(null);
+                    }}
+                  >
+                    查看详情
+                  </Button>
+                </div>
+              ) : null}
               </>
             )}
             {sheet.kind === 'price' ? (
@@ -1523,6 +1548,7 @@ export function MarketPage({
                 <EggFacts
                   heightCm={orderSheet.egg.heightCm}
                   weightGrams={orderSheet.egg.weightGrams}
+                  weightPercent={orderWeightPercent}
                   voice={orderSheet.egg.voice}
                   voiceDb={eggDetails?.[orderSheet.egg.id]?.voiceDb}
                   obtainedAt={orderSheet.egg.obtainedAt}
