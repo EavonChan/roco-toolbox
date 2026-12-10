@@ -46,7 +46,7 @@ export const emptyMarketData = (): MarketData => ({
   syncedAt: null,
 });
 
-export type MarketSort = 'price' | 'listed' | 'number' | 'species';
+export type MarketSort = 'price' | 'listed' | 'number';
 
 /** 排序方向：正序 = 各排序键的默认方向（价格低→高、上架新→旧、名称与编号 A→Z）。 */
 export type MarketSortOrder = 'asc' | 'desc';
