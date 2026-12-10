@@ -279,44 +279,48 @@ export default function App() {
           顶部标题 / 页签 / 悬浮球等全局导航留在外面，某页崩溃不会整页白屏。
           key 用当前页：切页签时边界重新挂载，上一页的错误态不会带到下一页。 */}
       <PageErrorBoundary key={navigation.page} pageName={PAGE_NAMES[navigation.page]}>
-        {navigation.page === 'dashboard' ? (
-          <Dashboard onNavigate={navigate} />
-        ) : navigation.page === 'home' ? (
-          <HomeLand
-            onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
-            onGoAccount={() => navigate({ type: 'open-profile', section: 'identity' })}
-          />
-        ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
-          <Profile
-            section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}
-            dataView={navigation.page === 'nearby' ? 'nearby' : 'import'}
-            onNavigate={navigate}
-            onStartTour={startTour}
-          />
-        ) : navigation.page === 'groups' ? (
-          <CollectionGroups
-            onNavigate={navigate}
-            marketView={navigation.marketView}
-            openEggStock={eggStockPending(navigation)}
-            onEggStockOpened={() =>
-              navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
-            }
-            // 从「我的 → 蛋仓」进来时，蛋仓的「返回」要回「我的」（2026-11-25 U3）；
-            // 普通从换蛋页进蛋仓不传，仍是回换蛋页。
-            onEggStockBack={
-              navigation.eggStockFromProfile
-                ? () => navigate({ type: 'tab', page: 'profile' })
-                : undefined
-            }
-          />
-        ) : (
-          <Collection
-            location={collection}
-            onNavigate={navigate}
-            expandedGroupId={expandedGroupId}
-            onToggleGroup={setExpandedGroupId}
-          />
-        )}
+        {/* 页面切换动画（2026-12-10 用户确认）：淡入 + 上浮只包路由内容。
+            key 用 navigation.page，切页才会重播；顶部标题 / 页签 / 悬浮球 / 导入提示都在这层外面。 */}
+        <div key={navigation.page} className="roco-page-in">
+          {navigation.page === 'dashboard' ? (
+            <Dashboard onNavigate={navigate} />
+          ) : navigation.page === 'home' ? (
+            <HomeLand
+              onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
+              onGoAccount={() => navigate({ type: 'open-profile', section: 'identity' })}
+            />
+          ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
+            <Profile
+              section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}
+              dataView={navigation.page === 'nearby' ? 'nearby' : 'import'}
+              onNavigate={navigate}
+              onStartTour={startTour}
+            />
+          ) : navigation.page === 'groups' ? (
+            <CollectionGroups
+              onNavigate={navigate}
+              marketView={navigation.marketView}
+              openEggStock={eggStockPending(navigation)}
+              onEggStockOpened={() =>
+                navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
+              }
+              // 从「我的 → 蛋仓」进来时，蛋仓的「返回」要回「我的」（2026-11-25 U3）；
+              // 普通从换蛋页进蛋仓不传，仍是回换蛋页。
+              onEggStockBack={
+                navigation.eggStockFromProfile
+                  ? () => navigate({ type: 'tab', page: 'profile' })
+                  : undefined
+              }
+            />
+          ) : (
+            <Collection
+              location={collection}
+              onNavigate={navigate}
+              expandedGroupId={expandedGroupId}
+              onToggleGroup={setExpandedGroupId}
+            />
+          )}
+        </div>
       </PageErrorBoundary>
       {changelog.length > 0 ? <ChangelogModal entries={changelog} onClose={closeChangelog} /> : null}
       {/* 首启自动走「先导入一次」主线；其余分段在第一次进入对应页时弹，顶部「教程」重播当前页 */}
