@@ -319,6 +319,7 @@ export function PairingPetCard({
   home = false,
   eggCard = false,
   hideMeasurements = false,
+  statsWide = false,
   size = 'sm',
   testId = 'breed-pet-card',
 }: {
@@ -335,6 +336,8 @@ export function PairingPetCard({
   eggCard?: boolean;
   /** 只有物种没有个体（母本缺口）：奖牌照画（目标奖牌），不写分贝/身高/体重，避免假装有数据 */
   hideMeasurements?: boolean;
+  /** 窄弹层（选择亲本）给右侧数值更多列宽，避免 100dB / 100% 被截成 10、高1。 */
+  statsWide?: boolean;
   /**
    * 卡片尺寸。`sm` = 家园 / 配窝建议那套（高 86，名字和右侧数值挤在一行）；
    * `lg` = 蛋详情与认领页的「实际父母」用（高 108，名字单独一行、字大一号）。
@@ -395,7 +398,9 @@ export function PairingPetCard({
       }`}
       data-testid={testId}
     >
-      <header className="absolute inset-x-1.5 top-1.5 z-10 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start gap-0.5 overflow-hidden">
+      <header className={`absolute inset-x-1.5 top-1.5 z-10 grid items-start gap-0.5 overflow-hidden ${
+        statsWide ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]' : 'grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]'
+      }`}>
         <div className="flex min-w-0 flex-col items-start gap-px">
           {groups.map((groupId) => {
             const collected = collectedGroupIds.has(groupId);
@@ -435,7 +440,7 @@ export function PairingPetCard({
           ) : null}
         </div>
         {eggCard ? null : (
-          <div className={`flex min-w-0 flex-col items-end gap-px text-slate-500 ${large ? 'text-[10.5px] leading-[14px]' : home ? 'text-[10px] leading-[13px]' : 'text-[10px] leading-3'}`}>
+          <div data-testid="pair-card-stats" className={`flex min-w-0 flex-col items-end gap-px text-slate-500 ${large ? 'text-[10.5px] leading-[14px]' : home ? 'text-[10px] leading-[13px]' : 'text-[10px] leading-3'}`}>
             <span className="flex min-w-0 items-center justify-end gap-0.5">
               <GenderMark gender={pet.gender} />
               <span

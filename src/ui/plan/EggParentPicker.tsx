@@ -135,7 +135,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
       }}
       className={`w-full min-w-0 rounded-xl text-left${active ? ' ring-2 ring-emerald-500' : ''}`}
     >
-      <PairingPetCard pet={cardOf(item)} collectedGroupIds={NO_COLLECTED_GROUPS} />
+      <PairingPetCard pet={cardOf(item)} collectedGroupIds={NO_COLLECTED_GROUPS} statsWide />
     </div>
   );
 

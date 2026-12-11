@@ -32,6 +32,7 @@ try {
   await page.goto(`${BASE}?mock=group`, { waitUntil: 'load' });
   await page.waitForSelector('nav[data-tour="tab-nav"]', { timeout: 15_000 });
   await dismissOverlays(page);
+  await page.addStyleTag({ content: '#ma-fabs,#ma-drawer,#ma-pins,#ma-toast{display:none!important}' });
   await page.waitForTimeout(400);
   await page.locator('nav[data-tour="tab-nav"]').getByRole('button', { name: /换蛋/ }).click();
   await page.waitForSelector('[data-testid="egg-hub-entry-stock"]');
@@ -52,7 +53,7 @@ try {
   await page.waitForSelector('[data-testid="egg-parent-picker"]');
   await page.getByTestId('picker-mother-option').first().click();
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${OUT}/390-parent-picker-empty.png` });
+  await page.screenshot({ path: `${OUT}/390-parent-picker.png` });
   console.log(`screenshots: ${OUT}, pageerrors: ${errors.length}`);
   if (errors.length) console.log(errors.join('\n'));
 } finally {
