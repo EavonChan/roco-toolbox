@@ -1,0 +1,93 @@
+import type { ReactNode } from 'react';
+
+/**
+ * 分段页签（带滑块动画，与换蛋页 `egg-hub-nav` 同视觉；2026-12-10）。
+ *
+ * 容器按 `items.length` 等分列，滑块宽度 = 一格，位置按 `activeId` 的下标平移，
+ * 所以切换时只有一块 emerald 底色在动，文字与计数保持在原位。
+ * 计数只在 `count` 有值时渲染（`0` 也算有值），与旧的「蛋仓1 / 待标注0」口径一致。
+ */
+export interface SegmentedTabItem {
+  id: string;
+  label: string;
+  /** 计数；`null` / `undefined` 时不渲染计数。 */
+  count?: number | null;
+  /**
+   * 自定义角标节点（与 `count` 互斥）：存在时原样渲染，计数逻辑不再介入。
+   * 用于需要自带 testid / 样式的角标（例如红点 + 数字）。
+   */
+  countNode?: ReactNode;
+  /** 传给按钮的 `aria-current`，主导航当前页用 `'page'`。 */
+  ariaCurrent?: 'page';
+  /** 按钮上的 `data-tour`（分段引导锚点）。 */
+  dataTour?: string;
+  /** 按钮的 `data-testid`（调用方决定，保持既有用例的锚点）。 */
+  testId?: string;
+}
+
+export function SegmentedTabs({
+  items,
+  activeId,
+  onChange,
+  ariaLabel,
+  testId,
+  sliderTestId,
+  className,
+}: {
+  items: readonly SegmentedTabItem[];
+  activeId: string;
+  onChange: (id: string) => void;
+  ariaLabel?: string;
+  testId?: string;
+  sliderTestId?: string;
+  /** 追加到容器 className 尾部（调用方控高度 / 背景），不覆盖默认样式。 */
+  className?: string;
+}) {
+  const total = items.length || 1;
+  const found = items.findIndex((item) => item.id === activeId);
+  const index = found >= 0 ? found : 0;
+
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      data-testid={testId}
+      className={`relative grid overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]${
+        className ? ` ${className}` : ''
+      }`}
+      style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+    >
+      <span
+        aria-hidden
+        data-testid={sliderTestId ?? (testId ? `${testId}-slider` : undefined)}
+        className="pointer-events-none absolute inset-y-0 left-0 rounded-md bg-emerald-50 transition-transform duration-200 ease-out motion-reduce:transition-none"
+        style={{ width: `${100 / total}%`, transform: `translateX(${index * 100}%)` }}
+      />
+      {items.map((item, itemIndex) => {
+        const active = item.id === activeId;
+        const last = itemIndex === items.length - 1;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={active}
+            aria-current={item.ariaCurrent}
+            data-tour={item.dataTour}
+            data-testid={item.testId}
+            onClick={() => onChange(item.id)}
+            className={`relative z-10 flex min-h-[34px] items-center justify-center gap-0.5 whitespace-nowrap px-0.5${
+              last ? '' : ' border-r border-slate-200'
+            } ${active ? 'font-semibold text-emerald-700' : 'text-slate-500'}`}
+          >
+            {item.label}
+            {item.countNode !== undefined && item.countNode !== null ? (
+              item.countNode
+            ) : item.count !== null && item.count !== undefined ? (
+              <b className="font-semibold tabular-nums text-emerald-700">{item.count}</b>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
