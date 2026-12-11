@@ -21,6 +21,7 @@ import { eggCharactersOf } from './eggCharacter';
 import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay } from './eggStoreOverlay';
 import { deriveEggStoreState, eggStockCountOf, stockEggsOf } from './eggStoreView';
 import { RailLayout, RailAside, RailNav, RailNavItem, useRailCollapsed } from '../primitives/RailLayout';
+import { useSlidingHighlight } from '../primitives/useSlidingHighlight';
 import { setMarketIntent } from '../market/marketIntent';
 
 /** 换蛋页右侧筛选列是否收起（2026-11-22 规范：按设备记，收起后主区变宽）。 */
@@ -82,6 +83,13 @@ export function EggMatchingHub({
   const [page, setPage] = useState<'stock' | null>(null);
   /** 2026-12-09 恢复计划收集三段筛选：全部 / 计划中 / 已完成 */
   const [planStatus, setPlanStatus] = useState<'all' | 'progress' | 'done'>('all');
+  /**
+   * 2026-12-10 用户口径「保持外观，只加动画」：选中底色由滑块滑过去，按钮外观一字不改。
+   * 用 state 存元素（不是 ref）：state 变化会再提交一次，`useLayoutEffect` 才能量到真实尺寸；
+   * 选中按钮卸载时 React 会把 ref 传 null，正好把 state 置空。
+   */
+  const [planStatusEl, setPlanStatusEl] = useState<HTMLButtonElement | null>(null);
+  const planStatusBox = useSlidingHighlight(planStatusEl);
   const [focusEggId, setFocusEggId] = useState<string | null>(null);
   const [stockCharacter, setStockCharacter] = useState('');
   useEffect(() => {
@@ -207,7 +215,7 @@ export function EggMatchingHub({
       data-testid={testId}
       onClick={onClick}
       className={
-        'flex min-h-[38px] items-center justify-center gap-0.5 whitespace-nowrap px-0.5 ' +
+        'relative z-10 flex min-h-[38px] items-center justify-center gap-0.5 whitespace-nowrap px-0.5 ' +
         (last ? '' : 'border-r border-slate-200 ') +
         (active ? 'font-semibold text-emerald-700' : 'text-slate-600')
       }
@@ -267,8 +275,25 @@ export function EggMatchingHub({
   );
   // 2026-12-08 用户标注（425 宽）：五个入口合并为一行；蛋仓屏不再单独有返回/标题
   // 标签口径（用户 07:5x 明确）：计划收集 ｜ 集市 ｜ 蛋仓 ｜ 货架 ｜ 订单
+  /** 2026-12-10：选中底色改由滑块提供，这里只算滑块该停在第几格（0~4）。 */
+  const activeIndex = page === 'stock'
+    ? 2
+    : tab === 'market' && !page
+      ? marketTab === 'mine'
+        ? 3
+        : marketTab === 'orders'
+          ? 4
+          : 1
+      : 0;
   const navRow = (
-    <div className="grid min-w-0 grid-cols-5 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-nav">
+    <div className="relative grid min-w-0 grid-cols-5 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-nav">
+      {/* 2026-12-10：选中底色滑块，随 activeIndex 平移；五个按钮在它上面（z-10）。 */}
+      <span
+        aria-hidden="true"
+        data-testid="egg-hub-slider"
+        className="pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-md bg-emerald-50 transition-transform duration-200 ease-out motion-reduce:transition-none"
+        style={{ transform: `translateX(${activeIndex * 100}%)` }}
+      />
       <button
         type="button"
         aria-pressed={tab === 'mine' && !page}
@@ -279,7 +304,7 @@ export function EggMatchingHub({
           setQuery('');
         }}
         className={
-          'flex min-h-[38px] items-center justify-center whitespace-nowrap border-r border-slate-200 px-0.5 ' +
+          'relative z-10 flex min-h-[38px] items-center justify-center whitespace-nowrap border-r border-slate-200 px-0.5 ' +
           (tab === 'mine' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')
         }
       >
@@ -287,7 +312,7 @@ export function EggMatchingHub({
       </button>
       <button
         type="button"
-        aria-pressed={tab === 'market' && !page}
+        aria-pressed={tab === 'market' && !page && marketTab === 'browse'}
         data-testid="egg-hub-tab-market"
         data-tour="egg-hub-market-tab"
         onClick={() => {
@@ -295,8 +320,8 @@ export function EggMatchingHub({
           openMarket('browse');
         }}
         className={
-          'flex min-h-[38px] items-center justify-center whitespace-nowrap border-r border-slate-200 px-0.5 ' +
-          (tab === 'market' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')
+          'relative z-10 flex min-h-[38px] items-center justify-center whitespace-nowrap border-r border-slate-200 px-0.5 ' +
+          (tab === 'market' && !page && marketTab === 'browse' ? 'font-semibold text-emerald-700' : 'text-slate-500')
         }
       >
         集市
@@ -373,7 +398,13 @@ export function EggMatchingHub({
   ) : null;
   /** 2026-12-09：全部 / 计划中 / 已完成 三段筛选。 */
   const planStatusFilter = (
-    <div className="flex min-w-0 items-center gap-1" data-testid="egg-hub-status-filter">
+    <div className="relative flex min-w-0 items-center gap-1" data-testid="egg-hub-status-filter">
+      <span
+        aria-hidden="true"
+        data-testid="egg-hub-status-highlight"
+        className="pointer-events-none absolute inset-y-0 rounded bg-emerald-50 transition-[left,width] duration-200 ease-out motion-reduce:transition-none"
+        style={{ left: planStatusBox.left, width: planStatusBox.width }}
+      />
       {([
         ['all', '全部', visible.length + completed.length, 'egg-hub-status-all'],
         ['progress', '计划中', visible.length, 'egg-hub-status-progress'],
@@ -384,11 +415,12 @@ export function EggMatchingHub({
           type="button"
           aria-pressed={planStatus === value}
           data-testid={testId}
+          ref={planStatus === value ? setPlanStatusEl : undefined}
           onClick={() => setPlanStatus(value)}
           className={
             planStatus === value
-              ? 'min-h-[24px] rounded-lg bg-emerald-50 px-1.5 text-[10.5px] font-semibold text-emerald-700'
-              : 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] text-slate-500'
+              ? 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] font-semibold text-emerald-700 relative z-10'
+              : 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] text-slate-500 relative z-10'
           }
         >
           <span>{label}</span>
@@ -465,10 +497,11 @@ export function EggMatchingHub({
           </button>
         </div>
       ) : null}
-      {page ? (
-        // 2026-12-09 用户口径：蛋仓就是 tab，任何入口进来都不再显示「‹ 返回 + 标题」
-        landscape && page === 'stock' ? null : <div className="flex flex-col gap-1.5">{navRow}</div>
-      ) : landscape ? (
+      {/* 2026-12-10：导航行只渲染一次，放在所有分支外。之前它被嵌进三个分支，切页签会卸载重建，
+          滑块 transition 不触发（只有集市/货架/订单有动画，计划收集/蛋仓直接跳）。 */}
+      {landscape ? null : <div className="flex flex-col gap-1.5">{navRow}</div>}
+      {/* 2026-12-09 用户口径：蛋仓就是 tab，任何入口进来都不再显示「‹ 返回 + 标题」 */}
+      {page ? null : landscape ? (
         tab === 'market' ? (
           <RailLayout
             collapsed={swapRail.collapsed}
@@ -508,7 +541,6 @@ export function EggMatchingHub({
         )
       ) : tab === 'market' ? (
         <>
-          <div className="flex flex-col gap-1.5">{navRow}</div>
           <MarketPane
             key={`market-${marketTab}`}
             eggs={state.eggs}
@@ -526,7 +558,6 @@ export function EggMatchingHub({
         </>
       ) : (
         <>
-          {navRow}
           <div className="flex items-center gap-1.5" data-testid="egg-hub-search-row">
             <div className="min-w-0 flex-1">{searchField}</div>
             <div className="shrink-0">{planAction}</div>

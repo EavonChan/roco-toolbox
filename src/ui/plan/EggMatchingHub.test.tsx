@@ -73,7 +73,7 @@ test('口径：一行五个入口、计数与名字同一行、后面不带 ›'
   render(<EggMatchingHub {...props} />);
   const nav = screen.getByTestId('egg-hub-nav');
   expect(nav.className).toContain('grid-cols-5');
-  expect(nav.children).toHaveLength(5);
+  expect(within(nav).getAllByRole('button')).toHaveLength(5);
   expect(within(nav).queryByText('我的收集')).toBeNull();
   expect(within(nav).queryByText('我的货架')).toBeNull();
   expect(within(nav).queryByText('我的订单')).toBeNull();
