@@ -1840,3 +1840,19 @@ body:has(main[data-testid='dashboard-page']) {
     min-width: 0;
   }
 }
+
+/* ==========================================================================
+   页面切换动画（2026-12-10 用户确认：淡入 + 上浮，五个主页面都生效）
+   - 容器由 App.tsx 按 navigation.page 换 key，动画因此每次切页重播；
+   - 只包路由内容本身（顶部标题 / 页签 / 悬浮球 / 导入提示不在里面）；
+   - 只到 backwards，不用 forwards：动画结束 transform 立即回到 none，
+     避免长期残留 transform 把内部 position: fixed 浮层挂到容器上。
+   ========================================================================== */
+@keyframes roco-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.roco-page-in { animation: roco-page-in 180ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .roco-page-in { animation: none; }
+}

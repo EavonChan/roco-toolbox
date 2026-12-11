@@ -561,11 +561,20 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     render(<Harness initial={data} eggs={[eggWithInfo]} onOpenEggDetail={onOpenEggDetail} />);
     fireEvent.click(screen.getByTestId('market-tab-mine'));
     fireEvent.click(document.querySelector('[data-testid="market-my-listing"]') as HTMLElement);
-    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('0.310 m');
-    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('18.800 kg');
-    expect(screen.getByRole('dialog')).toHaveTextContent('平和');
-    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('大块头');
-    expect(screen.getByTestId('market-sheet-detail')).toHaveTextContent('婉转声');
+    // 2026-12-10：浮窗上方的详情块整块删除；三格（尺寸 / 重量 / 声音）由下方 market-sheet-facts 承担
+    const dialog = screen.getByRole('dialog');
+    const facts = within(dialog).getByTestId('market-sheet-facts');
+    expect(facts).toHaveTextContent('0.310 m');
+    expect(facts).toHaveTextContent('18.800 kg');
+    expect(facts).toHaveTextContent('婉转声');
+    expect(dialog).toHaveTextContent('平和');
+    // 体型奖牌仍在 95px 小卡上（卡面只画图标，体型名写在 alt / title）
+    expect(within(dialog).getByAltText('大块头')).toBeInTheDocument();
+    // 父母行与「查看详情」现在在蛋卡下方
+    expect(within(dialog).getByTestId('market-sheet-parents')).toHaveTextContent('母本 × 父本');
+    // 原详情块整块删除：testid 与标题都不再出现
+    expect(screen.queryByTestId('market-sheet-detail')).toBeNull();
+    expect(dialog).not.toHaveTextContent(['蛋', '信息'].join(''));
     fireEvent.click(screen.getByTestId('market-sheet-view-detail'));
     expect(onOpenEggDetail).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }));
   });
