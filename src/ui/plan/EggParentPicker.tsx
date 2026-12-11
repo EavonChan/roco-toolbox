@@ -91,22 +91,24 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
   }, [open, eggGameId]);
 
   const mothers = useMemo(
-    () => pool.filter((item) => item.gameId === eggGameId),
+    () => pool.filter((item) => item.gameId === eggGameId && item.gender === '母'),
     [pool, eggGameId],
   );
   const mother = motherId ? mothers.find((item) => item.id === motherId) ?? null : null;
   const fathers = useMemo(
-    () => (mother ? pool.filter((item) => item.id !== mother.id && shareEggGroup(mother.gameId, item.gameId, species)) : []),
+    () => (mother
+      ? pool.filter((item) => item.gender === '公' && item.id !== mother.id && shareEggGroup(mother.gameId, item.gameId, species))
+      : []),
     [pool, mother, species],
   );
   const father = fatherId ? fathers.find((item) => item.id === fatherId) ?? null : null;
 
   const selectMother = (item: ParentPoolPet) => {
     setMotherId(item.id);
-    // 换母本：已选种公与新母本不同组（或就是同一只）→ 清空种公。
+    // 换母本：已选种公与新母本不同组（或就是同一只 / 已不是公）→ 清空种公。
     if (fatherId) {
       const current = pool.find((candidate) => candidate.id === fatherId);
-      if (!current || current.id === item.id || !shareEggGroup(item.gameId, current.gameId, species)) setFatherId(null);
+      if (!current || current.gender !== '公' || current.id === item.id || !shareEggGroup(item.gameId, current.gameId, species)) setFatherId(null);
     }
   };
 
@@ -171,7 +173,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
               </div>
             ) : (
               <p className="rounded-lg border border-dashed border-slate-200 p-2 text-[10px] text-slate-400">
-                还没有采集到这个物种的精灵
+                这个号里没有该物种的母本 · 去「收集」确认公母标注
               </p>
             )}
           </section>
@@ -183,8 +185,8 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
               </div>
             ) : null}
             {mother && !fathers.length ? (
-              <p className="rounded-lg border border-dashed border-slate-200 p-2 text-[10px] text-slate-400">
-                没有与这只母亲同蛋组的精灵
+              <p data-testid="picker-father-empty" className="rounded-lg border border-dashed border-slate-200 p-2 text-[10px] text-slate-400">
+                这个号里没有同蛋组的公本 · 去「收集」确认公母标注
               </p>
             ) : null}
           </section>

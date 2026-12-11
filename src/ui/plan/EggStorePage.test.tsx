@@ -5,6 +5,7 @@ import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
+import type { ParentPoolPet } from './EggParentPicker';
 import { EggStorePage } from './EggStorePage';
 
 /**
@@ -165,13 +166,13 @@ const pendingCardOf = (id: string): HTMLElement => {
 };
 
 /** 「选择亲本」候选池：3001 / 3002 / 3004 同蛋组（2），3003 是另一组（4）。 */
-const parentPoolFixture: EggParentInfo[] = [
-  { id: 'm1', gameId: 3001, name: '母一', nature: '平和', body: '大块头', voice: '婉转声' },
-  { id: 'm2', gameId: 3001, name: '母二', nature: '固执', body: '大块头', voice: '婉转声' },
-  { id: 'm3', gameId: 3002, name: '母三', nature: '平和', body: '大块头', voice: '婉转声' },
-  { id: 'f1', gameId: 3002, name: '父一', nature: '平和', body: '大块头', voice: '婉转声' },
-  { id: 'f2', gameId: 3003, name: '父二', nature: '平和', body: '大块头', voice: '婉转声' },
-  { id: 'f3', gameId: 3004, name: '父三', nature: '平和', body: '大块头', voice: '婉转声' },
+const parentPoolFixture: ParentPoolPet[] = [
+  { id: 'm1', gameId: 3001, name: '母一', gender: '母', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'm2', gameId: 3001, name: '母二', gender: '母', nature: '固执', body: '大块头', voice: '婉转声' },
+  { id: 'm3', gameId: 3002, name: '母三', gender: '母', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'f1', gameId: 3002, name: '父一', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'f2', gameId: 3003, name: '父二', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'f3', gameId: 3004, name: '父三', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
 ];
 
 /* ─────────── S0 ─────────── */
@@ -667,13 +668,13 @@ test('D：parentPool 不传时「选择亲本」禁用，并提示还没有采�
   expect(screen.getByTestId('egg-detail-no-parents-pool')).toHaveTextContent('还没有采集到的精灵');
 });
 
-test('E-亲本：母亲只列同物种；父亲只列与母亲共蛋组的；换母亲会清空父亲', () => {
+test('E-亲本：母本只列同物种母的；种公只列共蛋组公的；无公本显示空态', () => {
   renderPage(stateS1(), parentPoolFixture);
   fireEvent.click(cardOf('annotated'));
   fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
   expect(screen.getByTestId('egg-parent-picker')).toBeInTheDocument();
 
-  // 母亲：只有 gameId = 3001 的两只
+  // 母本：只有 gameId = 3001 的两只母的
   expect(screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id')))
     .toEqual(['m1', 'm2']);
   // 还没选母亲：父亲列表为空
@@ -685,15 +686,21 @@ test('E-亲本：母亲只列同物种；父亲只列与母亲共蛋组的；换
   expect(fathers).toContain('f1');
   expect(fathers).toContain('f3');
   expect(fathers).not.toContain('f2');
+  // 母的 m2 即使同组也不能出现在种公列
+  expect(fathers).not.toContain('m2');
 
-  // 选上父亲（同为 3001 的 m2）→ 可以确认
-  fireEvent.click(screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'm2')!);
+  fireEvent.click(screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'f1')!);
   expect(screen.getByTestId('picker-confirm')).not.toBeDisabled();
+});
 
-  // 换母亲成 m2（= 已选父亲）→ 父亲被清空，确认再次禁用
-  fireEvent.click(screen.getAllByTestId('picker-mother-option').find((item) => item.getAttribute('data-parent-id') === 'm2')!);
-  expect(screen.queryAllByTestId('picker-father-option').some((item) => item.getAttribute('aria-pressed') === 'true')).toBe(false);
-  expect(screen.getByTestId('picker-confirm')).toBeDisabled();
+test('E-亲本空态：只有母本、没有公本时，种公列提示去收集确认公母', () => {
+  renderPage(stateS1(), parentPoolFixture.filter((item) => item.gender === '母'));
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  fireEvent.click(screen.getAllByTestId('picker-mother-option')[0]);
+  expect(screen.getByTestId('picker-father-empty')).toHaveTextContent(
+    '这个号里没有同蛋组的公本 · 去「收集」确认公母标注',
+  );
 });
 
 test('P：传 parentPool 时，确认这对父母即落库——蛋离开待标注、notice 已标注 1 颗', () => {

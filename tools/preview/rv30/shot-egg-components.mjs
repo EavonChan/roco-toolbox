@@ -27,23 +27,13 @@ async function dismissOverlays(page) {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const errors = [];
-page.on('console', (message) => {
-  if (message.type() === 'error') console.log('CONSOLE', message.text());
-});
-page.on('pageerror', (error) => {
-  errors.push(error.message);
-  console.log('PAGEERROR', error.stack ?? error.message);
-});
+page.on('pageerror', (error) => errors.push(error.message));
 try {
   await page.goto(`${BASE}?mock=group`, { waitUntil: 'load' });
   await page.waitForSelector('nav[data-tour="tab-nav"]', { timeout: 15_000 });
   await dismissOverlays(page);
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}/debug-after-load.png` });
   await page.locator('nav[data-tour="tab-nav"]').getByRole('button', { name: /换蛋/ }).click();
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: `${OUT}/debug-after-nav.png` });
-  console.log('after nav:', (await page.locator('body').innerText()).slice(0, 800));
   await page.waitForSelector('[data-testid="egg-hub-entry-stock"]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/390-egg-hub-nav.png` });
@@ -60,8 +50,9 @@ try {
   const pick = page.getByRole('button', { name: '选择亲本' });
   await pick.click();
   await page.waitForSelector('[data-testid="egg-parent-picker"]');
+  await page.getByTestId('picker-mother-option').first().click();
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${OUT}/390-parent-picker.png` });
+  await page.screenshot({ path: `${OUT}/390-parent-picker-empty.png` });
   console.log(`screenshots: ${OUT}, pageerrors: ${errors.length}`);
   if (errors.length) console.log(errors.join('\n'));
 } finally {
