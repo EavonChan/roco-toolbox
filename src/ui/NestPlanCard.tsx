@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { eggGroupNames, species, targetNatureNames } from '../data/catalog';
 import { heightMetersOf, weightKgOf } from '../domain/petFilters';
 import { petBodyMedalIcon, petVoiceMedalIcon } from '../domain/petIcons';
@@ -13,7 +13,7 @@ import {
   type MotherNestTask,
 } from '../domain/motherNest';
 import { GenderMark } from './GenderMark';
-import { accountTabColumns, compareAccountNames } from './accountOrder';
+import { compareAccountNames } from './accountOrder';
 import { genderShareOf } from '../domain/genderRatio';
 import type { StudRecommendation } from '../domain/suggestions';
 import { PetAvatar } from './PetAvatar';
@@ -1365,9 +1365,6 @@ export function NestPlanCard({
    * 后写会覆盖先写（刷新后勾选凭空消失）；现在两个实例订阅同一份 store。
    */
   const nestPicks = useNestPicks();
-  /** 账号格那一行的实际宽度：决定一行 3 个还是 2 个（还没量到时先按 3 个排） */
-  const tabsRef = useRef<HTMLDivElement | null>(null);
-  const [tabsWidth, setTabsWidth] = useState(0);
   const pickKeyOf = (account: string, cardKey: string): string => `${account}|${cardKey}`;
   const isPicked = (account: string, cardKey: string): boolean =>
     nestPicks[pickKeyOf(account, cardKey)] === true;
@@ -1555,17 +1552,6 @@ export function NestPlanCard({
         (sourceCardCountOf(entry.plan.account) > 0 || helpsOf(entry.plan.account).length > 0)),
   );
   const hasContent = visible.length > 0;
-  /** 量账号格那一行的宽度：决定一行放 3 个还是 2 个（不靠横向滑动） */
-  useLayoutEffect(() => {
-    const el = tabsRef.current;
-    if (!el) return;
-    const update = () => setTabsWidth(el.clientWidth);
-    update();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [visible.length]);
 
   /**
    * 账号格上的小字：种公和母本**共用**已勾选的窝数（2026-11-20 用户口径），默认 0。
@@ -1637,10 +1623,6 @@ export function NestPlanCard({
   /** 账号格按账号名自然排序（名字里的数字按数值），默认选中仍是内容最多的号 */
   const tabOrder = [...visible].sort((a, b) =>
     compareAccountNames(a.plan.account, b.plan.account),
-  );
-  const tabColumns = accountTabColumns(
-    tabOrder.map((entry) => `${entry.plan.account} ${tabBadgeOf(entry.plan)}`),
-    tabsWidth,
   );
   const defaultAccount = ranked[0];
   const active = visible.find((entry) => entry.plan.account === activeAccount) ?? defaultAccount;
@@ -1721,25 +1703,27 @@ export function NestPlanCard({
     <div className="mt-1">
       {visible.length > 1 ? (
         <div
-          ref={tabsRef}
           className="mb-1.5 grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${tabColumns}, minmax(0, 1fr))` }}
+          style={{
+            gridTemplateColumns: `repeat(${Math.min(visible.length, 3)}, minmax(0, 1fr))`,
+          }}
           data-testid="breed-account-tabs"
         >
+          {/* 绿色胶囊账号格（2026-12-10 退回原外观）：账号名 + 「N 窝 / 待补」小字，
+              只靠按钮自带的 transition-colors 过渡，不做滑块。 */}
           {tabOrder.map((entry) => {
             const selected = entry.plan.account === active?.plan.account;
-            const badge = tabBadgeOf(entry.plan);
             return (
               <button
                 key={entry.plan.account}
                 type="button"
+                data-testid="breed-account-tab"
+                aria-pressed={selected}
                 onClick={() => {
                   setActiveAccount(entry.plan.account);
                   setStudShown(SUGGESTION_FIRST_PAGE);
                   setMotherShown(SUGGESTION_FIRST_PAGE);
                 }}
-                data-testid="breed-account-tab"
-                aria-pressed={selected}
                 className={`flex w-full min-w-0 items-center justify-center whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium transition-colors ${
                   selected
                     ? 'bg-emerald-600 text-white'
@@ -1747,15 +1731,13 @@ export function NestPlanCard({
                 }`}
               >
                 {entry.plan.account}
-                {badge ? (
-                  <span
-                    className={`ml-1 shrink-0 text-[10px] ${
-                      selected ? 'text-emerald-100' : 'text-slate-400'
-                    }`}
-                  >
-                    {badge}
-                  </span>
-                ) : null}
+                <span
+                  className={`ml-1 shrink-0 text-[10px] ${
+                    selected ? 'text-emerald-100' : 'text-slate-400'
+                  }`}
+                >
+                  {tabBadgeOf(entry.plan)}
+                </span>
               </button>
             );
           })}
