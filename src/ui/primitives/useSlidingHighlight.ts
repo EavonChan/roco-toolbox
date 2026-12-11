@@ -39,7 +39,7 @@ export function useSlidingHighlight(activeEl: HTMLElement | null): SlidingHighli
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  });
+  }, [activeEl]);
 
   return activeEl ? box : ZERO;
 }
