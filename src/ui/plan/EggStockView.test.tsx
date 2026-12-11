@@ -4,10 +4,31 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as motherGroupsApi from '../../api/motherGroups';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import { readCurrentGroupId, saveCurrentGroupId } from '../motherGroupStore';
-import { EggStockView } from './EggStockView';
+import { EggStockView, parentPoolOf } from './EggStockView';
 
-/** jsdom 没有 matchMedia：横屏用例给一份方向判定。 */
-const setLandscape = (landscape: boolean) => {
+test('选择亲本候选池只取当前账号 / 当前角色，不混入别号精灵', () => {
+  const snapshotOf = (key: string, captureId: string): AccountSnapshot => ({
+    accountKey: key,
+    accountName: key,
+    pets: [{ captureId, gameId: 3001, name: captureId, gender: '母', nature: '平和' }],
+  } as unknown as AccountSnapshot);
+
+  const pool = parentPoolOf(
+    [snapshotOf('uid:a1', 'a1-pet'), snapshotOf('uid:b1', 'b1-pet')],
+    'a1',
+  );
+  expect(pool.map((pet) => pet.id)).toEqual(['a1-pet']);
+  expect(pool.map((pet) => pet.id)).not.toContain('b1-pet');
+
+  const characterPool = parentPoolOf(
+    [snapshotOf('uid:a1', 'a1-pet'), snapshotOf('uid:a2', 'a2-pet')],
+    'a1',
+    'uid:a1',
+  );
+  expect(characterPool.map((pet) => pet.id)).toEqual(['a1-pet']);
+});
+
+/** jsdom 没有 matchMedia：横屏用例给一份方向判定。 */const setLandscape = (landscape: boolean) => {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: query.includes('landscape') ? landscape : false,
     media: query,

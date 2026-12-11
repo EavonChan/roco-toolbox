@@ -170,7 +170,7 @@ const parentPoolFixture: ParentPoolPet[] = [
   { id: 'm1', gameId: 3001, name: '母一', gender: '母', nature: '平和', body: '大块头', voice: '婉转声' },
   { id: 'm2', gameId: 3001, name: '母二', gender: '母', nature: '固执', body: '大块头', voice: '婉转声' },
   { id: 'm3', gameId: 3002, name: '母三', gender: '母', nature: '平和', body: '大块头', voice: '婉转声' },
-  { id: 'f1', gameId: 3002, name: '父一', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'f1', gameId: 3002, name: '父一', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
   { id: 'f2', gameId: 3003, name: '父二', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
   { id: 'f3', gameId: 3004, name: '父三', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
 ];
@@ -691,6 +691,11 @@ test('E-亲本：母本只列同物种母的；种公只列共蛋组公的；无
 
   fireEvent.click(screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'f1')!);
   expect(screen.getByTestId('picker-confirm')).not.toBeDisabled();
+  const fatherCard = screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'f1')!;
+  const stats = within(fatherCard).getByTestId('pair-card-stats');
+  expect(stats).toHaveTextContent('100dB');
+  expect(stats).toHaveTextContent('高100%');
+  expect(stats).toHaveTextContent('重100%');
 });
 
 test('E-亲本空态：只有母本、没有公本时，种公列提示去收集确认公母', () => {
