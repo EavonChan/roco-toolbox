@@ -111,17 +111,19 @@ export interface EggStockViewProps {
  */
 /**
  * 「选择亲本」的候选池（2026-12-11 收口）：
- * 只取当前账号的快照；能判角色时再收口到当前角色，避免把别号精灵选成本号蛋的父母。
- * 同一只精灵可能同时出现在多份快照里（增量采集），按 `captureId` 去重、后者覆盖前者。
+ * `gameAccountKeys` 是当前账号/角色蛋集合里实际出现的游戏账号 key（uid:...）；
+ * 只取这些 key 命中的快照，绝不拿应用账号 UUID 去和 uid 比。
+ * 能判角色时再按当前角色收口；同一只精灵按 `captureId` 去重、后者覆盖前者。
  */
 export function parentPoolOf(
   snapshots: readonly AccountSnapshot[],
-  accountId: string,
+  gameAccountKeys: readonly string[],
   character = '',
 ): ParentPoolPet[] {
   const byId = new Map<string, ParentPoolPet>();
   for (const snapshot of snapshots) {
-    if (!sameAccount(snapshot.accountKey, accountId)) continue;
+    const inAccount = gameAccountKeys.some((key) => sameAccount(snapshot.accountKey, key));
+    if (!inAccount) continue;
     if (character && !sameAccount(snapshot.accountKey, character)) continue;
     for (const pet of snapshot.pets ?? []) {
       if (!pet.captureId) continue;
@@ -175,9 +177,18 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
    * 状态从 2026-11-25 起抽进 `useEggStockCharacter`，换蛋广场的蛋仓也用同一份（别再抄一遍）。
    */
   const { characters, activeCharacter, setCharacter } = useEggStockCharacter({ eggs: myEggs, snapshots });
+  const parentGameAccountKeys = useMemo(
+    () => [...new Set(
+      myEggs
+        .filter((egg) => !activeCharacter || sameAccount(egg.gameAccountKey, activeCharacter))
+        .map((egg) => egg.gameAccountKey ?? '')
+        .filter(Boolean),
+    )],
+    [myEggs, activeCharacter],
+  );
   const parentPool = useMemo(
-    () => parentPoolOf(snapshots, me, activeCharacter),
-    [snapshots, me, activeCharacter],
+    () => parentPoolOf(snapshots, parentGameAccountKeys, activeCharacter),
+    [snapshots, parentGameAccountKeys, activeCharacter],
   );
   // 快照里查不到名字时不要再把 UUID / uid 原样显示给用户（2026-12-09）
   const accountKeys = [
