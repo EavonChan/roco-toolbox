@@ -136,6 +136,8 @@ export function EggStorePage({
   onPublishListings,
 }: EggStorePageProps) {
   const [tab, setTab] = useState<EggStoreTab>(initialTab);
+  /** 2026-12-12：蛋仓 tab 内部的筛选（全部 / 自产 / 特殊）。 */
+  const [eggStockFilter, setEggStockFilter] = useState<'all' | 'self-bred' | 'special'>('all');
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? null);
   useEffect(() => {
     if (initialSelectedId) setSelectedId(initialSelectedId);
@@ -188,11 +190,23 @@ export function EggStorePage({
     setNotice('已标注 1 颗');
   };
 
-  const tabs: readonly { id: EggStoreTab; label: string; count: number }[] = [
-    { id: 'stock', label: '蛋仓', count: stockCount },
+  /**
+   * 2026-12-12 用户标注：三个条件分开成独立标签——全部 / 自产 / 特殊；「蛋仓」字样改成「全部」。
+   * 前三个是蛋仓 tab 内部的筛选，后两个是换页签；换到生蛋记录 / 待标注后回来保留选中的筛选。
+   */
+  const selfBredCount = stock.filter((egg) => egg.provenance === 'self-bred').length;
+  const specialCount = stock.filter((egg) => egg.kind === 'special').length;
+  const stockFilters = [
+    { id: 'all', label: '全部', count: stockCount },
+    { id: 'self-bred', label: '自产', count: selfBredCount },
+    { id: 'special', label: '特殊', count: specialCount },
+  ] as const;
+  const tabs: readonly { id: EggStoreTab | `stock-${string}`; label: string; count: number }[] = [
+    ...stockFilters.map((item) => ({ id: `stock-${item.id}` as const, label: item.label, count: item.count })),
     { id: 'birth', label: '生蛋记录', count: birth.length },
     { id: 'pending', label: '待标注', count: pending.length },
   ];
+  const activeKey = tab === 'stock' ? `stock-${eggStockFilter}` : tab;
 
   /**
    * 页签下划线（2026-12-10 用户口径：外观回到原来的下划线式，只把切换做成滑动动画）。
@@ -202,7 +216,7 @@ export function EggStorePage({
   const [underline, setUnderline] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
   useLayoutEffect(() => {
     const measure = () => {
-      const el = tabRefs.current.get(tab);
+      const el = tabRefs.current.get(activeKey);
       if (!el) {
         setUnderline({ left: 0, width: 0 });
         return;
@@ -212,7 +226,7 @@ export function EggStorePage({
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [tab, stockCount, birth.length, pending.length]);
+  }, [activeKey, stockCount, birth.length, pending.length]);
 
   const tabBar = (
     <div className="flex min-w-0 items-center gap-1">
@@ -224,13 +238,20 @@ export function EggStorePage({
           className="relative flex flex-wrap items-center gap-1 border-b border-slate-200 pb-1"
         >
           {tabs.map((item) => {
-            const active = tab === item.id;
+            const active = activeKey === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => { setTab(item.id); setNotice(''); }}
+                onClick={() => {
+                  if (item.id === 'birth' || item.id === 'pending') setTab(item.id);
+                  else {
+                    setTab('stock');
+                    setEggStockFilter(item.id.slice('stock-'.length) as 'all' | 'self-bred' | 'special');
+                  }
+                  setNotice('');
+                }}
                 data-testid={`egg-store-tab-${item.id}`}
                 ref={(el) => {
                   if (el) tabRefs.current.set(item.id, el);
@@ -272,6 +293,7 @@ export function EggStorePage({
       {tab === 'stock' ? (
         <StockTab
           eggs={stock}
+          filter={eggStockFilter}
           accountId={accountId}
           species={species}
           onOpen={(id) => setSelectedId(id)}
@@ -377,6 +399,7 @@ export function EggStorePage({
 
 function StockTab({
   eggs,
+  filter,
   accountId,
   species,
   onOpen,
@@ -384,6 +407,7 @@ function StockTab({
   busy,
 }: {
   eggs: readonly WorkflowEgg[];
+  filter: 'all' | 'self-bred' | 'special';
   accountId: string;
   species: readonly SpeciesEntry[];
   onOpen: (id: string) => void;
@@ -405,6 +429,9 @@ function StockTab({
   }, [accountId, tools]);
   const keyword = stockQuery.trim();
   const visibleEggs = eggs
+    .filter((egg) => filter === 'all'
+      || (filter === 'self-bred' && egg.provenance === 'self-bred')
+      || (filter === 'special' && egg.kind === 'special'))
     .filter((egg) => !onlyTradable || eggTradability(egg) === 'listable')
     .filter((egg) => !keyword || nameOf(species, egg.eggGameId).includes(keyword));
 

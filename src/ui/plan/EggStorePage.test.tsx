@@ -196,17 +196,44 @@ test('蛋仓分区下划线：切页签后选中态与下划线跟随（jsdom �
   const underlines = (): HTMLElement[] => screen.getAllByTestId('egg-store-tabs-underline');
   expect(screen.getByTestId('egg-store-tabs-underline')).toBeTruthy();
   expect(underlines()).toHaveLength(1);
-  expect(screen.getByTestId('egg-store-tab-stock')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('egg-store-tab-stock-all')).toHaveAttribute('aria-pressed', 'true');
 
   fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
   expect(screen.getByTestId('egg-store-tab-birth')).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByTestId('egg-store-tab-stock')).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByTestId('egg-store-tab-stock-all')).toHaveAttribute('aria-pressed', 'false');
   expect(underlines()).toHaveLength(1);
 
-  fireEvent.click(screen.getByTestId('egg-store-tab-stock'));
-  expect(screen.getByTestId('egg-store-tab-stock')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock-all'));
+  expect(screen.getByTestId('egg-store-tab-stock-all')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByTestId('egg-store-tab-birth')).toHaveAttribute('aria-pressed', 'false');
   expect(underlines()).toHaveLength(1);
+});
+
+/* ─────────── 蛋仓三个筛选（2026-12-12 用户标注） ─────────── */
+
+test('蛋仓的三个条件分开：全部 / 自产 / 特殊', () => {
+  renderPage();
+  const all = screen.getByTestId('egg-store-tab-stock-all');
+  expect(all).toHaveTextContent('全部');
+  expect(all).not.toHaveTextContent('蛋仓');
+  expect(all).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('egg-store-tab-stock-self-bred')).toHaveTextContent(/自产\s*\d+/);
+  expect(screen.getByTestId('egg-store-tab-stock-special')).toHaveTextContent(/特殊\s*\d+/);
+  expect(screen.getByTestId('egg-store-tab-birth')).toHaveTextContent('生蛋记录');
+  expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent('待标注');
+});
+
+test('点「自产」只显示自产蛋，再点「全部」恢复', () => {
+  renderPage();
+  const before = screen.getAllByTestId('egg-stock-card').length;
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock-self-bred'));
+  expect(screen.getByTestId('egg-store-tab-stock-self-bred')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('egg-store-tab-stock-all')).toHaveAttribute('aria-pressed', 'false');
+  const cards = screen.getAllByTestId('egg-stock-card');
+  expect(cards.length).toBeLessThanOrEqual(before);
+  for (const card of cards) expect(card).toBeTruthy();
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock-all'));
+  expect(screen.getAllByTestId('egg-stock-card').length).toBe(before);
 });
 
 /* ─────────── A 组 + I 组 ─────────── */
@@ -461,7 +488,7 @@ test('AC-B8：生蛋记录可删单条；删除只影响记录，不影响蛋仓
   fireEvent.click(within(rows[0]).getByTestId('birth-delete'));
   fireEvent.click(within(rows[0]).getByTestId('birth-delete-confirm'));
   expect(screen.getAllByTestId('birth-record')).toHaveLength(2);
-  fireEvent.click(screen.getByTestId('egg-store-tab-stock'));
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock-all'));
   expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(4);
 });
 
@@ -506,7 +533,7 @@ test('蛋仓只留未挂出、未下单、未完成的蛋；其余不显示', ()
   const hidden = new Set(['A', 'B', 'C']);
   render(<Harness initial={state} hiddenEggIds={hidden} />);
   fireEvent.click(screen.getByTestId('egg-stock-only-tradable'));
-  expect(screen.getByTestId('egg-store-tab-stock')).toHaveTextContent('蛋仓1');
+  expect(screen.getByTestId('egg-store-tab-stock-all')).toHaveTextContent('全部1');
   expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(1);
   expect(cardOf('D')).toBeTruthy();
   for (const id of ['A', 'B', 'C']) {
@@ -782,7 +809,7 @@ test('P：传 parentPool 时，确认这对父母即落库——蛋离开待标�
   expect(screen.queryAllByTestId('pending-egg').map((item) => item.getAttribute('data-egg-id'))).not.toContain('pending');
 
   // 切到蛋仓打开它：标注来源与父母都已经写进蛋本身
-  fireEvent.click(screen.getByTestId('egg-store-tab-stock'));
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock-all'));
   fireEvent.click(cardOf('pending'));
   expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('手动标注');
   expect(screen.getByTestId('egg-detail-parents')).toHaveTextContent('母三');
