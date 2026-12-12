@@ -105,11 +105,6 @@ export interface EggStockViewProps {
 }
 
 /**
- * 蛋仓正文（快照口径），给两个入口共用：
- * - 家园页「我的蛋仓」→ `EggStockView` 里的 `StockBody`；
- * - 换蛋页「蛋仓」屏 → `EggMatchingHub` 直接传自己的 `api`，避免再起一套同步。
- */
-/**
  * 「选择亲本」的候选池（2026-12-11 收口）：
  * `gameAccountKeys` 是当前账号/角色蛋集合里实际出现的游戏账号 key（uid:...）；
  * 只取这些 key 命中的快照，绝不拿应用账号 UUID 去和 uid 比。
@@ -145,6 +140,11 @@ export function parentPoolOf(
   return [...byId.values()];
 }
 
+/**
+ * 蛋仓正文（快照口径），给两个入口共用：
+ * - 家园页「我的蛋仓」→ `EggStockView` 里的 `StockBody`；
+ * - 换蛋页「蛋仓」屏 → `EggMatchingHub` 直接传自己的 `api`，避免再起一套同步。
+ */
 export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange, initialSelectedId, listedEggIds, hiddenEggIds }: {
   api: ReturnType<typeof useEggMatching>;
   groupId: string;

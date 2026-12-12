@@ -170,8 +170,8 @@ const parentPoolFixture: ParentPoolPet[] = [
   { id: 'm1', gameId: 3001, name: '母一', gender: '母', nature: '平和', body: '大块头', voice: '婉转声', heightPercent: 100, weightPercent: 100 },
   { id: 'm2', gameId: 3001, name: '母二', gender: '母', nature: '固执', body: '大块头', voice: '婉转声', heightPercent: 100, weightPercent: 100 },
   { id: 'm3', gameId: 3002, name: '母三', gender: '母', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
-  { id: 'm4', gameId: 3001, name: '母四', gender: '母', nature: '开朗', body: '小不点', voice: '粗嗓门', heightPercent: 50, weightPercent: 50 },
-  { id: 'm5', gameId: 3001, name: '公五', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', heightPercent: 100, weightPercent: 100 },
+  { id: 'm4', gameId: 3001, name: '公四', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', heightPercent: 100, weightPercent: 100 },
+  { id: 'm6', gameId: 3001, name: '母六', gender: '母', nature: '开朗', body: '小不点', voice: '粗嗓门', heightPercent: 50, weightPercent: 50 },
   { id: 'f1', gameId: 3002, name: '父一', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
   { id: 'f2', gameId: 3003, name: '父二', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', heightPercent: 100, weightPercent: 100 },
   { id: 'f3', gameId: 3004, name: '父三', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', heightPercent: 100, weightPercent: 100 },
@@ -680,7 +680,7 @@ test('E-亲本：母本只列同物种母的；种公只列共蛋组公的；无
   expect(screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id')))
     .toEqual(['m1', 'm2']);
   expect(screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id')))
-    .not.toContain('m5');
+    .not.toContain('m4');
   // 还没选母亲：父亲列表为空
   expect(screen.queryAllByTestId('picker-father-option')).toHaveLength(0);
   expect(screen.getByTestId('picker-confirm')).toBeDisabled();
@@ -698,6 +698,7 @@ test('E-亲本：母本只列同物种母的；种公只列共蛋组公的；无
   const fatherCard = screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'f1')!;
   const stats = within(fatherCard).getByTestId('pair-card-stats');
   expect(within(fatherCard).getByTestId('pair-card-header')).toHaveAttribute('data-stats-wide', 'true');
+  expect(within(fatherCard).getByTestId('pair-card-header')).toHaveClass('grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]');
   expect(stats).toHaveTextContent('100dB');
   expect(stats).toHaveTextContent('高100%');
   expect(stats).toHaveTextContent('重100%');
@@ -718,11 +719,11 @@ test('E-亲本顶部筛选：满分 / 搜索 / 性格 / 声音 / 体型同时作
   fireEvent.click(cardOf('annotated'));
   fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
 
-  // 默认只看满分：m4 身高/体重 50% 不出现
+  // 默认只看满分：m6 身高/体重 50% 不出现
   const motherIds = () => screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id'));
   expect(motherIds()).toEqual(['m1', 'm2']);
   fireEvent.click(screen.getByTestId('parent-perfect-only'));
-  expect(motherIds()).toContain('m4');
+  expect(motherIds()).toContain('m6');
   fireEvent.click(screen.getByTestId('parent-perfect-only'));
 
   // 搜索

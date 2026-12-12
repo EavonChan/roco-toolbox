@@ -63,7 +63,8 @@ test('页面级：待标注选择亲本只出现本号 A 的精灵，不出现 B
   expect(screen.queryByTestId('picker-mother-empty')).toBeNull();
 });
 
-/** jsdom 没有 matchMedia：横屏用例给一份方向判定。 */const setLandscape = (landscape: boolean) => {
+/** jsdom 没有 matchMedia：横屏用例给一份方向判定。 */
+const setLandscape = (landscape: boolean) => {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: query.includes('landscape') ? landscape : false,
     media: query,
