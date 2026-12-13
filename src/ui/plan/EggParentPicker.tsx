@@ -79,7 +79,7 @@ const voiceLabelOfPicker = (db: number | null | undefined): string =>
         : db >= 96 && db < 100 ? '婉转声'
           : db <= -96 && db > -100 ? '粗嗓门' : '';
 
-const VOICE_CHOICES = ['+100', '婉转声', '粗嗓门', '-100'] as const;
+const VOICE_CHOICES = ['婉转声', '粗嗓门', '+100', '-100'] as const;
 
 /** 候选池的一只 → 三列紧凑卡；字段全部保留，不再走两列宽卡的分栏 header。 */
 function PickerPetCard({

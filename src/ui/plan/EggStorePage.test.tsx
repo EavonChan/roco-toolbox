@@ -281,6 +281,9 @@ test('选择亲本：奖牌筛选是图标、分体型/声音两行，不再有�
   fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
   expect(screen.getByTestId('picker-filter-body-row')).toBeTruthy();
   expect(screen.getByTestId('picker-filter-voice-row')).toBeTruthy();
+  // 用户 2026-12-13 口径：婉转声、粗嗓门、+100、-100，顺序不能变
+  expect(Array.from(screen.getByTestId('picker-filter-voice-row').querySelectorAll('button')).map((button) => button.getAttribute('aria-label')))
+    .toEqual(['婉转声', '粗嗓门', '+100', '-100']);
   // 奖牌用按钮（图标）而不是下拉
   expect(screen.queryByTestId('picker-filter-medal')).toBeNull();
   expect(screen.getByTestId('picker-filter-body-大块头')).toBeTruthy();
