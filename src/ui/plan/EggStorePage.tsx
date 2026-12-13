@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import { GREEN_NEST_ICON, bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
-import { allNatureNames, eggGroupNames, targetNatureNames } from '../../data/catalog';
+import { allNatureNames, targetNatureNames } from '../../data/catalog';
 import { deleteBirthRecord, type BirthRecord } from '../../shared/birthLog';
 import { DEMAND_NATURE_MAX, isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { batchLabelEggs, inferLabelsFromParents, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
@@ -10,6 +10,7 @@ import { batchListEggs } from '../../shared/eggStore';
 import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { EggFacts, eggBodyMedalOf, eggWeightPercentOf } from '../EggFacts';
+import { PairingPetCard } from '../NestPlanCard';
 import { TRADABLE_BLOCKED_TEXT, eggTradability, tradableBlockedReason } from '../market/tradable';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
@@ -24,7 +25,6 @@ import {
   formatHeight,
   formatWeight,
   pendingEggsOf,
-  sourceLabelsOf,
   stockEggsOf,
 } from './eggStoreView';
 
@@ -913,8 +913,6 @@ function EggDetail({
    */
   const speciesEntry = species.find((entry) => entry.gameId === egg.eggGameId);
   const weightPercent = eggWeightPercentOf(speciesEntry?.eggSize, egg.weightGrams);
-  /** 卡上方的来源标签（串窝在 JSX 里单独画）；没有标签时整行不渲染，不留空隙。 */
-  const sourceLabels = sourceLabelsOf(egg);
   /** 父母推算结论里可选带上「为什么没声音」；老的 shared 实现没有这个字段时按没有处理。 */
   const voiceReason = egg.voice === 'unknown'
     ? (inferLabelsFromParents(parents) as ReturnType<typeof inferLabelsFromParents> & { voiceReason?: string }).voiceReason
@@ -980,7 +978,8 @@ function EggDetail({
                 data-testid="egg-detail-pick-parents"
                 onClick={() => setPicking(true)}
               >
-                选择亲本
+                {/* 2026-12-12 用户标注：已有亲本时改为「更换亲本」 */}
+                {egg.parents?.mother ? '更换亲本' : '选择亲本'}
               </Button>
               <Button size="sm" variant="secondary" busy={busy} data-testid="egg-detail-label" onClick={() => (labeling ? save() : begin())}>
                 {labeling ? '保存标注' : '标注此蛋'}
@@ -1000,12 +999,10 @@ function EggDetail({
     >
       <div className="flex flex-col gap-2 p-3 text-sm" data-testid="egg-detail">
         {/* 2026-12-09 标注：与货架蛋详情同构——左小卡 + 三格（尺寸/重量/声音）+ 获取时间 */}
-        {egg.chuanwo || sourceLabels.length ? (
+        {/* 2026-12-12 用户标注：蛋卡外侧的「自产」来源标签移除，只留串窝标记 */}
+        {egg.chuanwo ? (
           <span className="flex flex-wrap items-center gap-1 text-[10px] leading-4">
-            {egg.chuanwo ? <span data-testid="egg-detail-chuanwo" className="rounded bg-amber-50 px-1 text-amber-700">串窝</span> : null}
-            {sourceLabels.map((label) => (
-              <span key={label} className="rounded bg-emerald-50 px-1 text-emerald-700">{label}</span>
-            ))}
+            <span data-testid="egg-detail-chuanwo" className="rounded bg-amber-50 px-1 text-amber-700">串窝</span>
           </span>
         ) : null}
         <div className="flex items-start gap-2">
@@ -1037,42 +1034,35 @@ function EggDetail({
         ) : null}
         {allParents.length ? (
           <div data-testid="egg-detail-parents" className="flex flex-col gap-1">
-            <h4 className="text-[11px] font-semibold text-slate-700">实际父母</h4>
+            {/* 2026-12-12 用户标注：标题改「亲本信息」，父母改用家园页同款精灵卡（底部带个体值） */}
+            <h4 className="text-[11px] font-semibold text-slate-700">亲本信息</h4>
             <div className="grid grid-cols-2 gap-1.5">
               {allParents.map((parent, index) => {
-                const groups = (species.find((entry) => entry.gameId === parent.gameId)?.eggGroups ?? [])
-                  .map((id) => eggGroupNames[id])
-                  .filter(Boolean);
                 const gender = index === 0 ? '母' : '公';
                 const displayName = parent.name || nameOf(species, parent.gameId);
-                const extra = parent as EggParentInfo & Partial<Pick<ParentPoolPet, 'heightPercent' | 'weightPercent' | 'medalBody'>>;
-                const bodyIcon = bodyMedalIconByLabel(extra.medalBody ?? parent.body);
-                const voice = typeof parent.voiceDb === 'number' ? `${parent.voiceDb}dB` : '分贝未知';
-                const height = typeof extra.heightPercent === 'number' ? `高${extra.heightPercent}%` : '高—';
-                const weight = typeof extra.weightPercent === 'number' ? `重${extra.weightPercent}%` : '重—';
+                const extra = parent as EggParentInfo & Partial<Pick<ParentPoolPet, 'heightPercent' | 'weightPercent'>>;
+                const groups = (species.find((entry) => entry.gameId === parent.gameId)?.eggGroups ?? [])
+                  .filter((id) => id >= 2 && id <= 15);
                 return (
-                  <div
-                    key={`${parent.id}-${index}`}
-                    data-testid="egg-detail-parent"
-                    title={`编号 ${parent.id}`}
-                    className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5"
-                  >
-                    <div className="flex min-w-0 items-center justify-between gap-1 text-[10px] leading-4 text-slate-500">
-                      <span className="flex items-center gap-1">
-                        <span className="font-semibold text-slate-700">{gender === '母' ? '♀' : '♂'}</span>
-                        <span>{parent.nature || '性格未知'}</span>
-                      </span>
-                      {bodyIcon ? (
-                        <img src={bodyIcon} alt={extra.medalBody ?? parent.body} title={extra.medalBody ?? parent.body} className="h-4 w-4 shrink-0" />
-                      ) : null}
-                    </div>
-                    <strong className="truncate text-[12px] leading-4 text-slate-800">{displayName}</strong>
-                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-1 text-[9.5px] leading-3 text-slate-500">
-                      <span className="truncate">{groups.length ? groups.join(' / ') : '蛋组未知'}</span>
-                      <span className="whitespace-nowrap" data-testid="egg-detail-parent-voice">{voice}</span>
-                      <span className="whitespace-nowrap" data-testid="egg-detail-parent-height">{height}</span>
-                      <span className="whitespace-nowrap" data-testid="egg-detail-parent-weight">{weight}</span>
-                    </div>
+                  <div key={`${parent.id}-${index}`} data-testid="egg-detail-parent" title={`编号 ${parent.id}`}>
+                    <PairingPetCard
+                      pet={{
+                        key: parent.id,
+                        gameId: parent.gameId,
+                        name: displayName,
+                        gender,
+                        nature: parent.nature || '未知',
+                        voiceDb: parent.voiceDb ?? null,
+                        medalBody: parent.body || null,
+                        heightPercent: extra.heightPercent ?? null,
+                        weightPercent: extra.weightPercent ?? null,
+                        ...(parent.individualBonuses?.length ? { individualBonuses: parent.individualBonuses } : {}),
+                      }}
+                      collectedGroupIds={new Set(groups)}
+                      academy={parent.academy === true}
+                      home
+                      size="lg"
+                    />
                   </div>
                 );
               })}

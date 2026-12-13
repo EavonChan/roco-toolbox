@@ -209,6 +209,15 @@ test('蛋仓分区下划线：切页签后选中态与下划线跟随（jsdom �
   expect(underlines()).toHaveLength(1);
 });
 
+test('蛋详情：亲本区块标题为「亲本信息」，父母用家园同款精灵卡', () => {
+  renderPage(stateS1(), parentPoolFixture);
+  fireEvent.click(cardOf('annotated'));
+  const block = screen.getByTestId('egg-detail-parents');
+  expect(block).toHaveTextContent('亲本信息');
+  expect(block).not.toHaveTextContent('实际父母');
+  expect(within(block).getAllByTestId('breed-pet-card').length).toBeGreaterThan(0);
+});
+
 /* ─────────── A 组 + I 组 ─────────── */
 
 test('S1 蛋仓：每颗蛋显示蛋图/名字/身高/体重/体型与声音奖牌/来源/状态', () => {
@@ -596,7 +605,8 @@ test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字', () => 
   expect(checkbox).not.toBeChecked();
   fireEvent.click(checkbox);
   fireEvent.click(screen.getByTestId('egg-detail-label'));
-  expect(screen.getAllByText('绿窝').length).toBeGreaterThan(0);
+  // 2026-12-12 用户标注：蛋卡外侧的来源标签（自产 / 绿窝）已移除；保存后只更新标注来源
+  expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('手动标注');
 });
 
 test('E：父母卡两列同宽，分层显示性别性格 / 物种 / 蛋组', () => {
