@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { LIST_BODY_MEDALS } from '../../shared/eggStore';
-import { GREEN_NEST_ICON, bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
-import { PairingPetCard, type PairCardPet } from '../NestPlanCard';
+import { bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
+import { GenderMark } from '../GenderMark';
+import { groupName } from '../NestPlanCard';
+import { PetAvatar } from '../PetAvatar';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { NatureChips } from '../primitives/NatureChips';
@@ -16,8 +18,8 @@ import { NatureChips } from '../primitives/NatureChips';
  * 里的 `shareEggGroup` 同一判据，本文件不引用那个模块，避免把展示模型拉进弹窗）。
  * 换母本后若已选种公与新母本不同组，种公清空，避免留下「配不出的组合」。
  *
- * 选项就是家园页那套精灵卡（`PairingPetCard`，2026-12-10 用户口径）：
- * 一张一行、撑满宽度；名字 / 性格 / 分贝 / 身高 / 体重 / 奖牌都在卡上，不再另写一行摘要。
+ * 选项使用三列紧凑卡（2026-12-13 用户口径）：蛋组 / 性别性格 / dB / 高% / 重% 全部保留，
+ * 不再沿用两列宽卡的右侧数值列，避免 108px 列宽把数值截成半截。
  *
  * 结果只回给调用方，落库由页面决定（详情弹窗里先记内存，点「完成」才写）。
  */
@@ -69,9 +71,6 @@ const knownText = (value: string | undefined): string => {
 
 const parentNameOf = (item: EggParentInfo): string => item.name.trim() || `精灵 ${item.id}`;
 
-/** 这个号已收齐哪些蛋组：选择亲本弹窗不参与收集度，固定空集合（模块级，别每次 render 新建）。 */
-const NO_COLLECTED_GROUPS: ReadonlySet<number> = new Set();
-
 /** 分贝 → 声音档（与蛋仓奖牌同一口径）。 */
 const voiceLabelOfPicker = (db: number | null | undefined): string =>
   typeof db !== 'number' ? ''
@@ -82,19 +81,66 @@ const voiceLabelOfPicker = (db: number | null | undefined): string =>
 
 const VOICE_CHOICES = ['+100', '婉转声', '粗嗓门', '-100'] as const;
 
-/** 候选池的一只 → 家园精灵卡的数据（id 当 key，缺省性别「未知」）。 */
-const cardOf = (item: ParentPoolPet): PairCardPet => ({
-  key: item.id,
-  gameId: item.gameId,
-  name: parentNameOf(item),
-  gender: item.gender ?? '未知',
-  nature: knownText(item.nature),
-  voiceDb: item.voiceDb ?? null,
-  medalBody: item.medalBody ?? null,
-  heightPercent: item.heightPercent ?? null,
-  weightPercent: item.weightPercent ?? null,
-  ...(item.individualBonuses?.length ? { individualBonuses: item.individualBonuses } : {}),
-});
+/** 候选池的一只 → 三列紧凑卡；字段全部保留，不再走两列宽卡的分栏 header。 */
+function PickerPetCard({
+  item,
+  species,
+  active,
+  selected,
+  statsWide,
+}: {
+  item: ParentPoolPet;
+  species: readonly SpeciesEntry[];
+  active: boolean;
+  selected: boolean;
+  statsWide: boolean;
+}) {
+  const groups = (species.find((entry) => entry.gameId === item.gameId)?.eggGroups ?? []);
+  const bodyIcon = bodyMedalIconByLabel(item.medalBody ?? item.body);
+  const voice = typeof item.voiceDb === 'number' ? `${item.voiceDb}dB` : '—';
+  const height = typeof item.heightPercent === 'number' ? `高${item.heightPercent}%` : '高—';
+  const weight = typeof item.weightPercent === 'number' ? `重${item.weightPercent}%` : '重—';
+  return (
+    <div
+      className={`flex min-w-0 flex-col gap-0.5 rounded-lg border bg-white p-1 text-left ${
+        active ? 'border-emerald-500 ring-2 ring-emerald-400' : item.academy ? 'border-emerald-400' : 'border-slate-200'
+      }`}
+      data-testid="picker-pet-card"
+    >
+      <div
+        className={`flex min-w-0 flex-wrap items-center gap-0.5 ${
+          statsWide ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]' : ''
+        }`}
+        data-testid="pair-card-header"
+        data-stats-wide={statsWide ? 'true' : 'false'}
+      >
+        {groups.map((groupId) => (
+          <span
+            key={groupId}
+            className="max-w-full truncate rounded bg-sky-100 px-0.5 text-[8px] leading-3 text-sky-800"
+            title={groupName(groupId)}
+          >
+            {groupName(groupId)}
+          </span>
+        ))}
+        {bodyIcon ? <img src={bodyIcon} alt={item.medalBody ?? item.body} title={item.medalBody ?? item.body} className="ml-auto h-3 w-3 shrink-0" /> : null}
+      </div>
+      <div className="flex min-w-0 items-center gap-0.5 text-[9px] leading-3 text-slate-500">
+        <GenderMark gender={item.gender ?? '未知'} />
+        <span className="truncate rounded bg-amber-100 px-0.5 font-medium text-amber-900">{knownText(item.nature)}</span>
+      </div>
+      <div className="flex justify-center py-0.5">
+        <PetAvatar gameId={item.gameId} name={item.name} size={selected ? 40 : 36} />
+      </div>
+      <strong className="truncate text-center text-[10px] leading-3 text-slate-800">{parentNameOf(item)}</strong>
+      <div className="grid grid-cols-1 gap-0 text-[9px] leading-3 text-slate-500" data-testid="pair-card-stats">
+        <span className="whitespace-nowrap">{voice}</span>
+        <span className="whitespace-nowrap">{height}</span>
+        <span className="whitespace-nowrap">{weight}</span>
+      </div>
+    </div>
+  );
+}
 
 export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onConfirm }: EggParentPickerProps) {
   const [motherId, setMotherId] = useState<string | null>(null);
@@ -106,8 +152,6 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
   const [natureFilter, setNatureFilter] = useState('');
   const [medalFilter, setMedalFilter] = useState('');
   const [voiceFilter, setVoiceFilter] = useState('');
-  /** 只看绿窝（住学院小窝）的候选。 */
-  const [greenOnly, setGreenOnly] = useState(false);
 
   // 每次打开都从「没选」开始：上一次取消的半成品不能带进下一次。
   useEffect(() => {
@@ -117,7 +161,6 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
       setNatureFilter('');
       setMedalFilter('');
       setVoiceFilter('');
-      setGreenOnly(false);
     }
   }, [open, eggGameId]);
 
@@ -135,8 +178,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
   const father = fatherId ? fathers.find((item) => item.id === fatherId) ?? null : null;
 
   const matchesFilters = (item: ParentPoolPet): boolean =>
-    (!greenOnly || item.academy === true)
-    && (!natureFilter || knownText(item.nature) === natureFilter)
+    (!natureFilter || knownText(item.nature) === natureFilter)
     && (!medalFilter || (item.medalBody ?? '') === medalFilter)
     && (!voiceFilter || voiceLabelOfPicker(item.voiceDb) === voiceFilter);
 
@@ -175,7 +217,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
       }}
       className={`w-full min-w-0 rounded-xl text-left${active ? ' ring-2 ring-emerald-500' : ''}`}
     >
-      <PairingPetCard pet={cardOf(item)} collectedGroupIds={NO_COLLECTED_GROUPS} statsWide home academy={item.academy === true} />
+      <PickerPetCard item={item} species={species} active={active} selected={false} statsWide />
     </div>
   );
 
@@ -186,14 +228,14 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
     clearTestId: string,
     onClear: () => void,
   ) => (
-    <div className="relative min-w-0" data-testid={testId}>
+    <div className="flex min-w-0 flex-col gap-0.5" data-testid={testId}>
       <span className="sr-only">{label}</span>
-      <PairingPetCard pet={cardOf(item)} collectedGroupIds={NO_COLLECTED_GROUPS} statsWide home academy={item.academy === true} />
+      <PickerPetCard item={item} species={species} active={false} selected statsWide />
       <button
         type="button"
         onClick={onClear}
         data-testid={clearTestId}
-        className="absolute bottom-1.5 right-1.5 z-20 rounded bg-white/95 px-1.5 py-0.5 text-[9px] font-medium text-slate-500 shadow-sm ring-1 ring-slate-200"
+        className="w-full rounded bg-slate-100 px-1 py-0.5 text-[9px] font-medium text-slate-500"
       >
         清除
       </button>
@@ -227,7 +269,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
     >
       <div className="flex min-h-0 flex-col gap-2 p-3 text-sm">
         {/* 2026-12-13 用户口径：上方配对卡，下方单列候选精灵；不再左右两栏。 */}
-        <div className="flex min-h-0 flex-col gap-1.5" data-testid="picker-selected-pair">
+        <div className="grid min-h-0 grid-cols-2 items-start gap-1" data-testid="picker-selected-pair">
           {mother ? selectedCardOf(mother, '已选母本', 'picker-selected-mother', 'picker-clear-mother', () => {
             setMotherId(null);
             setFatherId(null);
@@ -295,22 +337,12 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
                 );
               })}
             </div>
-            {/* 2026-12-12 用户标注：只看绿窝放到奖牌右侧，与奖牌同一行 */}
             <div className="flex flex-wrap items-center gap-1" data-testid="picker-filter-extra-row">
-              <button
-                type="button"
-                aria-pressed={greenOnly}
-                onClick={() => setGreenOnly((current) => !current)}
-                data-testid="picker-filter-green-nest"
-                className={`flex min-h-9 items-center gap-1 rounded border px-2 text-[11px] ${greenOnly ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-500'}`}
-              >
-                <img src={GREEN_NEST_ICON} alt="" className="size-5" />只看绿窝
-              </button>
-              {natureFilter || medalFilter || voiceFilter || greenOnly ? (
+              {natureFilter || medalFilter || voiceFilter ? (
                 <button
                   type="button"
                   data-testid="picker-filter-reset"
-                  onClick={() => { setNatureFilter(''); setMedalFilter(''); setVoiceFilter(''); setGreenOnly(false); }}
+                  onClick={() => { setNatureFilter(''); setMedalFilter(''); setVoiceFilter(''); }}
                   className="min-h-[32px] rounded-lg px-1.5 text-[11px] text-slate-500 underline"
                 >
                   清除筛选
@@ -319,11 +351,11 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
             </div>
           </div>
         </div>
-        {/** 2026-12-13：候选只保留一列；母本未选时列母本，选完母本后列同蛋组种公。 */}
+        {/** 2026-12-13：候选三列；母本未选时列母本，选完母本后列同蛋组种公。 */}
         <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain" data-testid={mother ? 'picker-father-list' : 'picker-mother-list'}>
           {!mother ? (
             visibleMothers.length ? (
-              <div className="flex flex-col gap-1.5">
+              <div className="grid grid-cols-3 gap-1">
                 {visibleMothers.map((item) => optionOf(item, item.id === motherId, 'picker-mother-option', selectMother))}
               </div>
             ) : (
@@ -332,7 +364,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
               </p>
             )
           ) : visibleFathers.length ? (
-            <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-3 gap-1">
               {visibleFathers.map((item) => optionOf(item, item.id === fatherId, 'picker-father-option', (picked) => setFatherId(picked.id)))}
             </div>
           ) : (

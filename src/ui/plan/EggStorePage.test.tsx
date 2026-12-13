@@ -261,18 +261,21 @@ test('选择亲本：上方配对卡，下方单列候选；清除母本后回�
   expect(screen.getByTestId('picker-selected-father-empty')).toHaveTextContent('选好母本后自动匹配');
   const motherList = screen.getByTestId('picker-mother-list');
   expect(motherList.className).toContain('overflow-y-auto');
+  expect(motherList.firstElementChild?.className).toContain('grid-cols-3');
+  expect(screen.getByTestId('picker-selected-pair').className).toContain('grid-cols-2');
   expect(screen.queryByTestId('picker-father-list')).toBeNull();
 
   fireEvent.click(screen.getAllByTestId('picker-mother-option')[0]);
   expect(screen.getByTestId('picker-selected-mother')).toBeTruthy();
   expect(screen.queryByTestId('picker-mother-list')).toBeNull();
+  expect(screen.getByTestId('picker-father-list').firstElementChild?.className).toContain('grid-cols-3');
   expect(screen.getByTestId('picker-father-list')).toBeTruthy();
   fireEvent.click(screen.getByTestId('picker-clear-mother'));
   expect(screen.getByTestId('picker-selected-mother-empty')).toBeTruthy();
   expect(screen.getByTestId('picker-mother-list')).toBeTruthy();
 });
 
-test('选择亲本：奖牌筛选是图标、分体型/声音两行，并有绿窝条件', () => {
+test('选择亲本：奖牌筛选是图标、分体型/声音两行，不再有绿窝筛选', () => {
   renderPage(stateS1(), parentPoolFixture);
   fireEvent.click(cardOf('annotated'));
   fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
@@ -282,7 +285,7 @@ test('选择亲本：奖牌筛选是图标、分体型/声音两行，并有绿�
   expect(screen.queryByTestId('picker-filter-medal')).toBeNull();
   expect(screen.getByTestId('picker-filter-body-大块头')).toBeTruthy();
   expect(screen.getByTestId('picker-filter-voice-+100')).toBeTruthy();
-  expect(screen.getByTestId('picker-filter-green-nest')).toBeTruthy();
+  expect(screen.queryByTestId('picker-filter-green-nest')).toBeNull();
 });
 
 test('选择亲本：「更多性格」展开后追加在八大性格下方', () => {
@@ -799,9 +802,14 @@ test('E-亲本：母本只列同物种母的；种公只列共蛋组公的；无
   const stats = within(fatherCard).getByTestId('pair-card-stats');
   expect(within(fatherCard).getByTestId('pair-card-header')).toHaveAttribute('data-stats-wide', 'true');
   expect(within(fatherCard).getByTestId('pair-card-header')).toHaveClass('grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]');
+  expect(fatherCard).toHaveTextContent('巨灵组');
+  expect(fatherCard).toHaveTextContent('♂');
+  expect(fatherCard).toHaveTextContent('平和');
   expect(stats).toHaveTextContent('100dB');
   expect(stats).toHaveTextContent('高100%');
   expect(stats).toHaveTextContent('重100%');
+  expect(stats.querySelectorAll('span.whitespace-nowrap')).toHaveLength(3);
+  expect(stats.className).toContain('grid-cols-1');
 });
 
 test('E-亲本空态：只有母本、没有公本时，种公列提示去收集确认公母', () => {
