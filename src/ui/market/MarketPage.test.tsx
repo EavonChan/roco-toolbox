@@ -189,6 +189,22 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(screen.queryByTestId('market-back-browse')).toBeNull();
   });
 
+  test('搜索框 placeholder 完整，货架 / 订单也补同样 placeholder', () => {
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} />);
+    const market = screen.getByTestId('market-search');
+    expect(market).toHaveAttribute('placeholder', '搜索蛋名');
+    // 空值不留 48px 清除位，否则 394 宽下 placeholder 会被挤掉
+    expect(market.className).not.toContain('pr-12');
+    fireEvent.change(market, { target: { value: '火' } });
+    expect(screen.getByTestId('market-search').className).toContain('pr-12');
+
+    fireEvent.click(screen.getByTestId('market-tab-mine'));
+    expect(within(screen.getByTestId('shelf-search')).getByPlaceholderText('搜索蛋名')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('market-tab-orders'));
+    expect(within(screen.getByTestId('orders-search')).getByPlaceholderText('搜索蛋名')).toBeInTheDocument();
+  });
+
   test('蛋仓挂出只是标记；填价上架后才出现在集市', async () => {
     const marked = egg('e6', { listed: true });
     render(<Harness initial={s0()} eggs={[marked]} />);

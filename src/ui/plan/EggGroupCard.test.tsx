@@ -47,6 +47,13 @@ test('主卡只有名字、×N 和两行状态，不展开性格', () => {
   expect(screen.getByText('白发懒人')).toBeInTheDocument();
   expect(screen.getByText('1/5 已挂出')).toBeInTheDocument();
   expect(screen.getByText('1 待认领')).toBeInTheDocument();
+  // AC-M5/M6：状态条左右铺满、最下一条贴底圆角
+  const status = screen.getByTestId('stock-group-status');
+  expect(card.className).toContain('overflow-hidden');
+  expect(status.className).toContain('-mx-1');
+  expect(status.className).toContain('-mb-1');
+  const statusRows = status.querySelectorAll('span');
+  expect(statusRows[statusRows.length - 1].className).toContain('rounded-b-[11px]');
   // 拍板：换蛋中不占卡片状态条（展开面板里看）
   expect(screen.queryByText(/换蛋中/)).toBeNull();
   // 性格 / 体型 / 声音不在主卡展开
