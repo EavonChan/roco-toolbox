@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>亲本卡：线上竖排 vs 家园同款横向（2026-12-13）</title>
+<style>
+  html,body{margin:0;background:#eef0f3;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;}
+  .wrap{max-width:860px;margin:0 auto;padding:12px 10px 40px;}
+  h1{font-size:16px;margin:4px 0 6px;color:#0f172a;}
+  .sub{font-size:12px;color:#64748b;margin:0 0 14px;line-height:1.6;}
+  .cols{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;}
+  .col{flex:1 1 380px;max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px;}
+  .col h2{font-size:13px;margin:2px 0 4px;color:#0f172a;}
+  .col p{font-size:11.5px;color:#475569;margin:0 0 8px;line-height:1.55;}
+  .col img{width:100%;height:auto;display:block;border-radius:8px;border:1px solid #e2e8f0;}
+  .badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:999px;margin-left:6px;vertical-align:middle;}
+  .b-live{background:#ecfdf5;color:#047857;}
+  .b-new{background:#eff6ff;color:#1d4ed8;}
+  .k{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-top:14px;font-size:12px;color:#334155;line-height:1.7;}
+  .k b{color:#0f172a;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>选择亲本 · 亲本卡两种版式对比</h1>
+  <p class="sub">左：现在测试站线上这版；右：S30 按「参考家园配窝卡」改的横向卡。都在 390 宽下截的。</p>
+
+  <div class="cols">
+    <div class="col">
+      <h2>① 线上这版（竖排）<span class="badge b-live">已上线</span></h2>
+      <p>蛋组在左上 → 性别+性格 → 头像居中 → 名字 → <code>100dB / 高100% / 重100%</code> 排在左下。配对卡两列、候选三列。</p>
+      <img src="live-390.png" alt="线上竖排卡" />
+    </div>
+    <div class="col">
+      <h2>② 家园同款横向卡<span class="badge b-new">待你确认</span></h2>
+      <p>卡内左右两栏：左＝蛋组 chips + 奖牌 + 头像；右＝性别+性格 + 三行数值；名字在头像下居中。底部还有一条 <code>— — —</code> 空槽（家园卡那里是个体值）。</p>
+      <img src="horizontal-390.png" alt="家园同款横向卡" />
+    </div>
+  </div>
+
+  <div class="k">
+    <b>要你定一句</b>：<br/>
+    ① 用横向卡，但**没有个体值时底部那三个「—」不显示**（推荐，看着不空）；<br/>
+    ② 用横向卡，三个空槽保留（和家园卡完全一致）；<br/>
+    ③ 保持现在的竖排卡。<br/><br/>
+    选横向卡的话，S30 需要从最新 <code>origin/test</code> 重做一条干净分支（它那两个提交在旧基线上）。
+  </div>
+</div>
+</body>
+</html>
