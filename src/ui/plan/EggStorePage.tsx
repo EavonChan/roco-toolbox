@@ -179,12 +179,11 @@ export function EggStorePage({
   };
 
   /**
-   * 确认这对父母 = 即刻落库（2026-12-10 用户口径）：按父母推算性格 / 体型 / 声音直接写进这颗蛋，
-   * 成功后关闭选亲本 + 蛋详情两个弹窗并提示；失败把错误抛回详情，由它在原 error 位置显示。
+   * 保存这对父母 = 即刻落库（2026-12-12 用户标注）：改成「保存」，保存后**回到蛋详情页**，
+   * 不再直接关掉详情；只关选亲本弹窗并提示。失败把错误抛回详情，由它在原 error 位置显示。
    */
   const applyParents = (egg: WorkflowEgg, parents: EggParentsInfo) => {
     change(labelEggManually(state, accountId, egg.id, labelInputOfParents(parents, egg)));
-    setSelectedId(null);
     setNotice('已标注 1 颗');
   };
 

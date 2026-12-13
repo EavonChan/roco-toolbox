@@ -209,6 +209,61 @@ test('蛋仓分区下划线：切页签后选中态与下划线跟随（jsdom �
   expect(underlines()).toHaveLength(1);
 });
 
+/* ─────────── 选择亲本：筛选与两栏独立滚动（2026-12-12） ─────────── */
+
+test('选择亲本：按性格筛选只留对应母本，清除后恢复', () => {
+  renderPage(stateS1(), parentPoolFixture);
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  const ids = () => screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id'));
+  expect(ids()).toEqual(['m1', 'm2', 'm6']);
+
+  fireEvent.click(within(screen.getByTestId('picker-nature-filter')).getByRole('button', { name: '固执' }));
+  expect(ids()).toEqual(['m2']);
+
+  fireEvent.click(screen.getByTestId('picker-filter-reset'));
+  expect(ids()).toEqual(['m1', 'm2', 'm6']);
+});
+
+test('选择亲本：母本与种公是两个独立滚动区', () => {
+  renderPage(stateS1(), parentPoolFixture);
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  const motherList = screen.getByTestId('picker-mother-list');
+  const fatherList = screen.getByTestId('picker-father-list');
+  expect(motherList).toBeTruthy();
+  expect(fatherList).toBeTruthy();
+  expect(motherList).not.toBe(fatherList);
+  expect(motherList.contains(fatherList)).toBe(false);
+  expect(fatherList.contains(motherList)).toBe(false);
+  expect(motherList.className).toContain('overflow-y-auto');
+  expect(fatherList.className).toContain('overflow-y-auto');
+});
+
+test('选择亲本：奖牌筛选是图标、分体型/声音两行，并有绿窝条件', () => {
+  renderPage(stateS1(), parentPoolFixture);
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  expect(screen.getByTestId('picker-filter-body-row')).toBeTruthy();
+  expect(screen.getByTestId('picker-filter-voice-row')).toBeTruthy();
+  expect(screen.queryByTestId('picker-filter-medal')).toBeNull();
+  expect(screen.getByTestId('picker-filter-body-大块头')).toBeTruthy();
+  expect(screen.getByTestId('picker-filter-voice-+100')).toBeTruthy();
+  expect(screen.getByTestId('picker-filter-green-nest')).toBeTruthy();
+});
+
+test('选择亲本：「更多性格」展开后追加在八大性格下方', () => {
+  renderPage(stateS1(), parentPoolFixture);
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  const core = screen.getByTestId('picker-nature-core');
+  const more = screen.getByTestId('picker-nature-more');
+  expect(screen.queryByTestId('picker-nature-more-panel')).toBeNull();
+  fireEvent.click(more);
+  const panel = screen.getByTestId('picker-nature-more-panel');
+  expect(core.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 /* ─────────── A 组 + I 组 ─────────── */
 
 test('S1 蛋仓：每颗蛋显示蛋图/名字/身高/体重/体型与声音奖牌/来源/状态', () => {
@@ -678,7 +733,7 @@ test('E-亲本：母本只列同物种母的；种公只列共蛋组公的；无
 
   // 母本：只有 gameId = 3001 的两只母的
   expect(screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id')))
-    .toEqual(['m1', 'm2']);
+    .toEqual(['m1', 'm2', 'm6']);
   expect(screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id')))
     .not.toContain('m4');
   // 还没选母亲：父亲列表为空
@@ -710,72 +765,26 @@ test('E-亲本空态：只有母本、没有公本时，种公列提示去收集
   fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
   fireEvent.click(screen.getAllByTestId('picker-mother-option')[0]);
   expect(screen.getByTestId('picker-father-empty')).toHaveTextContent(
-    '当前筛选下没有公本',
+    '这个号里没有同蛋组的公本',
   );
 });
 
-test('E-亲本顶部筛选：满分 / 搜索 / 性格 / 声音 / 体型同时作用于母本列', () => {
-  renderPage(stateS1(), parentPoolFixture);
-  fireEvent.click(cardOf('annotated'));
-  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
-
-  // 默认只看满分：m6 身高/体重 50% 不出现
-  const motherIds = () => screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id'));
-  expect(motherIds()).toEqual(['m1', 'm2']);
-  fireEvent.click(screen.getByTestId('parent-perfect-only'));
-  expect(motherIds()).toContain('m6');
-  fireEvent.click(screen.getByTestId('parent-perfect-only'));
-
-  // 搜索
-  fireEvent.change(screen.getByTestId('parent-search'), { target: { value: '母二' } });
-  expect(motherIds()).toEqual(['m2']);
-  fireEvent.change(screen.getByTestId('parent-search'), { target: { value: '' } });
-
-  // 展开更多筛选
-  fireEvent.click(screen.getByTestId('parent-filters-toggle'));
-  fireEvent.click(screen.getByTestId('filter-opt-nature-nature:平和'));
-  expect(motherIds()).toEqual(['m1']);
-  fireEvent.click(screen.getByTestId('filter-clear-nature'));
-
-  fireEvent.click(screen.getByTestId('parent-voice-婉转声'));
-  expect(motherIds()).toEqual(['m1', 'm2']);
-  fireEvent.click(screen.getByTestId('filter-unlimited-voice'));
-  fireEvent.click(screen.getByTestId('parent-voice-+100'));
-  expect(screen.getByTestId('picker-mother-empty')).toHaveTextContent('当前筛选下没有母本');
-  fireEvent.click(screen.getByTestId('filter-unlimited-voice'));
-  fireEvent.click(screen.getByTestId('parent-voice-+100'));
-  expect(screen.getByTestId('picker-mother-empty')).toHaveTextContent('当前筛选下没有母本');
-});
-
-test('E-亲本顶部体型筛选独立生效', () => {
-  renderPage(stateS1(), parentPoolFixture);
-  fireEvent.click(cardOf('annotated'));
-  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
-  fireEvent.click(screen.getByTestId('parent-filters-toggle'));
-  expect(screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id')))
-    .toEqual(['m1', 'm2']);
-  fireEvent.click(screen.getByTestId('parent-body-大块头'));
-  expect(screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id')))
-    .toEqual(['m1', 'm2']);
-  fireEvent.click(screen.getByTestId('filter-unlimited-body'));
-  fireEvent.click(screen.getByTestId('parent-body-小不点'));
-  expect(screen.getByTestId('picker-mother-empty')).toHaveTextContent('当前筛选下没有母本');
-});
-
-test('P：传 parentPool 时，确认这对父母即落库——蛋离开待标注、notice 已标注 1 颗', () => {
+test('P：传 parentPool 时，保存即落库并回到蛋详情页——蛋离开待标注、notice 已标注 1 颗', () => {
   renderPage(stateS1(), parentPoolFixture);
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   fireEvent.click(within(pendingCardOf('pending')).getByTestId('egg-stock-card'));
 
   fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  // 2026-12-12：按钮文案改成「保存」
+  expect(screen.getByTestId('picker-confirm')).toHaveTextContent('保存');
   // 母亲只列同物种：蛋是 3002，只有「母三」可选
   fireEvent.click(screen.getAllByTestId('picker-mother-option').find((item) => item.getAttribute('data-parent-id') === 'm3')!);
   fireEvent.click(screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'f1')!);
   fireEvent.click(screen.getByTestId('picker-confirm'));
 
-  // 两个弹窗都关掉，notice 立即出现（不再有「完成」这一步）
+  // 保存后：亲本弹窗关闭，回到蛋详情页（不再直接把详情也关掉）
   expect(screen.queryByTestId('egg-parent-picker')).toBeNull();
-  expect(screen.queryByTestId('egg-detail')).toBeNull();
+  expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
   expect(screen.getByTestId('egg-store-notice')).toHaveTextContent('已标注 1 颗');
 
   // 已经落库：待标注里没有这颗蛋了
