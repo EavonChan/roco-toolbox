@@ -100,10 +100,15 @@ function PickerPetCard({
   const voice = typeof item.voiceDb === 'number' ? `${item.voiceDb}dB` : '—';
   const height = typeof item.heightPercent === 'number' ? `高${item.heightPercent}%` : '高—';
   const weight = typeof item.weightPercent === 'number' ? `重${item.weightPercent}%` : '重—';
+  const tint = item.gender === '母'
+    ? 'border-pink-200 bg-pink-50'
+    : item.gender === '公'
+      ? 'border-sky-200 bg-sky-50'
+      : 'border-slate-200 bg-slate-50';
   return (
     <div
-      className={`flex min-w-0 flex-col gap-0.5 rounded-lg border bg-white p-1 text-left ${
-        active ? 'border-emerald-500 ring-2 ring-emerald-400' : item.academy ? 'border-emerald-400' : 'border-slate-200'
+      className={`flex min-w-0 flex-col gap-0.5 rounded-lg border p-1 text-left ${
+        active ? 'border-emerald-500 bg-white ring-2 ring-emerald-400' : tint
       }`}
       data-testid="picker-pet-card"
     >
@@ -355,7 +360,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
         <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain" data-testid={mother ? 'picker-father-list' : 'picker-mother-list'}>
           {!mother ? (
             visibleMothers.length ? (
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-3 items-start gap-1">
                 {visibleMothers.map((item) => optionOf(item, item.id === motherId, 'picker-mother-option', selectMother))}
               </div>
             ) : (
@@ -364,7 +369,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
               </p>
             )
           ) : visibleFathers.length ? (
-            <div className="grid grid-cols-3 gap-1">
+            <div className="grid grid-cols-3 items-start gap-1">
               {visibleFathers.map((item) => optionOf(item, item.id === fatherId, 'picker-father-option', (picked) => setFatherId(picked.id)))}
             </div>
           ) : (
