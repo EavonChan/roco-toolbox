@@ -139,7 +139,7 @@
       <div class="rounded-card border border-line bg-white p-2 relative" id="cardF" data-ann="picked-father">
         <button class="absolute right-1.5 top-1.5 text-[10px] text-rose-500 hidden" data-clear="f">清除</button>
         <div class="text-[10px] text-slate-500">种公 ♂</div>
-        <div id="fBody"><div class="text-xs text-slate-400">先选母本</div></div>
+        <div id="fBody"><div class="text-xs text-slate-400">选好母本后自动匹配</div></div>
       </div>
     </div>
 
@@ -244,7 +244,7 @@ function renderPicker(){
   $('#cardM').querySelector('[data-clear]').classList.toggle('hidden',!m);
   $('#cardF').querySelector('[data-clear]').classList.toggle('hidden',!f);
   $('#mBody').innerHTML=pickBody(m,true);
-  $('#fBody').innerHTML= f?pickBody(f,false):`<div class="text-xs text-slate-400">${m?'点下方选择种公':'先选母本'}</div>`;
+  $('#fBody').innerHTML= f?pickBody(f,false):`<div class="text-xs text-slate-400">${m?'点下方选择种公':'选好母本后自动匹配'}</div>`;
   let list=step==='m'?mothers:(m?fathers:[]);
   list=pass(list);
   $('#grid').innerHTML=(step==='f'&&!m)
@@ -266,7 +266,7 @@ document.addEventListener('click',e=>{
   const clr=e.target.closest('[data-clear]');
   if(clr){e.stopPropagation();if(clr.dataset.clear==='m'){S.pickedM=null;S.pickedF=null;S.step='m';}else S.pickedF=null;renderPicker();return;}
   const card=e.target.closest('.pickrow > div');
-  if(card){ if(card.id==='cardM')S.step='m'; else { if(!S.pickedM){toast('先选母本');return;} S.step='f'; } renderPicker();return; }
+  if(card){ if(card.id==='cardM')S.step='m'; else { if(!S.pickedM){toast('选好母本后自动匹配');return;} S.step='f'; } renderPicker();return; }
   const pc=e.target.closest('[data-k]');
   if(pc){
     if(pc.dataset.k==='m'){
@@ -329,7 +329,7 @@ window.addEventListener('scroll',()=>{ if(!$('#pop').classList.contains('hidden'
 /* 确认这对父母 */
 let armed=false;
 $('#confirmPick').addEventListener('click',()=>{
-  if(!S.pickedM){toast('先选母本');return;}
+  if(!S.pickedM){toast('选好母本后自动匹配');return;}
   if(!S.pickedF){toast('再选种公');return;}
   const m=mothers.find(x=>x.id===S.pickedM), f=fathers.find(x=>x.id===S.pickedF);
   const el=document.createElement('div');
