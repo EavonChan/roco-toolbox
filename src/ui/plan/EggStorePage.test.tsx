@@ -255,6 +255,8 @@ test('选择亲本：上方配对卡，下方单列候选；清除母本后回�
   renderPage(stateS1(), parentPoolFixture);
   fireEvent.click(cardOf('annotated'));
   fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  expect(screen.queryByTestId('parent-search')).toBeNull();
+  expect(screen.queryByTestId('parent-perfect-only')).toBeNull();
   expect(screen.getByTestId('picker-selected-mother-empty')).toHaveTextContent('先选母本');
   expect(screen.getByTestId('picker-selected-father-empty')).toHaveTextContent('选好母本后自动匹配');
   const motherList = screen.getByTestId('picker-mother-list');
@@ -839,6 +841,10 @@ test('P：传 parentPool 时，保存即落库并回到蛋详情页——蛋离�
   expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('手动标注');
   expect(screen.getByTestId('egg-detail-parents')).toHaveTextContent('母三');
   expect(screen.getByTestId('egg-detail-parents')).toHaveTextContent('父一');
+  const parentCards = within(screen.getByTestId('egg-detail-parents')).getAllByTestId('breed-pet-card');
+  expect(parentCards[1]).toHaveTextContent('100dB');
+  expect(parentCards[1]).toHaveTextContent('高100%');
+  expect(parentCards[1]).toHaveTextContent('重100%');
 });
 
 test('F：反向——串窝蛋详情没有「本次标注」按钮，标注按钮照旧', () => {

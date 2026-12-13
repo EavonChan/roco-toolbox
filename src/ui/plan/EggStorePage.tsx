@@ -1068,6 +1068,7 @@ function EggDetail({
                 const displayName = parent.name || nameOf(species, parent.gameId);
                 const groups = (species.find((entry) => entry.gameId === parent.gameId)?.eggGroups ?? [])
                   .filter((id) => id >= 2 && id <= 15);
+                const extra = parent as EggParentInfo & Partial<Pick<ParentPoolPet, 'heightPercent' | 'weightPercent' | 'medalBody'>>;
                 return (
                   <div key={`${parent.id}-${index}`} data-testid="egg-detail-parent" title={`编号 ${parent.id}`}>
                     <PairingPetCard
@@ -1078,7 +1079,9 @@ function EggDetail({
                         gender,
                         nature: parent.nature || '未知',
                         voiceDb: parent.voiceDb ?? null,
-                        medalBody: parent.body || null,
+                        medalBody: (extra.medalBody ?? parent.body) || null,
+                        heightPercent: extra.heightPercent ?? null,
+                        weightPercent: extra.weightPercent ?? null,
                         ...(parent.individualBonuses?.length ? { individualBonuses: parent.individualBonuses } : {}),
                       }}
                       collectedGroupIds={new Set(groups)}

@@ -193,7 +193,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
         type="button"
         onClick={onClear}
         data-testid={clearTestId}
-        className="absolute right-1.5 top-1.5 z-20 rounded bg-white/95 px-1.5 py-0.5 text-[9px] font-medium text-slate-500 shadow-sm ring-1 ring-slate-200"
+        className="absolute bottom-1.5 right-1.5 z-20 rounded bg-white/95 px-1.5 py-0.5 text-[9px] font-medium text-slate-500 shadow-sm ring-1 ring-slate-200"
       >
         清除
       </button>
@@ -226,6 +226,22 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
       )}
     >
       <div className="flex min-h-0 flex-col gap-2 p-3 text-sm">
+        {/* 2026-12-13 用户口径：上方配对卡，下方单列候选精灵；不再左右两栏。 */}
+        <div className="flex min-h-0 flex-col gap-1.5" data-testid="picker-selected-pair">
+          {mother ? selectedCardOf(mother, '已选母本', 'picker-selected-mother', 'picker-clear-mother', () => {
+            setMotherId(null);
+            setFatherId(null);
+          }) : (
+            <div className="rounded-xl border border-dashed border-pink-200 bg-pink-50/40 px-3 py-2 text-[11px] text-pink-700" data-testid="picker-selected-mother-empty">
+              先选母本
+            </div>
+          )}
+          {father ? selectedCardOf(father, '已选种公', 'picker-selected-father', 'picker-clear-father', () => setFatherId(null)) : (
+            <div className="rounded-xl border border-dashed border-sky-200 bg-sky-50/40 px-3 py-2 text-[11px] text-sky-700" data-testid="picker-selected-father-empty">
+              选好母本后自动匹配
+            </div>
+          )}
+        </div>
         {/* 2026-12-12 用户标注：候选列表加 性格 / 奖牌 / 声音 筛选 */}
         <div className="flex flex-col gap-1" data-testid="picker-filters">
           <div data-testid="picker-nature-filter">
@@ -302,22 +318,6 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
               ) : null}
             </div>
           </div>
-        </div>
-        {/* 2026-12-13 用户口径：上方配对卡，下方单列候选精灵；不再左右两栏。 */}
-        <div className="flex min-h-0 flex-col gap-1.5" data-testid="picker-selected-pair">
-          {mother ? selectedCardOf(mother, '已选母本', 'picker-selected-mother', 'picker-clear-mother', () => {
-            setMotherId(null);
-            setFatherId(null);
-          }) : (
-            <div className="rounded-xl border border-dashed border-pink-200 bg-pink-50/40 px-3 py-2 text-[11px] text-pink-700" data-testid="picker-selected-mother-empty">
-              先选母本
-            </div>
-          )}
-          {father ? selectedCardOf(father, '已选种公', 'picker-selected-father', 'picker-clear-father', () => setFatherId(null)) : (
-            <div className="rounded-xl border border-dashed border-sky-200 bg-sky-50/40 px-3 py-2 text-[11px] text-sky-700" data-testid="picker-selected-father-empty">
-              选好母本后自动匹配
-            </div>
-          )}
         </div>
         {/** 2026-12-13：候选只保留一列；母本未选时列母本，选完母本后列同蛋组种公。 */}
         <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain" data-testid={mother ? 'picker-father-list' : 'picker-mother-list'}>
