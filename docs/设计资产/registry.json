@@ -1086,6 +1086,23 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "parent-picker-v5-2026-12-13",
+      "title": "选择亲本 · 弹层 v5（上面配对卡 / 下面候选精灵）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "按用户 2026-12-13 11:14 三条反馈重做蛋仓「选择亲本」弹层：① 去掉物种/名称搜索（母本物种由这颗蛋确定），② 删掉「只看满分」开关（默认全部候选），③ 布局改为「上面配对卡（已选母本 + 种公）、下面候选精灵」。筛选只保留 蛋组 / 性格 / 声音 / 体型 + 清除。候选精灵单列行卡片（原型工具条可切两列对比），声音与体型在数值行一行显示完整（100dB / 高100% / 重100%）。样式直接引用线上构建 CSS https://test.roco-toolbox.pages.dev/assets/index-dTfI-x6g.css（2026-12-13 test 构建），未自造 Tailwind 子集；data-ann 25 个锚点（pick.* 与 proto.toolbar.*）。外框页 parent-picker-v5-frame.html 用同源 iframe 在 390×844 / 844×390 间切换，真实换尺寸重排。两条用户态：①选母本（母本候选 + 种公空态）②选种公（母本已选 + 公候选），确认按钮在未选满时禁用。",
+      "files": [
+        {
+          "path": "docs/preview/parent-picker-v5.html",
+          "sha256": ""
+        },
+        {
+          "path": "docs/preview/parent-picker-v5-frame.html",
+          "sha256": ""
+        }
+      ]
     }
   ],
   "attachments": [],

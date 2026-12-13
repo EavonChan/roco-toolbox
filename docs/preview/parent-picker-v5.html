@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>选择亲本 v5 · 上面配对卡 / 下面候选精灵</title>
+<!-- 1:1 规范：样式直接引用线上构建 CSS（2026-12-13 test 站构建） -->
+<link rel="stylesheet" href="https://test.roco-toolbox.pages.dev/assets/index-dTfI-x6g.css" />
+<style>
+  /* 原型自身的外框/工具条样式，只作用于 .pp-* 前缀，不覆盖线上工具类 */
+  html, body { margin: 0; background: #e2e8f0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .pp-shell { max-width: 390px; margin: 0 auto; min-height: 100vh; background: #f1f5f9; position: relative; }
+  .pp-bar { display: flex; gap: 6px; padding: 6px 8px; flex-wrap: wrap; background: #0f172a; }
+  .pp-bar button { font-size: 11px; padding: 4px 8px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
+  .pp-bar button[aria-pressed="true"] { background: #10b981; border-color: #10b981; color: #052e16; font-weight: 600; }
+  .pp-modal { margin: 8px; border-radius: 16px; background: #fff; box-shadow: 0 10px 30px rgba(15,23,42,.18); overflow: hidden; }
+  .pp-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+  .pp-close { border: 0; background: transparent; font-size: 18px; line-height: 1; color: #64748b; cursor: pointer; }
+  .pp-section-title { font-size: 10px; font-weight: 600; color: #475569; margin: 0 0 4px; }
+  .pp-slot { border-radius: 12px; padding: 6px; border: 1px dashed #cbd5e1; background: #f8fafc; }
+  .pp-slot--filled { border-style: solid; }
+  .pp-avatar { width: 34px; height: 34px; border-radius: 9999px; background: #fff; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #475569; flex: none; }
+  .pp-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pp-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .pp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; font-size: 9px; color: #334155; text-align: right; }
+  .pp-pill { font-size: 10px; padding: 5px 9px; border-radius: 9999px; border: 1px solid #cbd5e1; background: #fff; color: #475569; cursor: pointer; white-space: nowrap; }
+  .pp-pill[aria-pressed="true"] { border-color: #10b981; background: #ecfdf5; color: #047857; font-weight: 600; }
+  .pp-cand { display: flex; flex-direction: column; gap: 4px; border: 1px solid #e2e8f0; border-radius: 12px; padding: 6px; background: #fff; cursor: pointer; }
+  .pp-cand[aria-pressed="true"] { box-shadow: 0 0 0 2px #10b981 inset; }
+  .pp-grid2 .pp-cand-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pp-foot { display: flex; justify-content: center; gap: 6px; padding: 10px; border-top: 1px solid #e2e8f0; }
+  .pp-btn { font-size: 12px; padding: 6px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; }
+  .pp-btn--primary { background: #10b981; border-color: #10b981; color: #fff; font-weight: 600; }
+  .pp-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .pp-muted { font-size: 10px; color: #94a3b8; }
+  .pp-filters { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; }
+  .pp-filters::-webkit-scrollbar { height: 0; }
+  .pp-panel { border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px; padding: 6px; font-size: 10px; color: #475569; margin-bottom: 6px; }
+  .pp-note { font-size: 10px; color: #64748b; padding: 6px 8px; background: #fff7ed; border-top: 1px dashed #fdba74; }
+</style>
+</head>
+<body>
+<div class="pp-shell" id="shell">
+  <div class="pp-bar">
+    <button type="button" data-ann="proto.toolbar.step" aria-pressed="true" id="btn-step-mother">① 选母本</button>
+    <button type="button" aria-pressed="false" id="btn-step-father">② 选种公</button>
+    <button type="button" id="btn-layout" data-ann="proto.toolbar.layout">候选：单列 ⇄ 两列</button>
+    <button type="button" id="btn-filters" data-ann="proto.toolbar.filters">展开筛选</button>
+  </div>
+
+  <div class="pp-modal" data-ann="pick.modal">
+    <div class="pp-head">
+      <strong style="font-size:14px;color:#0f172a" data-ann="pick.title">选择亲本</strong>
+      <button type="button" class="pp-close" aria-label="关闭">×</button>
+    </div>
+
+    <!-- 上：配对卡片 -->
+    <div style="padding:8px 10px 0" data-ann="pick.pair">
+      <p class="pp-section-title">已选父母</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div class="pp-slot pp-slot--filled" data-ann="pick.slot.mother" data-testid="pick-slot-mother">
+          <div class="pp-row">
+            <span class="pp-avatar">母</span>
+            <div class="pp-col" style="flex:1">
+              <span style="font-size:11px;color:#0f172a">蟹蟹椰</span>
+              <span class="pp-muted">母 · 水生</span>
+            </div>
+            <button type="button" class="pp-pill">换</button>
+          </div>
+          <div class="pp-stats" style="margin-top:4px"><span>88dB</span><span>高100%</span><span>重72%</span></div>
+        </div>
+
+        <div class="pp-slot" id="slot-father" data-ann="pick.slot.father" data-testid="pick-slot-father">
+          <div class="pp-row">
+            <span class="pp-avatar">公</span>
+            <div class="pp-col" style="flex:1">
+              <span style="font-size:11px;color:#94a3b8">还没选种公</span>
+              <span class="pp-muted">同蛋组的公才会出现</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 筛选：只留 蛋组/性格/声音/体型（无物种搜索、无「只看满分」） -->
+    <div style="padding:8px 10px 0" data-ann="pick.filters">
+      <p class="pp-section-title">筛选</p>
+      <div class="pp-filters">
+        <button type="button" class="pp-pill" aria-pressed="false" data-ann="pick.filter.group">蛋组</button>
+        <button type="button" class="pp-pill" aria-pressed="false" data-ann="pick.filter.nature">性格</button>
+        <button type="button" class="pp-pill" aria-pressed="false" data-ann="pick.filter.voice">声音</button>
+        <button type="button" class="pp-pill" aria-pressed="false" data-ann="pick.filter.body">体型</button>
+        <button type="button" class="pp-pill" aria-pressed="false" data-ann="pick.filter.clear">清除</button>
+      </div>
+      <div class="pp-panel" id="panel" style="display:none" data-ann="pick.filter.panel">
+        点上面任一 pill 展开对应面板（示例：性格 → 八大性格 / 全部性格 / 全选 / 清除，复用线上 <code>NatureFilterPanel</code>）。
+      </div>
+    </div>
+
+    <!-- 下：候选精灵 -->
+    <div style="padding:8px 10px 10px" data-ann="pick.candidates">
+      <p class="pp-section-title" id="cand-title">候选母本 · 2 只（物种由这颗蛋确定，无需搜索）</p>
+      <div class="pp-cand-list" id="cand-list" style="display:flex;flex-direction:column;gap:6px">
+        <div class="pp-cand" aria-pressed="true" data-ann="pick.cand.row" data-testid="picker-mother-option" data-parent-id="m1">
+          <div class="pp-row">
+            <span class="pp-avatar">母</span>
+            <div class="pp-col" style="flex:1">
+              <span style="font-size:11px;color:#0f172a">蟹蟹椰</span>
+              <span class="pp-muted">母 · 水生 · 性格 平和</span>
+            </div>
+            <span class="pp-pill" style="pointer-events:none">已选</span>
+          </div>
+          <div class="pp-stats"><span>88dB</span><span>高100%</span><span>重72%</span></div>
+        </div>
+
+        <div class="pp-cand" aria-pressed="false" data-ann="pick.cand.row" data-testid="picker-mother-option" data-parent-id="m2">
+          <div class="pp-row">
+            <span class="pp-avatar">母</span>
+            <div class="pp-col" style="flex:1">
+              <span style="font-size:11px;color:#0f172a">蟹蟹椰</span>
+              <span class="pp-muted">母 · 水生 · 性格 固执</span>
+            </div>
+          </div>
+          <div class="pp-stats"><span>92dB</span><span>高100%</span><span>重63%</span></div>
+        </div>
+      </div>
+      <p class="pp-muted" style="margin-top:6px" data-ann="pick.cand.hint">声音 / 体型 / 三项数值都在**一行**里显示完整，不折行、不截断。</p>
+    </div>
+
+    <div class="pp-foot" data-ann="pick.footer">
+      <button type="button" class="pp-btn">取消</button>
+      <button type="button" class="pp-btn pp-btn--primary" id="btn-confirm" disabled>确认这对父母</button>
+    </div>
+    <div class="pp-note">原型说明：这一版去掉了「物种/名称搜索」和「只看满分」；上面是配对卡、下面是候选精灵；声音与体型单行完整。</div>
+  </div>
+</div>
+
+<script>
+  const shell = document.getElementById('shell');
+  const stepMother = document.getElementById('btn-step-mother');
+  const stepFather = document.getElementById('btn-step-father');
+  const candTitle = document.getElementById('cand-title');
+  const candList = document.getElementById('cand-list');
+  const slotFather = document.getElementById('slot-father');
+  const btnConfirm = document.getElementById('btn-confirm');
+
+  const motherRows = `
+    <div class="pp-cand" aria-pressed="true" data-ann="pick.cand.row" data-testid="picker-mother-option" data-parent-id="m1">
+      <div class="pp-row"><span class="pp-avatar">母</span>
+        <div class="pp-col" style="flex:1"><span style="font-size:11px;color:#0f172a">蟹蟹椰</span>
+        <span class="pp-muted">母 · 水生 · 性格 平和</span></div>
+        <span class="pp-pill" style="pointer-events:none">已选</span></div>
+      <div class="pp-stats"><span>88dB</span><span>高100%</span><span>重72%</span></div>
+    </div>
+    <div class="pp-cand" aria-pressed="false" data-ann="pick.cand.row" data-testid="picker-mother-option" data-parent-id="m2">
+      <div class="pp-row"><span class="pp-avatar">母</span>
+        <div class="pp-col" style="flex:1"><span style="font-size:11px;color:#0f172a">蟹蟹椰</span>
+        <span class="pp-muted">母 · 水生 · 性格 固执</span></div></div>
+      <div class="pp-stats"><span>92dB</span><span>高100%</span><span>重63%</span></div>
+    </div>`;
+
+  const fatherRows = `
+    <div class="pp-cand" aria-pressed="true" data-ann="pick.cand.row" data-testid="picker-father-option" data-parent-id="f1">
+      <div class="pp-row"><span class="pp-avatar">公</span>
+        <div class="pp-col" style="flex:1"><span style="font-size:11px;color:#0f172a">蟹蟹椰</span>
+        <span class="pp-muted">公 · 水生 · 性格 开朗</span></div>
+        <span class="pp-pill" style="pointer-events:none">已选</span></div>
+      <div class="pp-stats"><span>100dB</span><span>高100%</span><span>重100%</span></div>
+    </div>
+    <div class="pp-cand" aria-pressed="false" data-ann="pick.cand.row" data-testid="picker-father-option" data-parent-id="f2">
+      <div class="pp-row"><span class="pp-avatar">公</span>
+        <div class="pp-col" style="flex:1"><span style="font-size:11px;color:#0f172a">蟹蟹椰</span>
+        <span class="pp-muted">公 · 水生 · 性格 冷静</span></div></div>
+      <div class="pp-stats"><span>96dB</span><span>高100%</span><span>重88%</span></div>
+    </div>
+    <div class="pp-cand" aria-pressed="false" data-ann="pick.cand.row" data-testid="picker-father-option" data-parent-id="f3">
+      <div class="pp-row"><span class="pp-avatar">公</span>
+        <div class="pp-col" style="flex:1"><span style="font-size:11px;color:#0f172a">蟹蟹椰</span>
+        <span class="pp-muted">公 · 水生 · 性格 孤僻</span></div></div>
+      <div class="pp-stats"><span>94dB</span><span>高86%</span><span>重100%</span></div>
+    </div>`;
+
+  function setStep(step) {
+    const isMother = step === 'mother';
+    stepMother.setAttribute('aria-pressed', String(isMother));
+    stepFather.setAttribute('aria-pressed', String(!isMother));
+    candList.innerHTML = isMother ? motherRows : fatherRows;
+    candTitle.textContent = isMother
+      ? '候选母本 · 2 只（物种由这颗蛋确定，无需搜索）'
+      : '候选种公 · 3 只（只列同蛋组的公）';
+    if (isMother) {
+      slotFather.className = 'pp-slot';
+      slotFather.innerHTML = '<div class="pp-row"><span class="pp-avatar">公</span>'
+        + '<div class="pp-col" style="flex:1"><span style="font-size:11px;color:#94a3b8">还没选种公</span>'
+        + '<span class="pp-muted">同蛋组的公才会出现</span></div></div>';
+    } else {
+      slotFather.className = 'pp-slot pp-slot--filled';
+      slotFather.innerHTML = '<div class="pp-row"><span class="pp-avatar">公</span>'
+        + '<div class="pp-col" style="flex:1"><span style="font-size:11px;color:#0f172a">蟹蟹椰</span>'
+        + '<span class="pp-muted">公 · 水生</span></div>'
+        + '<button type="button" class="pp-pill">换</button></div>'
+        + '<div class="pp-stats" style="margin-top:4px"><span>100dB</span><span>高100%</span><span>重100%</span></div>';
+    }
+    btnConfirm.disabled = isMother;
+  }
+  stepMother.addEventListener('click', () => setStep('mother'));
+  stepFather.addEventListener('click', () => setStep('father'));
+
+  document.getElementById('btn-layout').addEventListener('click', () => {
+    shell.classList.toggle('pp-grid2');
+    const two = shell.classList.contains('pp-grid2');
+    const list = document.getElementById('cand-list');
+    list.style.display = 'grid';
+    list.style.gridTemplateColumns = two ? '1fr 1fr' : '1fr';
+  });
+
+  const panel = document.getElementById('panel');
+  document.getElementById('btn-filters').addEventListener('click', () => {
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  });
+</script>
+</body>
+</html>
