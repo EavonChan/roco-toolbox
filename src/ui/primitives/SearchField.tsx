@@ -41,7 +41,7 @@ export function SearchField({
           onChange={(event) => onValueChange(event.target.value)}
           placeholder={placeholder}
           data-testid={testId}
-          className={`${FIELD} pr-12`}
+          className={`${FIELD} ${value ? 'pr-12' : 'pr-3'}`}
         />
         {value ? (
           <button

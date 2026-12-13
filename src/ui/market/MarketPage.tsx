@@ -743,7 +743,7 @@ export function MarketPage({
           ))}
         </div>
         <div className="mb-1" data-testid="shelf-search">
-          <SearchField label="搜索蛋名" value={shelfQuery} onValueChange={setShelfQuery} />
+          <SearchField label="搜索蛋名" value={shelfQuery} onValueChange={setShelfQuery} placeholder="搜索蛋名" />
         </div>
         <div className="grid grid-cols-4 gap-1">{shelfRows.map(myListingRow)}</div>
         {myListings.some((row) => row.ordered) ? (
@@ -785,7 +785,7 @@ export function MarketPage({
         </div>
         {/* 2026-12-08 晚标注：筛选 chips 在上、搜索在下（整行互换，间距不变） */}
         <div className="mb-1" data-testid="orders-search">
-          <SearchField label="搜索蛋名" value={ordersQuery} onValueChange={setOrdersQuery} />
+          <SearchField label="搜索蛋名" value={ordersQuery} onValueChange={setOrdersQuery} placeholder="搜索蛋名" />
         </div>
         <div className="grid grid-cols-4 gap-1">
           {visibleOrders.map(({ order, egg, sellerName }) => {

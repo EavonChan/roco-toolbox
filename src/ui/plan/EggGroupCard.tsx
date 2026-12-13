@@ -37,7 +37,7 @@ export function EggGroupCard({ group, total, name, expanded, onToggle, footerTex
     data-egg-count={group.count}
     aria-expanded={expanded}
     onClick={onToggle}
-    className={`relative flex h-[119px] min-w-0 flex-col rounded-xl border bg-white px-1 pb-1 pt-1 text-center ${group.greenNest > 0 ? 'border-emerald-500' : 'border-slate-200'}`}
+    className={`relative flex h-[119px] min-w-0 flex-col overflow-hidden rounded-xl border bg-white px-1 pb-1 pt-1 text-center ${group.greenNest > 0 ? 'border-emerald-500' : 'border-slate-200'}`}
   >
     <header className="flex h-[17px] w-full shrink-0 items-start justify-between gap-0.5">
       <span className="flex min-w-0 items-center gap-0.5">
@@ -74,20 +74,20 @@ export function EggGroupCard({ group, total, name, expanded, onToggle, footerTex
             ? <span className="text-[9px] leading-[11px] tabular-nums text-emerald-700" title="最近确认">{latestConfirmed}</span>
             : null}
     </div>
-    <div className="mt-auto flex w-full flex-col">
+    <div className="-mx-1 -mb-1 mt-auto flex w-full flex-col" data-testid="stock-group-status">
       {footerText ? (
-        <span className="w-full bg-emerald-50 text-center text-[9.5px] leading-[15px] text-emerald-700 tabular-nums">{footerText}</span>
+        <span className="w-full rounded-b-[11px] bg-emerald-50 text-center text-[9.5px] leading-[15px] text-emerald-700 tabular-nums">{footerText}</span>
       ) : (
         <>
           {group.listed > 0
-            ? <span className="w-full bg-emerald-50 text-center text-[9.5px] leading-[15px] text-emerald-700 tabular-nums">{`${group.listed}/${group.count} 已挂出`}</span>
+            ? <span className="w-full bg-emerald-50 text-center text-[9.5px] leading-[15px] text-emerald-700 tabular-nums first:rounded-t-none last:rounded-b-[11px]">{`${group.listed}/${group.count} 已挂出`}</span>
             : group.availableBag > 0
-              ? <span className="w-full bg-slate-50 text-center text-[9.5px] leading-[15px] text-slate-500">未挂出</span>
+              ? <span className="w-full bg-slate-50 text-center text-[9.5px] leading-[15px] text-slate-500 first:rounded-t-none last:rounded-b-[11px]">未挂出</span>
               : null}
         </>
       )}
       {group.claimPending > 0
-        ? <span className="w-full bg-amber-50 text-center text-[9.5px] leading-[15px] text-amber-700">{`${group.claimPending} 待认领`}</span>
+        ? <span className="w-full bg-amber-50 text-center text-[9.5px] leading-[15px] text-amber-700 last:rounded-b-[11px]">{`${group.claimPending} 待认领`}</span>
         : null}
     </div>
   </button>;
