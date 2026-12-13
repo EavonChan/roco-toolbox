@@ -689,6 +689,9 @@ test('待标注列表里的蛋可以直接打开标注编辑器', () => {
 test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字', () => {
   renderPage();
   expect(within(cardOf('annotated')).getByTestId('egg-card-green-nest')).toBeInTheDocument();
+  const green = within(cardOf('annotated')).getByTestId('egg-card-green-nest');
+  const status = within(cardOf('annotated')).getByTestId('egg-card-status');
+  expect(status.compareDocumentPosition(green) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(cardOf('annotated'));
   fireEvent.click(screen.getByTestId('egg-detail-label'));
   const editor = screen.getByTestId('egg-label-editor');
@@ -811,6 +814,8 @@ test('E-亲本：母本只列同物种母的；种公只列共蛋组公的；无
   expect(stats).toHaveTextContent('100dB');
   expect(stats).toHaveTextContent('高100%');
   expect(stats).toHaveTextContent('重100%');
+  const slots = within(fatherCard).getByTestId('picker-pet-slots');
+  expect(slots.children).toHaveLength(3);
   for (const selected of [screen.getByTestId('picker-selected-mother'), screen.getByTestId('picker-selected-father')]) {
     expect(within(selected).getByTestId('pair-card-header')).toHaveAttribute('data-stats-wide', 'true');
     const selectedStats = within(selected).getByTestId('pair-card-stats');
