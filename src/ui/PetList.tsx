@@ -4,7 +4,7 @@ import { heightMetersOf, weightKgOf } from '../domain/petFilters';
 import { petBodyMedalIcon, petVoiceMedalIcon, rarityIcon, voiceMedalName } from '../domain/petIcons';
 import { speciesDisplayName } from '../domain/speciesName';
 import { formatPercent } from './formatPercent';
-import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsCardLabel, getMyPetsSizeUnit } from './myPetsFilterStore';
+import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsCardLabel, getMyPetsCardLabelMetric, getMyPetsSizeUnit } from './myPetsFilterStore';
 import { PetCard } from './PetCard';
 import { PetCardPortrait } from './PetCardPortrait';
 import { useLandscape } from './useWideLandscape';
@@ -154,6 +154,8 @@ export function PetList({
   /** 蛋组 / 图鉴号开关（默认关）：横屏与竖屏卡共用同一个筛选区开关 */
   const showEggGroups = getMyPetsShowEggGroups();
   const cardLabel = getMyPetsCardLabel();
+  /** 2026-12-14：横屏卡左列显示身高还是体重（竖屏卡仍用 cardLabel 的编号/蛋组语义） */
+  const cardLabelMetric = getMyPetsCardLabelMetric();
 
   return (
     <div className="space-y-2">
@@ -192,6 +194,8 @@ export function PetList({
                 eggGroupNames={eggGroupNames}
                 showEggGroups={showEggGroups}
                 labelUnit={cardLabel}
+                /* 只在横屏传：竖屏卡（含竖屏三列）保持原有写法不变 */
+                labelMetric={landscape ? cardLabelMetric : undefined}
               />
             )}
           </li>

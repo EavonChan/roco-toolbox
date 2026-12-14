@@ -5,6 +5,11 @@ import { scheduleCardNameFit } from './fitCardName';
 export interface PetCardLayoutProps {
   name: string;
   number?: string;
+  /**
+   * 2026-12-14：替代 header 左列的文字（横屏收集页传「高…/重…」）。
+   * 传入时不画图鉴号、也不画蛋组列；不改动任何几何数值。
+   */
+  labelText?: ReactNode;
   eggGroups?: readonly string[];
   natures?: readonly string[];
   /** 提供时按「该性格是否已收集」上色：已收集浅绿、未收集灰色；不提供保持原琥珀色 */
@@ -54,6 +59,7 @@ export type PetCardStatus = 'uncollected' | 'planned' | 'collected' | 'fillable'
 export function PetCardLayout({
   name,
   number,
+  labelText,
   eggGroups = [],
   natures = [],
   natureCollected,
@@ -165,22 +171,28 @@ export function PetCardLayout({
         data-testid="pet-card-header"
       >
         <div className="flex min-w-0 flex-col items-start gap-px">
-          {number ? (
+          {labelText ? (
+            <span className="truncate font-semibold text-slate-500" data-testid="pet-card-label-metric">
+              {labelText}
+            </span>
+          ) : number ? (
             <span className="truncate font-semibold text-slate-500">No.{number}</span>
           ) : (
             <span className="h-2" aria-hidden />
           )}
-          <span className="flex min-w-0 flex-col items-start gap-px" data-testid={eggGroupsTestId}>
-            {eggGroups.map((group) => (
-              <span
-                key={group}
-                className="max-w-full truncate rounded bg-sky-100 px-0.5 py-0 text-sky-800"
-                title={group}
-              >
-                {group}
-              </span>
-            ))}
-          </span>
+          {labelText ? null : (
+            <span className="flex min-w-0 flex-col items-start gap-px" data-testid={eggGroupsTestId}>
+              {eggGroups.map((group) => (
+                <span
+                  key={group}
+                  className="max-w-full truncate rounded bg-sky-100 px-0.5 py-0 text-sky-800"
+                  title={group}
+                >
+                  {group}
+                </span>
+              ))}
+            </span>
+          )}
           {badge ? <span className="flex min-w-0 items-start">{badge}</span> : null}
         </div>
         <div className="col-start-3 row-start-1 flex min-w-0 flex-col items-end gap-px">

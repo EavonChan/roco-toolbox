@@ -40,6 +40,8 @@ interface PersistedFilter {
   showEggGroups?: unknown;
   /** 2026-12-09：卡片标签二选一——图鉴编号 / 蛋组 */
   cardLabel?: unknown;
+  /** 2026-12-14：横屏卡左列显示哪一项成长数据——身高 / 体重（默认身高） */
+  cardLabelMetric?: unknown;
 }
 
 const readPersisted = (): PersistedFilter => {
@@ -182,6 +184,14 @@ let showEggGroups = persisted.showEggGroups === true;
 /** 2026-12-09：“编号 / 蛋组”滑块的选中值（默认蛋组，沿用旧行为） */
 let cardLabel: 'number' | 'eggGroup' =
   persisted.cardLabel === 'eggGroup' ? 'eggGroup' : 'number';
+/**
+ * 2026-12-14：横屏卡左列的「身高 / 体重」二选一（默认身高）。
+ * 与竖屏卡的 `cardLabel`（编号 / 蛋组）是两件事：旧数据里 cardLabel='eggGroup'
+ * 只影响竖屏卡，横屏一律按本字段显示，所以老用户升级后首屏就是身高、不画蛋组。
+ */
+export type CardLabelMetric = 'height' | 'weight';
+let cardLabelMetric: CardLabelMetric =
+  persisted.cardLabelMetric === 'weight' ? 'weight' : 'height';
 
 const listeners = new Set<Listener>();
 
@@ -197,6 +207,7 @@ const persist = (): void => {
     if (detailMetric !== 'height') value.detailMetric = detailMetric;
     if (showEggGroups) value.showEggGroups = true;
     if (cardLabel === 'eggGroup') value.cardLabel = 'eggGroup';
+    if (cardLabelMetric !== 'height') value.cardLabelMetric = cardLabelMetric;
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(value),
@@ -225,6 +236,17 @@ export function getMyPetsCardLabel(): 'number' | 'eggGroup' {
 
 export function setMyPetsCardLabel(next: 'number' | 'eggGroup'): void {
   cardLabel = next;
+  commit();
+}
+
+/** 横屏卡左列显示身高还是体重（2026-12-14 用户口径，默认身高）。 */
+export function getMyPetsCardLabelMetric(): CardLabelMetric {
+  return cardLabelMetric;
+}
+
+export function setMyPetsCardLabelMetric(next: CardLabelMetric): void {
+  if (cardLabelMetric === next) return;
+  cardLabelMetric = next;
   commit();
 }
 
@@ -323,6 +345,7 @@ export function useMyPetsFilters(): {
   detailMetric: CardDetailMetric;
   showEggGroups: boolean;
   cardLabel: 'number' | 'eggGroup';
+  cardLabelMetric: CardLabelMetric;
 } {
   const [value, setValue] = useState({
     selected,
@@ -336,6 +359,7 @@ export function useMyPetsFilters(): {
     detailMetric,
     showEggGroups,
     cardLabel,
+    cardLabelMetric,
   });
 
   useEffect(() => {
@@ -349,6 +373,7 @@ export function useMyPetsFilters(): {
         detailMetric,
         showEggGroups,
         cardLabel,
+        cardLabelMetric,
       });
     listeners.add(listener);
     listener();
@@ -370,6 +395,7 @@ export function resetMyPetsFiltersForTest(): void {
   columnsChosen = false;
   detailMetric = 'height';
   showEggGroups = false;
+  cardLabelMetric = 'height';
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {
