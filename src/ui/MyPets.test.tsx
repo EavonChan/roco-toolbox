@@ -489,3 +489,57 @@ describe('MyPets', () => {
     expect(screen.getByTestId('collection-inventory')).toBeTruthy();
   });
 });
+
+/**
+ * 2026-12-14 用户口径：横屏收集页首行「编号 / 蛋组」滑块换成「身高 | 体重」，视觉形式不变；
+ * 蛋组不再画到横屏卡上；竖屏卡完全不变。横屏卡本体在 PetList.test.tsx / PetCard.test.tsx。
+ */
+describe('横屏首行「身高 | 体重」滑块（AC-1/AC-3/R-3）', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    // 横屏：usePhoneLandscape 的 query 就是 (orientation: landscape)
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  });
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  test('AC-1 首行滑块是「身高 / 体重」，不再是「编号 / 蛋组」', () => {
+    render(<MyPets />);
+    const row = screen.getByTestId('inventory-row-1');
+    expect(row).toHaveTextContent('身高');
+    expect(row).toHaveTextContent('体重');
+    expect(row).not.toHaveTextContent('编号');
+    expect(row).not.toHaveTextContent('蛋组');
+    expect(screen.getByTestId('card-label-toggle')).toBeInTheDocument();
+    expect(screen.getByTestId('card-label-height')).toBeInTheDocument();
+    expect(screen.getByTestId('card-label-weight')).toBeInTheDocument();
+  });
+
+  test('AC-3 默认选中身高，点「体重」后切换选中态', () => {
+    render(<MyPets />);
+    expect(screen.getByTestId('card-label-height')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-weight')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByTestId('card-label-weight'));
+    expect(screen.getByTestId('card-label-weight')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-height')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('R-3 蛋组筛选入口仍在，只是不上卡', () => {
+    render(<MyPets />);
+    // 左侧筛选栏的蛋组维度不受影响
+    expect(screen.getByTestId('inventory-filter-rail')).toBeInTheDocument();
+    expect(screen.queryByTestId('card-label-eggGroup')).toBeNull();
+  });
+});
