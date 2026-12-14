@@ -543,3 +543,38 @@ describe('横屏首行「身高 | 体重」滑块（AC-1/AC-3/R-3）', () => {
     expect(screen.queryByTestId('card-label-eggGroup')).toBeNull();
   });
 });
+
+/**
+ * 2026-12-15 回归：宽横屏（≥1120）卡片已经按 labelMetric 画「高…」，
+ * 但筛选栏还是「编号 / 蛋组」——点了没有任何效果，是个死控件。
+ * 判据：卡面出现身高/体重文字时，滑块必须是「身高 / 体重」。
+ */
+describe('宽横屏卡片标签与滑块一致（R-4）', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    cleanup();
+  });
+
+  test('R-4 宽横屏（非手机横屏）滑块是「身高 / 体重」，不是「编号 / 蛋组」', () => {
+    // 只命中 useLandscape / useWideLandscape 的宽横屏查询，不命中 usePhoneLandscape
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('landscape') && query.includes('1120') ? true : query === '(orientation: landscape)',
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+
+    render(<MyPets />);
+    const toggle = screen.getByTestId('card-label-toggle');
+    expect(toggle).toHaveTextContent('身高');
+    expect(toggle).toHaveTextContent('体重');
+    expect(toggle).not.toHaveTextContent('编号');
+    expect(toggle).not.toHaveTextContent('蛋组');
+  });
+});

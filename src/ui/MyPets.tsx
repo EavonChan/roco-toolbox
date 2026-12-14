@@ -747,7 +747,8 @@ export function MyPets({
                 </button>
               ))}
             </div>
-            {eggGroupsToggle}
+            {/* 2026-12-15：横屏卡面画身高/体重，滑块必须同步；手机横屏已由 headerOverride 接管 */}
+            {landscape ? (phoneLandscape ? null : metricToggle) : eggGroupsToggle}
 
           </>
         }
