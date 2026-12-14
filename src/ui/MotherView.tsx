@@ -976,7 +976,7 @@ export function MotherView({
                 className="grid gap-1"
                 style={
                   chainSort === 'group'
-                    ? { gridTemplateColumns: 'repeat(auto-fill, minmax(44px, 1fr))' }
+                    ? { gridTemplateColumns: `repeat(${eggGroupCapacity}, minmax(0, 1fr))` }
                     : { gridTemplateColumns: 'repeat(auto-fill, minmax(44px, 1fr))' }
                 }
                 data-testid={`mother-chain-group-list-${section.groupId === -1 ? 'all' : section.groupId}`}

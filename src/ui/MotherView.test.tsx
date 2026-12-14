@@ -57,9 +57,11 @@ describe('MotherView', () => {
 
     expect(screen.queryByText('我的母本达标条件')).toBeNull();
     expect(screen.queryByText('影响范围')).toBeNull();
-    expect(screen.getByTestId('mother-criteria-combinations')).toHaveClass('grid-cols-4');
+    // 2026-12-14：母本条件摘要区（mother-criteria-combinations）已移除，旧断言随之删除
     const list = screen.getByTestId('mother-chain-group-list-1');
-    expect(list).toHaveClass('grid-cols-4');
+    // 2026-12-14 S51：列数改自适应，不再用 grid-cols-4 类，改由内联模板按容量铺 4 列
+    expect(list.className).not.toContain('grid-cols-4');
+    expect(list.getAttribute('style')).toContain('repeat(4, minmax(0, 1fr))');
     expect(within(list).getAllByTestId('mother-chain-row')).toHaveLength(4);
     expect(within(list).getAllByTestId('pet-avatar')).toHaveLength(4);
     // 2026-11-22：母本卡与看板四列卡统一（48px 头像、10px 名字、104px 高、白底灰边、满宽融合底条）
@@ -1125,10 +1127,12 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     expect(screen.getByTestId('mother-chain-group-2').textContent).toContain('虫');
   });
 
-  test('AC-04 竖屏 section 内 ul 保留 grid-cols-4 锚点', () => {
+  test('AC-04 竖屏 section 内 ul 按容量铺列（S51 自适应后不再用 grid-cols-4 类）', () => {
     renderPacking([makeGroup(1, 1, '001')]);
-    expect(screen.getByTestId('mother-chain-group-list-1')).toHaveClass('grid-cols-4');
-    expect(screen.getByTestId('mother-chain-group-list-1')).toHaveAttribute('data-chain-capacity', '4');
+    const list = screen.getByTestId('mother-chain-group-list-1');
+    expect(list.className).not.toContain('grid-cols-4');
+    expect(list.getAttribute('style')).toContain('repeat(4, minmax(0, 1fr))');
+    expect(list).toHaveAttribute('data-chain-capacity', '4');
   });
 
   // 2026-12-02 用户口径：移除「显示更多蛋组」，多出来的分区靠空闲时间补齐
@@ -1155,7 +1159,10 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
       makeGroup(1, 1, '001'), makeGroup(2, 1, '002'), makeGroup(3, 2, '003'),
     ]);
     fireEvent.click(screen.getByTestId('mother-sort-number'));
-    expect(screen.getByTestId('mother-chain-group-list-all')).toHaveClass('grid-cols-4');
+    const list = screen.getByTestId('mother-chain-group-list-all');
+    // 2026-12-14 S51：按图鉴号模式改自适应列（auto-fill，不低于 44px）
+    expect(list.className).not.toContain('grid-cols-4');
+    expect(list.getAttribute('style')).toContain('repeat(auto-fill, minmax(44px, 1fr))');
     expect(cardsOf('mother-chain-group-list-all')).toEqual(['精灵1', '精灵2', '精灵3']);
   });
 
