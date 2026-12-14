@@ -6,7 +6,7 @@
 ## 0. 分支现状（实测）
 
 ```
-origin/test    领先 release = 523 提交
+origin/test    领先 release = 529 提交
 origin/release 领先 test   = 16 提交   ← 1.6.4/1.6.5/1.6.6 的 PC 打包、APK 链接、正式站构建校验
 冲突文件 = 10 个（不含 android-shell；此前「14 个 / 含 java」是我误读 merge-tree 输出，已纠正）
 ```
