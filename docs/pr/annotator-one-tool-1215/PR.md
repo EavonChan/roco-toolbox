@@ -17,8 +17,8 @@
 
 ## 为什么
 
-- 2026-12-14 测试站标注时，宽屏（>600px）下同时出现页面顶栏标注工具与悬浮标注工具两套入口，互相遮挡；
-- 用户要求统一成一套悬浮标注；回执见 `docs/汇报/回执-S42-收集矩阵页设计检查-2026-12-14.md`、`回执-S43-我的页与外观弹窗设计检查-2026-12-14.md`。
+- 旧版在桌面宽屏（>600px）**不注入悬浮标注工具**（`mobileViewport()` 为 false、CSS 有 `@media (min-width:601px){#ma-fabs,…{display:none}}`、`sync()` 随窗口宽度切换），宽屏下只能靠页面自带标注入口；用户 2026-12-14 要求所有宽度统一用这套悬浮标注工具（S32 回执口径：`mobileViewport` 恒 true、删宽屏 CSS 隐藏 / `sync` / `init` 退出）；
+- 证据：`docs/会话台账.md` 2026-12-14 S32 行；本次实测宽屏 1180×820 before 无 `#ma-root`、after 有。
 
 ## 涉及的产品口径
 
@@ -44,7 +44,7 @@ EXIT=0
 ## 界面变更
 
 标注工具悬浮按钮 / 抽屉的 390×844、1180×820 截图见：
-- `docs/pr/annotator-one-tool-1215/`（本次未新增截图；上一轮 387 已提交过 annot-1208 / annot-1209 的对照图）
+- `docs/pr/annotator-one-tool-1215/annotator-before-1180.png` / `annotator-after-1180.png`\n- `docs/pr/annotator-one-tool-1215/annotator-before-390.png` / `annotator-after-390.png`
 
 ## 越界声明
 
