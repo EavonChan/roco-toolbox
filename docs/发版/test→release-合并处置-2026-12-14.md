@@ -1,12 +1,12 @@
 # test → release 合并处置方案（2026-12-14）
 
-> 作者：A2（lead）。用途：发正式站前必须先合 `test → release`，本文列出 **11 个冲突文件的逐个处置口径**（2026-12-15 22:4x 复核：`test` 领先 **561** / `release` 领先 **16**，冲突 11 个——比 12-14 多 `docs/发版与更新规范.md`（行尾冲突，处置：取 test 的 LF 版）），供用户点头后由实现会话执行、我复核。
+> 作者：A2（lead）。用途：发正式站前必须先合 `test → release`，本文列出 **11 个冲突文件的逐个处置口径**（2026-12-15 22:4x 复核：`test` 领先 **568** / `release` 领先 **16**（12-16 实测），冲突 11 个——比 12-14 多 `docs/发版与更新规范.md`（行尾冲突，处置：取 test 的 LF 版）），供用户点头后由实现会话执行、我复核。
 > 数据来源：`git worktree add --detach origin/release` + `git merge --no-commit --no-ff origin/test` 实跑，`git diff --name-only --diff-filter=U` 得到 10 个文件（不是估的）。
 
 ## 0. 分支现状（实测）
 
 ```
-origin/test    领先 release = 561 提交
+origin/test    领先 release = 568 提交
 origin/release 领先 test   = 16 提交   ← 1.6.4/1.6.5/1.6.6 的 PC 打包、APK 链接、正式站构建校验
 冲突文件 = 11 个（新增 `docs/发版与更新规范.md`；不含 android-shell）
 ```
