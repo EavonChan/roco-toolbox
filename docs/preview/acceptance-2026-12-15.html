@@ -46,7 +46,7 @@
 
   <div class="card kv">
     <b>这一版是什么</b><br/>
-    <code>origin/test = 6473b47</code>（含朋友 PR #104 / S46、PR #103 / S47–S51）<br/>
+    <code>origin/test = 24ad6b3</code>（含 PR #104 / S46、PR #103 / S47–S51）<br/>
     CF bundle：<code>index-H7zBFvaZ.js</code>（1,281,511 B）<br/>
     香港 bundle：<code>index-BqOjKYLD.js</code>（1,281,583 B，md5 <code>8d2220b4…d933</code> 远端=本地）<br/>
     测试：`tsc -b` 0；全量 <b>272 文件 / 2588 条</b>（2 skipped）；定向 4 文件 / 83 条
@@ -62,7 +62,7 @@
     </table>
   </div>
 
-  
+
   <h3 style="font-size:13.5px;margin:14px 0 6px">PR #103 · S47–S51（卡面小字号 / 对比度 / 母本卡自适应列）</h3>
   <table>
     <tr><th>项</th><th>改了什么</th><th>状态</th></tr>
@@ -77,7 +77,7 @@
   <h2>二、怎么验（逐条打勾）</h2>
   <div class="card">
     <label class="ck"><input type="checkbox" /> <span><span class="step">1. 横屏卡标签</span>：手机横屏打开「我的 / 收集」，卡片第一行滑块切到「身高 / 体重」→ 卡面显示的是身高/体重数值，不是编号/蛋组。<span class="exp">期望：切换立即生效、卡面同步。</span></span></label>
-    <label class="ck"><input type="checkbox" /> <span><span class="step">2. 竖屏卡不受影响</span>：竖屏（390 宽）收集页卡仍按原来口径（编号/蛋组标签还在、不显示蛋组？按你之前定的来）。<span class="exp">期望：竖屏与横屏两套标签互不干扰。</span></span></label>
+    <label class="ck"><input type="checkbox" /> <span><span class="step">2. 竖屏卡不受影响</span>：竖屏（390 宽）收集页卡仍按原口径（首行滑块仍是「编号 / 蛋组」，详情行仍按原开关显示一项）。<span class="exp">期望：竖屏与横屏两套标签互不干扰。</span></span></label>
     <label class="ck"><input type="checkbox" /> <span><span class="step">3. 详情行不重复</span>：点开某张卡的详情，看有没有同一项信息出现两次。<span class="exp">期望：不再重复。</span></span></label>
     <label class="ck"><input type="checkbox" /> <span><span class="step">4. 宽横屏 1180</span>：把窗口拉到约 1180 宽，滑块切换身高/体重 → 卡面跟着变。<span class="exp">期望：没有「点了没反应」。</span></span></label>
   </div>
