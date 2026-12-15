@@ -150,7 +150,7 @@ function NatureEditorRows({
               type="button"
               onClick={() => onToggle(expanded ? null : egg.gameId)}
               data-testid={`nature-editor-toggle-${egg.gameId}`}
-              className="w-full break-words text-left"
+              className="min-h-[44px] w-full break-words text-left"
             >
               <span className="block text-[10px] leading-[1.2] text-slate-700">
                 {labelOf(egg)}

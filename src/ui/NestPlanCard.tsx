@@ -359,7 +359,7 @@ export function PairingPetCard({
   const nameClass = home
     ? 'text-[11px] leading-4'
     : pet.name.length > 8
-      ? 'text-[9px] leading-3'
+      ? 'text-[10px] leading-3'
       : pet.name.length > 5
         ? 'text-[10px] leading-3'
         : 'text-[11px] leading-[14px]';
@@ -412,7 +412,7 @@ export function PairingPetCard({
             return (
               <span
                 key={groupId}
-                className={`max-w-full truncate rounded px-1 py-px text-[9px] leading-3 ${
+                className={`max-w-full truncate rounded px-1 py-px text-[10px] leading-3 ${
                   collected
                     ? 'bg-emerald-100 font-medium text-emerald-700'
                     : 'bg-sky-100 text-sky-800'
@@ -445,7 +445,7 @@ export function PairingPetCard({
           ) : null}
         </div>
         {eggCard ? null : (
-          <div data-testid="pair-card-stats" className={`flex min-w-0 flex-col items-end gap-px text-slate-500 ${large ? 'text-[10.5px] leading-[14px]' : home ? 'text-[10px] leading-[13px]' : 'text-[10px] leading-3'}`}>
+          <div data-testid="pair-card-stats" className={`flex min-w-0 flex-col items-end gap-px text-slate-600 ${large ? 'text-[11px] leading-[14px]' : home ? 'text-[10px] leading-[13px]' : 'text-[10px] leading-3'}`}>
             <span className="flex min-w-0 items-center justify-end gap-0.5">
               <GenderMark gender={pet.gender} />
               <span
@@ -480,7 +480,7 @@ export function PairingPetCard({
       </h4>
       {home && !eggCard ? (
         <div
-          className={`absolute inset-x-0 bottom-0 flex divide-x divide-slate-300/70 border-t border-slate-300/60 text-center leading-none text-slate-600 ${large ? 'h-5 text-[9px]' : 'h-4 text-[8px]'}`}
+          className={`absolute inset-x-0 bottom-0 flex divide-x divide-slate-300/70 border-t border-slate-300/60 text-center leading-none text-slate-600 ${large ? 'h-5 text-[10px]' : 'h-4 text-[10px]'}`}
           data-testid="breed-pet-stats"
           title={bonusesMissing ? '该快照未采集个体三维' : undefined}
         >
@@ -500,7 +500,7 @@ export function PairingPetCard({
       ) : null}
       {pet.box ? (
         <p
-          className="absolute inset-x-1 top-[72px] truncate text-center text-[9px] leading-3 text-slate-400"
+          className="absolute inset-x-1 top-[72px] truncate text-center text-[10px] leading-3 text-slate-500"
           title={pet.box}
         >
           {pet.box}
@@ -1736,16 +1736,16 @@ export function NestPlanCard({
                   setStudShown(SUGGESTION_FIRST_PAGE);
                   setMotherShown(SUGGESTION_FIRST_PAGE);
                 }}
-                className={`flex w-full min-w-0 items-center justify-center whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium transition-colors ${
+                className={`-my-2 flex min-h-[44px] w-full min-w-0 items-center justify-center whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium transition-colors ${
                   selected
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-accent-strong text-white'
                     : 'bg-slate-100 text-slate-600 active:bg-slate-200'
                 }`}
               >
                 {entry.plan.account}
                 <span
                   className={`ml-1 shrink-0 text-[10px] ${
-                    selected ? 'text-emerald-100' : 'text-slate-400'
+                    selected ? 'text-emerald-50' : 'text-slate-600'
                   }`}
                 >
                   {tabBadgeOf(entry.plan)}
@@ -1788,7 +1788,7 @@ export function NestPlanCard({
           active.views.length === 0 &&
           activeGapCount === 0 &&
           (!showMothers || !hasMotherContent) ? (
-            <p className="mt-1 text-xs text-slate-400" data-testid="breed-idle">
+            <p className="mt-1 text-xs text-ink-muted" data-testid="breed-idle">
               {activeComplete
                 ? '本号种公都收齐了；暂时没有能从本号补的号。'
                 : '这个号不用出窝：缺口由别的号补，孵好再把蛋传过来。'}
@@ -1930,9 +1930,9 @@ export function NestPlanCard({
                       }}
                       aria-pressed={selected}
                       data-testid={`mother-tab-${item.key}`}
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      className={`-my-2 min-h-[44px] shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         selected
-                          ? 'bg-amber-500 text-white'
+                          ? 'bg-amber-700 text-white'
                           : 'bg-slate-100 text-slate-600 active:bg-slate-200'
                       }`}
                     >
@@ -1940,7 +1940,7 @@ export function NestPlanCard({
                       {item.count != null ? (
                         <span
                           className={`ml-1 text-[10px] ${
-                            selected ? 'text-amber-100' : 'text-slate-400'
+                            selected ? 'text-amber-50' : 'text-slate-600'
                           }`}
                         >
                           {item.count}

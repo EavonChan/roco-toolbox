@@ -79,7 +79,7 @@ export function ImportPanel() {
           className="flex min-h-[36px] w-full items-center justify-between px-3 text-left text-sm font-medium text-slate-500"
         >
           <span>更多（导出）</span>
-          <span className="text-xs text-slate-300" aria-hidden>
+          <span className="text-xs text-ink-muted" aria-hidden>
             {moreOpen ? '▲' : '▼'}
           </span>
         </button>
@@ -90,11 +90,11 @@ export function ImportPanel() {
               data-testid="export-button"
               disabled={snapshots.length === 0}
               onClick={() => void handleExport()}
-              className="flex min-h-[36px] w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 disabled:text-slate-300"
+              className="flex min-h-[44px] w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 disabled:text-slate-300"
             >
               导出全部数据
             </button>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-ink-muted">
               导出只用于离线备份 / 排障；本应用不能再导入，换设备请用同账号登录同步。
             </p>
             {dataMessage ? (
