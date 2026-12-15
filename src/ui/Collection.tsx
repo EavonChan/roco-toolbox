@@ -288,7 +288,7 @@ export function Collection({
                   {item.label}
                 </span>
                 {active && item.value === 'inventory' ? (
-                  <span className="block text-[10px] font-normal leading-tight text-slate-500">
+                  <span className="block text-meta font-normal leading-tight text-ink-soft">
                     共 {inventoryCount} 只
                   </span>
                 ) : null}

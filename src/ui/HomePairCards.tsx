@@ -121,7 +121,7 @@ function SharedStudLayout({
                   <span className="text-[10px] leading-none text-slate-500">{voiceDb}dB</span>
                 ) : null}
                 {partnerLabel ? (
-                  <span className="text-[9px] leading-none text-slate-400">{partnerLabel}</span>
+                  <span className="text-[10px] leading-none text-ink-muted">{partnerLabel}</span>
                 ) : null}
               </>
             )}

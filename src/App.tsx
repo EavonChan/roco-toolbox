@@ -252,7 +252,7 @@ export default function App() {
               }}
               data-testid="app-refresh"
               title="刷新到最新版本（清掉旧缓存）"
-              className="min-h-[30px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500 disabled:opacity-50"
+              className="min-h-[44px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500 disabled:opacity-50"
               disabled={refreshing}
             >
               {refreshing ? '刷新中…' : '刷新'}
@@ -262,7 +262,7 @@ export default function App() {
               onClick={replayTour}
               data-testid="guide-open"
               data-tour="guide-open"
-              className="min-h-[30px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500"
+              className="min-h-[44px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500"
             >
               教程
             </button>

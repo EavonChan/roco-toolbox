@@ -100,7 +100,7 @@ export function NatureSelect({
         className={`flex min-h-[32px] max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-600 disabled:bg-slate-50 disabled:text-slate-300 ${className}`}
       >
         <span className="truncate">{currentLabel}</span>
-        <span aria-hidden="true" className="text-[10px] text-slate-400">
+        <span aria-hidden="true" className="text-[10px] text-ink-muted">
           ▼
         </span>
       </button>

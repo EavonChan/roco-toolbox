@@ -16,7 +16,7 @@ import {
   eggGroupRowCapacity,
 } from './motherEggGroupPacking';
 import { SearchField } from './primitives/SearchField';
-import { InlineMultiSelect } from './primitives/InlineMultiSelect';
+import { EggGroupTile } from './primitives/EggGroupTile';
 import { useNoScrollThrough } from './primitives/useNoScrollThrough';
 import { SegmentedControl } from './primitives/SegmentedControl';
 import { setPersonalQuery, usePersonalList } from './listViewStore';
@@ -131,8 +131,10 @@ const IDLE_SLICE_MAX_SECTIONS = 2;
  * 骨架也取 180px，那么「骨架 → 真分区」这一步在屏外高度完全不变，滚动条不会跳。
  */
 const SECTION_SKELETON_HEIGHT_PX = 180;
-/** 母本卡与组标题共用同一套自适应列模板，避免标题 4 列、卡片 7 列错位（RV-97）。 */
-const MOTHER_CARD_GRID_COLUMNS = 'repeat(auto-fit, minmax(44px, 1fr))';
+/** 母本卡与组标题共用同一套列模板，避免标题与卡片列数错位（RV-97）。
+ *  2026-12-15 新口径（用户原话「竖屏改成4列 其他按pr来」）：竖屏固定 4 列，横屏按 PR 136px。 */
+const MOTHER_CARD_GRID_PORTRAIT = 'repeat(4, minmax(0, 1fr))';
+const MOTHER_CARD_GRID_LANDSCAPE = 'repeat(auto-fill, 136px)';
 
 /**
  * 空闲调度：有 `requestIdleCallback` 就用（带 300ms 超时兜底），
@@ -211,6 +213,7 @@ export function MotherView({
   const tabletLandscape = useTabletLandscape();
   /** 2026-12-02 整块打包：横屏每行容量按可用宽度反推，竖屏固定 4 */
   const landscape = useLandscape();
+  const cardGridColumns = landscape ? MOTHER_CARD_GRID_LANDSCAPE : MOTHER_CARD_GRID_PORTRAIT;
   /* 窗口变化要重算每行容量（REV RV-2）：不能只在渲染那一下读 innerWidth */
   const viewportWidth = useViewportWidth();
   /** 2026-12-05：展开筛选时左侧只剩约 2/3（手机横屏）或扣掉 22rem 右栏（宽屏），
@@ -726,25 +729,23 @@ export function MotherView({
           placeholder="搜索母本名称或图鉴号（支持进化链）"
           testId="mother-search"
         />
-        <InlineMultiSelect
+        <EggGroupTile
           label="蛋组筛选"
           values={eggGroupFilter}
           options={eggGroupOptions}
           onValuesChange={setEggGroupFilter}
           allLabel="全部蛋组"
-          unit="个蛋组"
           testId="mother-egg-group-filter"
           menuTestId="mother-egg-group-options"
           optionTestId={(value) => `mother-egg-filter-option-${value || 'all'}`}
-          align="right"
-          className="max-w-[116px] shrink-0"
+          className="shrink-0"
         />
       </div>
 
       {/* 2026-12-02 用户口径：母本与看板共用同一档奖牌，这里换档等于改看板 / 覆盖度的目标档位 */}
       <MotherCriteriaMedals testIdPrefix="mother-criteria" />
         <div className="flex flex-wrap items-center justify-between gap-1 px-1">
-          <span className="text-[11px] text-slate-400" data-testid="mother-chain-summary">
+          <span className="text-meta text-ink-muted" data-testid="mother-chain-summary">
             共 {matchedGroups.length} 条链 · 已收集 {collectedChainCount}
           </span>
           <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -755,7 +756,7 @@ export function MotherView({
                 setMotherCriteria({ ...criteria, recommendedNatures: criteria.recommendedNatures !== true })
               }
               data-testid="mother-recommended-only"
-              className={`min-h-[28px] rounded-lg border px-1.5 text-[11px] ${
+              className={`my-auto min-h-[30px] rounded-lg border px-1.5 text-meta ${
                 criteria.recommendedNatures
                   ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-700'
                   : 'border-slate-200 bg-white text-slate-500'
@@ -767,7 +768,7 @@ export function MotherView({
               type="button"
               onClick={() => setNatureEditorOpen(true)}
               data-testid="mother-nature-editor"
-              className="min-h-[28px] rounded-lg border border-slate-200 bg-white px-1.5 text-[11px] text-slate-500"
+              className="my-auto min-h-[30px] rounded-lg border border-slate-200 bg-white px-1.5 text-meta text-slate-500"
             >
               编辑推荐性格
             </button>
@@ -778,12 +779,13 @@ export function MotherView({
               onValueChange={(next) => setChainFilter(next as ChainFilter)}
               optionTestId={(value) => `mother-chain-filter-${value}`}
               className="w-[186px]"
+              touch44
             />
           </div>
           {/* 2026-12-02：排序切换，仅未收集/已收集显示；收集中保持现状 */}
           {chainFilter !== 'collecting' ? (
             <div className="flex items-center gap-2 px-1 [&_button]:whitespace-nowrap" data-testid="mother-sort-bar">
-              <span className="text-[11px] text-slate-400">排序</span>
+              <span className="text-meta text-ink-muted">排序</span>
               <SegmentedControl
                 label="母本列表排序"
                 value={chainSort}
@@ -791,13 +793,14 @@ export function MotherView({
                 onValueChange={(next) => setChainSort(next as ChainSort)}
                 optionTestId={(value) => `mother-sort-${value}`}
                 className="flex-1"
+                touch44
               />
             </div>
           ) : null}
         </div>
         {otherFillCount > 0 && chainFilter === 'uncollected' ? (
           <p
-            className="mx-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] text-sky-700"
+            className="mx-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-meta text-sky-700"
             data-testid="mother-fill-summary"
           >
             未收集 {matchedGroups.length - collectedChainCount} · 其他号可补 {otherFillCount}
@@ -872,7 +875,8 @@ export function MotherView({
                 const part = section.parts[0];
                 return (
                   <div
-                    className="mx-2 flex items-center justify-between gap-1 bg-slate-50 py-1 text-[11px] font-medium text-slate-500"
+                    className="grid gap-1 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-500"
+                    style={{ gridTemplateColumns: cardGridColumns }}
                     data-testid="mother-chain-group-title"
                   >
                     <p
@@ -893,8 +897,8 @@ export function MotherView({
                 );
               })()}
               <ul
-                className="grid gap-1 px-2"
-                style={{ gridTemplateColumns: MOTHER_CARD_GRID_COLUMNS }}
+                className="grid gap-1"
+                style={{ gridTemplateColumns: cardGridColumns }}
                 data-testid={`mother-chain-group-list-${section.groupId === -1 ? 'all' : section.groupId}`}
                 data-chain-capacity={chainSort === 'group' ? eggGroupCapacity : undefined}
               >
@@ -1073,7 +1077,7 @@ function MotherEggRow({
                 })
               }
               data-testid="mother-chain-open"
-              className="h-full w-full truncate bg-emerald-50 px-1 text-center text-[10px] font-medium leading-[18px] text-emerald-700"
+              className="h-full w-full min-h-[44px] min-w-[44px] truncate bg-emerald-50 px-1 text-center text-meta font-medium leading-[18px] text-emerald-700"
             >
               查看
             </button>
@@ -1085,7 +1089,7 @@ function MotherEggRow({
                 event.stopPropagation();
                 onTogglePlan();
               }}
-              className={`h-full w-full truncate px-1 text-center text-[10px] leading-[18px] ${
+              className={`h-full w-full min-h-[44px] min-w-[44px] truncate px-1 text-center text-meta leading-[18px] ${
                 planned
                   ? 'bg-sky-50 font-medium text-sky-700'
                   : 'bg-emerald-50 font-medium text-emerald-700'
@@ -1101,6 +1105,3 @@ function MotherEggRow({
     </li>
   );
 }
-
-
-

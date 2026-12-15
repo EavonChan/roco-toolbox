@@ -59,7 +59,7 @@ describe('MotherView', () => {
     expect(screen.queryByText('影响范围')).toBeNull();
     expect(screen.getByTestId('mother-criteria-combinations')).toHaveClass('grid-cols-4');
     const list = screen.getByTestId('mother-chain-group-list-1');
-    expect(list.style.gridTemplateColumns).toBe('repeat(auto-fit, minmax(44px, 1fr))');
+    expect(list.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
     expect(within(list).getAllByTestId('mother-chain-row')).toHaveLength(4);
     expect(within(list).getAllByTestId('pet-avatar')).toHaveLength(4);
     // 2026-11-22：母本卡与看板四列卡统一（48px 头像、10px 名字、104px 高、白底灰边、满宽融合底条）
@@ -1108,27 +1108,51 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     const section = screen.getByTestId('mother-chain-group-4');
     expect(section.textContent).toContain('陆地');
     const list = screen.getByTestId('mother-chain-group-list-4');
-    expect(list.style.gridTemplateColumns).toBe('repeat(auto-fit, minmax(44px, 1fr))');
+    expect(list.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    // 2026-12-05：卡片平铺、换行交给 grid，不再按容量切 li 行（避免切换时重挂闪边框）
+    expect(list.querySelectorAll(':scope > li').length).toBeGreaterThanOrEqual(5);
     expect(cardsOf('mother-chain-group-list-4')).toHaveLength(5);
     // 每组独立一行：前后小组各自成 section，不与大组共享
     expect(screen.getByTestId('mother-chain-group-1').textContent).toContain('水族');
     expect(screen.getByTestId('mother-chain-group-2').textContent).toContain('虫');
   });
 
-  test('AC-04 竖屏 section 内 ul 自适应列，容量仍 4', () => {
+  test('AC-04 竖屏 section 内 ul 固定4列，容量仍 4', () => {
     renderPacking([makeGroup(1, 1, '001')]);
-    expect(screen.getByTestId('mother-chain-group-list-1').style.gridTemplateColumns).toBe('repeat(auto-fit, minmax(44px, 1fr))');
+    expect(screen.getByTestId('mother-chain-group-list-1').style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
     expect(screen.getByTestId('mother-chain-group-list-1')).toHaveAttribute('data-chain-capacity', '4');
   });
 
-  test('RV-97 标题整行且紧跟本组卡片，卡片 auto-fit', () => {
-    renderPacking([makeGroup(1, 1, '001'), makeGroup(2, 1, '002')]);
-    const title = screen.getByTestId('mother-chain-group-title');
+  test('AC-04R 反向：竖屏 4 列走 inline 样式，不靠 grid-cols-4 类', () => {
+    renderPacking([makeGroup(1, 1, '001')]);
     const list = screen.getByTestId('mother-chain-group-list-1');
-    expect(title.style.gridTemplateColumns).toBe('');
-    expect(list.style.gridTemplateColumns).toBe('repeat(auto-fit, minmax(44px, 1fr))');
-    expect(title.nextElementSibling).toBe(list);
-    expect(screen.getByTestId('mother-group-title-1')).toBeTruthy();
+    expect(list).not.toHaveClass('grid-cols-4');
+    expect(list.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+  });
+
+  test('RV-97 竖屏 390 / 宽屏 1180 组标题与卡片列模板相等', () => {
+    for (const [width, expected] of [
+      [390, 'repeat(4, minmax(0, 1fr))'],
+      [1180, 'repeat(auto-fill, 136px)'],
+    ] as const) {
+      Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+      window.matchMedia = ((query: string) => ({
+        matches: width === 1180 && query.includes('landscape'),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      })) as unknown as typeof window.matchMedia;
+      const view = renderPacking([makeGroup(1, 1, '001'), makeGroup(2, 1, '002')]);
+      const title = screen.getByTestId('mother-chain-group-title');
+      const list = screen.getByTestId('mother-chain-group-list-1');
+      expect(title.style.gridTemplateColumns).toBe(list.style.gridTemplateColumns);
+      expect(title.style.gridTemplateColumns).toBe(expected);
+      view.unmount();
+    }
   });
 
   // 2026-12-02 用户口径：移除「显示更多蛋组」，多出来的分区靠空闲时间补齐
@@ -1146,7 +1170,7 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     ], true);
     const list = screen.getByTestId('mother-chain-group-list-1');
     expect(Number(list.getAttribute('data-chain-capacity'))).toBeGreaterThan(4);
-    expect(list.style.gridTemplateColumns).toBe('repeat(auto-fit, minmax(44px, 1fr))');
+    expect(list.style.gridTemplateColumns).toBe('repeat(auto-fill, 136px)');
     expect(screen.getByTestId('mother-sort-bar')).toBeTruthy();
   });
 
@@ -1155,7 +1179,7 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
       makeGroup(1, 1, '001'), makeGroup(2, 1, '002'), makeGroup(3, 2, '003'),
     ]);
     fireEvent.click(screen.getByTestId('mother-sort-number'));
-    expect(screen.getByTestId('mother-chain-group-list-all').style.gridTemplateColumns).toBe('repeat(auto-fit, minmax(44px, 1fr))');
+    expect(screen.getByTestId('mother-chain-group-list-all').style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
     expect(cardsOf('mother-chain-group-list-all')).toEqual(['精灵1', '精灵2', '精灵3']);
   });
 
