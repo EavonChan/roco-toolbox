@@ -287,8 +287,9 @@ export function Collection({
                 >
                   {item.label}
                 </span>
+                {/* 2026-12-14 设计检查：原 10px / slate-500 对比 4.2:1，改语义字档 + ink-soft */}
                 {active && item.value === 'inventory' ? (
-                  <span className="block text-[10px] font-normal leading-tight text-slate-500">
+                  <span className="block text-meta font-normal leading-tight text-ink-soft">
                     共 {inventoryCount} 只
                   </span>
                 ) : null}

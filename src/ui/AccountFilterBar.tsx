@@ -63,7 +63,7 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
               </span>
             )}
             <span className="shrink-0">{compact ? `${selectedCount}/${accounts.length}` : `(${selectedCount}/${accounts.length})`}</span>
-            <span aria-hidden className="shrink-0 text-[10px] text-slate-400">
+            <span aria-hidden className="shrink-0 text-[10px] text-slate-600">
               {open ? '⌃' : '⌄'}
             </span>
           </button>
@@ -82,7 +82,7 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
               <button
                 type="button"
                 onClick={() => toggleAllAccounts(accounts)}
-                className="text-[11px] font-medium text-emerald-700"
+                className="text-meta font-medium text-emerald-700"
                 data-testid="account-filter-select-all"
               >
                 全选
