@@ -46,13 +46,13 @@
 
   <div class="card kv">
     <b>这一版是什么</b><br/>
-    <code>origin/test = e6458eb</code>（含朋友 PR #104 / S46）<br/>
-    CF bundle：<code>index-BTCfF8k-.js</code>（1,281,375 B）<br/>
-    香港 bundle：<code>index-BO5WHvzB.js</code>（1,281,447 B，md5 <code>91ac888d…feda6</code> 远端=本地）<br/>
+    <code>origin/test = 6473b47</code>（含朋友 PR #104 / S46、PR #103 / S47–S51）<br/>
+    CF bundle：<code>index-H7zBFvaZ.js</code>（1,281,511 B）<br/>
+    香港 bundle：<code>index-BqOjKYLD.js</code>（1,281,583 B，md5 <code>8d2220b4…d933</code> 远端=本地）<br/>
     测试：`tsc -b` 0；全量 <b>272 文件 / 2588 条</b>（2 skipped）；定向 4 文件 / 83 条
   </div>
 
-  <h2>一、本轮新上线的（PR #104 / S46）</h2>
+  <h2>一、本轮新上线的（PR #104 / S46、PR #103 / S47–S51）</h2>
   <div class="card">
     <table>
       <tr><th>项</th><th>改了什么</th><th>状态</th></tr>
@@ -61,6 +61,18 @@
       <tr><td>宽横屏滑块同步</td><td>宽屏（1180 宽那档）滑块与卡面同步为身高/体重，不再有「点了没反应」的死控件</td><td><span class="tag t-new">新上线</span></td></tr>
     </table>
   </div>
+
+  
+  <h3 style="font-size:13.5px;margin:14px 0 6px">PR #103 · S47–S51（卡面小字号 / 对比度 / 母本卡自适应列）</h3>
+  <table>
+    <tr><th>项</th><th>改了什么</th><th>状态</th></tr>
+    <tr><td>卡面小字号</td><td>7–9px 的小字统一到 <b>10px</b>；对比度加深（红字 rose-700→800、灰字深一档）</td><td><span class="tag t-new">新上线</span></td></tr>
+    <tr><td>母本卡列数</td><td>固定 4 列 → <b>自适应</b>（<code>repeat(auto-fill, minmax(44px,1fr))</code>，容量仍 4）</td><td><span class="tag t-new">新上线</span></td></tr>
+    <tr><td>错误态/触区</td><td>收集页错误态「去计划添加 / 重试同步 / 重试」与筛选三态按钮触区抬到 44px</td><td><span class="tag t-new">新上线</span></td></tr>
+  </table>
+  <label class="ck"><input type="checkbox" /> <span><span class="step">5. 字号</span>：收集/配窝卡上的小字不再是 7–9px，能读清；红字更深。<span class="exp">期望：没有明显读不出的字。</span></span></label>
+  <label class="ck"><input type="checkbox" /> <span><span class="step">6. 母本卡列数</span>：母本页（未收集区）卡片按宽度自适应列数，不再硬切 4 列。<span class="exp">期望：宽屏能多排、窄屏不挤。</span></span></label>
+  <label class="ck"><input type="checkbox" /> <span><span class="step">7. 错误态触区</span>：收集页错误态按钮好点（≥44px）。<span class="exp">期望：手指能点中。</span></span></label>
 
   <h2>二、怎么验（逐条打勾）</h2>
   <div class="card">
@@ -86,7 +98,7 @@
   <div class="card">
     <table>
       <tr><th>项</th><th>状态</th></tr>
-      <tr><td>PR #103（卡面字号 10px / 对比度 / 母本卡自适应列，S47–S51）</td><td><span class="tag t-wait">已派 S30</span>：产品代码照搬，修它漏改的 6 条旧断言后合入</td></tr>
+      <tr><td>PR #103（卡面字号 10px / 对比度 / 母本卡自适应列，S47–S51）</td><td><span class="tag t-old">已上线</span>：产品代码照搬 + 补了 6 条旧断言</td></tr>
       <tr><td>PR #99 / #100 / #101（12-13 三条）</td><td><span class="tag t-wait">建议关闭</span>：内容已随 #98 合入并上线</td></tr>
       <tr><td>批量流 UI（左列配对卡 + 多选蛋 + 完成栏 + 推算不符提醒）</td><td><span class="tag t-wait">在办</span>（服务端已就绪未合）</td></tr>
       <tr><td>正式站发版</td><td><span class="tag t-wait">等你一句「发」</span>：需先合 test→release（10 个冲突）</td></tr>
