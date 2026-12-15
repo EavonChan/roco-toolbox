@@ -167,7 +167,7 @@ export function ModalSurface({
             onClick={onClose}
             aria-label="关闭"
             data-testid={closeTestId}
-            className="min-h-[44px] min-w-[44px] shrink-0 rounded-full text-lg leading-none text-slate-400"
+            className="min-h-[44px] min-w-[44px] shrink-0 rounded-full text-lg leading-none text-ink-muted"
           >
             ×
           </button>

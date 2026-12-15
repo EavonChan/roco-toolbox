@@ -10,19 +10,26 @@ import { StateNotice } from './primitives/StateNotice';
 export interface EmptyStateProps {
   /** 跳到「我的 · 采集与同步」；不给时只显示文案（用于无法导航的场景） */
   onGoImport?: () => void;
+  /** 按钮文案；默认「去采集 / 同步」，其它页面可覆盖（EC1d：种公页 / 换蛋页） */
+  actionLabel?: string;
 }
 
-export function EmptyState({ onGoImport }: EmptyStateProps = {}) {
+export function EmptyState({ onGoImport, actionLabel = '去采集 / 同步' }: EmptyStateProps = {}) {
+  // EC1c（2026-12-15）：按用户「移除文案和标题」只留按钮；testId 锚点保留供页面测试定位。
   return (
     <StateNotice
       kind="empty-data"
-      title="还没有数据"
-      description="到电脑版或安卓版采集一次，或登录同一账号同步后，这里就有内容了。"
+      layout="stacked-center"
       testId="empty-state"
       action={
         onGoImport ? (
-          <Button onClick={onGoImport} data-testid="empty-go-import">
-            去采集 / 同步
+          <Button
+            onClick={onGoImport}
+            data-testid="empty-go-import"
+            className="min-h-[44px] min-w-[44px]"
+            style={{ backgroundColor: 'var(--color-accent-strong)' }}
+          >
+            {actionLabel}
           </Button>
         ) : undefined
       }

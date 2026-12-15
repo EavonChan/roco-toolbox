@@ -460,12 +460,23 @@ describe('MyPets', () => {
   });
 
   describe('MyPets 空态', () => {
+    test('EC1 修正：没有任何账号（早退分支）→ 空态整块带居中容器（用户标注路径 main > div.rounded-xl）', () => {
+      view.accounts = [];
+      render(<MyPets />);
+      // 早退分支的 <main> 直接子元素就是空态块（对应用户标注 main.mx-auto.max-w-md > div.rounded-xl）
+      expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+      expect(screen.getByTestId('empty-state').closest('.home-empty-center')).not.toBeNull();
+      expect(screen.getByTestId('empty-state').closest('.collection-empty-center')).not.toBeNull();
+    });
+
     test('导过账号但一只精灵都没有 → 空态带「去导入」入口，不再让人去取消标签', () => {
       view.owned = [];
       view.all = [];
       const onGoImport = vi.fn();
       render(<MyPets onGoImport={onGoImport} />);
       expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+      // EC1（2026-12-15）：无数据空态整块要放在页面正中，外层带居中容器
+      expect(screen.getByTestId('empty-state').closest('.home-empty-center')).not.toBeNull();
       expect(screen.queryByText('没有符合条件的精灵')).toBeNull();
       fireEvent.click(screen.getByTestId('empty-go-import'));
       expect(onGoImport).toHaveBeenCalledTimes(1);

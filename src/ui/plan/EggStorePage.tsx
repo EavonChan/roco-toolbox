@@ -521,7 +521,7 @@ function StockTab({
             aria-checked={onlyTradable}
             data-testid="egg-stock-only-tradable"
             onClick={() => setTools((current) => ({ ...current, onlyTradable: !current.onlyTradable }))}
-            className={`min-h-[24px] whitespace-nowrap rounded-[6px] border px-1.5 text-[9px] leading-none ${
+            className={`-my-2 min-h-[44px] whitespace-nowrap rounded-[6px] border px-1.5 text-[10px] leading-none ${
               onlyTradable
                 ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
                 : 'border-slate-200 bg-white text-slate-500'
@@ -536,7 +536,7 @@ function StockTab({
             aria-label={collapsed ? '展开同种蛋' : '折叠同种蛋'}
             data-testid="egg-stock-tools-toggle"
             onClick={() => setCollapsed((value) => !value)}
-            className="relative flex h-[24px] w-[64px] shrink-0 items-center overflow-hidden rounded-[6px] border border-slate-200 bg-slate-100 text-[9px] leading-none"
+            className="relative flex h-[44px] w-[64px] shrink-0 items-center overflow-hidden rounded-[6px] border border-slate-200 bg-slate-100 text-[10px] leading-none"
           >
             <span
               aria-hidden
@@ -643,7 +643,7 @@ function GroupEggCard({
  * - `deriveBody` 只有蛋详情小卡传（2026-12-10 用户口径）：蛋没标体型时按物种蛋重区间推算奖牌；
  *   列表卡默认 false，行为完全不变。
  */
-export function StockCard({
+function StockCard({
   egg,
   species,
   onOpen,
@@ -679,7 +679,7 @@ export function StockCard({
     <>
       {/* 头部：左不可交易原因；右上角第一行性格（未知写「未知」）、下面竖排奖牌 */}
       <header className="flex w-full items-start justify-between gap-1 px-1 pt-1">
-        <span className="relative flex min-w-0 flex-col items-start gap-0.5">
+        <span className="flex min-w-0 flex-col items-start gap-0.5">
           {/* 2026-12-08：自产角标放左上角 */}
           {egg.provenance === 'self-bred' ? (
             <span
@@ -730,7 +730,7 @@ export function StockCard({
               src={GREEN_NEST_ICON}
               alt="绿窝"
               title="绿窝"
-              className="pointer-events-none absolute left-0 top-full z-10 size-2.5 object-contain"
+              className="size-2.5 shrink-0 object-contain"
             />
           ) : null}
         </span>
@@ -764,7 +764,7 @@ export function StockCard({
           ×{count}
         </span>
       ) : null}
-      <div data-testid="egg-card-content" className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 pb-1 [&>*]:shrink-0">
+      <div className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 pb-1 [&>*]:shrink-0">
         <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} kind={egg.kind} itemConfId={egg.itemConfId} />
         <strong className="w-full truncate px-0.5 text-center text-[10.5px] leading-[13px]">{nameOf(species, egg.eggGameId)}</strong>
         <span data-testid="egg-card-measure" className="flex w-full flex-col items-center">

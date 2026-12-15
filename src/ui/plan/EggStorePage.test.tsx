@@ -707,8 +707,14 @@ test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字', () => 
   renderPage();
   expect(within(cardOf('annotated')).getByTestId('egg-card-green-nest')).toBeInTheDocument();
   const green = within(cardOf('annotated')).getByTestId('egg-card-green-nest');
-  expect(green.className).toContain('absolute');
-  expect(green.parentElement?.className).toContain('relative');
+  // 2026-12-14 找回版：绿窝图标改为左上角状态列内的普通 img（size-2.5 shrink-0 object-contain），
+  // 不再是 absolute 定位；relative 落在外层蛋卡根节点上，图标自身随状态列纵向堆叠。
+  expect(green.tagName).toBe('IMG');
+  expect(green.className).toContain('size-2.5');
+  expect(green.className).toContain('shrink-0');
+  expect(green.className).toContain('object-contain');
+  expect(green.parentElement?.className).toContain('flex');
+  expect(green.closest('[data-testid="egg-stock-card"]')?.className).toContain('relative');
   const status = within(cardOf('annotated')).getByTestId('egg-card-status');
   expect(status.compareDocumentPosition(green) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(cardOf('annotated'));

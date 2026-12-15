@@ -53,17 +53,17 @@ export function CollectionGroups({
       data-testid="collection-groups"
     >
       {hook.error ? (
-        <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600" data-testid="group-error">
+        <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800" data-testid="group-error">
           {hook.error}
           <button
             type="button"
             onClick={() => void hook.refresh()}
             data-testid="group-error-retry"
-            className="ml-2 underline"
+            className="-my-2 ml-2 inline-flex min-h-[44px] items-center underline"
           >
             重试
           </button>
-          <button type="button" onClick={hook.clearError} className="ml-2 underline">
+          <button type="button" onClick={hook.clearError} className="-my-2 ml-2 inline-flex min-h-[44px] items-center underline">
             知道了
           </button>
         </p>
@@ -122,7 +122,7 @@ function EggHubIntro({ loggedIn, onGoData }: { loggedIn: boolean; onGoData: () =
         type="button"
         onClick={onGoData}
         data-testid="group-go-profile"
-        className="mt-2 min-h-[36px] w-full rounded-lg bg-emerald-600 text-sm font-medium text-white"
+        className="mt-2 min-h-[44px] w-full rounded-lg bg-accent-strong text-sm font-medium text-white"
       >
         {loggedIn ? '去我的 · 游戏数据' : '去登录 / 同步'}
       </button>

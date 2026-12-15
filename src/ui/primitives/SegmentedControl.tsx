@@ -13,6 +13,11 @@ export interface SegmentedControlProps {
   className?: string;
   /** 皮肤：'studio' = 极简工作室（白底胶囊 + 纯黑选中）；默认不变 */
   tone?: 'default' | 'studio' | 'studio-dark';
+  /**
+   * 触区 44px（2026-12-14 设计检查第二批）：只给点名的节选按钮开，默认关。
+   * 用负 margin 抵消视觉增高，排布与 30px 时一致。
+   */
+  touch44?: boolean;
 }
 
 /**
@@ -47,6 +52,7 @@ export function SegmentedControl({
   optionTestId,
   sliderTestId,
   tone = 'default',
+  touch44 = false,
   className = '',
 }: SegmentedControlProps) {
   const studio = tone === 'studio' || tone === 'studio-dark';
@@ -64,6 +70,7 @@ export function SegmentedControl({
       ? STUDIO.segmentOn
       : 'rounded-md bg-white shadow-sm';
 
+  // 2026-12-14 设计检查：未选中态原 slate-500 在浅底仅 4.34:1，改语义 ink-soft。
   return (
     <div
       role="group"
@@ -96,14 +103,16 @@ export function SegmentedControl({
             disabled={option.disabled}
             onClick={() => onValueChange(option.value)}
             data-testid={optionTestId?.(option.value)}
-            className={`relative z-10 min-h-[30px] flex-1 px-2 text-xs disabled:cursor-not-allowed disabled:text-slate-300 ${
+            className={`relative z-10 flex-1 px-2 text-xs disabled:cursor-not-allowed disabled:text-slate-300 ${
+              touch44 ? 'min-h-[44px] -my-2' : 'min-h-[30px]'
+            } ${
               studio
                 ? dark
                   ? on
                     ? 'rounded-full font-semibold text-[color:var(--color-hero)]'
                     : 'rounded-full text-[color:var(--color-hero-sub)]'
                   : `${on ? 'rounded-pill font-semibold text-on-accent' : STUDIO.segmentOff}`
-                : `rounded-md ${on ? 'font-medium text-emerald-700' : 'text-slate-500'}`
+                : `rounded-md ${on ? 'font-medium text-emerald-700' : 'text-ink-soft'}`
             }`}
           >
             {option.label}

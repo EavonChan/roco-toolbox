@@ -1,4 +1,4 @@
-﻿import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { TARGET_MODE_LABELS, type TargetMode } from '../domain/petFilters';
 import {
   effectiveMotherVoices,
@@ -409,7 +409,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               onClick={() => setAccountSelectorOpen((open) => !open)}
               aria-expanded={accountSelectorOpen}
               aria-controls={accountSelectorOpen ? 'dashboard-account-options' : undefined}
-              className="flex min-h-[32px] min-w-0 max-w-full items-center gap-1.5 rounded-full border border-[color:var(--color-hero-line)] bg-transparent pl-1 pr-2.5 text-xs text-[color:var(--color-hero-ink)]"
+              className="-my-1 flex min-h-[44px] min-w-0 max-w-full items-center gap-1.5 rounded-full border border-[color:var(--color-hero-line)] bg-transparent pl-1 pr-2.5 text-xs text-[color:var(--color-hero-ink)]"
               data-testid="dashboard-account-summary"
               title={`${selectedAccountNames.join('、')} (${selectedAccountCount}/${accounts.length})`}
             >
@@ -455,7 +455,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                       disabled={isLastSelected}
                       title={isLastSelected ? '至少保留一个已选账号' : account}
                       onClick={() => toggleAccount(account)}
-                      className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
+                      className={`-my-1 min-h-[44px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
                         selected
                           ? 'border-[color:var(--color-hero-ink)] bg-[color:var(--color-hero-ink)] text-[color:var(--color-hero)]'
                           : 'border-[color:var(--color-hero-line)] bg-transparent text-[color:var(--color-hero-sub)]'
@@ -514,6 +514,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               optionTestId={(value) => `target-mode-${value}`}
               sliderTestId="dashboard-target-mode-slider"
               tone="studio"
+              touch44
               className="w-[120px] shrink-0"
             />
 
@@ -524,7 +525,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               aria-label="目标说明"
               title="目标说明"
               data-testid="dashboard-target-help"
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold ${
+              className={`-m-2 flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold ${
                 targetHelpOpen
                   ? 'border-ink/20 bg-surface-sunken text-ink'
                   : 'border-line bg-surface text-ink-muted'
@@ -661,6 +662,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               optionTestId={(value) => `dashboard-action-${value}`}
               sliderTestId="dashboard-action-slider"
               tone="studio"
+              touch44
               className="w-full"
             />
           </div>
