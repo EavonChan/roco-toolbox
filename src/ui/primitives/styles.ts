@@ -24,7 +24,7 @@ export const HINT = 'text-xs text-slate-500';
  * - xs 28px：芯片、分段、数量、文字动作
  * 导航与弹层主操作仍保留 40~44px 的独立触区。
  */
-export const CONTROL_MD = 'min-h-[36px]';
+export const CONTROL_MD = 'min-h-[44px]';
 export const CONTROL_SM = 'min-h-[32px]';
 export const CONTROL_XS = 'min-h-[28px]';
 
