@@ -55,12 +55,14 @@ const CARD =
   'h-full min-h-[104px] cursor-pointer text-left transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const CHIP = 'inline-flex min-h-5 shrink-0 items-center rounded-chip border border-line bg-surface px-1.5 text-caption font-semibold text-ink-muted';
 const CHIP_ON = 'inline-flex min-h-5 shrink-0 items-center rounded-chip border border-accent-line bg-accent-soft px-1.5 text-caption font-semibold text-accent-strong';
+// 2026-12-14 设计检查：单次 / 持续采集按钮触区补到 44px（负 margin 抵消视觉增高）
 const BTN_WIDE =
-  'inline-flex min-h-8 w-full items-center justify-center rounded-tile border border-accent-line bg-surface px-s2 text-meta font-semibold text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60';
+  'inline-flex min-h-[44px] min-w-[44px] -my-2 w-full items-center justify-center rounded-tile border border-accent-line bg-surface px-s2 py-2 text-meta font-semibold text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60';
 const BTN_WARN =
-  'inline-flex min-h-8 w-full items-center justify-center rounded-tile border border-warn-line bg-warn-soft px-s2 text-meta font-semibold text-warn transition-colors active:bg-warn-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warn';
+  'inline-flex min-h-[44px] min-w-[44px] -my-2 w-full items-center justify-center rounded-tile border border-warn-line bg-warn-soft px-s2 py-2 text-meta font-semibold text-warn transition-colors active:bg-warn-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warn';
 const CARD_PANEL = 'mt-2.5 rounded-card border border-line bg-surface p-s3 shadow-card';
-const SEG_BASE = 'flex-1 rounded-sm py-1 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+// 2026-12-14 设计检查：战斗 / 跑图小分段触区补到 44×44（负 margin 抵消视觉增高）
+const SEG_BASE = 'flex-1 min-h-[44px] min-w-[44px] -my-2 rounded-sm py-2 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const SEG_ON = `${SEG_BASE} bg-surface font-semibold text-accent-strong shadow-card`;
 const SEG_OFF = `${SEG_BASE} text-ink-muted`;
 
@@ -407,7 +409,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
                 event.stopPropagation();
                 toggleRowPanel('history');
               }}
-              className="mt-s1 self-start rounded-sm text-meta text-ink-soft transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="mt-s1 flex min-h-[44px] min-w-[44px] -my-2 items-center self-start rounded-sm px-1 py-2 text-meta text-ink-soft transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               历史 {history.length} 条 ›
             </button>
@@ -459,7 +461,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
                   event.stopPropagation();
                   ctx.onGoNearby();
                 }}
-                className="shrink-0 rounded-sm text-caption font-normal text-ink-muted transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="flex min-h-[44px] min-w-[44px] shrink-0 -my-2 items-center rounded-sm px-1 py-2 text-caption font-normal text-ink-muted transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 完整列表 ›
               </button>

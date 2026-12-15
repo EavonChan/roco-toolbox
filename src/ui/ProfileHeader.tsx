@@ -42,16 +42,18 @@ export interface ProfileHeaderProps {
   notice?: ReactNode;
 }
 
+// 2026-12-14 复验收尾：原 41×43 差 1px 到 44 触区，显式补 min-w
 const BTN =
-  'inline-flex min-h-touch shrink-0 items-center justify-center rounded-tile px-s2 text-meta font-semibold transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+  'inline-flex min-h-[45px] min-w-[44px] shrink-0 items-center justify-center rounded-tile px-s2 text-meta font-semibold transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 /** 原型 `.btn`：白底 + 绿色字描边；`.btn.primary`：绿底白字 */
 const BTN_SOFT = `${BTN} border border-accent-line bg-surface text-accent-strong`;
-const BTN_PRIMARY = `${BTN} border border-accent bg-accent text-on-accent active:bg-accent-strong`;
+// 2026-12-14 设计检查：白字按钮底色改 accent-strong（emerald-700）
+const BTN_PRIMARY = `${BTN} border border-accent-strong bg-accent-strong text-on-accent active:bg-accent-strong`;
 const BTN_ACTIVE = ' ring-2 ring-accent-line';
 
 /** 角色 chip：原型 `.role-chip`（10px、米白底、行内昵称）。 */
 const ROLE_CHIP =
-  'inline-flex min-h-5 items-center gap-0.5 rounded-chip border border-line bg-surface px-1.5 text-caption text-ink-soft';
+  'inline-flex min-h-touch min-w-[44px] -my-2 items-center gap-0.5 rounded-chip border border-line bg-surface px-1.5 text-caption text-ink-soft';
 
 export function ProfileHeader({
   snapshots,
@@ -99,7 +101,8 @@ export function ProfileHeader({
           onClick={onGoIdentity}
           data-testid="profile-header-identity"
           aria-label="我的身份"
-          className="min-w-0 flex-1 text-left"
+          // 2026-12-14 复验收尾：账号名按钮实算只有 16px 高，补到 44×44 触区
+          className="flex min-h-[44px] min-w-[44px] flex-1 items-center text-left"
         >
           <span
             className="block truncate text-body font-semibold leading-tight text-ink-strong"
