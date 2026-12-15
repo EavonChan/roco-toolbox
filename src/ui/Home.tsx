@@ -79,7 +79,7 @@ function HomeRefreshBar({ refresh }: { refresh: HomeRefreshController }) {
         <button
           type="button"
           onClick={finish}
-          className="min-h-[28px] rounded-lg border border-emerald-500 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"
+          className="min-h-[44px] -my-2 rounded-lg border border-emerald-500 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"
           data-testid="home-refresh-finish"
         >
           完成刷新
@@ -89,7 +89,7 @@ function HomeRefreshBar({ refresh }: { refresh: HomeRefreshController }) {
         type="button"
         onClick={stage === 'waiting' ? cancel : start}
         disabled={!available || busy}
-        className="min-h-[28px] shrink-0 whitespace-nowrap rounded-lg border border-slate-200 px-2 text-[11px] font-medium text-slate-600 disabled:text-slate-300"
+        className="min-h-[44px] -my-2 shrink-0 whitespace-nowrap rounded-lg border border-slate-200 px-2 text-[11px] font-medium text-slate-600 disabled:text-slate-300"
         data-testid="home-refresh-start"
       >
         {stage === 'waiting' ? '取消' : label}
@@ -101,7 +101,7 @@ function HomeRefreshBar({ refresh }: { refresh: HomeRefreshController }) {
         aria-expanded={helpOpen}
         aria-controls={helpOpen ? 'home-refresh-hint' : undefined}
         title={hint}
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold text-slate-500 hover:border-emerald-400 hover:text-emerald-700"
+        className="flex h-6 w-6 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold text-slate-500 hover:border-emerald-400 hover:text-emerald-700 -m-2.5"
         data-testid="home-refresh-help"
       >
         ?
@@ -191,7 +191,7 @@ function AccountHome({
             {home.roomLevel ? <span>· 房间 {home.roomLevel} 级</span> : null}
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                eggCount > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'
+                eggCount > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'
               }`}
               data-testid="home-egg-count"
             >
@@ -236,7 +236,7 @@ function AccountHome({
       <div className="mt-3" data-testid="home-pair-cards">
         <div className="flex items-baseline justify-between gap-2">
           <div className="text-xs font-medium text-slate-500">配窝卡片</div>
-          <div className="text-[10px] text-slate-400">按游戏实际配对</div>
+          <div className="text-meta text-ink-muted">按游戏实际配对</div>
         </div>
         {home.layEggCouples.length === 0 ? (
           <p className={HINT} data-testid="home-no-pairs">
