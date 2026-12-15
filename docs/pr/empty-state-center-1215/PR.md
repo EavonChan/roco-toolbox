@@ -4,7 +4,7 @@
 
 收集、种公矩阵、换蛋三个页面的「还没有数据」空态，按用户标注改为**只保留居中的「去采集 / 同步」按钮**（种公页为「去看板选目标」，换蛋页为「去计划添加」），移除原「还没有数据」标题与引导文案。
 
-源码 12 个文件（另 1 个 `src/index.css` 只加 8 行居中规则）：
+源码 13 个文件（其中 `src/index.css` 只加 9 行居中规则）：
 
 1. **原语** — `src/ui/primitives/StateNotice.tsx`
    - `title` 改为可选（空态不传标题；其它调用点照旧输出标题）；
@@ -69,7 +69,7 @@ $ node node_modules/vitest/vitest.mjs run src/ui/EmptyState.test.tsx src/ui/MyPe
 
 ## 越界声明
 
-- 超出仓库 CONTRIBUTING 的 ≤8 文件 / ≤400 行：12 个代码文件 / +331 −40。**用户明确要求按功能拆分且单 PR ≤15 文件 / ≤1500 行**，本次按用户口径（覆盖仓库协议）。
+- 超出仓库 CONTRIBUTING 的 ≤8 文件 / ≤400 行：13 个代码文件 / +331 −40。**用户明确要求按功能拆分且单 PR ≤15 文件 / ≤1500 行**，本次按用户口径（覆盖仓库协议）。
 - 依赖 #103 / #104（见上），本 PR 不自带 #103 / #104 的文件。
 - 未发版、未改线上。
 
@@ -77,5 +77,5 @@ $ node node_modules/vitest/vitest.mjs run src/ui/EmptyState.test.tsx src/ui/MyPe
 
 - 工作区：`D:\Code\roco-toolbox-clone`
 - 分支：`EavonChan:friend/empty-state-center-1215` → `test`
-- 规模：12 个代码文件，+331 / −40 行（截图与 `docs/` 证据不计入）
+- 规模：13 个代码文件，+331 / −40 行（截图与 `docs/` 证据不计入）
 - 基线：`origin/test` @ `06ca35de`
