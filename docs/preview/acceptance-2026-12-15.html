@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>验收单 · 2026-12-15（测试站）</title>
+<style>
+  :root{ --bg:#f1f5f9; --card:#fff; --ink:#0f172a; --sub:#64748b; --line:#e2e8f0; --ok:#16a34a; --new:#2563eb; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--ink)}
+  .wrap{max-width:760px;margin:0 auto;padding:14px 12px 48px}
+  h1{font-size:19px;margin:6px 0 4px}
+  h2{font-size:15px;margin:18px 0 8px}
+  .sub{color:var(--sub);font-size:12px;margin:0 0 12px;line-height:1.6}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .kv{font-size:12px;color:var(--sub);line-height:1.8}
+  .kv b{color:var(--ink)}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:11.5px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left;vertical-align:top}
+  th{color:var(--sub);font-weight:600;font-size:11.5px}
+  .tag{display:inline-block;font-size:10.5px;border-radius:999px;padding:1px 7px;white-space:nowrap}
+  .t-new{background:#eff6ff;color:#1d4ed8}
+  .t-old{background:#ecfdf5;color:#047857}
+  .t-wait{background:#fef3c7;color:#b45309}
+  ol.steps{padding-left:20px;margin:6px 0;font-size:13px;line-height:1.9}
+  .step{font-weight:600}
+  .exp{color:#047857}
+  .warn{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;font-size:12px;color:#92400e;line-height:1.7;margin:10px 0}
+  .linkbutton{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:600}
+  .muted{font-size:11.5px;color:var(--sub)}
+  label.ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.7;margin:6px 0}
+  label.ck input{margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>验收单 · 测试站 2026-12-15</h1>
+  <p class="sub">给用户当轮验收用。所有内容已上线测试站，你按下面逐条点一遍；不对的地方直接用页面上的标注工具点上去，我照标注改。</p>
+
+  <div class="card">
+    <a class="linkbutton" href="https://test.roco-toolbox.pages.dev/?v=1215" target="_blank" rel="noreferrer">打开测试站（带新时间戳，避免旧缓存）</a>
+    <p class="muted" style="margin-top:8px">香港站同版本：<code>https://xbzs.fun/test/</code></p>
+  </div>
+
+  <div class="card kv">
+    <b>这一版是什么</b><br/>
+    <code>origin/test = e6458eb</code>（含朋友 PR #104 / S46）<br/>
+    CF bundle：<code>index-BTCfF8k-.js</code>（1,281,375 B）<br/>
+    香港 bundle：<code>index-BO5WHvzB.js</code>（1,281,447 B，md5 <code>91ac888d…feda6</code> 远端=本地）<br/>
+    测试：`tsc -b` 0；全量 <b>272 文件 / 2588 条</b>（2 skipped）；定向 4 文件 / 83 条
+  </div>
+
+  <h2>一、本轮新上线的（PR #104 / S46）</h2>
+  <div class="card">
+    <table>
+      <tr><th>项</th><th>改了什么</th><th>状态</th></tr>
+      <tr><td>横屏卡标签</td><td>手机横屏（约 887×361 这类）收集页卡片第一行滑块，从「编号 / 蛋组」改成「<b>身高 / 体重</b>」；卡面左列跟着变，蛋组不再画在横屏卡上</td><td><span class="tag t-new">新上线</span></td></tr>
+      <tr><td>详情行去重</td><td>卡上信息行不再重复显示同一项（详情行与标签重复时去掉）</td><td><span class="tag t-new">新上线</span></td></tr>
+      <tr><td>宽横屏滑块同步</td><td>宽屏（1180 宽那档）滑块与卡面同步为身高/体重，不再有「点了没反应」的死控件</td><td><span class="tag t-new">新上线</span></td></tr>
+    </table>
+  </div>
+
+  <h2>二、怎么验（逐条打勾）</h2>
+  <div class="card">
+    <label class="ck"><input type="checkbox" /> <span><span class="step">1. 横屏卡标签</span>：手机横屏打开「我的 / 收集」，卡片第一行滑块切到「身高 / 体重」→ 卡面显示的是身高/体重数值，不是编号/蛋组。<span class="exp">期望：切换立即生效、卡面同步。</span></span></label>
+    <label class="ck"><input type="checkbox" /> <span><span class="step">2. 竖屏卡不受影响</span>：竖屏（390 宽）收集页卡仍按原来口径（编号/蛋组标签还在、不显示蛋组？按你之前定的来）。<span class="exp">期望：竖屏与横屏两套标签互不干扰。</span></span></label>
+    <label class="ck"><input type="checkbox" /> <span><span class="step">3. 详情行不重复</span>：点开某张卡的详情，看有没有同一项信息出现两次。<span class="exp">期望：不再重复。</span></span></label>
+    <label class="ck"><input type="checkbox" /> <span><span class="step">4. 宽横屏 1180</span>：把窗口拉到约 1180 宽，滑块切换身高/体重 → 卡面跟着变。<span class="exp">期望：没有「点了没反应」。</span></span></label>
+  </div>
+
+  <h2>三、上一轮已上线、一并可复查（#102 等）</h2>
+  <div class="card">
+    <table>
+      <tr><th>项</th><th>期望</th><th>状态</th></tr>
+      <tr><td>横屏主导航竖排</td><td>横屏时左侧主导航页签纵向排列，滑块上下移动（不再是横排）</td><td><span class="tag t-old">已上线</span></td></tr>
+      <tr><td>选择亲本弹层</td><td>配对卡一行两列（母/公按性别粉/蓝）；候选一行三列，蛋组/性别/性格/100dB/高100%/重100% 全保留不截断；无「搜索」、无「只看满分」、无「只看绿窝」；声音顺序 婉转声→粗嗓门→+100→-100；种公空态「选好母本后自动匹配」</td><td><span class="tag t-old">已上线</span></td></tr>
+      <tr><td>蛋卡绿窝标</td><td>绿窝在标签下方，且不把蛋图/名字/数值顶下去</td><td><span class="tag t-old">已上线</span></td></tr>
+      <tr><td>集市搜索框</td><td>集市/货架/订单三个搜索框都能看到「搜索蛋名」（394 宽不裁）</td><td><span class="tag t-old">已上线</span></td></tr>
+      <tr><td>聚合卡状态条</td><td>「N 颗在售 / 已挂出 / 待认领」左右铺满、末条底部到边</td><td><span class="tag t-old">已上线</span></td></tr>
+    </table>
+  </div>
+
+  <h2>四、还没做 / 待处理</h2>
+  <div class="card">
+    <table>
+      <tr><th>项</th><th>状态</th></tr>
+      <tr><td>PR #103（卡面字号 10px / 对比度 / 母本卡自适应列，S47–S51）</td><td><span class="tag t-wait">已派 S30</span>：产品代码照搬，修它漏改的 6 条旧断言后合入</td></tr>
+      <tr><td>PR #99 / #100 / #101（12-13 三条）</td><td><span class="tag t-wait">建议关闭</span>：内容已随 #98 合入并上线</td></tr>
+      <tr><td>批量流 UI（左列配对卡 + 多选蛋 + 完成栏 + 推算不符提醒）</td><td><span class="tag t-wait">在办</span>（服务端已就绪未合）</td></tr>
+      <tr><td>正式站发版</td><td><span class="tag t-wait">等你一句「发」</span>：需先合 test→release（10 个冲突）</td></tr>
+    </table>
+  </div>
+
+  <div class="warn">
+    <b>看之前先强刷一次</b>：测试站是 PWA，旧 JS 可能还在缓存里。打开时用 <code>?v=1215</code>（或换任意新数字）；还不行就关掉标签页重开 / 清站点数据。看到旧界面先别标，强刷后确认仍在再标。
+  </div>
+
+  <div class="card kv">
+    <b>怎么反馈</b><br/>
+    直接用页面上的标注工具点问题块、写备注（这是最省事的，我照标注定位到 testid）；<br/>
+    或者直接说「哪一屏 + 哪句话」，我照样能查。
+  </div>
+</div>
+</body>
+</html>
