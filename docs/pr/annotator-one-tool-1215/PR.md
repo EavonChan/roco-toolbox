@@ -2,7 +2,7 @@
 
 ## 改了什么
 
-3 个文件（`docs/preview/mobile-annotator.css` 是 `tools/annotator/mobile-annotator.css` 的同步副本，不算代码）：
+2 个代码文件（`docs/preview/mobile-annotator.css` 是 `tools/annotator/mobile-annotator.css` 的同步副本，属证据）：
 
 1. `tools/annotator/annotator.js`
    - 取消「桌面（>600px）不介入」的分支：所有宽度都用悬浮按钮 + 底部抽屉，避免与页面原有顶栏 / 右侧列表两套标注工具同时出现；
@@ -32,7 +32,7 @@
 
 ## 验证
 
-在 `origin/test` 基线 + 本 PR 3 个文件上（独立 worktree）：
+在 `origin/test` 基线 + 本 PR 2 个代码文件上（独立 worktree）：
 
 ```text
 $ node node_modules/typescript/bin/tsc -b
@@ -48,12 +48,12 @@ EXIT=0
 
 ## 越界声明
 
-- 3 个文件（2 个代码 + 1 个同步 CSS）/ +59 / −70；其中 `docs/preview/mobile-annotator.css` 算证据，代码文件 2 个；
+- 2 个代码文件（`tools/annotator/annotator.js` + `tools/annotator/mobile-annotator.css`）/ +31 / −47；同步副本 `docs/preview/mobile-annotator.css` 属证据（+28 / −23），不计入代码额度；
 - 未改 `.github/`、未改发版脚本、未发版、未改线上。
 
 ## 归属工作区
 
 - 工作区：`D:\Code\roco-toolbox-clone`
 - 分支：`EavonChan:friend/annotator-one-tool-1215` → `test`
-- 规模：2 个代码文件（+ 1 个同步 CSS），+59 / −70 行
+- 规模：2 个代码文件，+31 / −47 行（另有同步 CSS 证据）
 - 基线：`origin/test` @ `06ca35dee`
