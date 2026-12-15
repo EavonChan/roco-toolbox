@@ -315,7 +315,8 @@ describe('MyPets', () => {
     expect(
       eggGroupOption.parentElement,
     ).toHaveClass('grid-cols-4');
-    expect(eggGroupOption).toHaveClass('text-[10px]');
+    // 2026-12-14 设计检查：inline 档筛选选项已由 text-[10px] 收敛为 text-meta（FilterAccordion.tsx:214）
+    expect(eggGroupOption).toHaveClass('text-meta');
     const eggGroupModes = screen.getByTestId('egg-group-match-mode');
     // 模式切换在二级卡片里独占一行，上下留白更足
     expect(eggGroupModes.parentElement).toHaveClass('mb-2', 'w-full');
@@ -460,12 +461,23 @@ describe('MyPets', () => {
   });
 
   describe('MyPets 空态', () => {
+    test('EC1 修正：没有任何账号（早退分支）→ 空态整块带居中容器（用户标注路径 main > div.rounded-xl）', () => {
+      view.accounts = [];
+      render(<MyPets />);
+      // 早退分支的 <main> 直接子元素就是空态块（对应用户标注 main.mx-auto.max-w-md > div.rounded-xl）
+      expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+      expect(screen.getByTestId('empty-state').closest('.home-empty-center')).not.toBeNull();
+      expect(screen.getByTestId('empty-state').closest('.collection-empty-center')).not.toBeNull();
+    });
+
     test('导过账号但一只精灵都没有 → 空态带「去导入」入口，不再让人去取消标签', () => {
       view.owned = [];
       view.all = [];
       const onGoImport = vi.fn();
       render(<MyPets onGoImport={onGoImport} />);
       expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+      // EC1（2026-12-15）：无数据空态整块要放在页面正中，外层带居中容器
+      expect(screen.getByTestId('empty-state').closest('.home-empty-center')).not.toBeNull();
       expect(screen.queryByText('没有符合条件的精灵')).toBeNull();
       fireEvent.click(screen.getByTestId('empty-go-import'));
       expect(onGoImport).toHaveBeenCalledTimes(1);
@@ -487,5 +499,94 @@ describe('MyPets', () => {
     view.accounts = ['账号甲'];
     expect(() => rerender(<MyPets />)).not.toThrow();
     expect(screen.getByTestId('collection-inventory')).toBeTruthy();
+  });
+});
+
+/**
+ * 2026-12-14 用户口径：横屏收集页首行「编号 / 蛋组」滑块换成「身高 | 体重」，视觉形式不变；
+ * 蛋组不再画到横屏卡上；竖屏卡完全不变。横屏卡本体在 PetList.test.tsx / PetCard.test.tsx。
+ */
+describe('横屏首行「身高 | 体重」滑块（AC-1/AC-3/R-3）', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    // 横屏：usePhoneLandscape 的 query 就是 (orientation: landscape)
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  });
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  test('AC-1 首行滑块是「身高 / 体重」，不再是「编号 / 蛋组」', () => {
+    render(<MyPets />);
+    const row = screen.getByTestId('inventory-row-1');
+    expect(row).toHaveTextContent('身高');
+    expect(row).toHaveTextContent('体重');
+    expect(row).not.toHaveTextContent('编号');
+    expect(row).not.toHaveTextContent('蛋组');
+    expect(screen.getByTestId('card-label-toggle')).toBeInTheDocument();
+    expect(screen.getByTestId('card-label-height')).toBeInTheDocument();
+    expect(screen.getByTestId('card-label-weight')).toBeInTheDocument();
+  });
+
+  test('AC-3 默认选中身高，点「体重」后切换选中态', () => {
+    render(<MyPets />);
+    expect(screen.getByTestId('card-label-height')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-weight')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByTestId('card-label-weight'));
+    expect(screen.getByTestId('card-label-weight')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-height')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('R-3 蛋组筛选入口仍在，只是不上卡', () => {
+    render(<MyPets />);
+    // 左侧筛选栏的蛋组维度不受影响
+    expect(screen.getByTestId('inventory-filter-rail')).toBeInTheDocument();
+    expect(screen.queryByTestId('card-label-eggGroup')).toBeNull();
+  });
+});
+
+/**
+ * 2026-12-15 回归：宽横屏（≥1120）卡片已经按 labelMetric 画「高…」，
+ * 但筛选栏还是「编号 / 蛋组」——点了没有任何效果，是个死控件。
+ * 判据：卡面出现身高/体重文字时，滑块必须是「身高 / 体重」。
+ */
+describe('宽横屏卡片标签与滑块一致（R-4）', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    cleanup();
+  });
+
+  test('R-4 宽横屏（非手机横屏）滑块是「身高 / 体重」，不是「编号 / 蛋组」', () => {
+    // 只命中 useLandscape / useWideLandscape 的宽横屏查询，不命中 usePhoneLandscape
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('landscape') && query.includes('1120') ? true : query === '(orientation: landscape)',
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+
+    render(<MyPets />);
+    const toggle = screen.getByTestId('card-label-toggle');
+    expect(toggle).toHaveTextContent('身高');
+    expect(toggle).toHaveTextContent('体重');
+    expect(toggle).not.toHaveTextContent('编号');
+    expect(toggle).not.toHaveTextContent('蛋组');
   });
 });

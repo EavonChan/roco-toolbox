@@ -4,6 +4,7 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
 import { PetAvatar } from '../PetAvatar';
 import { ModalSurface } from '../primitives/ModalSurface';
+import { EmptyState } from '../EmptyState';
 import { Button } from '../primitives/Button';
 import { SearchField } from '../primitives/SearchField';
 import { EggDemandCard } from './EggDemandCard';
@@ -340,7 +341,7 @@ export function EggMatchingHub({
   // 计划收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
   const planAction = (
     <div className="flex items-center justify-end">
-      <Button variant="text" size="sm" disabled={!onGoPlan} onClick={onGoPlan}>
+      <Button variant="text" size="sm" className="-my-2 min-h-[44px]" disabled={!onGoPlan} onClick={onGoPlan}>
         去计划添加
       </Button>
     </div>
@@ -363,7 +364,7 @@ export function EggMatchingHub({
       ))}
     </div>
   ) : (
-    <div className={empty}>还没有想收的精灵</div>
+    <EmptyState actionLabel="去计划添加" onGoImport={onGoPlan} />
   );
   const doneCards = completed.length ? (
     <div className="egg-demand-grid grid grid-cols-4 gap-1" data-testid="egg-hub-done-grid">
@@ -405,8 +406,8 @@ export function EggMatchingHub({
           onClick={() => setPlanStatus(value)}
           className={
             planStatus === value
-              ? 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] font-semibold text-emerald-700 relative z-10'
-              : 'min-h-[24px] rounded-lg px-1.5 text-[10.5px] text-slate-500 relative z-10'
+              ? '-my-2 min-h-[44px] rounded-lg px-1.5 text-[10.5px] font-semibold text-emerald-700 relative z-10'
+              : '-my-2 min-h-[44px] rounded-lg px-1.5 text-[10.5px] text-slate-500 relative z-10'
           }
         >
           <span>{label}</span>
@@ -462,15 +463,15 @@ export function EggMatchingHub({
       {stock.syncError ? (
         <div role="alert" className="flex items-center justify-between rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
           <span>蛋仓同步失败：{stock.syncError}</span>
-          <Button size="sm" variant="text" disabled={api.busy} onClick={stock.retrySync}>
+          <Button size="sm" variant="text" className="-my-2 min-h-[44px]" disabled={api.busy} onClick={stock.retrySync}>
             重试同步
           </Button>
         </div>
       ) : null}
       {api.error || error ? (
-        <div role="alert" className="flex items-center justify-between rounded-lg bg-rose-50 p-2 text-xs text-rose-700">
+        <div role="alert" className="flex items-center justify-between rounded-lg bg-rose-50 p-2 text-xs text-rose-800">
           <span>{error || api.error}</span>
-          <Button variant="text" size="sm" onClick={() => void api.refresh()}>
+          <Button variant="text" size="sm" className="-my-2 min-h-[44px]" onClick={() => void api.refresh()}>
             重试
           </Button>
         </div>

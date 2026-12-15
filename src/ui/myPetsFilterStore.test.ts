@@ -293,6 +293,48 @@ describe('竖屏卡显示开关（体重/身高、蛋组）', () => {
   });
 });
 
+describe('横屏卡标签身高/体重（ 2026-12-14）', () => {
+  test('AC-7 默认身高；切到体重后写盘、重开可读回', async () => {
+    const store = await import('./myPetsFilterStore');
+    expect(store.getMyPetsCardLabelMetric()).toBe('height');
+    store.setMyPetsCardLabelMetric('weight');
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').cardLabelMetric).toBe('weight');
+
+    vi.resetModules();
+    const reopened = await import('./myPetsFilterStore');
+    expect(reopened.getMyPetsCardLabelMetric()).toBe('weight');
+  });
+
+  test('AC-9 旧数据的 cardLabel=eggGroup 不影响横屏标签（仍为身高），竖屏语义不变', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ cardLabel: 'eggGroup' }));
+    const store = await import('./myPetsFilterStore');
+    expect(store.getMyPetsCardLabelMetric()).toBe('height');
+    // 竖屏卡的「编号 / 蛋组」语义保留，未被覆盖
+    expect(store.getMyPetsCardLabel()).toBe('eggGroup');
+  });
+
+  test('脏值 cardLabelMetric 退回身高', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ cardLabelMetric: 'bogus' }));
+    const store = await import('./myPetsFilterStore');
+    expect(store.getMyPetsCardLabelMetric()).toBe('height');
+  });
+
+  test('默认值不落盘（保持存量 localStorage 干净）', async () => {
+    const store = await import('./myPetsFilterStore');
+    store.setMyPetsCardLabelMetric('height');
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).not.toHaveProperty('cardLabelMetric');
+  });
+
+  test('重置只清精灵背包的标签时，横屏标签回身高', async () => {
+    const store = await import('./myPetsFilterStore');
+    store.setMyPetsCardLabelMetric('weight');
+    store.clearInventoryFilters();
+    expect(store.getMyPetsCardLabelMetric()).toBe('weight');
+    store.resetMyPetsFiltersForTest();
+    expect(store.getMyPetsCardLabelMetric()).toBe('height');
+  });
+});
+
 /**
  * 2026-12-02 用户报障：收集页精灵背包只能显示 20 只、滑不动。
  * 根因是每次 store 通知都返回新的 heightRange 对象，依赖它的 visiblePets
