@@ -53,7 +53,7 @@ export function CollectionGroups({
       data-testid="collection-groups"
     >
       {hook.error ? (
-        <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600" data-testid="group-error">
+        <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800" data-testid="group-error">
           {hook.error}
           <button
             type="button"
@@ -118,11 +118,12 @@ function EggHubIntro({ loggedIn, onGoData }: { loggedIn: boolean; onGoData: () =
           ? '这个账号还没有同步到蛋仓数据。先在「我的 · 游戏数据」采集或同步一次，蛋仓、货架和订单都会出现在这里。'
           : '登录并同步后，蛋仓、货架和订单都在这里。'}
       </p>
+      {/* 2026-12-14 设计检查：白字按钮底色改 accent-strong，触区 44px */}
       <button
         type="button"
         onClick={onGoData}
         data-testid="group-go-profile"
-        className="mt-2 min-h-[36px] w-full rounded-lg bg-emerald-600 text-sm font-medium text-white"
+        className="mt-2 min-h-[36px] w-full rounded-lg bg-accent-strong text-sm font-medium text-white"
       >
         {loggedIn ? '去我的 · 游戏数据' : '去登录 / 同步'}
       </button>

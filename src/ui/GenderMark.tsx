@@ -13,12 +13,12 @@ export function GenderMark({ gender }: GenderMarkProps) {
     gender === '公'
       ? 'bg-sky-100 text-sky-700'
       : gender === '母'
-        ? 'bg-pink-100 text-pink-600'
-        : 'bg-slate-100 text-slate-500';
+        ? 'bg-pink-100 text-pink-800'
+        : 'bg-slate-100 text-slate-600';
   const mark = gender === '公' ? '♂' : gender === '母' ? '♀' : '?';
   return (
     <span
-      className={`inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-full align-middle text-[9px] leading-none ${tone}`}
+      className={`inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-full align-middle text-[10px] leading-none ${tone}`}
       title={gender === '未知' ? '性别未知' : gender}
     >
       {mark}
