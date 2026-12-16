@@ -478,6 +478,7 @@ describe('NestPlanCard 配窝建议（2026-11-18）', () => {
 
     const cards = screen.getAllByTestId('breed-pet-card');
     expect(cards[0]).toHaveTextContent('蹦蹦种子_海神球形态');
+    // 2026-12-14 找回版：长名/中文名统一收敛到 text-[10px]（NestPlanCard.tsx:362-364），短名仍 text-[11px]
     expect(cards[0].querySelector('h4')?.className).toContain('text-[10px]');
     expect(cards[1]).toHaveTextContent('公兽');
     expect(cards[1].querySelector('h4')?.className).toContain('text-[11px]');
