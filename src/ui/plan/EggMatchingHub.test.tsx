@@ -32,6 +32,24 @@ test('uses approved hub levels and species names, with stock as a utility entry'
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
 });
 
+test('EC1d：主列表空态只剩「去计划添加」按钮，点它调用 onGoPlan', () => {
+  const onGoPlan = vi.fn();
+  // 临时清空需求，让 visible.length === 0，命中「还没有想收的精灵」主列表空态
+  const saved = state.demands;
+  try {
+    (state as { demands: typeof state.demands }).demands = [];
+    render(<EggMatchingHub {...props} onGoPlan={onGoPlan} />);
+    expect(screen.queryByText('还没有想收的精灵')).toBeNull();
+    // 空态里的按钮带 empty-go-import 锚点（页面顶部还有一个同名「去计划添加」入口）
+    const btn = screen.getByTestId('empty-go-import');
+    expect(btn).toHaveTextContent('去计划添加');
+    fireEvent.click(btn);
+    expect(onGoPlan).toHaveBeenCalledTimes(1);
+  } finally {
+    (state as { demands: typeof state.demands }).demands = saved;
+  }
+});
+
 test('竖屏搜索框与「去计划添加」在同一行', () => {
   render(<EggMatchingHub {...props} onGoPlan={() => {}} />);
   const row = screen.getByTestId('egg-hub-search-row');
@@ -349,5 +367,78 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     expect(screen.getByTestId('egg-hub-scope')).toHaveAttribute('data-collapsed', 'true');
     expect(window.localStorage.getItem('roco.swapRailCollapsed')).toBe('1');
 
+  });
+
+  test('横屏进蛋仓：右侧换蛋标题栏保留，蛋仓高亮，标题栏还能切回计划收集', () => {
+    setOrientation(true);
+    const previous = state.eggs;
+    state.eggs = [{
+      id: 'stock-egg',
+      accountId: 'a',
+      gameAccountKey: '',
+      accountName: '我',
+      eggGameId: 3227,
+      nature: '固执',
+      body: '大块头',
+      voice: '婉转声',
+      kind: 'ordinary',
+      status: 'available',
+      listed: false,
+      location: 'bag',
+      provenance: 'self-bred',
+      confidence: 'manual',
+      labelSource: 'manual',
+      parents: {
+        mother: { id: 'm-1', gameId: 3227, name: '母本', nature: '开朗', body: '大块头', voice: '婉转声' },
+        confirmed: true,
+      },
+      lastConfirmedAt: 0,
+    }];
+    try {
+      render(<EggMatchingHub {...props} snapshots={[{ accountName: '我', gameId: 1, accountKey: 'uid:1', exportedAt: '2026-12-08T00:00:00.000Z', importedAt: '2026-12-08T00:00:00.000Z', pets: [], eggInventoryComplete: true, eggs: [{ petName: '菊花梨', weightGrams: 40_000, obtainedAt: '2026-12-08T00:00:00.000Z', externalEggId: 'e1', speciesPetId: 3227 }] }]} />);
+      fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
+
+      expect(screen.getByTestId('egg-store-page')).toHaveClass('egg-store-landscape-shell');
+      const rail = screen.getByTestId('egg-hub-rail');
+      expect(within(rail).getByTestId('egg-hub-entry-stock')).toHaveAttribute('aria-pressed', 'true');
+      expect(within(rail).getByTestId('egg-hub-tab-mine')).toHaveAttribute('aria-pressed', 'false');
+      expect(within(rail).getByTestId('egg-hub-tab-market')).toHaveAttribute('aria-pressed', 'false');
+      expect(within(rail).getByTestId('egg-hub-rail-toggle')).toHaveTextContent('收起筛选');
+
+      // 蛋卡上方控件全在右侧筛选列；主区只留蛋卡网格
+      const side = screen.getByTestId('egg-store-side-filters');
+      expect(within(side).getByTestId('egg-store-tabs')).toBeTruthy();
+      expect(within(side).getByTestId('egg-stock-search')).toBeTruthy();
+      expect(within(side).getByTestId('egg-batch-list')).toBeTruthy();
+      expect(within(side).getByTestId('egg-stock-only-tradable')).toBeTruthy();
+      expect(within(side).getByTestId('egg-stock-tools-toggle')).toBeTruthy();
+      expect(within(side).queryByTestId('egg-stock-grid')).toBeNull();
+      // 测试蛋未满可上架条件：关掉「只看可上架」让卡片进入网格
+      fireEvent.click(within(side).getByTestId('egg-stock-only-tradable'));
+      const main = screen.getByTestId('egg-store-main');
+      expect(within(main).getByTestId('egg-stock-grid')).toBeTruthy();
+      expect(within(main).queryByTestId('egg-store-tabs')).toBeNull();
+      expect(within(main).queryByTestId('egg-stock-search')).toBeNull();
+      expect(within(main).queryByTestId('egg-batch-list')).toBeNull();
+
+      // 标题栏的「收起筛选」收起整列，主区加宽；再点一次恢复
+      fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));
+      expect(screen.queryByTestId('egg-store-side-filters')).toBeNull();
+      expect(screen.getByTestId('egg-store-page')).toHaveAttribute('data-collapsed', 'true');
+      fireEvent.click(screen.getByTestId('egg-hub-rail-toggle'));
+      expect(screen.getByTestId('egg-store-side-filters')).toBeTruthy();
+
+      fireEvent.click(within(rail).getByTestId('egg-hub-tab-mine'));
+      expect(screen.queryByTestId('egg-store-page')).toBeNull();
+      expect(screen.getByTestId('egg-hub-tab-mine')).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
+      const stockRailAgain = screen.getByTestId('egg-hub-rail');
+      fireEvent.click(within(stockRailAgain).getByTestId('egg-hub-tab-market'));
+      expect(screen.queryByTestId('egg-store-page')).toBeNull();
+      expect(screen.getByTestId('egg-hub-tab-market')).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      state.eggs = previous;
+    }
   });
 });
