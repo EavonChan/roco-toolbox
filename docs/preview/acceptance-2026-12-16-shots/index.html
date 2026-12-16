@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>验收单（带标注截图）· 2026-12-16</title>
+<style>
+  :root{ --bg:#f1f5f9; --card:#fff; --ink:#0f172a; --sub:#64748b; --line:#e2e8f0; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--ink)}
+  .wrap{max-width:860px;margin:0 auto;padding:14px 12px 48px}
+  h1{font-size:19px;margin:6px 0 4px}
+  h2{font-size:15px;margin:20px 0 8px}
+  .sub{color:var(--sub);font-size:12px;margin:0 0 10px;line-height:1.7}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+  .shot{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:12px 0}
+  .shot h3{font-size:13.5px;margin:2px 0 6px}
+  .shot img{width:100%;height:auto;border:1px solid #e2e8f0;border-radius:10px;display:block;cursor:zoom-in}
+  .legend{font-size:12.5px;line-height:1.85;color:#334155;margin:8px 0 0;padding-left:0;list-style:none}
+  .legend li{margin:2px 0}
+  .num{display:inline-flex;min-width:18px;height:18px;line-height:18px;justify-content:center;background:#ef4444;color:#fff;border-radius:9px;font-size:11px;font-weight:700;margin-right:5px;padding:0 3px}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:11.5px}
+  .kv{font-size:12px;color:var(--sub);line-height:1.8}
+  .kv b{color:var(--ink)}
+  .warn{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;font-size:12px;color:#92400e;line-height:1.7;margin:10px 0}
+  .linkbutton{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:600}
+  .muted{font-size:11.5px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>验收单（带标注截图）· 测试站 2026-12-16</h1>
+  <p class="sub">图里红框和红圈数字是标注；每张图下面是对应的功能点。截图取自与本版测试站同源的代码（<code>3e1e0fc</code>，本地 dev + <code>?mock=group</code>；空态与标注工具那两张直接来自测试站）。点图可看大图。</p>
+
+  <div class="card">
+    <a class="linkbutton" href="https://test.roco-toolbox.pages.dev/?v=1216" target="_blank" rel="noreferrer">打开测试站（带时间戳）</a>
+    <span class="muted" style="margin-left:8px">香港站同版本：<code>https://xbzs.fun/test/</code></span>
+    <p class="kv" style="margin-top:8px">
+      CF bundle <code>index-izk7NPTV.js</code> · 香港 <code>index-70J2EhCO.js</code> · <code>origin/test = 3e1e0fc</code>（代码合并 <code>c623b3e</code>）· <code>tsc 0</code> · 全量 <b>272 文件 / 2595 条</b>
+    </p>
+  </div>
+
+  <div class="warn"><b>打开前请强刷</b>：PWA 可能缓存旧 JS，用 <code>?v=1216</code> 或换任意新数字；还不行就关掉标签页重开 / 清站点数据。</div>
+
+  <div class="shot">
+    <h3>1. 收集页 · 竖屏 390×844（精灵背包）</h3>
+    <img src="01-collect-portrait-390.png" alt="收集页竖屏" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>竖屏的详情行开关仍是「身高 / 体重」（和以前一样，没有变）。</li>
+      <li><span class="num">2</span>竖屏卡不变：编号 / 蛋组 / 卡面标签照旧。</li>
+    </ul>
+  </div>
+
+  <div class="shot">
+    <h3>2. 收集页 · 手机横屏 887×361（精灵背包）</h3>
+    <img src="02-collect-landscape-887.png" alt="收集页横屏" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>横屏时左侧主导航竖排（5 个页签上下排，滑块上下走）。</li>
+      <li><span class="num">2</span>横屏卡滑块改成「<b>身高 / 体重</b>」（不再是「编号 / 蛋组」），切换时卡面左列跟着变。</li>
+      <li><span class="num">3</span>卡面左列显示身高（如「高100%」），详情行只显示另一项（如「重100%」），不再重复。</li>
+    </ul>
+  </div>
+
+  <div class="shot">
+    <h3>3. 收集页 · 宽横屏 1180×820（精灵背包）</h3>
+    <img src="03-collect-wide-1180.png" alt="收集页宽横屏" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>宽横屏滑块也是「身高 / 体重」，切换与卡面同步（没有点了没反应的控件）。</li>
+      <li><span class="num">2</span>右栏宽度随屏宽变化：<code>clamp(213px, 20vw, 320px)</code>（不再固定 213px）。</li>
+      <li><span class="num">3</span>卡面小字统一 10px、对比度加深（原来 7–9px 的旧字没了）。</li>
+    </ul>
+  </div>
+
+  <div class="shot">
+    <h3>4. 收集页 · 母本（未收集 tab）· 竖屏 390×844</h3>
+    <img src="04-mother-portrait-390.png" alt="母本页竖屏" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>母本页改成「每组独立一行」：整行标题在块首、与首卡左对齐（你 12-16 确认的口径）。</li>
+      <li><span class="num">2</span>该组卡片单独排一行，列数自适应（每列 ≥44px）；3 卡组能铺满该行、右边不留空列。</li>
+    </ul>
+  </div>
+
+  <div class="shot">
+    <h3>5. 收集页 · 母本 · 宽横屏 1180×820</h3>
+    <img src="05-mother-wide-1180.png" alt="母本页宽横屏" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>整行标题在块首（不溢出、不换行错位）。</li>
+      <li><span class="num">2</span>窄卡（≤70px）隐藏蛋组 / 性格避免文字重叠；字号仍 ≥10px、卡宽 ≥44px（你已确认接受隐藏）。</li>
+    </ul>
+  </div>
+
+  <div class="shot">
+    <h3>6. 看板 · 宽横屏 1180×820（侧栏账号信息）</h3>
+    <img src="06-dashboard-wide-1180.png" alt="看板宽横屏" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>看板侧栏账号信息字号从约 9.6px 抬到 11px。</li>
+    </ul>
+  </div>
+
+  <div class="shot">
+    <h3>7. 收集页 · 精灵背包空态 · 竖屏 390×844（测试站实拍）</h3>
+    <img src="07-empty-inventory-390.png" alt="收集空态" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>没有精灵时只留一个居中按钮「去采集 / 同步」，去掉标题和引导文案（空态居中的 EC1 口径）。</li>
+    </ul>
+  </div>
+
+  <div class="shot">
+    <h3>8. 收集页 · 种公空态 · 竖屏 390×844（测试站实拍）</h3>
+    <img src="08-studs-empty-390.png" alt="种公空态" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>种公矩阵空态同样只留居中按钮。</li>
+    </ul>
+  </div>
+
+  <div class="shot">
+    <h3>9. 标注工具全宽度统一悬浮 · 宽横屏 1180×820（测试站实拍）</h3>
+    <img src="09-annotator-wide-1180.png" alt="标注工具宽屏" onclick="window.open(this.src)" />
+    <ul class="legend">
+      <li><span class="num">1</span>桌面宽屏也出现悬浮标注按钮（以前 &gt;600px 不显示）——只影响测试站构建，正式包不注入；按钮尺寸保持原样不放大。</li>
+    </ul>
+  </div>
+
+  <h2>这轮没做的（说明）</h2>
+  <div class="card kv">
+    · 朋友 PR 里「把次要按键刻意放大到 44px」的改动一律未取（按你 12-16 的意见）；#105 / #107 / #108 / #109 / #110 / #111 未取。<br/>
+    · #106 / #112 / #113 只取了正优化部分（空态居中 / 标注工具全宽度 / 右栏宽度与侧栏字号），其余 hunk 未取。<br/>
+    · 正式站未发：等你验收后说「发」（需先合 <code>test → release</code>，实测 574 / 16、11 个冲突）。
+  </div>
+</div>
+</body>
+</html>
