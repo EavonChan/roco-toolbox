@@ -1,4 +1,4 @@
-import type { NavigationIntent } from './navigation';
+﻿import type { NavigationIntent } from './navigation';
 import { setMarketIntent } from './market/marketIntent';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLockBodyScroll } from './primitives/useLockBodyScroll';

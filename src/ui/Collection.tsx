@@ -14,7 +14,6 @@ import { useAccountFilter } from './accountFilterStore';
 import { AccountFilterBar } from './AccountFilterBar';
 import { sortAccountNames } from './accountOrder';
 import { useOwnedPets } from './useOwnedPets';
-import { useSlidingHighlight } from './primitives/useSlidingHighlight';
 import {
   clearInventoryFilters,
   setMyPetsSelected,
@@ -227,10 +226,6 @@ export function Collection({
   const reportInventoryCount = useCallback((count: number) => setInventoryCount(count), []);
 
   const kind: Kind = location.kind;
-  /** 2026-12-12 用户标注：精灵背包 / 母本 / 种公 三类入口的滑块位置。 */
-  const [kindsActiveEl, setKindsActiveEl] = useState<HTMLButtonElement | null>(null);
-  const kindsSlider = useSlidingHighlight(kindsActiveEl);
-
   const switchKind = (next: Kind) => {
     setSimBagOpen(false);
     const target: CollectionLocation =
@@ -273,12 +268,11 @@ export function Collection({
                 aria-pressed={active}
                 onClick={() => switchKind(item.value)}
                 data-testid={`collection-kind-${item.value}`}
-                className={`relative z-10 min-h-[48px] rounded-xl border px-1.5 py-1 text-center shadow-sm ${
+                className={`relative min-h-[48px] rounded-xl border px-1.5 py-1 text-center shadow-sm ${
                   active
-                    ? 'border-emerald-500 bg-transparent'
+                    ? 'border-emerald-500 bg-emerald-50'
                     : 'border-slate-200 bg-white'
                 }`}
-                ref={active ? setKindsActiveEl : undefined}
               >
                 <span
                   className={`block text-sm font-semibold leading-tight ${
@@ -287,8 +281,9 @@ export function Collection({
                 >
                   {item.label}
                 </span>
+                {/* 2026-12-14 设计检查：原 10px / slate-500 对比 4.2:1，改语义字档 + ink-soft */}
                 {active && item.value === 'inventory' ? (
-                  <span className="block text-[10px] font-normal leading-tight text-slate-500">
+                  <span className="block text-meta font-normal leading-tight text-ink-soft">
                     共 {inventoryCount} 只
                   </span>
                 ) : null}
@@ -318,13 +313,6 @@ export function Collection({
           >
             {railCollapsed ? '展开筛选' : '收起筛选'}
           </button>
-          {/* 2026-12-12 用户标注：精灵背包 / 母本 / 种公 换成标题栏同款滑块；放在末尾以免影响首个子节点 */}
-          <span
-            aria-hidden
-            data-testid="collection-kinds-slider"
-            className="pointer-events-none absolute rounded-xl bg-emerald-100 ring-1 ring-emerald-300 transition-all duration-200 ease-out motion-reduce:transition-none"
-            style={{ left: kindsSlider.left, top: kindsSlider.top, width: kindsSlider.width, height: kindsSlider.height }}
-          />
         </div>
       </nav>
 

@@ -72,6 +72,7 @@ describe('覆盖度页（筛选一级卡片 + 性格三模式）', () => {
     // 2026-11-22 用户口径：默认「推荐性格」（每组推荐前 3），八大的说明行不再常显
     expect(screen.getByTestId('nature-mode-recommended')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('nature-mode-eight')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('nature-mode-slider')).toBeTruthy();
     expect(screen.queryByTestId('nature-mode-eight-list')).toBeNull();
   });
 

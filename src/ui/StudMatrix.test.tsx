@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+﻿import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CoverageSlot } from '../domain/studCoverage';
 import type { OwnedPet, SpeciesEntry } from '../domain/types';

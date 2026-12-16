@@ -34,6 +34,7 @@ import {
 import { EmptyState } from './EmptyState';
 import { NATURE_STAT_ORDER } from './NatureSelectionContent';
 import { StudMatrix } from './StudMatrix';
+import { SegmentedControl } from './primitives/SegmentedControl';
 import { useCoverageSlots } from './useCoverageSlots';
 
 export interface CoverageProps {
@@ -116,34 +117,19 @@ export function Coverage({ expandedGroupId, onToggleGroup, onGoImport, onNavigat
               <div className="mt-2" data-testid="nature-mode">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-slate-500">性格</span>
-                  <div
-                    className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5"
-                    role="group"
-                    aria-label="性格模式"
-                  >
-                    {(
-                      [
-                        { value: 'recommended', label: '推荐性格' },
-                        { value: 'eight', label: '八大性格' },
-                        { value: 'custom', label: '自选性格' },
-                      ] as const
-                    ).map((item) => (
-                      <button
-                        key={item.value}
-                        type="button"
-                        aria-pressed={filter.natureMode === item.value}
-                        onClick={() => setNatureMode(item.value)}
-                        data-testid={`nature-mode-${item.value}`}
-                        className={`min-h-[28px] rounded-md px-2 text-xs ${
-                          filter.natureMode === item.value
-                            ? 'bg-white font-medium text-emerald-700 shadow-sm'
-                            : 'text-slate-500'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedControl
+                    label="性格模式"
+                    value={filter.natureMode}
+                    options={[
+                      { value: 'recommended', label: '推荐性格' },
+                      { value: 'eight', label: '八大性格' },
+                      { value: 'custom', label: '自选性格' },
+                    ]}
+                    onValueChange={(value) => setNatureMode(value as typeof filter.natureMode)}
+                    optionTestId={(value) => `nature-mode-${value}`}
+                    sliderTestId="nature-mode-slider"
+                    className="shrink-0"
+                  />
                 </div>
 
                 {filter.natureMode === 'eight' ? (
