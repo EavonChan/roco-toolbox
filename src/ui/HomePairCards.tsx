@@ -9,7 +9,7 @@ import {
   voiceOfPair,
 } from './HomePairPets';
 import { pairingColor } from './pairingColors';
-import { useHomePairSplit } from './useWideLandscape';
+import { useLandscape } from './useWideLandscape';
 import { HomeMotherDetailDialog } from './HomeMotherDetailDialog';
 
 /**
@@ -121,7 +121,7 @@ function SharedStudLayout({
                   <span className="text-[10px] leading-none text-slate-500">{voiceDb}dB</span>
                 ) : null}
                 {partnerLabel ? (
-                  <span className="text-[9px] leading-none text-slate-400">{partnerLabel}</span>
+                  <span className="text-[10px] leading-none text-ink-muted">{partnerLabel}</span>
                 ) : null}
               </>
             )}
@@ -491,10 +491,12 @@ export function HomePairCards({
    * 两列三只 + 右侧竖排两只（2026-11-22 用户口径）：窄横屏放不下两个三只组，
    * 就把第一组两只改成竖排，放到第二列、跨前两行，填掉三只组右侧的空位。
    */
-  const split = useHomePairSplit();
+  const landscape = useLandscape();
   const triples = ordered.filter((cluster) => cluster.nodes.length === 3);
   const firstPair = ordered.find((cluster) => cluster.nodes.length === 2);
-  const verticalKey = split && triples.length >= 2 && firstPair ? firstPair.key : null;
+  // 横屏：一行尽量放 4 张精灵卡；两个三只组各占一行时，把两只组竖排放在右侧，
+  // 正好填满每行右侧剩下的两格（2+2 并排 / 3+3 + 右侧竖排两只）。
+  const verticalKey = landscape && triples.length >= 2 && firstPair ? firstPair.key : null;
   if (ordered.length === 0) return null;
   return (
     <>

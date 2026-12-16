@@ -228,6 +228,12 @@ describe('Dashboard（看板）', () => {
     // 种公推荐 / 母本缺口
     expect(screen.getByTestId('dashboard-action-slider')).toBeInTheDocument();
   });
+  test('目标奖牌组合的「追满分 / 追双牌」按钮文本不换行', () => {
+    render(<Dashboard onNavigate={vi.fn()} />);
+    for (const id of ['target-mode-perfect', 'target-mode-medal']) {
+      expect(screen.getByTestId(id)).toHaveClass('whitespace-nowrap');
+    }
+  });
 
   test('结构与顺序：目标摘要 → 并列进度 → 行动切换 → 配窝汇总', () => {
     const { container } = render(<Dashboard onNavigate={vi.fn()} />);
@@ -653,7 +659,7 @@ describe('Dashboard（看板）', () => {
     expect(studs).toHaveAttribute('aria-pressed', 'true');
 
     // 窝数勾选仍落在同一份本机存储
-    fireEvent.click(within(screen.getByTestId('nest-summary')).getByTestId('nest-pick'));
+    fireEvent.click(within(screen.getByTestId('breed-list')).getByTestId('nest-pick'));
     const stored = JSON.parse(localStorage.getItem('roco.nestPicks.v1') ?? '{}');
     expect(Object.values(stored)).toEqual([true]);
 
@@ -679,5 +685,36 @@ describe('Dashboard（看板）', () => {
       mothers.compareDocumentPosition(collapseToggle) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByTestId('dashboard-account-selector')).toBeVisible();
+  });
+
+  test('横屏标注：配窝卡移到右侧信息栏，隐藏顶部账号摘要，右栏不显示「等 N 个」', () => {
+    h.landscape = true;
+    h.accounts = ['测试甲', '测试乙'];
+    h.summary = { ...h.summary, plans: [demoPlan] };
+    render(<Dashboard onNavigate={vi.fn()} />);
+
+    expect(screen.queryByTestId('dashboard-account-summary')).toBeNull();
+    const nest = screen.getByTestId('nest-summary');
+    expect(nest.closest('.dashboard-left')).toBeTruthy();
+    expect(screen.getByTestId('dashboard-main-column').querySelector('[data-testid="nest-summary"]')).toBeNull();
+    const mainCards = screen.getByTestId('dashboard-main-cards');
+    expect(within(mainCards).getByTestId('breed-list')).toBeTruthy();
+    expect(nest.querySelector('[data-testid="breed-list"]')).toBeNull();
+
+    const rail = screen.getByTestId('dashboard-rail');
+    const account = within(rail).getByTestId('dashboard-rail-account');
+    expect(account).toHaveTextContent('(2/2)');
+    expect(account).not.toHaveTextContent(/等\s*\d+\s*个/);
+    expect(within(rail).queryByText(/等\s*\d+\s*个/)).toBeNull();
+    fireEvent.click(account);
+    const selector = screen.getByTestId('dashboard-account-selector');
+    expect(selector).toBeVisible();
+    expect(selector).toHaveClass('rail-account-popover');
+    expect(selector.closest('[data-testid="dashboard-rail"]')).toBeTruthy();
+
+    // 收起右栏后，配窝卡仍回到主区显示，不出现两张或整页空白
+    fireEvent.click(within(rail).getByTestId('dashboard-rail-toggle'));
+    expect(screen.getAllByTestId('nest-summary')).toHaveLength(1);
+    expect(screen.getByTestId('dashboard-main-column').querySelector('[data-testid="nest-summary"]')).toBeTruthy();
   });
 });

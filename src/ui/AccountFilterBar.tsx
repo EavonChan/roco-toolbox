@@ -32,21 +32,30 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
             aria-expanded={open}
             aria-controls={open ? 'account-filter-options' : undefined}
             aria-label={compact ? `账号筛选 ${selectedCount}/${accounts.length}` : undefined}
-            className={`flex min-h-[32px] min-w-0 w-full items-center rounded-lg border text-slate-700 shadow-sm hover:border-emerald-300 ${
+            className={
               compact
-                ? 'min-h-[44px] justify-center gap-0.5 px-1 text-[10px]'
-                : 'gap-1 px-2 text-xs'
-            } ${
-              open ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'
-            }`}
+                ? 'dashboard-rail-account'
+                : `flex min-h-[32px] min-w-0 w-full items-center rounded-lg border gap-1 px-2 text-xs text-slate-700 shadow-sm hover:border-emerald-300 ${
+                    open ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'
+                  }`
+            }
             data-testid="account-filter-summary"
             title={`${selectedAccounts.join('、')} (${selectedCount}/${accounts.length})`}
           >
             {compact ? (
-              <span className="min-w-0 flex-1 truncate text-left">
-                {selectedAccounts[0] ?? '账号'}
-              </span>
+              <>
+                <span className="dashboard-rail-account-name">
+                  {selectedAccounts[0] ?? '账号'}
+                </span>
+                <span className="dashboard-rail-account-count">
+                  <span>({selectedCount}/{accounts.length})</span>
+                  <span aria-hidden className="shrink-0 opacity-70">
+                    {open ? '⌃' : '⌄'}
+                  </span>
+                </span>
+              </>
             ) : (
+              <>
               <span className="flex min-w-0 flex-1 items-center">
                 <span
                   className={`truncate ${
@@ -61,19 +70,22 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
                   </span>
                 ) : null}
               </span>
+              <span className="shrink-0">{`(${selectedCount}/${accounts.length})`}</span>
+              <span aria-hidden className="shrink-0 text-[10px] text-slate-600">
+                {open ? '⌃' : '⌄'}
+              </span>
+              </>
             )}
-            <span className="shrink-0">{compact ? `${selectedCount}/${accounts.length}` : `(${selectedCount}/${accounts.length})`}</span>
-            <span aria-hidden className="shrink-0 text-[10px] text-slate-400">
-              {open ? '⌃' : '⌄'}
-            </span>
           </button>
         ) : null}
       </div>
       {open && accounts.length > 0 ? (
         <div
-          className={`rounded-xl border border-slate-100 bg-slate-50/70 p-2 ${
-            compact ? 'absolute left-0 top-full z-30 mt-1 w-32 max-w-[80vw] shadow-lg' : 'mt-2 w-1/2'
-          }`}
+          className={
+            compact
+              ? 'rail-account-popover'
+              : 'mt-2 w-1/2 rounded-xl border border-slate-100 bg-slate-50/70 p-2'
+          }
           data-testid="account-filter-selector"
           id="account-filter-options"
         >
@@ -82,7 +94,7 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
               <button
                 type="button"
                 onClick={() => toggleAllAccounts(accounts)}
-                className="text-[11px] font-medium text-emerald-700"
+                className={compact ? 'rail-account-select-all' : 'text-meta font-medium text-emerald-700'}
                 data-testid="account-filter-select-all"
               >
                 全选
@@ -101,11 +113,15 @@ export function AccountFilterBar({ accounts: rawAccounts, compact = false }: Acc
                   disabled={isLastSelected}
                   title={isLastSelected ? '至少保留一个已选账号' : account}
                   onClick={() => toggleAccount(account)}
-                  className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
-                    selected
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                      : 'border-slate-200 bg-white text-slate-500'
-                  } disabled:cursor-not-allowed`}
+                  className={
+                    compact
+                      ? 'rail-account-option'
+                      : `min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
+                          selected
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                            : 'border-slate-200 bg-white text-slate-500'
+                        } disabled:cursor-not-allowed`
+                  }
                   data-testid={`account-filter-${account}`}
                 >
                   {account}
