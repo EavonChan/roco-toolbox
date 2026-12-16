@@ -21,10 +21,27 @@ export interface PetCardProps {
   eggGroupNames: Record<number, string>;
   /** 图鉴号与蛋组是否显示（筛选区「蛋组」开关；默认关闭，2026-12-02 用户口径） */
   showEggGroups?: boolean;
+  /** 2026-12-09：卡片标签二选一——图鉴编号 / 蛋组（传入时优先） */
+  labelUnit?: 'number' | 'eggGroup';
+  /**
+   * 2026-12-14：横屏卡左列改显示成长数据（'height' →「高…」、'weight' →「重…」），
+   * 传了才生效，不传保持旧版（图鉴号 / 蛋组 + 「高… · 重…」两段）。
+   */
+  labelMetric?: 'height' | 'weight';
 }
 
 /** 精灵背包中的标准卡片。 */
-export function PetCard({ pet, species, eggGroupNames, showEggGroups = true }: PetCardProps) {
+export function PetCard({
+  pet,
+  species,
+  eggGroupNames,
+  showEggGroups = true,
+  labelUnit,
+  labelMetric,
+}: PetCardProps) {
+  /** 传了 labelUnit 就按二选一；不传沿用旧行为（showEggGroups）。 */
+  const showNumber = labelUnit ? labelUnit === 'number' : showEggGroups;
+  const showGroups = labelUnit ? labelUnit === 'eggGroup' : showEggGroups;
   const displayName = speciesDisplayName(species, pet.name);
   const avatarGameId = species?.gameId ?? pet.gameId;
   const rarityKind = pet.isShiny && pet.isColorful
@@ -58,14 +75,34 @@ export function PetCard({ pet, species, eggGroupNames, showEggGroups = true }: P
   const weightText =
     sizeValue && kilograms !== null ? `${kilograms.toFixed(1)}kg` : formatPercent(pet.weightPercent);
 
+  /**
+   * 2026-12-14：横屏卡左列改成身高 / 体重。左列显示所选那一项，详情行只留另一项，
+   * 同一张卡不会同时出现两个「高」或两个「重」。
+   */
+  const metricLabel = labelMetric === 'height'
+    ? `高${heightText}`
+    : labelMetric === 'weight'
+      ? `重${weightText}`
+      : null;
+  const detailOnlyMetric = labelMetric === 'height'
+    ? `重${weightText}`
+    : labelMetric === 'weight'
+      ? `高${heightText}`
+      : null;
+
   return (
     <PetCardLayout
       className="pet-card-inventory"
       name={displayName}
       size="tall"
       gender={pet.gender}
-      number={showEggGroups ? species?.number : undefined}
-      eggGroups={showEggGroups ? eggGroups : []}
+      number={showNumber ? species?.number : undefined}
+      /*
+       * 横屏卡（传 labelMetric）：左列换成身高 / 体重文字，顶上不画图鉴号、蛋组也不上卡。
+       * 用 Layout 的 labelText 插槽（新增可选 prop），不碰它的几何与 number / eggGroups 语义。
+       */
+      labelText={metricLabel ?? undefined}
+      eggGroups={metricLabel ? [] : showGroups ? eggGroups : []}
       natures={pet.nature ? [pet.nature] : []}
       naturePrefix={
         <span className="shrink-0" data-testid="pet-card-gender">
@@ -97,7 +134,7 @@ export function PetCard({ pet, species, eggGroupNames, showEggGroups = true }: P
             </span>
           ) : null}
           <span
-            className="whitespace-nowrap text-[6px] leading-[7px] text-slate-500"
+            className="whitespace-nowrap text-[10px] leading-[11px] text-slate-500"
             data-testid="pet-card-voice"
             title={`声音 ${pet.voiceDb}dB`}
           >
@@ -127,15 +164,15 @@ export function PetCard({ pet, species, eggGroupNames, showEggGroups = true }: P
         </span>
       }
       details={
-        <div className="flex min-w-0 items-center justify-center gap-px whitespace-nowrap text-[8px] leading-[10px] text-slate-600">
+        <div className="flex min-w-0 items-center justify-center gap-px whitespace-nowrap text-[10px] leading-[12px] text-slate-600">
           <span className="min-w-0 truncate" data-testid="pet-card-sizes">
-            高{heightText} · 重{weightText}
+            {detailOnlyMetric ?? <>高{heightText} · 重{weightText}</>}
           </span>
         </div>
       }
       footer={
         <span
-          className="w-full text-center text-[7px] leading-[9px] text-slate-400"
+          className="w-full text-center text-[10px] leading-[11px] text-slate-400"
           title={position}
           data-testid="pet-card-position"
         >

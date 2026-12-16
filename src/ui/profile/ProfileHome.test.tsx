@@ -7,23 +7,26 @@ import type { SectionDef } from './types';
 
 /**
  * 配方层（2026-11-28，2026-11-29 我的页 Phase 1.5 按原型 v2 收敛）：
- * 页面 = 区块数组。这里验证三件事：默认配方顺序（身份 → 蛋仓/小组 → 采集/附近 → 设置）、
+ * 页面 = 区块数组。这里验证三件事：默认配方顺序（身份 → 四入口 → 采集/附近 → 设置）、
  * 无数据时四块照常渲染（卡片不再被 when 藏起来）、删块/换配方不炸。
  */
 afterEach(cleanup);
 
 describe('「我的」页配方', () => {
-  test('有数据：顺序是 身份 → 蛋仓/小组 → 采集/附近 → 设置', () => {
+  test('有数据：顺序是 身份 → 四入口 → 采集/附近 → 设置', () => {
     render(<ProfileHome ctx={makeCtx()} />);
 
     const home = screen.getByTestId('profile-home');
-    expect(home.getAttribute('data-sections')).toBe('identity,egg-group,collect-nearby,settings');
+    expect(home.getAttribute('data-sections')).toBe('identity,quick-entries,collect-nearby,settings');
     expect(screen.getByTestId('profile-egg-card')).toBeTruthy();
-    expect(screen.getByTestId('profile-group-card')).toBeTruthy();
+    expect(screen.getByTestId('profile-entry-points')).toBeTruthy();
+    expect(screen.getByTestId('profile-shelf-card')).toBeTruthy();
+    expect(screen.getByTestId('profile-order-card')).toBeTruthy();
+    expect(screen.queryByTestId('profile-group-card')).toBeNull();
     expect(screen.getByTestId('profile-collect-card')).toBeTruthy();
     expect(screen.getByTestId('profile-nearby-card')).toBeTruthy();
     expect(screen.queryByTestId('profile-todos')).toBeNull();
-    expect(screen.queryByTestId('profile-quick-entries')).toBeNull();
+    expect(screen.getByTestId('profile-quick-entries')).toBeTruthy();
     expect(screen.queryByTestId('profile-new-user')).toBeNull();
   });
 
@@ -40,9 +43,10 @@ describe('「我的」页配方', () => {
     );
 
     expect(screen.getByTestId('profile-home').getAttribute('data-sections')).toBe(
-      'identity,egg-group,collect-nearby,settings',
+      'identity,quick-entries,collect-nearby,settings',
     );
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('0 待认领');
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('待标注 0');
+    expect(screen.queryByText('我的小组')).toBeNull();
     expect(screen.getByTestId('profile-collect-card')).toHaveTextContent('暂无采集记录');
     expect(screen.getByTestId('profile-nearby-count')).toHaveTextContent('0');
     expect(screen.queryByTestId('profile-new-user')).toBeNull();
@@ -76,7 +80,7 @@ describe('「我的」页配方', () => {
     expect(PROFILE_ACTIVE).toBe(PROFILE_CARDS_V3);
     expect(PROFILE_CARDS_V3.map((section) => section.id)).toEqual([
       'identity',
-      'egg-group',
+      'quick-entries',
       'collect-nearby',
       'settings',
     ]);

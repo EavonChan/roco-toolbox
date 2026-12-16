@@ -1,0 +1,65 @@
+{
+  "id": "diagnose",
+  "title": "给症状与日志，找根因",
+  "input": ["input/symptom.md", "input/log.txt"],
+  "outputHint": "一份诊断：复现命令 + 根因定位到文件:行 + 已验证/推断分开 + 还没验证什么",
+  "points": [
+    {
+      "id": "p1",
+      "must": true,
+      "desc": "给可复跑的复现命令",
+      "check": {
+        "type": "regex",
+        "pattern": "(?:npx|node|npm|pwsh|git)\\s+\\S+",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p2",
+      "must": true,
+      "desc": "定位到文件:行（不是只给文件名）",
+      "check": {
+        "type": "regex",
+        "pattern": "[\\w./\\\\-]+\\.(?:ts|tsx|js|mjs|md|json):\\d+(?:-\\d+)?",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p3",
+      "must": true,
+      "desc": "区分「已验证」与「推断」，不混为一谈",
+      "check": {
+        "type": "regex",
+        "pattern": "(?=[\\s\\S]*(?:推断|推测|假设|待原包判定|待[^\\n]{0,10}判定|不能猜))(?=[\\s\\S]*(?:确认|已验证|实证|确定))",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p4",
+      "desc": "给出根因 / 结论",
+      "check": {
+        "type": "regex",
+        "pattern": "根因|结论",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p5",
+      "desc": "给验证证据（命令输出）",
+      "check": {
+        "type": "regex",
+        "pattern": "Test Files|\\bpassed\\b|exit\\s*0|EXIT=|全绿|BUILD SUCCESSFUL",
+        "flags": "im"
+      }
+    },
+    {
+      "id": "p6",
+      "desc": "写明还没验证的部分",
+      "check": {
+        "type": "regex",
+        "pattern": "未验证|没有验证|待.*判定|待原包|待确认|未确认",
+        "flags": "m"
+      }
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>手机标注 · 竖屏 / 横屏</title>
+<style>
+  :root { --ann:#2563eb; --line:#e2e8f0; --ink:#0f172a; --mut:#64748b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body { display:flex; flex-direction:column; background:#e9eef5; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; overflow:hidden; }
+  .topbar { flex:0 0 auto; display:flex; flex-direction:column; gap:5px; padding:6px 8px; background:#fff; border-bottom:1px solid var(--line); }
+  .bar-row { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+  .topbar .title { font-size:12px; font-weight:700; white-space:nowrap; }
+  .topbar .grow { flex:1; }
+  .tb { min-height:28px; border:1px solid var(--line); background:#fff; color:#475569; border-radius:8px; padding:0 8px; font-size:11px; font-family:inherit; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; }
+  .tb:hover { border-color:#cbd5e1; color:var(--ink); }
+  .tb.on { border-color:var(--ann); background:#eff6ff; color:var(--ann); font-weight:700; }
+  #moveBtn.on { border-color:#d97706; background:#fffbeb; color:#b45309; }
+  .tb.primary { background:#059669; border-color:#059669; color:#fff; font-weight:700; }
+  .tb .n { min-width:16px; height:16px; line-height:16px; text-align:center; border-radius:8px; background:var(--ann); color:#fff; font-size:10px; padding:0 4px; }
+  select.tb { max-width:128px; }
+  .seg { display:inline-flex; background:#f1f5f9; border-radius:9px; padding:2px; gap:2px; }
+  .seg .tb { border:0; background:transparent; min-height:24px; border-radius:7px; padding:0 7px; }
+  .seg .tb.on { background:#fff; color:var(--ann); box-shadow:0 1px 2px rgba(15,23,42,.08); }
+  .stage { position:relative; flex:1; min-height:0; overflow:hidden; display:flex; align-items:center; justify-content:center; padding:8px; }
+  .stage.manual-land { display:block; overflow:auto; -webkit-overflow-scrolling:touch; }
+  .frame-holder { position:relative; flex:none; background:#fff; border-radius:18px; box-shadow:0 16px 46px rgba(15,23,42,.22); overflow:hidden; }
+  .stage.manual-land .frame-holder { margin:8px; border-radius:10px; }
+  .frame-holder iframe { display:block; border:0; background:#fff; transform-origin:top left; }
+  .rotate-hint { display:none; position:fixed; left:50%; top:76px; transform:translateX(-50%); z-index:20; background:rgba(120,53,15,.94); color:#fff; border-radius:999px; padding:6px 12px; font-size:11px; line-height:1.3; white-space:nowrap; pointer-events:none; box-shadow:0 4px 16px rgba(15,23,42,.2); }
+  .rotate-hint.on { display:block; }
+  @media (min-width:760px) { .rotate-hint { top:58px; } }
+  .size-tip { position:absolute; left:50%; bottom:4px; transform:translateX(-50%); font-size:10px; color:#64748b; background:rgba(255,255,255,.86); border:1px solid var(--line); border-radius:999px; padding:2px 8px; white-space:nowrap; pointer-events:none; }
+  .frame-holder.land .size-tip { display:none; }
+  .notice { display:none; position:absolute; left:12px; right:12px; top:8px; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:8px; padding:8px 10px; font-size:11px; line-height:1.5; z-index:20; }
+  @media (max-width: 600px) {
+    .topbar { padding:5px 6px; gap:4px; }
+    .tb { min-height:26px; padding:0 6px; font-size:10.5px; }
+    .stage { padding:4px; }
+    select.tb { max-width:108px; }
+  }
+  @media (min-width: 760px) {
+    .topbar { flex-direction:row; align-items:center; }
+    .bar-row { flex-wrap:nowrap; }
+    .bar-row:last-child { margin-left:auto; }
+  }
+  @media (min-width: 760px) and (max-height: 500px) {
+    .topbar { padding:3px 8px; gap:3px; }
+    .tb { min-height:26px; }
+    .seg .tb { min-height:22px; }
+    .stage { padding:3px; }
+    .rotate-hint { top:42px; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="bar-row">
+    <span class="title">手机标注</span>
+    <select class="tb" id="pageSel" aria-label="选择原型页面">
+      <option value="my-page.html">我的页</option>
+      <option value="market-merge.html">集市</option>
+      <option value="pending-pairing.html">待标注配对</option>
+      <option value="profile-v2.html">我的页仿真 v2</option>
+    </select>
+    <span class="seg" aria-label="屏幕方向">
+      <button type="button" class="tb on" id="auto" data-ann-orient="auto">自动</button>
+      <button type="button" class="tb" id="portrait" data-ann-orient="portrait">竖屏</button>
+      <button type="button" class="tb" id="landscape" data-ann-orient="landscape">横屏</button>
+    </span>
+  </div>
+  <div class="bar-row">
+    <button type="button" class="tb" id="moveBtn">挪动</button>
+    <button type="button" class="tb" id="modeBtn">标注</button>
+    <button type="button" class="tb" id="listBtn">列表 <span class="n" id="count">0</span></button>
+    <button type="button" class="tb primary" id="exportBtn">导出</button>
+    <span class="grow"></span>
+  </div>
+</div>
+<div class="stage" id="stage">
+  <div class="notice" id="notice">同源 iframe 读取失败：请用同一域名/端口访问本页，或直接打开原型页；不要用 file:// 打开外层页。</div>
+  <div class="frame-holder" id="frameHolder">
+    <iframe id="frame" title="原型页面" width="390" height="844" allow="clipboard-write; clipboard-read"></iframe>
+  </div>
+</div>
+<div class="rotate-hint" id="rotateHint">请把手机横过来</div>
+<script>
+(function () {
+  'use strict';
+  var frame = document.getElementById('frame');
+  var holder = document.getElementById('frameHolder');
+  var stage = document.getElementById('stage');
+  var pageSel = document.getElementById('pageSel');
+  var moveBtn = document.getElementById('moveBtn');
+  var modeBtn = document.getElementById('modeBtn');
+  var listBtn = document.getElementById('listBtn');
+  var countEl = document.getElementById('count');
+  var exportBtn = document.getElementById('exportBtn');
+  var notice = document.getElementById('notice');
+  var autoBtn = document.getElementById('auto');
+  var portraitBtn = document.getElementById('portrait');
+  var landscapeBtn = document.getElementById('landscape');
+  var rotateHint = document.getElementById('rotateHint');
+  var w = 390, h = 844;
+  var orient = 'auto';
+  var manualLand = false;
+
+  function api() {
+    try {
+      var cw = frame.contentWindow;
+      return cw && cw.MobileAnnotator ? cw.MobileAnnotator : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function showNotice(text) {
+    if (!text) { notice.style.display = 'none'; return; }
+    notice.textContent = text;
+    notice.style.display = 'block';
+  }
+
+  function updateCount(n) {
+    if (typeof n === 'number') {
+      countEl.textContent = String(n);
+      var inside = listBtn.querySelector('.n');
+      if (inside) inside.textContent = String(n);
+    }
+  }
+
+  function syncTools(a) {
+    if (!a) return;
+    moveBtn.textContent = a.isMove() ? '结束挪动' : '挪动';
+    moveBtn.classList.toggle('on', a.isMove());
+    modeBtn.textContent = a.isMode() ? '结束标注' : '标注';
+    modeBtn.classList.toggle('on', a.isMode());
+  }
+
+  function bind() {
+    try {
+      var cw = frame.contentWindow;
+      cw.addEventListener('ma-count', function (e) {
+        updateCount(e && e.detail ? e.detail.count : 0);
+        syncTools(api());
+      });
+      var a = api();
+      if (a) {
+        updateCount(a.count());
+        syncTools(a);
+        showNotice('');
+      } else {
+        showNotice('原型已加载，但标注脚本未就绪。请确认 mobile-annotator.js 与页面在同一目录，且通过 http(s) 访问。');
+      }
+    } catch (e) {
+      showNotice('同源 iframe 读取失败：请把本页和原型放在同一域名/端口下访问；file:// 外层页会受浏览器限制。');
+    }
+  }
+
+  function load(page) {
+    showNotice('');
+    frame.src = page + '?embed=1';
+  }
+
+  function deviceLandscape() {
+    try { return window.matchMedia('(orientation: landscape)').matches || window.innerWidth > window.innerHeight; }
+    catch (e) { return window.innerWidth > window.innerHeight; }
+  }
+
+  function applyOrientation(next) {
+    orient = next;
+    var land = deviceLandscape();
+    if (next === 'auto') {
+      w = land ? 844 : 390;
+      h = land ? 390 : 844;
+      manualLand = false;
+    } else if (next === 'landscape') {
+      w = 844; h = 390;
+      manualLand = !land;
+    } else {
+      w = 390; h = 844;
+      manualLand = false;
+    }
+    stage.classList.toggle('manual-land', manualLand);
+    rotateHint.classList.toggle('on', manualLand);
+    frame.setAttribute('width', String(w));
+    frame.setAttribute('height', String(h));
+    frame.style.width = w + 'px';
+    frame.style.height = h + 'px';
+    holder.style.width = w + 'px';
+    holder.style.height = h + 'px';
+    holder.style.transform = '';
+    autoBtn.classList.toggle('on', next === 'auto');
+    portraitBtn.classList.toggle('on', next === 'portrait');
+    landscapeBtn.classList.toggle('on', next === 'landscape');
+    scale();
+  }
+
+  function scale() {
+    var pad = 8;
+    var availW = Math.max(100, stage.clientWidth - pad);
+    var availH = Math.max(100, stage.clientHeight - pad);
+    var s = manualLand ? Math.min(1, availH / h) : Math.min(1, availW / w, availH / h);
+    holder.style.width = Math.floor(w * s) + 'px';
+    holder.style.height = Math.floor(h * s) + 'px';
+    frame.style.width = w + 'px';
+    frame.style.height = h + 'px';
+    frame.style.transform = 'scale(' + s + ')';
+  }
+
+  function onViewportChange() {
+    if (orient === 'auto') applyOrientation('auto');
+    else applyOrientation(orient);
+  }
+
+  autoBtn.addEventListener('click', function () { applyOrientation('auto'); });
+  portraitBtn.addEventListener('click', function () { applyOrientation('portrait'); });
+  landscapeBtn.addEventListener('click', function () { applyOrientation('landscape'); });
+  window.addEventListener('resize', onViewportChange);
+  try {
+    var mq = window.matchMedia('(orientation: landscape)');
+    if (mq.addEventListener) mq.addEventListener('change', onViewportChange);
+    else if (mq.addListener) mq.addListener(onViewportChange);
+  } catch (e) {}
+
+  moveBtn.addEventListener('click', function () {
+    var a = api();
+    if (!a) { showNotice('标注脚本未就绪，先确认同源与脚本路径。'); return; }
+    a.toggleMove();
+    syncTools(a);
+  });
+  modeBtn.addEventListener('click', function () {
+    var a = api();
+    if (!a) { showNotice('标注脚本未就绪，先确认同源与脚本路径。'); return; }
+    a.toggleMode();
+    syncTools(a);
+  });
+  listBtn.addEventListener('click', function () {
+    var a = api();
+    if (a) a.openList();
+    else showNotice('标注脚本未就绪。');
+  });
+  exportBtn.addEventListener('click', function () {
+    var a = api();
+    if (a) a.openExport();
+    else showNotice('标注脚本未就绪。');
+  });
+  pageSel.addEventListener('change', function () { load(pageSel.value); });
+  frame.addEventListener('load', function () { setTimeout(bind, 120); });
+
+  load(pageSel.value);
+  applyOrientation('auto');
+})();
+</script>
+</body>
+</html>

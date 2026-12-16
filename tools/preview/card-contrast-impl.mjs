@@ -1,4 +1,4 @@
-/*
+﻿/*
  * 暗黑刊物卡片可读性探针（2026-12-02）
  *
  * 目的：三类卡片里**每段文字**的实际前景色 / 实际底色 / WCAG 对比度，
@@ -10,6 +10,7 @@
  */
 import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const root = process.cwd();
@@ -18,7 +19,9 @@ const TAG = process.env.TAG || 'before';
 const THEME = process.env.THEME || 'editorial';
 const MOCK = process.env.MOCK === '1';
 const URL = MOCK ? `${APP}?mock=group` : APP;
-const OUT = path.join(root, 'docs/preview');
+/* 默认输出到仓库外的临时目录（REV P3）：以前写 docs/preview，每跑一次就脏工作区。
+   要留证据时显式给 OUT_DIR，例如 OUT_DIR=docs/preview/diff/contrast-2026-12-05。 */
+const OUT = process.env.OUT_DIR ? path.resolve(process.env.OUT_DIR) : path.join(os.tmpdir(), 'roco-contrast');
 mkdirSync(OUT, { recursive: true });
 
 const tour = readFileSync(path.join(root, 'src/ui/tour.ts'), 'utf8');
@@ -97,8 +100,14 @@ async function visit(width, height, tag2) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
   await ctx.addInitScript(
     ({ entries, theme }) => {
-      for (const e of entries) window.localStorage.setItem(e.name, e.value);
-      window.localStorage.setItem('roco.theme', theme);
+      /* addInitScript 也会在 about:blank 里跑一次，那里是 opaque origin，
+         访问 localStorage 会抛 SecurityError（REV RV-3：整份脚本因此输出 total=0）。 */
+      try {
+        for (const e of entries) window.localStorage.setItem(e.name, e.value);
+        window.localStorage.setItem('roco.theme', theme);
+      } catch {
+        /* opaque origin：这里没有 localStorage，等真实页面再写 */
+      }
     },
     { entries: seen, theme: THEME },
   );

@@ -15,6 +15,10 @@ import { eggGroupNames, maleCapableGameIds, species } from '../data/catalog';
 import { ImportAdditionCard } from './ImportAdditionCard';
 import { ProgressCard } from './ProgressCard';
 import { NestPlanCard, type StudRecommendationGroup } from './NestPlanCard';
+import { HomeMotherDetailDialog } from './HomeMotherDetailDialog';
+import { homeNodeOfNestPet } from './HomePairPets';
+import type { HomePairNode } from './HomePairDiagram';
+import type { NestPet } from '../domain/nestPlan';
 import { GapFillDialog, type GapTargetView } from './GapFillDialog';
 import { findStudGapFill, type GapFill } from '../domain/gapFill';
 import { mergeMotherPlan } from './motherPlanStore';
@@ -92,10 +96,30 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     /** 只有母本缺口能把这条链加入「计划收集」；种公推荐没有对应的落库动作 */
     canAddToPlan: boolean;
   } | null>(null);
+  /**
+   * 配窝建议里的母本卡点开 → 家园同款「母本详情」悬浮窗（2026-12-07 用户口径）。
+   * 母本配窝建议给的是 `NestPet`，渲染前换成 `HomePairNode`。
+   */
+  const [motherDetail, setMotherDetail] = useState<{
+    mother: HomePairNode;
+    partners: HomePairNode[];
+  } | null>(null);
 
   const { owned, allOwned, motherGroups, mode, stud, coverageByAccount, plans } =
     useCollectionSummary();
   const { accounts: rawAccounts } = useOwnedPets();
+  /**
+   * 母本详情悬浮窗用**全账号**背包：待补母本要判断别的号缺不缺这颗蛋（2026-12-05 家园口径）。
+   * 老数据没有 allOwned 时退回 owned，至少本号能看。
+   */
+  const allPetsForMother = allOwned ?? owned;
+  /** 点配窝建议里的母本卡：把母本 + 她的种公换成家园节点后开悬浮窗 */
+  const openMotherDetail = (mother: NestPet, partners: readonly NestPet[]): void => {
+    setMotherDetail({
+      mother: homeNodeOfNestPet(mother, allPetsForMother),
+      partners: partners.map((partner) => homeNodeOfNestPet(partner, allPetsForMother)),
+    });
+  };
   /** 看板账号选择器按数字排序（2026-11-20 用户口径）。 */
   const accounts = useMemo(() => sortAccountNames(rawAccounts), [rawAccounts]);
   const { excluded } = useAccountFilter();
@@ -303,7 +327,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 tone="studio"
                 targetBodyMedal={gapTargetBody}
                 targetVoiceDb={gapTargetVoiceDb}
-                onSeekHelp={() => onNavigate({ type: 'open-groups', groupType: 'mother' })}
+                onOpenMother={openMotherDetail}
               />
               {transferTasks.length > 0 ? (
                 <div
@@ -371,12 +395,12 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       ) : null}
 
       <section
-        className={`${STUDIO.hero} p-4`}
+        className={`${STUDIO.hero} border border-line-soft p-4`}
         data-testid="target-mode"
         data-tour="dashboard-target"
       >
         <div
-          className="flex items-center gap-2"
+          className="relative flex items-center gap-2"
           data-testid="dashboard-target-header"
         >
           {accounts.length > 0 ? (
@@ -385,25 +409,15 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               onClick={() => setAccountSelectorOpen((open) => !open)}
               aria-expanded={accountSelectorOpen}
               aria-controls={accountSelectorOpen ? 'dashboard-account-options' : undefined}
-              className={`flex min-h-[32px] min-w-0 max-w-full items-center gap-1 rounded-xl border bg-[color:var(--color-hero-track)] px-2.5 text-xs text-[color:var(--color-hero-ink)] ${
-                'border-[color:var(--color-hero-line)]'
-              }`}
+              className="flex min-h-[32px] min-w-0 max-w-full items-center gap-1.5 rounded-full border border-[color:var(--color-hero-line)] bg-transparent pl-1 pr-2.5 text-xs text-[color:var(--color-hero-ink)]"
               data-testid="dashboard-account-summary"
               title={`${selectedAccountNames.join('、')} (${selectedAccountCount}/${accounts.length})`}
             >
-              <span className="flex min-w-0 items-center">
-                <span
-                  className={`truncate ${
-                    selectedAccountNames.length > 1 ? 'max-w-[45%] shrink-0' : 'min-w-0 flex-1'
-                  }`}
-                >
+              {/* 2026-12-08 标注：只显示一个名字，不截断；左侧留 2px */}
+              <span className="flex min-w-0 items-center pl-[2px]">
+                <span className="shrink-0 whitespace-nowrap">
                   {selectedAccountNames[0] ?? '选择账号'}
                 </span>
-                {selectedAccountNames.length > 1 ? (
-                  <span className="min-w-0 flex-1 truncate" title={selectedAccountNames.slice(1).join('、')}>
-                    、{selectedAccountNames.slice(1).join('、')}
-                  </span>
-                ) : null}
               </span>
               <span className="shrink-0">({selectedAccountCount}/{accounts.length})</span>
               <span aria-hidden className="shrink-0 text-[10px] text-[color:var(--color-hero-sub)]">
@@ -411,55 +425,52 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               </span>
             </button>
           ) : null}
-
-
-        </div>
-        {accountSelectorOpen && accounts.length > 0 ? (
-          <div
-            className="mt-2 rounded-xl border border-[color:var(--color-hero-line)] bg-[color:var(--color-hero-track)] p-2"
-            data-testid="dashboard-account-selector"
-            id="dashboard-account-options"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-[color:var(--color-hero-sub)]">至少选择一个账号</span>
+          {accountSelectorOpen && accounts.length > 0 ? (
+            <div
+              className="absolute left-0 top-full z-30 mt-1 w-32 max-w-full rounded-xl border border-[color:var(--color-hero-line)] bg-[color:var(--color-hero)] p-2 shadow-lg ring-1 ring-black/5"
+              data-testid="dashboard-account-selector"
+              id="dashboard-account-options"
+            >
               {selectedAccountCount < accounts.length ? (
-                <button
-                  type="button"
-                  onClick={() => toggleAllAccounts(accounts)}
-                  className="text-[11px] font-medium text-[color:var(--color-hero-ink)]"
-                  data-testid="dashboard-account-select-all"
-                >
-                  全选
-                </button>
-              ) : null}
-            </div>
-            <div className="mt-1 grid grid-cols-2 gap-1" role="group" aria-label="看板账号选择">
-              {accounts.map((account) => {
-                const selected = !excluded.has(account);
-                const isLastSelected = selected && selectedAccountCount === 1;
-                return (
+                <div className="mb-1 flex justify-end">
                   <button
-                    key={account}
                     type="button"
-                    aria-pressed={selected}
-                    disabled={isLastSelected}
-                    title={isLastSelected ? '至少保留一个已选账号' : account}
-                    onClick={() => toggleAccount(account)}
-                    className={`min-h-[32px] min-w-0 truncate rounded-lg border px-2 text-left text-xs ${
-                      selected
-                        ? 'border-[color:var(--color-hero-ink)] bg-[color:var(--color-hero-ink)] text-[color:var(--color-hero)]'
-                        : 'border-[color:var(--color-hero-line)] bg-transparent text-[color:var(--color-hero-sub)]'
-                    } disabled:cursor-not-allowed`}
-                    data-testid={`dashboard-account-${account}`}
+                    onClick={() => toggleAllAccounts(accounts)}
+                    className="text-[11px] font-medium text-[color:var(--color-hero-ink)]"
+                    data-testid="dashboard-account-select-all"
                   >
-                    {account}
+                    全选
                   </button>
-                );
-              })}
+                </div>
+              ) : null}
+              <div className="flex flex-col gap-1" role="group" aria-label="看板账号选择">
+                {accounts.map((account) => {
+                  const selected = !excluded.has(account);
+                  const isLastSelected = selected && selectedAccountCount === 1;
+                  return (
+                    <button
+                      key={account}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={isLastSelected}
+                      title={isLastSelected ? '至少保留一个已选账号' : account}
+                      onClick={() => toggleAccount(account)}
+                      className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
+                        selected
+                          ? 'border-[color:var(--color-hero-ink)] bg-[color:var(--color-hero-ink)] text-[color:var(--color-hero)]'
+                          : 'border-[color:var(--color-hero-line)] bg-transparent text-[color:var(--color-hero-sub)]'
+                      } disabled:cursor-not-allowed`}
+                      data-testid={`dashboard-account-${account}`}
+                    >
+                      {account}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ) : null}
-          <div className="mt-4 grid grid-cols-2 gap-4">
+          ) : null}
+        </div>
+          <div className="mt-3 grid grid-cols-2 gap-3" data-testid="dashboard-collect-stats">
           <ProgressCard
             title="种公全收集"
             numerator={stud.passedGroups}
@@ -501,6 +512,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               }))}
               onValueChange={(next) => setTargetMode(next as TargetMode)}
               optionTestId={(value) => `target-mode-${value}`}
+              sliderTestId="dashboard-target-mode-slider"
               tone="studio"
               className="w-[120px] shrink-0"
             />
@@ -647,6 +659,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               ]}
               onValueChange={(value) => setActionPanel(value as 'mothers' | 'studs')}
               optionTestId={(value) => `dashboard-action-${value}`}
+              sliderTestId="dashboard-action-slider"
               tone="studio"
               className="w-full"
             />
@@ -669,10 +682,9 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         onClose={() => setGapDialog(null)}
         eyebrow={gapDialog?.eyebrow}
         targetReady={selectedGrade != null}
-        onSeekHelp={() => {
-          const nextGroupType = gapDialog?.target.kind === 'stud' ? 'stud' : 'mother';
+        onGoMarket={() => {
           setGapDialog(null);
-          onNavigate({ type: 'open-groups', groupType: nextGroupType });
+          onNavigate({ type: 'open-market', view: 'browse' });
         }}
         onAddToPlan={
           gapDialog?.canAddToPlan
@@ -683,6 +695,19 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             : undefined
         }
       />
+
+      {motherDetail ? (
+        <HomeMotherDetailDialog
+          mother={motherDetail.mother}
+          partners={motherDetail.partners}
+          currentPets={allPetsForMother.filter(
+            (pet) => pet.account === motherDetail.mother.pet?.account,
+          )}
+          allPets={allPetsForMother}
+          currentAccount={motherDetail.mother.pet?.account ?? ''}
+          onClose={() => setMotherDetail(null)}
+        />
+      ) : null}
     </main>
   );
 }

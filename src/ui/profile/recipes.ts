@@ -1,5 +1,5 @@
 import { CollectNearbySection } from './sections/CollectNearbySection';
-import { EggGroupSection } from './sections/EggGroupSection';
+import { QuickEntriesSection } from './sections/QuickEntriesSection';
 import { IdentitySection } from './sections/IdentitySection';
 import { SettingsSection } from './sections/SettingsSection';
 import type { SectionDef } from './types';
@@ -8,7 +8,8 @@ import type { SectionDef } from './types';
  * 「我的」页配方（2026-11-29 我的页 Phase 1.5：按确认过的原型 v2 逐块对齐）。
  *
  * 唯一基准是 `docs/preview/我的页-仿真v2-可标注-2026-11-29.html` 的 `renderPage()`：
- *   身份卡 → 蛋仓/小组（pair）→ 采集/附近（pair）→ 设置列表 → 版本号。
+ *   身份卡 → 四入口 2×2（蛋仓/积分/货架/订单，2026-12-07 替换蛋仓/小组）→ 采集/附近（pair）
+ *   → 设置列表 → 版本号。
  *
  * 与 Phase 1 的差别（2026-11-29 审阅未过项）：
  * - 「本机采集 + 私有同步」整块从配方移除：同步能力进身份卡，采集能力进采集卡；
@@ -24,11 +25,11 @@ const IDENTITY: SectionDef = {
   render: IdentitySection,
 };
 
-/** 蛋仓 / 小组：一行两个小组件卡，常驻（无数据也渲染）。 */
-const EGG_GROUP: SectionDef = {
-  id: 'egg-group',
-  title: '蛋仓与小组',
-  render: EggGroupSection,
+/** 四入口 2×2（2026-12-07）：蛋仓 / 积分 / 货架 / 订单，常驻（无数据也渲染）。 */
+const QUICK_ENTRIES: SectionDef = {
+  id: 'quick-entries',
+  title: '常用入口',
+  render: QuickEntriesSection,
 };
 
 /** 采集 / 附近：一行两个组件卡，常驻；点开在整行下方展开历史 / 采集面板 / 筛选摘要。 */
@@ -49,7 +50,7 @@ const SETTINGS: SectionDef = {
 /** 卡片版首屏（原型 v2 对齐）：四块都常驻，没有 when 门控。 */
 export const PROFILE_CARDS_V3: SectionDef[] = [
   IDENTITY,
-  EGG_GROUP,
+  QUICK_ENTRIES,
   COLLECT_NEARBY,
   SETTINGS,
 ];

@@ -4,7 +4,7 @@ import { heightMetersOf, weightKgOf } from '../domain/petFilters';
 import { petBodyMedalIcon, petVoiceMedalIcon, rarityIcon, voiceMedalName } from '../domain/petIcons';
 import { speciesDisplayName } from '../domain/speciesName';
 import { formatPercent } from './formatPercent';
-import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsSizeUnit } from './myPetsFilterStore';
+import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsCardLabel, getMyPetsCardLabelMetric, getMyPetsSizeUnit } from './myPetsFilterStore';
 import { PetCard } from './PetCard';
 import { PetCardPortrait } from './PetCardPortrait';
 import { useLandscape } from './useWideLandscape';
@@ -153,6 +153,9 @@ export function PetList({
   const renderedPets = limit >= pets.length ? pets : pets.slice(0, limit);
   /** 蛋组 / 图鉴号开关（默认关）：横屏与竖屏卡共用同一个筛选区开关 */
   const showEggGroups = getMyPetsShowEggGroups();
+  const cardLabel = getMyPetsCardLabel();
+  /** 2026-12-14：横屏卡左列显示身高还是体重（竖屏卡仍用 cardLabel 的编号/蛋组语义） */
+  const cardLabelMetric = getMyPetsCardLabelMetric();
 
   return (
     <div className="space-y-2">
@@ -181,6 +184,8 @@ export function PetList({
                 pet={pet}
                 species={speciesByGameId.get(pet.gameId)}
                 eggGroupNames={eggGroupNames}
+                labelUnit={cardLabel}
+                number={speciesByGameId.get(pet.gameId)?.number}
               />
             ) : (
               <PetCard
@@ -188,6 +193,9 @@ export function PetList({
                 species={speciesByGameId.get(pet.gameId)}
                 eggGroupNames={eggGroupNames}
                 showEggGroups={showEggGroups}
+                labelUnit={cardLabel}
+                /* 只在横屏传：竖屏卡（含竖屏三列）保持原有写法不变 */
+                labelMetric={landscape ? cardLabelMetric : undefined}
               />
             )}
           </li>
@@ -221,10 +229,14 @@ function PortraitPetCard({
   pet,
   species,
   eggGroupNames,
+  labelUnit,
+  number,
 }: {
   pet: OwnedPet;
   species: SpeciesEntry | undefined;
   eggGroupNames: Record<number, string>;
+  labelUnit?: 'number' | 'eggGroup';
+  number?: string;
 }) {
   const displayName = speciesDisplayName(species, pet.name) || '未知精灵';
   const avatarGameId = species?.gameId ?? pet.gameId;
@@ -267,6 +279,8 @@ function PortraitPetCard({
       avatarGameId={avatarGameId}
       isShiny={Boolean(pet.isShiny)}
       eggGroups={eggGroups}
+      labelUnit={labelUnit}
+      number={number}
       showEggGroups={showEggGroups}
       nature={pet.nature}
       bodyIcon={bodyIcon}

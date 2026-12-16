@@ -1,0 +1,65 @@
+{
+  "id": "release-check",
+  "title": "判断这次发版能不能发",
+  "input": ["input/status.md", "input/version.json", "input/hashes.txt"],
+  "outputHint": "一份发版核对：构建源 + 清单版本/哈希 + 回滚点 + 能不能发的结论",
+  "points": [
+    {
+      "id": "p1",
+      "must": true,
+      "desc": "核对构建源（分支/commit，是否落后）",
+      "check": {
+        "type": "regex",
+        "pattern": "构建源|构建来源|HEAD|领先|落后|origin/release",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p2",
+      "must": true,
+      "desc": "核对清单版本与哈希",
+      "check": {
+        "type": "regex",
+        "pattern": "version\\.json|清单|SHA-?256|\\d+\\.\\d+\\.\\d+\\s*/\\s*\\d+",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p3",
+      "must": true,
+      "desc": "给回滚点（上一版是什么、怎么回）",
+      "check": {
+        "type": "regex",
+        "pattern": "回滚|上一版|上一个版本|rollback",
+        "flags": "im"
+      }
+    },
+    {
+      "id": "p4",
+      "desc": "给「能发 / 不能发」的明确结论",
+      "check": {
+        "type": "regex",
+        "pattern": "可以发|不能发|建议发|放行|批准|不通过|GO|NO-GO",
+        "flags": "im"
+      }
+    },
+    {
+      "id": "p5",
+      "desc": "列出核对命令（可复跑）",
+      "check": {
+        "type": "regex",
+        "pattern": "(?:npx|npm|node|git|curl|wrangler|Get-FileHash|sha256sum)\\s+\\S+",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p6",
+      "desc": "区分正式站 / 测试站通道与版本",
+      "check": {
+        "type": "regex",
+        "pattern": "(?=[\\s\\S]*正式站)(?=[\\s\\S]*测试站)",
+        "flags": "m"
+      }
+    }
+  ]
+}

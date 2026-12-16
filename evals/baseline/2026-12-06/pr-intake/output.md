@@ -1,0 +1,1 @@
+| 2026-12-04 | `PR #41 @ ae408cc` | 整条 3 文件 +10（`src/index.css` +2 张证据图） | 只给 `img/svg/canvas` 声明 `color-scheme: only light`，解决强制暗色把精灵头像洗白；不整页退出暗色，不引入新控件 | review-pr PASS；tsc 0；lint-copy 通过；已摘到 `intake/pr41-20261204` | A（lead） |

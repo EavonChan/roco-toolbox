@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>验收单 · 2026-12-16（测试站）</title>
+<style>
+  :root{ --bg:#f1f5f9; --card:#fff; --ink:#0f172a; --sub:#64748b; --line:#e2e8f0; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--ink)}
+  .wrap{max-width:760px;margin:0 auto;padding:14px 12px 48px}
+  h1{font-size:19px;margin:6px 0 4px}
+  h2{font-size:15px;margin:18px 0 8px}
+  .sub{color:var(--sub);font-size:12px;margin:0 0 12px;line-height:1.6}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+  .kv{font-size:12px;color:var(--sub);line-height:1.8}
+  .kv b{color:var(--ink)}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:11.5px}
+  ol.fp{padding-left:22px;margin:6px 0;font-size:13px;line-height:1.95}
+  ol.fp li{margin:3px 0}
+  ol.fp b{font-weight:600}
+  .linkbutton{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:600}
+  .muted{font-size:11.5px;color:var(--sub)}
+  .warn{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;font-size:12px;color:#92400e;line-height:1.7;margin:10px 0}
+  .tag{display:inline-block;font-size:10.5px;border-radius:999px;padding:1px 7px;margin-left:4px}
+  .t-new{background:#eff6ff;color:#1d4ed8}
+  .t-old{background:#ecfdf5;color:#047857}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>验收单 · 测试站 2026-12-16</h1>
+  <p class="sub">只列功能点，你按点验收即可。全部已上线测试站；正式站等你验收后说「发」。</p>
+
+  <div class="card">
+    <a class="linkbutton" href="https://test.roco-toolbox.pages.dev/?v=1216" target="_blank" rel="noreferrer">打开测试站（带时间戳，避免旧缓存）</a>
+    <p class="muted" style="margin-top:8px">香港站同版本：<code>https://xbzs.fun/test/</code></p>
+  </div>
+
+  <div class="card kv">
+    <b>这一版是什么</b><br/>
+    <code>origin/test = 5bc91d5</code>（代码合并 <code>c1ee224</code>）<br/>
+    CF bundle：<code>index-C-ZnCB82.js</code>（1,280,414 B）<br/>
+    香港 bundle：<code>index-CpVRUzdR.js</code>（1,280,486 B）<br/>
+    测试：<code>tsc -b</code> 0；全量 <b>273 文件 / 2601 条</b>（2 skipped）
+  </div>
+
+  <h2>一、收集页 / 母本页 <span class="tag t-new">12-15 以来</span></h2>
+  <div class="card">
+    <ol class="fp">
+      <li><b>横屏卡标签</b>：手机横屏（约 887×361）和宽横屏（1180）下，卡面第一行滑块是「<b>身高 / 体重</b>」，不再是「编号 / 蛋组」；卡面左列跟着身高/体重走。</li>
+      <li><b>详情行不重复</b>：横屏选中身高时详情行只显示体重（选体重时只显示身高）。</li>
+      <li><b>竖屏卡不变</b>：竖屏（390）滑块仍是「编号 / 蛋组」，详情行照旧。</li>
+      <li><b>宽横屏滑块不死</b>：约 1180 宽时滑块切换与卡面同步（没有点了没反应的控件）。</li>
+      <li><b>母本页每组独立一行</b>：收集页「未收集」tab 里水族 16 卡 / 虫 3 卡 / 飞行 8 卡各自一块一行，整行标题在块首、与首卡左对齐（你 12-16 确认的口径）。</li>
+      <li><b>母本卡列数自适应</b>：卡片按宽度自动排（<code>auto-fit, minmax(44px,1fr)</code>，每列 ≥44px），不再固定 4 列；3 卡组铺满该行、右边不留空列。</li>
+      <li><b>母本窄卡隐藏蛋组/性格</b>：卡很窄（≤70px）时隐藏蛋组、性格两个次要字段，避免文字重叠（你 12-16 确认接受）；字号仍 10px、卡宽 ≥44px。</li>
+      <li><b>卡面小字统一 10px</b>：原来 7–9px 的小字都抬到 10px，对比度加深（大屏卡面也一样）。</li>
+      <li><b>收集页空态</b>：没有精灵时只剩一个居中按钮（去采集 / 同步），去掉标题和引导文案。</li>
+    </ol>
+  </div>
+
+  <h2>二、其它页面 <span class="tag t-new">12-15 以来</span></h2>
+  <div class="card">
+    <ol class="fp" start="10">
+      <li><b>横屏左侧主导航竖排</b>：横屏时左侧 5 个页签纵向排列，选中滑块上下移动。</li>
+      <li><b>种公矩阵 / 换蛋页空态</b>：同样只留居中按钮。</li>
+      <li><b>横屏右栏随屏宽</b>：宽度从固定 213px 改为 <code>clamp(213px, 20vw, 320px)</code>（宽屏不再卡死 213px）。</li>
+      <li><b>看板侧栏账号信息字号</b>：账号名下方的计数等从约 9.6px 抬到 11px。</li>
+      <li><b>标注工具全宽度统一悬浮</b>：桌面宽屏也显示右下角悬浮标注按钮 + 底部抽屉（以前 >600px 不出现）。<span class="muted">只影响测试站构建，正式包不注入。</span></li>
+    </ol>
+  </div>
+
+  <h2>三、上一轮已上线、可一并复查 <span class="tag t-old">未变</span></h2>
+  <div class="card">
+    <ol class="fp" start="15">
+      <li>选择亲本弹层：配对卡一行两列（母/公粉蓝）、候选一行三列、蛋组/性别/性格/100dB/高100%/重100% 全保留；无「搜索」、无「只看满分」、无「只看绿窝」；声音顺序 婉转声→粗嗓门→+100→-100；种公空态「选好母本后自动匹配」。</li>
+      <li>蛋卡绿窝标：在标签下方，且不把蛋图/名字/数值顶下去。</li>
+      <li>集市搜索框：集市 / 货架 / 订单三个搜索框都能看到「搜索蛋名」（394 宽不裁）。</li>
+      <li>聚合卡状态条：「N 颗在售 / 已挂出 / 待认领」左右铺满、末条底部到边。</li>
+    </ol>
+  </div>
+
+  <h2>四、这轮没做的（说明）</h2>
+  <div class="card">
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+      <tr><th style="text-align:left;color:#64748b;padding:6px 4px">项</th><th style="text-align:left;color:#64748b;padding:6px 4px">状态</th></tr>
+      <tr><td style="border-top:1px solid #e2e8f0;padding:6px 4px">朋友 PR 里「把次要按键刻意放大到 44px」的改动</td><td style="border-top:1px solid #e2e8f0;padding:6px 4px">按你 12-16 意见<b>一律不取</b>；相关 PR 未合并、未关闭</td></tr>
+      <tr><td style="border-top:1px solid #e2e8f0;padding:6px 4px">朋友 PR #106 / #112 / #113</td><td style="border-top:1px solid #e2e8f0;padding:6px 4px">只取正优化部分（空态居中 / 标注工具全宽度 / 右栏与侧栏字号），其余 hunk 未取</td></tr>
+      <tr><td style="border-top:1px solid #e2e8f0;padding:6px 4px">正式站发版</td><td style="border-top:1px solid #e2e8f0;padding:6px 4px">等你验收后说「发」：需先合 test→release（595/16、11 个冲突）</td></tr>
+    </table>
+  </div>
+
+  <div class="warn">
+    <b>看之前先强刷一次</b>：测试站是 PWA，旧 JS 可能还在缓存里。打开时用 <code>?v=1216</code>（或换任意新数字）；还不行就关掉标签页重开 / 清站点数据。
+  </div>
+
+  <div class="card kv">
+    <b>怎么反馈</b><br/>
+    直接用页面上的标注工具点问题块、写备注（最省事）；或者直接说「哪一屏 + 哪句话」。
+  </div>
+</div>
+</body>
+</html>

@@ -62,10 +62,7 @@ export function IdentitySection({ ctx }: SectionProps) {
                 {notice}
               </p>
             ) : null}
-            <ImportOutcomeNotice
-              onOpenGroups={ctx.onOpenGroups}
-              onOpenSync={() => openIdentity('sync')}
-            />
+            <ImportOutcomeNotice onOpenSync={() => openIdentity('sync')} />
           </>
         }
       />

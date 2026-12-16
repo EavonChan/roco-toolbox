@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getEggMatching } from '../../api/eggMatching';
+import { pendingLabelEggIds } from '../../shared/eggLabeling';
+import type { EggWorkflowState } from '../../shared/eggWorkflow';
 import { useNearbyTargets } from '../../nearby/nearbyTargetStore';
 import { readCollectionGroupCache } from '../collectionGroupCache';
 import { readLastGroupId } from '../collectionGroupStore';
+import { countOnShelf } from '../market/tradable';
+import { useServerMarket } from '../market/serverMarketStore';
 
 /**
  * 「我的」首屏的待办数字（2026-11-28 用户口径：**待办型**，不是收集进度）。
@@ -32,12 +36,36 @@ export interface ProfileTodos {
   /** 小组待我确认数（验收用例 / 文案里用的名字） */
   groupClaims?: number | null;
   nearbyTargets: number;
+  /**
+   * 蛋仓入口的数字（2026-12-07 四入口）：待标注 / 在售。
+   * 和 claims 一样来自同一次 `egg-matching` 读取；取不到时是 null，卡片按 0 写。
+   */
+  eggPending?: number | null;
+  eggListed?: number | null;
   /** 服务端数据的时间（用于「什么时候」） */
   syncedAt?: number | null;
 }
 
-export function useProfileTodos(accountId: string | null): ProfileTodos {
+/**
+ * 蛋仓快照的内存缓存（2026-12-07 真页面标注第 3 条）。
+ *
+ * 「我的」页切走再回来会重新挂载；每次先用上一次的快照把数字画出来，再去后台刷新，
+ * 避免 0 → 9 的跳变。缓存只在本次会话有效，不落 localStorage（服务端仍是唯一真相）。
+ */
+const eggStateCache = new Map<string, EggWorkflowState>();
+const EMPTY_PRICED_EGG_IDS: ReadonlySet<string> = new Set();
+
+/** 只给测试用：模块级快照缓存跨用例共享，需要显式清空。 */
+export function resetProfileEggCacheForTest(): void {
+  eggStateCache.clear();
+}
+
+export function useProfileTodos(
+  accountId: string | null,
+  pricedEggIds: ReadonlySet<string> = EMPTY_PRICED_EGG_IDS,
+): ProfileTodos {
   const targets = useNearbyTargets();
+  const serverMarket = useServerMarket(accountId);
 
   const groupId = useMemo(() => {
     const cache = readCollectionGroupCache(accountId);
@@ -45,7 +73,15 @@ export function useProfileTodos(accountId: string | null): ProfileTodos {
     return readLastGroupId(accountId, 'mother') ?? cache.groups[0]?.id ?? null;
   }, [accountId]);
 
-  const [server, setServer] = useState<{ claims: number | null; confirm: number | null; syncedAt: number | null }>({
+  const cacheKey = accountId && groupId ? `${accountId}:${groupId}` : null;
+  const [eggState, setEggState] = useState<EggWorkflowState | null>(() =>
+    cacheKey ? (eggStateCache.get(cacheKey) ?? null) : null,
+  );
+  const [server, setServer] = useState<{
+    claims: number | null;
+    confirm: number | null;
+    syncedAt: number | null;
+  }>({
     claims: null,
     confirm: null,
     syncedAt: null,
@@ -54,15 +90,21 @@ export function useProfileTodos(accountId: string | null): ProfileTodos {
 
   useEffect(() => {
     if (!accountId || !groupId) {
+      setEggState(null);
       setServer({ claims: null, confirm: null, syncedAt: null });
       setLoading(false);
       return;
     }
+    const key = `${accountId}:${groupId}`;
+    // 先画缓存，再后台刷新；这样切换页面回来时数字不会先归零再跳回。
+    setEggState(eggStateCache.get(key) ?? null);
     let alive = true;
     setLoading(true);
     void getEggMatching(groupId)
       .then(({ state }) => {
         if (!alive) return;
+        eggStateCache.set(key, state);
+        setEggState(state);
         const claims = state.eggs.filter((egg) => egg.claimPending === true).length;
         const confirm = state.trades.filter(
           (trade) =>
@@ -74,7 +116,9 @@ export function useProfileTodos(accountId: string | null): ProfileTodos {
       })
       .catch(() => {
         // 取数失败不写 0：保留 null，区块按「不知道」处理
-        if (alive) setServer({ claims: null, confirm: null, syncedAt: null });
+        if (alive) {
+          setServer({ claims: null, confirm: null, syncedAt: null });
+        }
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -84,6 +128,27 @@ export function useProfileTodos(accountId: string | null): ProfileTodos {
     };
   }, [accountId, groupId]);
 
+  // 待标注：同一份蛋仓快照里按角色算（取数失败保留 null，不写 0）。
+  const eggPending = useMemo(() => {
+    if (!eggState || !accountId) return null;
+    const mine = eggState.eggs.filter((egg) => egg.accountId === accountId);
+    const keys = [...new Set(mine.map((egg) => egg.gameAccountKey).filter(Boolean))];
+    return keys.reduce(
+      (sum, key) => sum + pendingLabelEggIds(eggState, accountId, key).length,
+      0,
+    );
+  }, [eggState, accountId]);
+
+  // 在售：服务端有快照时读同一份在售记录；否则退回「蛋仓快照 + 本机价格」兜底。
+  const eggListed = useMemo(() => {
+    if (serverMarket.loaded && serverMarket.status === 'ready' && accountId) {
+      return (serverMarket.listings ?? []).filter((listing) =>
+        listing.accountId === accountId && listing.status === 'active').length;
+    }
+    if (!eggState || !accountId) return null;
+    return countOnShelf(eggState.eggs, pricedEggIds, accountId);
+  }, [serverMarket.loaded, serverMarket.listings, eggState, accountId, pricedEggIds]);
+
   const known = server.claims !== null || !accountId || !groupId;
   return {
     loaded: !loading,
@@ -91,6 +156,8 @@ export function useProfileTodos(accountId: string | null): ProfileTodos {
     claims: server.claims,
     confirm: server.confirm,
     nearbyTargets: targets.length,
+    eggPending,
+    eggListed,
     syncedAt: server.syncedAt,
   };
 }

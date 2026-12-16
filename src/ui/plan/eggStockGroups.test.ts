@@ -71,6 +71,17 @@ test('异色 / 特殊蛋不进物种组，各自一张', () => {
   expect(groups[1].count).toBe(1);
 });
 
+test('R4-16：异色 / 特殊蛋的行状态是「不可交易」，不再显示「未挂出」', () => {
+  const groups = groupEggStock([
+    egg('o'),
+    egg('s', { kind: 'shiny', specialCategory: 'shiny' }),
+    egg('x', { kind: 'special', specialCategory: 'boss' }),
+  ], facts);
+  expect(groups[0].items.map((item) => item.status)).toEqual(['未挂出']);
+  expect(groups[1].items.map((item) => item.status)).toEqual(['不可交易']);
+  expect(groups[2].items.map((item) => item.status)).toEqual(['不可交易']);
+});
+
 test('不同物种分开；组内任一自产、任一绿窝决定组的前后，其余保持首次出现顺序', () => {
   const groups = groupEggStock([
     egg('p2', { eggGameId: 2, provenance: 'external' }),

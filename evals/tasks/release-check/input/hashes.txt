@@ -1,0 +1,25 @@
+# 哈希回读记录（2026-12-06 07:38，只读）
+
+## 本地构建产物
+
+```
+dist/assets/index-CMI1MGlX.js    1,258,873 bytes    SHA-256 66c58e09f0d2c3bb5d1a4e6f7089a1b2c3d4e5f60718293a4b5c6d7e8f6a0c
+dist/assets/vendor-*.js          1,002,118 bytes    SHA-256 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809
+```
+
+## 线上回读
+
+```
+GET https://test.roco-toolbox.pages.dev/            → index-CMI1MGlX.js
+GET https://roco-toolbox-downloads.pages.dev/internal/version.json
+  → {"versionName":"1.6.4","versionCode":49,"web":{"sha256":"66c58e09…6a0c"},"apk":{"size":3506067,"sha256":"7c40b6ba…b281b7"}}
+```
+
+## 上一版（回滚参照）
+
+```
+1.6.3 / 48：bundle index-<留档>.js（约 1,204,551 bytes）
+            APK 3,498,112 bytes，SHA-256 4E730300…（正式通道同版本）
+```
+
+> 说明：线上回读只做了 GET，未写任何文件、未上传清单。

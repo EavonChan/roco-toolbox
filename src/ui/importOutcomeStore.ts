@@ -1,28 +1,20 @@
 import { createModuleStore } from './createModuleStore';
-import type { PendingDemandClaim } from './groupAutoPublish';
 
 /**
- * 一次导入的三个阶段反馈（2026-10-24 重构任务 6）。
+ * 一次导入的阶段反馈（2026-10-24 重构任务 6）。
  *
  * - `local`：本机保存（解析 / 合并 / 写入 IndexedDB）
  * - `cloud`：私有云同步（只有开了工具箱身份才会有）
- * - `group`：小组资源是否需更新——**永远先写 unverified**，不能凭导入就声称全部小组已更新
  *
- * 仅内存保存，供「我的」与看板同时展示；云同步的冲突详情仍以 syncNoticeStore 为准，
- * 这里不复制第二份可编辑冲突状态。
+ * 2026-12-08 S35 小组下线：原第三阶段「小组资源是否已更新」与「待结单」整块删除
+ * （自动发布到小组、按组结单都随小组一起下线）。
+ *
+ * 仅内存保存，供「我的」与看板同时展示；云同步的冲突详情仍以 syncNoticeStore 为准。
  */
 export interface ImportOutcome {
   operationId: number;
   local: 'idle' | 'importing' | 'saved' | 'failed';
   cloud: 'not-enabled' | 'syncing' | 'synced' | 'failed' | 'conflict';
-  /**
-   * 小组资源：默认 `unverified`（导入不等于已发布）；
-   * 导入后自动同步成功时 `updated`，并记录同步了几个组。
-   */
-  group: 'unverified' | 'updated';
-  groupCount: number;
-  /** 组员接了我发布的需求（还没结单）：导入后提醒去结单（2026-10-26）。 */
-  claims: PendingDemandClaim[];
   message: string | null;
 }
 
@@ -30,9 +22,6 @@ const INITIAL: ImportOutcome = {
   operationId: 0,
   local: 'idle',
   cloud: 'not-enabled',
-  group: 'unverified',
-  groupCount: 0,
-  claims: [],
   message: null,
 };
 

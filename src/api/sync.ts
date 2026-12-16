@@ -26,7 +26,7 @@ export const SYNCED_PREF_KEYS = [
   'roco.targetMode',
   'roco.motherCriteria',
   'roco.motherPlan',
-  'roco.myPetsFilter',
+  'roco.myPetsFilter.v2',
   'roco.coverageFilter',
   'roco.excludedAccounts',
   'roco.petPageSize',

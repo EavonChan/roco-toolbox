@@ -22,6 +22,11 @@ describe('lastTab', () => {
     expect(readLastTab()).toBe('home');
   });
 
+  test('旧 market 书签仍能读出来（由导航回落到换蛋）', () => {
+    window.localStorage.setItem('roco.lastTab', 'market');
+    expect(readLastTab()).toBe('market');
+  });
+
   test('本地存了非法值时退回「导入数据」', () => {
     window.localStorage.setItem('roco.lastTab', 'nope');
     expect(readLastTab()).toBe('import');

@@ -1,21 +1,24 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { EggMatchingHub } from './EggMatchingHub';
+import { EggStorePage } from './EggStorePage';
+import { deriveEggStoreState } from './eggStoreView';
 import { createDemand } from '../../shared/eggMatching';
-import { act } from '@testing-library/react';
-import { emptyEggWorkflow } from '../../shared/eggWorkflow';
+import { emptyEggWorkflow, type WorkflowEgg } from '../../shared/eggWorkflow';
+import { emptyMarketData } from '../market/marketModel';
+import { marketStore, resetMarketStoreForTest } from '../market/marketStore';
 const mutate = vi.fn().mockResolvedValue(undefined);
 const state = { ...emptyEggWorkflow(), demands: [createDemand({ id: 'd', groupId: 'g', demanderAccountId: 'a',
   eggGameId: 3227, natures: ['固执','保守'], body: '大块头', voice: '婉转声', quantity: 2 })] };
 vi.mock('./useEggMatching', () => ({ useEggMatching: () => ({ data: { version: 0, state }, loading: false,
   busy: false, error: null, refresh: vi.fn(), mutate }) }));
 const props = { groupId: 'g', viewerAccountId: 'a', species: [{ gameId: 3227, eggGameId: 3227, name: '菊花梨',
-  key: '3227', number: '1', eggGroups: [2] }], members: [{ accountId: 'a', displayName: '我' }], snapshots: [] };
-test('uses approved hub levels and species names, with stock and tasks as utility entries', () => {
+  key: '3227', number: '1', eggGroups: [2] }], snapshots: [] };
+test('uses approved hub levels and species names, with stock as a utility entry', () => {
   const onGoPlan = vi.fn();
   render(<EggMatchingHub {...props} onGoPlan={onGoPlan} />);
-  expect(screen.getByText('我的收集')).toBeTruthy();
-  expect(screen.getByText('组内广场')).toBeTruthy();
+  expect(screen.getByText('计划收集')).toBeTruthy();
+  expect(screen.getByText('集市')).toBeTruthy();
   expect(screen.getByText('蛋仓')).toBeTruthy();
   expect(screen.getByText('菊花梨')).toBeTruthy();
   expect(screen.queryByText('＋ 添加想收')).toBeNull();
@@ -23,52 +26,184 @@ test('uses approved hub levels and species names, with stock and tasks as utilit
   expect(onGoPlan).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('菊花梨蛋')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /菊花梨/ }));
-  expect(screen.getByRole('dialog', { name: '需求详情' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: '调整需求' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: '调整需求' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '撤回' })).toBeTruthy();
   expect(screen.queryByText('去旧需求中心')).toBeNull();
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
 });
 
-test('收到别人意向时卡片写明谁想换，不使用模糊占用提示', () => {
-  const data = state as typeof state & { trades: unknown[] };
-  data.trades = [{
-    id: 'incoming',
-    groupId: 'g',
-    demandId: 'd',
-    supplierAccountId: 'b',
-    demanderAccountId: 'a',
-    give: {
-      id: 'egg-b',
-      accountId: 'b',
-      gameAccountKey: 'uid:b',
-      eggGameId: 3227,
-      nature: '固执',
-      body: '大块头',
-      voice: '婉转声',
-      kind: 'ordinary',
-      status: 'available',
-      listed: true,
-      provenance: 'unknown',
-      confidence: 'manual',
-      labelSource: 'unknown',
-    },
-    receive: null,
-    type: 'spot',
-    status: 'proposed',
-    placed: false,
-    createdAt: 1,
-    initiatorAccountId: 'b',
-  }];
+test('EC1d：主列表空态只剩「去计划添加」按钮，点它调用 onGoPlan', () => {
+  const onGoPlan = vi.fn();
+  const saved = state.demands;
   try {
-    render(<EggMatchingHub {...props} members={[...props.members, { accountId: 'b', displayName: '小布' }]} />);
-    expect(screen.getByText('小布想换')).toBeTruthy();
-    expect(screen.queryByText(/已被其他交换占用/)).toBeNull();
-    expect(screen.queryByText(/需求已满/)).toBeNull();
+    (state as { demands: typeof state.demands }).demands = [];
+    render(<EggMatchingHub {...props} onGoPlan={onGoPlan} />);
+    expect(screen.queryByText('还没有想收的精灵')).toBeNull();
+    const empty = screen.getByTestId('empty-state');
+    expect(empty).not.toHaveTextContent('还没有数据');
+    expect(empty).not.toHaveTextContent('到电脑版或安卓版采集一次');
+    expect(empty).not.toHaveTextContent('登录同一账号同步');
+    expect(empty.querySelectorAll('p')).toHaveLength(0);
+    const btn = screen.getByTestId('empty-go-import');
+    expect(btn).toHaveTextContent('去计划添加');
+    fireEvent.click(btn);
+    expect(onGoPlan).toHaveBeenCalledTimes(1);
   } finally {
-    data.trades = [];
+    (state as { demands: typeof state.demands }).demands = saved;
   }
 });
+
+test('竖屏搜索框与「去计划添加」在同一行', () => {
+  render(<EggMatchingHub {...props} onGoPlan={() => {}} />);
+  const row = screen.getByTestId('egg-hub-search-row');
+  expect(within(row).getByRole('searchbox')).toBeTruthy();
+  expect(within(row).getByRole('button', { name: '去计划添加' })).toBeTruthy();
+});
+
+test('竖屏五个入口合并为一行：计划收集 / 集市 / 蛋仓 / 货架 / 订单', () => {
+  render(<EggMatchingHub {...props} />);
+  const nav = screen.getByTestId('egg-hub-nav');
+  expect(within(nav).getByTestId('egg-hub-tab-mine')).toHaveTextContent('计划收集');
+  expect(within(nav).getByTestId('egg-hub-tab-market')).toHaveTextContent('集市');
+  expect(within(nav).getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓');
+  expect(within(nav).getByTestId('egg-hub-entry-shelf')).toHaveTextContent('货架');
+  expect(within(nav).getByTestId('egg-hub-entry-orders')).toHaveTextContent('订单');
+  fireEvent.click(within(nav).getByTestId('egg-hub-entry-stock'));
+  // 换蛋页蛋仓必须走新页（EggStorePage），不再渲染旧 EggStockPanel
+  expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
+  // 2026-12-09：蛋仓恢复标题行 + 角色切换器，返回由标题行承担
+  // 2026-12-09 用户口径：hub 内蛋仓是 tab（五入口保留），不再有二级页标题/角色槽位
+  expect(screen.queryByRole('heading', { name: '我的蛋仓' })).toBeNull();
+  expect(screen.getByTestId('egg-hub-entry-stock')).toBeTruthy();
+  // 2026-12-09 用户口径：蛋仓是 tab，用顶部的「计划收集」离开
+  fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
+  fireEvent.click(screen.getByTestId('egg-hub-entry-shelf'));
+  expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
+  expect(screen.getByTestId('egg-hub-tab-mine')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
+  expect(screen.getByText('菊花梨')).toBeTruthy();
+});
+
+/**
+ * 用户 07:5x 口述的四条口径（覆盖朋友版的「两行计数 + 小箭头 + 旧标签」）：
+ * 1) 一行五个，标签 = 计划收集 / 集市 / 蛋仓 / 货架 / 订单；
+ * 2) 计数与名字同一行（不是名字下方）；
+ * 3) 蛋仓 / 货架 / 订单 后面的小 `›` 全部去掉。
+ */
+test('口径：一行五个入口、计数与名字同一行、后面不带 ›', () => {
+  render(<EggMatchingHub {...props} />);
+  const nav = screen.getByTestId('egg-hub-nav');
+  expect(nav.className).toContain('grid-cols-5');
+  expect(within(nav).getAllByRole('button')).toHaveLength(5);
+  expect(within(nav).queryByText('我的收集')).toBeNull();
+  expect(within(nav).queryByText('我的货架')).toBeNull();
+  expect(within(nav).queryByText('我的订单')).toBeNull();
+  for (const id of ['egg-hub-entry-stock', 'egg-hub-entry-shelf', 'egg-hub-entry-orders']) {
+    const button = within(nav).getByTestId(id) as HTMLElement;
+    expect(button.textContent).not.toContain('›');
+    const kids = [...button.children];
+    const label = kids.find(el => el.tagName === 'SPAN');
+    const count = kids.find(el => el.tagName === 'B');
+    // 同一行 = 标签与数字都是按钮的直接子节点（朋友版把两者包进 flex-col 两行）
+    expect(label?.parentElement).toBe(button);
+    expect(count?.parentElement).toBe(button);
+    expect(kids.some(el => el.className.includes('flex-col'))).toBe(false);
+  }
+});
+
+test('蛋仓徽标 = 快照总颗数，与蛋仓页列表条数一致', () => {
+  const previous = state.eggs;
+  state.eggs = [];
+  const snapshots = [{
+    accountName: '我',
+    gameId: 1,
+    accountKey: 'uid:1',
+    exportedAt: '2026-12-08T00:00:00.000Z',
+    importedAt: '2026-12-08T00:00:00.000Z',
+    pets: [],
+    eggInventoryComplete: true,
+    eggs: [
+      { petName: '菊花梨', weightGrams: 40_000, obtainedAt: '2026-12-08T00:00:00.000Z', externalEggId: 'e1', speciesPetId: 3227 },
+      { petName: '菊花梨', weightGrams: 40_000, obtainedAt: '2026-12-08T00:00:00.000Z', externalEggId: 'e2', speciesPetId: 3227 },
+      { petName: '菊花梨', weightGrams: 40_000, obtainedAt: '2026-12-08T00:00:00.000Z', externalEggId: 'e3', speciesPetId: 3227 },
+    ],
+  }];
+  try {
+    const derivedForTest = deriveEggStoreState(state, snapshots, 'a');
+    expect(derivedForTest.state.eggs).toHaveLength(3);
+    expect(derivedForTest.state.eggs[0]).toMatchObject({ accountId: 'a', gameAccountKey: 'uid:1', location: 'bag' });
+    const hub = render(<EggMatchingHub {...props} snapshots={snapshots} />);
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓3');
+    hub.unmount();
+
+    render(
+      <EggStorePage
+        state={deriveEggStoreState(state, snapshots, 'a').state}
+        accountId="a"
+        gameAccountKey="uid:1"
+        species={props.species}
+        busy={false}
+        onChange={() => undefined}
+      />,
+    );
+    // 默认「只看可上架」会隐藏未标注的采集蛋；这里验证总数，先展开全量
+    fireEvent.click(screen.getByTestId('egg-stock-only-tradable'));
+    expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(3);
+  } finally {
+    state.eggs = previous;
+  }
+});
+
+test('换蛋默认计划收集；切「集市」显示蛋卡 / 筛选 / 货架入口（不再有需求广场）', async () => {
+  const previous = state.eggs;
+  state.eggs = [{
+    id: 'market-egg',
+    accountId: 'a',
+    gameAccountKey: 'uid:a',
+    accountName: '我',
+    eggGameId: 3227,
+    nature: '固执',
+    body: '大块头',
+    voice: '婉转声',
+    kind: 'ordinary',
+    status: 'available',
+    listed: true,
+    location: 'bag',
+    provenance: 'unknown',
+    confidence: 'manual',
+    labelSource: 'manual',
+    lastConfirmedAt: 0,
+  }];
+  window.localStorage.clear();
+  resetMarketStoreForTest();
+  marketStore.set({
+    ...emptyMarketData(),
+    prices: { 'market-egg': { price: 30, at: 0 } },
+  });
+  try {
+    render(<EggMatchingHub {...props} />);
+    expect(screen.getByTestId('egg-hub-tab-mine')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('market-page')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('egg-hub-tab-market'));
+    expect(await screen.findByTestId('market-page')).toHaveAttribute('data-embedded', 'true');
+    // 不重复大标题和二级 tab
+    expect(screen.queryByRole('heading', { name: '集市' })).toBeNull();
+    expect(screen.queryByTestId('market-tab-browse')).toBeNull();
+    // 2026-12-08 标注：集市子屏不再有「我的货架/我的订单」入口与返回；
+    // 这属于集市页自身的收敛，断言在 MarketPage.test.tsx（本 PR 不依赖它）
+    expect(screen.getByTestId('market-grid')).toBeInTheDocument();
+    expect(screen.getByTestId('market-search')).toBeInTheDocument();
+
+    // 切到货架靠顶部一行里的段
+    fireEvent.click(screen.getByTestId('egg-hub-entry-shelf'));
+    expect(await screen.findByTestId('market-page')).toHaveAttribute('data-embedded', 'true');
+  } finally {
+    state.eggs = previous;
+    resetMarketStoreForTest();
+  }
+});
+
 
 test('a home scene alone syncs its eggs with homeComplete',async()=>{
   mutate.mockClear();mutate.mockResolvedValue(undefined);
@@ -96,112 +231,92 @@ test('a failed capture sync is attempted once until the user retries',async()=>{
   mutate.mockResolvedValue(undefined);
 });
 
-test('my demand lists who has eggs and who can hatch, then opens their needs',()=>{
-  const line={id:'l',accountId:'b',eggGameId:3227,nature:'固执',body:'大块头' as const,voice:'婉转声' as const,gameAccountKey:'uid:2',motherId:'m',fatherId:'f'};
-  const data=state as typeof state & {lines:typeof line[]};data.lines=[line];
-  render(<EggMatchingHub {...props} members={[...props.members,{accountId:'b',displayName:'乙'}]}/>);
-  fireEvent.click(screen.getByRole('button',{name:/菊花梨/}));
-  expect(screen.getByText('组内现蛋')).toBeTruthy();
-  expect(screen.getByText('组内能帮我孵')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'看他的需求'}));
-  expect(screen.getByRole('dialog',{name:'我能满足他的需求'})).toBeTruthy();
-  expect(screen.getByRole('button',{name:'我的收集'}).getAttribute('aria-pressed')).toBe('true');
-  data.lines=[];
-});
 
-test('square cards show whether I can supply and can be filtered to affordable only',()=>{
-  state.demands.push({...createDemand({id:'d2',groupId:'g',demanderAccountId:'b',eggGameId:3227,natures:['固执'],body:'大块头',voice:'婉转声',quantity:1}),});
-  state.demands.push(createDemand({id:'d3',groupId:'g',demanderAccountId:'b',eggGameId:9999,natures:['固执'],body:'',voice:'',quantity:1}));
-  const egg={id:'e1',accountId:'a',gameAccountKey:'uid:1',eggGameId:3227,nature:'固执',body:'大块头' as const,voice:'婉转声' as const,
-    kind:'ordinary' as const,status:'available' as const,listed:true,provenance:'unknown' as const,confidence:'manual' as const,labelSource:'unknown' as const};
-  const data=state as typeof state & {eggs:(typeof egg)[]};data.eggs=[egg];
-  render(<EggMatchingHub {...props} members={[...props.members,{accountId:'b',displayName:'乙'}]}/>);
-  fireEvent.click(screen.getByText('组内广场'));
-  expect(screen.getAllByText('我能给蛋').length).toBeGreaterThan(0);
-  expect(screen.getByText('接不了')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'只看我能接'}));
-  expect(screen.getByRole('button',{name:'只看我能接'}).getAttribute('aria-pressed')).toBe('true');
-  expect(screen.queryByText('接不了')).toBeNull();
-  data.eggs=[];state.demands.length=1;
-});
 
-test('a home egg does not make a demand immediately fulfillable',()=>{
-  state.demands.push(createDemand({id:'home-only',groupId:'g',demanderAccountId:'b',eggGameId:3227,natures:['固执'],body:'',voice:'',quantity:1}));
-  const egg={id:'home-egg',accountId:'a',gameAccountKey:'uid:1',eggGameId:3227,nature:'固执',body:'大块头' as const,voice:'婉转声' as const,
-    location:'home' as const,kind:'ordinary' as const,status:'available' as const,listed:true,provenance:'unknown' as const,confidence:'manual' as const,labelSource:'unknown' as const};
-  const data=state as typeof state & {eggs:(typeof egg)[]};
-  data.eggs=[egg];
-  try {
-    render(<EggMatchingHub {...props} members={[...props.members,{accountId:'b',displayName:'乙'}]}/>);
-    fireEvent.click(screen.getByText('组内广场'));
-    expect(screen.queryByText('我能给蛋')).toBeNull();
-    expect(screen.getByText('接不了')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button',{name:'只看我能接'}));
-    expect(document.querySelector('[data-demand-id="home-only"]')).toBeNull();
-  } finally {
-    data.eggs=[];state.demands.length=1;
-  }
-});
-
-test('demander picks my own egg for the peer and confirms before the trade is sent',()=>{
-  mutate.mockClear();
-  state.demands.push(createDemand({id:'d2',groupId:'g',demanderAccountId:'b',eggGameId:3227,natures:['固执'],body:'',voice:'',quantity:1}));
-  const base={eggGameId:3227,nature:'固执',body:'大块头' as const,voice:'婉转声' as const,
-    kind:'ordinary' as const,status:'available' as const,listed:true,provenance:'unknown' as const,confidence:'manual' as const,labelSource:'unknown' as const};
-  const data=state as typeof state & {eggs:(typeof base & {id:string;accountId:string;gameAccountKey:string})[]};
-  data.eggs=[{...base,id:'mine',accountId:'a',gameAccountKey:'uid:1'},{...base,id:'theirs',accountId:'b',gameAccountKey:'uid:2'}];
-  render(<EggMatchingHub {...props} members={[...props.members,{accountId:'b',displayName:'乙'}]}/>);
-  fireEvent.click(screen.getByRole('button',{name:/菊花梨/}));
-  fireEvent.click(screen.getByRole('button',{name:'看他的需求'}));
-  expect(screen.getByRole('dialog',{name:'我能满足他的需求'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'选这颗'}));
-  expect(screen.getByRole('dialog',{name:'发起换蛋'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'确认发起'}));
-  expect(mutate).toHaveBeenCalledTimes(1);
-  expect(mutate.mock.calls[0][0]).toMatchObject({type:'request',supplierAccountId:'b'});
-  data.eggs=[];state.demands.length=1;
-});
-
-test('completed collections remain accessible in a collapsed history',()=>{
+test('已完成的需求直接平铺显示（2026-12-12 用户标注：移除折叠块）',()=>{
   state.demands.push({...state.demands[0],id:'done',quantity:1,fulfilled:1,status:'fulfilled'});
   const view=render(<EggMatchingHub {...props}/>);
-  const history=screen.getByText('已完成 · 1').closest('details');
-  expect(history).toBeTruthy();
-  expect(history?.open).toBe(false);
-  expect(history?.querySelector('[data-demand-id="done"]')).toBeTruthy();
+  // 不再有「已完成 · N」折叠块
+  expect(screen.queryByText('已完成 · 1')).toBeNull();
+  expect(view.container.querySelector('details')).toBeNull();
+  // 已完成卡片在「全部」下直接可见
+  expect(view.container.querySelector('[data-demand-id="done"]')).toBeTruthy();
   view.unmount();state.demands.pop();
 });
 
-test('retry also retries a failed published-line sync',async()=>{
-  mutate.mockClear();mutate.mockRejectedValueOnce(new Error('产线网络失败')).mockResolvedValue(undefined);
-  const data=state as typeof state & {lines:{id:string;accountId:string}[]};data.lines=[{id:'old',accountId:'a',eggGameId:3227,nature:'',body:'',voice:'',gameAccountKey:'uid:1',motherId:'m',fatherId:'f'}];
+test('竖屏：全部/计划中/已完成 三段筛选在搜索框上面（2026-12-12 用户标注）',()=>{
   const view=render(<EggMatchingHub {...props}/>);
-  await waitFor(()=>expect(screen.getByRole('button',{name:'重试同步'})).toBeTruthy());
-  await act(async()=>fireEvent.click(screen.getByRole('button',{name:'重试同步'})));
-  await waitFor(()=>expect(mutate).toHaveBeenCalledTimes(2));
-  view.unmount();data.lines=[];
+  const filter=screen.getByTestId('egg-hub-status-filter');
+  const row=screen.getByTestId('egg-hub-search-row');
+  expect(filter.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  view.unmount();
 });
 
-test('openStock：从「我的」直达到蛋仓时直接打开蛋仓屏，并回报已消费',()=>{
+
+test('openStock：打开蛋仓屏，标题行有返回与角色切换器',()=>{
   const onStockOpened=vi.fn();
   const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened}/>);
-  expect(screen.getByText('‹ 返回')).toBeTruthy();
-  expect(screen.getByRole('heading',{name:'我的蛋仓'})).toBeTruthy();
-  expect(screen.getByTestId('egg-stock-filter-chips')).toBeTruthy();
   expect(onStockOpened).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
+  expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
+  expect(screen.queryByRole('heading',{name:'我的蛋仓'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'‹ 返回'})).toBeNull();
+  expect(screen.getByTestId('egg-hub-entry-stock')).toBeInTheDocument();
   view.unmount();
 });
 
-test('openStock + onStockBack：从「我的」直达进来的蛋仓，返回交给调用方（回我的）',()=>{
+test('openStock + onStockBack：仍保留调用方给的道路（横屏 railBack 用）',()=>{
   const onStockOpened=vi.fn();
   const onStockBack=vi.fn();
-  const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened} onStockBack={onStockBack} stockBackLabel="返回我的"/>);
-  expect(screen.getByRole('heading',{name:'我的蛋仓'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'‹ 返回'}));
-  expect(onStockBack).toHaveBeenCalledTimes(1);
-  // 组件自己不跳回换蛋页：去向由调用方决定
-  expect(screen.queryByText('我的收集')).toBeNull();
-  view.unmount();
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('landscape'), media: query, onchange: null,
+    addEventListener: () => undefined, removeEventListener: () => undefined,
+    addListener: () => undefined, removeListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  try {
+    const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened} onStockBack={onStockBack} stockBackLabel="返回我的"/>);
+    // 2026-12-09 上游口径：返回由标题栏承担（横屏）
+    fireEvent.click(screen.getByTestId('egg-stock-rail-back'));
+    expect(onStockBack).toHaveBeenCalledTimes(1);
+    view.unmount();
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
+test('蛋仓屏只走 EggStorePage：家园蛋不进蛋仓，旧「已离开」不出现', () => {
+  const previous = state.eggs;
+  const stockEgg = (id: string, location: 'bag' | 'home', eggGameId: number): WorkflowEgg => ({
+    id,
+    accountId: 'a',
+    gameAccountKey: 'uid:a',
+    accountName: '我',
+    eggGameId,
+    nature: '固执',
+    body: '大块头',
+    voice: '婉转声',
+    provenance: 'self-bred',
+    confidence: 'manual',
+    kind: 'ordinary',
+    status: 'available',
+    listed: false,
+    location,
+    labelSource: 'manual',
+    leftHomeAt: location === 'home' ? 1 : undefined,
+  });
+  state.eggs = [stockEgg('home-egg', 'home', 3436)];
+  try {
+    const view = render(<EggMatchingHub {...props} openStock />);
+    expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
+    expect(screen.getByTestId('egg-stock-empty')).toBeInTheDocument();
+    expect(document.querySelector('[data-egg-id="home-egg"]')).toBeNull();
+    expect(screen.queryByText('已离开')).toBeNull();
+    view.unmount();
+  } finally {
+    state.eggs = previous;
+  }
 });
 
 test('没有 openStock 时停在换蛋主页（不擅自打开蛋仓）',()=>{
@@ -238,12 +353,16 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     const rail = screen.getByTestId('egg-hub-rail');
     expect(within(rail).queryByTestId('egg-hub-rail-title')).toBeNull();
     expect(within(rail).getByTestId('egg-hub-tab-mine')).toHaveAttribute('aria-pressed', 'true');
-    expect(within(rail).getByTestId('egg-hub-tab-square')).toHaveTextContent('组内广场');
+    expect(within(rail).getByTestId('egg-hub-tab-market')).toHaveTextContent('集市');
     const filters = screen.getByTestId('egg-hub-filters');
     expect(within(filters).getByRole('searchbox')).toBeTruthy();
-    expect(within(filters).queryByText('组内广场')).toBeNull();
-    expect(within(rail).getByTestId('egg-hub-page-stock')).toBeTruthy();
-    expect(within(rail).getByTestId('egg-hub-page-tasks')).toBeTruthy();
+    expect(within(filters).queryByText('集市')).toBeNull();
+    // 2026-12-08 用户标注：蛋仓 / 货架 / 订单的计数搬进右侧标题栏，主区不再重复一行
+    expect(within(rail).getByTestId('egg-hub-entries')).toBeTruthy();
+    expect(within(rail).getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓');
+    expect(within(rail).getByTestId('egg-hub-entry-shelf')).toHaveTextContent('货架');
+    expect(within(rail).getByTestId('egg-hub-entry-orders')).toHaveTextContent('订单');
+    expect(within(screen.getByTestId('egg-hub-main')).queryByTestId('egg-hub-entries')).toBeNull();
     expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();
 
     fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));

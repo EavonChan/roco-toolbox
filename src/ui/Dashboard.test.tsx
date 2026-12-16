@@ -192,8 +192,10 @@ describe('Dashboard（看板）', () => {
     expect(second).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(second);
     expect(second).toHaveAttribute('aria-pressed', 'false');
-    expect(summary).toHaveTextContent('测试丙、测试丁(2/4)');
-    expect(within(summary).getByText('、测试丁')).toHaveClass('truncate');
+    // 2026-12-08 账号行收成「第一个名字 + 计数 + 展开箭头」（`53f3dba`）：
+    // 完整名单在 title 里，行内只留第一个名字，避免多账号把标题行撑爆
+    expect(summary).toHaveTextContent('测试丙(2/4)');
+    expect(summary).toHaveTextContent('⌃');
     expect(summary).toHaveAttribute('title', '测试丙、测试丁 (2/4)');
 
     fireEvent.click(third);
@@ -217,6 +219,16 @@ describe('Dashboard（看板）', () => {
     expect(screen.getByTestId('breed-empty')).toHaveTextContent('未设置种公目标');
     expect(screen.getByTestId('breed-empty')).not.toHaveTextContent('全部收集');
   });
+  test('2026-12-12：四个分组都带滑块层（只加动画，不改样式）', () => {
+    render(<Dashboard onNavigate={vi.fn()} />);
+    // 追满分 / 追双牌
+    expect(screen.getByTestId('dashboard-target-mode-slider')).toBeInTheDocument();
+    // 四个奖牌组合
+    expect(screen.getByTestId('dashboard-target-slider')).toBeInTheDocument();
+    // 种公推荐 / 母本缺口
+    expect(screen.getByTestId('dashboard-action-slider')).toBeInTheDocument();
+  });
+
   test('结构与顺序：目标摘要 → 并列进度 → 行动切换 → 配窝汇总', () => {
     const { container } = render(<Dashboard onNavigate={vi.fn()} />);
     const order = [

@@ -42,6 +42,8 @@ npm run dev            # 本地开发（http://localhost:5173）
 | `npm test` | Vitest 单元/领域测试 |
 | `npm run e2e` | Playwright 端到端测试（建议加 `--workers=4`） |
 | `npm run trim:catalog` | 由 `data/` 重建 `src/data/catalog.gen.json` |
+| `npm run metrics` | 统计四个流程指标，写 `docs/汇报/指标-<日期>.md`（口径见 `docs/流程/指标口径.md`） |
+| `npm run test:metrics` | 指标脚本自测（`node:test`，10 条） |
 | `npx tsc -p functions/tsconfig.json` | 后端类型检查（根 `tsc -b` 不含后端工程） |
 
 ## 目录结构
@@ -101,6 +103,27 @@ npx playwright test --workers=4            # e2e（8 并发会出现偶发 Targe
 ```
 
 e2e 依赖首启弹窗（更新公告、新手引导）被预置为「已读」，见 `playwright.config.ts`；**改了 `src/ui/tour.ts` 的 `TOUR_VERSION` 或分段名必须同步改那里**，否则引导会挡住所有用例。
+
+## 自迭代指标
+
+`scripts/metrics.mjs` 从仓库现有的产物算出四个指标，只读、不联网：
+
+| 指标 | 数据源 | 口径 |
+| --- | --- | --- |
+| 回执一次通过率 | `docs/汇报/*回执*.md` | 逐份跑 `tools/check-receipt.mjs`，通过数 ÷ 总数 |
+| P1 / P2 密度 | `docs/汇报/审阅-*.md` | `P1`、`P2` 提及次数 ÷ 报告份数（剔除「P1=0」「P1 清零」这类零断言） |
+| 返工率 | `docs/待修.md`、`docs/待修清单.md` | 状态列「已修 / 已完成」条目 ÷ 总条目 |
+| 发版回滚 / 误发 | `docs/项目记忆/现状.md`、`docs/汇报/*.md` | 「回滚 / 误发 / 恢复」命中的日期条数（去重，零断言剔除） |
+
+```bash
+node scripts/metrics.mjs                    # → docs/汇报/指标-<今天>.md
+node scripts/metrics.mjs --json             # 结构化结果，不写文件
+node scripts/metrics.mjs --since 2026-12-01 # 只统计该日期之后的文档
+node --test scripts/metrics.test.mjs        # 改脚本后必跑
+```
+
+四个指标**都是近似值**（P1/P2 数的是提及次数、返工率是存量快照、回滚/误发靠关键词），
+定义与局限写在 `docs/流程/指标口径.md`；`docs/汇报/指标-2026-12-06.md` 是首次真实基线。
 
 ## 许可与第三方
 

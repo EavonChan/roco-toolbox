@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ChangelogEntry } from '../data/changelog';
+import { neutralGroupWords } from '../shared/neutralCopy';
 import { ModalSurface } from './primitives/ModalSurface';
 
 /**
@@ -26,6 +27,10 @@ export function renderChangelogItem(text: string): ReactNode[] {
  * App 启动时若本机有没看过的更新，就用它盖一层弹窗展示。
  * - 点「知道了」关闭，并记住已读（同一条不再打扰）；
  * - 内容可滚动，条目多也不会顶破屏幕。
+ *
+ * 2026-12-08 S35：历史条目原文（`changelog.json`）不篡改，**展示时**统一把已下线的
+ * 「小组 / 组内广场 / 我的收集」换成中性说法（`neutralGroupWords`），
+ * 保证用户在更新弹窗里也看不到旧概念。
  */
 export function ChangelogModal({
   entries,
@@ -55,14 +60,17 @@ export function ChangelogModal({
       <div className="space-y-4 px-4 py-3" data-testid="changelog-body">
         {entries.map((entry) => (
           <section key={entry.id}>
-            <h3 className="text-sm font-medium text-slate-700">{entry.title}</h3>
+            <h3 className="text-sm font-medium text-slate-700">{neutralGroupWords(entry.title)}</h3>
             <ul className="mt-1.5 space-y-1.5">
-              {entry.items.map((item) => (
-                <li key={item} className="flex gap-2 text-[13px] leading-relaxed text-slate-600">
-                  <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
-                  <span>{renderChangelogItem(item)}</span>
-                </li>
-              ))}
+              {entry.items.map((item) => {
+                const text = neutralGroupWords(item);
+                return (
+                  <li key={item} className="flex gap-2 text-[13px] leading-relaxed text-slate-600">
+                    <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+                    <span>{renderChangelogItem(text)}</span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}

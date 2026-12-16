@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
  *
  * 2026-10-29：种公视角取消后只剩「全部」页标签，旧版本残留的 stud* 字段一律忽略。
  */
-const KEY = 'roco.myPetsFilter';
+const KEY = 'roco.myPetsFilter.v2';
 
 afterEach(() => {
   localStorage.clear();
@@ -46,6 +46,34 @@ describe('myPetsFilterStore 持久化读取', () => {
     const store = await import('./myPetsFilterStore');
 
     expect([...store.getMyPetsSelected()]).toEqual(['nature:开朗']);
+  });
+
+  test('只有旧键时迁移到 v2，筛选仍生效', async () => {
+    localStorage.setItem(
+      'roco.myPetsFilter',
+      JSON.stringify({ selected: ['nature:开朗'], heightRange: { min: 10, max: 90 } }),
+    );
+
+    const store = await import('./myPetsFilterStore');
+
+    expect([...store.getMyPetsSelected()]).toEqual(['nature:开朗']);
+    expect(store.getMyPetsHeightRange()).toEqual({ min: 10, max: 90 });
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toMatchObject({
+      selected: ['nature:开朗'],
+      heightRange: { min: 10, max: 90 },
+    });
+  });
+
+  test('v2 为空或损坏时回退旧键', async () => {
+    localStorage.setItem(KEY, '{bad json');
+    localStorage.setItem('roco.myPetsFilter', JSON.stringify({ selected: ['nature:固执'] }));
+
+    const store = await import('./myPetsFilterStore');
+
+    expect([...store.getMyPetsSelected()]).toEqual(['nature:固执']);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toMatchObject({
+      selected: ['nature:固执'],
+    });
   });
 
   test('保留性别、体型、声音标签，并读取身高范围', async () => {
@@ -173,12 +201,12 @@ describe('myPetsFilterStore 持久化读取', () => {
     expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).not.toHaveProperty('sizeUnit');
   });
 
-  test('旧版身高 / 体重各自开关迁移成一个开关：任一边选过数值就保持数值', async () => {
+  test('旧版身高 / 体重字段不再影响默认：统一用百分比', async () => {
     localStorage.setItem(KEY, JSON.stringify({ heightUnit: 'value', weightUnit: 'percent' }));
 
     const store = await import('./myPetsFilterStore');
 
-    expect(store.getMyPetsSizeUnit()).toBe('value');
+    expect(store.getMyPetsSizeUnit()).toBe('percent');
   });
 
   test('两边都是百分比时迁移后仍是百分比', async () => {
@@ -265,6 +293,48 @@ describe('竖屏卡显示开关（体重/身高、蛋组）', () => {
   });
 });
 
+describe('横屏卡标签身高/体重（ 2026-12-14）', () => {
+  test('AC-7 默认身高；切到体重后写盘、重开可读回', async () => {
+    const store = await import('./myPetsFilterStore');
+    expect(store.getMyPetsCardLabelMetric()).toBe('height');
+    store.setMyPetsCardLabelMetric('weight');
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').cardLabelMetric).toBe('weight');
+
+    vi.resetModules();
+    const reopened = await import('./myPetsFilterStore');
+    expect(reopened.getMyPetsCardLabelMetric()).toBe('weight');
+  });
+
+  test('AC-9 旧数据的 cardLabel=eggGroup 不影响横屏标签（仍为身高），竖屏语义不变', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ cardLabel: 'eggGroup' }));
+    const store = await import('./myPetsFilterStore');
+    expect(store.getMyPetsCardLabelMetric()).toBe('height');
+    // 竖屏卡的「编号 / 蛋组」语义保留，未被覆盖
+    expect(store.getMyPetsCardLabel()).toBe('eggGroup');
+  });
+
+  test('脏值 cardLabelMetric 退回身高', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ cardLabelMetric: 'bogus' }));
+    const store = await import('./myPetsFilterStore');
+    expect(store.getMyPetsCardLabelMetric()).toBe('height');
+  });
+
+  test('默认值不落盘（保持存量 localStorage 干净）', async () => {
+    const store = await import('./myPetsFilterStore');
+    store.setMyPetsCardLabelMetric('height');
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).not.toHaveProperty('cardLabelMetric');
+  });
+
+  test('重置只清精灵背包的标签时，横屏标签回身高', async () => {
+    const store = await import('./myPetsFilterStore');
+    store.setMyPetsCardLabelMetric('weight');
+    store.clearInventoryFilters();
+    expect(store.getMyPetsCardLabelMetric()).toBe('weight');
+    store.resetMyPetsFiltersForTest();
+    expect(store.getMyPetsCardLabelMetric()).toBe('height');
+  });
+});
+
 /**
  * 2026-12-02 用户报障：收集页精灵背包只能显示 20 只、滑不动。
  * 根因是每次 store 通知都返回新的 heightRange 对象，依赖它的 visiblePets
@@ -279,7 +349,8 @@ describe('筛选通知不换 heightRange 引用（续载不被重置）', () => 
     const first = result.current.heightRange;
 
     act(() => {
-      store.setMyPetsFiltersOpen(!store.getMyPetsFiltersOpen());
+      // 2026-12-09：展开筛选的状态已随「筛选▲」按钮一起移除，改用其它无关通知
+      store.setMyPetsEggGroupMatchMode('dual');
     });
     expect(result.current.heightRange).toBe(first);
 

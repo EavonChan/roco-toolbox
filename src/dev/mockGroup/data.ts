@@ -221,6 +221,10 @@ const eggRecord = (
   gameAccountKey: accountKey,
   listed,
   accountName: accountId === MOCK_ME ? '主号' : accountId === MOCK_LIN ? '大号' : '小号',
+  // 2026-12-09：预览数据统一带获取时间 / 身高 / 体重，蛋仓与店契卡面不留空
+  obtainedAt: new Date(Date.parse('2026-12-06T02:00:00Z') - 3600_000 * (id.length % 12)).toISOString(),
+  heightCm: 40 + (id.length % 7) * 3,
+  weightGrams: 1400 + (id.length % 5) * 120,
 });
 
 /** 换蛋记录里存的是「纯蛋记录」：挂出状态和账号键只属于库存，不进交换单。 */
@@ -238,14 +242,49 @@ export function createEggWorkflow(now = Date.now()): EggWorkflowState {
   const eggB = speciesAt(2);
   const eggC = speciesAt(9);
 
+  const eggMe1 = eggRecord(eggA, 'egg-me-1', MOCK_ME, 'uid:10001', true);
+  eggMe1.labelSource = 'manual';
+  eggMe1.parents = {
+    mother: {
+      id: 'egg-me-1-mother', gameId: eggA.gameId, name: eggA.name,
+      nature: natureOf(eggA), body: '大块头', voice: '+100',
+    },
+    fathers: [{
+      id: 'egg-me-1-father', gameId: eggB.gameId, name: eggB.name,
+      nature: natureOf(eggB), body: '大块头', voice: '婉转声',
+    }],
+  };
   const eggs: WorkflowEgg[] = [
-    eggRecord(eggA, 'egg-me-1', MOCK_ME, 'uid:10001', true),
+    eggMe1,
     eggRecord(eggB, 'egg-me-2', MOCK_ME, 'uid:10001', true),
     eggRecord(eggC, 'egg-me-3', MOCK_ME, 'uid:10001', false),
     eggRecord(eggA, 'egg-lin-1', MOCK_LIN, 'uid:20001', true),
     eggRecord(eggC, 'egg-lin-2', MOCK_LIN, 'uid:20001', true),
     eggRecord(eggB, 'egg-yu-1', MOCK_YU, 'uid:30001', true),
     eggRecord(eggC, 'egg-yu-2', MOCK_YU, 'uid:30001', true),
+    // 预览用：100 颗已上架的同种蛋（2026-12-08，用于验证集市/货架/订单列表）
+    // 预览用：100 颗铺到多个物种，偶数属于本号（货架用）、奇数归到别的号（集市用）
+    ...Array.from({ length: 100 }, (_, i) =>
+      eggRecord(
+        speciesAt(i % 8),
+        `egg-bulk-${i}`,
+        i % 2 === 0 ? MOCK_ME : 'uid:20001',
+        i % 2 === 0 ? 'uid:10001' : 'uid:20001',
+        true,
+      ),
+    ).map((egg, i): WorkflowEgg => ({
+      ...egg,
+      provenance: i % 5 === 0 ? 'self-bred' : 'external',
+      // 2026-12-08：预览数据补齐性格 / 体型 / 声音（奖牌）与身高体重，否则卡片样式没法判
+      labelSource: 'system',
+      nature: ['平和', '固执', '勇敢', '淘气', '马虎', '冷静', '天真', '稳重'][i % 8],
+      body: (['大块头', '小不点', '满体重', '零体重'] as const)[i % 4],
+      voice: (['婉转声', '粗嗓门', '+100', '-100'] as const)[i % 4],
+      heightCm: 30 + (i % 9) * 2,
+      weightGrams: 1200 + (i % 7) * 150,
+      // 2026-12-09：补获取时间，蛋详情与订单卡才有该项可显
+      obtainedAt: new Date(Date.parse('2026-12-06T02:00:00Z') + i * 1800_000).toISOString(),
+    })),
   ];
 
   const demands: EggWorkflowState['demands'] = [

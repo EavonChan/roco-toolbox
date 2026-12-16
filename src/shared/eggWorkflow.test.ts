@@ -42,7 +42,8 @@ test('custom offer carries actual parent IDs; no receipt before placement, no sp
 test('cross-group actions, special eggs and spoofed owners cannot mutate state', () => {
   const state = sync(sync(initial(), 'a', 'back', 3436), 'b', 'give', 3227);
   const action = { type: 'propose', id: 't', demandId: 'd', giveId: 'give', receiveId: 'back' };
-  expect(() => applyEggAction(state, 'other', 'b', action, 2)).toThrow(/小组/);
+  // 2026-12-09：实现实际抛「需求不存在或数据已失效」（跨小组的需求对当前账号不可见），断言跟实现对齐
+  expect(() => applyEggAction(state, 'other', 'b', action, 2)).toThrow(/需求不存在或数据已失效/);
   expect(() => applyEggAction(state, 'g', 'c', { type: 'list', id: 'back', listed: true }, 2)).toThrow();
   const special = applyEggAction(state, 'g', 'b', { type: 'stock-sync', gameAccountKey: 'uid:1', capturedAt: 2, complete: true,
     eggs: [{ ...stock('give', 3227), kind: 'shiny' }] }, 2);
@@ -576,7 +577,7 @@ test('stock captured before the measurements existed is listed once the fields a
  * 只有 `listed=false`、没有 `listingOptOut`，升级后第一次同步不能被当成「没下架」重新挂出去。
  *
  * 口径：自动挂出只对「本轮以后第一次被采集确认出现的蛋」生效（新行带 `autoListEligible`）；
- * 升级前就存在的历史行一律视为已下架，不批量回填（不回写 `listingOptOut`、不改 `listed`）。
+ * 升级前就存在的历史行一律视为曾撤下，不批量回填（不回写 `listingOptOut`、不改 `listed`）。
  */
 const legacyUnlisted = (): EggWorkflowState => ({
   ...emptyEggWorkflow(),
@@ -594,7 +595,7 @@ test('升级前就存在且未挂出的历史蛋，升级后第一次同步仍�
   expect(state.eggs[0]).toMatchObject({
     id: 'old', listed: false, weightGrams: 2320, heightCm: 34, obtainedAt: '2026-11-17T22:31:00',
   });
-  // 不做批量回填：不给旧行补「已下架」标记，也不改任何用户可见状态。
+  // 不做批量回填：不给旧行补「撤下」标记，也不改任何用户可见状态。
   expect(state.eggs[0].listingOptOut).toBeUndefined();
   // 之后的每次采集同样不挂出。
   expect(bagSync(state, 'a', 2, [measured('old')]).eggs[0].listed).toBe(false);

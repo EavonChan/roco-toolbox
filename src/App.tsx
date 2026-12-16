@@ -44,9 +44,9 @@ import { readSwapMainView, saveSwapMainView } from './ui/swapViewStore';
 import { getImportOutcome, useImportOutcome } from './ui/importOutcomeStore';
 import { usePlanBadge } from './ui/plan/usePlanBadge';
 import { useSnapshots } from './ui/useSnapshots';
-import { useDraftLeaveGuard } from './ui/useDraftLeaveGuard';
 import { useTabViewTracking } from './ui/useTabViewTracking';
 import { SnapshotRefreshNotice } from './ui/SnapshotRefreshNotice';
+import { cleanupLegacyGroupStorage } from './ui/groupsLegacyCleanup';
 
 /**
  * 页面级错误边界的兜底文案用页面名（2026-11-29 摘取 friend PR #24）。
@@ -69,11 +69,9 @@ export default function App() {
   navigationRef.current = navigation;
   /**
    * 「我的」页进二级分区前记住的滚动位置（2026-11-28 FX1 ③）。
-   * 只服务「首页 → 身份/小组 → 返回」这一次来回，不是全局路由的滚动记忆。
+   * 只服务「首页 → 身份/积分 → 返回」这一次来回，不是全局路由的滚动记忆。
    */
   const profileScrollY = useRef<number | null>(null);
-  const [groupsDraftDirty, setGroupsDraftDirty] = useState(false);
-  const { confirmLeave, leaveConfirmation } = useDraftLeaveGuard(groupsDraftDirty);
   /** 统一入口：页面只发意图，状态变化全部走纯函数（见 ui/navigation.ts）。 */
   const navigate = useCallback((intent: NavigationIntent) => {
     // 分享正在解析／保存期间不要卸载消费页面（否则这次分享会被静默搁置）；
@@ -86,17 +84,8 @@ export default function App() {
     if (remembered != null) profileScrollY.current = remembered;
     // 记下的位置只在「回到我的首页」那次跳转里有效；去了别处就作废
     else if (!(next.page === 'profile' && next.profileSection === 'data')) profileScrollY.current = null;
-    // 小组资源草稿既可能改在「小组」页，也可能改在「我的 · 小组」：两边离开都要拦一下。
-    const inGroupAdmin = (state: AppNavigation): boolean =>
-      state.page === 'groups' || (state.page === 'profile' && state.profileSection === 'groups');
-    if (inGroupAdmin(current) && !inGroupAdmin(next) && groupsDraftDirty) {
-      void confirmLeave().then((leave) => {
-        if (leave) setNavigation((latest) => resolveNavigation(latest, intent));
-      });
-    } else {
-      setNavigation((latest) => resolveNavigation(latest, intent));
-    }
-  }, [confirmLeave, groupsDraftDirty]);
+    setNavigation((latest) => resolveNavigation(latest, intent));
+  }, []);
   const importOutcome = useImportOutcome();
   // 安卓壳悬浮面板推送：应用级，跟随采集状态而不是跟随「附近」页
   useNearbyOverlayPush();
@@ -196,6 +185,9 @@ export default function App() {
     track('app_open', { platform: platform() });
     // 把本环境已有的「看过教程」灌进壳：切服后壳里没有记录时会重新弹教程（R9-5b-M01）
     syncTourSeen();
+    // 小组下线（2026-12-08 S35）：本机残留的组偏好 / 组缓存 / 蛋仓缓存按批清一次。
+    // 幂等、失败静默（清缓存不该拦住启动）；服务端 D1 不动，重新登录会重新拉回。
+    cleanupLegacyGroupStorage();
     return installFlushOnHide();
   }, []);
   // 页签曝光：只在页签名变化时上报（同一次进页不重复），引导期间不上报
@@ -287,55 +279,48 @@ export default function App() {
           顶部标题 / 页签 / 悬浮球等全局导航留在外面，某页崩溃不会整页白屏。
           key 用当前页：切页签时边界重新挂载，上一页的错误态不会带到下一页。 */}
       <PageErrorBoundary key={navigation.page} pageName={PAGE_NAMES[navigation.page]}>
-        {navigation.page === 'dashboard' ? (
-          <Dashboard onNavigate={navigate} />
-        ) : navigation.page === 'home' ? (
-          <HomeLand
-            onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
-            onGoGroups={() => navigate({ type: 'open-groups' })}
-            onGoAccount={() => navigate({ type: 'open-profile', section: 'identity', returnToGroups: true })}
-          />
-        ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
-          <Profile
-            section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}
-            dataView={navigation.page === 'nearby' ? 'nearby' : 'import'}
-            returnToGroups={navigation.returnToGroups}
-            onNavigate={navigate}
-            onStartTour={startTour}
-            onDraftDirtyChange={setGroupsDraftDirty}
-          />
-        ) : navigation.page === 'groups' ? (
-          <CollectionGroups
-            onDraftDirtyChange={setGroupsDraftDirty}
-            onNavigate={navigate}
-            focus={{ groupType: navigation.groupType }}
-            onGoProfileGroups={() => navigate({ type: 'open-profile', section: 'groups' })}
-            onGoAccount={() =>
-              navigate({ type: 'open-profile', section: 'identity', returnToGroups: true })
-            }
-            onGoImport={() =>
-              navigate({ type: 'open-profile', section: 'data', returnToGroups: true })
-            }
-            openEggStock={eggStockPending(navigation)}
-            onEggStockOpened={() =>
-              navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
-            }
-            // 从「我的 → 蛋仓」进来时，蛋仓的「返回」要回「我的」（2026-11-25 U3）；
-            // 普通从换蛋页进蛋仓不传，仍是回换蛋页。
-            onEggStockBack={
-              navigation.eggStockFromProfile
-                ? () => navigate({ type: 'tab', page: 'profile' })
-                : undefined
-            }
-          />
-        ) : (
-          <Collection
-            location={collection}
-            onNavigate={navigate}
-            expandedGroupId={expandedGroupId}
-            onToggleGroup={setExpandedGroupId}
-          />
-        )}
+        {/* 页面切换动画（2026-12-10 用户确认）：淡入 + 上浮只包路由内容。
+            key 用 navigation.page，切页才会重播；顶部标题 / 页签 / 悬浮球 / 导入提示都在这层外面。 */}
+        <div key={navigation.page} className="roco-page-in">
+          {navigation.page === 'dashboard' ? (
+            <Dashboard onNavigate={navigate} />
+          ) : navigation.page === 'home' ? (
+            <HomeLand
+              onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
+              onGoAccount={() => navigate({ type: 'open-profile', section: 'identity' })}
+            />
+          ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
+            <Profile
+              section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}
+              dataView={navigation.page === 'nearby' ? 'nearby' : 'import'}
+              onNavigate={navigate}
+              onStartTour={startTour}
+            />
+          ) : navigation.page === 'groups' ? (
+            <CollectionGroups
+              onNavigate={navigate}
+              marketView={navigation.marketView}
+              openEggStock={eggStockPending(navigation)}
+              onEggStockOpened={() =>
+                navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
+              }
+              // 从「我的 → 蛋仓」进来时，蛋仓的「返回」要回「我的」（2026-11-25 U3）；
+              // 普通从换蛋页进蛋仓不传，仍是回换蛋页。
+              onEggStockBack={
+                navigation.eggStockFromProfile
+                  ? () => navigate({ type: 'tab', page: 'profile' })
+                  : undefined
+              }
+            />
+          ) : (
+            <Collection
+              location={collection}
+              onNavigate={navigate}
+              expandedGroupId={expandedGroupId}
+              onToggleGroup={setExpandedGroupId}
+            />
+          )}
+        </div>
       </PageErrorBoundary>
       {changelog.length > 0 ? <ChangelogModal entries={changelog} onClose={closeChangelog} /> : null}
       {/* 首启自动走「先导入一次」主线；其余分段在第一次进入对应页时弹，顶部「教程」重播当前页 */}
@@ -348,7 +333,6 @@ export default function App() {
           importReady={snapshots.length > 0}
         />
       ) : null}
-      {leaveConfirmation}
       {/* 战斗采集悬浮球（2026-11-07 剥离）：采集进行中全局显示，命中强提醒目标时变色。
           桌面版没有悬浮球，改由置顶悬浮小窗同时显示战斗 + 跑图（2026-11-29 R12）；
           手机（安卓壳 / 纯网页）保持原样。 */}

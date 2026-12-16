@@ -12,14 +12,20 @@
  *
  * 用法：
  *   node scripts/deploy-web.mjs --branch test
+ *   node scripts/deploy-web.mjs --branch test --annotator      # 显式要求带标注工具（test 默认即要求）
+ *   node scripts/deploy-web.mjs --branch test --no-annotator   # 例外：这次 test 不带标注工具
  *   node scripts/deploy-web.mjs --branch main --approve-production
  *   node scripts/deploy-web.mjs --branch main --approve-production --dry-run
  *   node scripts/deploy-web.mjs --branch main --approve-production --expect-hash <sha256>
+ *
+ * 标注工具（S22，2026-12-06）：test 通道默认要求产物里有标注工具，正式站（main）反过来
+ * 断言产物里一处都不能有 —— 带 `VITE_ANNOTATOR=1` 的构建只能发 test。
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
+import { reportChecklists } from '../tools/checklist-freshness.mjs';
 
 const ROOT = process.cwd();
 const PROJECT = 'roco-toolbox';
@@ -37,6 +43,11 @@ const dryRun = flag('--dry-run');
 const approveProduction = flag('--approve-production');
 const allowBehindTest = flag('--allow-behind-test');
 const expectHash = value('--expect-hash');
+const annotatorFlag = flag('--annotator');
+const noAnnotator = flag('--no-annotator');
+if (allowBehindTest) {
+  console.warn('[提示] --allow-behind-test 已不再需要：正式发版只看 release 血缘，落后 test 只警告（2026-12-06 起）。');
+}
 
 const fail = (message) => {
   console.error(`\n[发版中止] ${message}\n`);
@@ -54,6 +65,15 @@ if (!existsSync(join(DIST, 'index.html'))) {
   fail('dist/index.html 不存在，先跑 npm run build。');
 }
 
+if (annotatorFlag && noAnnotator) {
+  fail('--annotator 与 --no-annotator 不能同时出现。');
+}
+if (branch === 'main' && annotatorFlag) {
+  fail('正式站禁止注入标注工具：main 通道不接受 --annotator。');
+}
+// test 通道默认要求带标注工具（VITE_ANNOTATOR=1 构建），--no-annotator 是给排障留的逃生阀
+const wantAnnotator = branch === 'test' && !noAnnotator;
+
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
 const bundleRel = (html.match(/\/assets\/(index-[A-Za-z0-9_-]+\.js)/) || [])[1];
 if (!bundleRel) fail('dist/index.html 里找不到 /assets/index-*.js，构建产物不完整。');
@@ -65,21 +85,91 @@ const bundle = readFileSync(bundlePath);
 const hash = createHash('sha256').update(bundle).digest('hex');
 const text = bundle.toString('utf8');
 
+/**
+ * 必需字符串断言（bundle 里必须出现 / 必须消失的字面量）
+ * 最近核对：2026-12-08
+ * 核对方式：`rg -n "RocoServer|收集计划" src/ functions/`
+ * 下次核对：切服桥或下线功能文案变更后，或每季度
+ */
 const checks = [
   { name: '切服桥 RocoServer', ok: text.includes('RocoServer'), need: true },
   // 收集计划已下线（2026-11-17 起 test 线不再带该功能），两个通道都不应再出现这四个字
   { name: '已下线的「收集计划」文案', ok: !text.includes('收集计划'), need: true },
 ];
 
+/**
+ * 测试站注入标记（S10 mobile-annotator 的稳定字面量，minify 不会改字符串）
+ * 最近核对：2026-12-08
+ * 核对方式：`rg -n "MobileAnnotator|roco.annot.test.v1|ma-root" tools/annotator src/`
+ * 下次核对：注入模块改名/升级后，或每季度
+ */
+const ANNOTATOR_MARKERS = ['MobileAnnotator', 'roco.annot.test.v1', 'ma-root'];
+
+/** 扫整个产物目录，返回命中标注工具的文件与命中标记（Grep 范围只到 js/html/css）。 */
+function scanAnnotator(dir) {
+  const hits = [];
+  const walk = (current) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!/\.(js|mjs|html|css)$/i.test(entry.name)) continue;
+      const content = readFileSync(full, 'utf8');
+      const found = ANNOTATOR_MARKERS.filter((marker) => content.includes(marker));
+      if (found.length) {
+        hits.push({ file: relative(dir, full).split(sep).join('/'), markers: found });
+      }
+    }
+  };
+  walk(dir);
+  return hits;
+}
+
+const annotatorHits = scanAnnotator(DIST);
+const annotatorFiles = annotatorHits.map((hit) => hit.file);
+
 // 正式清单校验（2026-11-11）：清单跟着 dist 一起发，所以每次发正式都必须确认
 // 两份清单存在、可解析、版本一致，且 apkUrl 只指向正式下载源（不能混内测/测试站）。
 // 2026-12-06 起允许第二个正式源：用户自己的服务器 https://xbzs.fun（实测比 Pages 快 7~20 倍），
 // 同一个固定名包，不是内测位置；内测站与 /internal/ 依然拒绝。
+/**
+ * 正式 APK 地址白名单（允许发 main 的下载源；内测站 / internal 仍拒绝）
+ * 最近核对：2026-12-08
+ * 核对方式：`rg -n "roco-toolbox-latest.apk" docs/发版与更新规范.md public/ scripts/`
+ * 下次核对：下载站或正式源变更后，或每季度
+ */
 const PROD_APK_URLS = [
   'https://roco-toolbox-downloads.pages.dev/android/roco-toolbox-latest.apk',
   'https://xbzs.fun/dl/android/roco-toolbox-latest.apk',
 ];
 const PROD_APK_HINT = `允许的正式地址：${PROD_APK_URLS.join('、')}`;
+
+/**
+ * deploy-web 的硬编码清单汇总（启动时检查新鲜度与路径；见 docs/流程/闸门检查.md「清单维护」）
+ * 最近核对：2026-12-08
+ */
+const CHECKLISTS = [
+  {
+    name: '必需字符串断言',
+    checkedAt: '2026-12-08',
+    items: [{ text: 'RocoServer' }, { text: '收集计划' }],
+  },
+  {
+    name: '测试站注入标记',
+    checkedAt: '2026-12-08',
+    items: ANNOTATOR_MARKERS.map((text) => ({ text })),
+  },
+  { name: '正式 APK 地址白名单', checkedAt: '2026-12-08', items: PROD_APK_URLS },
+  {
+    name: '正式清单源文件',
+    checkedAt: '2026-12-08',
+    items: ['public/android/version.json', 'public/android/version-18.json'],
+  },
+];
+const freshness = reportChecklists(CHECKLISTS, { strict: flag('--strict'), root: ROOT });
+if (freshness.shouldExit) fail('清单有过期项（--strict）');
 const manifestProblems = [];
 const manifestInfo = [];
 if (branch === 'main') {
@@ -160,23 +250,21 @@ if (headSha) {
     const ahead = git(['rev-list', '--count', `${ref}..HEAD`]);
     const behind = git(['rev-list', '--count', `HEAD..${ref}`]);
     if (ahead === null || behind === null) continue;
-    const warn = ref === 'origin/test' && Number(behind) > 0
-      ? `  ← 落后 test ${behind} 个提交，可能把别人的改动回退掉`
+    const note = ref === 'origin/test' && Number(behind) > 0
+      ? '  ← 落后 test（只警告；正式只按 release 血缘放行）'
       : '';
-    console.log(`${ref.padEnd(14)}: 领先 ${ahead} / 落后 ${behind}${warn}`);
+    console.log(`${ref.padEnd(14)}: 领先 ${ahead} / 落后 ${behind}${note}`);
   }
+  // 正式发版只认 release 血缘（2026-12-06 收窄）：HEAD 必须在 origin/release 上。
+  // 落后 test 只警告——release 线本来就落后 test，旧规则会把正常发版逼成「加 --allow-behind-test 绕过」。
   if (branch === 'main') {
     const behindTest = git(['rev-list', '--count', `HEAD..origin/test`]);
     if (behindTest && Number(behindTest) > 0) {
-      if (!allowBehindTest) {
-        fail(`这份产物落后 origin/test ${behindTest} 个提交：用旧分支发正式会把已经上线的改动回退。先合回 test 再发（或加 --allow-behind-test 恢复已知良好构建）。`);
-      } else {
-        console.warn(`[警告] --allow-behind-test：允许落后 origin/test ${behindTest} 个提交发正式，仅用于恢复已知良好构建，事后必须说明原因。`);
+      console.warn(`[警告] HEAD 落后 origin/test ${behindTest} 个提交：正式站按 release 血缘放行，test 上这些改动不会随本次上线；请确认构建源没拿错。`);
     }
     const aheadRelease = git(['rev-list', '--count', `origin/release..HEAD`]);
-    if (aheadRelease && Number(aheadRelease) > 0 && !allowBehindTest) {
+    if (aheadRelease && Number(aheadRelease) > 0) {
       fail(`HEAD 有 ${aheadRelease} 个 origin/release 没有的提交：正式站必须从 release 构建，先把改动合进 release 再发。`);
-      }
     }
   }
 } else {
@@ -184,6 +272,18 @@ if (headSha) {
 }
 for (const c of checks) {
   console.log(`${c.ok === c.need ? '✓' : '✗'} ${c.name}: ${c.ok ? '存在' : '不存在'}（要求${c.need ? '存在' : '不存在'}）`);
+}
+console.log('--- 标注工具 ---');
+if (branch === 'test') {
+  if (noAnnotator) {
+    console.log('（--no-annotator：本次不要求带标注工具）');
+  } else if (annotatorHits.length) {
+    console.log(`✓ 产物含标注工具：${annotatorFiles.join('、')}`);
+  } else {
+    console.log('✗ 产物不含标注工具（test 通道要求带；用 VITE_ANNOTATOR=1 构建）');
+  }
+} else {
+  console.log(annotatorHits.length ? `✗ 产物含标注工具：${annotatorFiles.join('、')}` : '✓ 产物不含标注工具');
 }
 if (branch === 'main') {
   console.log('--- 正式清单 ---');
@@ -195,6 +295,20 @@ if (branch === 'main') {
 
 if (expectHash && expectHash !== hash) {
   fail(`bundle 哈希与 --expect-hash 不一致：\n  实际 ${hash}\n  期望 ${expectHash}`);
+}
+if (branch === 'main' && annotatorHits.length) {
+  fail(
+    `正式站禁止标注工具：产物里有 ${annotatorHits.length} 处标注工具代码（${annotatorFiles.join('、')}）。\n` +
+      '这份 dist 是带 VITE_ANNOTATOR=1 构建的，只能发 test；正式站请用不带该变量的干净构建重发。',
+  );
+}
+if (wantAnnotator && !annotatorHits.length) {
+  fail(
+    'test 通道产物里没有标注工具。先用 VITE_ANNOTATOR=1 重新构建：\n' +
+      "  PowerShell：$env:VITE_ANNOTATOR='1'; npm run build\n" +
+      '  bash：VITE_ANNOTATOR=1 npm run build\n' +
+      '确实要发不带标注的 test 时，追加 --no-annotator。',
+  );
 }
 const bad = checks.filter((c) => c.ok !== c.need);
 if (bad.length) {

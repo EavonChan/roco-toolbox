@@ -67,7 +67,7 @@ describe('buildCollectionPlanCards', () => {
       natures: ['固执', '平和'],
       status: 'planned',
       statusLabel: '已计划',
-      statusDetail: '还没有发布到小组',
+      statusDetail: '已加入计划，等待集市或换蛋页处理',
     });
   });
 

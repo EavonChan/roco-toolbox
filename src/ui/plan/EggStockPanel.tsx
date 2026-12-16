@@ -1,4 +1,11 @@
-﻿import { Fragment, useEffect, useRef, useState } from 'react';
+/**
+ * 2026-12-08 起旧蛋仓面板已下线：蛋仓页面统一走 `EggStorePage`。
+ *
+ * 本文件只保留 `EggArt` / `EggMedals` 与格式化工具，供集市 / 蛋卡 / 任务卡使用；
+ * `EggStockPanel` 不再被任何页面引用，勿恢复。旧状态（待认领 / 已离开 / 换蛋中）
+ * 不属于新蛋仓口径。
+ */
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import { academyParentsOf, hasAcademyParent, type WorkflowEgg } from '../../shared/eggWorkflow';
 import { canCirculateEgg, type EggParentInfo } from '../../shared/eggMatching';
@@ -124,6 +131,7 @@ export function EggArt({ eggGameId, name, size=43, kind='ordinary', itemConfId }
 export function EggMedals({body,voice}:{body:string;voice:string}) {
   return <span className="inline-flex items-center justify-center gap-0.5">{[[body,bodyMedalIconByLabel(body)],[voice,voiceMedalIconByLabel(voice)]].map(([label,src],i)=>src?<img key={i} src={src} alt={label??''} className="size-4 object-contain"/>:null)}</span>;
 }
+/** @deprecated 2026-12-08 旧蛋仓面板下线，仅保留同文件的 `EggArt` / `EggMedals`。 */
 export function EggStockPanel({ eggs, species, busy, mutate, collapsibleFilterRail=false, railBack, character, characters, onCharacterChange }: { eggs:readonly WorkflowEgg[];species:readonly SpeciesEntry[];busy:boolean;mutate:(action:unknown)=>Promise<unknown>;/** 横屏把搜索与条件收进右侧折叠栏（家园页蛋仓屏用） */collapsibleFilterRail?:boolean;/** 横屏标题栏里的返回动作（家园页传入「返回家园」） */railBack?:{label?:string;onClick:()=>void};/** 游戏角色筛选：'' = 全部角色（家园蛋仓屏传入，组内广场不传就不出这一项） */character?:string;characters?:readonly EggCharacter[];onCharacterChange?:(key:string)=>void }) {
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<StockFilter>('全部');

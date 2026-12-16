@@ -30,6 +30,13 @@ export interface EggParentInfo {
   nestName?: string;
   /** 学院小窝那只：性格 100% 遗传。 */
   academy?: boolean;
+  /**
+   * 亲本声音分贝（巡查场景的原始值）。
+   *
+   * 子代声音 = 父母平均分贝的档位（见 `eggLabels.averageVoice`），只有档位字符串算不出平均值，
+   * 所以生蛋记录要把它留下来；抓包 / 手动标注拿不到分贝时不写。
+   */
+  voiceDb?: number | null;
   /** 个体三维（抓包 individualBonuses）；首页配窝卡与蛋详情父母卡底部三格用。 */
   individualBonuses?: readonly { name: string; value: number }[];
 }
@@ -52,6 +59,7 @@ export interface EggRecord {
   nature: string;
   body: DemandBody | 'unknown';
   voice: DemandVoice | 'unknown';
+  /** `self-bred` 可能来自：家园蛋 / 巡查 / 认领继承 / 采集 `sourceType='巢穴'`。 */
   provenance: 'self-bred' | 'external' | 'unknown';
   confidence: 'system' | 'manual' | 'unknown';
   /** Ordinary is the default under the user's 2026-11-16 circulation policy. */
@@ -163,7 +171,7 @@ export function createTrade(state: EggMatchingState, input: {
 }): EggMatchingState {
   if (!input.id?.trim() || state.trades.some(t => t.id === input.id)) throw new Error('任务标识为空或重复');
   const demand = getDemand(state, input.demandId);
-  if (demand.groupId !== input.groupId) throw new Error('小组不匹配');
+  if (demand.groupId !== input.groupId) throw new Error('数据作用域不匹配');
   if (input.actorAccountId === demand.demanderAccountId) throw new Error('不能与自己换蛋');
   requireOpen(demand);
   const supplierEgg = availableEgg(state, input.actorAccountId, input.supplierEggId);

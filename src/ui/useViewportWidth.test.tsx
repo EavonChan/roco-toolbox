@@ -13,7 +13,7 @@ describe('useViewportWidth', () => {
     expect(result.current).toBe(390);
   });
 
-  test('窗口变宽后跟着变（不原地冻结）', () => {
+  test('窗口变宽后跟着变（不原地锁死）', () => {
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
     const { result } = renderHook(() => useViewportWidth());
     act(() => {

@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import type { OwnedPet, SpeciesEntry } from '../domain/types';
-import { setMyPetsSizeUnit } from './myPetsFilterStore';
+import { resetMyPetsFiltersForTest, setMyPetsSizeUnit } from './myPetsFilterStore';
 import { PetCard } from './PetCard';
 
 const pet: OwnedPet = {
@@ -207,5 +209,91 @@ describe('PetCard 横屏卡：蛋组 / 编号开关与声音贴合', () => {
   });
 });
 
+/**
+ * 2026-12-14 用户口径：横屏卡左列改显示身高 / 体重。组件级锁住三件事：
+ * 左列文字、详情行只留另一项、蛋组与图鉴号不再上卡。
+ */
+describe('横屏卡标签：身高 / 体重（AC-2/AC-4/AC-5/R-1/R-2）', () => {
+  const sized = {
+    ...pet,
+    heightPercent: 100,
+    weightPercent: 0,
+  };
+  const sizedSpecies: SpeciesEntry = {
+    ...species,
+    heightSize: { min: 0.38, max: 0.65 },
+    bodySize: { small: 9.12, big: 14.88 },
+  };
 
+  afterEach(() => {
+    resetMyPetsFiltersForTest();
+    cleanup();
+  });
+
+  test('AC-2 labelMetric=height：左列「高…」，不画 No. 与蛋组', () => {
+    render(
+      <PetCard pet={sized} species={sizedSpecies} eggGroupNames={{ 6: '动物组' }} labelMetric="height" />,
+    );
+    expect(screen.getByTestId('pet-card-label-metric')).toHaveTextContent('高100%');
+    expect(screen.getByTestId('pet-card-header')).not.toHaveTextContent('No.');
+    expect(screen.queryByTestId('pet-card-egg-groups')).toBeNull();
+    expect(screen.queryByText('动物组')).toBeNull();
+  });
+
+  test('AC-4 labelMetric=height：详情行只显示「重…」，不再含「高」', () => {
+    render(<PetCard pet={sized} species={sizedSpecies} eggGroupNames={{}} labelMetric="height" />);
+    const sizes = screen.getByTestId('pet-card-sizes');
+    expect(sizes).toHaveTextContent(/^重/);
+    expect(sizes).not.toHaveTextContent('高');
+  });
+
+  test('AC-5 labelMetric=weight：左列「重…」，详情行只显示「高…」', () => {
+    render(<PetCard pet={sized} species={sizedSpecies} eggGroupNames={{}} labelMetric="weight" />);
+    expect(screen.getByTestId('pet-card-label-metric')).toHaveTextContent('重0%');
+    const sizes = screen.getByTestId('pet-card-sizes');
+    expect(sizes).toHaveTextContent(/^高/);
+    expect(sizes).not.toHaveTextContent('重');
+  });
+
+  test('数值单位下左列与详情行同步换单位（米 / 公斤）', () => {
+    setMyPetsSizeUnit('value');
+    render(<PetCard pet={sized} species={sizedSpecies} eggGroupNames={{}} labelMetric="height" />);
+    expect(screen.getByTestId('pet-card-label-metric')).toHaveTextContent('高0.65m');
+    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent('重9.1kg');
+  });
+
+  test('R-1/R-2 不传 labelMetric 时仍是 No.002 + 「高… · 重…」，向后兼容', () => {
+    render(<PetCard pet={sized} species={sizedSpecies} eggGroupNames={{}} />);
+    expect(screen.getByTestId('pet-card-header')).toHaveTextContent('No.002');
+    expect(screen.queryByTestId('pet-card-label-metric')).toBeNull();
+    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent('高100% · 重0%');
+  });
+
+  test('RV-98 窄卡（container <=128px）蛋组/性格 chip 字号不低于 10px', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const narrow = css.match(/@container \(max-width: 128px\) \{([\s\S]*?)\n  \}/)?.[1] ?? '';
+    const fontOf = (testId: string): number => {
+      const block = narrow.match(new RegExp(`pet-card-${testId}[^{]*\\{([^}]*)\\}`))?.[1] ?? '';
+      return Number(block.match(/font-size:\s*([\d.]+)px/)?.[1] ?? 0);
+    };
+    expect(fontOf('egg-groups')).toBeGreaterThanOrEqual(10);
+    expect(fontOf('natures')).toBeGreaterThanOrEqual(10);
+  });
+
+  test('RV-103 大屏卡面 header/性格/分贝/详情/footer 字号不低于 10px', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const smallCss = [...css.matchAll(/([^{}]+)\{([^{}]*font-size:\s*([\d.]+)px[^{}]*)\}/g)]
+      .filter((match) => /pet-card-(header|egg-groups|natures|voice|details-row|footer|position)/.test(match[1]))
+      .filter((match) => Number(match[3]) < 10)
+      .map((match) => `${match[1].trim()} => ${match[3]}px`);
+    expect(smallCss).toEqual([]);
+    for (const file of ['PetCard.tsx', 'PetCardLayout.tsx']) {
+      const source = readFileSync(resolve(process.cwd(), 'src/ui', file), 'utf8');
+      const smallClass = [...source.matchAll(/text-\[([\d.]+)px\]/g)]
+        .map((match) => Number(match[1]))
+        .filter((value) => value < 10);
+      expect(smallClass, file).toEqual([]);
+    }
+  });
+});
 

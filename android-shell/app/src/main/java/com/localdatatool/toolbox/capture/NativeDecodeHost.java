@@ -221,7 +221,9 @@ public final class NativeDecodeHost {
         grants.clear();
         if (running == this) running = null;
         if (soakMode) Log.i(TAG, "host stop round=" + hostRounds + " pushes=" + hostPushes
-            + " bytes=" + CaptureVpnService.STATE.savedBytes);
+            + " bytes=" + CaptureVpnService.STATE.savedBytes
+            + " battle=" + OverlayBus.battlePublishes()
+            + " battleAge=" + OverlayBus.battleAgeMs());
         Log.i(TAG, "nativeDecoder 已释放（窗口 + WebView）");
     }
 
@@ -565,11 +567,16 @@ public final class NativeDecodeHost {
         }
     }
 
-    /** 浸泡回放每 5s 的存活证据：网页解码轮数（inspectCapture）、推送数、当前文件字节数。 */
+    /**
+     * 浸泡回放每 5s 的存活证据：网页解码轮数（inspectCapture）、推送数、当前文件字节数，
+     * 以及战斗球推送次数 / 最近一次距现在多久（2026-12-07 S31：球停更的回归指标）。
+     */
     private void logSoakProgress() {
         if (!started) return;
         Log.i(TAG, "host round=" + hostRounds + " pushes=" + hostPushes
-            + " bytes=" + CaptureVpnService.STATE.savedBytes);
+            + " bytes=" + CaptureVpnService.STATE.savedBytes
+            + " battle=" + OverlayBus.battlePublishes()
+            + " battleAge=" + OverlayBus.battleAgeMs());
         main.postDelayed(soakLogTask, NativeDecodePolicy.PROBE_MS);
     }
 

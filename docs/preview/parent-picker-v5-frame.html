@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>选择亲本 v5 · 竖屏/横屏外框</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f172a; font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; color: #e2e8f0; font-size: 12px; flex-wrap: wrap; }
+  .bar button { font-size: 12px; padding: 5px 12px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #10b981; border-color: #10b981; color: #052e16; font-weight: 600; }
+  .stage { display: flex; justify-content: center; padding: 6px 10px 14px; }
+  .phone { position: relative; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+  .phone iframe { border: 0; display: block; width: 100%; height: 100%; }
+  .hint { color: #94a3b8; font-size: 11px; padding: 0 10px 10px; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <strong style="color:#f8fafc">选择亲本 v5</strong>
+    <button type="button" id="btn-p" aria-pressed="true">竖屏 390×844</button>
+    <button type="button" id="btn-l" aria-pressed="false">横屏 844×390</button>
+    <span id="size" style="color:#94a3b8"></span>
+  </div>
+  <div class="stage">
+    <div class="phone" id="phone"><iframe id="frame" src="./parent-picker-v5.html" title="选择亲本原型"></iframe></div>
+  </div>
+  <p class="hint">竖屏 / 横屏切换会让 iframe 真的换尺寸重新布局（不是缩放）。手机上可直接上下滑。</p>
+<script>
+  const phone = document.getElementById('phone');
+  const frame = document.getElementById('frame');
+  const btnP = document.getElementById('btn-p');
+  const btnL = document.getElementById('btn-l');
+  const sizeLabel = document.getElementById('size');
+  const viewportH = () => Math.max(320, window.innerHeight - 90);
+
+  function apply(landscape) {
+    const w = landscape ? 844 : 390;
+    const h = landscape ? 390 : 844;
+    // 超出可用高度时整体缩小（只在外层缩放，iframe 内仍是真实尺寸布局）
+    const scale = Math.min(1, (window.innerWidth - 24) / w, viewportH() / h);
+    phone.style.width = (w * scale) + 'px';
+    phone.style.height = (h * scale) + 'px';
+    frame.style.width = w + 'px';
+    frame.style.height = h + 'px';
+    frame.style.transform = 'scale(' + scale + ')';
+    frame.style.transformOrigin = 'top left';
+    sizeLabel.textContent = 'iframe ' + w + '×' + h + ' · 显示 ' + Math.round(w * scale) + '×' + Math.round(h * scale);
+    btnP.setAttribute('aria-pressed', String(!landscape));
+    btnL.setAttribute('aria-pressed', String(landscape));
+    frame.src = './parent-picker-v5.html';
+  }
+  btnP.addEventListener('click', () => apply(false));
+  btnL.addEventListener('click', () => apply(true));
+  window.addEventListener('resize', () => apply(btnL.getAttribute('aria-pressed') === 'true'));
+  apply(false);
+</script>
+</body>
+</html>

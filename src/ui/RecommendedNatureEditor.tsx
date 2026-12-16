@@ -77,8 +77,8 @@ export function RecommendedNatureEditor({ open, onClose }: RecommendedNatureEdit
       <div className="space-y-1.5 p-2">
         <p className="text-[11px] leading-snug text-slate-400">
           按蛋设置，最多 {NATURE_OVERRIDE_MAX_NATURES} 个。没改过的蛋用图鉴推荐；图鉴没收录的按种族值兜底。
-          这是<span className="font-medium text-slate-500">你自己的口径</span>：小组里「我缺的」按它算
-          组内谁能补我，不影响其他成员看到的判定。
+          这是<span className="font-medium text-slate-500">你自己的口径</span>：「我缺的」按它算
+          谁能补我，不影响其他成员看到的判定。
         </p>
         <SearchField
           label="搜索蛋"

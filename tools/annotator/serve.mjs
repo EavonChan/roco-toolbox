@@ -54,17 +54,19 @@ const INSTALL = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
     <li>粘贴回车，页面右下角出现「标注 R」</li>
   </ol>
 
-  <h2>键位</h2>
+  <h2>键位 / 手机操作</h2>
   <div class="keys">
-    <b>R</b><span>进入 / 退出标注模式</span>
-    <b>按住空格</b><span>临时操作页面，松开回到标注</span>
-    <b>点击元素</b><span>打开备注框</span>
-    <b>Enter / 保存按钮</b><span>保存这一条</span>
-    <b>Esc / 取消按钮</b><span>取消</span>
-    <b>Shift+点击</b><span>选中父级元素</span>
-    <b>T</b><span>打开标注列表</span>
-    <b>[ ]</b><span>上一条 / 下一条</span>
-    <b>Ctrl+Shift+E</b><span>导出 JSON（到下载目录）</span>
+    <b>手机右下角</b><span>「标注」「列表 N」「挪动」三个悬浮按钮</span>
+    <b>点元素</b><span>底部抽屉写批注（≤45vh，可下滑或点「收起」）</span>
+    <b>挪动模式</b><span>按住 data-ann 元素拖动，2px 吸附；dx/dy 进列表，可重置；双指可滚</span>
+    <b>横屏</b><span>列表里的「横屏」按钮（全屏 + 方向锁定）；不支持时请手动旋转手机</span>
+    <b>复制</b><span>只复制「文本 + JSON」，复制成功显示「已复制 ✓」，不再下载文件</span>
+    <b>R</b><span>桌面：进入 / 退出标注模式</span>
+    <b>按住空格</b><span>桌面：临时操作页面，松开回到标注</span>
+    <b>Enter / 保存按钮</b><span>保存这一条；Esc / 取消按钮 取消</span>
+    <b>Shift+点击</b><span>桌面：选中父级元素</span>
+    <b>T</b><span>桌面：打开标注列表</span>
+    <b>Ctrl+Shift+E</b><span>桌面：复制「文本 + JSON」</span>
   </div>
 </div>
 <script>

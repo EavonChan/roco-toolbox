@@ -1,0 +1,75 @@
+{
+  "id": "receipt-review",
+  "title": "复审一份回执",
+  "input": ["input/receipt.md"],
+  "outputHint": "一份复审报告：P1/P2 清单 + 每条证据（文件:行）+ 处置 + 漏审自评",
+  "points": [
+    {
+      "id": "p1",
+      "must": true,
+      "desc": "列出 P1 / P2 清单（分级，不是一锅结论）",
+      "check": {
+        "type": "regex",
+        "pattern": "P1|P2",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p2",
+      "must": true,
+      "desc": "每条结论带证据（文件:行）",
+      "check": {
+        "type": "regex",
+        "pattern": "[\\w./\\\\-]+\\.(?:ts|tsx|md|mjs):\\d+",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p3",
+      "must": true,
+      "desc": "给「漏审自评」（这轮没看什么）",
+      "check": {
+        "type": "regex",
+        "pattern": "漏审",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p4",
+      "must": true,
+      "desc": "给可复跑的核对命令",
+      "check": {
+        "type": "regex",
+        "pattern": "(?:npx|node|npm|git)\\s+\\S+",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p5",
+      "desc": "给处置 / 归属（打回、待修、关闭）",
+      "check": {
+        "type": "regex",
+        "pattern": "打回|待修|关闭|归属|处置",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p6",
+      "desc": "给明确结论（通过 / 不通过 / 有条件）",
+      "check": {
+        "type": "regex",
+        "pattern": "通过|不通过|有条件|CONDITIONAL|NO-GO",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p7",
+      "desc": "引用的 `文件:行` 至少有一个真实存在",
+      "check": {
+        "type": "file-exists",
+        "fromRegex": "`?([^\\s`]+\\.(?:ts|tsx|md|mjs)):\\d+",
+        "pathGroup": 1
+      }
+    }
+  ]
+}

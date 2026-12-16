@@ -5,16 +5,18 @@ import { readAccountId, subscribeSession } from '../api/session';
 import { AccountPanel } from './AccountPanel';
 import { useAccountName } from './accountMe';
 import { collectAvatarCandidates } from './avatarCandidates';
-import { CollectionGroups } from './CollectionGroups';
 import { Nearby } from './Nearby';
 import { NearbyErrorBoundary } from './NearbyErrorBoundary';
 import { ProfileAvatarPicker } from './ProfileAvatarPicker';
 import { ProfileHome } from './profile/ProfileHome';
+import { PointsDetail } from './profile/points/PointsDetail';
 import { useProfileTodos } from './profile/useProfileTodos';
+import { pricedEggIdsOf } from './market/tradable';
+import { marketStore } from './market/marketStore';
 import type { ProfilePageContext } from './profile/types';
 import { useProfileAvatar } from './useProfileAvatar';
-import { Button } from './primitives/Button';
-import { ServerAddressPanel, serverBridge, toggleServer } from './ServerAddressPanel';
+import { ModalSurface } from './primitives/ModalSurface';
+import { ServerAddressPanel, serverBridge } from './ServerAddressPanel';
 import { serverEnvOf } from './serverEnv';
 import { StateNotice } from './primitives/StateNotice';
 import { setSyncConflict, useSyncFeedback } from './syncNoticeStore';
@@ -24,17 +26,14 @@ export type ProfileDataView = 'import' | 'nearby';
 
 export interface ProfileProps {
   section: ProfileSection;
-  returnToGroups: boolean;
   onNavigate: (intent: NavigationIntent) => void;
   /** 重播「先导入一次」的首启引导（入门卡上的「教程」按钮） */
   onStartTour?: () => void;
   /** 「游戏数据」里的二级视图：导入 / 附近（附近不再是独立页签，2026-11-21） */
   dataView?: ProfileDataView;
-  /** 小组资源的编辑草稿有没有未保存改动（离开时拦一下） */
-  onDraftDirtyChange?: (dirty: boolean) => void;
 }
 
-/** 内测入口：2 秒内连点版本号 5 次，在测试站 / 正式站之间互切 */
+/** 内测入口：2 秒内连点版本号 5 次，打开「服务器地址」面板（不自动切站） */
 const VERSION_TAPS = 5;
 const TAP_WINDOW_MS = 2000;
 
@@ -48,14 +47,13 @@ const TAP_WINDOW_MS = 2000;
  * 采集历史与附近筛选摘要在卡片下展开。
  * 2026-11-29 Phase 1.5：按确认原型 v2 收敛——旧「本机采集 / 私有同步」两块从页面移除，
  * 同步进身份卡、采集进采集卡；无数据也常驻卡片；页面底色 / 卡片规格对齐原型。
+ * 2026-12-08 S35：小组下线——「我的 · 小组」二级分区整页删除，`ProfileSection` 不再有 groups。
  */
 export function Profile({
   section,
-  returnToGroups,
   onNavigate,
   onStartTour,
   dataView = 'import',
-  onDraftDirtyChange,
 }: ProfileProps) {
   // 导入后的自动上传冲突仍以 syncNoticeStore 为准，交给 AccountPanel 二选一
   const { conflict: autoConflict } = useSyncFeedback();
@@ -68,8 +66,11 @@ export function Profile({
   // 头像（2026-11-28）：A 图鉴精灵 + 云端；点头像直接换
   const avatarState = useProfileAvatar(accountId);
   const avatarCandidates = useMemo(() => collectAvatarCandidates(snapshots), [snapshots]);
+  // 在售价唯一口径：本机市场价 + 蛋仓快照（与集市「我的货架」入口共用，2026-12-07 标注 3/5）
+  const market = marketStore.use();
+  const pricedEggIds = useMemo(() => pricedEggIdsOf(market.prices), [market.prices]);
   // 首屏待办数字（2026-11-28 用户口径：待认领 / 待确认 / 附近目标；收集进度归看板）
-  const todos = useProfileTodos(accountId);
+  const todos = useProfileTodos(accountId, pricedEggIds);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   useEffect(() => {
     if (!accountId) setAvatarPickerOpen(false);
@@ -83,8 +84,9 @@ export function Profile({
   }, []);
   // 「服务器地址」只在内测壳里存在：浏览器没有 RocoServer，连点也不会开
   const [serverPanelOpen, setServerPanelOpen] = useState(false);
-  const [serverSwitching, setServerSwitching] = useState(false);
-  const [serverNotice, setServerNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  // 2026-12-08 标注：我的积分 / 我的身份 改成悬浮窗，不再切二级页
+  const [pointsOpen, setPointsOpen] = useState(false);
+  const [identityOpen, setIdentityOpen] = useState(false);
   const versionTaps = useRef<number[]>([]);
   /**
    * 采集入口（头像弹层的「去导入」等）：递增请求号，采集卡收到就展开本机采集面板。
@@ -109,27 +111,14 @@ export function Profile({
   // 不再有独立的「私有同步」卡；对应账号面板在本页身份分区里仍可直达。
 
   const onVersionTap = () => {
-    const bridge = serverBridge();
-    if (!bridge || serverSwitching) return;
+    // 浏览器没有壳：没有服务器地址面板可开
+    if (!serverBridge()) return;
     const now = Date.now();
     versionTaps.current = [...versionTaps.current, now].filter((at) => now - at < TAP_WINDOW_MS);
     if (versionTaps.current.length < VERSION_TAPS) return;
     versionTaps.current = [];
-    // 1.3 内测包默认测试站：连点直接在测试站 / 正式站之间互切（成功时壳会清缓存并重载页面）
-    setServerSwitching(true);
-    setServerNotice({ kind: 'ok', text: '正在探活并切换服务器…' });
-    // 桥调用是同步阻塞的（探活最多 5 秒），先让「切换中」画出来再进桥
-    window.setTimeout(() => {
-      const result = toggleServer(bridge);
-      setServerSwitching(false);
-      if (result.ok) {
-        setServerNotice({ kind: 'ok', text: result.message });
-        return;
-      }
-      // 探活失败时壳不会重载：把原因留在页面上，并打开手动面板兜底
-      setServerNotice({ kind: 'error', text: result.message });
-      setServerPanelOpen(true);
-    }, 30);
+    // 只打开面板，不自动探活 / 不自动切站：切站由用户在面板里点按钮或保存触发（2026-12-07）
+    setServerPanelOpen(true);
   };
 
   const env = serverEnvOf(typeof window === 'undefined' ? '' : window.location.hostname);
@@ -164,9 +153,10 @@ export function Profile({
     onOpenAvatar: openAvatarPicker,
     collectorRequest,
     onGoEggStock: () => onNavigate({ type: 'open-egg-stock' }),
-    onGoGroups: () => goSection('groups'),
-    onOpenGroups: () => onNavigate({ type: 'open-groups' }),
-    onGoIdentity: () => goSection('identity'),
+    onGoPoints: () => setPointsOpen(true),
+    onGoShelf: () => onNavigate({ type: 'open-market', view: 'mine' }),
+    onGoOrders: () => onNavigate({ type: 'open-market', view: 'orders' }),
+    onGoIdentity: () => setIdentityOpen(true),
     onGoNearby: () => onNavigate({ type: 'tab', page: 'nearby' }),
     // 采集历史（2026-11-29 我的页 Phase 1）：看看板真跳；「重新导入」在本页就地打开采集面板
     onGoDashboard: () => onNavigate({ type: 'tab', page: 'dashboard' }),
@@ -190,16 +180,6 @@ export function Profile({
     // 原型页面壳（2026-11-29 第三轮用户要求全站白底）：背景 #ffffff、左右 16px /
     // 上 12px / 下 20px、区块间距 10px（`gap-2.5`）
     <main className="mx-auto min-h-dvh max-w-md space-y-2.5 bg-surface px-4 pb-5 pt-3">
-      {serverNotice ? (
-        <p
-          className={`text-xs ${serverNotice.kind === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}
-          data-testid="server-switch-notice"
-          aria-live="polite"
-        >
-          {serverNotice.text}
-        </p>
-      ) : null}
-
       {/* 切 section 的淡入（2026-11-28 FX1 ④）：120ms 只做透明度，不做位移——位移会和滚动打架。
           key 跟着 section 换，等于换一个容器让动画重播；容器本身沿用原来的 space-y-3，不改版式。 */}
       <div key={section} data-testid="profile-section-fade" className="profile-section-fade space-y-2.5">
@@ -214,43 +194,11 @@ export function Profile({
 
       {section === 'data' && dataView === 'import' ? <ProfileHome ctx={pageCtx} /> : null}
 
-      {section === 'groups' ? (
-        <>
-          {backRow}
-          {returnToGroups ? (
-            <Button
-              variant="secondary"
-              className="active:bg-surface-sunken"
-              onClick={() => onNavigate({ type: 'open-groups' })}
-              data-testid="profile-return-groups"
-            >
-              返回小组
-            </Button>
-          ) : null}
-          <CollectionGroups
-            embedded
-            variant="admin"
-            onDraftDirtyChange={onDraftDirtyChange}
-            onGoAccount={() => goSection('identity')}
-            // 「没有找到你的游戏号？」= 先去导入，不是去登录（2026-11-27）
-            onGoImport={() => goSection('data')}
-          />
-        </>
-      ) : null}
+      {section === 'points' ? <PointsDetail accountId={accountId} onBack={backToProfile} /> : null}
 
       {section === 'identity' ? (
         <>
           {backRow}
-          {returnToGroups ? (
-            <Button
-              variant="secondary"
-              className="active:bg-surface-sunken"
-              onClick={() => onNavigate({ type: 'open-groups' })}
-              data-testid="profile-return-groups"
-            >
-              返回小组
-            </Button>
-          ) : null}
           <StateNotice
             kind="unknown"
             title="我的身份"
@@ -266,8 +214,8 @@ export function Profile({
       ) : null}
       </div>
 
-      {/* 更新入口 A：左「检查更新 / 当前版本」右按钮；有新版变「更新」并显示新版本号 */}
-      {updateSupported ? (
+      {/* 更新入口只属于「我的」主页（data / import）；积分明细等二级页不渲染（2026-12-07 标注 1）。 */}
+      {updateSupported && section === 'data' && dataView === 'import' ? (
         <section className="flex items-center justify-between gap-2 rounded-2xl bg-white p-4 shadow-sm" data-testid="app-update-card">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
@@ -332,6 +280,26 @@ export function Profile({
 
       {serverPanelOpen ? (
         <ServerAddressPanel onClose={() => setServerPanelOpen(false)} />
+      ) : null}
+
+      {identityOpen ? (
+        <ModalSurface open title="我的身份" onClose={() => setIdentityOpen(false)} size="md">
+          <div className="p-3">
+            <AccountPanel
+              section="identity"
+              autoConflict={autoConflict}
+              onAutoConflictHandled={() => setSyncConflict(null)}
+            />
+          </div>
+        </ModalSurface>
+      ) : null}
+
+      {pointsOpen ? (
+        <ModalSurface open title="我的积分" onClose={() => setPointsOpen(false)} size="lg">
+          <div className="p-3">
+            <PointsDetail accountId={accountId} />
+          </div>
+        </ModalSurface>
       ) : null}
 
     </main>

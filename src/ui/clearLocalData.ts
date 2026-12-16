@@ -3,8 +3,6 @@ import { clearLastImportResult } from '../storage/lastImportStore';
 import { refreshSnapshots } from '../storage/snapshotStore';
 import { clearAllSnapshots } from '../storage/snapshots';
 import { clearAccountFilter } from './accountFilterStore';
-import { clearDemandCancelledState } from './demandCancelledNotice';
-import { clearCompletionRead } from './demandCompletionReadStore';
 import { clearDemandPicks } from './demandPickStore';
 import { clearCollapsedAccounts, clearPlacementMarks } from './demandPlacementStore';
 import { setImportMessage } from './importMessageStore';
@@ -37,12 +35,9 @@ export async function clearLocalData(): Promise<void> {
   clearMotherPlan();
   clearAccountFilter();
   clearDemandPicks();
-  // 这三份本机记忆都是「按云身份 + 这批数据」派生的：清空后继续沿用会让同款单显示已上窝、
-  // 完成回执不再提示（R2-2-M07）。
+  // 这两份本机记忆都是「按云身份 + 这批数据」派生的：清空后继续沿用会让同款单显示已上窝（R2-2-M07）。
   clearPlacementMarks(accountId);
-  clearCompletionRead(accountId);
   clearCollapsedAccounts(accountId);
-  clearDemandCancelledState(accountId);
   clearMyPetsFilters();
   resetListViews();
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { analyticsEnabled, setAnalyticsEnabled } from '../../../api/analytics';
+import { analyticsEnabled, setAnalyticsEnabled, storedApiBase } from '../../../api/analytics';
 import { isDiagnosticExportHost, shareLatestCapture } from '../../../collector/diagnosticCaptureExport';
 import { clearLocalData } from '../../clearLocalData';
 import { ImportPanel } from '../../ImportPanel';
@@ -8,6 +8,7 @@ import { ModalSurface } from '../../primitives/ModalSurface';
 import { THEMES, getTheme, setTheme, themeName, themeSurface, type ThemeId } from '../../theme/themeStore';
 import { useLandscape } from '../../useWideLandscape';
 import type { SectionProps } from '../types';
+import { ServerAddressEditor } from './ServerAddressEditor';
 
 /**
  * 更多与设置（2026-11-28 重排；2026-11-29 Phase 1.5 按原型对齐）。
@@ -55,12 +56,16 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [serverOpen, setServerOpen] = useState(false);
   const landscape = useLandscape();
   const [theme, setThemeId] = useState<ThemeId>(() => getTheme());
   const [clearing, setClearing] = useState(false);
   const [analyticsOn, setAnalyticsOn] = useState(() => analyticsEnabled());
   const [exportingCapture, setExportingCapture] = useState(false);
   const [exportMessage, setExportMessage] = useState('');
+
+  // 「服务器地址」只在测试构建（VITE_ANNOTATOR=1）出现：正式构建没有这个入口。
+  const showServerAddress = import.meta.env.VITE_ANNOTATOR === '1';
 
   // 诊断出口只在测试站出现（正式站 / 桌面壳 hostname 不含 test.）；hostname 可注入，方便单测两种站点。
   const showCaptureExport = isDiagnosticExportHost(
@@ -95,6 +100,21 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
         data-tour="profile-settings-list"
         className="rounded-card border border-line bg-surface px-s3 shadow-card"
       >
+        {/* 2026-12-07 真页面标注 4：外观画风移到设置第一行 */}
+        <SettingsRow
+          testId="profile-settings-theme"
+          label="外观画风"
+          value={themeName(theme)}
+          onClick={() => setThemeOpen(true)}
+        />
+        {showServerAddress ? (
+          <SettingsRow
+            testId="profile-settings-server"
+            label="服务器地址"
+            value={storedApiBase() ? '自定义' : '默认'}
+            onClick={() => setServerOpen(true)}
+          />
+        ) : null}
         <SettingsRow testId="profile-guide" label="新手引导" value="重看一遍" onClick={ctx.onStartTour} />
         <SettingsRow
           testId="profile-settings-more"
@@ -125,12 +145,6 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
             {analyticsOn ? '已开启' : '已关闭'}
           </button>
         </div>
-        <SettingsRow
-          testId="profile-settings-theme"
-          label="外观画风"
-          value={themeName(theme)}
-          onClick={() => setThemeOpen(true)}
-        />
         <SettingsRow
           testId="profile-settings-clear"
           label="清空本机数据"
@@ -285,6 +299,10 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
           </div>
         </div>
       </ModalSurface>
+
+      {showServerAddress && serverOpen ? (
+        <ServerAddressEditor open onClose={() => setServerOpen(false)} />
+      ) : null}
     </div>
   );
 }

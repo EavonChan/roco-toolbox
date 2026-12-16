@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>母本分组口径对比：合并成行 vs 每组独立一行（2026-12-16）</title>
+<style>
+  html,body{margin:0;background:#f1f5f9;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#0f172a}
+  .wrap{max-width:1080px;margin:0 auto;padding:14px 12px 48px}
+  h1{font-size:18px;margin:6px 0 4px}
+  h2{font-size:14px;margin:18px 0 8px}
+  .sub{font-size:12px;color:#64748b;line-height:1.7;margin:0 0 10px}
+  .note{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;font-size:12px;color:#92400e;line-height:1.7;margin:10px 0}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){ .pair{grid-template-columns:1fr} }
+  .panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px}
+  .panel h3{font-size:13px;margin:2px 0 6px}
+  .tag{display:inline-block;font-size:10.5px;border-radius:999px;padding:1px 7px;margin-left:6px}
+  .t-old{background:#fef3c7;color:#92400e}
+  .t-new{background:#dcfce7;color:#166534}
+  img{width:100%;height:auto;border:1px solid #e2e8f0;border-radius:10px;display:block;cursor:zoom-in}
+  p.cap{font-size:12px;color:#475569;line-height:1.7;margin:8px 0 0}
+  code{background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:11.5px}
+  .kv{font-size:12.5px;line-height:1.9;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px}
+  .ans{margin-top:10px;font-size:12.5px;line-height:1.8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px 10px;color:#1e40af}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>母本页分组口径对比（2026-12-16）</h1>
+  <p class="sub">同一份假数据：16 卡（水族）+ 3 卡（虫）+ 8 卡（飞行），同一个母本 harness。左边是<b>旧版（12-02 口径：小组合并成行 / 整块打包）</b>，右边是<b>现在测试站上的新版（每组独立一行）</b>。请你看完选一个。</p>
+
+  <div class="kv">
+    <b>两版差在哪</b><br/>
+    · <b>旧版（合并成行）</b>：3 卡的虫 + 8 卡的飞行被<b>并进同一块</b>（11 张卡挤在一行块里，两个标题叠在左上角）；16 卡的水族单独一块。<br/>
+    · <b>新版（每组独立一行）</b>：水族 16 卡、虫 3 卡、飞行 8 卡<b>各自一行一块</b>，标题各自在块首（整行标题，对齐卡片左边）。<br/>
+    · 顺带：新版里 44–70px 的窄卡会<b>隐藏蛋组/性格</b>（你刚说接受），字号仍 10px、触区 ≥44px；旧版窄卡里这几个字段还在（显得挤）。<br/>
+    · 你在 12-02 确认过的是旧版口径；12-15 我让实现改成了新版（为了修「标题按 16 列 span 溢出」），<b>没先问你</b>，所以复审打回列成 RV-107。
+  </div>
+
+  <h2>① 1180×820（宽横屏）</h2>
+  <div class="pair">
+    <div class="panel">
+      <h3>旧版：小组合并成行<span class="tag t-old">12-02 口径</span></h3>
+      <img src="old-1180x820.png" alt="旧版 1180 母本页" onclick="window.open(this.src)" />
+      <p class="cap">虫(3) 和 飞行(8) 被合并成一块（11 卡，两个标题都堆左上角）。注意卡片里蛋组/性格等字段仍全部显示（窄卡会挤）。</p>
+    </div>
+    <div class="panel">
+      <h3>新版：每组独立一行<span class="tag t-new">现网测试站</span></h3>
+      <img src="new-1180x820.png" alt="新版 1180 母本页" onclick="window.open(this.src)" />
+      <p class="cap">水族 16、虫 3、飞行 8 各自一块一行，标题在各自块首。窄卡（≤70px）隐藏蛋组/性格，避免文字重叠。</p>
+    </div>
+  </div>
+
+  <h2>② 390×844（竖屏手机）</h2>
+  <div class="pair">
+    <div class="panel">
+      <h3>旧版：小组合并成行<span class="tag t-old">12-02 口径</span></h3>
+      <img src="old-390x844.png" alt="旧版 390 母本页" onclick="window.open(this.src)" />
+      <p class="cap">3 卡 + 8 卡仍合并在同一块；标题叠在块左上。</p>
+    </div>
+    <div class="panel">
+      <h3>新版：每组独立一行<span class="tag t-new">现网测试站</span></h3>
+      <img src="new-390x844.png" alt="新版 390 母本页" onclick="window.open(this.src)" />
+      <p class="cap">每组一块一行；窄卡隐藏蛋组/性格，卡宽 ≥44px，无文字重叠（几何脚本四档实测通过）。</p>
+    </div>
+  </div>
+
+  <div class="note">
+    截图来源：旧版 = 提交 <code>62221f8</code> 的 harness 现跑（worktree 起 dev server，390×844 / 1180×820）；新版 = 当前 <code>fd5f681</code> 的几何截图（<code>docs/preview/rv97-mother-geometry-2026-12-16/</code>）。点图可看大图。<br/>
+    <b>怎么回</b>：直接在这里或审批卡/会话里说「保留每组独立一行」或「恢复小组合并成行」。
+  </div>
+</div>
+</body>
+</html>

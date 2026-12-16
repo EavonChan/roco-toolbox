@@ -1,8 +1,16 @@
+import { useState } from 'react';
 import type { HomePair, HomeResident, OwnedPet } from '../domain/types';
 import { buildHomePairClusters, type HomePairCluster, type HomePairNode } from './HomePairDiagram';
-import { averageVoiceOf, PairingPetCard, type PairCardPet } from './NestPlanCard';
+import {
+  missingPetsOfPair,
+  NatureChips,
+  PairClickCard,
+  pairNaturesOf,
+  voiceOfPair,
+} from './HomePairPets';
 import { pairingColor } from './pairingColors';
 import { useHomePairSplit } from './useWideLandscape';
+import { HomeMotherDetailDialog } from './HomeMotherDetailDialog';
 
 /**
  * 家园「配窝卡片」（2026-11-19 用户口径）：复用配窝建议那张紧凑精灵卡（蛋组 / 奖牌 /
@@ -15,10 +23,9 @@ import { useHomePairSplit } from './useWideLandscape';
  * - 每只母本只按她自己配的种公算性格和声音；多公时标出配了谁；
  * - 学院小窝那只绿框。
  *
- * 性格概率按游戏规则：学院小窝 100% 跟学院那只；普通窝单方 30%、双方同性格 60%。
- * 数据只来自抓包里的实际配对（`layEggCouples`），不重新计算配对。
+ * 2026-12-05 用户口径：**母本卡可点击**（不加任何标记），点开是母本详情悬浮窗
+ * （上方实际配窝卡 + 下方待补母本）；种公卡不可点。
  */
-const natureOf = (node: HomePairNode): string => node.nature || node.pet?.nature || '';
 
 /**
  * 名字只能退到物种名 / 「未知精灵」时的提示（2026-11-27）：住户和当前背包对不上，
@@ -31,33 +38,6 @@ function PetHint({ node }: { node: HomePairNode }) {
       {node.hint}
     </span>
   );
-}
-
-interface NatureChance {
-  nature: string;
-  chance: number;
-}
-
-/** 只在这只母本和她的种公里找学院小窝；不能用整簇，否则多母本会被别的学院精灵带成 100%。 */
-function pairNaturesOf(
-  mother: HomePairNode | null,
-  males: readonly HomePairNode[],
-): NatureChance[] {
-  const academy = [mother, ...males].find((node) => node?.academy && natureOf(node));
-  if (academy) {
-    const nature = natureOf(academy);
-    return nature ? [{ nature, chance: 1 }] : [];
-  }
-  const motherNature = mother ? natureOf(mother) : '';
-  const maleNatures = new Set(males.map(natureOf).filter(Boolean));
-  const result: NatureChance[] = [];
-  if (motherNature) {
-    result.push({ nature: motherNature, chance: maleNatures.has(motherNature) ? 0.6 : 0.3 });
-  }
-  for (const nature of maleNatures) {
-    if (nature !== motherNature) result.push({ nature, chance: 0.3 });
-  }
-  return result;
 }
 
 /** 这条母本在游戏配对里实际配的种公（按 `layEggCouples` 的边，不把整簇的种公都算给她）。 */
@@ -74,54 +54,8 @@ function partnerMalesOf(cluster: HomePairCluster, female: HomePairNode): HomePai
   return [];
 }
 
-const voiceOfPair = (female: HomePairNode, partners: readonly HomePairNode[]): number | null =>
-  averageVoiceOf([
-    { gender: female.gender, voiceDb: female.pet?.voiceDb },
-    ...partners.map((male) => ({ gender: male.gender, voiceDb: male.pet?.voiceDb })),
-  ]);
-
-/** 住在家园、但背包里没有这只的实例：后代性格和声音未知，先不算（2026-11-22 不再提示「已放生」）。 */
-const missingPetsOfPair = (
-  female: HomePairNode,
-  partners: readonly HomePairNode[],
-): HomePairNode[] => [female, ...partners].filter((node) => !node.missing && !node.pet);
-
-function petCardOf(node: HomePairNode): PairCardPet {
-  const pet = node.pet;
-  return {
-    key: node.actorId,
-    gameId: pet?.gameId ?? (node.baseId ? Number(node.baseId) || null : null),
-    name: node.name.split('_')[0] || node.name,
-    // 名字拿不到个体记录时的说明放进 title（悬停 / 长按可见）
-    fullName: node.hint ? `${node.name}（${node.hint}）` : node.name,
-    gender: node.gender,
-    nature: natureOf(node),
-    voiceDb: pet?.voiceDb,
-    medalBody: pet?.medalBody,
-    heightPercent: pet?.heightPercent,
-    weightPercent: pet?.weightPercent,
-    // 个体三维（2026-11-22 用户口径）：家园卡底部一行「物攻+8·生命+9·速度+10」
-    individualBonuses: pet?.individualBonuses,
-    // 家园卡不写小窝位置（2026-11-19 用户口径）
-    box: '',
-  };
-}
-
-function NatureChips({ natures }: { natures: NatureChance[] }) {
-  return (
-    <>
-      {natures.map(({ nature, chance }) => (
-        <span
-          key={nature}
-          className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-amber-700"
-          data-testid="home-pair-nature"
-        >
-          {Math.round(chance * 100)}%{nature}
-        </span>
-      ))}
-    </>
-  );
-}
+/** 打开母本详情悬浮窗：母本 + 她在游戏里实际配的种公 */
+type OpenMother = (mother: HomePairNode, partners: readonly HomePairNode[]) => void;
 
 /**
  * 多用例布局：少数的一方置顶（1 公 10 母 → 公本置顶；10 公 1 母 → 母本置顶），
@@ -132,11 +66,13 @@ function SharedStudLayout({
   males,
   females,
   index,
+  onOpenMother,
 }: {
   cluster: HomePairCluster;
   males: readonly HomePairNode[];
   females: readonly HomePairNode[];
   index: number;
+  onOpenMother: OpenMother;
 }) {
   const femaleOnTop = females.length < males.length;
   const partnerMap = new Map(
@@ -196,27 +132,30 @@ function SharedStudLayout({
             <PetHint node={female} />
           </div>
         )}
-        <PairingPetCard
-          pet={petCardOf(female)}
-          collectedGroupIds={new Set()}
-          academy={female.academy}
-          home
-        />
+        <PairClickCard node={female} partners={partners} onOpen={onOpenMother} />
       </div>
     );
   };
 
+  /** 点种公时用和她配对的第一只母本作为悬浮窗锚点（一只公配多母时取第一个窝） */
+  const motherOfMale = (male: HomePairNode): HomePairNode =>
+    females.find((female) => (partnerMap.get(female.actorId) ?? []).includes(male)) ?? females[0];
+
   // 种公卡片上方不写文案：只保留卡片本身，配了几只母本由页头统一说明
-  const maleCard = (male: HomePairNode) => (
-    <div key={male.actorId} className="flex min-w-0 flex-col gap-1">
-      <PairingPetCard
-        pet={petCardOf(male)}
-        collectedGroupIds={new Set()}
-        academy={male.academy}
-        home
-      />
-    </div>
-  );
+  const maleCard = (male: HomePairNode) => {
+    const anchor = motherOfMale(male);
+    return (
+      <div key={male.actorId} className="flex min-w-0 flex-col gap-1">
+        <PairClickCard
+          node={male}
+          anchor={anchor}
+          partners={partnerMap.get(anchor.actorId) ?? []}
+          onOpen={onOpenMother}
+          testId="home-pair-stud-clickable"
+        />
+      </div>
+    );
+  };
 
   return (
     <li
@@ -229,7 +168,7 @@ function SharedStudLayout({
       <div data-testid="home-pair-shared">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-[10px] font-medium text-slate-500">{topLabel}</span>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-slate-600">
             {top.length} 只 · 配 {bottom.length} 只{bottomLabel}
           </span>
         </div>
@@ -257,11 +196,13 @@ function TriplePairCard({
   females,
   males,
   index,
+  onOpenMother,
 }: {
   cluster: HomePairCluster;
   females: readonly HomePairNode[];
   males: readonly HomePairNode[];
   index: number;
+  onOpenMother: OpenMother;
 }) {
   return (
     <li
@@ -300,12 +241,17 @@ function TriplePairCard({
                   <PetHint node={node} />
                 )}
               </div>
-              <PairingPetCard
-                pet={petCardOf(node)}
-                collectedGroupIds={new Set()}
-                academy={node.academy}
-                home
-              />
+              {isMother ? (
+                <PairClickCard node={node} partners={partners} onOpen={onOpenMother} />
+              ) : (
+                <PairClickCard
+                  node={node}
+                  anchor={females[0] ?? node}
+                  partners={females[0] ? partnerMalesOf(cluster, females[0]) : []}
+                  onOpen={onOpenMother}
+                  testId="home-pair-stud-clickable"
+                />
+              )}
             </div>
           );
         })}
@@ -323,11 +269,13 @@ function VerticalPairCard({
   female,
   male,
   index,
+  onOpenMother,
 }: {
   cluster: HomePairCluster;
   female: HomePairNode;
   male: HomePairNode;
   index: number;
+  onOpenMother: OpenMother;
 }) {
   const partners = partnerMalesOf(cluster, female);
   const missing = missingPetsOfPair(female, partners);
@@ -355,17 +303,13 @@ function VerticalPairCard({
             <PetHint node={female} />
           </div>
         )}
-        <PairingPetCard
-          pet={petCardOf(female)}
-          collectedGroupIds={new Set()}
-          academy={female.academy}
-          home
-        />
-        <PairingPetCard
-          pet={petCardOf(male)}
-          collectedGroupIds={new Set()}
-          academy={male.academy}
-          home
+        <PairClickCard node={female} partners={partners} onOpen={onOpenMother} />
+        <PairClickCard
+          node={male}
+          anchor={female}
+          partners={partners}
+          onOpen={onOpenMother}
+          testId="home-pair-stud-clickable"
         />
       </div>
     </li>
@@ -375,10 +319,12 @@ function VerticalPairCard({
 function HomePairCard({
   cluster,
   index,
+  onOpenMother,
   vertical = false,
 }: {
   cluster: HomePairCluster;
   index: number;
+  onOpenMother: OpenMother;
   /** 两列三只时右侧的竖排两只（2026-11-22 用户口径） */
   vertical?: boolean;
 }) {
@@ -392,6 +338,7 @@ function HomePairCard({
         female={females[0]}
         male={males[0]}
         index={index}
+        onOpenMother={onOpenMother}
       />
     );
   }
@@ -400,14 +347,30 @@ function HomePairCard({
    * 不再让一堆同侧卡片只对齐第一张（2026-11-19 用户口径）。
    */
   if (females.length + males.length === 3) {
-    return <TriplePairCard cluster={cluster} males={males} females={females} index={index} />;
+    return (
+      <TriplePairCard
+        cluster={cluster}
+        males={males}
+        females={females}
+        index={index}
+        onOpenMother={onOpenMother}
+      />
+    );
   }
   if (
     females.length > 2 ||
     males.length > 2 ||
     (females.length > 1 && males.length > 1)
   ) {
-    return <SharedStudLayout cluster={cluster} males={males} females={females} index={index} />;
+    return (
+      <SharedStudLayout
+        cluster={cluster}
+        males={males}
+        females={females}
+        index={index}
+        onOpenMother={onOpenMother}
+      />
+    );
   }
   const firstMother = females[0] ?? null;
   const firstPartners = firstMother ? partnerMalesOf(cluster, firstMother) : males;
@@ -453,12 +416,7 @@ function HomePairCard({
           data-testid="home-pair-females"
         >
           {firstMother ? (
-            <PairingPetCard
-              pet={petCardOf(firstMother)}
-              collectedGroupIds={new Set()}
-              academy={firstMother.academy}
-              home
-            />
+            <PairClickCard node={firstMother} partners={firstPartners} onOpen={onOpenMother} />
           ) : null}
           {females.slice(1).map((female) => (
             <div key={female.actorId} className="flex min-w-0 flex-col gap-1">
@@ -474,12 +432,7 @@ function HomePairCard({
               ) : (
                 <PetHint node={female} />
               )}
-              <PairingPetCard
-                pet={petCardOf(female)}
-                collectedGroupIds={new Set()}
-                academy={female.academy}
-                home
-              />
+              <PairClickCard node={female} partners={males} onOpen={onOpenMother} />
             </div>
           ))}
         </div>
@@ -488,12 +441,13 @@ function HomePairCard({
           data-testid="home-pair-males"
         >
           {males.map((male) => (
-            <PairingPetCard
+            <PairClickCard
               key={male.actorId}
-              pet={petCardOf(male)}
-              collectedGroupIds={new Set()}
-              academy={male.academy}
-              home
+              node={male}
+              anchor={firstMother ?? male}
+              partners={firstPartners}
+              onOpen={onOpenMother}
+              testId="home-pair-stud-clickable"
             />
           ))}
         </div>
@@ -506,10 +460,28 @@ export interface HomePairCardsProps {
   couples: readonly HomePair[];
   residents: readonly HomeResident[];
   pets: ReadonlyMap<string, OwnedPet>;
+  /** 当前账号的背包精灵：待补母本只看本号缺的 */
+  currentPets?: readonly OwnedPet[];
+  /** 全账号背包精灵：待补母本取别的号已有的真实母本（卡上标来源账号） */
+  allPets?: readonly OwnedPet[];
+  /** 当前号名字：待补母本卡下方写「→ 传给谁」 */
+  accountLabel?: string;
 }
 
-export function HomePairCards({ couples, residents, pets }: HomePairCardsProps) {
+export function HomePairCards({
+  couples,
+  residents,
+  pets,
+  currentPets = [],
+  allPets = [],
+  accountLabel = '',
+}: HomePairCardsProps) {
   const clusters = buildHomePairClusters(couples, residents, pets);
+  /** 母本详情悬浮窗：点哪只母本就带她和她的种公 */
+  const [detail, setDetail] = useState<{ mother: HomePairNode; partners: readonly HomePairNode[] } | null>(
+    null,
+  );
+  const openMother: OpenMother = (mother, partners) => setDetail({ mother, partners });
   /** 三只组默认排在上方（2026-11-22 用户口径），组内保持游戏配对顺序。 */
   const ordered = [
     ...clusters.filter((cluster) => cluster.nodes.length === 3),
@@ -525,19 +497,32 @@ export function HomePairCards({ couples, residents, pets }: HomePairCardsProps) 
   const verticalKey = split && triples.length >= 2 && firstPair ? firstPair.key : null;
   if (ordered.length === 0) return null;
   return (
-    <ul
-      className="space-y-0.5"
-      data-testid="home-pair-card-list"
-      data-layout={verticalKey ? 'split' : undefined}
-    >
-      {ordered.map((cluster, index) => (
-        <HomePairCard
-          key={cluster.key}
-          cluster={cluster}
-          index={index}
-          vertical={cluster.key === verticalKey}
+    <>
+      <ul
+        className="space-y-0.5"
+        data-testid="home-pair-card-list"
+        data-layout={verticalKey ? 'split' : undefined}
+      >
+        {ordered.map((cluster, index) => (
+          <HomePairCard
+            key={cluster.key}
+            cluster={cluster}
+            index={index}
+            onOpenMother={openMother}
+            vertical={cluster.key === verticalKey}
+          />
+        ))}
+      </ul>
+      {detail ? (
+        <HomeMotherDetailDialog
+          mother={detail.mother}
+          partners={detail.partners}
+          currentPets={currentPets}
+          allPets={allPets}
+          currentAccount={accountLabel}
+          onClose={() => setDetail(null)}
         />
-      ))}
-    </ul>
+      ) : null}
+    </>
   );
 }

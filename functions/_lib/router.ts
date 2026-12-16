@@ -22,6 +22,19 @@
  *   PUT  /api/sync                      写云端快照（需登录，带 baseVersion）
  *   GET  /api/mother-groups             我加入的母本共享小组（需登录，只含母本组）
  *   GET  /api/collection-groups         我加入的小组（母本组 / 种公组，需登录）
+ *   GET  /api/market/listings           在售挂单（需登录）
+ *   POST /api/market/tick               定时任务（外部每分钟调用，Bearer MARKET_TICK_TOKEN）
+ *   POST /api/market/listings           上架（需登录；资格不合格带 reason）
+ *   PATCH /api/market/listings/:id      改价（需登录；已有订单时 409）
+ *   DELETE /api/market/listings/:id     下架（需登录；已有订单时 409）
+ *   GET  /api/market/orders             我的订单（买 / 卖两侧，需登录）
+ *   POST /api/market/orders             下单（需登录，进入结算中）
+ *   POST /api/market/orders/:id/ship    卖家发货（需登录）
+ *   POST /api/market/orders/:id/confirm 买家确认收货（需登录；settling → shipped → completed）
+ *   POST /api/market/orders/:id/cancel  撤单 / 取消并全额退回（需登录）
+ *   GET  /api/points                    可用 / 结算中（需登录）
+ *   GET  /api/points/ledger             积分流水（需登录）
+ *   POST /api/points/signin             每日签到 +50（需登录，当日幂等）
  */
 import {
   handleChangePassword,
@@ -38,6 +51,8 @@ import {
 import { handleCollectionGroups } from './collectionGroups';
 import { handleEggBotBridge } from './eggBotBridge';
 import { handleEvent, handleStats } from './events';
+import { handleMarket, handlePoints } from './market/http';
+import { handleMarketTick } from './market/tick';
 import { handleMotherGroups } from './motherGroups';
 import { handleSyncGet, handleSyncPut } from './sync';
 import { type Env, corsHeaders, fail, json, resolveOrigin } from './util';
@@ -79,6 +94,18 @@ export async function route(request: Request, env: Env): Promise<Response> {
   // 小组收集二期：两类小组共用外壳；旧接口只读写母本组
   if (pathname === '/api/collection-groups' || pathname.startsWith('/api/collection-groups/')) {
     return handleCollectionGroups(request, env, origin);
+  }
+
+  // 集市一期：挂单 / 订单 / 积分（全部需登录，权限在 handler 内判定）
+  // tick 走独立密钥，不要求登录态，必须在 handleMarket 之前拦。
+  if (pathname === '/api/market/tick') {
+    return handleMarketTick(request, env);
+  }
+  if (pathname === '/api/market' || pathname.startsWith('/api/market/')) {
+    return handleMarket(request, env, origin);
+  }
+  if (pathname === '/api/points' || pathname.startsWith('/api/points/')) {
+    return handlePoints(request, env, origin);
   }
 
   return fail('没有这个接口', 404, origin);

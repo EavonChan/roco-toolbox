@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { eggGroupNames, species } from '../data/catalog';
 import { petBodyMedalIcon, petVoiceMedalIcon, voiceMedalName } from '../domain/petIcons';
 import { heightMetersOf, weightKgOf } from '../domain/petFilters';
+import type { SizeUnit } from '../domain/petFilters';
 import { speciesDisplayName } from '../domain/speciesName';
 import type { OwnedPet, SpeciesEntry } from '../domain/types';
 import { useAccountFilter } from './accountFilterStore';
@@ -9,7 +10,7 @@ import { GenderMark } from './GenderMark';
 import { PetAvatar } from './PetAvatar';
 import { compactPetName } from './petNameLabel';
 import { formatPercent } from './formatPercent';
-import { getMyPetsSizeUnit } from './myPetsFilterStore';
+import { useMyPetsFilters, type CardDetailMetric } from './myPetsFilterStore';
 import { buildSimBackpack, type SimBackpackPage } from './simBackpackLayout';
 import { useOwnedPets } from './useOwnedPets';
 
@@ -23,9 +24,12 @@ const PAGE_JUMP = 10;
 export function SimulatedBackpack({
   pets,
   standardCards = false,
+  activeAccount,
 }: {
   pets?: readonly OwnedPet[];
   standardCards?: boolean;
+  /** 当前账号（由收集页右侧标题栏切换） */
+  activeAccount?: string;
 } = {}) {
   const { all, accounts } = useOwnedPets();
   const { excluded } = useAccountFilter();
@@ -36,6 +40,7 @@ export function SimulatedBackpack({
       excludedAccounts={excluded}
       hasAnyPets={all.length > 0}
       standardCards={standardCards}
+      activeAccount={activeAccount}
     />
   );
 }
@@ -49,6 +54,8 @@ export interface SimulatedBackpackViewProps {
   hasAnyPets?: boolean;
   /** 收起筛选时（railCollapsed）：卡片换成精灵背包同款标准卡，仍是一行六个、五行 30 格 */
   standardCards?: boolean;
+  /** 当前账号：由收集页右侧标题栏切换（2026-12-06） */
+  activeAccount?: string;
 }
 
 /**
@@ -65,8 +72,11 @@ export function SimulatedBackpackView({
   excludedAccounts,
   hasAnyPets = true,
   standardCards = false,
+  activeAccount: activeAccountProp,
 }: SimulatedBackpackViewProps) {
   const chipsRef = useRef<HTMLDivElement | null>(null);
+  /** 卡片显示口径：百分比/数值 + 只显示体重或身高（与精灵背包筛选头部同一份设置，2026-12-06） */
+  const { sizeUnit, detailMetric } = useMyPetsFilters();
 
   const selectedAccounts = useMemo(
     () => accounts.filter((account) => !excludedAccounts.has(account)),
@@ -77,23 +87,20 @@ export function SimulatedBackpackView({
     [pets, selectedAccounts],
   );
 
-  const [activeAccount, setActiveAccount] = useState(selectedAccounts[0] ?? '');
+  /** 当前账号由收集页右侧标题栏控制（2026-12-06：仿真页上方不再有自己的账号栏） */
+  const activeAccount =
+    activeAccountProp && selectedAccounts.includes(activeAccountProp)
+      ? activeAccountProp
+      : (selectedAccounts[0] ?? '');
   const [pageIndex, setPageIndex] = useState(0);
   /** 底部页号窗口的起点：只在当前页越界时滑动，点窗口内页码不动（2026-11-30 用户口径）。 */
   const [chipStart, setChipStart] = useState(0);
 
-  // 账号筛选变化 / 首次数据到位：自动落到第一个仍被选中的账号
+  // 切账号（或账号筛选变化）时回到第一页
   useEffect(() => {
-    if (selectedAccounts.length === 0) {
-      if (activeAccount !== '') setActiveAccount('');
-      return;
-    }
-    if (!selectedAccounts.includes(activeAccount)) {
-      setActiveAccount(selectedAccounts[0]);
-      setPageIndex(0);
-      setChipStart(0);
-    }
-  }, [selectedAccounts, activeAccount]);
+    setPageIndex(0);
+    setChipStart(0);
+  }, [activeAccount]);
 
   const activeBag = bags.find((bag) => bag.account === activeAccount);
   const pages = activeBag?.pages ?? [];
@@ -157,39 +164,6 @@ export function SimulatedBackpackView({
       data-testid="sim-backpack"
       aria-label="仿真背包"
     >
-      <header className="sim-page-header">
-        {selectedAccounts.length > 1 ? (
-          <div className="sim-page-accounts" role="group" aria-label="切换账号">
-            {selectedAccounts.map((account) => (
-              <button
-                key={account}
-                type="button"
-                aria-pressed={account === activeAccount}
-                onClick={() => {
-                  setActiveAccount(account);
-                  setPageIndex(0);
-                  setChipStart(0);
-                }}
-                className="sim-page-account"
-                data-testid={`sim-backpack-account-${account}`}
-                title={account}
-              >
-                {account}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="sim-page-account-single" data-testid="sim-backpack-account">
-            {activeAccount}
-          </p>
-        )}
-        {activePage ? (
-          <span className="sim-page-box" data-testid="sim-backpack-box">
-            {activePage.label} · {activePage.filled}/30
-          </span>
-        ) : null}
-      </header>
-
       <div className={`sim-page-scroll${standardCards ? ' sim-page-scroll-standard' : ''}`}>
         {!activePage ? (
           <div className="sim-page-empty">
@@ -214,6 +188,7 @@ export function SimulatedBackpackView({
                   <SimStandardCard
                     pet={slot.pet}
                     speciesEntry={speciesByGameId.get(slot.pet.gameId)}
+                    sizeUnit={sizeUnit}
                   />
                 ) : (
                   <span className="sim-standard-empty-no">
@@ -237,6 +212,8 @@ export function SimulatedBackpackView({
                   pet={slot.pet}
                   slot={slot.slot}
                   speciesEntry={speciesByGameId.get(slot.pet.gameId)}
+                  sizeUnit={sizeUnit}
+                  detailMetric={detailMetric}
                 />
               ) : (
                 <div
@@ -254,8 +231,16 @@ export function SimulatedBackpackView({
         )}
       </div>
 
-      {activePage ? (
-        <footer className="sim-page-footer">
+      <footer className="sim-page-footer" data-testid="sim-backpack-footer">
+        <div className="sim-page-footer-left">
+          {activePage ? (
+            <span className="sim-page-box" data-testid="sim-backpack-box">
+              {activePage.label} · {activePage.filled}/30
+            </span>
+          ) : null}
+        </div>
+        {activePage ? (
+          <>
           <div className="sim-page-pager">
             {showPageJump ? (
               <button
@@ -325,8 +310,14 @@ export function SimulatedBackpackView({
           >
             {safePageIndex + 1}/{pages.length}
           </span>
-        </footer>
-      ) : null}
+          </>
+        ) : (
+          <>
+            <span />
+            <span />
+          </>
+        )}
+      </footer>
     </main>
   );
 }
@@ -345,9 +336,11 @@ function pageChipLabel(page: SimBackpackPage, index: number): string {
 function SimStandardCard({
   pet,
   speciesEntry,
+  sizeUnit,
 }: {
   pet: OwnedPet;
   speciesEntry: SpeciesEntry | undefined;
+  sizeUnit: SizeUnit;
 }) {
   const fullName = speciesDisplayName(speciesEntry, pet.name) || '未知精灵';
   const nature = pet.nature || '未知';
@@ -359,7 +352,7 @@ function SimStandardCard({
   const voiceName = voiceMedalName(pet.voiceDb);
   const dbText =
     typeof pet.voiceDb === 'number' && Number.isFinite(pet.voiceDb) ? `${pet.voiceDb}dB` : '—dB';
-  const sizeValue = getMyPetsSizeUnit() === 'value';
+  const sizeValue = sizeUnit === 'value';
   const meters = heightMetersOf(speciesEntry?.heightSize, pet.heightPercent);
   const kilograms = weightKgOf(speciesEntry?.bodySize, pet.weightPercent);
   const heightText =
@@ -439,10 +432,14 @@ function SimBackpackCard({
   pet,
   slot,
   speciesEntry,
+  sizeUnit,
+  detailMetric,
 }: {
   pet: OwnedPet;
   slot: number;
   speciesEntry: SpeciesEntry | undefined;
+  sizeUnit: SizeUnit;
+  detailMetric: CardDetailMetric;
 }) {
   const fullName = speciesDisplayName(speciesEntry, pet.name) || '未知精灵';
   const displayName = compactPetName(fullName) || fullName;
@@ -452,6 +449,15 @@ function SimBackpackCard({
   const voiceName = voiceMedalName(pet.voiceDb);
   const dbText =
     typeof pet.voiceDb === 'number' && Number.isFinite(pet.voiceDb) ? `${pet.voiceDb}dB` : '—dB';
+  // 只显示筛选头部「体重 / 身高」当前选中的那一个成长数据，位置在声音上方（2026-12-06 用户口径）
+  const sizeValue = sizeUnit === 'value';
+  const meters = heightMetersOf(speciesEntry?.heightSize, pet.heightPercent);
+  const kilograms = weightKgOf(speciesEntry?.bodySize, pet.weightPercent);
+  const heightText =
+    sizeValue && meters !== null ? `${meters.toFixed(2)}m` : formatPercent(pet.heightPercent);
+  const weightText =
+    sizeValue && kilograms !== null ? `${kilograms.toFixed(1)}kg` : formatPercent(pet.weightPercent);
+  const sizeText = detailMetric === 'weight' ? `重${weightText}` : `高${heightText}`;
   const boxLabel = pet.boxGroup || '盒外精灵';
   const position =
     boxLabel === '盒外精灵'
@@ -478,7 +484,7 @@ function SimBackpackCard({
       data-account={pet.account}
       data-box={boxLabel}
       title={`${fullName} · ${pet.account} · ${positionText}`}
-      aria-label={`${fullName}，${pet.gender}，性格${nature}，声音${dbText}，${pet.account} ${positionText}`}
+      aria-label={`${fullName}，${pet.gender}，性格${nature}，声音${dbText}，高${heightText}，重${weightText}，${pet.account} ${positionText}`}
     >
       <span className="sim-card-body">
         <span className="sim-card-avatar">
@@ -505,6 +511,9 @@ function SimBackpackCard({
       </span>
       <span className="sim-card-name" title={fullName}>
         {displayName}
+      </span>
+      <span className="sim-card-size" title={sizeText} data-testid="sim-backpack-size">
+        {sizeText}
       </span>
     </article>
   );

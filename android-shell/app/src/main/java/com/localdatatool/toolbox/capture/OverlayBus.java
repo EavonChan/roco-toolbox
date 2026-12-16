@@ -2,6 +2,7 @@ package com.localdatatool.toolbox.capture;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONObject;
@@ -37,6 +38,18 @@ public final class OverlayBus {
      */
     private static volatile long lastNearbyUpdatedAt;
 
+    /**
+     * 战斗球的数据新鲜度（2026-12-07 S31）：真正转给控制器的球推送次数，以及最近一次的
+     * {@link SystemClock#elapsedRealtime()}。
+     *
+     * <p>只有服务自持页的推送走这里；Activity 主页面的球走
+     * {@link BattleOverlayController#update}，不经过本类。所以浸泡脚本读到这两个数增长，
+     * 就能证明「球有独立于主页面的数据源」——12-02 的浸泡只看面板/解码轮数，
+     * 球停更了也能通过（S28 的盲区）。</p>
+     */
+    private static volatile int battlePublishes;
+    private static volatile long lastBattleAt;
+
     private OverlayBus() {}
 
     public static void bind(BattleOverlayController controller) {
@@ -71,7 +84,24 @@ public final class OverlayBus {
 
     /** 战斗球状态（网页 updateBattleOverlay）。 */
     static String publishBattle(JSONObject payload) {
-        return publish(payload, true);
+        String result = publish(payload, true);
+        // 只统计真正转给控制器的推送：控制器没绑定时球根本没画，不能算「新鲜」
+        if (!"unsupported".equals(result)) {
+            battlePublishes += 1;
+            lastBattleAt = SystemClock.elapsedRealtime();
+        }
+        return result;
+    }
+
+    /** 浸泡断言用：战斗球推送次数。 */
+    static int battlePublishes() {
+        return battlePublishes;
+    }
+
+    /** 浸泡断言用：距最近一次战斗球推送过了多久（ms）；一次都没推过返回 -1。 */
+    static long battleAgeMs() {
+        long last = lastBattleAt;
+        return last == 0 ? -1 : SystemClock.elapsedRealtime() - last;
     }
 
     private static String publish(JSONObject payload, boolean battle) {

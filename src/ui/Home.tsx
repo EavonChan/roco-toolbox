@@ -27,8 +27,6 @@ import { EggStockView } from './plan/EggStockView';
  */
 export interface HomeLandProps {
   onGoImport?: () => void;
-  /** 蛋仓要跟着小组走：没入组时给一个直接去组内广场的出口 */
-  onGoGroups?: () => void;
   /** 没登录时同样给出口，不在家园页里做登录表单 */
   onGoAccount?: () => void;
 }
@@ -161,10 +159,13 @@ function HomeRefreshNotice({ refresh }: { refresh: HomeRefreshController }) {
 function AccountHome({
   snapshot,
   label,
+  allPets,
   actions,
 }: {
   snapshot: AccountSnapshot;
   label: string;
+  /** 全账号精灵：待补母本取别的号已有的真实母本 */
+  allPets: readonly OwnedPet[];
   /** 横屏把「刷新家园 + ?」放到标题行右侧（页头让给右侧标题栏，2026-11-24 用户口径） */
   actions?: ReactNode;
 }) {
@@ -243,7 +244,14 @@ function AccountHome({
           </p>
         ) : (
           <div className="mt-1.5">
-            <HomePairCards couples={home.layEggCouples} residents={home.residents} pets={pets} />
+            <HomePairCards
+              couples={home.layEggCouples}
+              residents={home.residents}
+              pets={pets}
+              currentPets={snapshot.pets}
+              allPets={allPets}
+              accountLabel={label}
+            />
           </div>
         )}
       </div>
@@ -253,7 +261,7 @@ function AccountHome({
 }
 
 /** 家园现状默认展示首个账号；接单上窝可从页头切换。 */
-export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps = {}) {
+export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
   const { snapshots, loaded } = useSnapshots();
   const homeRefresh = useHomeRefresh();
   const labelOf = useMemo(() => labelerFor(snapshots), [snapshots]);
@@ -263,6 +271,11 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
     [snapshots, labelOf],
   );
   const accounts = useMemo(() => orderedSnapshots.map(labelOf), [orderedSnapshots, labelOf]);
+  /** 全账号精灵（待补母本的真实来源）：跨号算，不受当前账号选择影响 */
+  const allPets = useMemo(
+    () => orderedSnapshots.flatMap((snapshot) => snapshot.pets),
+    [orderedSnapshots],
+  );
   const [view, setView] = useState<HomeView>(() => readHomeView());
   /** 蛋仓屏把自己的角色筛选 portal 到标题行里（只有它知道这个账号下有哪些游戏角色）。 */
   const [eggStockHeaderSlot, setEggStockHeaderSlot] = useState<HTMLElement | null>(null);
@@ -319,7 +332,7 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
               setAccountPickerOpen(false);
             }}
             title={account}
-            className={`min-h-[32px] min-w-0 truncate rounded-lg border px-2 text-left text-xs ${
+            className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
               selected
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
                 : 'border-slate-200 bg-white text-slate-600'
@@ -380,10 +393,9 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
       <HomeDemandPlacements snapshots={snapshots} labelOf={labelOf} />
     )
   ) : view === 'stock' ? (
-    // 蛋仓跟着小组走，和有没有家园数据无关，所以排在家园判空前面。
+    // 蛋仓跟着账号走，和有没有家园数据无关，所以排在家园判空前面。
     <EggStockView
       snapshots={snapshots}
-      onGoGroups={onGoGroups}
       onGoAccount={onGoAccount}
       onBack={() => changeView('nests')}
       headerSlot={eggStockHeaderSlot}
@@ -415,6 +427,7 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
       key={activeSnapshot.accountKey || activeSnapshot.gameId}
       snapshot={activeSnapshot}
       label={labelOf(activeSnapshot)}
+      allPets={allPets}
       actions={rail ? refreshBar : undefined}
     />
   );
@@ -466,7 +479,7 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
                 id="home-account-options"
                 role="group"
                 aria-label="切换家园账号"
-                className="absolute left-0 top-full z-20 mt-1 grid w-[calc(100vw-2rem)] max-w-[24rem] grid-cols-2 gap-1 rounded-xl border border-slate-100 bg-white p-2 shadow-lg"
+                className="absolute left-0 top-full z-20 mt-1 flex w-32 max-w-full flex-col gap-1 rounded-xl border border-slate-100 bg-white p-2 shadow-lg"
                 data-testid="home-account-options"
               >
                 {accounts.map((account) => {
@@ -481,7 +494,7 @@ export function HomeLand({ onGoImport, onGoGroups, onGoAccount }: HomeLandProps 
                         setAccountPickerOpen(false);
                       }}
                       title={account}
-                      className={`min-h-[32px] min-w-0 truncate rounded-lg border px-2 text-left text-xs ${
+                      className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
                         selected
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
                           : 'border-slate-200 bg-white text-slate-600'

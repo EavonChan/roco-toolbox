@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>集市原型 · 2026-12-05</title>
+<style>
+  :root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--acc:#059669;--acc2:#ecfdf5;--warn:#d97706;--warn2:#fffbeb;--bg:#f8fafc}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#eef2f7;color:var(--ink);display:flex;justify-content:center;padding:24px 12px}
+  .phone{width:390px;background:#fff;border-radius:22px;box-shadow:0 18px 50px rgba(15,23,42,.18);overflow:hidden;min-height:844px;display:flex;flex-direction:column}
+  .status{height:28px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:11px;color:var(--mut)}
+  header{padding:10px 14px 6px;border-bottom:1px solid var(--line)}
+  .row{display:flex;align-items:center;gap:8px}
+  .grow{flex:1}
+  h1{margin:0;font-size:17px}
+  .sub{font-size:11px;color:var(--mut)}
+  .tabs{display:flex;gap:6px;margin-top:8px}
+  .tab{flex:1;text-align:center;padding:7px 0;border-radius:9px;font-size:12.5px;color:var(--mut);background:#f1f5f9;border:1px solid transparent;cursor:pointer}
+  .tab.on{background:var(--acc2);color:var(--acc);border-color:#a7f3d0;font-weight:600}
+  .bal{font-size:12px;color:var(--acc);background:var(--acc2);border:1px solid #a7f3d0;border-radius:999px;padding:3px 9px;font-variant-numeric:tabular-nums}
+  main{padding:10px 12px 16px;flex:1}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .card{border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px 3px 0;position:relative;text-align:center;cursor:pointer;overflow:hidden}
+  .card.green{border-color:#34d399}
+  .egg{width:52px;height:52px;margin:4px auto 2px;border-radius:50% 50% 46% 46%/58% 58% 42% 42%;background:radial-gradient(circle at 35% 30%,#fde68a,#f59e0b 70%);position:relative}
+  .egg.b{background:radial-gradient(circle at 35% 30%,#bfdbfe,#3b82f6 70%)}
+  .egg.c{background:radial-gradient(circle at 35% 30%,#ddd6fe,#8b5cf6 70%)}
+  .badge{position:absolute;right:14px;bottom:26px;background:var(--acc);color:#fff;font-size:9.5px;font-weight:700;border-radius:4px;padding:0 4px;line-height:15px}
+  .nm{font-size:10.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+  .tag{display:block;font-size:9.5px;line-height:15px;color:#047857;background:var(--acc2)}
+  .tag.gray{color:var(--mut);background:#f8fafc}
+  .tag.amber{color:#b45309;background:var(--warn2)}
+  .expand{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px}
+  .sec{font-size:10.5px;color:var(--mut);font-weight:600;padding:2px 4px}
+  .line{display:flex;align-items:center;gap:6px;padding:5px 4px;border-radius:7px}
+  .line:hover{background:#f8fafc}
+  .line .who{font-size:10.5px;color:var(--mut)}
+  .price{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 8px;font-size:11px;cursor:pointer}
+  .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  .btn.ghost{color:var(--mut)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .list{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px}
+  .list .line{border-top:1px dashed var(--line)}
+  .list .line:first-of-type{border-top:0}
+  .state{display:none}
+  .state.on{display:block}
+  .demo{position:fixed;left:12px;bottom:12px;background:#0f172a;color:#fff;border-radius:10px;padding:8px 10px;font-size:11px;max-width:190px;line-height:1.6}
+  .demo b{color:#6ee7b7}
+  .demo button{display:block;width:100%;margin-top:4px;background:#1e293b;color:#e2e8f0;border:0;border-radius:6px;padding:4px 6px;font-size:10.5px;cursor:pointer;text-align:left}
+  .sheet{position:absolute;inset:0;background:rgba(15,23,42,.36);display:none;align-items:flex-end}
+  .sheet.on{display:flex}
+  .sheet .box{width:100%;background:#fff;border-radius:16px 16px 0 0;padding:14px}
+  .sheet h3{margin:0 0 8px;font-size:14px}
+  .field{display:flex;align-items:center;gap:8px;margin:8px 0}
+  .field input{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px}
+  .hint{font-size:11px;color:var(--mut)}
+  .warnline{font-size:11px;color:#b45309;background:var(--warn2);border:1px solid #fde68a;border-radius:8px;padding:6px 8px;margin:6px 0}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>小布助手</span><span>100%</span></div>
+
+  <header>
+    <div class="row">
+      <div class="grow">
+        <h1>集市</h1>
+        <div class="sub">全服 · 不分组 · 只做上架与购买</div>
+      </div>
+      <span class="bal" id="bal">我的积分 100</span>
+    </div>
+    <div class="tabs">
+      <div class="tab on" data-tab="browse">集市</div>
+      <div class="tab" data-tab="mine">我的挂单</div>
+      <div class="tab" data-tab="orders">我的订单</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 集市浏览 -->
+    <section class="state on" id="s-browse">
+      <div class="grid">
+        <div class="card" data-expand="g1">
+          <div class="egg"><span class="badge">×3</span></div>
+          <div class="nm">菊花梨</div>
+          <span class="tag">3 颗在售</span>
+        </div>
+        <div class="card green" data-expand="g2">
+          <div class="egg b"><span class="badge">×2</span></div>
+          <div class="nm">柴渣虫</div>
+          <span class="tag">2 颗在售</span>
+        </div>
+        <div class="card" data-expand="g3">
+          <div class="egg c"></div>
+          <div class="nm">异色粉粉星</div>
+          <span class="tag gray">1 颗在售</span>
+        </div>
+        <div class="card" style="opacity:.55">
+          <div class="egg b"></div>
+          <div class="nm">咕噜咕噜</div>
+          <span class="tag gray">已售出</span>
+        </div>
+      </div>
+
+      <div class="expand state" id="exp-g1" style="margin-top:6px">
+        <div class="sec">平和 · 2 颗</div>
+        <div class="line"><div class="egg" style="width:26px;height:26px"></div><div><div class="nm">菊花梨</div><div class="who">大块头 · 婉转声 · 阿甲</div></div><span class="price">30</span><button class="btn primary" data-buy="30">买</button></div>
+        <div class="line"><div class="egg" style="width:26px;height:26px"></div><div><div class="nm">菊花梨</div><div class="who">大块头 · 粗嗓门 · 阿乙</div></div><span class="price">45</span><button class="btn primary" data-buy="45">买</button></div>
+        <div class="sec">冷静 · 1 颗</div>
+        <div class="line"><div class="egg" style="width:26px;height:26px"></div><div><div class="nm">菊花梨</div><div class="who">小不点 · 婉转声 · 阿丙</div></div><span class="price">60</span><button class="btn primary" data-buy="60">买</button></div>
+      </div>
+    </section>
+
+    <!-- 我的挂单 -->
+    <section class="state" id="s-mine">
+      <div class="list">
+        <div class="line"><div class="egg" style="width:28px;height:28px"></div><div class="grow"><div class="nm">菊花梨</div><div class="who">大块头 · 婉转声 · 在售</div></div><span class="price">30</span><button class="btn" onclick="setPrice()">改价</button><button class="btn ghost" onclick="unlist()">下架</button></div>
+        <div class="line"><div class="egg b" style="width:28px;height:28px"></div><div class="grow"><div class="nm">柴渣虫</div><div class="who">小不点 · 粗嗓门 · 已被下单</div></div><span class="price">45</span><button class="btn" disabled title="已有订单，需先撤单">改价</button><button class="btn ghost" disabled>下架</button></div>
+        <div class="line"><div class="egg c" style="width:28px;height:28px"></div><div class="grow"><div class="nm">异色粉粉星</div><div class="who">特殊蛋 · 未上架</div></div><span class="price">—</span><button class="btn primary" onclick="openListSheet()">上架</button></div>
+      </div>
+      <div class="warnline">已有人下单的挂单不能改价、不能下架——等买家撤单或单子结束（用户 2026-12-05 口径）。</div>
+    </section>
+
+    <!-- 我的订单 -->
+    <section class="state" id="s-orders">
+      <div class="list">
+        <div class="line"><div class="egg" style="width:28px;height:28px"></div><div class="grow"><div class="nm">菊花梨</div><div class="who">阿乙 · 已下单，等卖家交付</div></div><span class="price">45</span><button class="btn ghost" onclick="cancelOrder()">撤单</button></div>
+      </div>
+      <div class="hint">卖家「已交付」之前都能撤单，冻结的积分全额退回。</div>
+      <div class="warnline" id="cancel-note" style="display:none">已撤单：45 分退回，挂单恢复可售。</div>
+    </section>
+  </main>
+
+  <!-- 上架 / 改价 / 买确认 弹层 -->
+  <div class="sheet" id="sheet">
+    <div class="box">
+      <h3 id="sheet-title">上架到集市</h3>
+      <div id="sheet-body"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn grow" onclick="closeSheet()">取消</button>
+        <button class="btn primary grow" id="sheet-ok" onclick="okSheet()">确定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo">
+  <b>演示状态</b><br/>
+  <button onclick="tab('browse')">1 集市浏览（点卡展开）</button>
+  <button onclick="tab('mine')">2 我的挂单（改价/下架/已下单禁用）</button>
+  <button onclick="tab('orders')">3 我的订单（撤单）</button>
+  <button onclick="openListSheet()">4 上架弹层（定价）</button>
+  <button onclick="tab('browse');openExpand('g1')">5 展开行 → 点「买」</button>
+</div>
+
+<script>
+  let balance=100, pending=null;
+  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+  function tab(n){$$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===n));$$('.state').forEach(s=>s.classList.remove('on'));$('#s-'+n).classList.add('on');}
+  $$('.tab').forEach(t=>t.onclick=()=>tab(t.dataset.tab));
+  function openExpand(key){const el=$('#exp-'+key);if(el)el.classList.toggle('on');}
+  $$('[data-expand]').forEach(c=>c.onclick=()=>openExpand(c.dataset.expand));
+  function sheet(title,html,ok){$('#sheet-title').textContent=title;$('#sheet-body').innerHTML=html;$('#sheet-ok').textContent=ok;$('#sheet').classList.add('on');}
+  function closeSheet(){$('#sheet').classList.remove('on');pending=null;}
+  function openListSheet(){sheet('上架到集市','<div class="hint">菊花梨 · 大块头 · 婉转声</div><div class="field"><span>价格</span><input id="price-input" type="number" min="1" max="999" value="30"/><span class="hint">积分</span></div><div class="hint">1~999；上架后可在「我的挂单」改价或下架。</div>','上架');pending='list';}
+  function setPrice(){sheet('修改价格','<div class="field"><span>价格</span><input id="price-input" type="number" min="1" max="999" value="30"/><span class="hint">积分</span></div><div class="hint">改了立刻生效；已有人下单后不能改。</div>','保存');pending='edit';}
+  function unlist(){alert('已下架（原型演示）');}
+  function okSheet(){
+    if(pending==='buy'){const p=Number($('#price-input').value);balance-=p;pending=null;$('#bal').textContent='我的积分 '+balance;closeSheet();alert('已下单：冻结 '+p+' 分，等卖家交付后确认。');return;}
+    closeSheet();alert('已保存（原型演示）');
+  }
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-buy]');if(!b)return;const p=Number(b.dataset.buy);
+    if(balance<p){alert('积分不足：余额 '+balance+'，这颗要 '+p);return;}
+    sheet('确认购买','<div class="hint">菊花梨 · 大块头 · 婉转声 · 阿甲</div><div class="field"><span>价格</span><input id="price-input" type="number" value="'+p+'" readonly/><span class="hint">积分</span></div><div class="hint">下单后冻结 '+p+' 分；卖家未在 48 小时内交付会自动退回。</div>','确认购买');pending='buy';});
+  function cancelOrder(){confirm('撤单后 '+45+' 分全额退回，确定？')&&($('#cancel-note').style.display='block');}
+</script>
+</body>
+</html>

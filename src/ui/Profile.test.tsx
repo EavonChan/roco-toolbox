@@ -93,34 +93,39 @@ const renderProfile = (section: ProfileSection = 'data') =>
   render(
     <Profile
       section={section}
-      returnToGroups={false}
       onNavigate={vi.fn()}
     />,
   );
 
 describe('Profile（我的）', () => {
-  test('首屏卡片化：小组卡 / 身份卡动作都还在，分区仍按 profile-section-* 进', async () => {
+  test('首屏卡片化：四入口 / 身份卡动作都还在，积分卡进明细页', async () => {
     await seedImportedPets();
     const onNavigate = vi.fn();
     render(
-      <Profile section="data" returnToGroups={false} onNavigate={onNavigate} />,
+      <Profile section="data" onNavigate={onNavigate} />,
     );
     // 2026-11-25 U2：一级导航从分段控件改成行 → 二级分区
     expect(screen.queryByLabelText('我的分区')).toBeNull();
-    expect(screen.getByTestId('profile-section-groups')).toHaveTextContent('小组');
+    expect(screen.getByTestId('profile-entry-points')).toHaveTextContent('我的积分');
+    // 2026-12-07：我的小组入口已删除
+    expect(screen.queryByTestId('profile-section-groups')).toBeNull();
+    expect(screen.queryByText('我的小组')).toBeNull();
 
-    // 2026-11-29 Phase 1.5：名字点进「我的身份」二级分区
+    // 2026-12-08 标注：名字卡 / 积分卡都改成悬浮窗，不再切二级页
     expect(screen.queryByTestId('profile-section-identity')).toBeNull();
     fireEvent.click(screen.getByTestId('profile-header-identity'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'identity' });
-    fireEvent.click(screen.getByTestId('profile-section-groups'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'groups' });
+    expect(screen.getByRole('dialog', { name: '我的身份' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
+    fireEvent.click(screen.getByTestId('profile-entry-points-title'));
+    expect(screen.getByRole('dialog', { name: '我的积分' })).toBeTruthy();
+    expect(onNavigate).not.toHaveBeenCalledWith({ type: 'open-profile', section: 'identity' });
+    expect(onNavigate).not.toHaveBeenCalledWith({ type: 'open-profile', section: 'points' });
   });
 
-  test('采集卡「单次采集」就地展开进度面板；蛋仓 / 小组仍走导航', async () => {
+  test('采集卡「单次采集」就地展开进度面板；蛋仓 / 货架 / 订单仍走导航', async () => {
     await seedImportedPets();
     const onNavigate = vi.fn();
-    render(<Profile section="data" returnToGroups={false} onNavigate={onNavigate} />);
+    render(<Profile section="data" onNavigate={onNavigate} />);
 
     // 2026-11-29 Phase 1.5：不再滚到页尾的「本机采集」块，进度面板就在采集卡下展开
     expect(screen.queryByTestId('profile-collect')).toBeNull();
@@ -132,28 +137,30 @@ describe('Profile（我的）', () => {
     fireEvent.click(screen.getByTestId('profile-entry-egg-stock'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-egg-stock' });
 
-    // 「我的小组」这个格子同时就是小组分区的入口（e2e 点的是同一个 testid）
-    fireEvent.click(screen.getByTestId('profile-section-groups'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'groups' });
+    // 2026-12-07：货架 / 订单直达集市的对应二级视图
+    fireEvent.click(screen.getByTestId('profile-entry-shelf'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-market', view: 'mine' });
+    fireEvent.click(screen.getByTestId('profile-entry-orders'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-market', view: 'orders' });
   });
 
   test('蛋仓卡不再按登录态改写副文案（登录前后都写清它去哪）', async () => {
     await seedImportedPets();
     window.localStorage.clear();
-    const first = render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('换蛋 · 蛋仓');
+    const first = render(<Profile section="data" onNavigate={vi.fn()} />);
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('采集覆盖 · 标注');
     first.unmount();
 
     window.localStorage.setItem('roco.accountId', 'acc-1');
-    render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('换蛋 · 蛋仓');
+    render(<Profile section="data" onNavigate={vi.fn()} />);
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('采集覆盖 · 标注');
   });
 
   test('已登录：身份卡右侧是「同步」+「切换账号」，同步在卡下就地展开', async () => {
     await seedImportedPets();
     window.localStorage.setItem('roco.accountId', 'acc-1');
     try {
-      render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+      render(<Profile section="data" onNavigate={vi.fn()} />);
 
       // 2026-11-29 Phase 1.5：同步能力进身份卡（不再有独立「私有同步」卡）
       expect(screen.queryByTestId('profile-sync-block')).toBeNull();
@@ -166,14 +173,30 @@ describe('Profile（我的）', () => {
     }
   });
 
+  test('积分明细是「我的」的二级页：出现明细，返回回首页分区；不渲染更新卡', () => {
+    window.RocoUpdate = { check: vi.fn(), version: () => '1.3.6' };
+    const onNavigate = vi.fn();
+    render(<Profile section="points" onNavigate={onNavigate} />);
+
+    expect(screen.getByTestId('profile-points-detail')).toBeTruthy();
+    // 更新卡只属于「我的」主页（2026-12-07 标注 1）
+    expect(screen.queryByTestId('app-update-card')).toBeNull();
+    expect(screen.getByTestId('profile-points-title')).toHaveTextContent('积分明细');
+    const cards = ['points-available', 'points-settling', 'points-ledger', 'signin-records'];
+    for (const testId of cards) expect(screen.getByTestId(testId)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('profile-points-back'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });
+  });
+
   test('概览卡挂在我的首页；分区子视图有「返回我的」并带 profile-section-data', () => {
     const onNavigate = vi.fn();
     const { rerender } = render(
-      <Profile section="data" returnToGroups={false} onNavigate={onNavigate} />,
+      <Profile section="data" onNavigate={onNavigate} />,
     );
     expect(screen.getByTestId('profile-header')).toBeTruthy();
 
-    rerender(<Profile section="identity" returnToGroups={false} onNavigate={onNavigate} />);
+    rerender(<Profile section="identity" onNavigate={onNavigate} />);
     expect(screen.queryByTestId('profile-header')).toBeNull();
     fireEvent.click(screen.getByTestId('profile-section-data'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });
@@ -185,7 +208,7 @@ describe('Profile（我的）', () => {
     stubMe('训练家小明');
     await seedImportedPets();
 
-    render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+    render(<Profile section="data" onNavigate={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByTestId('profile-header-name')).toHaveTextContent('训练家小明');
@@ -200,7 +223,7 @@ describe('Profile（我的）', () => {
     window.localStorage.setItem('roco.accountId', 'acc-1');
     await seedImportedPets();
 
-    render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+    render(<Profile section="data" onNavigate={vi.fn()} />);
 
     expect(screen.getByTestId('profile-header-name')).toHaveTextContent('已登录');
     expect(screen.getByTestId('profile-header-avatar')).toHaveTextContent('已');
@@ -208,7 +231,7 @@ describe('Profile（我的）', () => {
 
   test('未登录：概览卡写「本机模式 · 未登录」', async () => {
     await seedImportedPets();
-    render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+    render(<Profile section="data" onNavigate={vi.fn()} />);
 
     expect(screen.getByTestId('profile-header-name')).toHaveTextContent('本机模式 · 未登录');
   });
@@ -219,7 +242,7 @@ describe('Profile（我的）', () => {
     window.localStorage.setItem('roco.accountId', 'acc-1');
     const calls = stubMe('训练家小明');
 
-    render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+    render(<Profile section="data" onNavigate={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByTestId('profile-header-name')).toHaveTextContent('训练家小明');
@@ -229,18 +252,11 @@ describe('Profile（我的）', () => {
     expect(calls.filter((path) => path.startsWith('/api/me'))).toHaveLength(1);
   });
 
-  test('小组分区：未登录时给登录入口，身份面板保持隐藏', () => {
-    renderProfile('groups');
-    expect(screen.getByTestId('collection-groups')).toHaveAttribute('data-variant', 'admin');
-    expect(screen.getByTestId('group-login-hint')).toBeTruthy();
-    expect(screen.queryByTestId('account-panel')).toBeNull();
-  });
-
   test('游戏数据里的「附近」子视图：切换发导航意图，打开时渲染附近页', async () => {
     await seedImportedPets();
     const onNavigate = vi.fn();
     const { rerender } = render(
-      <Profile section="data" returnToGroups={false} onNavigate={onNavigate} />,
+      <Profile section="data" onNavigate={onNavigate} />,
     );
     // Phase 1：附近入口从设置行搬到附近卡（「持续采集」就地开实时面板，不跳页）
     fireEvent.click(screen.getByTestId('profile-nearby-live'));
@@ -251,7 +267,6 @@ describe('Profile（我的）', () => {
       <Profile
         section="data"
         dataView="nearby"
-        returnToGroups={false}
         onNavigate={onNavigate}
       />,
     );
@@ -262,7 +277,7 @@ describe('Profile（我的）', () => {
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });
   });
 
-  test('游戏数据分区：采集/同步入口与三阶段反馈都在，文件导入入口已删除', async () => {
+  test('游戏数据分区：采集/同步入口与两阶段反馈都在，文件导入入口已删除', async () => {
     await seedImportedPets();
     const id = beginImport();
     updateImportOutcome(id, { local: 'saved', cloud: 'failed', message: '新增 1 个账号' });
@@ -270,10 +285,10 @@ describe('Profile（我的）', () => {
 
     expect(screen.queryByTestId('import-input')).toBeNull();
     expect(screen.queryByTestId('import-button')).toBeNull();
-    // 三阶段反馈常驻在采集 / 附近卡片同一层
+    // 两阶段反馈常驻在采集 / 附近卡片同一层（小组那一行已随小组下线删除）
     expect(screen.getByTestId('import-outcome')).toHaveTextContent('已保存到本机');
     expect(screen.getByTestId('import-outcome')).toHaveTextContent('私有云同步失败');
-    expect(screen.getByTestId('import-outcome-group')).toHaveTextContent('小组未更新');
+    expect(screen.queryByTestId('import-outcome-group')).toBeNull();
     // 2026-11-29 Phase 1.5：采集能力在采集卡下，不再有独立的本机采集 / 私有同步块
     expect(screen.queryByTestId('profile-sync-block')).toBeNull();
     fireEvent.click(screen.getByTestId('profile-entry-collect'));
@@ -290,7 +305,7 @@ describe('Profile（我的）', () => {
     fireEvent.click(screen.getByTestId('clear-local-confirm'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('0 待认领'),
+      expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('待标注 0'),
     );
     expect(screen.getByTestId('profile-collect-card')).toHaveTextContent('暂无采集记录');
     expect(screen.getByTestId('profile-nearby-count')).toHaveTextContent('0');
@@ -298,29 +313,16 @@ describe('Profile（我的）', () => {
   });
 
   test('身份分区的标题与说明写清主语', () => {
-    const { rerender } = renderProfile('identity');
+    renderProfile('identity');
     expect(screen.getByTestId('profile-identity-intro')).toHaveTextContent('我的身份');
     expect(screen.getByTestId('account-panel')).toHaveTextContent('我的身份');
 
-    rerender(<Profile section="identity" returnToGroups onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('profile-return-groups')).toBeTruthy();
-  });
-
-  test('「去小组查看」通过导航意图进入小组', async () => {
-    await seedImportedPets();
-    const id = beginImport();
-    updateImportOutcome(id, { local: 'saved' });
-    const onNavigate = vi.fn();
-    render(
-      <Profile section="data" returnToGroups={false} onNavigate={onNavigate} />,
-    );
-    fireEvent.click(screen.getByTestId('import-outcome-open-groups'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-groups' });
   });
 
   test('环境角标跟在「检查更新」卡里，不再单独占右上角', () => {
     window.RocoUpdate = { check: vi.fn(), version: () => '1.3.6' };
-    renderProfile('identity');
+    // 更新卡只属于「我的」主页；二级页（身份 / 积分明细）不渲染。
+    renderProfile('data');
 
     const card = screen.getByTestId('app-update-card');
     expect(card.contains(screen.getByTestId('env-badge'))).toBe(true);
@@ -335,7 +337,7 @@ describe('Profile（我的）', () => {
     expect(version.contains(screen.getByTestId('env-badge'))).toBe(true);
   });
 
-  test('连点版本号 5 次在测试站 / 正式站之间互切，浏览器里没有反应', () => {
+  test('连点版本号 5 次只打开服务器地址面板，不再自动切站（浏览器里没有反应）', () => {
     vi.useFakeTimers();
     try {
       const TEST_URL = 'https://test.roco-toolbox.pages.dev';
@@ -349,7 +351,6 @@ describe('Profile（我的）', () => {
         vi.advanceTimersByTime(60);
       });
       expect(screen.queryByTestId('server-address-panel')).toBeNull();
-      expect(screen.queryByTestId('server-switch-notice')).toBeNull();
 
       const apply = vi.fn(() =>
         JSON.stringify({ ok: true, message: '已切换到正式服，正在重新加载。', baseUrl: PROD_URL }),
@@ -360,32 +361,40 @@ describe('Profile（我的）', () => {
         reset: () => '{}',
       };
       for (let tap = 0; tap < 4; tap += 1) fireEvent.click(version);
-      expect(apply).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('server-address-panel')).toBeNull();
 
       fireEvent.click(version);
       act(() => {
         vi.advanceTimersByTime(60);
       });
+      // 第 5 次只打开面板：不再自动 toggle / 探活
+      expect(screen.getByTestId('server-address-panel')).toBeTruthy();
+      expect(apply).not.toHaveBeenCalled();
+
+      // 要切站必须由用户点面板里的快捷按钮
+      fireEvent.click(screen.getByTestId('server-address-toggle'));
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
       expect(apply).toHaveBeenCalledTimes(1);
       expect(apply).toHaveBeenCalledWith(PROD_URL);
-      // 成功时壳会重载页面，不打开手动面板
-      expect(screen.queryByTestId('server-address-panel')).toBeNull();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  test('连点快切失败时打开服务器地址面板并显示原因', () => {
+  test('面板打开时不自动探活；输入错误地址才调用壳并显示原因', () => {
     vi.useFakeTimers();
     try {
       const message = '探活失败：https://roco-toolbox.pages.dev/api/health 超时，地址没有保存。';
+      const apply = vi.fn(() => JSON.stringify({ ok: false, message, baseUrl: '' }));
       window.RocoServer = {
         read: () => JSON.stringify({
           current: 'https://test.roco-toolbox.pages.dev',
           defaultUrl: 'https://test.roco-toolbox.pages.dev',
           productionUrl: 'https://roco-toolbox.pages.dev',
         }),
-        apply: () => JSON.stringify({ ok: false, message, baseUrl: '' }),
+        apply,
         reset: () => '{}',
       };
       renderProfile('identity');
@@ -396,8 +405,20 @@ describe('Profile（我的）', () => {
         vi.advanceTimersByTime(60);
       });
 
-      expect(screen.getByTestId('server-switch-notice')).toHaveTextContent('探活失败');
       expect(screen.getByTestId('server-address-panel')).toBeTruthy();
+      expect(apply).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByTestId('server-address-input'), {
+        target: { value: 'https://bad.example.com' },
+      });
+      fireEvent.click(screen.getByTestId('server-address-save'));
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
+
+      expect(apply).toHaveBeenCalledWith('https://bad.example.com');
+      expect(screen.getByTestId('server-address-notice')).toHaveTextContent('探活失败');
+      expect(screen.getByTestId('server-address-notice')).toHaveTextContent('地址没有保存');
     } finally {
       vi.useRealTimers();
     }
@@ -409,7 +430,7 @@ describe('Profile（我的）', () => {
     const calls = stubAvatarSession('ok');
     await seedImportedPets();
 
-    render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+    render(<Profile section="data" onNavigate={vi.fn()} />);
     await waitFor(() => {
       expect(screen.getByTestId('profile-header-name')).toHaveTextContent('训练家小明');
     });
@@ -443,7 +464,7 @@ describe('Profile（我的）', () => {
     stubAvatarSession('fail');
     await seedImportedPets();
 
-    render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+    render(<Profile section="data" onNavigate={vi.fn()} />);
     await waitFor(() => {
       expect(screen.getByTestId('profile-header-name')).toHaveTextContent('训练家小明');
     });
@@ -461,7 +482,7 @@ describe('Profile（我的）', () => {
   });
 
   test('未登录：点头像不给设置入口，只提示登录后才能设置', () => {
-    render(<Profile section="data" returnToGroups={false} onNavigate={vi.fn()} />);
+    render(<Profile section="data" onNavigate={vi.fn()} />);
 
     fireEvent.click(screen.getByTestId('profile-header-avatar'));
 

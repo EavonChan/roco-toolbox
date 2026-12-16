@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Collection } from './Collection';
 
@@ -29,15 +30,18 @@ vi.mock('./MyPets', () => ({
   MyPets: ({
     onTotalCountChange,
     filtersOnly,
+    simEntry,
   }: {
     onTotalCountChange?: (count: number) => void;
     filtersOnly?: boolean;
+    simEntry?: ReactNode;
   }) =>
     filtersOnly ? (
       <div data-testid="stub-mypets-filters" />
     ) : (
       <>
         <div data-testid="stub-mypets" />
+        {simEntry}
         <button type="button" onClick={() => onTotalCountChange?.(12)}>
           更新精灵数量
         </button>
@@ -55,18 +59,39 @@ afterEach(() => {
   window.matchMedia = originalMatchMedia;
 });
 
+let landscapeMqls: Array<{ matches: boolean; listeners: Array<() => void> }> = [];
+
 /** 让 useLandscape 读到指定横竖屏；jsdom 默认没有 matchMedia。 */
 function stubLandscape(matches: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches,
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  landscapeMqls = [];
+  window.matchMedia = ((query: string) => {
+    const entry = { matches, listeners: [] as Array<() => void> };
+    landscapeMqls.push(entry);
+    return {
+      get matches() {
+        return entry.matches;
+      },
+      media: query,
+      onchange: null,
+      addEventListener: (_: string, listener: () => void) => entry.listeners.push(listener),
+      removeEventListener: (_: string, listener: () => void) => {
+        entry.listeners = entry.listeners.filter((item) => item !== listener);
+      },
+      addListener: (listener: () => void) => entry.listeners.push(listener),
+      removeListener: (listener: () => void) => {
+        entry.listeners = entry.listeners.filter((item) => item !== listener);
+      },
+      dispatchEvent: () => false,
+    };
+  }) as unknown as typeof window.matchMedia;
+}
+
+/** 模拟转屏：改掉当前 matches 并通知所有监听者。 */
+function rotateTo(matches: boolean) {
+  for (const entry of landscapeMqls) {
+    entry.matches = matches;
+    for (const listener of [...entry.listeners]) listener();
+  }
 }
 
 describe('Collection（收集）', () => {
@@ -174,12 +199,10 @@ describe('Collection（收集）', () => {
     expect(screen.getByTestId('stub-mypets-filters')).toBeInTheDocument();
   });
 
-  test('仿真背包入口只在横屏出现，点开是仿真背包弹层', () => {
+  test('仿真背包只在横屏出现；转到竖屏直接回到精灵背包', () => {
     stubLandscape(true);
     const onNavigate = vi.fn();
-    const view = render(
-      <Collection location={{ kind: 'inventory' }} onNavigate={onNavigate} />,
-    );
+    render(<Collection location={{ kind: 'inventory' }} onNavigate={onNavigate} />);
     expect(screen.getByTestId('collection-sim-backpack')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('collection-sim-backpack'));
@@ -188,12 +211,20 @@ describe('Collection（收集）', () => {
     expect(screen.queryByTestId('stub-mypets')).toBeNull();
     expect(screen.getByTestId('stub-mypets-filters')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('collection-sim-backpack'));
-    expect(screen.getByTestId('stub-mypets')).toBeInTheDocument();
+    // 2026-12-06 用户口径：仿真页不再有自己的账号栏，改用右侧标题栏切换
+    expect(screen.getByTestId('sim-account-switch')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('sim-account-switch-btn'));
+    fireEvent.click(screen.getByTestId('sim-account-option-账号乙'));
+    expect(screen.getByTestId('sim-account-switch-btn')).toHaveTextContent('账号乙');
 
-    view.unmount();
-    stubLandscape(false);
-    render(<Collection location={{ kind: 'inventory' }} onNavigate={onNavigate} />);
-    expect(screen.queryByTestId('collection-sim-backpack')).toBeNull();
+    // 2026-12-06 用户口径：转回竖屏时直接回到精灵背包，入口保留但只提示横屏
+    act(() => rotateTo(false));
+    expect(screen.getByTestId('stub-mypets')).toBeInTheDocument();
+    expect(screen.queryByTestId('sim-backpack')).toBeNull();
+    const entry = screen.getByTestId('collection-sim-backpack');
+    expect(entry).toBeInTheDocument();
+    fireEvent.click(entry);
+    expect(screen.getByTestId('sim-orientation-hint')).toHaveTextContent('横屏');
+    expect(screen.queryByTestId('sim-backpack')).toBeNull();
   });
 });

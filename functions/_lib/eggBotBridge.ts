@@ -5,6 +5,7 @@ import { parsePatrolScene, type PatrolScene } from '../../src/shared/eggPatrol';
 import type { IngestedHomeEgg } from '../../src/shared/eggPatrolStock';
 import { reminderCurrent, type ReminderPayload } from './eggReminders';
 import { exchangeNotificationCurrent, type ExchangeNotificationPayload } from './eggExchangeNotifications';
+import { marketNotificationCurrent } from './market/events';
 import { type Env, json, newToken, newRecoveryCode, sha256Hex, rateLimit } from './util';
 
 type Row = Record<string, unknown>;
@@ -45,11 +46,33 @@ export async function handleEggBotSettings(request: Request, env: Env, origin: s
   return json({ ok: true, code, expiresAt: now + 600000 }, 200, origin);
 }
 
-interface NotificationRow { id: string; group_id: string; binding_version: string; trade_id: string; side: string; payload_json: string; attempts: number; lease_token: string; lease_until: number; status: string }
+export interface NotificationRow { id: string; group_id: string; binding_version: string; trade_id: string; side: string; payload_json: string; attempts: number; lease_token: string; lease_until: number; status: string }
+
+/** claim 选行：集市事件可按机器人开关过滤（2026-12-08，BOT `includeMarket`）。 */
+export async function claimNotificationRows(
+  db: D1Database,
+  input: { botId: string; qqGroupId: string; includeMarket?: number; now: number },
+): Promise<NotificationRow[]> {
+  const { results } = await db.prepare(`SELECT n.* FROM egg_patrol_notifications n JOIN egg_bot_bindings b
+      ON b.group_id=n.group_id AND b.binding_version=n.binding_version AND b.enabled=1
+      WHERE b.bot_id=? AND b.qq_group_id=? AND (? = 1 OR n.side NOT LIKE 'market-%')
+      AND n.status IN ('pending','leased') AND n.next_at<=? AND n.lease_until<=? ORDER BY n.created_at LIMIT 20`)
+    .bind(input.botId, input.qqGroupId, input.includeMarket ?? 1, input.now, input.now)
+    .all<NotificationRow>();
+  return results;
+}
+
+/** claim 请求体里的开关：缺省 1（老机器人不带该字段时行为不变）。 */
+export function includeMarketOf(input: Row): number {
+  return input.includeMarket === false || input.includeMarket === 0 || input.includeMarket === '0' ? 0 : 1;
+}
 async function currentNotification(db: D1Database, row: NotificationRow, tasks: ActivePatrolTask[]): Promise<boolean> {
   const payload = JSON.parse(row.payload_json) as Row;
   if (payload.kind === 'reminder') return reminderCurrent(db, row.group_id, row.trade_id, payload as unknown as ReminderPayload);
   if (payload.kind === 'exchange') return exchangeNotificationCurrent(db, row.group_id, row.trade_id, payload as unknown as ExchangeNotificationPayload);
+  if (typeof payload.kind === 'string' && payload.kind.startsWith('market.')) {
+    return marketNotificationCurrent(db, payload);
+  }
   return tasks.some(task => task.groupId === row.group_id && task.tradeId === row.trade_id && task.side === row.side &&
     task.bindingVersion === row.binding_version && patrolTaskKey(task) === payload.taskKey);
 }
@@ -126,14 +149,16 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
   }
   if (action === 'claim') {
     if (!validId(input.botId) || !validId(input.qqGroupId)) return invalid(400, '参数无效');
-    const rows = await env.DB.prepare(`SELECT n.* FROM egg_patrol_notifications n JOIN egg_bot_bindings b
-      ON b.group_id=n.group_id AND b.binding_version=n.binding_version AND b.enabled=1
-      WHERE b.bot_id=? AND b.qq_group_id=? AND n.status IN ('pending','leased') AND n.next_at<=? AND n.lease_until<=? ORDER BY n.created_at LIMIT 20`)
-      .bind(input.botId, input.qqGroupId, now, now).all<NotificationRow>();
+    const rows = await claimNotificationRows(env.DB, {
+      botId: input.botId,
+      qqGroupId: input.qqGroupId,
+      includeMarket: includeMarketOf(input),
+      now,
+    });
     // 只读这批通知所属的小组，不扫全站任务
-    const tasks = rows.results.length ? await activePatrolTasks(env.DB, rows.results.map(row => row.group_id)) : [];
+    const tasks = rows.length ? await activePatrolTasks(env.DB, rows.map(row => row.group_id)) : [];
     const events: Row[] = [];
-    for (const row of rows.results) {
+    for (const row of rows) {
       if (typeof input.groupId === 'string' && row.group_id !== input.groupId) continue;
       if (typeof input.bindingVersion === 'string' && row.binding_version !== input.bindingVersion) continue;
       // 过期的租约（消息没发出去 / ack 丢了）必须能重新领走；bot 侧按 event_id 去重，

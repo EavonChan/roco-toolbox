@@ -1,9 +1,9 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import type { AppPage } from './navigation';
-import {
-  getPlanAlertBadge,
-  subscribePlanAlertBadge,
-} from './plan/planAlertsStore';
+import { readAccountId, subscribeSession } from '../api/session';
+import { useOrderBadge } from './market/orderBadge';
+import { SegmentedTabs } from './primitives/SegmentedTabs';
+import { useLandscape } from './useWideLandscape';
 
 export type TabId = AppPage;
 
@@ -21,46 +21,47 @@ const TABS: Array<{ id: TabId; label: string }> = [
 ];
 
 /**
- * 五入口主导航（2026-11-21）：看板 / 家园 / 收集 / 换蛋 / 我的。
+ * 主导航（2026-11-21 五入口；2026-12-06 集市并进「换蛋」后恢复五个）。
  *
  * 「附近」不再是独立页签：它挂进「我的 · 游戏数据」（页面仍是 `nearby`，
  * 由 App 渲染成我的页里的「附近」子视图，见 Profile 的 dataView）。
- * 「小组」的管理入口搬进「我的 · 小组」后，这个页签只剩换蛋/需求广场，因此改名叫「换蛋」。
- * 「换蛋」上的红点数字 = 待我确认 + 新提供（本机已读水位，见 planAlertsStore）。
+ * 「小组」的管理入口搬进「我的 · 小组」后，这个页签只剩换蛋/集市，因此改名叫「换蛋」。
+ * 「换蛋」上的红点数字 = **待发货 + 待确认收货**（服务端订单同一份快照，2026-12-08）。
  */
 export function TabNav({ active, onChange }: TabNavProps) {
-  const planBadge = useSyncExternalStore(subscribePlanAlertBadge, getPlanAlertBadge, () => 0);
+  const [accountId, setAccountId] = useState<string | null>(() => readAccountId());
+  useEffect(() => subscribeSession(() => setAccountId(readAccountId())), []);
+  const orderBadge = useOrderBadge(accountId);
+  // 横屏左侧整栏竖排（2026-12-14 回归修复）：页签改纵向，滑块随之走 Y 轴。
+  const landscape = useLandscape();
   return (
-    <nav className="flex border-b border-line-soft bg-surface px-2" data-tour="tab-nav">
-      {TABS.map((tab) => {
-        const badge = tab.id === 'groups' ? planBadge : 0;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onChange(tab.id)}
-            aria-current={active === tab.id ? 'page' : undefined}
-            aria-label={tab.label}
-            // 新手引导要能单独框到某个页签（例如首启先指「我的」）
-            data-tour={`tab-${tab.id}`}
-            className={`relative min-h-[40px] flex-1 border-b-2 px-2 text-sm ${
-              active === tab.id
-                ? 'border-accent font-semibold text-ink'
-                : 'border-transparent font-medium text-ink-muted'
-            }`}
-          >
-            {tab.label}
-            {badge > 0 ? (
+    <nav className="border-b border-line-soft bg-surface px-2" data-tour="tab-nav">
+      <SegmentedTabs
+        orientation={landscape ? 'vertical' : 'horizontal'}
+        items={TABS.map((tab) => {
+          const badge = tab.id === 'groups' ? orderBadge.total : 0;
+          return {
+            id: tab.id,
+            label: tab.label,
+            ariaCurrent: active === tab.id ? 'page' as const : undefined,
+            dataTour: `tab-${tab.id}`,
+            countNode: badge > 0 ? (
               <span
-                className="ml-1 inline-flex min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-[16px] text-white"
+                className="inline-flex min-w-[16px] shrink-0 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-[16px] text-white"
                 data-testid="tab-badge-groups"
               >
                 {badge > 99 ? '99+' : badge}
               </span>
-            ) : null}
-          </button>
-        );
-      })}
+            ) : undefined,
+          };
+        })}
+        activeId={active}
+        onChange={(id) => onChange(id as TabId)}
+        ariaLabel="主导航"
+        testId="tab-nav-segments"
+        sliderTestId="tab-nav-slider"
+        className="rounded-none border-0 bg-transparent [&>button]:min-h-[44px]"
+      />
     </nav>
   );
 }

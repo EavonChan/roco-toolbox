@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  API_BASE_KEY,
   analyticsEnabled,
   deviceId,
   flushEvents,
+  normalizeApiBase,
   platform,
+  resolveApiBase,
   setAnalyticsEnabled,
   track,
 } from './analytics';
@@ -25,6 +28,7 @@ describe('匿名埋点', () => {
   afterEach(() => {
     setAnalyticsEnabled(true); // 清空队列
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   test('设备 id 生成一次后固定不变', () => {
@@ -65,5 +69,64 @@ describe('匿名埋点', () => {
     await flushEvents();
     expect(calls).toHaveLength(1);
     expect((calls[0].body.events as Array<{ name: string }>)[0].name).toBe('app_open');
+  });
+});
+
+describe('API 基址（构建期 / 浏览器覆盖）', () => {
+  test('规范化：去首尾空白与末尾斜杠', () => {
+    expect(normalizeApiBase('  https://a.example.com///  ')).toBe('https://a.example.com');
+    expect(normalizeApiBase('')).toBe('');
+    expect(normalizeApiBase(null)).toBe('');
+    expect(normalizeApiBase(undefined)).toBe('');
+  });
+
+  test('localStorage 覆盖优先于构建期变量，构建期变量优先于 dev 兜底', () => {
+    expect(
+      resolveApiBase({ storedBase: ' https://custom.example.com/ ', envBase: 'https://env.example.com', isDev: false }),
+    ).toBe('https://custom.example.com');
+    expect(
+      resolveApiBase({ storedBase: '', envBase: ' https://env.example.com/ ', isDev: false }),
+    ).toBe('https://env.example.com');
+    expect(resolveApiBase({ storedBase: '', envBase: undefined, isDev: true })).toBe(
+      'https://roco-toolbox.pages.dev',
+    );
+    expect(resolveApiBase({ storedBase: '', envBase: undefined, isDev: false })).toBe('');
+  });
+
+  test('测试构建（VITE_ANNOTATOR=1）：模块加载时先读 localStorage 覆盖，再读 VITE_API_BASE', async () => {
+    vi.stubEnv('VITE_ANNOTATOR', '1');
+    vi.stubEnv('VITE_API_BASE', 'https://env.example.com');
+    window.localStorage.setItem(API_BASE_KEY, 'https://stored.example.com/');
+    vi.resetModules();
+    const fresh = await import('./analytics');
+    expect(fresh.apiOverrideAllowed()).toBe(true);
+    expect(fresh.API_BASE).toBe('https://stored.example.com');
+  });
+
+  test('正式构建（无 VITE_ANNOTATOR）：localStorage 有值也完全不生效', async () => {
+    vi.stubEnv('VITE_ANNOTATOR', '0');
+    window.localStorage.setItem(API_BASE_KEY, 'https://stored.example.com');
+    vi.resetModules();
+    const fresh = await import('./analytics');
+    expect(fresh.apiOverrideAllowed()).toBe(false);
+    expect(fresh.storedApiBase()).toBe('');
+    expect(fresh.API_BASE).not.toContain('stored.example.com');
+  });
+
+  test('正式构建：忽略 localStorage，但仍用构建期 VITE_API_BASE', async () => {
+    vi.stubEnv('VITE_ANNOTATOR', '0');
+    vi.stubEnv('VITE_API_BASE', 'https://env.example.com');
+    window.localStorage.setItem(API_BASE_KEY, 'https://stored.example.com');
+    vi.resetModules();
+    const fresh = await import('./analytics');
+    expect(fresh.API_BASE).toBe('https://env.example.com');
+  });
+
+  test('没有浏览器覆盖时，构建期 VITE_API_BASE 生效', async () => {
+    vi.stubEnv('VITE_API_BASE', 'https://env.example.com/');
+    window.localStorage.removeItem(API_BASE_KEY);
+    vi.resetModules();
+    const fresh = await import('./analytics');
+    expect(fresh.API_BASE).toBe('https://env.example.com');
   });
 });

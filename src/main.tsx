@@ -30,6 +30,19 @@ if ('serviceWorker' in navigator) {
  * 生产构建里 DEV 恒为 false，这个分支连同 `src/dev/**` 都不会进包。
  */
 async function bootstrap(): Promise<void> {
+  /**
+   * 页面内标注工具（S22，2026-12-06）：只有测试站构建才注入。
+   *
+   * 构建时带 `VITE_ANNOTATOR=1`，`tools/annotator/vite-plugin.mjs` 会把
+   * `tools/annotator/annotator.js`（现有脚本，不改写）作为虚拟模块
+   * `virtual:roco-annotator` 交给这里动态加载；不带这个变量时虚拟模块是空的，
+   * `npm run build` 的产物里不会出现任何标注工具代码。
+   * 发 main 前 `scripts/deploy-web.mjs` 还会扫一遍 dist 再断言一次。
+   */
+  if (import.meta.env.VITE_ANNOTATOR === '1') {
+    // @ts-expect-error 虚拟模块由 tools/annotator/vite-plugin.mjs 构建期提供，不在 src 里、没有 d.ts
+    await import('virtual:roco-annotator');
+  }
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('mock')) {
     await import('./dev/mockGroup').then((module) => module.installGroupMock());
   }

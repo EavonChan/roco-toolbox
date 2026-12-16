@@ -1,6 +1,6 @@
 import { readAccountId } from '../api/session';
 import { syncNow } from '../api/sync';
-import { CATALOG_VERSION, eggGroupNames, species } from '../data/catalog';
+import { eggGroupNames, species } from '../data/catalog';
 import { analyzeImport } from '../domain/importDiff';
 import { accountKeyOf, parseBackup, type AccountSnapshot } from '../domain/parseBackup';
 import { mergeImportedSnapshot } from '../domain/backup';
@@ -12,7 +12,6 @@ import { fetchShellCapture, takeNativeShare } from '../share/nativeShare';
 import { setLastImportResult } from '../storage/lastImportStore';
 import { refreshSnapshots } from '../storage/snapshotStore';
 import { saveSnapshot } from '../storage/snapshots';
-import { autoPublishGroups, collectPendingDemandClaims } from '../ui/groupAutoPublish';
 import { setImportMessage } from '../ui/importMessageStore';
 import { beginImport, updateImportOutcome } from '../ui/importOutcomeStore';
 import { getMotherPlan } from '../ui/motherPlanStore';
@@ -63,34 +62,6 @@ function achievementMessages(
   if (achieved.length === 0) return [];
   const names = achieved.slice(0, 3).map((group) => group.formLabel || '未知精灵');
   return [`计划收集达成 ${achieved.length} 个：${names.join('、')}${achieved.length > 3 ? ' 等' : ''}`];
-}
-
-/**
- * 导入后的尽力而为收尾：把资源同步到已加入的小组 + 看看有没有人接了我的需求。
- * 主入口与「合并导入」共用，避免两条导入路径行为不一致。
- * 失败不影响本机与云同步，也不打断用户操作。
- */
-function afterImport(
-  operationId: number,
-  working: AccountSnapshot[],
-  touched: Set<string>,
-): void {
-  void Promise.all([
-    autoPublishGroups({
-      snapshots: working,
-      species,
-      catalogVersion: CATALOG_VERSION,
-      touchedAccountKeys: [...touched],
-    }).catch(() => 0),
-    // 顺带看看有没有人接了我的需求，且这次导入的数据里确实已经有这颗蛋
-    collectPendingDemandClaims({ snapshots: working, species }).catch(() => []),
-  ]).then(([count, claims]) => {
-    if (count === 0 && claims.length === 0) return;
-    updateImportOutcome(operationId, {
-      ...(count > 0 ? { group: 'updated' as const, groupCount: count } : {}),
-      ...(claims.length > 0 ? { claims } : {}),
-    });
-  });
 }
 
 /** 导入后把「本次新增里符合看板分类的」记下来，给顶部那张卡片用；然后自动云同步 */
@@ -168,8 +139,6 @@ export async function ingestCaptureFiles({
     const planBefore = [...getMotherPlan()];
     let working = [...snapshots];
     const imported: AccountSnapshot[] = [];
-    /** 这次导入涉及的账号：自动发布时并进小组的选号（手动取消过的旧账号不会被加回来） */
-    const touched = new Set<string>();
     const messages: string[] = [];
 
     for (const file of files) {
@@ -187,7 +156,6 @@ export async function ingestCaptureFiles({
       await saveSnapshot(snapshot);
       working = [...working.filter((item) => accountKeyOf(item) !== key), snapshot];
       imported.push(snapshot);
-      touched.add(key);
     }
 
     await refreshSnapshots();
@@ -203,8 +171,6 @@ export async function ingestCaptureFiles({
       message: text,
       cloud: readAccountId() ? 'syncing' : 'not-enabled',
     });
-    // 导入后直接把资源同步到已加入的小组（发布不再是用户必须记得的一步）。
-    afterImport(operationId, working, touched);
     return imported;
   } catch (error) {
     updateImportOutcome(operationId, {

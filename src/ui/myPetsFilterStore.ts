@@ -20,7 +20,9 @@ export type EggGroupMatchMode = 'multi' | 'dual';
  *
  * 2026-10-29：种公视角收进种公阵列后，本 store 只保留「全部」页标签。
  */
-const STORAGE_KEY = 'roco.myPetsFilter';
+const STORAGE_KEY = 'roco.myPetsFilter.v2';
+/** 旧版键：v2 为空 / 解析失败时回退读取并迁移，避免老用户筛选全回默认。 */
+const LEGACY_STORAGE_KEY = 'roco.myPetsFilter';
 interface PersistedFilter {
   selected?: string[];
   heightRange?: unknown;
@@ -36,17 +38,35 @@ interface PersistedFilter {
   detailMetric?: unknown;
   /** 竖屏卡是否显示蛋组标签（2026-11-30 用户口径，默认隐藏） */
   showEggGroups?: unknown;
+  /** 2026-12-09：卡片标签二选一——图鉴编号 / 蛋组 */
+  cardLabel?: unknown;
+  /** 2026-12-14：横屏卡左列显示哪一项成长数据——身高 / 体重（默认身高） */
+  cardLabelMetric?: unknown;
 }
 
 const readPersisted = (): PersistedFilter => {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+  const parse = (raw: string | null): PersistedFilter => {
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as PersistedFilter;
-    return typeof parsed === 'object' && parsed !== null ? parsed : {};
+    try {
+      const parsed = JSON.parse(raw) as PersistedFilter;
+      return typeof parsed === 'object' && parsed !== null ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+  const hasValue = (value: PersistedFilter): boolean =>
+    Object.values(value).some((item) => Array.isArray(item) ? item.length > 0 : item != null);
+  const current = parse(window.localStorage.getItem(STORAGE_KEY));
+  if (hasValue(current)) return current;
+  const legacy = parse(window.localStorage.getItem(LEGACY_STORAGE_KEY));
+  if (!hasValue(legacy)) return {};
+  // 读到旧值后写回 v2；旧键保留但不再作为权威。
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
   } catch {
-    return {};
+    // 隐私模式写不了：本次仍按读到的旧值生效。
   }
+  return legacy;
 };
 
 const persisted = readPersisted();
@@ -130,19 +150,15 @@ let heightRange =
     : hasLegacyFullHeight && !hasLegacyZeroHeight
       ? { min: 100, max: 100 }
       : { ...DEFAULT_HEIGHT_RANGE });
-let filtersOpen = true;
 
 /**
  * 卡片身高 / 体重的显示单位（2026-11-18 用户口径：只是显示开关，**不参与筛选**）。
  * 2026-11-18 晚：身高和体重不再分开设置，共用一个「百分比 / 数值」开关。
  */
 let sizeUnit: SizeUnit =
-  persisted.sizeUnit === 'value' ||
-  persisted.sizeUnit === 'percent'
+  persisted.sizeUnit === 'value' || persisted.sizeUnit === 'percent'
     ? persisted.sizeUnit
-    : persisted.heightUnit === 'value' || persisted.weightUnit === 'value'
-      ? 'value'
-      : 'percent';
+    : 'percent';
 
 /** 卡片网格列数（2026-11-18 用户口径：三列时卡片整体放大、一行铺满；默认四列）。 */
 export type CardColumns = 3 | 4 | 5 | 6;
@@ -165,6 +181,17 @@ let detailMetric: CardDetailMetric = persisted.detailMetric === 'weight' ? 'weig
 
 /** 竖屏卡是否显示蛋组标签（原型默认隐藏，由顶部「蛋组」按钮切换）。 */
 let showEggGroups = persisted.showEggGroups === true;
+/** 2026-12-09：“编号 / 蛋组”滑块的选中值（默认蛋组，沿用旧行为） */
+let cardLabel: 'number' | 'eggGroup' =
+  persisted.cardLabel === 'eggGroup' ? 'eggGroup' : 'number';
+/**
+ * 2026-12-14：横屏卡左列的「身高 / 体重」二选一（默认身高）。
+ * 与竖屏卡的 `cardLabel`（编号 / 蛋组）是两件事：旧数据里 cardLabel='eggGroup'
+ * 只影响竖屏卡，横屏一律按本字段显示，所以老用户升级后首屏就是身高、不画蛋组。
+ */
+export type CardLabelMetric = 'height' | 'weight';
+let cardLabelMetric: CardLabelMetric =
+  persisted.cardLabelMetric === 'weight' ? 'weight' : 'height';
 
 const listeners = new Set<Listener>();
 
@@ -179,6 +206,8 @@ const persist = (): void => {
     // 竖屏卡显示口径：体重/身高、蛋组显隐（2026-11-30 用户口径）
     if (detailMetric !== 'height') value.detailMetric = detailMetric;
     if (showEggGroups) value.showEggGroups = true;
+    if (cardLabel === 'eggGroup') value.cardLabel = 'eggGroup';
+    if (cardLabelMetric !== 'height') value.cardLabelMetric = cardLabelMetric;
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(value),
@@ -197,12 +226,28 @@ export function getMyPetsSelected(): ReadonlySet<string> {
   return selected;
 }
 
-export function getMyPetsFiltersOpen(): boolean {
-  return filtersOpen;
-}
-
 export function getMyPetsHeightRange(): HeightRange {
   return { ...heightRange };
+}
+
+export function getMyPetsCardLabel(): 'number' | 'eggGroup' {
+  return cardLabel;
+}
+
+export function setMyPetsCardLabel(next: 'number' | 'eggGroup'): void {
+  cardLabel = next;
+  commit();
+}
+
+/** 横屏卡左列显示身高还是体重（2026-12-14 用户口径，默认身高）。 */
+export function getMyPetsCardLabelMetric(): CardLabelMetric {
+  return cardLabelMetric;
+}
+
+export function setMyPetsCardLabelMetric(next: CardLabelMetric): void {
+  if (cardLabelMetric === next) return;
+  cardLabelMetric = next;
+  commit();
 }
 
 export function getMyPetsEggGroupMatchMode(): EggGroupMatchMode {
@@ -223,11 +268,6 @@ export function setMyPetsHeightRange(next: HeightRange): void {
   const min = Math.max(0, Math.min(100, Number.isFinite(next.min) ? next.min : 0));
   const max = Math.max(0, Math.min(100, Number.isFinite(next.max) ? next.max : 100));
   heightRange = min <= max ? { min, max } : { min: max, max: min };
-  commit();
-}
-
-export function setMyPetsFiltersOpen(next: boolean): void {
-  filtersOpen = next;
   commit();
 }
 
@@ -298,17 +338,17 @@ export function clearInventoryFilters(): void {
 
 export function useMyPetsFilters(): {
   selected: ReadonlySet<string>;
-  filtersOpen: boolean;
   heightRange: HeightRange;
   sizeUnit: SizeUnit;
   eggGroupMatchMode: EggGroupMatchMode;
   columns: CardColumns;
   detailMetric: CardDetailMetric;
   showEggGroups: boolean;
+  cardLabel: 'number' | 'eggGroup';
+  cardLabelMetric: CardLabelMetric;
 } {
   const [value, setValue] = useState({
     selected,
-    filtersOpen,
     // heightRange 直接引用模块里的对象：只有 setMyPetsHeightRange 真正改值时才换新引用。
     // 每次通知都复制新对象的话，依赖它的 useMemo（精灵背包的 visiblePets）在无关重渲染
     // 时也会换新数组，PetList 会把已渲染数量重置回 20 并取消续载（2026-12-02 修复）。
@@ -318,19 +358,22 @@ export function useMyPetsFilters(): {
     columns,
     detailMetric,
     showEggGroups,
+    cardLabel,
+    cardLabelMetric,
   });
 
   useEffect(() => {
     const listener = () =>
       setValue({
         selected,
-        filtersOpen,
         heightRange,
         sizeUnit,
         eggGroupMatchMode,
         columns,
         detailMetric,
         showEggGroups,
+        cardLabel,
+        cardLabelMetric,
       });
     listeners.add(listener);
     listener();
@@ -345,7 +388,6 @@ export function useMyPetsFilters(): {
 /** 供单元测试复位。 */
 export function resetMyPetsFiltersForTest(): void {
   selected = new Set();
-  filtersOpen = false;
   heightRange = { ...DEFAULT_HEIGHT_RANGE };
   sizeUnit = 'percent';
   eggGroupMatchMode = 'multi';
@@ -353,6 +395,7 @@ export function resetMyPetsFiltersForTest(): void {
   columnsChosen = false;
   detailMetric = 'height';
   showEggGroups = false;
+  cardLabelMetric = 'height';
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {

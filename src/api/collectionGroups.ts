@@ -49,6 +49,7 @@ import {
 } from '../shared/collectionGroups';
 import { MotherGroupsApiError } from './motherGroups';
 import { authFetch } from './session';
+import { neutralGroupWords } from '../shared/neutralCopy';
 
 const bad = (message: string): never => {
   throw new MotherGroupsApiError(200, 'INVALID_RESPONSE', message);
@@ -106,6 +107,12 @@ const snippetOf = (text: string): string => {
   return compact.length > 60 ? `${compact.slice(0, 60)}…` : compact;
 };
 
+/**
+ * 服务端话术里可能仍带旧概念（小组 / 组员 / 组长）：界面上统一改成中性说法。
+ * 2026-12-08 S35 小组下线；`functions/**` 不在本轮改动范围，所以在客户端这一层收口。
+ * 实现见 `src/shared/neutralCopy.ts`（更新日志展示也用同一份）。
+ */
+
 async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   const response = await authFetch(path, init);
   const text = await response.text().catch(() => '');
@@ -118,7 +125,7 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   if (!response.ok) {
     const record = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
     const code = isMotherApiErrorCode(record.code) ? record.code : 'HTTP_ERROR';
-    const message = typeof record.error === 'string' ? record.error : `请求失败（${response.status}）`;
+    const message = typeof record.error === 'string' ? neutralGroupWords(record.error) : `请求失败（${response.status}）`;
     throw new MotherGroupsApiError(
       response.status,
       code,

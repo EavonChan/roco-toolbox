@@ -210,12 +210,14 @@ export function mockSnapshots(now = Date.now()): AccountSnapshot[] {
 
   return accounts.map(({ accountName, gameUid, seeds }) => {
     const pets = seeds.map((seed) => petOf(seed, accountName, gameUid));
+    const stockComplete = typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('stock-complete') === '1';
     return {
       accountName,
       gameId: gameUid,
       exportedAt,
       importedAt: exportedAt,
-      eggInventoryComplete: false,
+      eggInventoryComplete: stockComplete,
       pets,
       eggs: [],
       home: homeSnapshotOf(seeds, gameUid, capturedAt),

@@ -18,21 +18,21 @@ describe('rememberProfileScroll', () => {
     ).toBe(525);
   });
 
-  test('首页 → 我的小组：同样记住', () => {
+  test('首页 → 我的积分：同样记住', () => {
     expect(
       rememberProfileScroll(
         { page: 'profile', profileSection: 'data' },
-        { page: 'profile', profileSection: 'groups' },
+        { page: 'profile', profileSection: 'points' },
         312.4,
       ),
     ).toBe(312);
   });
 
-  test('二级分区之间互跳不记（身份 → 小组不是「返回」）', () => {
+  test('二级分区之间互跳不记（身份 → 积分不是「返回」）', () => {
     expect(
       rememberProfileScroll(
         { page: 'profile', profileSection: 'identity' },
-        { page: 'profile', profileSection: 'groups' },
+        { page: 'profile', profileSection: 'points' },
         400,
       ),
     ).toBeNull();

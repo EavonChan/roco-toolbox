@@ -1,4 +1,4 @@
-﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { GRADE_BODY, GRADE_VOICE, type MotherGroup, type PetGrade, type TargetMode } from '../domain/petFilters';
 import type { OwnedPet } from '../domain/types';
 import { species as catalogSpecies } from '../data/catalog';
@@ -14,10 +14,10 @@ import { PetCardLayout, type PetCardStatus } from './PetCardLayout';
 import { shouldUseThreeColumnsEstimated } from './motherColumnLayout';
 import {
   eggGroupRowCapacity,
-  packEggGroupsIntoRows,
 } from './motherEggGroupPacking';
 import { SearchField } from './primitives/SearchField';
 import { InlineMultiSelect } from './primitives/InlineMultiSelect';
+import { useNoScrollThrough } from './primitives/useNoScrollThrough';
 import { SegmentedControl } from './primitives/SegmentedControl';
 import { setPersonalQuery, usePersonalList } from './listViewStore';
 import {
@@ -38,6 +38,7 @@ import { MotherCriteriaMedals, selectedGradesFor } from './MotherCriteriaMedals'
 import { findMotherGapFill, type GapFill } from '../domain/gapFill';
 import type { MotherNestAccount } from '../domain/motherNest';
 import { GapFillDialog, type GapTargetView } from './GapFillDialog';
+import { setMarketIntent } from './market/marketIntent';
 import { MotherCollectingView } from './plan/MotherCollectingView';
 import type { NavigationIntent } from './navigation';
 
@@ -88,9 +89,7 @@ export interface MotherViewProps {
     voiceDb: number | null;
     weightPercent: number | null;
   };
-  /** 悬浮窗里的「去求蛋」：打开小组求助 */
-  onSeekHelp?: () => void;
-  /** 收集中页发布/查看小组需求 */
+  /** 收集中页的返回 / 去换蛋引导 */
   onNavigate?: (intent: NavigationIntent) => void;
   /** 收集页右侧筛选栏是否收起：收起后才考虑把蛋组排成三列（2026-11-21 用户口径） */
   filterCollapsed?: boolean;
@@ -132,6 +131,8 @@ const IDLE_SLICE_MAX_SECTIONS = 2;
  * 骨架也取 180px，那么「骨架 → 真分区」这一步在屏外高度完全不变，滚动条不会跳。
  */
 const SECTION_SKELETON_HEIGHT_PX = 180;
+/** 母本卡与组标题共用同一套自适应列模板，避免标题 4 列、卡片 7 列错位（RV-97）。 */
+const MOTHER_CARD_GRID_COLUMNS = 'repeat(auto-fit, minmax(44px, 1fr))';
 
 /**
  * 空闲调度：有 `requestIdleCallback` 就用（带 300ms 超时兜底），
@@ -173,7 +174,6 @@ export function MotherView({
   motherSuggestions,
   accountNames = [],
   gapTarget,
-  onSeekHelp,
   onNavigate,
   filterCollapsed = false,
 }: MotherViewProps) {
@@ -213,7 +213,14 @@ export function MotherView({
   const landscape = useLandscape();
   /* 窗口变化要重算每行容量（REV RV-2）：不能只在渲染那一下读 innerWidth */
   const viewportWidth = useViewportWidth();
-  const eggGroupCapacity = eggGroupRowCapacity({ landscape, viewportWidth });
+  /** 2026-12-05：展开筛选时左侧只剩约 2/3（手机横屏）或扣掉 22rem 右栏（宽屏），
+      容量要按左栏实际宽度算，否则卡片被压到 50px 宽。 */
+  const filterRailWidth = wideLandscape ? 22 * 16 : viewportWidth / 3;
+  const usableForCards = landscape && !filterCollapsed
+    ? Math.max(0, viewportWidth - filterRailWidth)
+    : viewportWidth;
+  /** 排版用的容量：按左栏实际宽度算，展开筛选时少排几列，卡片不被压扁。 */
+  const eggGroupCapacity = eggGroupRowCapacity({ landscape, viewportWidth: usableForCards });
   const initialSections = wideLandscape
     ? 10
     : tabletLandscape
@@ -533,6 +540,10 @@ export function MotherView({
        * 容量与计数都按「本档命中多少条」算（已收集时命中 = 已收集条数，
        * 一条都没收集的组不占位）。按图鉴号分支在上面保持原样。
        */
+      /**
+       * 2026-12-16 RV-102：每组自己一行（整行标题 + 卡片 auto-fit），
+       * 不再按旧的 packCapacity=4 合并小组；这样 3 卡组能铺满行、右侧不留空列。
+       */
       const byGroup = new Map<number, MotherGroup[]>();
       for (const group of matchedGroups) {
         const primary = group.eggGroups[0];
@@ -542,83 +553,34 @@ export function MotherView({
         byGroup.set(primary, bucket);
       }
       const orderedGroups = [...byGroup.entries()].sort((a, b) => a[0] - b[0]);
-      /** 每个蛋组在本档下要显示的条数：未收集 = 未收集条数，已收集 = 已收集条数 */
-      const matchCounts = new Map(
-        orderedGroups.map(([groupId, all]) => [groupId, rowsOf(all).length] as const),
-      );
-      const packedRows = packEggGroupsIntoRows(
-        orderedGroups.map(([groupId]) => ({ groupId, count: matchCounts.get(groupId) ?? 0 })),
-        eggGroupCapacity,
-        // 2026-12-02 用户口径：少数蛋组先凑到一起，不受编号顺序限制，仍守整块规则
-        { preferFewFirst: true },
-      );
-        /**
-         * 构造一个 section：groupIds 为行内出现的蛋组（按首次顺序）。
-         *
-         * 2026-12-02 用户口径（合并行标题）：**不写成「组名 + 组名」**，
-         * 每个蛋组各带自己的计数「组名 x/y」，用「·」连接；
-         * 合并行的计数已经写在标题里，右侧不再重复整行合计。
-         */
-        const sectionOf = (rowGroupIds: number[]) => {
-          const chains: MotherGroup[] = [];
-          const parts = rowGroupIds.map((groupId) => {
-            const all = byGroup.get(groupId) ?? [];
-            const matching = rowsOf(all);
-            const groupCollected = all.filter(isChainCollected).length;
-            // 组内按图鉴号升序；多个蛋组按行内顺序拼接（2026-12-02 口径）
-            chains.push(...[...matching].sort(byNumber));
-            return {
-              groupId,
-              name: eggGroupNames[groupId] ?? `蛋组${groupId}`,
-              collected: groupCollected,
-              total: recommendedOnly ? all.filter(hasNatureTarget).length : all.length,
-            };
-          });
-          return {
-            groupId: rowGroupIds[0],
-            // 2026-12-02 用户口径：合并行**标题**里写每组自己的 x/y；卡片上只留组名
-            label:
-              parts.length > 1
-                ? parts.map((part) => `${part.name} ${part.collected}/${part.total}`).join(' · ')
-                : parts[0].name,
-            merged: parts.length > 1,
-            parts,
-            collected: parts.reduce((sum, part) => sum + part.collected, 0),
-            total: parts.reduce((sum, part) => sum + part.total, 0),
-            groups: chains,
-          };
+      const sectionOf = (groupId: number) => {
+        const all = byGroup.get(groupId) ?? [];
+        const matching = rowsOf(all);
+        const groupCollected = all.filter(isChainCollected).length;
+        const part = {
+          groupId,
+          name: eggGroupNames[groupId] ?? `蛋组${groupId}`,
+          collected: groupCollected,
+          total: recommendedOnly ? all.filter(hasNatureTarget).length : all.length,
         };
-        // 大组 (>容量) 连续多行合并成一个 section（渲染层再按容量切成 4+1 两行），
-        // 小组合并的单行各自成一个 section。
-        let pending: number[] | null = null;
-        let pendingIds: number[] = [];
-        const flushPending = () => {
-          if (pending) sections.push(sectionOf(pendingIds));
-          pending = null;
-          pendingIds = [];
+        return {
+          groupId,
+          label: part.name,
+          merged: false,
+          parts: [part],
+          collected: part.collected,
+          total: part.total,
+          groups: [...matching].sort(byNumber),
         };
-        for (const row of packedRows) {
-          if (row.length === 0) continue;
-          const ids = [...new Set(row.map((item) => item.groupId))];
-          const isLargeChunk = ids.length === 1 && (matchCounts.get(ids[0]) ?? 0) > eggGroupCapacity;
-          if (isLargeChunk) {
-            if (pending && pendingIds[0] === ids[0]) {
-              pendingIds.push(...ids.slice(1));
-            } else {
-              flushPending();
-              pending = ids;
-              pendingIds = [...ids];
-            }
-          } else {
-            flushPending();
-            sections.push(sectionOf(ids));
-          }
-        }
-        flushPending();
+      };
+      for (const [groupId] of orderedGroups) {
+        if (rowsOf(byGroup.get(groupId) ?? []).length === 0) continue;
+        sections.push(sectionOf(groupId));
+      }
     }
     return sections;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchedGroups, chainFilter, chainSort, owned, effectiveCriteria, naturesOf, plannedSet, natureOverrides, eggGroupNames, eggGroupCapacity]);
+  }, [matchedGroups, chainFilter, chainSort, owned, effectiveCriteria, naturesOf, plannedSet, natureOverrides, eggGroupNames]);
   /**
    * 目标组数（横屏 10 / 6，竖屏 2）与「已经挂上」的组数分开：
    * 首帧只挂 `FIRST_PAINT_SECTIONS` 组，其余靠下面的空闲任务补齐到目标。
@@ -748,6 +710,8 @@ export function MotherView({
       fill: findMotherGapFill(group.eggGameId, motherSuggestions ?? new Map(), accountNames),
     });
   };
+
+  useNoScrollThrough(landscape);
 
   return (
     <div className="collection-layout" data-tour="collection-mothers">
@@ -903,87 +867,40 @@ export function MotherView({
               style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 180px' }}
               data-testid={`mother-chain-group-${section.groupId === -1 ? 'all' : section.groupId}`}
             >
-              {/* 2026-12-02 用户口径：每个蛋组一条独立标题，横跨它自己的卡片；左组名、右 x/y */}
+              {/* 2026-12-16 RV-97/102：每组独立一整行标题 + 卡片 auto-fit，标题不占列、不换行错位 */}
               {(() => {
-                const columns = Math.max(1, eggGroupCapacity);
-                const spans = new Map<number, { start: number; count: number }>();
-                section.groups.forEach((group, index) => {
-                  const primary = group.eggGroups[0];
-                  if (primary === undefined) return;
-                  const entry = spans.get(primary);
-                  if (entry) entry.count += 1;
-                  else spans.set(primary, { start: index, count: 1 });
-                });
-                const blocks = section.parts
-                  .map((part) => ({ part, info: spans.get(part.groupId) }))
-                  .filter((item): item is { part: (typeof section.parts)[number]; info: { start: number; count: number } } => item.info !== undefined);
-                // 按图鉴号模式只有一个「全部」分区，没有按组的块，回退成整条标题
-                const fallback = blocks.length === 0 && section.parts[0];
+                const part = section.parts[0];
                 return (
                   <div
-                    className="grid gap-1 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-500"
-                    style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                    className="mx-2 flex items-center justify-between gap-1 bg-slate-50 py-1 text-[11px] font-medium text-slate-500"
                     data-testid="mother-chain-group-title"
                   >
-                    {fallback ? (
-                      <p
-                        className="flex min-w-0 items-center justify-between gap-1"
-                        style={{ gridColumn: `1 / span ${columns}` }}
-                        data-testid="mother-group-title-all"
-                      >
-                        <span className="min-w-0 truncate">{fallback.name}</span>
-                        <span className="shrink-0 text-slate-400">
-                          {fallback.collected}/{fallback.total}
-                        </span>
-                      </p>
-                    ) : (
-                      blocks.map(({ part, info }) => (
-                        <p
-                          key={part.groupId}
-                          className="flex min-w-0 items-center justify-between gap-1"
-                          style={{
-                            gridColumn: `${Math.min(info.start + 1, columns)} / span ${Math.max(1, Math.min(info.count, columns - info.start))}`,
-                          }}
-                          data-testid={`mother-group-title-${part.groupId}`}
-                        >
-                          <span className="min-w-0 truncate">{part.name}</span>
-                          <span className="shrink-0 text-slate-400">
-                            {part.collected}/{part.total}
-                            {part.total === 0 ? (
-                              <span className="ml-1 text-amber-600" data-testid="mother-section-nodata">
-                                本组暂无推荐性格数据
-                              </span>
-                            ) : null}
+                    <p
+                      className="flex min-w-0 flex-1 items-center justify-between gap-1"
+                      data-testid={section.groupId === -1 ? 'mother-group-title-all' : `mother-group-title-${part.groupId}`}
+                    >
+                      <span className="min-w-0 truncate">{part.name}</span>
+                      <span className="shrink-0 text-slate-400">
+                        {part.collected}/{part.total}
+                        {part.total === 0 ? (
+                          <span className="ml-1 text-amber-600" data-testid="mother-section-nodata">
+                            本组暂无推荐性格数据
                           </span>
-                        </p>
-                      ))
-                    )}
+                        ) : null}
+                      </span>
+                    </p>
                   </div>
                 );
               })()}
               <ul
-                className="grid grid-cols-4 gap-1"
-                style={
-                  chainSort === 'group'
-                    ? { gridTemplateColumns: `repeat(${eggGroupCapacity}, minmax(0, 1fr))` }
-                    : undefined
-                }
+                className="grid gap-1 px-2"
+                style={{ gridTemplateColumns: MOTHER_CARD_GRID_COLUMNS }}
                 data-testid={`mother-chain-group-list-${section.groupId === -1 ? 'all' : section.groupId}`}
                 data-chain-capacity={chainSort === 'group' ? eggGroupCapacity : undefined}
               >
                 {(() => {
-                  // 按蛋组排序（未收集 / 已收集共用）：大组按容量切行，其余保持一行
-                  const packed = chainSort === 'group';
-                  const needsWrap = packed && section.groups.length > eggGroupCapacity;
+                  // 2026-12-05：卡片平铺，换行交给 CSS grid（见上方平铺说明）。
                   const ordered = section.groups;
-                  const rows: MotherGroup[][] = [];
-                  if (needsWrap) {
-                    for (let i = 0; i < ordered.length; i += eggGroupCapacity) {
-                      rows.push(ordered.slice(i, i + eggGroupCapacity));
-                    }
-                  } else {
-                    rows.push(ordered);
-                  }
                   // 2026-12-02 用户口径：卡片只写组名，计数统一在分区标题（合并行标题带每组 x/y）
                   const cardOf = (group: MotherGroup) => {
                     const labels = group.eggGroups.map(
@@ -1008,20 +925,10 @@ export function MotherView({
                       />
                     );
                   };
-                  return needsWrap ? (
-                    rows.map((row, index) => (
-                      <li
-                        key={index}
-                        className="contents"
-                        data-testid="mother-egg-group-row"
-                        data-group-row={index + 1}
-                      >
-                        {row.map(cardOf)}
-                      </li>
-                    ))
-                  ) : (
-                    ordered.map(cardOf)
-                  );
+                  // 2026-12-05：卡片直接平铺，换行交给 CSS grid（grid-template-columns 已按容量设）。
+                  // 之前按容量切 li 行，展开/收起时卡片跨父节点移动 → React 整批重挂 → 闪边框。
+                  // 平铺后容量变化只改 grid 列数，卡片节点稳定不重挂。
+                  return ordered.map(cardOf);
                 })()}
               </ul>
             </div>
@@ -1053,14 +960,23 @@ export function MotherView({
         eyebrow="母本缺口 · 怎么补"
         targetReady={gapTarget != null && gapTarget.label !== '目标未选'}
         onClose={() => setGapDialog(null)}
-        onSeekHelp={() => {
-          // 去求蛋 = 跳小组页，悬浮窗顺手关掉，回来不会挡着列表
-          setGapDialog(null);
-          onSeekHelp?.();
-        }}
         onAddToPlan={() => {
           if (gapDialog) mergeMotherPlan([gapDialog.chainKey]);
           setGapDialog(null);
+        }}
+        onGoMarket={() => {
+          const gapTarget = gapDialog?.target ?? null;
+          const speciesName = gapTarget?.gameId
+            ? catalogSpecies.find((entry) => entry.gameId === gapTarget.gameId)?.name
+            : undefined;
+          setMarketIntent({
+            query: speciesName ?? gapTarget?.name ?? '',
+            natures: gapTarget?.natures ?? [],
+            bodies: gapTarget?.bodyMedal ? [gapTarget.bodyMedal] : [],
+            voices: gapTarget?.voiceTarget ? [gapTarget.voiceTarget] : [],
+          });
+          setGapDialog(null);
+          onNavigate?.({ type: 'open-market', view: 'browse' });
         }}
       />
 

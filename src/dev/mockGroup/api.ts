@@ -151,6 +151,99 @@ export function handleMockApi(
 ): MockReply | null {
   const body = asRecord(rawBody);
 
+  if (pathname === '/api/market/listings' && method === 'GET') {
+    const now = Date.now();
+    const template = state.egg.eggs[0];
+    const listings = Array.from({ length: 100 }, (_, index) => {
+      const eggId = `mock-shelf-${index}`;
+      const base = template ?? ({} as (typeof state.egg.eggs)[number]);
+      return {
+        id: `mock-listing-${index}`,
+        accountId: 'uid:20001',
+        eggKey: eggId,
+        eggSnapshot: {
+          ...base,
+          id: eggId,
+          accountId: 'uid:20001',
+          accountName: '琳',
+          gameAccountKey: 'uid:20001',
+          eggGameId: 3000 + (index % 8),
+          nature: '固执',
+          body: '大块头',
+          voice: '婉转声',
+          kind: 'ordinary',
+          labelSource: 'system',
+          listed: true,
+          status: 'available',
+          location: 'bag',
+          provenance: 'external',
+          confidence: 'system',
+          // 2026-12-09：预览数据补齐身高 / 体重 / 获取时间，卡面与蛋详情才有真实数值可看
+          heightCm: 30 + (index % 9) * 2,
+          weightGrams: 1200 + (index % 7) * 150,
+          obtainedAt: new Date(now - (index % 48) * 3600_000).toISOString(),
+        },
+        price: 100 + (index % 40) * 5,
+        status: 'active',
+        createdAt: now - index * 60_000,
+        updatedAt: now - index * 60_000,
+        sellerName: '琳',
+      };
+    });
+    const mine = Array.from({ length: 50 }, (_, index) => ({ ...listings[index],
+      id: `mock-mine-${index}`,
+      accountId: state.me,
+      eggKey: `mock-mine-egg-${index}`,
+      eggSnapshot: { ...listings[index].eggSnapshot, id: `mock-mine-egg-${index}`, accountId: state.me, accountName: '阿岚', gameAccountKey: 'uid:10001' },
+    }));
+    return ok({ ok: true, listings: [...listings, ...mine] });
+  }
+
+  if (pathname === '/api/market/orders' && method === 'GET') {
+    const now = Date.now();
+    const statuses = ['settling', 'shipped', 'completed'] as const;
+    const orders = Array.from({ length: 100 }, (_, index) => ({
+      id: `mock-order-${index}`,
+      listingId: `mock-listing-${index}`,
+      buyerAccountId: 'uid:20001',
+      sellerAccountId: state.me,
+      price: 120 + (index % 30) * 4,
+      status: statuses[index % statuses.length],
+      createdAt: now - index * 60_000,
+      shippedAt: null,
+      remindCount: 0,
+      completedAt: null,
+      cancelledAt: null,
+      eggKey: `egg-bulk-${index % 100}`,
+      eggSnapshot: {
+        ...state.egg.eggs[index % state.egg.eggs.length],
+        id: `egg-bulk-${index % 100}`,
+        labelSource: 'system',
+        nature: ['平和', '固执', '勇敢', '淘气', '马虎', '冷静', '天真', '稳重'][index % 8],
+        body: (['大块头', '小不点', '满体重', '零体重'] as const)[index % 4],
+        voice: (['婉转声', '粗嗓门', '+100', '-100'] as const)[index % 4],
+        listed: true,
+        // 2026-12-09：订单里的蛋也补上三项，订单浮窗的蛋详情才不会全是横杠
+        heightCm: 30 + (index % 9) * 2,
+        weightGrams: 1200 + (index % 7) * 150,
+        obtainedAt: new Date(now - (index % 48) * 3600_000).toISOString(),
+      },
+      listingStatus: 'active',
+      buyerName: '琳',
+      sellerName: '阿岚',
+      side: index % 2 === 0 ? 'sell' : 'buy',
+    }));
+    return ok({ ok: true, orders });
+  }
+
+  if (pathname === '/api/points' && method === 'GET') {
+    return ok({ ok: true, points: { available: 12000, settling: 300 } });
+  }
+
+  if (pathname === '/api/points/ledger' && method === 'GET') {
+    return ok({ ok: true, ledger: [] });
+  }
+
   if (pathname === '/api/me' && method === 'GET') {
     // 用户名用群里的显示名（2026-11-28）：头像是「用户名首字 + 稳定底色」，
     // 预览稿里出现 'm' 这种拉丁首字不代表真实效果。

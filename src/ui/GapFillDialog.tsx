@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useLockBodyScroll } from './primitives/useLockBodyScroll';
 import {
   bodyMedalIcon,
   petVoiceMedalIcon,
@@ -49,9 +50,10 @@ export interface GapFillDialogProps {
   /** 蛋组标签是否已收齐（按这条线所属的号） */
   collectedGroupIds?: ReadonlySet<number>;
   onClose: () => void;
-  onSeekHelp?: () => void;
   /** 「加入配窝建议 / 加入计划」：把这条线记进计划（route 可省，右上卡只记链） */
   onAddToPlan?: (route?: GapRoute) => void;
+  /** 去集市筛选（2026-12-08） */
+  onGoMarket?: () => void;
   /** 自定义 eyebrow：看板种公推荐写「种公推荐 · 怎么补」 */
   eyebrow?: string;
   /**
@@ -162,73 +164,42 @@ function TargetCard({ target }: { target: GapTargetView }) {
 }
 
 /**
- * 小组求助卡：上方写概率 / 已有几条线，下面只留「去求蛋」。
- * 原型里删掉了那句解释，所以这里不再写「找组员要」之类的说明。
+ * 右上角卡：母本缺口写「加入计划」。
+ * 2026-12-08 S35：原「小组求助 / 小组求蛋」卡随小组下线整块删除；
+ * 没有「加入计划」可写时（例如种公缺口）不渲染这一格，由调用方的网格自行收缩。
  */
 function HelpCard({
-  fill,
-  routeCount,
-  bestChance,
-  onSeekHelp,
   onAddToPlan,
+  onGoMarket,
 }: {
-  fill: GapFill;
-  routeCount: number;
-  bestChance: number | null;
-  onSeekHelp?: () => void;
-  /** 母本缺口：右上角卡改成「加入计划」，不再引导去小组求助（2026-11-24 用户口径） */
   onAddToPlan?: () => void;
+  onGoMarket?: () => void;
 }) {
-  if (onAddToPlan) {
-    return (
-      <div
-        className="flex w-full min-w-0 flex-col justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-1.5"
-        data-testid="gap-help-card"
-      >
-        <span className="text-[10px] font-medium leading-3 text-emerald-700">加入计划</span>
-        <p className="mt-1 text-[10px] leading-4 font-semibold text-emerald-800" data-testid="gap-help-main">
-          记到「收集 · 母本」的计划里
-        </p>
+  if (!onAddToPlan && !onGoMarket) return null;
+  return (
+    <div
+      className="flex w-full min-w-0 flex-col justify-between gap-1 rounded-xl border border-emerald-200 bg-emerald-50 p-1.5"
+      data-testid="gap-help-card"
+    >
+      {/* 2026-12-08 标注：去掉「加入计划」标签与「记到收集计划里」，保留加入计划并新增去集市筛选 */}
+      {onAddToPlan ? (
         <button
           type="button"
           onClick={onAddToPlan}
           data-testid="gap-add-to-plan-card"
-          className="mt-1 min-h-[24px] rounded-lg border border-emerald-300 bg-white px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
+          className="min-h-[24px] rounded-lg border border-emerald-300 bg-white px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
         >
           加入计划 ›
         </button>
-      </div>
-    );
-  }
-  const main =
-    routeCount > 0 && bestChance != null
-      ? routeCount === 1
-        ? `已有 1 条 ${percent(bestChance)} 的线`
-        : `最高 ${percent(bestChance)}，共 ${routeCount} 条路线`
-      : fill.helpChance != null
-        ? `对性母 ${percent(fill.helpChance)}`
-        : null;
-  return (
-    <div
-      className="flex w-full min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-white p-1.5"
-      data-testid="gap-help-card"
-    >
-      <span className="text-[10px] font-medium leading-3 text-slate-500">小组求助</span>
-      {main ? (
-        <p className="mt-1 text-[11px] leading-4 font-semibold text-slate-700" data-testid="gap-help-main">
-          {main}
-        </p>
-      ) : (
-        <span />
-      )}
-      {onSeekHelp ? (
+      ) : null}
+      {onGoMarket ? (
         <button
           type="button"
-          onClick={onSeekHelp}
-          data-testid="gap-help-action"
-          className="mt-1 min-h-[24px] rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
+          onClick={onGoMarket}
+          data-testid="gap-go-market"
+          className="min-h-[24px] rounded-lg border border-emerald-300 bg-white px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
         >
-          小组求蛋 ›
+          去集市筛选
         </button>
       ) : null}
     </div>
@@ -349,13 +320,14 @@ export function GapFillDialog({
   fill,
   collectedGroupIds = new Set<number>(),
   onClose,
-  onSeekHelp,
   onAddToPlan,
+  onGoMarket,
   eyebrow,
   targetReady = true,
   studCandidates,
   onSelectStud,
 }: GapFillDialogProps) {
+  useLockBodyScroll(target != null);
   // 打开时按 Esc 关闭（手机上没有键盘，桌面 / 网页端有用）
   useEffect(() => {
     if (!target) return undefined;
@@ -372,7 +344,6 @@ export function GapFillDialog({
   const routes: GapRoute[] = [fill?.self, fill?.transfer].filter(
     (route): route is GapRoute => route != null,
   );
-  const bestChance = routes.length > 0 ? Math.max(...routes.map((route) => route.chance)) : null;
   const label = eyebrow ?? (mother ? '母本缺口 · 怎么补' : '种公缺口 · 怎么补');
   const missingNote = mother ? '无对应母本' : '无对应种公';
   /** 跨号那截缺的是「别的号也没这条线」，不是「没有母本」，文案要分开写 */
@@ -385,7 +356,7 @@ export function GapFillDialog({
     >
       <button
         type="button"
-        className="absolute inset-0 bg-slate-900/50"
+        className="absolute inset-0 bg-[var(--color-scrim)]"
         aria-label="关闭悬浮窗"
         onClick={onClose}
         data-testid="gap-fill-backdrop"
@@ -394,7 +365,8 @@ export function GapFillDialog({
         role="dialog"
         aria-modal="true"
         aria-label="怎么补"
-        className="relative flex max-h-[92%] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
+        className="relative flex max-h-[92%] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[color:var(--color-hero-line)] bg-white"
+        style={{ boxShadow: 'var(--shadow-sheet)' }}
         data-testid="gap-fill-dialog"
       >
         <div className="flex items-start gap-2 px-3 pt-2.5">
@@ -414,7 +386,7 @@ export function GapFillDialog({
             onClick={onClose}
             aria-label="关闭"
             data-testid="gap-fill-close"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-500"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[color:var(--color-hero-line)] bg-transparent text-sm text-[color:var(--color-hero-sub)]"
           >
             ×
           </button>
@@ -427,13 +399,7 @@ export function GapFillDialog({
                 candidates={studCandidates}
                 onSelect={onSelectStud}
                 aside={
-                  <HelpCard
-                    fill={fill ?? { self: null, transfer: null, helpChance: null }}
-                    routeCount={routes.length}
-                    bestChance={bestChance}
-                    onSeekHelp={onSeekHelp}
-                    onAddToPlan={onAddToPlan}
-                  />
+                  <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} />
                 }
               />
             </div>
@@ -443,13 +409,7 @@ export function GapFillDialog({
             data-testid="gap-top-row"
           >
             <TargetCard target={target} />
-            <HelpCard
-              fill={fill ?? { self: null, transfer: null, helpChance: null }}
-              routeCount={routes.length}
-              bestChance={bestChance}
-              onSeekHelp={onSeekHelp}
-              onAddToPlan={onAddToPlan}
-            />
+            <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} />
           </div>
           )}
 
