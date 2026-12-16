@@ -88,14 +88,14 @@ export function NatureFilterPanel({
       {groups.target.length > 0 ? (
         <section data-testid="filter-nature-group-target">
           <div
-            className="relative mb-1 flex w-full flex-nowrap items-center justify-center gap-1 pr-7"
+            className="relative mb-1 grid w-full grid-cols-4 items-center gap-1"
             data-testid="nature-group-controls"
           >
             <button
               type="button"
               aria-pressed={!showAll}
               onClick={() => onShowAllChange(false)}
-              className={`whitespace-nowrap rounded-md border px-1 py-0.5 text-[10px] transition ${
+              className={`flex min-h-[28px] w-full min-w-0 items-center justify-center whitespace-nowrap rounded-md border px-1 py-1 text-center text-[10px] transition ${
                 !showAll
                   ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
                   : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
@@ -108,7 +108,7 @@ export function NatureFilterPanel({
               type="button"
               aria-pressed={showAll}
               onClick={() => onShowAllChange(true)}
-              className={`whitespace-nowrap rounded-md border px-1 py-0.5 text-[10px] transition ${
+              className={`flex min-h-[28px] w-full min-w-0 items-center justify-center whitespace-nowrap rounded-md border px-1 py-1 text-center text-[10px] transition ${
                 showAll
                   ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
                   : 'border-slate-200 bg-white font-medium text-emerald-700'
@@ -121,7 +121,7 @@ export function NatureFilterPanel({
               type="button"
               aria-pressed={groups.target.every((tag) => selected.has(tag.id))}
               onClick={() => onToggleMany(groups.target)}
-              className={`whitespace-nowrap rounded-md border px-1 py-0.5 text-[10px] transition ${
+              className={`flex min-h-[28px] w-full min-w-0 items-center justify-center whitespace-nowrap rounded-md border px-1 py-1 text-center text-[10px] transition ${
                 groups.target.every((tag) => selected.has(tag.id))
                   ? 'border-emerald-500 bg-emerald-500 font-semibold text-white'
                   : 'border-slate-200 bg-slate-50 font-medium text-slate-600'
@@ -133,7 +133,7 @@ export function NatureFilterPanel({
             <button
               type="button"
               onClick={onClear}
-              className="rounded px-0.5 text-[10px] font-medium text-emerald-600"
+              className="flex min-h-[28px] w-full min-w-0 items-center justify-center whitespace-nowrap rounded-md border border-slate-200 bg-white px-1 py-1 text-center text-[10px] font-medium text-emerald-700 transition"
               data-testid="filter-clear-nature"
             >
               清除

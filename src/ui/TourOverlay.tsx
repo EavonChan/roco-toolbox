@@ -23,6 +23,9 @@ export interface TourOverlayProps {
 }
 
 const SPOT_PAD = 6;
+
+/** 四角 L 形标记边长（h-3 w-3 = 12px）；定位时用它夹视口，防贴边溢出 */
+const CORNER_SIZE = 12;
 const TOOLTIP_MAX_WIDTH = 320;
 const TOOLTIP_ESTIMATED_HEIGHT = 172;
 
@@ -233,14 +236,21 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
   }, [rect]);
 
   // 单独存数字（CSSProperties 的 left/top 是 string | number，直接取出来做四角定位会丢类型）
-  const spot = rect
-    ? {
-        left: rect.left - SPOT_PAD,
-        top: rect.top - SPOT_PAD,
-        width: rect.width + SPOT_PAD * 2,
-        height: rect.height + SPOT_PAD * 2,
-      }
-    : null;
+  // 2026-12-14 设计检查：目标贴屏边时 rect.left - SPOT_PAD 会变负、右侧会超出视口，
+  // 这里统一夹到视口内——高亮框本身宽高也要跟着收，否则窄屏上整块会溢出 6~8px。
+  const spot = (() => {
+    if (!rect) return null;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(rect.width + SPOT_PAD * 2, vw);
+    const height = Math.min(rect.height + SPOT_PAD * 2, vh);
+    return {
+      left: Math.min(Math.max(0, rect.left - SPOT_PAD), Math.max(0, vw - width)),
+      top: Math.min(Math.max(0, rect.top - SPOT_PAD), Math.max(0, vh - height)),
+      width,
+      height,
+    };
+  })();
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[80]" data-testid="tour-root">
@@ -259,18 +269,18 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
           <Corner className="-ml-0.5 -mt-0.5 border-l-2 border-t-2 rounded-tl-lg" left={spot.left} top={spot.top} />
           <Corner
             className="-mr-0.5 -mt-0.5 border-r-2 border-t-2 rounded-tr-lg"
-            left={spot.left + spot.width - 12}
+            left={spot.left + spot.width - CORNER_SIZE}
             top={spot.top}
           />
           <Corner
             className="-mb-0.5 -ml-0.5 border-b-2 border-l-2 rounded-bl-lg"
             left={spot.left}
-            top={spot.top + spot.height - 12}
+            top={spot.top + spot.height - CORNER_SIZE}
           />
           <Corner
             className="-mb-0.5 -mr-0.5 border-b-2 border-r-2 rounded-br-lg"
-            left={spot.left + spot.width - 12}
-            top={spot.top + spot.height - 12}
+            left={spot.left + spot.width - CORNER_SIZE}
+            top={spot.top + spot.height - CORNER_SIZE}
           />
         </>
       ) : null}
@@ -286,32 +296,32 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
         style={{ ...tooltipStyle, boxShadow: 'var(--shadow-sheet)' }}
       >
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium text-emerald-600" data-testid="tour-progress">
+          <span className="text-meta font-medium text-emerald-700" data-testid="tour-progress">
             第 {index + 1} / {steps.length} 步
           </span>
           <button
             type="button"
             onClick={skip}
             data-testid="tour-skip"
-            className="min-h-[28px] px-1 text-xs text-slate-400"
+            className="min-h-[28px] px-1 text-meta text-ink-muted"
           >
             跳过
           </button>
         </div>
         <div aria-live="polite">
-          <h3 className="mt-1 text-base font-semibold text-slate-800" data-testid="tour-title">
+          <h3 className="mt-1 text-title font-semibold text-slate-800" data-testid="tour-title">
             {step.title}
           </h3>
           <p
             id="tour-card-body"
-            className="mt-1 text-[13px] leading-relaxed text-slate-600"
+            className="mt-1 text-body leading-relaxed text-slate-600"
             data-testid="tour-body"
           >
             {step.body}
           </p>
           {waitingForImport ? (
             <p
-              className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5 text-[11px] text-slate-500"
+              className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5 text-meta text-slate-600"
               data-testid="tour-wait"
             >
               导入成功后会自动继续；也可以先跳过
@@ -324,7 +334,7 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
               type="button"
               onClick={() => setIndex((value) => value - 1)}
               data-testid="tour-prev"
-              className="min-h-[36px] rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-600"
+              className="min-h-[36px] rounded-xl border border-slate-200 px-3 text-body font-medium text-slate-600"
             >
               上一步
             </button>
@@ -334,7 +344,7 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
             onClick={next}
             disabled={waitingForImport}
             data-testid={last ? 'tour-done' : 'tour-next'}
-            className="min-h-[36px] flex-1 rounded-xl bg-emerald-600 text-sm font-medium text-white active:bg-emerald-700 disabled:opacity-50"
+            className="min-h-[36px] flex-1 rounded-xl bg-accent-strong text-body font-medium text-white active:bg-accent-strong disabled:opacity-50"
           >
             {last ? (step.hint ? '知道了' : '开始用') : '下一步'}
           </button>
@@ -353,11 +363,17 @@ function Corner({
   left: number;
   top: number;
 }) {
+  // 2026-12-14 设计检查：四角标记向外扩 2px，贴屏边时会溢出，这里再夹一层。
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
   return (
     <div
       aria-hidden
       className={`absolute h-3 w-3 border-emerald-400 ${className}`}
-      style={{ left, top }}
+      style={{
+        left: Math.min(Math.max(0, left), Math.max(0, vw - CORNER_SIZE)),
+        top: Math.min(Math.max(0, top), Math.max(0, vh - CORNER_SIZE)),
+      }}
     />
   );
 }

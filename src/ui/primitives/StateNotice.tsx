@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+﻿import type { ReactNode } from 'react';
 
 export type NoticeKind =
   | 'loading'
@@ -16,6 +16,8 @@ export interface StateNoticeProps {
   kind: NoticeKind;
   title?: string;
   description?: string;
+  /** 2026-12-14 设计检查：个别页面承载正文的说明需要更高对比度，按调用点覆盖 */
+  descriptionClassName?: string;
   action?: ReactNode;
   testId?: string;
   /** 空态居中布局：标题 → 按钮 → 文案；默认保持原左对齐结构。 */

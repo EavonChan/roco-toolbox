@@ -106,7 +106,7 @@ export function NatureMultiSelect({
         className={`flex min-h-[32px] max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-600 ${className}`}
       >
         <span className="truncate">{summary}</span>
-        <span aria-hidden="true" className="text-[10px] text-slate-400">
+        <span aria-hidden="true" className="text-[10px] text-ink-muted">
           ▼
         </span>
       </button>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+﻿import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { MotherGroup } from '../domain/petFilters';
 import type { OwnedPet } from '../domain/types';
@@ -62,7 +62,7 @@ describe('MotherView', () => {
     expect(list.style.gridTemplateColumns).toBe('repeat(auto-fit, minmax(44px, 1fr))');
     expect(within(list).getAllByTestId('mother-chain-row')).toHaveLength(4);
     expect(within(list).getAllByTestId('pet-avatar')).toHaveLength(4);
-    // 2026-11-22：母本卡与看板四列卡统一（48px 头像、10px 名字、104px 高、白底灰边、满宽融合底条）
+    // 12-14 找回版：母本卡带底部融合条 → 头像 top-[18px]、名字 top-[66px]（48px 头像、10px 名字、白底灰边不变）
     expect(within(list).getAllByTestId('pet-card-avatar')[0]).toHaveClass(
       'top-[18px]',
       'h-12',
@@ -80,8 +80,9 @@ describe('MotherView', () => {
     );
     const firstCard = within(list).getAllByTestId('mother-chain-row')[0].querySelector('article');
     expect(firstCard).toHaveClass('bg-white', 'border-slate-200');
-    expect(within(list).getAllByTestId('mother-card-natures')[0]).toHaveClass('flex-col');
-    expect(within(list).getAllByTestId('mother-card-egg-groups')[0]).toHaveClass('flex-col');
+    // 12-14 找回版：性格在 header 顶行右侧纵向 flex-col；蛋组在 header 顶行左侧纵向 flex-col
+    expect(within(list).getAllByTestId('mother-card-natures')[0]).toHaveClass('flex-col', 'items-end');
+    expect(within(list).getAllByTestId('mother-card-egg-groups')[0]).toHaveClass('flex-col', 'items-start');
   });
 
   test('未收集卡点开「怎么补」悬浮窗；点底部计划按钮不打开悬浮窗', () => {
@@ -320,8 +321,13 @@ describe('MotherView', () => {
     // 首屏不全挂，但也没有「显示更多蛋组」可点
     expect(screen.getAllByTestId('mother-chain-row').length).toBeLessThan(120);
     expect(screen.queryByTestId('mother-chain-show-more')).toBeNull();
-    // 空闲补齐后全部链都在
-    await waitFor(() => expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(120));
+    // 空闲补齐：每片最多 IDLE_SLICE_MAX_SECTIONS=2 组 / IDLE_SLICE_MAX_CARDS=20 张，
+    // 120 条链分 12 个蛋组（每组 10 条）→ 2→4→6→8→10→12 共 5 片补齐，每片靠 setTimeout(0) 串联。
+    // 全量 verify（271 文件并行）时这些空闲回调会被拖慢；默认 waitFor 1000ms 只等得到 100 条，
+    // 断言本身不变（仍要 120），只把超时放大到 5s 让慢机器也能跑完 5 片。
+    await waitFor(() => expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(120), {
+      timeout: 5000,
+    });
   });
 
   test('「计划收集」折叠区已下线，计划中的链只留在未收集清单里', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { GRADE_BODY, GRADE_VOICE, type MotherGroup, type PetGrade, type TargetMode } from '../domain/petFilters';
 import type { OwnedPet } from '../domain/types';
 import { species as catalogSpecies } from '../data/catalog';
@@ -11,12 +11,11 @@ import {
 } from '../domain/motherCriteria';
 import { useLandscape, useTabletLandscape, useViewportWidth, useWideLandscape } from './useWideLandscape';import { PetAvatar } from './PetAvatar';
 import { PetCardLayout, type PetCardStatus } from './PetCardLayout';
-import { shouldUseThreeColumnsEstimated } from './motherColumnLayout';
 import {
   eggGroupRowCapacity,
 } from './motherEggGroupPacking';
 import { SearchField } from './primitives/SearchField';
-import { InlineMultiSelect } from './primitives/InlineMultiSelect';
+import { EggGroupTile } from './primitives/EggGroupTile';
 import { useNoScrollThrough } from './primitives/useNoScrollThrough';
 import { SegmentedControl } from './primitives/SegmentedControl';
 import { setPersonalQuery, usePersonalList } from './listViewStore';
@@ -220,7 +219,7 @@ export function MotherView({
     ? Math.max(0, viewportWidth - filterRailWidth)
     : viewportWidth;
   /** 排版用的容量：按左栏实际宽度算，展开筛选时少排几列，卡片不被压扁。 */
-  const eggGroupCapacity = eggGroupRowCapacity({ landscape, viewportWidth: usableForCards });
+  const eggGroupCapacity = eggGroupRowCapacity({ landscape, viewportWidth: usableForCards, baseCardWidth: cardBaseWidth });
   const initialSections = wideLandscape
     ? 10
     : tabletLandscape
@@ -643,50 +642,6 @@ export function MotherView({
   /** 目标组数内、还没挂上的：先用等高骨架占位（追加时页面不跳） */
   const pendingChainSections = chainSections.slice(mountedSections, requestedSections);
 
-  /**
-   * 三列蛋组（2026-11-21 用户口径）：收起筛选且屏幕够宽时，
-   * 只有「两列一屏放不下全部蛋组」才排三列；两列能一屏放下就保持两列大卡。
-   *
-   * P4（2026-11-27）：不再在 useLayoutEffect 里临时改两列、逐个
-   * getBoundingClientRect 量真实高度（≥1200px 宽横屏一次收起筛选要 149.5ms，
-   * 因为测量本身便宜但引起整页重排贵）。改用估算高度：分区高度 = header 30px
-   * + ceil(链数/4) × 108px，gap 固定 8px，列表顶部按视口 15% 估算。
-   *
-   * 仍然留在 useLayoutEffect：估算只是算术，不读 DOM 就不会强制重排；
-   * 放回 layout 阶段才能保持「收起/展开筛选时列数在第一帧就是对的」，不会 2 列闪一下再跳 3 列。
-   */
-  const [threeColumns, setThreeColumns] = useState(false);
-  const [layoutTick, setLayoutTick] = useState(0);
-  const chainListRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const onResize = () => setLayoutTick((tick) => tick + 1);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  useLayoutEffect(() => {
-    if (!filterCollapsed || chainFilter === 'collecting') {
-      setThreeColumns(false);
-      return;
-    }
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      setThreeColumns(false);
-      return;
-    }
-    if (!window.matchMedia('(orientation: landscape) and (min-width: 1200px)').matches) {
-      setThreeColumns(false);
-      return;
-    }
-    // 2026-12-02：不再保留「显示更多蛋组」，所有组都会被挂上，只按估算高度决定三列
-    setThreeColumns(
-      shouldUseThreeColumnsEstimated({
-        sectionGroupCounts: chainSections.map((section) => section.groups.length),
-        viewportHeight: window.innerHeight,
-        listTopRatio: 0.15,
-      }),
-    );
-    // layoutTick 只在 resize 时变化，用于重算；chainListRef 不再需要读 DOM
-  }, [filterCollapsed, chainFilter, chainSections, layoutTick, plan.length]);
-
   /** 打开「未收集母本怎么补」悬浮窗：目标卡用当前目标奖牌，路线按本号优先找 */
   const openGapFor = (group: MotherGroup) => {
     if (!gapTarget) return;
@@ -726,25 +681,24 @@ export function MotherView({
           placeholder="搜索母本名称或图鉴号（支持进化链）"
           testId="mother-search"
         />
-        <InlineMultiSelect
+        <EggGroupTile
           label="蛋组筛选"
           values={eggGroupFilter}
           options={eggGroupOptions}
           onValuesChange={setEggGroupFilter}
           allLabel="全部蛋组"
-          unit="个蛋组"
           testId="mother-egg-group-filter"
           menuTestId="mother-egg-group-options"
           optionTestId={(value) => `mother-egg-filter-option-${value || 'all'}`}
-          align="right"
-          className="max-w-[116px] shrink-0"
+          className="shrink-0"
         />
       </div>
 
       {/* 2026-12-02 用户口径：母本与看板共用同一档奖牌，这里换档等于改看板 / 覆盖度的目标档位 */}
       <MotherCriteriaMedals testIdPrefix="mother-criteria" />
         <div className="flex flex-wrap items-center justify-between gap-1 px-1">
-          <span className="text-[11px] text-slate-400" data-testid="mother-chain-summary">
+          {/* 2026-12-14 设计检查：承载正文的统计数字原 slate-400 对比 2.45:1 */}
+          <span className="text-meta text-ink-muted" data-testid="mother-chain-summary">
             共 {matchedGroups.length} 条链 · 已收集 {collectedChainCount}
           </span>
           <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -755,7 +709,7 @@ export function MotherView({
                 setMotherCriteria({ ...criteria, recommendedNatures: criteria.recommendedNatures !== true })
               }
               data-testid="mother-recommended-only"
-              className={`min-h-[28px] rounded-lg border px-1.5 text-[11px] ${
+              className={`min-h-[28px] rounded-lg border px-1.5 text-meta ${
                 criteria.recommendedNatures
                   ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-700'
                   : 'border-slate-200 bg-white text-slate-500'
@@ -767,7 +721,7 @@ export function MotherView({
               type="button"
               onClick={() => setNatureEditorOpen(true)}
               data-testid="mother-nature-editor"
-              className="min-h-[28px] rounded-lg border border-slate-200 bg-white px-1.5 text-[11px] text-slate-500"
+              className="min-h-[28px] rounded-lg border border-slate-200 bg-white px-1.5 text-meta text-slate-500"
             >
               编辑推荐性格
             </button>
@@ -783,7 +737,7 @@ export function MotherView({
           {/* 2026-12-02：排序切换，仅未收集/已收集显示；收集中保持现状 */}
           {chainFilter !== 'collecting' ? (
             <div className="flex items-center gap-2 px-1 [&_button]:whitespace-nowrap" data-testid="mother-sort-bar">
-              <span className="text-[11px] text-slate-400">排序</span>
+              <span className="text-meta text-ink-muted">排序</span>
               <SegmentedControl
                 label="母本列表排序"
                 value={chainSort}
@@ -797,7 +751,7 @@ export function MotherView({
         </div>
         {otherFillCount > 0 && chainFilter === 'uncollected' ? (
           <p
-            className="mx-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] text-sky-700"
+            className="mx-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-meta text-sky-700"
             data-testid="mother-fill-summary"
           >
             未收集 {matchedGroups.length - collectedChainCount} · 其他号可补 {otherFillCount}
@@ -808,10 +762,8 @@ export function MotherView({
       <div className="collection-main space-y-2">
       {/* 链清单按蛋组分区，每行四只；收集中使用同一母本卡但不按蛋组分区 */}
       <section
-        ref={chainListRef}
         className="space-y-2"
         data-testid={chainFilter === 'collecting' ? 'mother-collecting-shell' : 'mother-chain-list'}
-        data-three-columns={threeColumns ? 'true' : undefined}
       >
         {chainFilter === 'collecting' ? (
           <MotherCollectingView
@@ -1047,7 +999,7 @@ function MotherEggRow({
         : 'uncollected';
 
   return (
-    <li data-testid="mother-chain-row" data-mother-status={cardStatus} className="min-w-0">
+    <li data-testid="mother-chain-row" data-mother-status={cardStatus} className="mother-card-slot min-w-0">
       <PetCardLayout
         name={eggName}
         number={number}
@@ -1062,6 +1014,7 @@ function MotherEggRow({
         naturesTestId="mother-card-natures"
         title={collected || !onOpenGap ? eggName : `${eggName} · 点卡片看怎么补`}
         onClick={collected ? undefined : onOpenGap}
+        // 2026-12-14 设计检查：底部按钮触区 44×44（视觉仍由 18px 融合条裁剪，不改变排布）
         footer={
           collected ? (
             <button
@@ -1073,7 +1026,7 @@ function MotherEggRow({
                 })
               }
               data-testid="mother-chain-open"
-              className="h-full w-full truncate bg-emerald-50 px-1 text-center text-[10px] font-medium leading-[18px] text-emerald-700"
+              className="h-full w-full truncate bg-emerald-50 px-1 text-center text-meta font-medium leading-[18px] text-emerald-700"
             >
               查看
             </button>
@@ -1085,7 +1038,7 @@ function MotherEggRow({
                 event.stopPropagation();
                 onTogglePlan();
               }}
-              className={`h-full w-full truncate px-1 text-center text-[10px] leading-[18px] ${
+              className={`h-full w-full truncate px-1 text-center text-meta leading-[18px] ${
                 planned
                   ? 'bg-sky-50 font-medium text-sky-700'
                   : 'bg-emerald-50 font-medium text-emerald-700'
@@ -1101,6 +1054,3 @@ function MotherEggRow({
     </li>
   );
 }
-
-
-

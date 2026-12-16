@@ -125,7 +125,8 @@ export function Profile({
   const envMeta = {
     test: { label: '内测', cls: 'border-orange-200 bg-orange-50 text-orange-600' },
     prod: { label: '正式', cls: 'border-slate-200 bg-slate-100 text-slate-500' },
-    custom: { label: '自定义', cls: 'border-sky-200 bg-sky-50 text-sky-600' },
+    // 2026-12-14 设计检查：sky-600 配 sky-50 仅 3.84:1，改语义 info（sky-700）
+    custom: { label: '自定义', cls: 'border-sky-200 bg-sky-50 text-info' },
   }[env];
   // 环境角标不再单独占右上角（2026-11-21）：跟着版本信息走——有更新入口时在「检查更新」卡里，
   // 浏览器（没有壳）挂在底部版本号行上，两处只出现一份。
@@ -133,7 +134,7 @@ export function Profile({
     <span
       data-testid="env-badge"
       data-env={env}
-      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide ${envMeta.cls}`}
+      className={`shrink-0 rounded-full border px-2 py-0.5 text-meta font-semibold tracking-wide ${envMeta.cls}`}
     >
       {envMeta.label}
     </span>
@@ -170,7 +171,7 @@ export function Profile({
       type="button"
       onClick={backToProfile}
       data-testid="profile-section-data"
-      className="flex min-h-[44px] w-full items-center gap-1 px-1 text-left text-sm font-medium text-emerald-700 transition-colors active:bg-surface-sunken"
+      className="flex min-h-[44px] w-full items-center gap-1 px-1 text-left text-body font-medium text-emerald-700 transition-colors active:bg-surface-sunken"
     >
       ‹ 返回我的
     </button>
@@ -179,7 +180,10 @@ export function Profile({
   return (
     // 原型页面壳（2026-11-29 第三轮用户要求全站白底）：背景 #ffffff、左右 16px /
     // 上 12px / 下 20px、区块间距 10px（`gap-2.5`）
-    <main className="mx-auto min-h-dvh max-w-md space-y-2.5 bg-surface px-4 pb-5 pt-3">
+    <main
+      className="mx-auto min-h-dvh max-w-md space-y-2.5 bg-surface px-4 pb-5 pt-3"
+      data-testid="profile-page"
+    >
       {/* 切 section 的淡入（2026-11-28 FX1 ④）：120ms 只做透明度，不做位移——位移会和滚动打架。
           key 跟着 section 换，等于换一个容器让动画重播；容器本身沿用原来的 space-y-3，不改版式。 */}
       <div key={section} data-testid="profile-section-fade" className="profile-section-fade space-y-2.5">
@@ -219,7 +223,7 @@ export function Profile({
         <section className="flex items-center justify-between gap-2 rounded-2xl bg-white p-4 shadow-sm" data-testid="app-update-card">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <p className="text-sm font-semibold text-slate-800">检查更新</p>
+              <p className="text-body font-semibold text-slate-800">检查更新</p>
               {envBadge}
             </div>
             <p className="text-xs text-slate-500">当前版本 {update.current || '—'}</p>
@@ -250,10 +254,11 @@ export function Profile({
         data-testid="app-version"
         onClick={onVersionTap}
       >
-        <span className="text-caption text-ink-faint">版本 {__APP_BUILD__}</span>
+        {/* 2026-12-14 设计检查：版本号 / 分隔符原 ink-faint 对比 2.56:1 */}
+        <span className="text-caption text-ink-muted">版本 {__APP_BUILD__}</span>
         {updateSupported ? null : (
           <>
-            <span aria-hidden className="text-caption text-ink-faint">
+            <span aria-hidden className="text-caption text-ink-muted">
               ·
             </span>
             {envBadge}

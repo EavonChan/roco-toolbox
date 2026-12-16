@@ -43,7 +43,20 @@ async function bootstrap(): Promise<void> {
     // @ts-expect-error 虚拟模块由 tools/annotator/vite-plugin.mjs 构建期提供，不在 src 里、没有 d.ts
     await import('virtual:roco-annotator');
   }
-  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('mock')) {
+  /**
+   * 局域网开发包（手机 WebView 打开 http://<电脑IP>:5173/）默认也装一份假数据：
+   * 手机上的 dev 包本来就是看版式的，没有本地 /api 后端；不带 ?mock=group 时
+   * 四页蛋仓 / 集市全是空的，看不出卡片排布。桌面 localhost 仍需显式带 ?mock=group；
+   * 任意环境带 ?mock=0 可关闭。生产构建 DEV=false，分支不会进包。
+   */
+  const devSearch = new URLSearchParams(window.location.search);
+  const mockParam = devSearch.get('mock');
+  const lanDevHost = window.location.hostname !== 'localhost'
+    && window.location.hostname !== '127.0.0.1'
+    && window.location.hostname !== '::1';
+  const mockEnabled = import.meta.env.DEV && mockParam !== '0'
+    && (mockParam !== null || lanDevHost);
+  if (mockEnabled) {
     await import('./dev/mockGroup').then((module) => module.installGroupMock());
   }
   const root = createRoot(document.getElementById('root')!);

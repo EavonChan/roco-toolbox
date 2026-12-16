@@ -3,11 +3,15 @@
 @media (orientation: landscape) {
   .rail-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 13rem 2.6rem;
+    grid-template-columns: minmax(0, 1fr) 13rem 3.4rem;
     gap: 0.5rem;
     align-items: start;
   }
-  .rail-main { grid-column: 1; grid-row: 1; display: flex; min-width: 0; flex-direction: column; gap: 0.5rem; }
+  .rail-main {
+    grid-column: 1; grid-row: 1; display: flex; min-width: 0; flex-direction: column; gap: 0.5rem;
+    /* 换蛋页各子页面主区上方留 10px 空位（2026-12-17 用户口径） */
+    padding-top: 10px;
+  }
   .rail-filters {
     grid-column: 2; grid-row: 1;
     display: flex; min-width: 0; flex-direction: column; gap: 0.5rem;
@@ -43,7 +47,7 @@
     border: 0; background: transparent; font-size: 11px; color: #475569;
   }
   .rail-nav-item[aria-pressed="true"] { color: #047857; font-weight: 700; }
-  .rail-nav-count { font-size: 9px; font-weight: 400; line-height: 1.2; color: #94a3b8; }
+  .rail-nav-count { font-size: 10px; font-weight: 400; line-height: 1.2; color: #64748b; }
   .rail-nav { display: flex; width: 100%; flex-direction: column; align-items: stretch; gap: 0; }
   .rail-nav-item + .rail-nav-item { border-top: 1px solid #e2e8f0; }
   /* 筛选开关是标题栏里唯一保留按钮样式的项 */
@@ -59,25 +63,58 @@
     font-weight: 600;
   }
   .rail-layout[data-has-filters="false"],
-  .rail-layout[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr) 2.6rem; }
+  .rail-layout[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr) 3.4rem; }
   .rail-layout[data-collapsed="true"] .rail-filters { display: none; }
   .rail-layout[data-has-filters="false"] .rail-aside,
   .rail-layout[data-collapsed="true"] .rail-aside { grid-column: 2; }
 
   .rail-layout[data-has-filters="false"],
-  .rail-layout[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr) 2.6rem; }
+  .rail-layout[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr) 3.4rem; }
 }
 
 @media (orientation: landscape) and (min-width: 1000px) {
-  .rail-layout { grid-template-columns: minmax(0, 1fr) 14rem 2.6rem; }
+  .rail-layout { grid-template-columns: minmax(0, 1fr) 14rem 3.4rem; }
   .rail-layout[data-has-filters="false"],
-  .rail-layout[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr) 2.6rem; }
+  .rail-layout[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr) 3.4rem; }
 }
 @media (orientation: landscape) {
   /* 换蛋页的需求卡：竖屏三列 ≈ 7.6rem，横屏保持这个宽度、多出来的宽度换列数 */
   .rail-layout .egg-demand-grid {
-    --demand-card-w: 7.6rem;
-    grid-template-columns: repeat(auto-fill, var(--demand-card-w));
-    justify-content: start;
+    /* 2026-12-17 用户口径：手机横屏取消 1.5 倍放大，保持竖屏原始卡宽；
+       大横屏（≥1200px）见下面的 1.5 倍规则。 */
+    --demand-scale: 1;
+    --demand-card-w: calc(7.6rem * var(--demand-scale));
+    --demand-card-h: calc(121px * var(--demand-scale));
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: flex-start;
+    /* 2026-12-17 用户口径：卡片四周间距 +5px */
+    gap: calc(0.25rem + 5px);
+  }
+  /* 卡片槽位按放大后的尺寸占位；末行同样从左侧开始排列（2026-12-17 用户口径） */
+  .rail-layout .egg-demand-grid > .egg-demand-slot {
+    flex: 0 0 var(--demand-card-w);
+    width: var(--demand-card-w);
+    height: var(--demand-card-h);
+  }
+  .rail-layout .egg-demand-slot > .pet-card-portrait {
+    width: 7.6rem;
+    height: 121px;
+    transform: scale(var(--demand-scale));
+    transform-origin: top left;
+  }
+}
+
+/* 计划收集需求卡槽位：竖屏铺满四列，横屏见上面的 1.5 倍放大规则 */
+.egg-demand-slot { min-width: 0; }
+.egg-demand-slot > .pet-card-portrait { width: 100%; }
+
+@media (orientation: landscape) and (min-width: 1200px) {
+  /* 大横屏：需求卡整体放大 1.5 倍（宽高一起缩放，比例不变） */
+  .rail-layout .egg-demand-grid {
+    --demand-scale: 1.5;
+    --demand-card-w: calc(7.6rem * var(--demand-scale));
+    --demand-card-h: calc(121px * var(--demand-scale));
   }
 }
