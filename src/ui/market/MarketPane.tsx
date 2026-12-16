@@ -30,6 +30,7 @@ export function MarketPane({
   initialTab,
   onToggleListed,
   onOpenEggDetail,
+  sideCollapsed = false,
 }: {
   eggs: readonly WorkflowEgg[];
   me: string;
@@ -38,6 +39,8 @@ export function MarketPane({
   initialTab?: 'browse' | 'mine' | 'orders';
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
   onOpenEggDetail?: (egg: WorkflowEgg) => void;
+  /** 换蛋页横屏：蛋卡上方控件已移进右侧筛选列，由外层的「收起筛选」统一收起。 */
+  sideCollapsed?: boolean;
 }) {
   const local = marketStore.use();
   const server = useServerMarket(me || null);
@@ -110,6 +113,7 @@ export function MarketPane({
       now={Date.now()}
       busy={busy || (Boolean(me) && server.status === 'loading')}
       embedded
+      sideCollapsed={sideCollapsed}
       initialTab={initialTab}
       onOpenEggDetail={onOpenEggDetail}
       onChange={(next) => {

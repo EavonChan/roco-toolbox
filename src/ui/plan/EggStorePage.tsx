@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { SpeciesEntry } from '../../domain/types';
 import { GREEN_NEST_ICON, bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
 import { allNatureNames, targetNatureNames } from '../../data/catalog';
@@ -65,6 +66,10 @@ export interface EggStorePageProps {
   hiddenEggIds?: ReadonlySet<string>;
   /** 批量挂出的服务端接口位（S29）；未接时只走本地叠加层。 */
   onPublishListings?: (eggIds: readonly string[]) => void;
+  /** 换蛋页横屏：把蛋卡上方所有控件移进右侧筛选列，主区只留蛋卡。 */
+  sidePanel?: boolean;
+  /** 右侧筛选列已由外层的「收起筛选」收起。 */
+  sideCollapsed?: boolean;
 }
 
 /** 蛋仓工具行的本机记忆（C1 折叠 / C2 只看可上架），按账号分开。 */
@@ -134,6 +139,8 @@ export function EggStorePage({
   characterSelect,
   accountLabel,
   onPublishListings,
+  sidePanel = false,
+  sideCollapsed = false,
 }: EggStorePageProps) {
   const [tab, setTab] = useState<EggStoreTab>(initialTab);
   /** 2026-12-12：蛋仓 tab 内部的筛选（全部 / 自产 / 特殊）。 */
@@ -147,6 +154,8 @@ export function EggStorePage({
   const [notice, setNotice] = useState('');
   const parentPoolSafe = parentPool ?? [];
   const landscape = useLandscape();
+  const sideLandscape = sidePanel && landscape;
+  const [sideHost, setSideHost] = useState<HTMLElement | null>(null);
 
   const withServerListed = (egg: WorkflowEgg): WorkflowEgg => listedEggIds
     ? { ...egg, listed: listedEggIds.has(egg.id) || listedEggIds.has(egg.capturedEggId ?? '') }
@@ -225,7 +234,13 @@ export function EggStorePage({
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [activeKey, stockCount, birth.length, pending.length]);
+  }, [activeKey, stockCount, birth.length, pending.length, sideCollapsed, sideLandscape]);
+
+  const accountNode = accountLabel ? (
+    <span className="egg-store-account-slot relative flex shrink-0" data-testid="egg-store-account">
+      {accountLabel}
+    </span>
+  ) : null;
 
   const tabBar = (
     <div className="flex min-w-0 items-center gap-1">
@@ -271,16 +286,12 @@ export function EggStorePage({
           />
         </div>
       </div>
-      {accountLabel ? (
-        <span className="shrink-0" data-testid="egg-store-account">
-          {accountLabel}
-        </span>
-      ) : null}
+      {!sideLandscape ? accountNode : null}
     </div>
   );
 
-  const page = (
-    <div className="flex min-w-0 flex-col gap-2" data-testid="egg-store-page" data-tab={tab}>
+  const headerControls = (
+    <>
       {characterSelect ? <div className="flex min-w-0 items-center" data-testid="egg-store-character">{characterSelect}</div> : null}
       {tabBar}
       {stale ? (
@@ -289,30 +300,58 @@ export function EggStorePage({
         </p>
       ) : null}
       {notice ? <p role="status" data-testid="egg-store-notice" className="text-[11px] leading-4 text-emerald-700">{notice}</p> : null}
-      {tab === 'stock' ? (
-        <StockTab
-          eggs={stock}
-          filter={eggStockFilter}
-          accountId={accountId}
-          species={species}
-          onOpen={(id) => setSelectedId(id)}
-          onBatchList={() => setConfirm('list')}
-          busy={busy}
-        />
-      ) : tab === 'birth' ? (
-        <BirthTab
-          records={birth}
-          species={species}
-          onDelete={(id) => change(deleteBirthRecord(state, accountId, id))}
-        />
-      ) : (
-        <PendingTab
-          eggs={pending}
-          chuanwo={chuanwo}
-          species={species}
-          onOpenEgg={(id) => setSelectedId(id)}
-        />
-      )}
+    </>
+  );
+
+  const content = tab === 'stock' ? (
+    <StockTab
+      eggs={stock}
+      filter={eggStockFilter}
+      accountId={accountId}
+      species={species}
+      onOpen={(id) => setSelectedId(id)}
+      onBatchList={() => setConfirm('list')}
+      busy={busy}
+      sideMode={sideLandscape}
+      sideHost={sideHost}
+      accountSlot={sideLandscape ? accountNode : undefined}
+    />
+  ) : tab === 'birth' ? (
+    <BirthTab
+      records={birth}
+      species={species}
+      onDelete={(id) => change(deleteBirthRecord(state, accountId, id))}
+    />
+  ) : (
+    <PendingTab
+      eggs={pending}
+      chuanwo={chuanwo}
+      species={species}
+      onOpenEgg={(id) => setSelectedId(id)}
+    />
+  );
+
+  const page = sideLandscape ? (
+    <div
+      className="egg-store-landscape-shell min-w-0"
+      data-collapsed={sideCollapsed ? 'true' : 'false'}
+      data-testid="egg-store-page"
+      data-tab={tab}
+    >
+      <div className="egg-store-main flex min-w-0 flex-col gap-2" data-testid="egg-store-main">
+        {content}
+      </div>
+      {!sideCollapsed ? (
+        <aside className="egg-store-side-filters" data-testid="egg-store-side-filters">
+          {headerControls}
+          <div ref={setSideHost} />
+        </aside>
+      ) : null}
+    </div>
+  ) : (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="egg-store-page" data-tab={tab}>
+      {headerControls}
+      {content}
     </div>
   );
 
@@ -404,6 +443,9 @@ function StockTab({
   onOpen,
   onBatchList,
   busy,
+  sideMode = false,
+  sideHost = null,
+  accountSlot,
 }: {
   eggs: readonly WorkflowEgg[];
   filter: 'all' | 'self-bred' | 'special';
@@ -412,6 +454,9 @@ function StockTab({
   onOpen: (id: string) => void;
   onBatchList: () => void;
   busy: boolean;
+  sideMode?: boolean;
+  sideHost?: HTMLElement | null;
+  accountSlot?: ReactNode;
 }) {
   // 2026-12-08 标注：折叠同种蛋；展开的子卡按「右侧放得下就放右侧」的规则排
   const [tools, setTools] = useState<EggStockTools>(() => readTools(accountId));
@@ -444,84 +489,84 @@ function StockTab({
   };
 
   const cardOf = (egg: WorkflowEgg) => (
-    <StockCard key={egg.id} egg={egg} species={species} onOpen={onOpen} />
+    <div key={egg.id} className="egg-card-slot">
+      <StockCard egg={egg} species={species} onOpen={onOpen} />
+    </div>
   );
 
-  /** 一行最多 4 格；组卡展开时按「右侧空位」决定子卡放哪 */
-  const rows: ReactNode[][] = [];
-  let row: ReactNode[] = [];
-  const flush = () => {
-    if (row.length) {
-      rows.push(row);
-      row = [];
-    }
-  };
-
+  /** 竖屏四列；横屏由 CSS 按竖屏卡宽自动加列（组卡展开时子卡紧跟组卡顺排） */
+  const cells: ReactNode[] = [];
   if (!collapsed) {
     for (const egg of visibleEggs) {
-      row.push(cardOf(egg));
-      if (row.length === 4) flush();
+      cells.push(cardOf(egg));
     }
-    flush();
   } else {
     for (const { egg, count, group } of groupSameEggs(visibleEggs)) {
       if (count === 1) {
-        row.push(cardOf(egg));
-        if (row.length === 4) flush();
+        cells.push(cardOf(egg));
         continue;
       }
       const open = openGroups.has(egg.eggGameId);
       const groupCard = (
-        <GroupEggCard
-          key={egg.id}
-          egg={egg}
-          name={nameOf(species, egg.eggGameId)}
-          count={count}
-          open={open}
-          onToggle={() => toggleGroup(egg.eggGameId)}
-        />
+        <div key={egg.id} className="egg-card-slot">
+          <GroupEggCard
+            egg={egg}
+            name={nameOf(species, egg.eggGameId)}
+            count={count}
+            open={open}
+            onToggle={() => toggleGroup(egg.eggGameId)}
+          />
+        </div>
       );
       if (!open) {
-        row.push(groupCard);
-        if (row.length === 4) flush();
+        cells.push(groupCard);
         continue;
       }
-      // 点开组卡：组卡留在当前行，子卡紧接其后顺排，整页不留空位（2026-12-08）
-      row.push(groupCard);
+      // 点开组卡：组卡后面紧跟子卡顺排，整页不留空位（2026-12-08）
+      cells.push(groupCard);
       for (const child of group) {
-        row.push(cardOf(child));
-        if (row.length === 4) flush();
+        cells.push(cardOf(child));
       }
     }
-    flush();
   }
 
-  return (
-    <div className="flex min-w-0 flex-col gap-2" data-testid="egg-stock-page">
-      <div data-testid="egg-stock-search">
-        <input
-          type="search"
-          value={stockQuery}
-          onChange={(event) => setStockQuery(event.target.value)}
-          placeholder="搜索蛋名"
-          aria-label="搜索蛋名"
-          className="min-h-[32px] w-full rounded-lg border border-slate-200 px-2 text-[12px] text-slate-700 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100"
-        />
-      </div>
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="sm" variant="secondary" busy={busy} data-testid="egg-batch-list" onClick={onBatchList}>
-            批量挂出
-          </Button>
+  const controls = (
+    <>
+      <div className="flex items-center gap-1.5" data-testid="egg-stock-search-row">
+        <div className="min-w-0 flex-1" data-testid="egg-stock-search">
+          <input
+            type="search"
+            value={stockQuery}
+            onChange={(event) => setStockQuery(event.target.value)}
+            placeholder="搜索蛋名"
+            aria-label="搜索蛋名"
+            className="min-h-[32px] w-full rounded-lg border border-slate-200 px-2 text-[12px] text-slate-700 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+          />
         </div>
-        <div className="flex items-center gap-1.5">
+        {accountSlot ?? null}
+      </div>
+      <div
+        className={sideMode ? 'flex flex-col items-stretch gap-1.5' : 'flex items-center justify-between gap-1.5'}
+        data-testid="egg-stock-toolbar"
+      >
+        <Button
+          size="sm"
+          variant="secondary"
+          busy={busy}
+          data-testid="egg-batch-list"
+          className={sideMode ? 'w-full' : undefined}
+          onClick={onBatchList}
+        >
+          批量挂出
+        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <button
             type="button"
             role="switch"
             aria-checked={onlyTradable}
             data-testid="egg-stock-only-tradable"
             onClick={() => setTools((current) => ({ ...current, onlyTradable: !current.onlyTradable }))}
-            className={`min-h-[24px] whitespace-nowrap rounded-[6px] border px-1.5 text-[9px] leading-none ${
+            className={`min-h-[24px] whitespace-nowrap rounded-[6px] border px-1.5 text-[10px] leading-none ${
               onlyTradable
                 ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
                 : 'border-slate-200 bg-white text-slate-500'
@@ -536,7 +581,7 @@ function StockTab({
             aria-label={collapsed ? '展开同种蛋' : '折叠同种蛋'}
             data-testid="egg-stock-tools-toggle"
             onClick={() => setCollapsed((value) => !value)}
-            className="relative flex h-[24px] w-[64px] shrink-0 items-center overflow-hidden rounded-[6px] border border-slate-200 bg-slate-100 text-[9px] leading-none"
+            className="relative flex h-[24px] w-[64px] shrink-0 items-center overflow-hidden rounded-[6px] border border-slate-200 bg-slate-100 text-[10px] leading-none"
           >
             <span
               aria-hidden
@@ -553,24 +598,29 @@ function StockTab({
           </button>
         </div>
       </div>
+    </>
+  );
+
+  return (
+    <>
+      {sideMode && sideHost ? createPortal(controls, sideHost) : null}
+      <div className="flex min-w-0 flex-col gap-2" data-testid="egg-stock-page">
+      {!sideMode ? controls : null}
       {visibleEggs.length ? (
         <div
-          className="egg-stock-grid flex flex-col gap-1"
+          className={`egg-stock-grid grid grid-cols-4 gap-1${cells.length > 0 && cells.length <= 4 ? ' is-sparse-cards' : ''}`}
           data-testid="egg-stock-grid"
           data-collapsed={collapsed ? 'true' : 'false'}
         >
-          {rows.map((cells, index) => (
-            <div key={index} className="grid grid-cols-4 gap-1" data-testid="egg-stock-row">
-              {cells}
-            </div>
-          ))}
+          {cells}
         </div>
       ) : (
         <p data-testid="egg-stock-empty" className="py-6 text-center text-xs text-slate-500">
           {eggs.length ? '没有可上架的蛋，关掉「只看可上架」看待标注' : '还没有采集到背包蛋'}
         </p>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -643,7 +693,7 @@ function GroupEggCard({
  * - `deriveBody` 只有蛋详情小卡传（2026-12-10 用户口径）：蛋没标体型时按物种蛋重区间推算奖牌；
  *   列表卡默认 false，行为完全不变。
  */
-export function StockCard({
+function StockCard({
   egg,
   species,
   onOpen,
@@ -679,7 +729,7 @@ export function StockCard({
     <>
       {/* 头部：左不可交易原因；右上角第一行性格（未知写「未知」）、下面竖排奖牌 */}
       <header className="flex w-full items-start justify-between gap-1 px-1 pt-1">
-        <span className="relative flex min-w-0 flex-col items-start gap-0.5">
+        <span className="flex min-w-0 flex-col items-start gap-0.5">
           {/* 2026-12-08：自产角标放左上角 */}
           {egg.provenance === 'self-bred' ? (
             <span
@@ -730,7 +780,7 @@ export function StockCard({
               src={GREEN_NEST_ICON}
               alt="绿窝"
               title="绿窝"
-              className="pointer-events-none absolute left-0 top-full z-10 size-2.5 object-contain"
+              className="size-2.5 shrink-0 object-contain"
             />
           ) : null}
         </span>
@@ -764,7 +814,7 @@ export function StockCard({
           ×{count}
         </span>
       ) : null}
-      <div data-testid="egg-card-content" className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 pb-1 [&>*]:shrink-0">
+      <div className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 pb-1 [&>*]:shrink-0">
         <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} kind={egg.kind} itemConfId={egg.itemConfId} />
         <strong className="w-full truncate px-0.5 text-center text-[10.5px] leading-[13px]">{nameOf(species, egg.eggGameId)}</strong>
         <span data-testid="egg-card-measure" className="flex w-full flex-col items-center">
