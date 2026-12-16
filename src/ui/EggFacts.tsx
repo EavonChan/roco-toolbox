@@ -125,11 +125,11 @@ export function EggFacts({
               className="flex min-w-0 flex-col items-center rounded-md border border-slate-200 bg-slate-50 px-1 py-0.5"
               data-fact={label}
             >
-              <span className="text-[9px] leading-[12px] text-slate-400">{label}</span>
+              <span className="text-[10px] leading-[12px] text-slate-500">{label}</span>
               <span className="w-full truncate text-center text-[10.5px] leading-[14px] text-slate-700">{value}</span>
               {percent ? (
                 <span
-                  className="text-[9px] leading-[11px] text-slate-400"
+                  className="text-[10px] leading-[11px] text-slate-500"
                   data-testid="egg-fact-weight-percent"
                 >
                   {percent}

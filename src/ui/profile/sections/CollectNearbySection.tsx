@@ -55,11 +55,13 @@ const CARD =
   'h-full min-h-[104px] cursor-pointer text-left transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const CHIP = 'inline-flex min-h-5 shrink-0 items-center rounded-chip border border-line bg-surface px-1.5 text-caption font-semibold text-ink-muted';
 const CHIP_ON = 'inline-flex min-h-5 shrink-0 items-center rounded-chip border border-accent-line bg-accent-soft px-1.5 text-caption font-semibold text-accent-strong';
+// 2026-12-16：单次 / 持续采集按钮高度恢复原值（min-h-8 = 32px），撤销 12-14 的 44px 触区增高
 const BTN_WIDE =
   'inline-flex min-h-8 w-full items-center justify-center rounded-tile border border-accent-line bg-surface px-s2 text-meta font-semibold text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60';
 const BTN_WARN =
   'inline-flex min-h-8 w-full items-center justify-center rounded-tile border border-warn-line bg-warn-soft px-s2 text-meta font-semibold text-warn transition-colors active:bg-warn-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warn';
 const CARD_PANEL = 'mt-2.5 rounded-card border border-line bg-surface p-s3 shadow-card';
+// 2026-12-16：战斗 / 跑图小分段高度恢复原值（py-1），撤销 12-14 的 44×44 触区增高
 const SEG_BASE = 'flex-1 rounded-sm py-1 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const SEG_ON = `${SEG_BASE} bg-surface font-semibold text-accent-strong shadow-card`;
 const SEG_OFF = `${SEG_BASE} text-ink-muted`;

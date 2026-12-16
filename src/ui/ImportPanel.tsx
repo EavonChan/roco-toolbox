@@ -1,12 +1,23 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CATALOG_VERSION } from '../data/catalog';
-import { backupFileName, buildBackup } from '../domain/backup';
+import {
+  backupFileName,
+  buildBackup,
+  isToolboxBackup,
+  mergeSnapshots,
+  parseToolboxBackup,
+} from '../domain/backup';
 import { shareToNative } from '../share/nativeShare';
 import { useSnapshots } from './useSnapshots';
-import { getTargetMode } from './targetModeStore';
-import { getMotherPlan } from './motherPlanStore';
+import { adoptBackupTargetMode, getTargetMode } from './targetModeStore';
+import { getMotherPlan, mergeMotherPlan } from './motherPlanStore';
 import { setImportMessage, useImportMessage } from './importMessageStore';
 import { SourceNotice } from './SourceNotice';
+import { writeSnapshots } from '../storage/snapshots';
+import { refreshSnapshots } from '../storage/snapshotStore';
+import { ingestCaptureFiles } from '../import/captureIngest';
+import { getImportOutcome } from './importOutcomeStore';
+import { detectCaptureFormat } from '../pcap/readCaptureFile';
 
 /**
  * 「设置」里的数据与来源（2026-11-28 CLEAN2）。
@@ -23,6 +34,73 @@ export function ImportPanel() {
   const dataMessage = useImportMessage();
   // 导出是低频操作：默认收起，避免设置里一进来就是一排按钮
   const [moreOpen, setMoreOpen] = useState(false);
+  const devInputRef = useRef<HTMLInputElement>(null);
+  const [devMessage, setDevMessage] = useState<string | null>(null);
+  const [devError, setDevError] = useState<string | null>(null);
+
+  /**
+   * dev 版专用的文件导入（2026-12-16 用户要求）：生产构建里入口不渲染，本函数也不会被调用。
+   * 自动区分两类 JSON：
+   * - 小布助手备份（type=roco-toolbox-backup）：合并导入，本地独有账号保留，并采用备份里的目标模式 / 收集计划；
+   * - 抓包文件（.pcap 或抓包 JSON）：走 `ingestCaptureFiles`，按账号身份替换该账号快照。
+   */
+  const handleDevImport = async (file: File) => {
+    setDevMessage(`正在导入 ${file.name}…`);
+    setDevError(null);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const format = detectCaptureFormat(bytes);
+      if (format === 'pcapng') {
+        throw new Error('这是 PCAPNG 格式的抓包，暂时只支持 .pcap：请在采集器里选择 .pcap 文件');
+      }
+      // .pcap 是二进制抓包：不经过 JSON 解析，直接交给采集链路按魔数解码（Worker 内解析）
+      if (format === 'pcap') {
+        const imported = await ingestCaptureFiles({ files: [file], snapshots });
+        if (!imported) {
+          throw new Error(getImportOutcome().message ?? '抓包数据解析失败');
+        }
+        setDevMessage(`已导入 ${file.name}：${imported.length} 个账号`);
+        return;
+      }
+      let raw: unknown;
+      try {
+        raw = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+      } catch {
+        throw new SyntaxError('invalid json');
+      }
+      if (isToolboxBackup(raw)) {
+        const backup = parseToolboxBackup(raw);
+        const merged = mergeSnapshots(snapshots, backup.accounts);
+        await writeSnapshots(merged.snapshots);
+        await refreshSnapshots();
+        adoptBackupTargetMode(backup.targetMode);
+        const addedPlan = mergeMotherPlan(backup.motherPlan ?? []);
+        setDevMessage(
+          `已合并 ${file.name}：新增 ${merged.added.length} · 更新 ${merged.updated.length} · 保留本地 ${merged.kept.length}` +
+            (addedPlan > 0 ? ` · 新增计划 ${addedPlan}` : ''),
+        );
+        return;
+      }
+      const imported = await ingestCaptureFiles({
+        files: [file],
+        snapshots,
+        readFile: async () => raw,
+      });
+      if (!imported) {
+        throw new Error(getImportOutcome().message ?? '抓包数据解析失败');
+      }
+      setDevMessage(`已导入 ${file.name}：${imported.length} 个账号`);
+    } catch (error) {
+      setDevMessage(null);
+      setDevError(
+        error instanceof SyntaxError
+          ? '文件格式无法识别：请选择 .pcap 抓包文件、抓包 JSON 或小布助手备份 JSON'
+          : error instanceof Error
+            ? error.message
+            : '导入失败',
+      );
+    }
+  };
 
   /** 导出：把本机全部账号数据打包，优先「分享」出去（网页 navigator.share / 壳 JS Bridge），
    *  不支持时兜底下载文件。2026-10-04 用户拍板：APK 里 blob 下载被 WebView 忽略，
@@ -70,6 +148,54 @@ export function ImportPanel() {
 
   return (
     <div className="space-y-3" data-testid="import-settings">
+      {import.meta.env.DEV ? (
+        <section className="rounded-2xl bg-white shadow-sm" data-testid="import-dev-json">
+          <div className="space-y-2 px-3 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-600">导入 JSON / pcap</p>
+                <p className="text-xs text-ink-muted">仅开发版 · 支持备份 JSON、抓包 JSON 与 .pcap</p>
+              </div>
+              <button
+                type="button"
+                data-testid="import-dev-json-button"
+                onClick={() => devInputRef.current?.click()}
+                className="min-h-[44px] shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700"
+              >
+                选择文件
+              </button>
+            </div>
+            <input
+              ref={devInputRef}
+              type="file"
+              accept=".json,.pcap,.pcapng,application/json,application/vnd.tcpdump.pcap"
+              className="hidden"
+              data-testid="import-dev-json-input"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                // 先让 handleDevImport 启动文件读取，再清空 input。
+                // Android WebView 返回的是 content:// URI：清空 input 会释放该 URI 的读取授权，
+                // 先清空会导致后续 file.arrayBuffer() 失败（JSON / pcap 都读不到）。
+                const input = event.target;
+                void handleDevImport(file).finally(() => {
+                  input.value = '';
+                });
+              }}
+            />
+            {devMessage ? (
+              <p className="break-all text-xs text-emerald-700" data-testid="import-dev-json-message">
+                {devMessage}
+              </p>
+            ) : null}
+            {devError ? (
+              <p className="break-all text-xs text-red-600" data-testid="import-dev-json-error">
+                {devError}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
       <section className="rounded-2xl bg-white shadow-sm" data-testid="import-more">
         <button
           type="button"
@@ -79,7 +205,7 @@ export function ImportPanel() {
           className="flex min-h-[36px] w-full items-center justify-between px-3 text-left text-sm font-medium text-slate-500"
         >
           <span>更多（导出）</span>
-          <span className="text-xs text-slate-300" aria-hidden>
+          <span className="text-xs text-ink-muted" aria-hidden>
             {moreOpen ? '▲' : '▼'}
           </span>
         </button>
@@ -94,7 +220,7 @@ export function ImportPanel() {
             >
               导出全部数据
             </button>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-ink-muted">
               导出只用于离线备份 / 排障；本应用不能再导入，换设备请用同账号登录同步。
             </p>
             {dataMessage ? (

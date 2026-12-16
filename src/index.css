@@ -62,6 +62,14 @@ span {
 /* 折叠控件默认只在横屏出现（竖屏仍是原来的单列布局） */
 .collection-rail-toggle { display: none; }
 
+/* EC1（2026-12-15）：收集页精灵背包无数据空态整块居中，沿用家园同款口径；
+   全局规则使横屏 / 竖屏都生效，不改 .home-empty-center 原有值以免影响家园页。 */
+.collection-empty-center {
+  display: flex; align-items: center; justify-content: center;
+  min-height: calc(100dvh - 2.5rem);
+}
+.collection-empty-center > * { width: min(26rem, 100%); }
+
 /* ==========================================================================
    横屏 / 平板适配（2026-11-21）
    竖屏完全不受影响：所有规则都包在 (orientation: landscape) 里。
@@ -154,6 +162,8 @@ span {
     grid-column: 1; grid-row: 1;
     min-width: 0; min-height: 0; height: 100%;
     display: flex; flex-direction: column;
+    /* 看板主区上方留 10px 空位（2026-12-17 用户口径） */
+    padding-top: 10px;
   }
   .dashboard-narrow-switch {
     flex: 0 0 auto; display: flex; align-items: center; gap: 0.4rem;
@@ -176,7 +186,8 @@ span {
     padding: 0.45rem 0.3rem 0.5rem;
     background: rgb(var(--p-white));
     border-left: 1px solid rgb(var(--p-slate-200));
-    overflow: hidden;
+    /* 账号下拉从右栏向左弹出，不能被标题栏裁掉 */
+    overflow: visible;
   }
   main[data-testid="dashboard-page"][data-left-collapsed="true"] > .dashboard-rail {
     grid-column: 2;
@@ -198,8 +209,8 @@ span {
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-weight: 600;
   }
-  .dashboard-rail-account-more { font-size: 0.6rem; color: rgb(var(--p-slate-500)); }
-  .dashboard-rail-account-count { font-size: 0.62rem; color: rgb(var(--p-slate-500)); }
+  .dashboard-rail-account-more { font-size: 11px; color: rgb(var(--p-slate-500)); }
+  .dashboard-rail-account-count { font-size: 11px; color: rgb(var(--p-slate-500)); }
   .dashboard-rail-toggle {
     flex: 0 0 auto;
     display: flex; align-items: center; justify-content: center;
@@ -224,32 +235,6 @@ span {
   }
   .dashboard-rail-item[aria-pressed="true"] {
     border-color: rgb(var(--p-emerald-500)); background: rgb(var(--p-emerald-50)); color: rgb(var(--p-emerald-700)); font-weight: 600;
-  }
-
-  /* 右栏收起后主区很宽：配窝卡一行两组（2026-11-21 用户口径） */
-  main[data-testid="dashboard-page"][data-left-collapsed="true"]
-    .dashboard-narrow-scroll [data-testid="breed-list"],
-  main[data-testid="dashboard-page"][data-left-collapsed="true"]
-    .dashboard-narrow-scroll [data-testid="mother-high"],
-  main[data-testid="dashboard-page"][data-left-collapsed="true"]
-    .dashboard-narrow-scroll [data-testid="mother-low"] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    align-items: start;
-  }
-  main[data-testid="dashboard-page"][data-left-collapsed="true"]
-    .dashboard-narrow-scroll [data-testid="breed-list"] > *,
-  main[data-testid="dashboard-page"][data-left-collapsed="true"]
-    .dashboard-narrow-scroll [data-testid="mother-high"] > *,
-  main[data-testid="dashboard-page"][data-left-collapsed="true"]
-    .dashboard-narrow-scroll [data-testid="mother-low"] > * {
-    margin-top: 0 !important;
-    min-width: 0;
-  }
-  main[data-testid="dashboard-page"][data-left-collapsed="true"]
-    .dashboard-narrow-scroll .shared-stud-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 
   /* ---- 收集：右侧纵向视图栏（账号 / 精灵背包 / 母本 / 种公）常驻，不参与折叠 ----
@@ -291,7 +276,7 @@ span {
   /* 卡头标签换行时自动缩字号，避免把卡顶撑高（2026-11-21 用户口径） */
   [data-testid="home-pair-head"],
   [data-testid="home-pair-head-extra"] {
-    font-size: 10px; line-height: 1.3; gap: 0.2rem;
+    font-size: 0.625rem; line-height: 1.3; gap: 0.2rem;
   }
   [data-testid="home-pair-head"] span,
   [data-testid="home-pair-head-extra"] span {
@@ -344,19 +329,17 @@ span {
     nav[aria-label="收集视图"] > div > button { min-height: 2.4rem; font-size: 0.76rem; }
     nav[aria-label="收集视图"] [data-testid="account-filter-summary"] { min-height: 2.2rem; }
   }
-  /* 账号下拉从栏里向左弹出，不能被屏幕右缘裁掉 */
-  nav[aria-label="收集视图"] #account-filter-options {
-    left: auto; right: calc(100% + 0.4rem); top: 0; margin-top: 0;
-    width: 16rem; max-width: 70vw;
-  }
   .collection-layout {
     display: grid;
-    /* 2026-12-09：横屏右栏按朋友实测固定 213px（替换旧的约 20rem） */
-    grid-template-columns: minmax(0, 1fr) 213px;
+    /* 2026-12-14 用户口径：右栏随屏幕宽度变化（下限 213px 保留现有观感，上限 320px 防过宽） */
+    grid-template-columns: minmax(0, 1fr) clamp(213px, 20vw, 320px);
     column-gap: 1rem; row-gap: 0;
     align-items: start;
   }
   .collection-main { grid-column: 1; grid-row: 1; min-width: 0; }
+  /* 收集页精灵背包主区上方留 10px 空位（2026-12-17 用户口径）；
+     仿真背包的筛选栏没有 collection-main，不受影响。 */
+  .collection-scope > main[data-testid="collection-inventory"] .collection-main { padding-top: 10px; }
   .collection-rail {
     grid-column: 2; grid-row: 1; min-width: 0; overflow-x: hidden;
     /* 筛选条件不跟左栏一起滚：右栏自己停在视口里，超高时栏内滚动（2026-11-21 用户口径） */
@@ -382,12 +365,12 @@ span {
    竖屏和窄横屏保持四列；1000px 起五列，1250px 起六列。 */
 @media (orientation: landscape) and (min-width: 1000px) {
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    grid-template-columns: repeat(auto-fill, 136px);
   }
 }
 @media (orientation: landscape) and (min-width: 1250px) {
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    grid-template-columns: repeat(auto-fill, 136px);
   }
 }
 
@@ -429,12 +412,9 @@ span {
   }
 }
 
-/* ---- 家园配窝卡：看横屏高度决定单列 / 双列（2026-11-22 用户口径） ----
-   手机横屏高度只有 360~540，一行两列少滚动；宽屏高度 720 以上空间够，保持单列。
-   宽度不到 760 时两列会横向溢出（每只卡 10rem 不压缩），所以仍回退单列。 */
-@media (orientation: landscape) and (max-height: 600px) and (min-width: 760px) {
-  /* 配窝卡按内容宽自动换行：三只一组的卡独占一行，两只一组的卡一行两列（2026-11-22 用户口径）。
-     外层容器要占满内容宽，否则 fit-content 会被最宽的三只卡撑成单列，两只的卡挤不到同一行。 */
+/* ---- 家园配窝卡：横屏一行尽量放下 4 张精灵卡（2026-12-17 用户口径） ----
+   两只组自动换行并排（2+2 = 4 张卡）；两个三只组各占一行，右侧两行空位竖排一个两只组。 */
+@media (orientation: landscape) {
   [data-testid="home-pair-cards"] { width: 100%; max-width: 100%; }
   [data-testid="home-pair-card-list"] {
     display: flex;
@@ -448,12 +428,8 @@ span {
   }
   /* space-y 的 margin 在横排里会把下一行整体压低，这里交回 row-gap 控制 */
   [data-testid="home-pair-card-list"] > * { margin-top: 0 !important; }
-}
-
-/* ---- 两列三只 + 右侧竖排两只（2026-11-22 用户口径） ----
-   手机横屏放不下两个三只组（473×2 > 714），但放得下「三只 + 竖排两只」（约 650）。
-   左侧正常往下排，竖排那只固定到第二列并跨前两行；更宽的屏走上面的自动换行。 */
-@media (orientation: landscape) and (max-height: 600px) and (min-width: 800px) and (max-width: 1080px) {
+  [data-testid="home-pair-card-list"] > [data-testid="home-pair-card"] { flex: 0 0 auto; }
+  /* 两列三只 + 右侧竖排两只：竖排那只固定到第二列并跨前两行 */
   [data-testid="home-pair-card-list"][data-layout="split"] {
     display: grid;
     grid-template-columns: max-content max-content;
@@ -480,13 +456,14 @@ span {
 @media (orientation: landscape) and (min-width: 1000px) {
   [data-testid="mother-chain-list"] {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     align-items: start;
   }
   [data-testid="mother-chain-list"] > * { margin-top: 0 !important; min-width: 0; }
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, 136px);
+    grid-auto-flow: row;
   }
 }
 
@@ -513,15 +490,7 @@ span {
   }
 }
 
-/* 收起筛选且屏幕够宽、两列一屏放不下全部蛋组时，母本蛋组排三列
-   （2026-11-21 用户口径；是否放不下由 MotherView 按真实高度判定）
-   3:2（1200px）也算够宽，实测三列能一屏放下全部蛋组。 */
-@media (orientation: landscape) and (min-width: 1200px) {
-  .collection-scope[data-rail-collapsed="true"]
-    [data-testid="mother-chain-list"][data-three-columns="true"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
+/* 2026-12-17 用户口径：移除母本蛋组的三列规则，收起筛选也不改成三列。 */
 
 /* 蛋详情里的实际父母：用配窝精灵卡，但固定卡宽、auto-fill 排几列，不随栏宽拉伸 */
 .egg-parent-grid {
@@ -530,6 +499,10 @@ span {
   gap: 0.25rem;
   justify-content: center;
 }
+
+/* 蛋卡外层槽位：竖屏铺满网格列；横屏在下面的媒体查询里固定等比放大尺寸 */
+.egg-card-slot { min-width: 0; }
+.egg-card-slot > * { width: 100%; }
 
 /* ==========================================================================
    家园 · 我的蛋仓（2026-11-22 用户口径）
@@ -618,6 +591,81 @@ span {
     --egg-card-w: 5.1rem;
     grid-template-columns: repeat(auto-fill, var(--egg-card-w));
     justify-content: start;
+  }
+
+  /* 换蛋页：集市 / 货架 / 订单 / 蛋仓横屏时，主区只摆蛋卡，原卡片上方控件
+     全部收进右侧筛选列；卡片固定竖屏宽度 5.1rem，多出来的宽度只换列数，
+     不把卡片拉宽（2026-12-17 用户口径）。 */
+  .market-landscape-shell,
+  .egg-store-landscape-shell {
+    display: grid;
+    gap: 0.5rem;
+    align-items: start;
+  }
+  /* 订单状态有 5 个按钮（全部/待确定/待交付/已完成/已取消），筛选列放宽到 16rem，
+     保证每个按钮文本一行放下、不挤压蛋卡主区过多。 */
+  .market-landscape-shell { grid-template-columns: minmax(0, 1fr) 16rem; }
+  .egg-store-landscape-shell { grid-template-columns: minmax(0, 1fr) 13rem; }
+  .market-main,
+  .egg-store-main { grid-column: 1; grid-row: 1; min-width: 0; }
+  .market-side-filters,
+  .egg-store-side-filters {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 0.15rem;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.4rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #fff;
+  }
+  .market-landscape-shell[data-collapsed="true"],
+  .egg-store-landscape-shell[data-collapsed="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .market-landscape-shell[data-collapsed="true"] .market-side-filters,
+  .egg-store-landscape-shell[data-collapsed="true"] .egg-store-side-filters {
+    display: none;
+  }
+  .market-landscape-shell .market-card-grid,
+  .egg-store-landscape-shell .egg-stock-grid {
+    /* 竖屏基准 5.1rem × 119px；横屏整体等比放大 1.22 倍（约 99.6×145px），
+       外形比例不变，只用多余宽度多排几列。主区用 flex 换行，卡片左对齐不居中。 */
+    --card-scale: 1.22;
+    --egg-card-w: calc(5.1rem * var(--card-scale));
+    --egg-card-h: calc(119px * var(--card-scale));
+    /* 2026-12-17 用户口径：卡片四周间距 +5px */
+    --card-gap: calc(0.25rem + 5px);
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: flex-start;
+    gap: var(--card-gap);
+    /* 2026-12-17 用户口径：横屏一行最多 8 张蛋卡，再多就换行；卡片比例不变。 */
+    max-width: calc(8 * var(--egg-card-w) + 7 * var(--card-gap));
+    margin-inline: 0;
+  }
+  .market-landscape-shell [data-testid="market-grid"] { --card-gap: calc(0.375rem + 5px); }
+  /* 放大时整张卡（头像 / 名字 / 奖牌 / 内边距）一起等比缩放 */
+  .egg-card-slot {
+    position: relative;
+    width: var(--egg-card-w, calc(5.1rem * 1.22));
+    height: var(--egg-card-h, calc(119px * 1.22));
+    flex: none;
+  }
+  .egg-card-slot > * {
+    width: 5.1rem !important;
+    height: 119px !important;
+    transform: scale(var(--card-scale, 1.22));
+    transform-origin: top left;
   }
 }
 
@@ -723,11 +771,14 @@ main.mx-auto.max-w-md.collection-sim-page {
   display: none;
 }
 /* 右侧 1/3 比原背包筛选栏窄：允许主筛选行换行，别把「性格 / 蛋组」截掉 */
+.collection-rail [data-testid="inventory-primary-filters"],
 .inventory-filter-only [data-testid="inventory-primary-filters"] { flex-wrap: wrap; }
 /* 性格 / 蛋组单独占一行，两个瓦片各占一半，文字不竖排 */
+.collection-rail [data-testid="inventory-primary-filters"] > div:last-child,
 .inventory-filter-only [data-testid="inventory-primary-filters"] > div:last-child {
   flex: 0 0 100%; min-width: 0;
 }
+.collection-rail [data-testid^="filter-tile-"] span,
 .inventory-filter-only [data-testid^="filter-tile-"] span { white-space: nowrap; }
 /* 右侧不再显示「体型:」「声音:」字样；身高保留，并去掉身高行额外的左侧留白 */
 .inventory-filter-only [data-testid="height-filter-controls"] { padding-left: 0; }
@@ -1097,7 +1148,7 @@ main.mx-auto.max-w-md.collection-sim-page {
     height: 18px;
   }
   .pet-card-inventory [data-testid="pet-card-voice"] {
-    font-size: 8px;
+    font-size: 10px;
     line-height: 10px;
   }
 
@@ -1269,7 +1320,7 @@ main.mx-auto.max-w-md.collection-sim-page {
     justify-content: center;
     gap: 2px;
     width: 100%;
-    color: rgb(var(--p-slate-600));
+    color: rgb(var(--p-slate-500));
     font-size: 10px;
     line-height: 11px;
   }
@@ -1309,7 +1360,7 @@ main.mx-auto.max-w-md.collection-sim-page {
     .pet-card-inventory h3 { top: 44px; height: 13px; font-size: 11px; line-height: 13px; }
     .pet-card-inventory [data-testid="pet-card-details-row"] { top: 57px; }
     .pet-card-inventory [data-testid="pet-card-sizes"] { font-size: 10px; line-height: 12px; }
-    .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 10px; line-height: 11px; }
+    .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 9px; line-height: 11px; }
   }
   }
 }
@@ -1366,7 +1417,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   align-items: start;
   max-height: 72px;
   overflow: hidden;
-  font-size: 10px;
+  font-size: 7.5px;
   line-height: 1.15;
 }
 .pet-card-portrait .pc-left {
@@ -1403,7 +1454,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   border-radius: 2px;
   background: rgb(var(--p-sky-100));
   color: rgb(var(--p-sky-800));
-  font-size: 10px;
+  font-size: 7.5px;
   line-height: 1.25;
 }
 .pet-card-portrait .pc-voice {
@@ -1430,7 +1481,7 @@ main.mx-auto.max-w-md.collection-sim-page {
 }
 .pet-card-portrait .pc-gender {
   flex: 0 0 auto;
-  font-size: 10px;
+  font-size: 8.5px;
   line-height: 1;
   color: var(--pc-gender-c, rgb(var(--p-slate-500)));
 }
@@ -1605,9 +1656,9 @@ main.mx-auto.max-w-md.collection-sim-page {
    - 筛选页用 .inventory-filter-only 的紧凑版式（同仿真背包右栏）
    - 只作用于手机横屏（<1120 且 16:10 以上）；宽横屏保持已确认的 22rem 右栏 + 5/6 列
    ========================================================================== */
-@media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
+@media (orientation: landscape) {
   /* 2026-12-09：筛选栏宽度按朋友实测固定 213px（替换旧的 26.4% / 2.2fr） */
-  .collection-layout { grid-template-columns: minmax(0, 1fr) 213px; column-gap: 0; }
+  .collection-layout { grid-template-columns: minmax(0, 1fr) clamp(213px, 20vw, 320px); column-gap: 0; }
   .collection-layout > .inventory-filter-only {
     grid-column: 2; grid-row: 1;
     min-width: 0; height: 100dvh; overflow: hidden;
@@ -1649,18 +1700,32 @@ body:has(main[data-testid='dashboard-page']) {
 
 /* 2026-12-09：横屏第 3 行只有约 206px，身高/性格/蛋组三个入口压窄才能不折行 */
 @media (orientation: landscape) {
-  .collection-rail [data-testid="inventory-primary-filters"] {
+  /* 2026-12-14 用户口径：身高 / 性格 / 蛋组 一行三等分 */
+  .collection-rail [data-testid="inventory-primary-filters"],
+  .inventory-filter-only [data-testid="inventory-primary-filters"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.15rem;
-    flex-wrap: nowrap;
   }
-  .collection-rail [data-testid="inventory-primary-filters"] button {
+  .collection-rail [data-testid="inventory-primary-filters"] > div,
+  .inventory-filter-only [data-testid="inventory-primary-filters"] > div {
+    min-width: 0;
+    width: 100%;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] button,
+  .inventory-filter-only [data-testid="inventory-primary-filters"] button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
     font-size: 9px;
     padding-left: 0.25rem;
     padding-right: 0.25rem;
     gap: 0.15rem;
   }
-  .collection-rail [data-testid="inventory-primary-filters"] button span {
+  .collection-rail [data-testid="inventory-primary-filters"] button span,
+  .inventory-filter-only [data-testid="inventory-primary-filters"] button span {
     font-size: 9px;
+    min-width: 0;
   }
 }
 
@@ -1674,21 +1739,7 @@ body:has(main[data-testid='dashboard-page']) {
   .collection-rail [data-testid="inventory-row-1"] [data-testid="card-size-display"] {
     display: flex !important;
   }
-  .collection-rail [data-testid="inventory-primary-filters"] {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.15rem;
-  }
-  .collection-rail [data-testid="inventory-primary-filters"] > div {
-    display: contents;
-  }
-  .collection-rail [data-testid="inventory-primary-filters"] > div > div {
-    display: contents;
-  }
-  .collection-rail [data-testid="inventory-primary-filters"] button {
-    width: 100%;
-    justify-content: center;
-  }
+  /* 2026-12-14：改用手机横屏的换行布局，不再三等分 */
 }
 
 /* 2026-12-09：横屏第 1 行三项压窄，避免重置折行 */
@@ -1783,7 +1834,7 @@ body:has(main[data-testid='dashboard-page']) {
 }
 
 /* 2026-12-09：收集页筛选栏与仿真页同款盒模型（无内边距 + 1px 左边框），宽度与内容宽都对齐 */
-@media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
+@media (orientation: landscape) {
   .collection-layout > .inventory-filter-only,
   .collection-layout > .collection-rail {
     padding: 0;
@@ -1792,14 +1843,14 @@ body:has(main[data-testid='dashboard-page']) {
 }
 
 /* 2026-12-09：横屏收集页父容器与仿真页同宽（去掉左右内边距），列比例按仿真页 2.79:1 */
-@media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
+@media (orientation: landscape) {
   .collection-layout {
-    grid-template-columns: minmax(0, 1fr) 213px;
+    grid-template-columns: minmax(0, 1fr) clamp(213px, 20vw, 320px);
   }
 }
 
 /* 2026-12-09：精灵背包横屏与仿真背包对齐（右内边距 9px、筛选栏 0 内边距 + 1px 左边框、列 2.25:1） */
-@media (orientation: landscape) and (max-width: 1119px) and (min-aspect-ratio: 16/10) {
+@media (orientation: landscape) {
   body .collection-scope > main {
     padding-right: 0 !important;
   }
@@ -1809,7 +1860,7 @@ body:has(main[data-testid='dashboard-page']) {
     border-left: 1px solid rgb(var(--p-slate-200));
   }
   .collection-scope .collection-layout {
-    grid-template-columns: minmax(0, 1fr) 213px;
+    grid-template-columns: minmax(0, 1fr) clamp(213px, 20vw, 320px);
   }
 }
 
@@ -1863,4 +1914,705 @@ body:has(main[data-testid='dashboard-page']) {
 .roco-page-in { animation: roco-page-in 180ms ease-out backwards; }
 @media (prefers-reduced-motion: reduce) {
   .roco-page-in { animation: none; }
+}
+
+/* ==========================================================================
+   2026-12-17 用户标注：我的页设置列表移到右侧；收集页筛选按钮整体放大
+   ========================================================================== */
+@media (orientation: landscape) {
+  /* 我的页整体在可用宽度内居中（左侧仍让开 7rem 竖导航） */
+  main[data-testid="profile-page"] {
+    max-width: 82rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  [data-testid="profile-home"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 26vw, 22rem);
+    /* 2026-12-17 用户标注：左侧卡片上下贴合、右侧设置列表贴合左侧 */
+    column-gap: 0;
+    row-gap: 0;
+    align-items: start;
+  }
+  [data-testid="profile-home"] > [data-section="settings"] {
+    grid-column: 2;
+    /* 2026-12-17 用户标注：设置列表下移并与左侧三块卡片顶端、底端及总高度平齐 */
+    grid-row: 1 / span 3;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+  [data-testid="profile-home"] > [data-section="settings"] > [data-testid="profile-settings-list"] {
+    flex: 1 1 auto;
+  }
+  [data-testid="profile-home"] > :not([data-section="settings"]) {
+    grid-column: 1;
+  }
+}
+
+/* 收集页精灵背包：筛选区全部按钮放大（2026-12-17 用户标注）。
+   覆盖前面为窄栏写的 9px / 18~23px 压缩规则：按钮至少 32px 高、字号 11px。 */
+@media (orientation: landscape) {
+  .collection-rail [data-testid="pet-filters"] button,
+  .collection-rail [data-testid^="filter-panel-"] button {
+    min-height: 32px;
+    font-size: 11px;
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+  }
+  .collection-rail [data-testid="pet-filters"] button span,
+  .collection-rail [data-testid^="filter-panel-"] button span {
+    font-size: 11px;
+  }
+  .collection-rail [data-testid="inventory-row-1"],
+  .collection-rail [data-testid="inventory-row-2"] {
+    gap: 0.2rem;
+  }
+  .collection-rail [data-testid="inventory-row-1"] {
+    /* 百分比/数值 · 身高/体重 · 重置：放大后也必须同一行，不折行 */
+    flex-wrap: nowrap;
+  }
+  .collection-rail [data-testid="inventory-row-1"] button {
+    font-size: 10px;
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
+  }
+  .collection-rail [data-testid="inventory-row-1"] button span {
+    font-size: 10px;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] {
+    gap: 0.25rem;
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] button {
+    min-height: 34px;
+    font-size: 11px;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    gap: 0.15rem;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] button span {
+    font-size: 11px;
+  }
+  .collection-rail [data-testid^="filter-panel-"] [data-testid^="filter-opt-"] {
+    min-height: 30px;
+    font-size: 11px;
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+  }
+  .collection-rail [data-testid^="filter-panel-"] .grid {
+    gap: 0.2rem;
+  }
+  .collection-rail [data-testid="filter-panel-eggGroup"] .grid {
+    gap: 0.25rem;
+  }
+  .collection-rail [data-testid="filter-panel-eggGroup"] {
+    min-height: 0;
+  }
+  .collection-rail [data-testid="egg-group-match-mode"] button,
+  .collection-rail [data-testid="egg-group-match-mode"] > * {
+    min-height: 30px;
+    font-size: 10.5px;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+  .collection-rail [data-testid^="filter-nature-group-"] > div > div > button {
+    min-height: 30px;
+    font-size: 10.5px;
+    padding-left: 0.1rem;
+    padding-right: 0.1rem;
+  }
+  /* 性格浮层顶部四个控件四等分：手机横屏筛选栏约 200px 内也要完整放下，不截断 */
+  .collection-rail [data-testid="nature-group-controls"] > button {
+    width: 100%;
+    min-width: 0;
+    min-height: 30px;
+    padding-left: 0.12rem;
+    padding-right: 0.12rem;
+    font-size: 10px;
+    text-align: center;
+    white-space: nowrap;
+  }
+}
+
+/* ==========================================================================
+   账号下拉共用样式（2026-12-17 用户标注）：
+   看板 / 家园 / 收集右侧标题栏里的账号按钮，统一从按钮向左弹出同一套选项卡片。
+   ========================================================================== */
+.rail-account-popover {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 0.25rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 10rem;
+  max-width: 75vw;
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+@media (orientation: landscape) {
+  .rail-account-popover {
+    left: auto;
+    right: 100%;
+    top: 0;
+    margin-top: 0;
+    margin-right: 0.45rem;
+    width: 9rem;
+  }
+}
+.rail-account-option {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 0.25rem 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+.rail-account-option:hover:not(:disabled) {
+  border-color: var(--color-line-strong);
+}
+.rail-account-option[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+.rail-account-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.rail-account-select-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 0.4rem;
+  border-radius: 0.4rem;
+  color: var(--color-accent-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* 看板横屏：右栏放标题 / 筛选，种公配窝建议卡片在主区水平居中；
+   大宽屏（≥1200px）整体等比放大 1.5 倍（2026-12-17 用户标注）。 */
+.dashboard-main-cards {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+.dashboard-main-cards > [data-testid="breed-list"],
+.dashboard-main-cards > [data-testid="mother-high"],
+.dashboard-main-cards > [data-testid="mother-low"],
+main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="breed-list"],
+main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-high"],
+main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-low"] {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 20rem);
+  margin-left: auto;
+  margin-right: auto;
+  margin-top: 0;
+}
+@media (orientation: landscape) and (min-width: 1200px) {
+  .dashboard-main-cards > [data-testid="breed-list"],
+  .dashboard-main-cards > [data-testid="mother-high"],
+  .dashboard-main-cards > [data-testid="mother-low"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="breed-list"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-high"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-low"] {
+    /* 大宽屏一行展示 2+2：两列配对卡并排，每张卡里是 2 张精灵卡（共 4 张） */
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+    align-items: start;
+    width: 100%;
+    max-width: none;
+    zoom: normal;
+  }
+  .dashboard-main-cards > [data-testid="mother-high"] > p,
+  .dashboard-main-cards > [data-testid="mother-low"] > p {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 收集页大横屏：母本卡片整体等比放大 1.5 倍（宽度按放大后的卡宽重新分列，
+   外层槽位定高，卡片只做统一 transform，比例不变）。 */
+@media (orientation: landscape) and (min-width: 1200px) {
+  [data-testid="mother-chain-list"] [data-testid="mother-chain-row"] {
+    height: 156px;
+  }
+  [data-testid="mother-chain-list"] [data-testid="mother-chain-row"] > article {
+    width: calc(100% / 1.5);
+    max-width: none;
+    transform: scale(1.5);
+    transform-origin: top left;
+  }
+}
+
+/* 换蛋页各子页面：卡片顶部与左侧标题栏「小布助手」下缘对齐（约 44px 高），
+   不再整体上下居中（2026-12-17 用户标注）；内容超高时正常向下滚动。 */
+@media (orientation: landscape) {
+  [data-testid="egg-matching-hub"] .rail-main {
+    padding-top: 44px;
+  }
+  [data-testid="egg-matching-hub"] .egg-hub-plan-layout > .rail-filters {
+    padding-top: 44px;
+  }
+  [data-testid="egg-matching-hub"] .egg-hub-market-layout .market-main,
+  [data-testid="egg-matching-hub"] .egg-hub-stock-layout .egg-store-main {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-height: 0;
+  }
+  [data-testid="egg-matching-hub"] .egg-hub-plan-layout > .rail-main {
+    justify-content: flex-start;
+    min-height: 0;
+  }
+}
+
+/* 仿真背包底部翻页按钮放大（2026-12-17 用户口径）：上一页/下一页、±10 跳页与页码 */
+.sim-page-footer {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.5rem;
+  gap: 0.4rem;
+}
+.sim-page-pager { gap: 0.35rem; }
+.sim-page-nav {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.45rem;
+  font-size: 1.15rem;
+}
+.sim-page-jump {
+  width: auto;
+  min-width: 2.6rem;
+  padding: 0 0.35rem;
+  font-size: 0.72rem;
+}
+.sim-page-chips { gap: 0.25rem; }
+.sim-page-chip {
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.3rem;
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .sim-page-footer { min-height: 2.15rem; padding: 0.15rem 0.35rem; }
+  .sim-page-nav { width: 1.75rem; height: 1.75rem; font-size: 1rem; }
+  .sim-page-jump { min-width: 2.2rem; padding: 0 0.2rem; font-size: 0.63rem; }
+  .sim-page-chip { min-width: 1.65rem; height: 1.65rem; font-size: 0.68rem; }
+}
+
+/* 换蛋页各子页面：取消卡片居中，全部从主区左侧开始排列（2026-12-17 用户口径） */
+@media (orientation: landscape) {
+  [data-testid="egg-matching-hub"] .rail-layout .egg-demand-grid.is-sparse-cards,
+  [data-testid="egg-matching-hub"] .market-landscape-shell .market-card-grid.is-sparse-cards,
+  [data-testid="egg-matching-hub"] .egg-store-landscape-shell .egg-stock-grid.is-sparse-cards {
+    transform: none;
+  }
+}
+
+/* 家园页非矮横屏（高度 >600px 的横屏）：配窝卡片整体等比放大 1.5 倍，
+   账号卡相应放宽，2+2 / 3+3+竖排两只仍能保持一行四张的容量。 */
+@media (orientation: landscape) and (min-height: 601px) {
+  .home-account-card {
+    max-width: 70rem;
+  }
+  .home-account-card [data-testid="home-pair-card-list"] > [data-testid="home-pair-card"] {
+    zoom: 1.5;
+  }
+}
+
+/* 换蛋·蛋仓筛选列：放宽到 18rem，五个分区标签同一行显示（2026-12-17 用户标注） */
+@media (orientation: landscape) {
+  .egg-store-landscape-shell { grid-template-columns: minmax(0, 1fr) 18rem; }
+  .egg-store-landscape-shell[data-collapsed="true"] { grid-template-columns: minmax(0, 1fr); }
+  .egg-store-side-filters [data-testid="egg-store-tabs"] {
+    flex-wrap: nowrap;
+    gap: 0.1rem;
+  }
+  .egg-store-side-filters [data-testid="egg-store-tabs"] > button {
+    flex: 0 0 auto;
+    min-width: 0;
+    padding-left: 0.22rem;
+    padding-right: 0.22rem;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .egg-store-side-filters [data-testid="egg-store-tabs"] > button span {
+    margin-left: 1px;
+    font-size: 9px;
+  }
+}
+
+/* 精灵背包横屏：展开筛选 5 列 / 收起筛选 6 列，卡片宽度复用仿真背包收起筛选时的标准卡宽。 */
+@media (orientation: landscape) {
+  main[data-testid="collection-inventory"] [data-testid="pet-list-items"] {
+    max-width: none;
+  }
+}
+
+/* 2026-12-17 用户标注：各页账号入口复用看板右栏账号按钮样式；
+   换蛋页右侧标题栏按钮复用看板右标题的描边圆角按钮样式。 */
+@media (orientation: landscape) {
+  .egg-store-account {
+    width: auto !important;
+    min-width: 2.9rem;
+    flex: 0 0 auto;
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+  }
+  [data-testid="egg-hub-rail"] .rail-nav-item {
+    margin: 0.15rem 0;
+    padding: 0.3rem 0.1rem;
+    min-height: 2.9rem;
+    border: 1px solid rgb(var(--p-slate-200));
+    border-radius: 0.75rem;
+    background: rgb(var(--p-white));
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    font-size: 0.8rem;
+    line-height: 1.2;
+    color: rgb(var(--p-slate-700));
+  }
+  [data-testid="egg-hub-rail"] .rail-nav-item[aria-pressed="true"] {
+    border-color: rgb(var(--p-emerald-500));
+    background: rgb(var(--p-emerald-50));
+    color: rgb(var(--p-emerald-700));
+    font-weight: 600;
+  }
+  [data-testid="egg-hub-rail"] .rail-toggle {
+    border-radius: 0.75rem;
+    margin: 0.2rem auto;
+    background: rgb(var(--p-slate-50));
+  }
+}
+
+/* 2026-12-17 用户标注：
+   家园 / 换蛋右侧标题栏复用看板右栏宽度（5.6rem）；我的页身份卡下移到行底贴合下方。 */
+@media (orientation: landscape) {
+  .rail-layout.home-rail-layout[data-has-filters="false"] {
+    grid-template-columns: minmax(0, 1fr) 5.6rem;
+  }
+  /* 家园右侧账号下拉向左弹出，不被标题栏自身滚动容器裁掉 */
+  .rail-layout.home-rail-layout > .rail-aside {
+    overflow: visible;
+    max-height: none;
+  }
+  [data-testid="egg-matching-hub"] .rail-layout.egg-hub-market-layout,
+  [data-testid="egg-matching-hub"] .rail-layout.egg-hub-stock-layout,
+  [data-testid="egg-matching-hub"] .rail-layout.egg-hub-plan-layout[data-has-filters="false"],
+  [data-testid="egg-matching-hub"] .rail-layout.egg-hub-plan-layout[data-collapsed="true"] {
+    grid-template-columns: minmax(0, 1fr) 5.6rem;
+  }
+  [data-testid="egg-matching-hub"] .rail-layout.egg-hub-plan-layout[data-has-filters="true"]:not([data-collapsed="true"]) {
+    grid-template-columns: minmax(0, 1fr) 14rem 5.6rem;
+  }
+  /* 身份卡回到列顶，与右侧设置列表顶端对齐（2026-12-17 用户标注：设置下移对齐左侧） */
+}
+
+/* 2026-12-17 用户标注：精灵背包横屏卡片保持宽度不变，高度拉高 25%（86→107.5），
+   卡内头像 / 文字 / 奖牌 / 底栏整体等比放大 1.25 倍。 */
+@media (orientation: landscape) and (min-aspect-ratio: 16/10) {
+  main[data-testid="collection-inventory"] [data-testid="pet-list-items"] > li {
+    height: 107.5px;
+  }
+  main[data-testid="collection-inventory"] [data-testid="pet-list-items"] > li > article.pet-card-inventory {
+    width: calc(100% / 1.25);
+    height: 86px;
+    transform: scale(1.25);
+    transform-origin: top left;
+  }
+}
+
+/* 2026-12-17 用户标注（仅手机横屏）：卡片拉高后不再放大字号，避免体重 / 名字 / 盒位被裁切；
+   外访 transform scale(1.25) 下把字号按比例收回去，视觉字号保持原手机横屏大小。 */
+@media (orientation: landscape) and (max-width: 1199px) {
+  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-header"] { font-size: 7.2px; }
+  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-egg-groups"] > span { font-size: 7.2px; }
+  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-natures"] > span { font-size: 8.8px; }
+  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-voice"] { font-size: 8px; }
+  main[data-testid="collection-inventory"] .pet-card-inventory h3 { font-size: 11.2px; line-height: 14px; }
+  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-sizes"] { font-size: 8px; line-height: 10px; }
+  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 8px; line-height: 10px; }
+}
+
+/* 2026-12-17 用户标注：蛋仓账号按钮横竖屏统一为「账号名 (x/y)」同一行样式 */
+.egg-store-account {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  width: auto !important;
+  min-height: 32px;
+  padding: 0.25rem 0.5rem !important;
+  border: 1px solid rgb(var(--p-slate-200));
+  border-radius: 0.5rem;
+  background: rgb(var(--p-white));
+  color: rgb(var(--p-slate-700));
+  font-size: 0.7rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.egg-store-account .dashboard-rail-account-name {
+  max-width: 5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+}
+.egg-store-account .dashboard-rail-account-count {
+  margin-left: 0;
+  font-size: 10px;
+  color: rgb(var(--p-slate-500));
+}
+
+/* 2026-12-17 用户口径：看板配窝卡宽度保持不变（手机 20rem / 大宽屏 26.5rem），
+   展开或收起右栏、手机横屏都一行两列（2+2 四张精灵卡）。 */
+@media (orientation: landscape) {
+  .dashboard-main-cards > [data-testid="breed-list"],
+  .dashboard-main-cards > [data-testid="mother-high"],
+  .dashboard-main-cards > [data-testid="mother-low"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="breed-list"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-high"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-low"] {
+    display: grid !important;
+    grid-template-columns: repeat(2, min(20rem, calc((100% - 0.75rem) / 2))) !important;
+    justify-content: center;
+    gap: 0.5rem 0.75rem;
+    align-items: start;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    zoom: normal !important;
+  }
+  .dashboard-main-cards > [data-testid="mother-high"] > p,
+  .dashboard-main-cards > [data-testid="mother-low"] > p {
+    grid-column: 1 / -1;
+  }
+  /* 收起右栏：账号页签 / 标题 / 切换控件都隐藏，只留主区配窝卡列表 */
+  .nest-cards-only > [data-testid="breed-account-tabs"] {
+    display: none !important;
+  }
+  .nest-cards-only [data-testid="breed-account"] > *:not([data-testid="breed-list"]):not([data-testid="mother-nest"]) {
+    display: none !important;
+  }
+  .nest-cards-only [data-testid="mother-nest"] > *:not([data-testid="mother-high"]):not([data-testid="mother-low"]) {
+    display: none !important;
+  }
+  .nest-cards-only [data-testid="breed-list"] {
+    margin-top: 0 !important;
+  }
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="transfer-task-list"] {
+    display: none !important;
+  }
+}
+@media (orientation: landscape) and (min-width: 1200px) {
+  .dashboard-main-cards > [data-testid="breed-list"],
+  .dashboard-main-cards > [data-testid="mother-high"],
+  .dashboard-main-cards > [data-testid="mother-low"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="breed-list"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-high"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-low"] {
+    grid-template-columns: repeat(2, min(26.5rem, calc((100% - 0.75rem) / 2))) !important;
+  }
+}
+
+/* 2026-12-17 用户口径：手机横屏（<1200px）展开右栏时主区较窄，
+   两列按主区实际宽度等分（minmax(0,1fr)），保证一行始终能放下 2+2；
+   收起右栏时两列总宽按展开态主区宽度封顶并居中，卡片宽度与展开态一致。 */
+@media (orientation: landscape) and (max-width: 1199px) {
+  .dashboard-main-cards > [data-testid="breed-list"],
+  .dashboard-main-cards > [data-testid="mother-high"],
+  .dashboard-main-cards > [data-testid="mother-low"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="breed-list"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-high"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-low"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    max-width: calc(100vw - 37rem) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+/* 2026-12-17 用户口径（手机横屏，按高度 ≤600px 判定）：
+   1) 右侧信息列恢复看板原始 22rem 宽度，不再压缩右栏内容；
+   2) 配窝卡宽度保持上限 20rem，两列在剩余主区宽度内尽量保持原宽，
+      空间不足时两列等量轻微收缩，不拉伸卡片、不再行成单列。 */
+@media (orientation: landscape) and (max-height: 600px) {
+  main[data-testid="dashboard-page"] {
+    grid-template-columns: minmax(0, 1fr) 22rem 5.6rem;
+    column-gap: 0.25rem;
+    padding-left: 6.8rem;
+    padding-right: 0.3rem;
+  }
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] {
+    grid-template-columns: minmax(0, 1fr) 5.6rem;
+  }
+  /* 展开筛选 / 右栏：手机横屏只展示一组配窝卡片（单列居中，保持卡片上限 20rem 宽） */
+  .dashboard-main-cards > [data-testid="breed-list"],
+  .dashboard-main-cards > [data-testid="mother-high"],
+  .dashboard-main-cards > [data-testid="mother-low"] {
+    grid-template-columns: minmax(0, 20rem) !important;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  /* 收起右栏：仍是一行 2+2（两列） */
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="breed-list"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-high"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-low"] {
+    grid-template-columns: repeat(2, minmax(0, 20rem)) !important;
+    justify-content: center;
+    gap: 0.5rem 0.5rem;
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+/* 2026-12-17 用户标注（竖屏 394 宽）：
+   收集页账号入口复用看板竖屏账号胶囊样式。 */
+@media (orientation: portrait) {
+  [data-testid="account-filter"] .dashboard-rail-account {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    width: auto;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 0.25rem 0.55rem;
+    border: 1px solid rgb(var(--p-slate-200));
+    border-radius: 9999px;
+    background: rgb(var(--p-white));
+    color: rgb(var(--p-slate-700));
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    font-size: 0.72rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  [data-testid="account-filter"] .dashboard-rail-account-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  [data-testid="account-filter"] .dashboard-rail-account-count {
+    margin-left: 0;
+    font-size: 0.66rem;
+    color: rgb(var(--p-slate-500));
+  }
+  /* 上游口径：稀有奖牌 + 身高 + 性格 + 蛋组 全部在同一行，不折行 */
+  .collection-rail [data-testid="inventory-primary-filters"] {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] > div:last-child {
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] > div:last-child > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100%;
+    gap: 0.25rem;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] button {
+    min-width: 0;
+    min-height: 28px;
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] button span {
+    min-width: 0;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .collection-rail [data-testid="inventory-primary-filters"] [data-testid="pet-rarity-filter"] {
+    flex: 0 0 auto;
+  }
+}
+
+/* 2026-12-17 用户标注：收集页顶部账号按钮与右侧「精灵背包 / 母本 / 种公」按钮同款边框、
+   同高（48px）、同圆角（rounded-xl）；按钮内第一行账号名，第二行 (已选/总数) + 下拉箭头。 */
+[data-testid="account-filter"] .dashboard-rail-account {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.08rem;
+  width: 100%;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid rgb(var(--p-slate-200));
+  border-radius: 0.75rem;
+  background: rgb(var(--p-white));
+  color: rgb(var(--p-slate-700));
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  font-size: 0.72rem;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+[data-testid="account-filter"] .dashboard-rail-account[aria-expanded="true"] {
+  border-color: rgb(var(--p-emerald-500));
+  background: rgb(var(--p-emerald-50));
+}
+[data-testid="account-filter"] .dashboard-rail-account-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+[data-testid="account-filter"] .dashboard-rail-account-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  margin-left: 0;
+  font-size: 0.66rem;
+  line-height: 1.1;
+  color: rgb(var(--p-slate-500));
 }

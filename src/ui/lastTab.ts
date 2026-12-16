@@ -13,6 +13,17 @@ const TABS: LegacyTab[] = ['dashboard', 'home', 'myPets', 'coverage', 'swap', 'i
 
 export function readLastTab(): LegacyTab {
   if (typeof window === 'undefined') return 'import';
+  // 2026-12-14 设计检查：开发环境下允许用 ?tab= 指定初始页签，
+  // 供无头检查工具量到看板/收集/家园等非默认页（独立浏览器实例不共享手动切页）。
+  // 仅 DEV 生效，线上打包后条件恒假。
+  if (import.meta.env.DEV) {
+    try {
+      const forced = new URLSearchParams(window.location.search).get('tab');
+      if (forced && TABS.includes(forced as LegacyTab)) return forced as LegacyTab;
+    } catch {
+      /* 读不到（隐私模式）就走下面的常规路径 */
+    }
+  }
   try {
     const raw = window.localStorage.getItem(KEY);
     return TABS.includes(raw as LegacyTab) ? (raw as LegacyTab) : 'import';

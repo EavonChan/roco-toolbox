@@ -42,11 +42,13 @@ export interface ProfileHeaderProps {
   notice?: ReactNode;
 }
 
+// 2026-12-16：按钮尺寸恢复设计原值（min-h-touch = 32px）；竖屏、横屏一致，撤销 12-14 的 44px 触区增高
 const BTN =
   'inline-flex min-h-touch shrink-0 items-center justify-center rounded-tile px-s2 text-meta font-semibold transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 /** 原型 `.btn`：白底 + 绿色字描边；`.btn.primary`：绿底白字 */
 const BTN_SOFT = `${BTN} border border-accent-line bg-surface text-accent-strong`;
-const BTN_PRIMARY = `${BTN} border border-accent bg-accent text-on-accent active:bg-accent-strong`;
+// 2026-12-14 设计检查：白字按钮底色改 accent-strong（emerald-700）
+const BTN_PRIMARY = `${BTN} border border-accent-strong bg-accent-strong text-on-accent active:bg-accent-strong`;
 const BTN_ACTIVE = ' ring-2 ring-accent-line';
 
 /** 角色 chip：原型 `.role-chip`（10px、米白底、行内昵称）。 */
@@ -99,6 +101,7 @@ export function ProfileHeader({
           onClick={onGoIdentity}
           data-testid="profile-header-identity"
           aria-label="我的身份"
+          // 2026-12-16：账号名按钮恢复原始内联尺寸（撤销 12-14 的 44×44 触区增高）
           className="min-w-0 flex-1 text-left"
         >
           <span

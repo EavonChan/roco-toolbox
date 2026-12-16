@@ -57,14 +57,15 @@ describe('MotherView', () => {
 
     expect(screen.queryByText('我的母本达标条件')).toBeNull();
     expect(screen.queryByText('影响范围')).toBeNull();
-    // 2026-12-14：母本条件摘要区（mother-criteria-combinations）已移除，旧断言随之删除
+    // 2026-12-14 找回版：条件摘要文字已下线，但四档奖牌选择器（TargetGradeSelector）仍保留 4 列
+    expect(screen.getByTestId('mother-criteria-combinations')).toHaveClass('grid-cols-4');
     const list = screen.getByTestId('mother-chain-group-list-1');
-    // 2026-12-14 S51：列数改自适应，不再用 grid-cols-4 类，改由内联模板按容量铺 4 列
-    expect(list.className).not.toContain('grid-cols-4');
-    expect(list.getAttribute('style')).toContain('repeat(4, minmax(0, 1fr))');
+    // 2026-12-16 用户口径：竖屏母本页固定四列（不再 auto-fill 136px）
+    expect(list).toHaveClass('grid', 'gap-1');
+    expect(list.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
     expect(within(list).getAllByTestId('mother-chain-row')).toHaveLength(4);
     expect(within(list).getAllByTestId('pet-avatar')).toHaveLength(4);
-    // 2026-11-22：母本卡与看板四列卡统一（48px 头像、10px 名字、104px 高、白底灰边、满宽融合底条）
+    // 12-14 找回版：母本卡带底部融合条 → 头像 top-[18px]、名字 top-[66px]（48px 头像、10px 名字、白底灰边不变）
     expect(within(list).getAllByTestId('pet-card-avatar')[0]).toHaveClass(
       'top-[18px]',
       'h-12',
@@ -82,8 +83,9 @@ describe('MotherView', () => {
     );
     const firstCard = within(list).getAllByTestId('mother-chain-row')[0].querySelector('article');
     expect(firstCard).toHaveClass('bg-white', 'border-slate-200');
-    expect(within(list).getAllByTestId('mother-card-natures')[0]).toHaveClass('flex-col');
-    expect(within(list).getAllByTestId('mother-card-egg-groups')[0]).toHaveClass('flex-col');
+    // 12-14 找回版：性格在 header 顶行右侧纵向 flex-col；蛋组在 header 顶行左侧纵向 flex-col
+    expect(within(list).getAllByTestId('mother-card-natures')[0]).toHaveClass('flex-col', 'items-end');
+    expect(within(list).getAllByTestId('mother-card-egg-groups')[0]).toHaveClass('flex-col', 'items-start');
   });
 
   test('未收集卡点开「怎么补」悬浮窗；点底部计划按钮不打开悬浮窗', () => {
@@ -322,8 +324,13 @@ describe('MotherView', () => {
     // 首屏不全挂，但也没有「显示更多蛋组」可点
     expect(screen.getAllByTestId('mother-chain-row').length).toBeLessThan(120);
     expect(screen.queryByTestId('mother-chain-show-more')).toBeNull();
-    // 空闲补齐后全部链都在
-    await waitFor(() => expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(120));
+    // 空闲补齐：每片最多 IDLE_SLICE_MAX_SECTIONS=2 组 / IDLE_SLICE_MAX_CARDS=20 张，
+    // 120 条链分 12 个蛋组（每组 10 条）→ 2→4→6→8→10→12 共 5 片补齐，每片靠 setTimeout(0) 串联。
+    // 全量 verify（271 文件并行）时这些空闲回调会被拖慢；默认 waitFor 1000ms 只等得到 100 条，
+    // 断言本身不变（仍要 120），只把超时放大到 5s 让慢机器也能跑完 5 片。
+    await waitFor(() => expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(120), {
+      timeout: 5000,
+    });
   });
 
   test('「计划收集」折叠区已下线，计划中的链只留在未收集清单里', () => {
@@ -1117,7 +1124,8 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     const section = screen.getByTestId('mother-chain-group-4');
     expect(section.textContent).toContain('陆地');
     const list = screen.getByTestId('mother-chain-group-list-4');
-    expect(list.style.gridTemplateColumns).toMatch(/^repeat\(4,\s*minmax\(0,\s*1fr\)\)$/);
+    // 2026-12-16 用户口径：竖屏母本页固定四列（不再 auto-fill 136px）
+    expect(list.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
     // 2026-12-05：卡片平铺、换行交给 grid，不再按容量切 li 行（避免切换时重挂闪边框）
     expect(list.querySelectorAll(':scope > li').length).toBeGreaterThanOrEqual(5);
     expect(cardsOf('mother-chain-group-list-4')).toHaveLength(5);
@@ -1127,11 +1135,11 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     expect(screen.getByTestId('mother-chain-group-2').textContent).toContain('虫');
   });
 
-  test('AC-04 竖屏 section 内 ul 按容量铺列（S51 自适应后不再用 grid-cols-4 类）', () => {
+  test('AC-04 竖屏 section 内 ul 固定四列并保留容量锚点', () => {
     renderPacking([makeGroup(1, 1, '001')]);
     const list = screen.getByTestId('mother-chain-group-list-1');
-    expect(list.className).not.toContain('grid-cols-4');
-    expect(list.getAttribute('style')).toContain('repeat(4, minmax(0, 1fr))');
+    expect(list).toHaveClass('grid', 'gap-1');
+    expect(list.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
     expect(list).toHaveAttribute('data-chain-capacity', '4');
   });
 
@@ -1150,7 +1158,10 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     ], true);
     const list = screen.getByTestId('mother-chain-group-list-1');
     expect(Number(list.getAttribute('data-chain-capacity'))).toBeGreaterThan(4);
-    expect(list.style.gridTemplateColumns).toMatch(/^repeat\(\d+,\s*minmax\(0,\s*1fr\)\)$/);
+    // 横屏：按视口容量等分铺满；竖屏固定 4 列（见 AC-04）
+    expect(list.style.gridTemplateColumns).toBe(
+      `repeat(${list.getAttribute('data-chain-capacity')}, minmax(0, 1fr))`,
+    );
     expect(screen.getByTestId('mother-sort-bar')).toBeTruthy();
   });
 
@@ -1160,9 +1171,11 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     ]);
     fireEvent.click(screen.getByTestId('mother-sort-number'));
     const list = screen.getByTestId('mother-chain-group-list-all');
-    // 2026-12-14 S51：按图鉴号模式改自适应列（auto-fill，不低于 44px）
-    expect(list.className).not.toContain('grid-cols-4');
-    expect(list.getAttribute('style')).toContain('repeat(auto-fill, minmax(44px, 1fr))');
+    expect(list).toHaveClass('grid', 'gap-1');
+    // 2026-12-16 用户口径：按图鉴号排序时竖屏同样是四列
+    expect(list.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    // 按图鉴号模式不按蛋组打包：data-chain-capacity 只在按蛋组排序时给
+    expect(list).not.toHaveAttribute('data-chain-capacity');
     expect(cardsOf('mother-chain-group-list-all')).toEqual(['精灵1', '精灵2', '精灵3']);
   });
 
