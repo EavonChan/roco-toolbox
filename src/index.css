@@ -372,12 +372,12 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
    竖屏和窄横屏保持四列；1000px 起五列，1250px 起六列。 */
 @media (orientation: landscape) and (min-width: 1000px) {
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, 136px);
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   }
 }
 @media (orientation: landscape) and (min-width: 1250px) {
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, 136px);
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   }
 }
 
@@ -463,14 +463,13 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
 @media (orientation: landscape) and (min-width: 1000px) {
   [data-testid="mother-chain-list"] {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
     align-items: start;
   }
   [data-testid="mother-chain-list"] > * { margin-top: 0 !important; min-width: 0; }
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, 136px);
-    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
   }
 }
 
@@ -497,7 +496,15 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
   }
 }
 
-/* 2026-12-17 用户口径：移除母本蛋组的三列规则，收起筛选也不改成三列。 */
+/* 收起筛选且屏幕够宽、两列一屏放不下全部蛋组时，母本蛋组排三列
+   （2026-11-21 用户口径；是否放不下由 MotherView 按真实高度判定）
+   3:2（1200px）也算够宽，实测三列能一屏放下全部蛋组。 */
+@media (orientation: landscape) and (min-width: 1200px) {
+  .collection-scope[data-rail-collapsed="true"]
+    [data-testid="mother-chain-list"][data-three-columns="true"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 
 /* 蛋详情里的实际父母：用配窝精灵卡，但固定卡宽、auto-fill 排几列，不随栏宽拉伸 */
 .egg-parent-grid {
@@ -1367,7 +1374,7 @@ main.mx-auto.max-w-md.collection-sim-page {
     .pet-card-inventory h3 { top: 44px; height: 13px; font-size: 11px; line-height: 13px; }
     .pet-card-inventory [data-testid="pet-card-details-row"] { top: 57px; }
     .pet-card-inventory [data-testid="pet-card-sizes"] { font-size: 10px; line-height: 12px; }
-    .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 9px; line-height: 11px; }
+    .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 10px; line-height: 11px; }
   }
   }
 }
@@ -1424,7 +1431,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   align-items: start;
   max-height: 72px;
   overflow: hidden;
-  font-size: 7.5px;
+  font-size: 10px;
   line-height: 1.15;
 }
 .pet-card-portrait .pc-left {
@@ -1461,7 +1468,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   border-radius: 2px;
   background: rgb(var(--p-sky-100));
   color: rgb(var(--p-sky-800));
-  font-size: 7.5px;
+  font-size: 10px;
   line-height: 1.25;
 }
 .pet-card-portrait .pc-voice {
@@ -1488,7 +1495,7 @@ main.mx-auto.max-w-md.collection-sim-page {
 }
 .pet-card-portrait .pc-gender {
   flex: 0 0 auto;
-  font-size: 8.5px;
+  font-size: 10px;
   line-height: 1;
   color: var(--pc-gender-c, rgb(var(--p-slate-500)));
 }
@@ -2165,20 +2172,6 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   }
 }
 
-/* 收集页大横屏：母本卡片整体等比放大 1.5 倍（宽度按放大后的卡宽重新分列，
-   外层槽位定高，卡片只做统一 transform，比例不变）。 */
-@media (orientation: landscape) and (min-width: 1200px) {
-  [data-testid="mother-chain-list"] [data-testid="mother-chain-row"] {
-    height: 156px;
-  }
-  [data-testid="mother-chain-list"] [data-testid="mother-chain-row"] > article {
-    width: calc(100% / 1.5);
-    max-width: none;
-    transform: scale(1.5);
-    transform-origin: top left;
-  }
-}
-
 /* 换蛋页各子页面：卡片顶部与左侧标题栏「小布助手」下缘对齐（约 44px 高），
    不再整体上下居中（2026-12-17 用户标注）；内容超高时正常向下滚动。 */
 @media (orientation: landscape) {
@@ -2354,18 +2347,6 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
     transform: scale(1.25);
     transform-origin: top left;
   }
-}
-
-/* 2026-12-17 用户标注（仅手机横屏）：卡片拉高后不再放大字号，避免体重 / 名字 / 盒位被裁切；
-   外访 transform scale(1.25) 下把字号按比例收回去，视觉字号保持原手机横屏大小。 */
-@media (orientation: landscape) and (max-width: 1199px) {
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-header"] { font-size: 7.2px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-egg-groups"] > span { font-size: 7.2px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-natures"] > span { font-size: 8.8px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-voice"] { font-size: 8px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory h3 { font-size: 11.2px; line-height: 14px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-sizes"] { font-size: 8px; line-height: 10px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 8px; line-height: 10px; }
 }
 
 /* 2026-12-17 用户标注：蛋仓账号按钮横竖屏统一为「账号名 (x/y)」同一行样式 */

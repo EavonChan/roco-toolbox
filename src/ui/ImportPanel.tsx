@@ -160,7 +160,7 @@ export function ImportPanel() {
                 type="button"
                 data-testid="import-dev-json-button"
                 onClick={() => devInputRef.current?.click()}
-                className="min-h-[44px] shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700"
+                className="min-h-8 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700"
               >
                 选择文件
               </button>
