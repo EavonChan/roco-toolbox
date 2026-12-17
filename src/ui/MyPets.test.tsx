@@ -516,6 +516,12 @@ describe('MyPets', () => {
     expect(() => rerender(<MyPets />)).not.toThrow();
     expect(screen.getByTestId('collection-inventory')).toBeTruthy();
   });
+
+  test('RV-114 竖屏筛选面板与卡片列表的间距对齐卡片 gap-1（4px）', () => {
+    render(<MyPets />);
+    const main = screen.getByTestId('collection-inventory').querySelector('.collection-main');
+    expect(main).toHaveClass('mt-1');
+  });
 });
 
 /**
@@ -602,5 +608,7 @@ describe('宽横屏卡片标签与滑块一致（R-4）', () => {
     expect(toggle).toHaveTextContent('蛋组');
     expect(toggle).not.toHaveTextContent('身高');
     expect(toggle).not.toHaveTextContent('体重');
+    // 横屏筛选栏在右侧，不额外给卡片主区加竖屏的 4px 顶距
+    expect(screen.getByTestId('collection-inventory').querySelector('.collection-main')).not.toHaveClass('mt-1');
   });
 });

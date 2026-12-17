@@ -857,7 +857,7 @@ export function MyPets({
         ) : (
           filterRail
         )}
-        <div className="collection-main space-y-1" ref={mainRef}>
+        <div className={`collection-main space-y-1${landscape ? '' : ' mt-1'}`} ref={mainRef}>
       {visiblePets.length === 0 ? (
         libraryPets.length === 0 ? (
           <div className="home-empty-center collection-empty-center" data-testid="collection-empty-center">
