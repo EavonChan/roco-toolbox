@@ -28,6 +28,10 @@ export interface BagSnapshotEgg {
   weightGrams?: number;
   itemConfId?: number;
   accountName?: string;
+  /** 仍在孵化装置里（2026-12-18）：不进蛋仓。 */
+  incubating?: boolean;
+  incubatorPlacedAt?: number;
+  hatchRemainingSeconds?: number;
 }
 
 export interface BagSnapshot {
@@ -106,6 +110,9 @@ function nextEggOf(
     ...(finite(raw.heightCm) ? { heightCm: raw.heightCm } : {}),
     ...(finite(raw.weightGrams) ? { weightGrams: raw.weightGrams } : {}),
     ...(finite(raw.itemConfId) ? { itemConfId: raw.itemConfId } : {}),
+    ...(raw.incubating === true ? { incubating: true } : {}),
+    ...(finite(raw.incubatorPlacedAt) ? { incubatorPlacedAt: raw.incubatorPlacedAt } : {}),
+    ...(finite(raw.hatchRemainingSeconds) ? { hatchRemainingSeconds: raw.hatchRemainingSeconds } : {}),
   };
   if (old?.listed === true && canCirculateEgg(egg)) egg.listed = true;
   return egg;

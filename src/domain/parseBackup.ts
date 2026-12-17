@@ -42,6 +42,12 @@ export interface BackupEgg {
   voiceDb?: number;
   heightCm?: number;
   quantity?: number;
+  /** 仍在孵化装置里（2026-12-18）：抓包 detail field 4（剩余孵化秒）> 0。 */
+  incubating?: boolean;
+  /** 放入孵化装置的时间（unix 秒）：抓包 detail field 5。 */
+  incubatorPlacedAt?: number;
+  /** 剩余孵化秒数：抓包 detail field 4。 */
+  hatchRemainingSeconds?: number;
 }
 
 export interface AccountSnapshot {
@@ -100,6 +106,19 @@ const asPosition = (value: unknown): HomePosition | undefined => {
   const z = asOptionalNumber(item.z);
   if (x === undefined || y === undefined || z === undefined) return undefined;
   return { x, y, z };
+};
+
+/** 抓包蛋的 `rawDetailFields` 是按 protobuf 字段号分组的数组（如 `{ "4": [86072], "5": [1797433002] }`）。 */
+const detailFieldNumber = (rawDetailFields: unknown, field: string): number | undefined => {
+  const detail = asRecord(rawDetailFields);
+  if (!detail) return undefined;
+  const raw = detail[field];
+  const list = Array.isArray(raw) ? raw : [raw];
+  for (const item of list) {
+    const number = typeof item === 'number' ? item : typeof item === 'string' && item.trim() ? Number(item) : NaN;
+    if (Number.isFinite(number)) return number;
+  }
+  return undefined;
 };
 
 const asNestType = (value: unknown): HomeNest['nestType'] =>
@@ -301,28 +320,39 @@ export function parseBackup(raw: unknown, importedAt: string): AccountSnapshot {
     ? eggsRaw
         .map((rawEgg) => asRecord(rawEgg))
         .filter((egg): egg is UnknownRecord => egg != null)
-        .map((egg) => ({
-          petName: asString(egg.petName),
-          weightGrams: asNumber(egg.weightGrams),
-          obtainedAt: asString(egg.obtainedAt),
-          externalEggId: asOptionalString(egg.externalEggId),
-          instanceId: asOptionalNumber(egg.instanceId),
-          speciesPetId: asOptionalNumber(egg.speciesPetId),
-          petConfId: asOptionalNumber(egg.petConfId),
-          itemConfId: asOptionalNumber(egg.itemConfId),
-          sourceType: asOptionalString(egg.sourceType),
-          isOrdinary: typeof egg.isOrdinary === 'boolean' ? egg.isOrdinary : undefined,
-          isShiny: typeof egg.isShiny === 'boolean' ? egg.isShiny : undefined,
-          preciousEggType: asOptionalNumber(egg.preciousEggType),
-          specialEggConfId: asOptionalNumber(egg.specialEggConfId),
-          appearanceType: asOptionalNumber(egg.appearanceType),
-          extensionType: asOptionalNumber(egg.extensionType),
-          activityEggType: asOptionalString(egg.activityEggType),
-          nature: asOptionalString(egg.nature),
-          voiceDb: asOptionalNumber(egg.voiceDb),
-          heightCm: asOptionalNumber(egg.heightCm),
-          quantity: asOptionalNumber(egg.quantity),
-        }))
+        .map((egg) => {
+          const hatchRemainingSeconds = detailFieldNumber(egg.rawDetailFields, '4');
+          const incubatorPlacedAt = detailFieldNumber(egg.rawDetailFields, '5');
+          return {
+            petName: asString(egg.petName),
+            weightGrams: asNumber(egg.weightGrams),
+            obtainedAt: asString(egg.obtainedAt),
+            externalEggId: asOptionalString(egg.externalEggId),
+            instanceId: asOptionalNumber(egg.instanceId),
+            speciesPetId: asOptionalNumber(egg.speciesPetId),
+            petConfId: asOptionalNumber(egg.petConfId),
+            itemConfId: asOptionalNumber(egg.itemConfId),
+            sourceType: asOptionalString(egg.sourceType),
+            isOrdinary: typeof egg.isOrdinary === 'boolean' ? egg.isOrdinary : undefined,
+            isShiny: typeof egg.isShiny === 'boolean' ? egg.isShiny : undefined,
+            preciousEggType: asOptionalNumber(egg.preciousEggType),
+            specialEggConfId: asOptionalNumber(egg.specialEggConfId),
+            appearanceType: asOptionalNumber(egg.appearanceType),
+            extensionType: asOptionalNumber(egg.extensionType),
+            activityEggType: asOptionalString(egg.activityEggType),
+            nature: asOptionalString(egg.nature),
+            voiceDb: asOptionalNumber(egg.voiceDb),
+            heightCm: asOptionalNumber(egg.heightCm),
+            quantity: asOptionalNumber(egg.quantity),
+            // 孵化装置中的蛋单独标记，蛋仓不把它算进库存（2026-12-18 用户拍板）。
+            ...(hatchRemainingSeconds !== undefined && hatchRemainingSeconds > 0
+              ? { incubating: true, hatchRemainingSeconds }
+              : {}),
+            ...(incubatorPlacedAt !== undefined && incubatorPlacedAt > 0
+              ? { incubatorPlacedAt }
+              : {}),
+          };
+        })
     : [];
 
   const home = parseHomeSnapshot(meta.captureHome ?? meta.home);

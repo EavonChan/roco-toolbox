@@ -73,6 +73,11 @@ test('竖屏五个入口合并为一行：计划收集 / 集市 / 蛋仓 / 货�
   fireEvent.click(within(nav).getByTestId('egg-hub-entry-stock'));
   // 换蛋页蛋仓必须走新页（EggStorePage），不再渲染旧 EggStockPanel
   expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
+  // 2026-12-18：换蛋 → 蛋仓不显示「生蛋记录」页签（只保留在家园蛋仓），页签单行。
+  expect(screen.queryByTestId('egg-store-tab-birth')).toBeNull();
+  expect(screen.getByTestId('egg-store-tab-stock-all')).toBeTruthy();
+  expect(screen.getByTestId('egg-store-tab-pending')).toBeTruthy();
+  expect(screen.getByTestId('egg-store-tabs').className).toContain('flex-nowrap');
   // 2026-12-09：蛋仓恢复标题行 + 角色切换器，返回由标题行承担
   // 2026-12-09 用户口径：hub 内蛋仓是 tab（五入口保留），不再有二级页标题/角色槽位
   expect(screen.queryByRole('heading', { name: '我的蛋仓' })).toBeNull();
