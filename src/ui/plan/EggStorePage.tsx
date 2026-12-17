@@ -1344,7 +1344,7 @@ function PendingTab({
           <p>
             选中的蛋里，有 {mismatch?.badIds.length ?? 0} 颗和
             「{(mismatchPair ? pairMother(mismatchPair).name : '母本')} ♀ × {(mismatchPair ? pairFather(mismatchPair)?.name ?? '种公' : '种公')} ♂」
-            的推算法不一致。按你的口径仍然可以标注，提交后会写入这对父母与推算结果。
+            的推算法不一致。仍然可以标注，提交后会写入这对父母与推算结果。
           </p>
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] leading-5 text-amber-800" data-testid="pending-mismatch-list">
             {(mismatch?.badIds ?? []).map((id) => {
