@@ -22,6 +22,7 @@ export const sampleTodos: ProfileTodos = {
   nearbyTargets: 3,
   eggPending: 0,
   eggListed: 0,
+  eggTotal: 0,
   syncedAt: Date.UTC(2026, 10, 28, 4, 30),
 };
 

@@ -45,7 +45,7 @@ describe('「我的」页配方', () => {
     expect(screen.getByTestId('profile-home').getAttribute('data-sections')).toBe(
       'identity,quick-entries,collect-nearby,settings',
     );
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('待标注 0');
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('共有 0 · 待标注 0');
     expect(screen.queryByText('我的小组')).toBeNull();
     expect(screen.getByTestId('profile-collect-card')).toHaveTextContent('暂无采集记录');
     expect(screen.getByTestId('profile-nearby-count')).toHaveTextContent('0');

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getEggMatching } from '../../api/eggMatching';
 import { pendingLabelEggIds } from '../../shared/eggLabeling';
+import { stockEggsOf } from '../plan/eggStoreView';
 import type { EggWorkflowState } from '../../shared/eggWorkflow';
 import { useNearbyTargets } from '../../nearby/nearbyTargetStore';
 import { readCollectionGroupCache } from '../collectionGroupCache';
@@ -42,6 +43,8 @@ export interface ProfileTodos {
    */
   eggPending?: number | null;
   eggListed?: number | null;
+  /** 蛋仓总颗数（2026-12-18 蛋仓入口卡第二行）；按角色累加 `stockEggsOf`，不含孵化装置。 */
+  eggTotal?: number | null;
   /** 服务端数据的时间（用于「什么时候」） */
   syncedAt?: number | null;
 }
@@ -139,6 +142,17 @@ export function useProfileTodos(
     );
   }, [eggState, accountId]);
 
+  // 蛋仓总颗数：与 eggPending 同样遍历本账号角色 keys，按蛋仓库存口径累加（孵化装置不计）。
+  const eggTotal = useMemo(() => {
+    if (!eggState || !accountId) return null;
+    const mine = eggState.eggs.filter((egg) => egg.accountId === accountId);
+    const keys = [...new Set(mine.map((egg) => egg.gameAccountKey).filter(Boolean))];
+    return keys.reduce(
+      (sum, key) => sum + stockEggsOf(eggState, accountId, key).length,
+      0,
+    );
+  }, [eggState, accountId]);
+
   // 在售：服务端有快照时读同一份在售记录；否则退回「蛋仓快照 + 本机价格」兜底。
   const eggListed = useMemo(() => {
     if (serverMarket.loaded && serverMarket.status === 'ready' && accountId) {
@@ -158,6 +172,7 @@ export function useProfileTodos(
     nearbyTargets: targets.length,
     eggPending,
     eggListed,
+    eggTotal,
     syncedAt: server.syncedAt,
   };
 }
