@@ -745,3 +745,26 @@ BEGIN
    WHERE account_id = NEW.account_id;
 END;
 -- <<< market (2026-12-07)
+
+-- >>> manual-pairs (2026-12-13)
+-- 手动配对：同一登录账号 + 角色 + 蛋物种只有一行；deleted_at 非空 = 已删除（保留给跨设备同步）。
+CREATE TABLE IF NOT EXISTS manual_pairs (
+  id               TEXT PRIMARY KEY,
+  account_id       TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  game_account_key TEXT NOT NULL,
+  egg_game_id      INTEGER NOT NULL CHECK(egg_game_id > 0),
+  mother_pet_id    TEXT NOT NULL,
+  father_pet_id    TEXT NOT NULL,
+  created_at       INTEGER NOT NULL,
+  updated_at       INTEGER NOT NULL,
+  deleted_at       INTEGER,
+  CHECK(mother_pet_id <> father_pet_id),
+  CHECK(length(game_account_key) BETWEEN 1 AND 64),
+  CHECK(length(mother_pet_id) BETWEEN 1 AND 128),
+  CHECK(length(father_pet_id) BETWEEN 1 AND 128)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_manual_pairs_scope
+  ON manual_pairs(account_id, game_account_key, egg_game_id);
+CREATE INDEX IF NOT EXISTS idx_manual_pairs_account_updated
+  ON manual_pairs(account_id, updated_at DESC);
+-- <<< manual-pairs (2026-12-13)

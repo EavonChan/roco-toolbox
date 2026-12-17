@@ -20,6 +20,10 @@ export interface ModalSurfaceProps {
   footer?: ReactNode;
   /** 面板宽度档位（默认 md；内容密集的列表用 lg/xl） */
   size?: 'md' | 'lg' | 'xl';
+  /** 满屏弹层（待标注「手动指定父母」）：铺满视口、无圆角，仍保留弹层焦点/滚动锁。 */
+  fullScreen?: boolean;
+  /** 右上角关闭按钮文案；默认 ×。 */
+  closeLabel?: string;
   testId?: string;
   closeTestId?: string;
   backdropTestId?: string;
@@ -68,6 +72,8 @@ export function ModalSurface({
   children,
   footer,
   size = 'md',
+  fullScreen = false,
+  closeLabel,
   testId,
   closeTestId,
   backdropTestId,
@@ -133,7 +139,7 @@ export function ModalSurface({
   return createPortal(
     <div
       className={`fixed inset-0 z-[100] flex justify-center ${
-        placement === 'sheet' ? 'items-end p-0' : 'items-center p-4'
+        fullScreen ? 'items-stretch p-0' : placement === 'sheet' ? 'items-end p-0' : 'items-center p-4'
       }`}
       data-testid={testId}
     >
@@ -151,11 +157,15 @@ export function ModalSurface({
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onPanelKeyDown}
-        style={{ maxHeight: '85dvh', boxShadow: 'var(--shadow-sheet)' }}
-        className={`roco-modal-panel relative flex max-h-[85vh] w-full ${
-          size === 'xl' ? 'max-w-2xl' : size === 'lg' ? 'max-w-lg' : 'max-w-md'
-        } flex-col overflow-hidden rounded-2xl border border-[color:var(--color-hero-line)] bg-white focus:outline-none ${
-          placement === 'sheet' ? 'rounded-t-2xl' : 'rounded-2xl'
+        style={fullScreen
+          ? { height: '100dvh', maxHeight: 'none', boxShadow: 'none' }
+          : { maxHeight: '85dvh', boxShadow: 'var(--shadow-sheet)' }}
+        className={`roco-modal-panel relative flex w-full flex-col overflow-hidden bg-white focus:outline-none ${
+          fullScreen
+            ? 'h-[100dvh] max-h-none max-w-none rounded-none border-0'
+            : `${size === 'xl' ? 'max-w-2xl' : size === 'lg' ? 'max-w-lg' : 'max-w-md'} max-h-[85vh] rounded-2xl border border-[color:var(--color-hero-line)] ${
+              placement === 'sheet' ? 'rounded-t-2xl' : 'rounded-2xl'
+            }`
         }`}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
@@ -167,9 +177,11 @@ export function ModalSurface({
             onClick={onClose}
             aria-label="关闭"
             data-testid={closeTestId}
-            className="min-h-[44px] min-w-[44px] shrink-0 rounded-full text-lg leading-none text-ink-muted"
+            className={`shrink-0 rounded-full text-lg leading-none text-ink-muted ${
+              closeLabel ? 'min-h-[32px] min-w-[48px] px-2 text-sm text-slate-600 border border-slate-200' : 'min-h-[44px] min-w-[44px]'
+            }`}
           >
-            ×
+            {closeLabel ?? '×'}
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>

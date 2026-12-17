@@ -2604,3 +2604,14 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   line-height: 1.1;
   color: rgb(var(--p-slate-500));
 }
+
+/* 待标注批量配对：父母卡的声音/身高/体重一行完整显示（AC-B0b） */
+.pending-parent-card .pc-detail { overflow: visible; }
+.pending-parent-card [data-testid="pending-stat-line"] {
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* 待标注右列：蛋卡撑满 2 列网格（复用蛋仓卡的 119px 高度） */
+[data-testid="pending-egg"] [data-testid="egg-stock-card"] { width: 100%; }
