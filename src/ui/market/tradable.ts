@@ -22,7 +22,7 @@ import type { WorkflowEgg } from '../../shared/eggWorkflow';
  * `src/shared/eggStore.ts` 的 `listBlockedReason`（非串窝 + 已标注 + 双奖牌 + 可流通）。
  * 本文件复用它，并在末尾再判一次，服务端以后加门槛时前端会一起变红。
  * 异色 / 特殊蛋在 `canCirculateEgg` 里本来就不流通；这里提前分开，只为给界面一个
- * 说得清的原因（「不可交易（异色）」而不是笼统的「不可流通」）。
+ * 说得清的原因（「不可交易（异色蛋）」而不是笼统的「不可流通」）。
  */
 export type TradableBlockedReason =
   | 'SHINY'
@@ -35,19 +35,37 @@ export type TradableBlockedReason =
 /** 「已上架」多一层价格判定；价格不在蛋上，所以只在上架 / 在售场景出现。 */
 export type ShelfBlockedReason = TradableBlockedReason | 'UNPRICED';
 
-/** 原因码 → 卡片上的短标签（蛋仓卡面空间窄，不加「不可交易」前缀）。 */
+/**
+ * 原因码 → 卡片上的短标签（蛋仓卡面空间窄，不加「不可交易」前缀）。
+ * 2026-12-18 00:2x 用户口径：分类名统一为 5 类——
+ * 普通蛋（可交易） / 活动蛋 / 异色蛋 / 首领蛋 / 珍贵精灵蛋（特殊）。
+ */
 export const TRADABLE_BLOCKED_TEXT: Record<TradableBlockedReason, string> = {
-  SHINY: '异色',
-  SPECIAL: '特殊',
+  SHINY: '异色蛋',
+  SPECIAL: '珍贵精灵蛋（特殊）',
   CHUANWO: '串窝',
   MEDAL: '奖牌不齐',
   UNLABELED: '未标注',
   UNAVAILABLE: '不可流通',
 };
 
-/** 蛋仓卡片 / 详情统一写「不可交易（异色）」这种整句。 */
-export function tradableBlockedLabel(reason: TradableBlockedReason): string {
-  return `不可交易（${TRADABLE_BLOCKED_TEXT[reason]}）`;
+/** 特殊蛋按 `specialCategory` 细分文案：活动 / 首领 / 其余（珍贵精灵蛋（特殊））。 */
+function specialCategoryText(egg?: WorkflowEgg): string {
+  if (egg?.specialCategory === 'activity') return '活动蛋';
+  if (egg?.specialCategory === 'boss') return '首领蛋';
+  return TRADABLE_BLOCKED_TEXT.SPECIAL;
+}
+
+/** 不可交易原因短标签；传入蛋时 SPECIAL 可按活动蛋 / 首领蛋 / 珍贵精灵蛋（特殊）细分。 */
+export function tradableBlockedText(reason: TradableBlockedReason, egg?: WorkflowEgg): string {
+  if (reason === 'SHINY') return TRADABLE_BLOCKED_TEXT.SHINY;
+  if (reason === 'SPECIAL') return specialCategoryText(egg);
+  return TRADABLE_BLOCKED_TEXT[reason];
+}
+
+/** 蛋仓卡片 / 详情统一写「不可交易（异色蛋）」这种整句。 */
+export function tradableBlockedLabel(reason: TradableBlockedReason, egg?: WorkflowEgg): string {
+  return `不可交易（${tradableBlockedText(reason, egg)}）`;
 }
 
 /** 可交易判定（不涉及价格）；返回原因码，`null` = 可交易。 */

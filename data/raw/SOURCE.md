@@ -6,21 +6,22 @@
 - 地址：https://wiki.biligame.com/nrc/
 - 站点声明：https://wiki.biligame.com/nrc/Project:%E7%AB%99%E7%82%B9%E5%A3%B0%E6%98%8E
 - 抓取方式：MediaWiki API（`api.php?action=parse&prop=wikitext`），非 HTML 爬取
-- 抓取时间：2026-11-05
-- 数据版本：`s5-2026-10-31`（wiki 自报 `current_version`）
+- 抓取时间：2026-12-18 00:29（UTC+8；`fetchedAt` = 2026-12-17T16:29:08.567Z）
+- 数据版本：`s5-2026-12-03`（wiki 自报 `current_version`）
 
 ## 抓取的数据模块
 
 | 本地文件 | 上游页面 | 内容 |
 |---|---|---|
-| `Catalog.lua` | `Module:Pets/data/Catalog` | 625 只精灵：蛋组、性别比、蛋重阈值、种族值、属性、图鉴号等 |
-| `Config.lua` | `Module:Pets/data/Config` | 数据版本、图鉴数量、天赋池等配置 |
-| `Index.lua` | `Module:Pets/data/Index` | 精灵索引 |
-| `SeasonConfig.lua` | `Module:Pets/SeasonConfig` | 当前赛季分片命名空间（如 `精灵图鉴/S5`） |
-| `SeasonManifest.lua` | `Module:精灵图鉴/S5/配置` | 赛季清单：分片命名空间、格式（`dragon-tuples-1`）与模块名 |
-| `Season-S5-Roster.lua` | `Module:精灵图鉴/S5/数据/精灵` | S5 新增精灵分片（打包为 `[格式, 字段表, 数据]`） |
+| `Catalog.lua` | `模块:Pets/EditableCatalog` | 674 只精灵：蛋组、性别比、蛋重阈值、种族值、属性、图鉴号等 |
+| `Config.lua` | `模块:Pets/EditableSettings` | 设置模块；刷新脚本读其 `Config` 子表（数据版本、图鉴数量、天赋池） |
+| `Index.lua` | `模块:Pets/EditableIndex` | 精灵索引 |
 
-> 2026-11-05 起，赛季新增精灵只出现在上图的分片模块中，旧 `Module:Pets/data/Catalog` 不再包含新赛季精灵；刷新脚本会把 Roster 分片按 wiki 的「同键整条替换」语义并入图鉴。
+> 2026-12-18 适配新版 wiki：`Module:Pets/data/Catalog|Config|Index` 停在 2026-12-05、不再含新赛季精灵；
+> `Module:Pets/SeasonConfig`、`Module:精灵图鉴/S5/...` 与 `Module:Pets/data/TrainingReference` 已删除。
+> 赛季新增精灵现在直接并入 `模块:Pets/EditableCatalog`，不再需要 `SeasonConfig.lua` / `SeasonManifest.lua` /
+> `Season-S5-Roster.lua`（这三份旧快照仅留档，刷新脚本不再读取）。性格表沿用既有 `data/natures.json` 与
+> `data/pvp-natures.json`。
 
 ## 许可与署名要求
 

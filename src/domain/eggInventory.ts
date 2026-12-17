@@ -11,6 +11,7 @@ export interface CapturedStockEgg extends EggRecord {
   obtainedAt?: string;
   listed: boolean;
   isOrdinary?:boolean; isShiny?:boolean; preciousEggType?:number; specialEggConfId?:number; appearanceType?:number; extensionType?:number; activityEggType?:string;
+  incubating?: boolean; incubatorPlacedAt?: number; hatchRemainingSeconds?: number;
 }
 
 export function capturedEggKind(egg: BackupEgg): NonNullable<EggRecord['kind']> {
@@ -71,7 +72,13 @@ export function inventoryFromSnapshot(snapshot: AccountSnapshot, accountId: stri
       confidence: 'system', kind: capturedEggKind(raw), specialCategory: capturedEggSpecialCategory(raw),
       status: 'available', listed: false,
       isOrdinary:raw.isOrdinary,isShiny:raw.isShiny,preciousEggType:raw.preciousEggType,specialEggConfId:raw.specialEggConfId,appearanceType:raw.appearanceType,extensionType:raw.extensionType,activityEggType:raw.activityEggType,
-      heightCm: raw.heightCm, weightGrams: raw.weightGrams, obtainedAt: obtainedAtOf(raw.obtainedAt), itemConfId: raw.itemConfId });
+      heightCm: raw.heightCm, weightGrams: raw.weightGrams, obtainedAt: obtainedAtOf(raw.obtainedAt), itemConfId: raw.itemConfId,
+      ...(raw.incubating === true ? { incubating: true } : {}),
+      ...(typeof raw.incubatorPlacedAt === 'number' && Number.isFinite(raw.incubatorPlacedAt)
+        ? { incubatorPlacedAt: raw.incubatorPlacedAt } : {}),
+      ...(typeof raw.hatchRemainingSeconds === 'number' && Number.isFinite(raw.hatchRemainingSeconds)
+        ? { hatchRemainingSeconds: raw.hatchRemainingSeconds } : {}),
+    });
   }
   return { gameAccountKey, capturedAt: Date.parse(snapshot.exportedAt || snapshot.importedAt),
     complete: snapshot.eggInventoryComplete === true && unresolvedCount === 0, eggs, unresolvedCount };

@@ -52,6 +52,8 @@ test('页面级：待标注选择亲本只出现本号 A 的精灵，不出现 B
 
   render(<SlotHarness snapshots={snapshots} />);
   await screen.findByTestId('egg-store-tab-pending');
+  // 家园蛋仓仍保留「生蛋记录」页签（2026-12-18：换蛋入口才隐藏）。
+  expect(screen.getByTestId('egg-store-tab-birth')).toBeTruthy();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   const pending = await screen.findByTestId('pending-egg');
   fireEvent.click(within(pending).getByTestId('egg-stock-card'));

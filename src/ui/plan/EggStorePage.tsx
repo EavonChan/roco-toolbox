@@ -7,26 +7,36 @@ import { deleteBirthRecord, type BirthRecord } from '../../shared/birthLog';
 import { DEMAND_NATURE_MAX, isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { batchLabelEggs, inferLabelsFromParents, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
+import type { ManualPairRecord } from '../../api/manualPairs';
 import { batchListEggs } from '../../shared/eggStore';
 import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { EggFacts, eggBodyMedalOf, eggWeightPercentOf } from '../EggFacts';
 import { PairingPetCard } from '../NestPlanCard';
-import { TRADABLE_BLOCKED_TEXT, eggTradability, tradableBlockedReason } from '../market/tradable';
+import { eggTradability, tradableBlockedReason, tradableBlockedText } from '../market/tradable';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { useLandscape } from '../useWideLandscape';
 import { EggArt } from './EggStockPanel';
 import { EggParentPicker, type ParentPoolPet } from './EggParentPicker';
+import { PendingParentCard } from './PendingParentCard';
 import { formatEggObtainedAtFull } from './eggTime';
 import {
   batchLabelConfirmOf,
   batchListConfirmOf,
+  candidatePairsOf,
   chuanwoEggsOf,
   formatHeight,
   formatWeight,
+  labelInputOfPair,
+  manualCandidatePairsOf,
+  pairCanProduce,
   pendingEggsOf,
+  sortStockEggs,
   stockEggsOf,
+  type CandidatePair,
+  type EggStockSortDir,
+  type EggStockSortMode,
 } from './eggStoreView';
 
 /**
@@ -70,6 +80,12 @@ export interface EggStorePageProps {
   sidePanel?: boolean;
   /** 右侧筛选列已由外层的「收起筛选」收起。 */
   sideCollapsed?: boolean;
+  /** 服务端手动配对（当前角色）；由 EggStoreScreen 的 useManualPairs 注入。 */
+  manualPairs?: readonly ManualPairRecord[];
+  /** 确认手动父母后 PUT，返回服务端保存的配对。 */
+  onSaveManualPair?: (input: { eggGameId: number; motherPetId: string; fatherPetId: string }) => Promise<ManualPairRecord>;
+  /** 换蛋 → 蛋仓入口：不显示「生蛋记录」页签（生蛋记录只放在家园蛋仓，2026-12-18 用户口径）。 */
+  hideBirthTab?: boolean;
 }
 
 /** 蛋仓工具行的本机记忆（C1 折叠 / C2 只看可上架），按账号分开。 */
@@ -141,10 +157,20 @@ export function EggStorePage({
   onPublishListings,
   sidePanel = false,
   sideCollapsed = false,
+  manualPairs = [],
+  onSaveManualPair,
+  hideBirthTab = false,
 }: EggStorePageProps) {
-  const [tab, setTab] = useState<EggStoreTab>(initialTab);
+  const [tab, setTab] = useState<EggStoreTab>(
+    hideBirthTab && initialTab === 'birth' ? 'stock' : initialTab,
+  );
   /** 2026-12-12：蛋仓 tab 内部的筛选（全部 / 自产 / 特殊）。 */
   const [eggStockFilter, setEggStockFilter] = useState<'all' | 'self-bred' | 'special'>('all');
+  /** 2026-12-18：蛋仓列表排序，默认品质升序。 */
+  const [stockSort, setStockSort] = useState<{ mode: EggStockSortMode; dir: EggStockSortDir }>({
+    mode: 'quality',
+    dir: 'asc',
+  });
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? null);
   useEffect(() => {
     if (initialSelectedId) setSelectedId(initialSelectedId);
@@ -211,7 +237,7 @@ export function EggStorePage({
   ] as const;
   const tabs: readonly { id: EggStoreTab | `stock-${string}`; label: string; count: number }[] = [
     ...stockFilters.map((item) => ({ id: `stock-${item.id}` as const, label: item.label, count: item.count })),
-    { id: 'birth', label: '生蛋记录', count: birth.length },
+    ...(hideBirthTab ? [] : [{ id: 'birth' as const, label: '生蛋记录', count: birth.length }]),
     { id: 'pending', label: '待标注', count: pending.length },
   ];
   const activeKey = tab === 'stock' ? `stock-${eggStockFilter}` : tab;
@@ -249,7 +275,7 @@ export function EggStorePage({
           role="tablist"
           aria-label="蛋仓分区"
           data-testid="egg-store-tabs"
-          className="relative flex flex-wrap items-center gap-1 border-b border-slate-200 pb-1"
+          className="relative flex flex-nowrap items-center gap-1 border-b border-slate-200 pb-1"
         >
           {tabs.map((item) => {
             const active = activeKey === item.id;
@@ -271,7 +297,7 @@ export function EggStorePage({
                   if (el) tabRefs.current.set(item.id, el);
                   else tabRefs.current.delete(item.id);
                 }}
-                className={`min-h-[30px] px-2 text-[11px] ${active ? 'font-semibold text-emerald-700' : 'text-slate-500'}`}
+                className={`min-h-[30px] whitespace-nowrap px-2 text-[11px] ${active ? 'font-semibold text-emerald-700' : 'text-slate-500'}`}
               >
                 {item.label}
                 <span className="ml-0.5 tabular-nums text-[10px] text-slate-400">{item.count}</span>
@@ -303,12 +329,14 @@ export function EggStorePage({
     </>
   );
 
-  const content = tab === 'stock' ? (
+  const content = tab === 'stock' || (hideBirthTab && tab === 'birth') ? (
     <StockTab
       eggs={stock}
       filter={eggStockFilter}
       accountId={accountId}
       species={species}
+      sort={stockSort}
+      onSortChange={setStockSort}
       onOpen={(id) => setSelectedId(id)}
       onBatchList={() => setConfirm('list')}
       busy={busy}
@@ -324,10 +352,17 @@ export function EggStorePage({
     />
   ) : (
     <PendingTab
+      state={state}
+      accountId={accountId}
+      gameAccountKey={gameAccountKey}
       eggs={pending}
       chuanwo={chuanwo}
       species={species}
+      parentPool={parentPoolSafe}
+      manualPairs={manualPairs}
+      onSaveManualPair={onSaveManualPair}
       onOpenEgg={(id) => setSelectedId(id)}
+      onChange={change}
     />
   );
 
@@ -413,9 +448,9 @@ export function EggStorePage({
             {`将挂出 ${listConfirm.listable.length} 颗，跳过 ${listConfirm.skipped} 颗（已标注 ${listConfirm.annotated} / 待标注 ${listConfirm.pending}）`}
           </p>
           <p className="text-[11px] leading-4 text-slate-500">
-            {`跳过原因：串窝 ${listConfirm.chuanwo} · 未标注 ${listConfirm.unlabeled} · 奖牌不齐 ${listConfirm.medal} · 异色 ${listConfirm.shiny} · 特殊 ${listConfirm.special} · 已上架 ${listConfirm.alreadyListed} · 其它 ${listConfirm.unavailable}`}
+            {`跳过原因：串窝 ${listConfirm.chuanwo} · 未标注 ${listConfirm.unlabeled} · 奖牌不齐 ${listConfirm.medal} · 异色蛋 ${listConfirm.shiny} · 活动蛋 / 首领蛋 / 珍贵精灵蛋（特殊） ${listConfirm.special} · 已上架 ${listConfirm.alreadyListed} · 其它 ${listConfirm.unavailable}`}
           </p>
-          <p className="text-[11px] leading-4 text-slate-500">条件：非串窝 + 双奖牌 + 已标注；异色 / 特殊蛋不可交易。</p>
+          <p className="text-[11px] leading-4 text-slate-500">条件：非串窝 + 双奖牌 + 已标注；仅普通蛋（可交易）可挂出。</p>
         </div>
       </ModalSurface>
       <BatchLabelConfirm
@@ -440,6 +475,8 @@ function StockTab({
   filter,
   accountId,
   species,
+  sort,
+  onSortChange,
   onOpen,
   onBatchList,
   busy,
@@ -451,6 +488,8 @@ function StockTab({
   filter: 'all' | 'self-bred' | 'special';
   accountId: string;
   species: readonly SpeciesEntry[];
+  sort: { mode: EggStockSortMode; dir: EggStockSortDir };
+  onSortChange: (next: { mode: EggStockSortMode; dir: EggStockSortDir }) => void;
   onOpen: (id: string) => void;
   onBatchList: () => void;
   busy: boolean;
@@ -472,12 +511,24 @@ function StockTab({
     writeTools(accountId, tools);
   }, [accountId, tools]);
   const keyword = stockQuery.trim();
-  const visibleEggs = eggs
+  const filteredEggs = eggs
     .filter((egg) => filter === 'all'
       || (filter === 'self-bred' && egg.provenance === 'self-bred')
       || (filter === 'special' && egg.kind === 'special'))
     .filter((egg) => !onlyTradable || eggTradability(egg) === 'listable')
     .filter((egg) => !keyword || nameOf(species, egg.eggGameId).includes(keyword));
+  // 2026-12-18：排序放在筛选之后、折叠分组之前，折叠组的组内顺序也跟着排序。
+  const visibleEggs = sortStockEggs(filteredEggs, species, sort.mode, sort.dir);
+
+  const pickSort = (mode: EggStockSortMode) => {
+    onSortChange(
+      sort.mode === mode
+        ? { mode, dir: sort.dir === 'asc' ? 'desc' : 'asc' }
+        : { mode, dir: 'asc' },
+    );
+  };
+  const sortArrow = (mode: EggStockSortMode): string =>
+    sort.mode === mode ? (sort.dir === 'asc' ? '↑' : '↓') : '⇅';
 
   const toggleGroup = (gameId: number) => {
     setOpenGroups((current) => {
@@ -597,6 +648,34 @@ function StockTab({
             </span>
           </button>
         </div>
+      </div>
+      {/* 2026-12-18：游戏同款品质排序 / 获取时间排序 + 升序降序切换（默认品质升序）。 */}
+      <div className="flex items-center gap-1.5" data-testid="egg-stock-sort-row">
+        {([
+          ['quality', '品质排序'],
+          ['time', '获取时间'],
+        ] as const).map(([mode, label]) => {
+          const active = sort.mode === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={active}
+              aria-label={`${label}，${active ? (sort.dir === 'asc' ? '升序' : '降序') : '点击切换'}`}
+              data-testid={`egg-stock-sort-${mode}`}
+              data-sort-dir={active ? sort.dir : undefined}
+              onClick={() => pickSort(mode)}
+              className={`min-h-[24px] whitespace-nowrap rounded-[6px] border px-1.5 text-[10px] leading-none ${
+                active
+                  ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
+                  : 'border-slate-200 bg-white text-slate-500'
+              }`}
+            >
+              {label}
+              <span aria-hidden className="ml-0.5">{sortArrow(mode)}</span>
+            </button>
+          );
+        })}
       </div>
     </>
   );
@@ -763,7 +842,7 @@ function StockCard({
               data-tradable="false"
               className="shrink-0 rounded bg-amber-50 px-1 text-[8.5px] font-semibold leading-none text-amber-700"
             >
-              {TRADABLE_BLOCKED_TEXT[blocked]}
+              {tradableBlockedText(blocked, egg)}
             </span>
           ) : (
             <span
@@ -904,32 +983,322 @@ function BirthTab({
 /* ───────────────────────── 待标注 tab ───────────────────────── */
 
 function PendingTab({
+  state,
+  accountId,
+  gameAccountKey,
   eggs,
   chuanwo,
   species,
+  parentPool,
+  manualPairs,
+  onSaveManualPair,
   onOpenEgg,
+  onChange,
 }: {
+  state: EggWorkflowState;
+  accountId: string;
+  gameAccountKey: string;
   eggs: readonly WorkflowEgg[];
   chuanwo: readonly WorkflowEgg[];
   species: readonly SpeciesEntry[];
+  parentPool: readonly ParentPoolPet[];
+  manualPairs: readonly ManualPairRecord[];
+  onSaveManualPair?: (input: { eggGameId: number; motherPetId: string; fatherPetId: string }) => Promise<ManualPairRecord>;
   onOpenEgg: (id: string) => void;
+  onChange: (next: EggWorkflowState) => void;
 }) {
+  /** 独立页面测试没有服务端注入时，仍允许确认手动配对（仅本次挂载）。 */
+  const [localManualPairs, setLocalManualPairs] = useState<ManualPairRecord[]>([]);
+  const [selectedPairKey, setSelectedPairKey] = useState<string | null>(null);
+  const [selectedEggIds, setSelectedEggIds] = useState<ReadonlySet<string>>(new Set());
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [mismatch, setMismatch] = useState<{ pairKey: string; eggIds: string[]; badIds: string[] } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const sourceManualPairs = onSaveManualPair ? manualPairs : [...manualPairs, ...localManualPairs];
+  const homePairs = useMemo(
+    () => candidatePairsOf(state, accountId, gameAccountKey, species),
+    [state, accountId, gameAccountKey, species],
+  );
+  const manualPairCards = useMemo(
+    () => manualCandidatePairsOf(sourceManualPairs, parentPool, eggs, species),
+    [sourceManualPairs, parentPool, eggs, species],
+  );
+  const pairLabelByKey = useMemo(() => {
+    const labels = new Map<string, string>();
+    let index = 0;
+    for (const pair of [...homePairs, ...manualPairCards]) {
+      labels.set(pair.key, String.fromCharCode(65 + (index % 26)));
+      index += 1;
+    }
+    return labels;
+  }, [homePairs, manualPairCards]);
+  const displayedPairs = useMemo(
+    () => [...manualPairCards, ...homePairs],
+    [manualPairCards, homePairs],
+  );
+  const selectedPair = displayedPairs.find((pair) => pair.key === selectedPairKey) ?? null;
+  const mismatchPair = mismatch ? displayedPairs.find((pair) => pair.key === mismatch.pairKey) ?? null : null;
+
+  useEffect(() => {
+    if (selectedPairKey && !displayedPairs.some((pair) => pair.key === selectedPairKey)) {
+      setSelectedPairKey(null);
+    }
+  }, [displayedPairs, selectedPairKey]);
+
+  const parentById = (id: string, fallback: EggParentInfo, role: '母本' | '种公'): ParentPoolPet => {
+    const found = parentPool.find((pet) => pet.id === id);
+    if (found) return found;
+    return { ...fallback, gender: role === '母本' ? '母' : '公' };
+  };
+  const pairMother = (pair: CandidatePair) => parentById(pair.mother.id, pair.mother, '母本');
+  const pairFather = (pair: CandidatePair) => {
+    const father = pair.fathers[0] ?? pair.parents.fathers?.[0];
+    return father ? parentById(father.id, father, '种公') : null;
+  };
+
   if (!eggs.length && !chuanwo.length) {
-    return <p data-testid="pending-empty" className="py-6 text-center text-xs text-slate-500">现在没有待标注的蛋</p>;
+    return (
+      <div>
+        <p data-testid="pending-empty" className="py-6 text-center text-xs text-slate-500">现在没有待标注的蛋</p>
+        {message ? (
+          <p role="status" data-testid="pending-notice" className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] text-emerald-700">
+            {message}
+          </p>
+        ) : null}
+      </div>
+    );
   }
+
+  const applyLabel = (pair: CandidatePair, eggIds: readonly string[]) => {
+    let next = state;
+    let labeled = 0;
+    for (const eggId of eggIds) {
+      const egg = state.eggs.find((item) => item.id === eggId && item.accountId === accountId);
+      if (!egg) continue;
+      next = labelEggManually(next, accountId, egg.id, labelInputOfPair(pair, egg));
+      labeled += 1;
+    }
+    onChange(next);
+    setSelectedEggIds(new Set());
+    setMismatch(null);
+    setMessage(`已标注 ${labeled} 颗：写入父母 + 推算性格/体型/声音`);
+  };
+
+  const finishLabel = () => {
+    if (!selectedPair) {
+      setMessage('先选左边一对父母');
+      return;
+    }
+    if (!selectedEggIds.size) {
+      setMessage('先勾右边的蛋');
+      return;
+    }
+    const chosen = eggs.filter((egg) => selectedEggIds.has(egg.id));
+    const bad = chosen.filter((egg) => !pairCanProduce(selectedPair.parents, egg, species));
+    if (bad.length) {
+      setMismatch({ pairKey: selectedPair.key, eggIds: chosen.map((egg) => egg.id), badIds: bad.map((egg) => egg.id) });
+      return;
+    }
+    applyLabel(selectedPair, chosen.map((egg) => egg.id));
+  };
+
+  const confirmMismatch = () => {
+    if (!mismatch) return;
+    const pair = displayedPairs.find((item) => item.key === mismatch.pairKey) ?? null;
+    if (!pair) {
+      setMismatch(null);
+      return;
+    }
+    applyLabel(pair, mismatch.eggIds);
+  };
+
+  const saveManualPair = async (parents: EggParentsInfo) => {
+    const mother = parents.mother;
+    const father = parents.fathers?.[0];
+    if (!mother || !father) return;
+    setSaving(true);
+    try {
+      const saved = onSaveManualPair
+        ? await onSaveManualPair({ eggGameId: mother.gameId, motherPetId: mother.id, fatherPetId: father.id })
+        : {
+            id: `local-${Date.now()}`,
+            gameAccountKey,
+            eggGameId: mother.gameId,
+            motherPetId: mother.id,
+            fatherPetId: father.id,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            deletedAt: null,
+          };
+      if (!onSaveManualPair) setLocalManualPairs((current) => [saved, ...current]);
+      setSelectedPairKey(`manual:${saved.id}`);
+      setPickerOpen(false);
+      setMessage('已添加手动配对（随账号同步，换设备也在）');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '手动配对保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleEgg = (id: string) => {
+    setSelectedEggIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    setMessage('');
+  };
+
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="pending-page">
-      {/* 2026-12-10：去掉「待标注蛋」标题行与底部批量栏，选完亲本当即落库，网格直接顶上去 */}
-      <section className="flex min-w-0 flex-col gap-1.5" data-testid="pending-egg-column">
-        <div className="grid grid-cols-4 gap-1" data-testid="pending-egg-grid">
-          {eggs.map((egg) => (
-            <div key={egg.id} data-testid="pending-egg" data-egg-id={egg.id} className="flex min-w-0 rounded-lg [&>button]:w-full">
-              <StockCard egg={egg} species={species} onOpen={onOpenEgg} />
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] gap-2" data-testid="pending-two-columns">
+        <section className="flex min-w-0 flex-col gap-1" data-testid="pending-candidate-column">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>候选父母</span>
+            <span data-testid="pending-pair-count">{displayedPairs.length}</span>
+          </div>
+          <button
+            type="button"
+            data-testid="pending-manual-pair"
+            onClick={() => setPickerOpen(true)}
+            className="w-full rounded-xl border border-dashed border-rose-200 bg-rose-50 py-2 text-xs font-semibold text-rose-600"
+          >
+            ＋ 手动指定父母
+          </button>
+          <div className="text-[10px] leading-4 text-slate-500" data-testid="pending-manual-sync-note">
+            手动配对保存到账号，换设备登录后仍在
+          </div>
+          <div className="mt-1 flex flex-col gap-2" data-testid="pending-pair-list">
+            {displayedPairs.map((pair) => {
+              const mother = pairMother(pair);
+              const father = pairFather(pair);
+              const isManual = pair.source === 'manual';
+              return (
+                <div
+                  key={pair.key}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedPairKey === pair.key}
+                  data-testid="pending-pair"
+                  data-pair-key={pair.key}
+                  data-pair-source={isManual ? 'manual' : 'home'}
+                  onClick={() => setSelectedPairKey(pair.key)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    setSelectedPairKey(pair.key);
+                  }}
+                  className={`min-w-0 rounded-xl border bg-white p-1 ${
+                    selectedPairKey === pair.key ? 'border-rose-400 ring-2 ring-rose-200' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 px-1 pb-1">
+                    <span className="text-[10px] font-semibold text-slate-800">
+                      配对 {pairLabelByKey.get(pair.key) ?? 'A'}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className={`rounded border px-1.5 py-px text-[9px] ${
+                        isManual ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      }`}>
+                        {isManual ? '〔手动〕' : '家园记录'}
+                      </span>
+                    </span>
+                  </div>
+                  {isManual ? <div className="px-1 pb-1 text-[9px] leading-3 text-sky-600">随账号同步 · 换设备也在</div> : null}
+                  <PendingParentCard pet={mother} role="母本" species={species} />
+                  {father ? <PendingParentCard pet={father} role="种公" species={species} /> : null}
+                </div>
+              );
+            })}
+            {!homePairs.length ? (
+              <div
+                data-testid="pending-pair-empty-home"
+                className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-[11px] leading-relaxed text-slate-500"
+              >
+                家园记录里没有能生出右侧这些蛋的配对
+                <br />
+                可用「＋ 手动指定父母」
+              </div>
+            ) : null}
+          </div>
+        </section>
+        <section className="flex min-w-0 flex-col gap-1" data-testid="pending-egg-column">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>待标注蛋</span>
+            <span data-testid="pending-egg-count">{eggs.length}</span>
+          </div>
+          {eggs.length ? (
+            <div className="grid grid-cols-2 gap-1.5" data-testid="pending-egg-grid">
+              {eggs.map((egg) => {
+                const checked = selectedEggIds.has(egg.id);
+                return (
+                  <div
+                    key={egg.id}
+                    data-testid="pending-egg"
+                    data-egg-id={egg.id}
+                    data-selected={checked ? 'true' : 'false'}
+                    className={`relative min-w-0 rounded-lg border bg-white p-1 ${checked ? 'border-rose-400' : 'border-slate-200'}`}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`选择 ${nameOf(species, egg.eggGameId)}`}
+                      aria-pressed={checked}
+                      data-testid="pending-egg-select"
+                      onClick={() => toggleEgg(egg.id)}
+                      className={`absolute right-1 top-1 z-10 h-4 w-4 rounded border ${
+                        checked ? 'border-rose-500 bg-rose-500' : 'border-slate-300 bg-white'
+                      }`}
+                    >
+                      {checked ? <span className="block text-[10px] leading-3 text-white">✓</span> : null}
+                    </button>
+                    <div className="min-w-0 [&>button]:w-full">
+                      <StockCard egg={egg} species={species} onOpen={onOpenEgg} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          ))}
+          ) : (
+            <p className="rounded-lg border border-dashed border-slate-200 p-2 text-[10px] text-slate-400">没有待标注的蛋</p>
+          )}
+        </section>
+      </div>
+      <div className="flex items-center gap-2 border-t border-slate-200 bg-white px-1 py-2 text-xs text-slate-500" data-testid="pending-footer">
+        <div className="min-w-0 flex-1 truncate">
+          已选 <b className="text-slate-800">{selectedEggIds.size}</b> 颗 ·{' '}
+          <span data-testid="pending-selected-pair">
+            {selectedPair
+              ? `配对 ${pairLabelByKey.get(selectedPair.key) ?? 'A'}（${selectedPair.source === 'manual' ? '手动' : '家园记录'}）`
+              : '未选父母'}
+          </span>
         </div>
-        {!eggs.length ? <p className="rounded-lg border border-dashed border-slate-200 p-2 text-[10px] text-slate-400">没有待标注的蛋</p> : null}
-      </section>
+        <Button
+          size="sm"
+          variant="secondary"
+          data-testid="pending-clear-selection"
+          onClick={() => { setSelectedEggIds(new Set()); setMismatch(null); }}
+        >
+          取消选择
+        </Button>
+        <Button
+          size="sm"
+          variant="danger"
+          data-testid="pending-finish"
+          style={{ backgroundColor: '#e11d48', borderColor: '#e11d48', color: '#fff' }}
+          disabled={saving}
+          onClick={finishLabel}
+        >
+          完成标注
+        </Button>
+      </div>
+      {message ? (
+        <p role="status" data-testid="pending-notice" className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] text-emerald-700">
+          {message}
+        </p>
+      ) : null}
       {chuanwo.length ? (
         <section className="flex min-w-0 flex-col gap-1.5" data-testid="pending-chuanwo">
           <h3 className="text-[10px] font-semibold text-slate-600">串窝蛋 · 不可勾选</h3>
@@ -942,6 +1311,54 @@ function PendingTab({
           </div>
         </section>
       ) : null}
+      <EggParentPicker
+        open={pickerOpen}
+        eggGameId={0}
+        species={species}
+        pool={parentPool}
+        targetEggs={eggs}
+        onCancel={() => setPickerOpen(false)}
+        onConfirm={(parents) => { void saveManualPair(parents); }}
+      />
+      <ModalSurface
+        open={mismatch !== null}
+        title={`其中 ${mismatch?.badIds.length ?? 0} 颗与这对父母推算不符`}
+        onClose={() => setMismatch(null)}
+        testId="pending-mismatch-confirm"
+        footer={(
+          <div className="flex gap-2">
+            <Button size="sm" variant="secondary" data-testid="pending-mismatch-back" onClick={() => setMismatch(null)}>返回修改</Button>
+            <Button
+              size="sm"
+              variant="danger"
+              data-testid="pending-mismatch-submit"
+              style={{ backgroundColor: '#e11d48', borderColor: '#e11d48', color: '#fff' }}
+              onClick={confirmMismatch}
+            >
+              仍然提交 {mismatch?.eggIds.length ?? 0} 颗
+            </Button>
+          </div>
+        )}
+      >
+        <div className="flex flex-col gap-2 p-3 text-xs text-slate-600">
+          <p>
+            选中的蛋里，有 {mismatch?.badIds.length ?? 0} 颗和
+            「{(mismatchPair ? pairMother(mismatchPair).name : '母本')} ♀ × {(mismatchPair ? pairFather(mismatchPair)?.name ?? '种公' : '种公')} ♂」
+            的推算法不一致。仍然可以标注，提交后会写入这对父母与推算结果。
+          </p>
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] leading-5 text-amber-800" data-testid="pending-mismatch-list">
+            {(mismatch?.badIds ?? []).map((id) => {
+              const egg = eggs.find((item) => item.id === id);
+              if (!egg) return null;
+              const mother = mismatchPair ? pairMother(mismatchPair) : null;
+              const reason = mother && mother.gameId !== egg.eggGameId
+                ? '蛋名与母本物种不一致'
+                : '体型与父母推算不符';
+              return <div key={id}>· {nameOf(species, egg.eggGameId)}（{reason}）</div>;
+            })}
+          </div>
+        </div>
+      </ModalSurface>
     </div>
   );
 }
