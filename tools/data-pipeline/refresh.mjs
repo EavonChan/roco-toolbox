@@ -9,13 +9,7 @@ import { dirname, join } from 'node:path';
 import { parseLuaReturn } from './src/lua-tables.mjs';
 import { diffCatalogs, isBreedable, renderChangeReport } from './src/pet-diff.mjs';
 import { fetchAllModules } from './src/fetch-modules.mjs';
-import { extractNatures } from './src/natures.mjs';
-import { extractPvpNatureRecommendations, pickTargetNatures, rankNaturesByEggGroup } from './src/pvp-natures.mjs';
-import {
-  decodeSeasonShard,
-  mergeSeasonCatalog,
-  seasonShardModuleTitle,
-} from './src/season-shards.mjs';
+import { pickTargetNatures, rankNaturesByEggGroup } from './src/pvp-natures.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -28,19 +22,23 @@ const SOURCE_URL = 'https://wiki.biligame.com/nrc/';
 /** 每个蛋组取前几个性格作为目标性格（用户决定：3 个）。 */
 const TARGET_NATURES_PER_GROUP = 3;
 
+/**
+ * 上游模块（2026-12-18 适配新版 wiki）：
+ * - 数据模块迁到 `模块:Pets/Editable*`（中文命名空间，`Module:` 是别名）；
+ * - 旧的 `Module:Pets/data/Catalog` / `Config` / `Index` 停在 12-05、不含新赛季精灵；
+ * - `Module:Pets/SeasonConfig` / `Module:精灵图鉴/S5/...` 已删除，赛季新增精灵直接并进
+ *   `模块:Pets/EditableCatalog`，不再需要赛季分片合并（`模块:Pets/SeasonData` 现在是
+ *   Codex 的技能/特性定义代码，不是精灵数据）；
+ * - `Module:Pets/data/TrainingReference` 已删除：性格表沿用本地 `data/natures.json` 与
+ *   `data/pvp-natures.json`，不阻塞图鉴刷新。
+ * 本地快照文件名沿用 Catalog.lua / Config.lua / Index.lua，避免改动 `--from-raw` 入口。
+ */
 const MODULES = [
-  { title: 'Module:Pets/data/Catalog', file: 'Catalog.lua', snapshot: true },
-  { title: 'Module:Pets/data/Config', file: 'Config.lua', snapshot: true },
-  { title: 'Module:Pets/data/Index', file: 'Index.lua', snapshot: true },
-  // 新版图鉴的赛季指针：指向当前赛季的分片命名空间（如 精灵图鉴/S5）。
-  { title: 'Module:Pets/SeasonConfig', file: 'SeasonConfig.lua', snapshot: true },
-  // 1 MB 的大模块，只用来提取 30 条性格数据，不留快照。
-  { title: 'Module:Pets/data/TrainingReference', file: 'TrainingReference.lua', snapshot: false },
+  { title: '模块:Pets/EditableCatalog', file: 'Catalog.lua', snapshot: true },
+  { title: '模块:Pets/EditableSettings', file: 'Config.lua', snapshot: true },
+  { title: '模块:Pets/EditableIndex', file: 'Index.lua', snapshot: true },
 ];
-
-/** 赛季分片快照：清单本身 + 每个赛季的精灵（Roster）分片。 */
-const SEASON_MANIFEST_FILE = 'SeasonManifest.lua';
-const seasonRosterFile = (code) => `Season-${code}-Roster.lua`;
+const CATALOG_SOURCE_MODULE = '模块:Pets/EditableCatalog';
 
 /** 原子写：先写临时文件再改名，中途失败不会留下半个文件。 */
 function writeAtomic(path, content) {
@@ -63,64 +61,6 @@ async function fetchAll() {
     }
   }
   return fetched;
-}
-
-/**
- * 新版 wiki（精灵图鉴/S5）把赛季新增精灵放在分片里，旧 Catalog 不再更新。
- * 依次读赛季指针 → 清单 → Roster 分片；联网时顺手写快照，--from-raw 时只读快照。
- *
- * @returns {Promise<Array<{code: string, season: object, text: string}>>}
- */
-async function loadSeasonShards({ fromRaw, fetched }) {
-  const configPath = join(rawDir, 'SeasonConfig.lua');
-  if (!existsSync(configPath)) return [];
-  const configText = fromRaw
-    ? readFileSync(configPath, 'utf8')
-    : fetched.find((item) => item.file === 'SeasonConfig.lua')?.text ?? readFileSync(configPath, 'utf8');
-  const viewNamespace = parseLuaReturn(configText).view_namespace;
-  if (!viewNamespace) return [];
-
-  const manifestPath = join(rawDir, SEASON_MANIFEST_FILE);
-  let manifestText;
-  if (fromRaw) {
-    if (!existsSync(manifestPath)) throw new Error(`缺少赛季清单快照 ${SEASON_MANIFEST_FILE}，请先联网刷新一次`);
-    manifestText = readFileSync(manifestPath, 'utf8');
-  } else {
-    const [item] = await fetchAllModules({
-      modules: [{ title: `Module:${viewNamespace}/配置`, file: SEASON_MANIFEST_FILE }],
-    });
-    manifestText = item.text;
-    writeAtomic(manifestPath, manifestText);
-    console.log(`已抓取赛季清单 Module:${viewNamespace}/配置（${(manifestText.length / 1024).toFixed(0)} KB）`);
-  }
-
-  const manifest = parseLuaReturn(manifestText);
-  const shards = [];
-
-  for (const season of manifest.seasons ?? []) {
-    // 清单里一个赛季一项；用赛季自己的命名空间取名，避免未来多赛季互相覆盖快照。
-    const code =
-      season.season ??
-      String(season.namespace ?? '').split('/').filter(Boolean).slice(-2)[0] ??
-      manifest.current?.season ??
-      viewNamespace.split('/').pop();
-    const file = seasonRosterFile(code);
-    const title = seasonShardModuleTitle(season, 'Roster');
-    let text;
-    if (fromRaw) {
-      const path = join(rawDir, file);
-      if (!existsSync(path)) throw new Error(`缺少赛季分片快照 ${file}，请先联网刷新一次`);
-      text = readFileSync(path, 'utf8');
-    } else {
-      const [item] = await fetchAllModules({ modules: [{ title, file }] });
-      text = item.text;
-      writeAtomic(join(rawDir, file), text);
-      console.log(`已抓取 ${title}（${(text.length / 1024).toFixed(0)} KB）`);
-    }
-    shards.push({ code, season, text });
-  }
-
-  return shards;
 }
 
 function buildPetRecord(catalog) {
@@ -156,16 +96,10 @@ async function main() {
     }
   }
 
-  let catalog = parseLuaReturn(readFileSync(join(rawDir, 'Catalog.lua'), 'utf8'));
-  const seasonShards = await loadSeasonShards({ fromRaw, fetched });
-  for (const shard of seasonShards) {
-    const decoded = decodeSeasonShard(shard.text, shard.season);
-    catalog = mergeSeasonCatalog(catalog, decoded);
-    console.log(
-      `赛季分片 ${shard.code}：精灵 ${Object.keys(decoded).length} 条（并入后 ${Object.keys(catalog).length}）`,
-    );
-  }
-  const config = parseLuaReturn(readFileSync(join(rawDir, 'Config.lua'), 'utf8'));
+  const catalog = parseLuaReturn(readFileSync(join(rawDir, 'Catalog.lua'), 'utf8'));
+  const settings = parseLuaReturn(readFileSync(join(rawDir, 'Config.lua'), 'utf8'));
+  // 新版 `模块:Pets/EditableSettings` 把版本号放在 `Config` 子表；旧快照是平铺的，兜底兼容。
+  const config = settings.Config ?? settings;
   const index = parseLuaReturn(readFileSync(join(rawDir, 'Index.lua'), 'utf8'));
   const pets = buildPetRecord(catalog);
 
@@ -189,7 +123,7 @@ async function main() {
     JSON.stringify(
       {
         source: '洛克王国：世界 Wiki (wiki.biligame.com/nrc)',
-        sourceModule: 'Module:Pets/data/Catalog',
+        sourceModule: CATALOG_SOURCE_MODULE,
         license: 'CC BY-SA 4.0（游戏素材不适用）',
         dataVersion: meta.version,
         fetchedAt: meta.fetchedAt,
@@ -209,23 +143,11 @@ async function main() {
   );
   writeAtomic(indexPath, JSON.stringify({ source: SOURCE_URL, items: index }, null, 1));
 
-  // 性格表与 PVP 推荐：联网时重新抓取；离线重算时沿用已有文件，但排名与目标性格照常重算。
-  const trainingReference = fetched.find((item) => item.file === 'TrainingReference.lua');
-  const naturesPath = join(root, 'data', 'natures.json');
+  // 性格表与 PVP 推荐：上游 `Module:Pets/data/TrainingReference` 已删除（2026-12-18 实测），
+  // 沿用本地 `data/natures.json` 与 `data/pvp-natures.json`，排名与目标性格照常重算。
   const pvpPath = join(root, 'data', 'pvp-natures.json');
-  let natures = readJson(naturesPath)?.natures ?? [];
-  let recommendations = readJson(pvpPath)?.recommendations ?? {};
-
-  if (trainingReference) {
-    const reference = parseLuaReturn(trainingReference.text);
-    natures = extractNatures(reference);
-    writeAtomic(
-      naturesPath,
-      JSON.stringify({ source: SOURCE_URL, module: 'Module:Pets/data/TrainingReference', count: natures.length, natures }, null, 1),
-    );
-    console.log(`性格表已更新：${natures.length} 条（data/natures.json）`);
-    recommendations = extractPvpNatureRecommendations(reference);
-  }
+  const natures = readJson(join(root, 'data', 'natures.json'))?.natures ?? [];
+  const recommendations = readJson(pvpPath)?.recommendations ?? {};
 
   if (natures.length > 0 && Object.keys(recommendations).length > 0) {
     const natureNames = Object.fromEntries(natures.map((nature) => [nature.id, nature.name]));

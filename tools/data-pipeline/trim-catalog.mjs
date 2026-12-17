@@ -144,6 +144,8 @@ const species = pets.pets.map((p) => ({
   form: p.form,
   number: p.number ?? '',
   stage: p.stage,
+  // 2026-12-18 新版 wiki：首领进化改用 `is_lord_evolution=true` 标记（旧数据曾靠 `form='首领形态'`）。
+  isLordEvolution: p.is_lord_evolution === true || p.form === '首领形态',
   evolutionId: p.evolution_id,
   eggGroups: (p.egg_group ?? []).filter((g) => typeof g === 'number'),
   // 抓取建议需要：能否野外遇到（ecology.areas 非空）＋能否出公（gender_ratio.male > 0）

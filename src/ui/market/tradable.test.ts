@@ -72,8 +72,15 @@ describe('tradableBlockedReason：按用户口径的优先级返回原因码', (
     expect(tradableBlockedReason(egg('home', { location: 'home' }))).toBe('UNAVAILABLE');
   });
 
-  test('页面提示文案统一为「不可交易（原因）」', () => {
-    expect(tradableBlockedLabel('SHINY')).toBe('不可交易（异色）');
+  test('页面提示文案统一为「不可交易（分类名）」：异色蛋 / 活动蛋 / 首领蛋 / 珍贵精灵蛋（特殊）', () => {
+    expect(tradableBlockedLabel('SHINY')).toBe('不可交易（异色蛋）');
+    expect(tradableBlockedLabel('SPECIAL')).toBe('不可交易（珍贵精灵蛋（特殊））');
+    expect(tradableBlockedLabel('SPECIAL', egg('activity', { kind: 'special', specialCategory: 'activity' })))
+      .toBe('不可交易（活动蛋）');
+    expect(tradableBlockedLabel('SPECIAL', egg('boss', { kind: 'special', specialCategory: 'boss' })))
+      .toBe('不可交易（首领蛋）');
+    expect(tradableBlockedLabel('SPECIAL', egg('rare', { kind: 'special', specialCategory: 'rare' })))
+      .toBe('不可交易（珍贵精灵蛋（特殊））');
     expect(tradableBlockedLabel('CHUANWO')).toBe('不可交易（串窝）');
     expect(tradableBlockedLabel('MEDAL')).toBe('不可交易（奖牌不齐）');
     expect(tradableBlockedLabel('UNLABELED')).toBe('不可交易（未标注）');

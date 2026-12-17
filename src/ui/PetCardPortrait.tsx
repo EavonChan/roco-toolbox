@@ -25,6 +25,8 @@ export interface PetCardPortraitProps {
   raritySrc?: string | null;
   rarityName?: string | null;
   detailText: string;
+  /** 详情行 testid；待标注父母卡用 pending-stat-line（默认 pet-card-sizes 不变）。 */
+  detailTestId?: string;
   accountLine: string;
   boxLine: string;
   position: string;
@@ -57,6 +59,7 @@ export function PetCardPortrait({
   raritySrc,
   rarityName,
   detailText,
+  detailTestId,
   accountLine,
   boxLine,
   position,
@@ -168,7 +171,7 @@ export function PetCardPortrait({
       </h3>
 
       <div className="pc-detail" data-testid="pet-card-details-row">
-        <span className="pc-detail-text" data-testid="pet-card-sizes">
+        <span className="pc-detail-text" data-testid={detailTestId ?? 'pet-card-sizes'}>
           {detailText}
         </span>
       </div>

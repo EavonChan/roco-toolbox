@@ -20,6 +20,8 @@ export interface SpeciesEntry {
   eggGameId?: number | null;
   number: string;
   stage?: number;
+  /** 首领进化（新版 wiki 用 `is_lord_evolution=true` 标记；旧数据曾写成 `form='首领形态'`）。 */
+  isLordEvolution?: boolean;
   evolutionId?: string; // 形态级进化链
   eggGroups: EggGroupId[];
   /** 能否野外遇到（抓取建议用） */
