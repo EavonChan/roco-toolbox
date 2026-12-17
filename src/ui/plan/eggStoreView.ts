@@ -96,8 +96,104 @@ export function stockEggsOf(
       accountMatch &&
       characterMatch &&
       (egg.location ?? 'bag') === 'bag' &&
-      egg.status !== 'transferred'
+      egg.status !== 'transferred' &&
+      // 孵化装置里的蛋不算蛋仓库存（2026-12-18 用户拍板：蛋仓 166 不含孵化 5 颗）。
+      egg.incubating !== true
     );
+  });
+}
+
+/** 蛋仓排序方式（2026-12-18）：品质排序（默认）/ 获取时间排序。 */
+export type EggStockSortMode = 'quality' | 'time';
+/** 蛋仓排序方向：升序 / 降序均可与排序方式组合。 */
+export type EggStockSortDir = 'asc' | 'desc';
+/**
+ * 品质分档（2026-12-18 00:2x 用户最终口径，5 类）：
+ * 活动蛋 → 异色蛋 → 首领蛋 → 珍贵精灵蛋（特殊）→ 普通蛋（可交易）。
+ */
+export type EggQualityTier = 'activity' | 'shiny' | 'boss' | 'special' | 'ordinary';
+
+const QUALITY_RANK: Record<EggQualityTier, number> = {
+  activity: 0,
+  shiny: 1,
+  boss: 2,
+  special: 3,
+  ordinary: 4,
+};
+
+/**
+ * 品质分档（2026-12-18 00:2x 用户最终口径）：
+ * 1. 异色蛋 = 所有 `isShiny`（采集入库时已归到 `kind: 'shiny'`，含赛季异色活动蛋 / 异色活动蛋）；
+ * 2. 活动蛋 = 活动来源且**非异色**（`sourceType='活动'` / `activityEggType` → `specialCategory: 'activity'`）；
+ * 3. 首领蛋 = `sourceType='首领'` → `specialCategory: 'boss'`；
+ * 4. 珍贵精灵蛋（特殊）= 其它特殊（`specialEggConfId`/`appearanceType`/`extensionType` 等 → `specialCategory: 'special'|'rare'`）；
+ * 5. 普通蛋（可交易）= 其余（巢穴/自产 + 普通来源）。
+ * 先判异色、活动、首领，再落到珍贵精灵蛋（特殊）——活动蛋的 `kind` 也是 `special`，不能混进第 4 类。
+ */
+export function eggQualityTierOf(egg: WorkflowEgg): EggQualityTier {
+  if (egg.kind === 'shiny' || egg.specialCategory === 'shiny') return 'shiny';
+  if (egg.specialCategory === 'activity') return 'activity';
+  if (egg.specialCategory === 'boss') return 'boss';
+  if (egg.specialCategory === 'special' || egg.specialCategory === 'rare' || egg.kind === 'special') return 'special';
+  return 'ordinary';
+}
+
+const catalogNumberOf = (species: readonly SpeciesEntry[], gameId: number): number | undefined => {
+  const raw = species.find((entry) => entry.gameId === gameId)?.number;
+  if (raw == null || String(raw).trim() === '') return undefined;
+  const number = Number(raw);
+  return Number.isFinite(number) ? number : undefined;
+};
+
+const obtainedAtMs = (value?: string): number | undefined => {
+  if (!value) return undefined;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : undefined;
+};
+
+/**
+ * 蛋仓列表排序（2026-12-18）：只用于蛋仓「全部 / 自产 / 特殊」列表。
+ *
+ * - 品质排序：活动蛋 → 异色蛋 → 首领蛋 → 珍贵精灵蛋（特殊）→ 普通蛋（可交易）；同档按图鉴编号
+ *   （`species[].number` 数值）升序；降序整体反过来（档位与同档编号都反）。
+ * - 获取时间排序：按 `obtainedAt`；缺失时间的蛋升序 / 降序都排最后。
+ * - 图鉴编号缺失的蛋同样排最后（不让未收录精灵插到已知编号中间）。
+ * - 完全并列时按 id 升序，保证重复渲染顺序稳定。
+ */
+export function sortStockEggs<T extends WorkflowEgg>(
+  eggs: readonly T[],
+  species: readonly SpeciesEntry[],
+  mode: EggStockSortMode = 'quality',
+  dir: EggStockSortDir = 'asc',
+): T[] {
+  const sign = dir === 'desc' ? -1 : 1;
+  const tierByEgg = new Map<T, EggQualityTier>();
+  const numberByEgg = new Map<T, number | undefined>();
+  for (const egg of eggs) {
+    tierByEgg.set(egg, eggQualityTierOf(egg));
+    numberByEgg.set(egg, catalogNumberOf(species, egg.eggGameId));
+  }
+  return [...eggs].sort((a, b) => {
+    if (mode === 'quality') {
+      const tierDiff = QUALITY_RANK[tierByEgg.get(a)!] - QUALITY_RANK[tierByEgg.get(b)!];
+      if (tierDiff !== 0) return tierDiff * sign;
+      const numberA = numberByEgg.get(a);
+      const numberB = numberByEgg.get(b);
+      if (numberA !== numberB) {
+        if (numberA === undefined) return 1;
+        if (numberB === undefined) return -1;
+        return (numberA - numberB) * sign;
+      }
+    } else {
+      const timeA = obtainedAtMs(a.obtainedAt);
+      const timeB = obtainedAtMs(b.obtainedAt);
+      if (timeA !== timeB) {
+        if (timeA === undefined) return 1;
+        if (timeB === undefined) return -1;
+        return (timeA - timeB) * sign;
+      }
+    }
+    return a.id.localeCompare(b.id);
   });
 }
 
@@ -135,7 +231,7 @@ export function sourceLabelsOf(egg: WorkflowEgg): string[] {
  */
 export function statusTextOf(egg: WorkflowEgg): string {
   const blocked = tradableBlockedReason(egg);
-  if (blocked) return tradableBlockedLabel(blocked);
+  if (blocked) return tradableBlockedLabel(blocked, egg);
   return egg.listed ? '已上架' : '未上架';
 }
 

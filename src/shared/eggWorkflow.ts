@@ -60,6 +60,12 @@ export interface WorkflowEgg extends EggRecord {
   chuanwo?: boolean;
   /** 命中的生蛋记录 id；自动标注 / 手动标注时写入，用来回写「已标注归属」。 */
   birthRecordId?: string;
+  /** 孵化装置中（抓包 detail field 4 > 0）：不计入蛋仓（2026-12-18 用户拍板）。 */
+  incubating?: boolean;
+  /** 放入孵化装置的时间（unix 秒，detail field 5）。 */
+  incubatorPlacedAt?: number;
+  /** 剩余孵化秒数（detail field 4）。 */
+  hatchRemainingSeconds?: number;
 }
 export interface EggLine {
   eggGameId: number; nature: string; body: EggRecord['body']; voice: EggRecord['voice'];

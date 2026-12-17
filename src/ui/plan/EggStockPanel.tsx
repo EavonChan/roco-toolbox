@@ -38,7 +38,7 @@ function saveEggRailCollapsed(collapsed:boolean):void{
   if(typeof window==='undefined')return;
   try{window.localStorage.setItem(EGG_RAIL_KEY,collapsed?'1':'0');}catch{/* 隐私模式 / 配额满：本次照样生效 */}
 }
-const SPECIAL_CATEGORY_LABELS={shiny:'异色蛋',boss:'首领蛋',activity:'活动蛋',rare:'稀有蛋',special:'特殊蛋'} as const;
+const SPECIAL_CATEGORY_LABELS={shiny:'异色蛋',boss:'首领蛋',activity:'活动蛋',rare:'珍贵精灵蛋（特殊）',special:'珍贵精灵蛋（特殊）'} as const;
 type StockFilter='全部'|'已标注'|'未标注'|'自产'|'不可交换';
 
 export function formatEggNature(value:string):string {

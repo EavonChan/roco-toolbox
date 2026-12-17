@@ -136,7 +136,7 @@ describe('进化链推荐性格（换蛋候选据此过滤）', () => {
     expect(meow).toBeDefined();
     // 喵喵链的 stage4 全是首领形态（叶冕魔力猫 / 武斗酷猫），排除后最高阶普通形态是 stage3 的魔力猫
     const normalTop = species
-      .filter((s) => s.evolutionId === meow!.evolutionId && s.form !== '首领形态')
+      .filter((s) => s.evolutionId === meow!.evolutionId && s.form !== '首领形态' && s.isLordEvolution !== true)
       .sort((a, b) => (b.stage ?? 0) - (a.stage ?? 0))[0];
     expect(normalTop?.name).toBe('魔力猫');
     expect(chainTopNaturesByGameId.get(meow!.gameId)).toEqual(normalTop.recommendedNatures ?? []);

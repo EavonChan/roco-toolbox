@@ -31,6 +31,7 @@ const species: SpeciesEntry[] = [
   },
   { key: 'lazy', gameId: 3003, name: '白发懒人', number: '3', eggGroups: [4] },
   { key: 'stone', gameId: 3004, name: '布是石', number: '4', eggGroups: [2] },
+  { key: 'wusi', gameId: 3733, name: '钨丝贝贝', number: '348', eggGroups: [1] },
 ];
 
 const parent = (id: string, gameId: number, overrides: Record<string, unknown> = {}) => ({
@@ -115,12 +116,13 @@ function stateS1(): EggWorkflowState {
   };
 }
 
-function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool }: {
+function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool, hideBirthTab }: {
   initial: EggWorkflowState;
   listedEggIds?: ReadonlySet<string>;
   hiddenEggIds?: ReadonlySet<string>;
   initialSelectedId?: string | null;
   parentPool?: readonly EggParentInfo[];
+  hideBirthTab?: boolean;
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -133,6 +135,7 @@ function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, paren
       listedEggIds={listedEggIds}
       hiddenEggIds={hiddenEggIds}
       initialSelectedId={initialSelectedId}
+      hideBirthTab={hideBirthTab}
       onChange={setState}
     />
   );
@@ -245,7 +248,7 @@ test('点「自产」只显示自产蛋，再点「全部」恢复', () => {
   fireEvent.click(screen.getByTestId('egg-store-tab-stock-special'));
   const specialCards = screen.getAllByTestId('egg-stock-card');
   expect(specialCards.map((card) => card.getAttribute('data-egg-id'))).toEqual(['special-only']);
-  expect(within(specialCards[0]).getByTestId('egg-card-status')).toHaveTextContent('特殊');
+  expect(within(specialCards[0]).getByTestId('egg-card-status')).toHaveTextContent('首领蛋');
 
   fireEvent.click(screen.getByTestId('egg-store-tab-stock-all'));
   expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')).sort())
@@ -942,20 +945,20 @@ test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不�
 
   // 不可交易的蛋仍然是库存：三张卡都在，只是状态写原因。
   expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(3);
-  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
-  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
+  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色蛋');
+  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('首领蛋');
   expect(within(cardOf('ok')).getByTestId('egg-card-status')).toHaveTextContent('未上架');
 
-  // 批次只算可交易的那颗；异色 / 特殊各单列原因。
+  // 批次只算可交易的那颗；异色蛋 / 活动蛋·首领蛋·珍贵精灵蛋（特殊）各单列原因。
   fireEvent.click(screen.getByTestId('egg-batch-list'));
   expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 2 颗');
   const sheet = screen.getByTestId('egg-batch-list-sheet');
-  expect(sheet).toHaveTextContent('异色 1');
-  expect(sheet).toHaveTextContent('特殊 1');
+  expect(sheet).toHaveTextContent('异色蛋 1');
+  expect(sheet).toHaveTextContent('活动蛋 / 首领蛋 / 珍贵精灵蛋（特殊） 1');
   fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
   expect(document.querySelector('[data-testid="egg-stock-card"][data-egg-id="ok"]')).toBeNull();
-  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
-  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
+  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色蛋');
+  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('首领蛋');
 });
 
 test('AC-K4：右侧开关折叠「同种蛋」，收起后每个精灵只留一张卡（2026-12-08 标注）', () => {
@@ -991,4 +994,113 @@ test('AC-K5：折叠后组卡只显示头像 / 名字 / N颗，点开在下方�
   expect(screen.getAllByTestId('egg-stock-card').length).toBeGreaterThan(cardsBefore);
   fireEvent.click(screen.getAllByTestId('egg-stock-group')[0]);
   expect(screen.getAllByTestId('egg-stock-card').length).toBe(cardsBefore);
+});
+
+/* ─────────── 2026-12-18：换蛋入口页签 / 排序 / 搜索 / 孵化蛋 ─────────── */
+
+test('换蛋入口隐藏「生蛋记录」页签且页签单行；家园入口仍保留生蛋记录', () => {
+  const first = render(<Harness initial={stateS1()} hideBirthTab />);
+  const tabs = screen.getByTestId('egg-store-tabs');
+  expect(tabs.className).toContain('flex-nowrap');
+  expect(tabs.className).not.toContain('flex-wrap');
+  expect(screen.queryByTestId('egg-store-tab-birth')).toBeNull();
+  expect(screen.getByTestId('egg-store-tab-stock-all')).toBeTruthy();
+  expect(screen.getByTestId('egg-store-tab-pending')).toBeTruthy();
+  first.unmount();
+
+  render(<Harness initial={stateS1()} />);
+  expect(screen.getByTestId('egg-store-tab-birth')).toHaveTextContent('生蛋记录');
+  expect(screen.getByTestId('egg-store-tabs').className).toContain('flex-nowrap');
+});
+
+test('蛋仓排序 UI：默认品质升序；点品质切换降序；点获取时间切时间升序、再点降序', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('activity-1', {
+        eggGameId: 3001, provenance: 'external', kind: 'special', specialCategory: 'activity',
+        obtainedAt: '2026-12-03T00:00:00.000Z',
+      }),
+      egg('shiny-1', {
+        eggGameId: 3002, provenance: 'external', kind: 'shiny', specialCategory: 'shiny',
+        obtainedAt: '2026-12-02T00:00:00.000Z',
+      }),
+      egg('boss-1', {
+        eggGameId: 3003, provenance: 'external', kind: 'special', specialCategory: 'boss',
+        obtainedAt: '2026-12-01T00:00:00.000Z',
+      }),
+      egg('special-1', {
+        eggGameId: 3004, provenance: 'external', kind: 'special', specialCategory: 'special',
+        obtainedAt: '2026-12-04T00:00:00.000Z',
+      }),
+      egg('ordinary-1', {
+        eggGameId: 3001, provenance: 'self-bred', kind: 'ordinary',
+        obtainedAt: '2026-12-05T00:00:00.000Z',
+      }),
+    ],
+  };
+  renderPage(state);
+  const order = () => screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id'));
+
+  const quality = screen.getByTestId('egg-stock-sort-quality');
+  const time = screen.getByTestId('egg-stock-sort-time');
+  expect(quality).toHaveAttribute('aria-pressed', 'true');
+  expect(quality).toHaveAttribute('data-sort-dir', 'asc');
+  expect(time).toHaveAttribute('aria-pressed', 'false');
+  // 默认品质升序：活动蛋 → 异色蛋 → 首领蛋 → 珍贵精灵蛋（特殊）→ 普通蛋（可交易）；同档图鉴编号升序。
+  expect(order()).toEqual(['activity-1', 'shiny-1', 'boss-1', 'special-1', 'ordinary-1']);
+
+  fireEvent.click(quality);
+  expect(quality).toHaveAttribute('data-sort-dir', 'desc');
+  expect(order()).toEqual(['ordinary-1', 'special-1', 'boss-1', 'shiny-1', 'activity-1']);
+
+  fireEvent.click(time);
+  expect(time).toHaveAttribute('aria-pressed', 'true');
+  expect(time).toHaveAttribute('data-sort-dir', 'asc');
+  expect(quality).toHaveAttribute('aria-pressed', 'false');
+  // 获取时间升序：12-01 首领 → 12-02 异色 → 12-03 活动 → 12-04 特殊 → 12-05 普通。
+  expect(order()).toEqual(['boss-1', 'shiny-1', 'activity-1', 'special-1', 'ordinary-1']);
+
+  fireEvent.click(time);
+  expect(time).toHaveAttribute('data-sort-dir', 'desc');
+  expect(order()).toEqual(['ordinary-1', 'special-1', 'activity-1', 'shiny-1', 'boss-1']);
+});
+
+test('折叠分组时组内子卡顺序也跟着排序（时间降序）', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('a-late', { eggGameId: 3001, provenance: 'self-bred', obtainedAt: '2026-12-05T00:00:00.000Z' }),
+      egg('a-early', { eggGameId: 3001, provenance: 'self-bred', obtainedAt: '2026-12-01T00:00:00.000Z' }),
+      egg('b-mid', { eggGameId: 3002, provenance: 'self-bred', obtainedAt: '2026-12-03T00:00:00.000Z' }),
+    ],
+  };
+  renderPage(state);
+  fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
+  fireEvent.click(screen.getByTestId('egg-stock-sort-time'));
+  fireEvent.click(screen.getByTestId('egg-stock-sort-time'));
+  expect(screen.getByTestId('egg-stock-sort-time')).toHaveAttribute('data-sort-dir', 'desc');
+  fireEvent.click(screen.getByTestId('egg-stock-group'));
+  expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+    .toEqual(['a-late', 'a-early', 'b-mid']);
+});
+
+test('2026-12-18：搜索「钨丝贝贝」命中 1 颗；孵化中的蛋不出现', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('wusi', { eggGameId: 3733, provenance: 'external', kind: 'special', specialCategory: 'activity' }),
+      egg('other', { eggGameId: 3001 }),
+      egg('incubating', {
+        eggGameId: 3733, provenance: 'external', kind: 'special', specialCategory: 'activity',
+        incubating: true, hatchRemainingSeconds: 86085, incubatorPlacedAt: 1797433002,
+      }),
+    ],
+  };
+  renderPage(state);
+  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(2);
+  fireEvent.change(screen.getByLabelText('搜索蛋名'), { target: { value: '钨丝贝贝' } });
+  const cards = screen.getAllByTestId('egg-stock-card');
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toHaveAttribute('data-egg-id', 'wusi');
 });

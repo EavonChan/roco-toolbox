@@ -230,7 +230,7 @@ function EggStoreAccountPicker({ fallbackName }: { fallbackName: string }) {
   );
 }
 
-export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange, initialSelectedId, listedEggIds, hiddenEggIds, sidePanel = false, sideCollapsed = false, hideCharacterSelect = false }: {
+export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange, initialSelectedId, listedEggIds, hiddenEggIds, sidePanel = false, sideCollapsed = false, hideCharacterSelect = false, hideBirthTab = false }: {
   api: ReturnType<typeof useEggMatching>;
   groupId: string;
   me: string;
@@ -249,6 +249,8 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
   sideCollapsed?: boolean;
   /** 换蛋页蛋仓：不显示角色选择下拉（2026-12-17 用户标注） */
   hideCharacterSelect?: boolean;
+  /** 换蛋 → 蛋仓：隐藏「生蛋记录」页签（只保留在家园蛋仓，2026-12-18 用户口径）。 */
+  hideBirthTab?: boolean;
 }) {
   const landscape = useLandscape();
   /**
@@ -335,6 +337,7 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           railBack={onBack?{ label: backLabel, onClick:onBack }:undefined}
           sidePanel={sidePanel}
           sideCollapsed={sideCollapsed}
+          hideBirthTab={hideBirthTab}
           characterSelect={!hideCharacterSelect && landscape ? characterSelect : undefined}
           accountLabel={<EggStoreAccountPicker fallbackName={displayAccountName} />}
           onPublishListings={(eggIds) => { void syncEggListings({ eggIds, listed: true }); }}

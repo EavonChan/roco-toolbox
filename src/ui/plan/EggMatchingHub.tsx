@@ -499,6 +499,7 @@ export function EggMatchingHub({
       sidePanel={landscape && !onStockBack}
       sideCollapsed={swapRail.collapsed}
       hideCharacterSelect={landscape && !onStockBack}
+      hideBirthTab
     />
   );
 

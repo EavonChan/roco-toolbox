@@ -12,7 +12,7 @@ import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { EggFacts, eggBodyMedalOf, eggWeightPercentOf } from '../EggFacts';
 import { PairingPetCard } from '../NestPlanCard';
-import { TRADABLE_BLOCKED_TEXT, eggTradability, tradableBlockedReason } from '../market/tradable';
+import { eggTradability, tradableBlockedReason, tradableBlockedText } from '../market/tradable';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { useLandscape } from '../useWideLandscape';
@@ -26,7 +26,10 @@ import {
   formatHeight,
   formatWeight,
   pendingEggsOf,
+  sortStockEggs,
   stockEggsOf,
+  type EggStockSortDir,
+  type EggStockSortMode,
 } from './eggStoreView';
 
 /**
@@ -70,6 +73,8 @@ export interface EggStorePageProps {
   sidePanel?: boolean;
   /** 右侧筛选列已由外层的「收起筛选」收起。 */
   sideCollapsed?: boolean;
+  /** 换蛋 → 蛋仓入口：不显示「生蛋记录」页签（生蛋记录只放在家园蛋仓，2026-12-18 用户口径）。 */
+  hideBirthTab?: boolean;
 }
 
 /** 蛋仓工具行的本机记忆（C1 折叠 / C2 只看可上架），按账号分开。 */
@@ -141,10 +146,18 @@ export function EggStorePage({
   onPublishListings,
   sidePanel = false,
   sideCollapsed = false,
+  hideBirthTab = false,
 }: EggStorePageProps) {
-  const [tab, setTab] = useState<EggStoreTab>(initialTab);
+  const [tab, setTab] = useState<EggStoreTab>(
+    hideBirthTab && initialTab === 'birth' ? 'stock' : initialTab,
+  );
   /** 2026-12-12：蛋仓 tab 内部的筛选（全部 / 自产 / 特殊）。 */
   const [eggStockFilter, setEggStockFilter] = useState<'all' | 'self-bred' | 'special'>('all');
+  /** 2026-12-18：蛋仓列表排序，默认品质升序。 */
+  const [stockSort, setStockSort] = useState<{ mode: EggStockSortMode; dir: EggStockSortDir }>({
+    mode: 'quality',
+    dir: 'asc',
+  });
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? null);
   useEffect(() => {
     if (initialSelectedId) setSelectedId(initialSelectedId);
@@ -211,7 +224,7 @@ export function EggStorePage({
   ] as const;
   const tabs: readonly { id: EggStoreTab | `stock-${string}`; label: string; count: number }[] = [
     ...stockFilters.map((item) => ({ id: `stock-${item.id}` as const, label: item.label, count: item.count })),
-    { id: 'birth', label: '生蛋记录', count: birth.length },
+    ...(hideBirthTab ? [] : [{ id: 'birth' as const, label: '生蛋记录', count: birth.length }]),
     { id: 'pending', label: '待标注', count: pending.length },
   ];
   const activeKey = tab === 'stock' ? `stock-${eggStockFilter}` : tab;
@@ -249,7 +262,7 @@ export function EggStorePage({
           role="tablist"
           aria-label="蛋仓分区"
           data-testid="egg-store-tabs"
-          className="relative flex flex-wrap items-center gap-1 border-b border-slate-200 pb-1"
+          className="relative flex flex-nowrap items-center gap-1 border-b border-slate-200 pb-1"
         >
           {tabs.map((item) => {
             const active = activeKey === item.id;
@@ -271,7 +284,7 @@ export function EggStorePage({
                   if (el) tabRefs.current.set(item.id, el);
                   else tabRefs.current.delete(item.id);
                 }}
-                className={`min-h-[30px] px-2 text-[11px] ${active ? 'font-semibold text-emerald-700' : 'text-slate-500'}`}
+                className={`min-h-[30px] whitespace-nowrap px-2 text-[11px] ${active ? 'font-semibold text-emerald-700' : 'text-slate-500'}`}
               >
                 {item.label}
                 <span className="ml-0.5 tabular-nums text-[10px] text-slate-400">{item.count}</span>
@@ -303,12 +316,14 @@ export function EggStorePage({
     </>
   );
 
-  const content = tab === 'stock' ? (
+  const content = tab === 'stock' || (hideBirthTab && tab === 'birth') ? (
     <StockTab
       eggs={stock}
       filter={eggStockFilter}
       accountId={accountId}
       species={species}
+      sort={stockSort}
+      onSortChange={setStockSort}
       onOpen={(id) => setSelectedId(id)}
       onBatchList={() => setConfirm('list')}
       busy={busy}
@@ -413,9 +428,9 @@ export function EggStorePage({
             {`将挂出 ${listConfirm.listable.length} 颗，跳过 ${listConfirm.skipped} 颗（已标注 ${listConfirm.annotated} / 待标注 ${listConfirm.pending}）`}
           </p>
           <p className="text-[11px] leading-4 text-slate-500">
-            {`跳过原因：串窝 ${listConfirm.chuanwo} · 未标注 ${listConfirm.unlabeled} · 奖牌不齐 ${listConfirm.medal} · 异色 ${listConfirm.shiny} · 特殊 ${listConfirm.special} · 已上架 ${listConfirm.alreadyListed} · 其它 ${listConfirm.unavailable}`}
+            {`跳过原因：串窝 ${listConfirm.chuanwo} · 未标注 ${listConfirm.unlabeled} · 奖牌不齐 ${listConfirm.medal} · 异色蛋 ${listConfirm.shiny} · 活动蛋 / 首领蛋 / 珍贵精灵蛋（特殊） ${listConfirm.special} · 已上架 ${listConfirm.alreadyListed} · 其它 ${listConfirm.unavailable}`}
           </p>
-          <p className="text-[11px] leading-4 text-slate-500">条件：非串窝 + 双奖牌 + 已标注；异色 / 特殊蛋不可交易。</p>
+          <p className="text-[11px] leading-4 text-slate-500">条件：非串窝 + 双奖牌 + 已标注；仅普通蛋（可交易）可挂出。</p>
         </div>
       </ModalSurface>
       <BatchLabelConfirm
@@ -440,6 +455,8 @@ function StockTab({
   filter,
   accountId,
   species,
+  sort,
+  onSortChange,
   onOpen,
   onBatchList,
   busy,
@@ -451,6 +468,8 @@ function StockTab({
   filter: 'all' | 'self-bred' | 'special';
   accountId: string;
   species: readonly SpeciesEntry[];
+  sort: { mode: EggStockSortMode; dir: EggStockSortDir };
+  onSortChange: (next: { mode: EggStockSortMode; dir: EggStockSortDir }) => void;
   onOpen: (id: string) => void;
   onBatchList: () => void;
   busy: boolean;
@@ -472,12 +491,24 @@ function StockTab({
     writeTools(accountId, tools);
   }, [accountId, tools]);
   const keyword = stockQuery.trim();
-  const visibleEggs = eggs
+  const filteredEggs = eggs
     .filter((egg) => filter === 'all'
       || (filter === 'self-bred' && egg.provenance === 'self-bred')
       || (filter === 'special' && egg.kind === 'special'))
     .filter((egg) => !onlyTradable || eggTradability(egg) === 'listable')
     .filter((egg) => !keyword || nameOf(species, egg.eggGameId).includes(keyword));
+  // 2026-12-18：排序放在筛选之后、折叠分组之前，折叠组的组内顺序也跟着排序。
+  const visibleEggs = sortStockEggs(filteredEggs, species, sort.mode, sort.dir);
+
+  const pickSort = (mode: EggStockSortMode) => {
+    onSortChange(
+      sort.mode === mode
+        ? { mode, dir: sort.dir === 'asc' ? 'desc' : 'asc' }
+        : { mode, dir: 'asc' },
+    );
+  };
+  const sortArrow = (mode: EggStockSortMode): string =>
+    sort.mode === mode ? (sort.dir === 'asc' ? '↑' : '↓') : '⇅';
 
   const toggleGroup = (gameId: number) => {
     setOpenGroups((current) => {
@@ -597,6 +628,34 @@ function StockTab({
             </span>
           </button>
         </div>
+      </div>
+      {/* 2026-12-18：游戏同款品质排序 / 获取时间排序 + 升序降序切换（默认品质升序）。 */}
+      <div className="flex items-center gap-1.5" data-testid="egg-stock-sort-row">
+        {([
+          ['quality', '品质排序'],
+          ['time', '获取时间'],
+        ] as const).map(([mode, label]) => {
+          const active = sort.mode === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={active}
+              aria-label={`${label}，${active ? (sort.dir === 'asc' ? '升序' : '降序') : '点击切换'}`}
+              data-testid={`egg-stock-sort-${mode}`}
+              data-sort-dir={active ? sort.dir : undefined}
+              onClick={() => pickSort(mode)}
+              className={`min-h-[24px] whitespace-nowrap rounded-[6px] border px-1.5 text-[10px] leading-none ${
+                active
+                  ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
+                  : 'border-slate-200 bg-white text-slate-500'
+              }`}
+            >
+              {label}
+              <span aria-hidden className="ml-0.5">{sortArrow(mode)}</span>
+            </button>
+          );
+        })}
       </div>
     </>
   );
@@ -763,7 +822,7 @@ function StockCard({
               data-tradable="false"
               className="shrink-0 rounded bg-amber-50 px-1 text-[8.5px] font-semibold leading-none text-amber-700"
             >
-              {TRADABLE_BLOCKED_TEXT[blocked]}
+              {tradableBlockedText(blocked, egg)}
             </span>
           ) : (
             <span

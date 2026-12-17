@@ -254,4 +254,34 @@ describe('parseBackup', () => {
     // 没有 field 14 就不写空壳字段
     expect(parsed.pets[2].rawFields).toBeUndefined();
   });
+
+  test('孵化装置标记：rawDetailFields[4] 剩余秒 / [5] 放入时间带进 BackupEgg；0 不算孵化', () => {
+    const snapshot = parseBackup({
+      meta: { type: 'hatch-backup', gameId: 1001 },
+      collections: {
+        petBackpack: { items: [] },
+        eggInventory: {
+          complete: true,
+          eggs: [
+            {
+              petName: '小独角兽', speciesPetId: 3062, externalEggId: '4793', weightGrams: 2000,
+              obtainedAt: '2026-12-14T06:49:18.000Z', sourceType: '巢穴',
+              rawDetailFields: { '4': [86076], '5': [1797433002], '6': [57600] },
+            },
+            {
+              petName: '柴渣虫', speciesPetId: 3436, externalEggId: '4777', weightGrams: 2000,
+              obtainedAt: '2026-12-12T11:08:58.000Z', sourceType: '巢穴',
+              rawDetailFields: { '4': [0], '5': [0], '6': [28800] },
+            },
+          ],
+        },
+      },
+    }, 'now');
+    expect(snapshot.eggs[0]).toMatchObject({
+      incubating: true, hatchRemainingSeconds: 86076, incubatorPlacedAt: 1797433002,
+    });
+    expect(snapshot.eggs[1].incubating).toBeUndefined();
+    expect(snapshot.eggs[1].hatchRemainingSeconds).toBeUndefined();
+    expect(snapshot.eggs[1].incubatorPlacedAt).toBeUndefined();
+  });
 });
