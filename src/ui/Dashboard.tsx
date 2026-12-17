@@ -1,4 +1,4 @@
-﻿import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { TARGET_MODE_LABELS, type TargetMode } from '../domain/petFilters';
 import {
   effectiveMotherVoices,
@@ -82,6 +82,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   const [accountSelectorOpen, setAccountSelectorOpen] = useState(false);
   /** 标题栏点账号时把右栏滚回顶部，否则账号选择器可能开在视口外 */
   const accountColumnRef = useRef<HTMLDivElement | null>(null);
+  /** 横屏主区里给「种公配窝建议」列表用的挂载点：标题/筛选在右栏，卡片在主区居中 */
+  const [listHost, setListHost] = useState<HTMLElement | null>(null);
   /** 奖牌口径说明默认收起：点「追双牌」右边的问号再展开（2026-11-20 用户口径） */
   const [targetHelpOpen, setTargetHelpOpen] = useState(false);
   /**
@@ -328,6 +330,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 targetBodyMedal={gapTargetBody}
                 targetVoiceDb={gapTargetVoiceDb}
                 onOpenMother={openMotherDetail}
+                listHost={landscape && !leftCollapsed ? listHost : null}
+                cardsOnly={landscape && leftCollapsed}
               />
               {transferTasks.length > 0 ? (
                 <div
@@ -378,6 +382,53 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       {accountRailOpen ? '收起右栏' : '展开右栏'}
     </button>
   );
+  /** 配窝建议卡：横屏展开右栏时放进右侧信息栏，右栏收起 / 竖屏时留在主区 */
+  const nestPanel = owned.length > 0 ? nestCard(actionPanel) : null;
+  /** 账号选择浮层：竖屏挂在顶部摘要按钮下；横屏挂到最右账号按钮左侧，共用同一套选项样式 */
+  const accountSelectorPanel = accountSelectorOpen && accounts.length > 0 ? (
+    <div
+      className={
+        landscape
+          ? 'rail-account-popover'
+          : 'absolute left-0 top-full z-30 mt-1 w-36 max-w-full rounded-xl border border-[color:var(--color-hero-line)] bg-[color:var(--color-hero)] p-2 shadow-lg ring-1 ring-black/5'
+      }
+      data-testid="dashboard-account-selector"
+      id="dashboard-account-options"
+    >
+      {selectedAccountCount < accounts.length ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => toggleAllAccounts(accounts)}
+            className="rail-account-select-all"
+            data-testid="dashboard-account-select-all"
+          >
+            全选
+          </button>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-1" role="group" aria-label="看板账号选择">
+        {accounts.map((account) => {
+          const selected = !excluded.has(account);
+          const isLastSelected = selected && selectedAccountCount === 1;
+          return (
+            <button
+              key={account}
+              type="button"
+              aria-pressed={selected}
+              disabled={isLastSelected}
+              title={isLastSelected ? '至少保留一个已选账号' : account}
+              onClick={() => toggleAccount(account)}
+              className="rail-account-option"
+              data-testid={`dashboard-account-${account}`}
+            >
+              {account}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  ) : null;
 
   return (
     <main
@@ -403,7 +454,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           className="relative flex items-center gap-2"
           data-testid="dashboard-target-header"
         >
-          {accounts.length > 0 ? (
+          {!landscape && accounts.length > 0 ? (
             <button
               type="button"
               onClick={() => setAccountSelectorOpen((open) => !open)}
@@ -425,50 +476,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               </span>
             </button>
           ) : null}
-          {accountSelectorOpen && accounts.length > 0 ? (
-            <div
-              className="absolute left-0 top-full z-30 mt-1 w-32 max-w-full rounded-xl border border-[color:var(--color-hero-line)] bg-[color:var(--color-hero)] p-2 shadow-lg ring-1 ring-black/5"
-              data-testid="dashboard-account-selector"
-              id="dashboard-account-options"
-            >
-              {selectedAccountCount < accounts.length ? (
-                <div className="mb-1 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => toggleAllAccounts(accounts)}
-                    className="text-[11px] font-medium text-[color:var(--color-hero-ink)]"
-                    data-testid="dashboard-account-select-all"
-                  >
-                    全选
-                  </button>
-                </div>
-              ) : null}
-              <div className="flex flex-col gap-1" role="group" aria-label="看板账号选择">
-                {accounts.map((account) => {
-                  const selected = !excluded.has(account);
-                  const isLastSelected = selected && selectedAccountCount === 1;
-                  return (
-                    <button
-                      key={account}
-                      type="button"
-                      aria-pressed={selected}
-                      disabled={isLastSelected}
-                      title={isLastSelected ? '至少保留一个已选账号' : account}
-                      onClick={() => toggleAccount(account)}
-                      className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
-                        selected
-                          ? 'border-[color:var(--color-hero-ink)] bg-[color:var(--color-hero-ink)] text-[color:var(--color-hero)]'
-                          : 'border-[color:var(--color-hero-line)] bg-transparent text-[color:var(--color-hero-sub)]'
-                      } disabled:cursor-not-allowed`}
-                      data-testid={`dashboard-account-${account}`}
-                    >
-                      {account}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
+          {!landscape ? accountSelectorPanel : null}
         </div>
           <div className="mt-3 grid grid-cols-2 gap-3" data-testid="dashboard-collect-stats">
           <ProgressCard
@@ -578,6 +586,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         </section>
       ) : null}
 
+      {landscape && !leftCollapsed ? nestPanel : null}
+
       </div>
 
       {/*
@@ -591,37 +601,37 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           data-testid="dashboard-rail"
           aria-label="看板标题栏"
         >
-          <button
-            type="button"
-            onClick={() => {
-              const opening = !accountSelectorOpen;
-              setAccountSelectorOpen(opening);
-              if (opening) {
-                if (!accountRailOpen) setLeftCollapsed(false);
-                if (accountColumnRef.current) accountColumnRef.current.scrollTop = 0;
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                const opening = !accountSelectorOpen;
+                setAccountSelectorOpen(opening);
+                if (opening) {
+                  if (!accountRailOpen) setLeftCollapsed(false);
+                  if (accountColumnRef.current) accountColumnRef.current.scrollTop = 0;
+                }
+              }}
+              aria-expanded={accountSelectorOpen}
+              aria-controls={accountSelectorOpen ? 'dashboard-account-options' : undefined}
+              disabled={accounts.length === 0}
+              title={
+                accounts.length > 0
+                  ? `${selectedAccountNames.join('、')} (${selectedAccountCount}/${accounts.length})`
+                  : '还没有账号'
               }
-            }}
-            aria-expanded={accountSelectorOpen}
-            aria-controls={accountSelectorOpen ? 'dashboard-account-options' : undefined}
-            disabled={accounts.length === 0}
-            title={
-              accounts.length > 0
-                ? `${selectedAccountNames.join('、')} (${selectedAccountCount}/${accounts.length})`
-                : '还没有账号'
-            }
-            data-testid="dashboard-rail-account"
-            className="dashboard-rail-account"
-          >
-            <span className="dashboard-rail-account-name">
-              {selectedAccountNames[0] ?? (accounts.length > 0 ? '选择账号' : '无账号')}
-            </span>
-            {selectedAccountNames.length > 1 ? (
-              <span className="dashboard-rail-account-more">等 {selectedAccountNames.length} 个</span>
-            ) : null}
-            <span className="dashboard-rail-account-count">
-              ({selectedAccountCount}/{accounts.length})
-            </span>
-          </button>
+              data-testid="dashboard-rail-account"
+              className="dashboard-rail-account"
+            >
+              <span className="dashboard-rail-account-name">
+                {selectedAccountNames[0] ?? (accounts.length > 0 ? '选择账号' : '无账号')}
+              </span>
+              <span className="dashboard-rail-account-count">
+                ({selectedAccountCount}/{accounts.length})
+              </span>
+            </button>
+            {accountSelectorPanel}
+          </div>
           <button
             type="button"
             onClick={() => setActionPanel('studs')}
@@ -671,7 +681,14 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           不再只给一个「去配窝」入口；收集页的完整视图仍然保留。
           2026-11-22：种公推荐网格已从这里撤掉（去「收集 → 种公」看）。 */}
           <div className="dashboard-panel">
-      {owned.length > 0 ? nestCard(actionPanel) : null}
+      {!landscape || leftCollapsed ? nestPanel : null}
+            {landscape && !leftCollapsed ? (
+              <div
+                ref={setListHost}
+                className="dashboard-main-cards"
+                data-testid="dashboard-main-cards"
+              />
+            ) : null}
           </div>
         </div>
       </div>
@@ -711,5 +728,3 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     </main>
   );
 }
-
-

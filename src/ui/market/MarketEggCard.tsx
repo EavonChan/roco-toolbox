@@ -11,6 +11,8 @@ import {
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { EggArt, EggMedals } from '../plan/EggStockPanel';
+import { PairingPetCard, type PairCardPet } from '../NestPlanCard';
+import type { EggParentsInfo } from '../../shared/eggMatching';
 import type { MarketEgg } from './marketModel';
 
 /**
@@ -54,7 +56,11 @@ export interface MarketEggCardProps {
   onBuy: () => void;
   /** 「加入购物车」占位回调：产品还没有购物车，页面只提示「购物车暂未开放」。 */
   onAddToCart: () => void;
+  /** 完整亲本数据（含个体三维）：亲本弹窗复用家园配窝卡 */
+  parentDetails?: EggParentsInfo;
 }
+
+const NO_PARENT_GROUPS: ReadonlySet<number> = new Set();
 
 /** 卡面元素（= 原型 PARTS，233 行）。也是量高度时扫的 `[data-part]` 集合。 */
 export type EggCardPart =
@@ -206,6 +212,7 @@ export function MarketEggCard({
   busy = false,
   onBuy,
   onAddToCart,
+  parentDetails,
 }: MarketEggCardProps): ReactElement {
   const cardRef = useMeasuredHeight();
   const [parentsOpen, setParentsOpen] = useState(false);
@@ -221,6 +228,35 @@ export function MarketEggCard({
   const heightCm = egg.heightCm;
   const weightGrams = egg.weightGrams;
   const parents = egg.parents;
+  const parentCards: Array<{ key: string; gender: '母' | '公'; pet: PairCardPet }> = [];
+  const pushParent = (parent: EggParentsInfo['mother'] | undefined, gender: '母' | '公') => {
+    if (!parent) return;
+    const voiceDb = parent.voice === '婉转声' ? 100 : parent.voice === '粗嗓门' ? -100 : null;
+    parentCards.push({
+      key: `${gender}-${parent.id || parent.name}`,
+      gender,
+      pet: {
+        key: parent.id || parent.name,
+        gameId: parent.gameId ?? null,
+        name: parent.name,
+        gender,
+        nature: parent.nature,
+        medalBody: parent.body || null,
+        voiceDb,
+        individualBonuses: parent.individualBonuses,
+      },
+    });
+  };
+  pushParent(parentDetails?.mother, '母');
+  for (const father of parentDetails?.fathers ?? []) pushParent(father, '公');
+  if (parentCards.length === 0) {
+    if (parents?.mother) {
+      parentCards.push({ key: 'mother-name', gender: '母', pet: { key: 'mother-name', gameId: null, name: parents.mother, gender: '母', nature: '' } });
+    }
+    if (parents?.father) {
+      parentCards.push({ key: 'father-name', gender: '公', pet: { key: 'father-name', gameId: null, name: parents.father, gender: '公', nature: '' } });
+    }
+  }
   const onCart = onAddToCart;
   const onOpenParents = (): void => setParentsOpen(true);
 
@@ -382,8 +418,22 @@ export function MarketEggCard({
           testId="market-egg-parents-dialog"
           onClose={() => setParentsOpen(false)}
         >
-          <p data-testid="market-egg-parent-mother">母 {parents?.mother || DASH}</p>
-          <p data-testid="market-egg-parent-father">父 {parents?.father || DASH}</p>
+          <div className="flex flex-wrap items-stretch justify-center gap-2 p-1" data-testid="market-egg-parents-content">
+            <div data-testid="market-egg-parent-mother" className="w-[10rem] max-w-full shrink-0">
+              {parentCards.filter((card) => card.gender === '母').map(({ key, pet }) => (
+                <PairingPetCard key={key} pet={pet} collectedGroupIds={NO_PARENT_GROUPS} home testId="market-egg-parent-card" />
+              ))}
+              {parentCards.every((card) => card.gender !== '母') ? <p className="text-[10px] text-slate-500">母 {DASH}</p> : null}
+            </div>
+            <div data-testid="market-egg-parent-father" className="flex max-w-full flex-wrap justify-center gap-2">
+              {parentCards.filter((card) => card.gender === '公').map(({ key, pet }) => (
+                <div key={key} className="w-[10rem] max-w-full shrink-0">
+                  <PairingPetCard pet={pet} collectedGroupIds={NO_PARENT_GROUPS} home testId="market-egg-parent-card" />
+                </div>
+              ))}
+              {parentCards.every((card) => card.gender !== '公') ? <p className="text-[10px] text-slate-500">父 {DASH}</p> : null}
+            </div>
+          </div>
         </ModalSurface>
       ) : null}
     </article>

@@ -31,12 +31,11 @@ const chipClass = (active: boolean): string => `${CHIP_BASE} ${active ? CHIP_ON 
  * 性格模式（推荐 / 八大 / 自选）由 Coverage 页放在本组件下面，不在这里；
  * 推荐模式下每组性格的增减仍在蛋组展开区（CoverageMatrix）。
  */
-export function CoverageFilterBar({ filter, onToggleGroup, onReset, onOpenTargetEditor }: CoverageFilterBarProps) {
+export function CoverageFilterBar({ filter, onToggleGroup }: CoverageFilterBarProps) {
   const [groupsOpen, setGroupsOpen] = useState(false);
   const mode = useTargetMode();
   const groupCount = filter.groupIds.length;
   // 蛋组被取消过、或性格模式不是默认的「推荐性格」，才算「筛选已改动」（2026-11-22 默认改推荐）
-  const filterDirty = groupCount !== ALL_EGG_GROUP_IDS.length || filter.natureMode !== 'recommended';
 
   const emptyDimensions = [
     groupCount === 0 ? '蛋组' : null,
@@ -95,30 +94,6 @@ export function CoverageFilterBar({ filter, onToggleGroup, onReset, onOpenTarget
         ) : null}
       </div>
 
-      {filterDirty ? (
-        <div className="mt-1.5 flex items-center gap-2">
-          {onReset ? (
-            <button
-              type="button"
-              onClick={onReset}
-              className="min-h-[28px] text-xs font-medium text-emerald-700"
-              data-testid="coverage-filter-reset"
-            >
-              恢复默认
-            </button>
-          ) : null}
-          {onOpenTargetEditor ? (
-            <button
-              type="button"
-              onClick={onOpenTargetEditor}
-              className="min-h-[28px] text-xs text-slate-500"
-              data-testid="coverage-open-target-editor"
-            >
-              编辑目标
-            </button>
-          ) : null}
-        </div>
-      ) : null}
 
       {emptyDimensions.length > 0 ? (
         <p className="mt-2 text-xs text-amber-600" data-testid="coverage-filter-empty">

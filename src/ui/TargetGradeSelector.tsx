@@ -72,7 +72,7 @@ export function TargetGradeSelector({
               {bodyIcon ? (
                 <img src={bodyIcon} alt="" title={body} className="h-5 w-5 object-contain" />
               ) : (
-                <span className="text-[9px] text-slate-400">{body}</span>
+                <span className="text-[10px] text-slate-500">{body}</span>
               )}
               {voiceIcon ? (
                 <img
@@ -82,7 +82,7 @@ export function TargetGradeSelector({
                   className="h-5 w-5 object-contain"
                 />
               ) : (
-                <span className="text-[9px] text-slate-400">{voice}</span>
+                <span className="text-[10px] text-slate-500">{voice}</span>
               )}
             </span>
             <span className="mt-1 flex flex-col">

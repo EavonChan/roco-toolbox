@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CATALOG_VERSION, species } from '../../data/catalog';
 import type { AccountSnapshot } from '../../domain/parseBackup';
@@ -7,6 +7,9 @@ import { saveCurrentGroupId } from '../motherGroupStore';
 import { Button } from '../primitives/Button';
 import { CARD } from '../primitives/styles';
 import { useMotherGroups } from '../useMotherGroups';
+import { useOwnedPets } from '../useOwnedPets';
+import { toggleAccount, toggleAllAccounts, useAccountFilter } from '../accountFilterStore';
+import { sortAccountNames } from '../accountOrder';
 import { EggCharacterSelect } from './EggCharacterSelect';
 import type { ParentPoolPet } from './EggParentPicker';
 import { EggStorePage } from './EggStorePage';
@@ -153,7 +156,81 @@ export function parentPoolOf(
  * - 家园页「我的蛋仓」→ `EggStockView` 里的 `StockBody`；
  * - 换蛋页「蛋仓」屏 → `EggMatchingHub` 直接传自己的 `api`，避免再起一套同步。
  */
-export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange, initialSelectedId, listedEggIds, hiddenEggIds }: {
+function EggStoreAccountPicker({ fallbackName }: { fallbackName: string }) {
+  const { accounts: rawAccounts } = useOwnedPets();
+  const { excluded } = useAccountFilter();
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const accounts = sortAccountNames(rawAccounts);
+  if (accounts.length === 0) {
+    return <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] leading-none text-slate-600">{fallbackName}</span>;
+  }
+  const selected = accounts.filter((account) => !excluded.has(account));
+  const selectedCount = selected.length;
+  const displayName = selected[0] ?? accounts[0] ?? fallbackName;
+  const popover = open && pos && typeof document !== 'undefined' ? createPortal(
+    <div
+      className="rail-account-popover"
+      style={{ position: 'fixed', top: pos.top, left: pos.left, right: 'auto', margin: 0 }}
+      data-testid="egg-store-account-selector"
+    >
+      {selectedCount < accounts.length ? (
+        <div className="flex justify-end">
+          <button type="button" className="rail-account-select-all" onClick={() => toggleAllAccounts(accounts)}>
+            全选
+          </button>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-1" role="group" aria-label="蛋仓账号选择">
+        {accounts.map((account) => {
+          const on = selected.includes(account);
+          const lastSelected = on && selectedCount === 1;
+          return (
+            <button
+              key={account}
+              type="button"
+              aria-pressed={on}
+              disabled={lastSelected}
+              title={lastSelected ? '至少保留一个已选账号' : account}
+              onClick={() => toggleAccount(account)}
+              className="rail-account-option"
+              data-testid={`egg-store-account-option-${account}`}
+            >
+              {account}
+            </button>
+          );
+        })}
+      </div>
+    </div>,
+    document.body,
+  ) : null;
+  return (
+    <span className="relative flex shrink-0">
+      <button
+        type="button"
+        className="dashboard-rail-account egg-store-account"
+        data-testid="egg-store-account-button"
+        aria-expanded={open}
+        title={selected.join('、') || displayName}
+        onClick={(event) => {
+          if (open) {
+            setOpen(false);
+            return;
+          }
+          const rect = event.currentTarget.getBoundingClientRect();
+          setPos({ top: rect.top, left: Math.max(8, rect.left - 152) });
+          setOpen(true);
+        }}
+      >
+        <span className="dashboard-rail-account-name">{displayName}</span>
+        <span className="dashboard-rail-account-count">({selectedCount}/{accounts.length})</span>
+      </button>
+      {popover}
+    </span>
+  );
+}
+
+export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetrySync, onBack, backLabel, headerSlot, onCharacterChange, initialSelectedId, listedEggIds, hiddenEggIds, sidePanel = false, sideCollapsed = false, hideCharacterSelect = false }: {
   api: ReturnType<typeof useEggMatching>;
   groupId: string;
   me: string;
@@ -167,6 +244,11 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
   initialSelectedId?: string | null;
   listedEggIds?: ReadonlySet<string>;
   hiddenEggIds?: ReadonlySet<string>;
+  /** 换蛋页横屏：控件收进右侧筛选列。 */
+  sidePanel?: boolean;
+  sideCollapsed?: boolean;
+  /** 换蛋页蛋仓：不显示角色选择下拉（2026-12-17 用户标注） */
+  hideCharacterSelect?: boolean;
 }) {
   const landscape = useLandscape();
   /**
@@ -208,6 +290,11 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
   const accountName =
     snapshots.find((snapshot) => accountKeys.some((key) => sameAccount(snapshot.accountKey, key)))?.accountName?.trim() ||
     '未命名账号';
+  /** 2026-12-17 用户标注：蛋仓账号显示与看板同源（useOwnedPets + 账号筛选），不再取不到快照就写「未命名账号」。 */
+  const { accounts: dashboardAccounts } = useOwnedPets();
+  const { excluded: excludedAccounts } = useAccountFilter();
+  const selectedDashboardAccounts = dashboardAccounts.filter((name) => !excludedAccounts.has(name));
+  const displayAccountName = selectedDashboardAccounts[0] ?? dashboardAccounts[0] ?? accountName;
 
   const characterSelect = characters.length >= 1
     ? <EggCharacterSelect value={activeCharacter} characters={characters} onChange={setCharacter} />
@@ -246,12 +333,10 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           stale={derived.stale}
           onChange={store.commit}
           railBack={onBack?{ label: backLabel, onClick:onBack }:undefined}
-          characterSelect={landscape ? characterSelect : undefined}
-          accountLabel={
-            accountName ? (
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] leading-none text-slate-600">{accountName}</span>
-            ) : undefined
-          }
+          sidePanel={sidePanel}
+          sideCollapsed={sideCollapsed}
+          characterSelect={!hideCharacterSelect && landscape ? characterSelect : undefined}
+          accountLabel={<EggStoreAccountPicker fallbackName={displayAccountName} />}
           onPublishListings={(eggIds) => { void syncEggListings({ eggIds, listed: true }); }}
         />
       )}

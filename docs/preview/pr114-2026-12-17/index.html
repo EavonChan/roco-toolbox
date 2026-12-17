@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>朋友 PR #114 · UI 细节收口 — 验收对比（2026-12-17）</title>
+<style>
+  :root{color-scheme:light} *{box-sizing:border-box}
+  body{margin:0;background:#f3f5f8;color:#1f2937;font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+  h1{font-size:22px;margin:0 0 6px} h2{font-size:18px;margin:0 0 6px} h3{font-size:13px;color:#64748b;margin:16px 0 6px;font-weight:600}
+  .sub{color:#5b6b7f;margin:0 0 10px}.nav{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;margin:14px 0 22px;font-size:13px}
+  .nav a{color:#0f766e;text-decoration:none;margin-right:4px}.nav a:hover{text-decoration:underline}
+  section{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 16px 10px;margin:0 0 18px}
+  .desc{margin:0 0 4px;color:#334155}
+  .pair{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:14px;align-items:start;margin:0 0 8px}
+  figure{margin:0;background:#f8fafc;border:1px solid #e5e9f0;border-radius:10px;overflow:hidden}
+  figcaption{font-size:12px;color:#475569;padding:6px 10px;background:#eef2f7;border-bottom:1px solid #e5e9f0}
+  figure img{display:block;width:100%;height:auto}
+  .note{background:#fffbe6;border:1px solid #f1e2a8;border-radius:10px;padding:10px 14px;margin:14px 0 0;font-size:13px}
+  code{background:#eef2f7;border-radius:4px;padding:1px 5px;font-size:12px}
+  @media(max-width:700px){.pair{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>朋友 PR #114 · UI 细节收口 — 验收对比</h1>
+<p class="sub">分支 <code>intake/pr114-2026-12-17</code>（基于 <code>db2bc02</code>）：重放 #114 的 5 个新提交 + 1 个冲突收口提交。
+截图取自本地 dev + <code>?mock=group</code>，390×844 与 1180×820；<b>改前 = 当前 test（db2bc02）</b>，<b>改后 = test + #114</b>。仅作展示，验收以你点确认为准。</p>
+<div class="nav"><a href="#dashboard">看板</a> · <a href="#home">家园</a> · <a href="#collection-mother">收集 · 母本</a> · <a href="#collection-inventory">收集 · 精灵背包</a> · <a href="#egg-stock">换蛋 · 蛋仓</a> · <a href="#market-detail">集市 · 蛋详情</a> · <a href="#market-parents">集市 · 亲本弹窗</a> · <a href="#profile">我的页</a> · <a href="#coverage">采集覆盖</a></div>
+<div class="note">
+<b>本轮口径核对：</b>保住 RV-97/102（母本每组独立一行 + auto-fit）、RV-103/104（≥10px 字号 / 导航按键 44px）、RV-106（窄卡 ≤70px 隐藏蛋组性格）、RV-111/113（EmptyState 默认文案 + actionOnly 三处反向断言）、RV-112（标注工具全宽统一悬浮 + 右栏 clamp / 侧栏 11px）。<br/>
+<b>触区：</b>按你 12-16 意见——<b>不取</b>新增 44px 放大；#114 里撤销 44px 的部分（如开发导入按钮 44→32、ProfileHeader 按钮恢复 32px）<b>照收</b>。复核：新增行里的 44px 只有换蛋页顶部对齐 padding 与原有行（Profile/ModalSurface 原本就是 44px，本轮只改颜色/字号）。<br/>
+<b>校验（A2 复跑）：</b><code>tsc 0</code>；全量 <code>274 files passed | 2 skipped</code>、<code>2614 tests passed | 2 skipped</code>；RV97 几何 390/844×390/1180/1280 四档 overlapPairs=0；RV104 5 个导航按键 h=44 / minH=44px。<br/>
+<b>范围：</b>未部署、未打包；等你确认后再合 test 发内测站。
+</div>
+<section id="dashboard"><h2>看板</h2><p class="desc">账号入口胶囊与右侧标题栏统一；配窝卡（种公推荐 / 母本缺口）复用主区居中容器，手机横屏展开右栏时单列，收起右栏 2+2；新增 cardsOnly 模式，首屏按视口高度铺满后再「显示更多 +20」。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="dashboard-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="dashboard-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="dashboard-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="dashboard-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+<section id="home"><h2>家园</h2><p class="desc">账号入口样式统一；家园配窝卡非矮横屏 1.5 倍放大、2+2 / 3+3+竖排两只排布；右侧标题栏宽度与看板统一（5.6rem）。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="home-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="home-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="home-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="home-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+<section id="collection-mother"><h2>收集 · 母本</h2><p class="desc">顶部账号按钮复用看板账号胶囊（名字 + (已选/总数) ⌄ 下一行）；稀有奖牌 + 身高 / 性格 / 蛋组竖屏同一行；收集标签栏去掉滑块动画回归独立按钮；母本每组独立一行 + auto-fit 保持不变（RV-97/102 保留）。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="collection-mother-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="collection-mother-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="collection-mother-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="collection-mother-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+<section id="collection-inventory"><h2>收集 · 精灵背包</h2><p class="desc">背包横屏卡片宽度对齐仿真背包、高度拉高 25%，手机横屏字号回收到原比例避免裁切；竖屏仍四列竖屏卡；筛选布局与标签栏按钮样式统一。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="collection-inventory-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="collection-inventory-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="collection-inventory-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="collection-inventory-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+<section id="egg-stock"><h2>换蛋 · 蛋仓</h2><p class="desc">账号按钮与搜索框同行、账号名 (已选/总数) 同行；移除角色下拉；五个分区页签同一行；筛选列宽与看板右栏一致。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="egg-stock-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="egg-stock-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="egg-stock-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="egg-stock-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+<section id="market-detail"><h2>集市 · 蛋详情</h2><p class="desc">集市 / 计划收集顶部对齐、去掉蛋卡居中（从左侧起排），保留卡片尺寸与 +5px 间距；计划收集需求卡仅大横屏 1.5 倍；蛋详情父母行复用家园配窝卡并带个体三维。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="market-detail-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="market-detail-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="market-detail-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="market-detail-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+<section id="market-parents"><h2>集市 · 亲本弹窗</h2><p class="desc">亲本 / 父母弹窗复用家园配窝卡并带个体三维；修复蛋详情父母行旧测试断言。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="market-parents-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="market-parents-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="market-parents-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="market-parents-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+<section id="profile"><h2>我的页</h2><p class="desc">个人页左侧卡片贴合、右侧设置列表跨三行与左卡等高对齐；版本号 / 环境徽章对比度（ink-muted / text-info）、字号统一（text-body / text-meta）；撤销 12-14 的 44px 按钮增高（恢复 32px）。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="profile-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="profile-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="profile-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="profile-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+<section id="coverage"><h2>采集覆盖</h2><p class="desc">Coverage / 覆盖说明的版式、字号与间距收敛。</p>
+    <h3>390 × 844（竖屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="coverage-390-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="coverage-390-after.png" loading="lazy" alt=""/></figure>
+    </div>
+    <h3>1180 × 820（横屏）</h3>
+    <div class="pair">
+      <figure><figcaption>改前（当前 test db2bc02）</figcaption><img src="coverage-1180-before.png" loading="lazy" alt=""/></figure>
+      <figure><figcaption>改后（test + PR #114）</figcaption><img src="coverage-1180-after.png" loading="lazy" alt=""/></figure>
+    </div></section>
+</div></body></html>
