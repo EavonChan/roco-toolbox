@@ -3,10 +3,12 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import type { SpeciesEntry } from '../../domain/types';
 import { birthLogOf, type BirthRecord } from '../../shared/birthLog';
 import { isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
-import { batchLabelScope, inferLabelsFromParents, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
+import { batchLabelScope, inferLabelsFromParents, needsNoPendingLabel, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
 import { isPendingLabelEgg } from '../market/tradable';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { applyCaptureSnapshot, LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
+import type { ManualPairRecord } from '../../api/manualPairs';
+import type { ParentPoolPet } from './EggParentPicker';
 import { hasAcademyParent, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
 import {
   isTradableEgg,
@@ -155,7 +157,7 @@ export function pendingEggsOf(
 ): WorkflowEgg[] {
   const ids = new Set(pendingLabelEggIds(state, accountId, gameAccountKey));
   return stockEggsOf(state, accountId, gameAccountKey).filter(
-    (egg) => ids.has(egg.id) || isPendingLabelEgg(egg),
+    (egg) => !needsNoPendingLabel(egg) && (ids.has(egg.id) || isPendingLabelEgg(egg)),
   );
 }
 
@@ -180,6 +182,10 @@ export interface CandidatePair {
   body: DemandBody | 'unknown';
   voice: DemandVoice | 'unknown';
   lastSeenAt: number;
+  /** 来自服务端手动配对；home 记录不写这个字段。 */
+  source?: 'manual';
+  /** 服务端 manual_pairs.id（删除 / 同步用）。 */
+  manualPairId?: string;
 }
 
 const pairKeyOf = (parents: EggParentsInfo): string => JSON.stringify([
@@ -257,6 +263,49 @@ export function candidatePairsOf(
       body: inferred.body,
       voice: inferred.voice,
       lastSeenAt: group.records.reduce((max, record) => Math.max(max, record.firstSeenAt), 0),
+    });
+  }
+  return pairs.sort((a, b) => b.lastSeenAt - a.lastSeenAt || a.key.localeCompare(b.key));
+}
+
+/**
+ * 服务端手动配对 → 待标注左列卡片（Q-122 / AC-B4 / B14）。
+ *
+ * 只保留「当前本机还能解析出父母、且能孵出右列至少一颗待标注蛋」的配对；
+ * 不能孵出任何待标注蛋的手动配对直接不显示，但服务端记录不动。
+ */
+export function manualCandidatePairsOf(
+  manualPairs: readonly ManualPairRecord[],
+  parentPool: readonly ParentPoolPet[],
+  pending: readonly WorkflowEgg[],
+  species: readonly SpeciesEntry[],
+): CandidatePair[] {
+  if (!manualPairs.length || !pending.length) return [];
+  const poolById = new Map(parentPool.map((pet) => [pet.id, pet] as const));
+  const pairs: CandidatePair[] = [];
+  for (const record of manualPairs) {
+    if (record.deletedAt != null) continue;
+    const mother = poolById.get(record.motherPetId);
+    const father = poolById.get(record.fatherPetId);
+    if (!mother || !father) continue;
+    if (mother.gender !== '母' || father.gender !== '公') continue;
+    const parents: EggParentsInfo = { mother, fathers: [father] };
+    if (!pending.some((egg) => pairCanProduce(parents, egg, species))) continue;
+    const inferred = inferLabelsFromParents(parents);
+    pairs.push({
+      key: `manual:${record.id}`,
+      eggGameId: record.eggGameId,
+      parents,
+      mother,
+      fathers: [father],
+      records: [],
+      greenNest: inferred.greenNest,
+      nature: inferred.nature,
+      body: inferred.body,
+      voice: inferred.voice,
+      lastSeenAt: record.updatedAt,
+      source: 'manual',
+      manualPairId: record.id,
     });
   }
   return pairs.sort((a, b) => b.lastSeenAt - a.lastSeenAt || a.key.localeCompare(b.key));

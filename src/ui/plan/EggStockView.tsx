@@ -15,6 +15,7 @@ import type { ParentPoolPet } from './EggParentPicker';
 import { EggStorePage } from './EggStorePage';
 import { deriveEggStoreState, sameAccount, stockEggsOf } from './eggStoreView';
 import { useEggStoreOverlay } from './useEggStore';
+import { useManualPairs } from './useManualPairs';
 import { syncEggListings } from '../market/marketListings';
 import { useEggMatching } from './useEggMatching';
 import { useEggStockCharacter } from './useEggStockCharacter';
@@ -267,6 +268,7 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
    * 状态从 2026-11-25 起抽进 `useEggStockCharacter`，换蛋广场的蛋仓也用同一份（别再抄一遍）。
    */
   const { characters, activeCharacter, setCharacter } = useEggStockCharacter({ eggs: myEggs, snapshots });
+  const manualPairs = useManualPairs(activeCharacter);
   const parentGameAccountKeys = useMemo(
     () => [...new Set(
       myEggs
@@ -338,6 +340,8 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           characterSelect={!hideCharacterSelect && landscape ? characterSelect : undefined}
           accountLabel={<EggStoreAccountPicker fallbackName={displayAccountName} />}
           onPublishListings={(eggIds) => { void syncEggListings({ eggIds, listed: true }); }}
+          manualPairs={manualPairs.pairs}
+          onSaveManualPair={manualPairs.save}
         />
       )}
     </div>

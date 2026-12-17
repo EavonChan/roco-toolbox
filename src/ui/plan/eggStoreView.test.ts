@@ -279,10 +279,10 @@ test('2026-12-09 三分类：可上架 / 待标注 / 不可交易，标注后升
   const state = stateOf({
     eggs: [
       egg('listable', { body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
-      egg('missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'manual', parents }),
+      egg('missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'manual', parents, provenance: 'external' }),
       egg('no-parents', { body: '大块头', voice: '婉转声', labelSource: 'manual' }),
-      egg('system-guess', { body: '大块头', voice: '婉转声', labelSource: 'system', parents }),
-      egg('system-missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'system', parents }),
+      egg('system-guess', { body: '大块头', voice: '婉转声', labelSource: 'system', parents, provenance: 'external' }),
+      egg('system-missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'system', parents, provenance: 'external' }),
       egg('shiny', { kind: 'shiny', body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
       egg('chuanwo', { chuanwo: true, body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
     ],

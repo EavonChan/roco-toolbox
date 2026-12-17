@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test } from 'vitest';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
+import type { ManualPairRecord } from '../../api/manualPairs';
+import { eggTradability } from '../market/tradable';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import type { ParentPoolPet } from './EggParentPicker';
@@ -115,12 +119,15 @@ function stateS1(): EggWorkflowState {
   };
 }
 
-function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool }: {
+function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool, manualPairs, onSaveManualPair, onChange }: {
   initial: EggWorkflowState;
   listedEggIds?: ReadonlySet<string>;
   hiddenEggIds?: ReadonlySet<string>;
   initialSelectedId?: string | null;
   parentPool?: readonly EggParentInfo[];
+  manualPairs?: readonly ManualPairRecord[];
+  onSaveManualPair?: (input: { eggGameId: number; motherPetId: string; fatherPetId: string }) => Promise<ManualPairRecord>;
+  onChange?: (next: EggWorkflowState) => void;
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -133,7 +140,12 @@ function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, paren
       listedEggIds={listedEggIds}
       hiddenEggIds={hiddenEggIds}
       initialSelectedId={initialSelectedId}
-      onChange={setState}
+      manualPairs={manualPairs}
+      onSaveManualPair={onSaveManualPair}
+      onChange={(next) => {
+        setState(next);
+        onChange?.(next);
+      }}
     />
   );
 }
@@ -589,18 +601,16 @@ test('AC-B8：生蛋记录可删单条；删除只影响记录，不影响蛋仓
 
 /* ─────────── D / E 组 ─────────── */
 
-test('A：待标注页 4 列网格、卡片直接复用 egg-stock-card，点卡打开蛋详情；不再有标题行与底部栏（2026-12-10）', () => {
+test('A：待标注页左右两列，左列候选父母、右列 2 列蛋卡 + 底部完成栏，点卡仍开蛋详情', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent(/待标注/);
-  // 左列候选父母已删除
-  expect(screen.queryByTestId('pending-candidate-column')).toBeNull();
-  expect(screen.queryByTestId('pending-pair')).toBeNull();
+  expect(screen.getByTestId('pending-candidate-column')).toBeInTheDocument();
+  expect(screen.queryAllByTestId('pending-pair').length).toBeGreaterThan(0);
 
-  expect(screen.getByTestId('pending-egg-grid').className).toContain('grid-cols-4');
-  // 2026-12-10：标题行与底部批量栏整体删掉，网格直接顶上去
-  expect(screen.queryByText('待标注蛋')).toBeNull();
-  expect(screen.queryByTestId('pending-footer')).toBeNull();
+  expect(screen.getByTestId('pending-egg-grid').className).toContain('grid-cols-2');
+  expect(screen.getByText('待标注蛋')).toBeTruthy();
+  expect(screen.getByTestId('pending-footer')).toBeTruthy();
   const card = within(pendingCardOf('pending')).getByTestId('egg-stock-card');
   expect(within(card).getByTestId('egg-card-measure')).toHaveTextContent('0.310 m');
 
@@ -679,6 +689,7 @@ test('系统标注缺声音：进待标注，详情写明父母无声音数据',
     ...emptyEggWorkflow(),
     eggs: [egg('system-voice', {
       nature: '平和', body: '大块头', voice: 'unknown', labelSource: 'system',
+      provenance: 'external',
       parents: parentsOf(
         parent('voice-m', 3001, { voice: 'unknown', voiceDb: undefined }),
         [parent('voice-f', 3004, { voice: 'unknown', voiceDb: undefined })],
@@ -991,4 +1002,234 @@ test('AC-K5：折叠后组卡只显示头像 / 名字 / N颗，点开在下方�
   expect(screen.getAllByTestId('egg-stock-card').length).toBeGreaterThan(cardsBefore);
   fireEvent.click(screen.getAllByTestId('egg-stock-group')[0]);
   expect(screen.getAllByTestId('egg-stock-card').length).toBe(cardsBefore);
+});
+
+/* ─────────── 待标注批量配对 + 手动指定父母（2026-12-17，AC-B0a~B15） ─────────── */
+
+const batchPool: ParentPoolPet[] = [
+  { id: 'm1', gameId: 3001, name: '母一（物种不符）', gender: '母', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'm3', gameId: 3002, name: '母三', gender: '母', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
+  { id: 'f1', gameId: 3002, name: '父一', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
+  { id: 'f2', gameId: 3003, name: '父二（异蛋组）', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'f3', gameId: 3004, name: '父三', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
+  { id: 'u1', gameId: 3002, name: '未知性别', gender: '未知', nature: '平和', body: '大块头', voice: '婉转声' },
+];
+
+function batchState(): EggWorkflowState {
+  return {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('p1', { eggGameId: 3002 }),
+      egg('p2', { eggGameId: 3002 }),
+      egg('p3', { eggGameId: 3002 }),
+    ],
+    birthLog: [
+      record('br1', parentsOf(parent('monkey-m', 3002), [parent('stone-f', 3004)])),
+      record('br2', parentsOf(parent('monkey-m2', 3002, { nature: '固执' }), [parent('stone-f2', 3004, { nature: '固执' })])),
+    ],
+  };
+}
+
+const manualRecord = (id: string, motherPetId = 'm3', fatherPetId = 'f1', eggGameId = 3002): ManualPairRecord => ({
+  id,
+  gameAccountKey: 'uid:1',
+  eggGameId,
+  motherPetId,
+  fatherPetId,
+  createdAt: 1000,
+  updatedAt: 1000,
+  deletedAt: null,
+});
+
+function ManualPairsHarness({ initial, initialPairs = [], serverSave }: {
+  initial: EggWorkflowState;
+  initialPairs?: readonly ManualPairRecord[];
+  serverSave?: (input: { eggGameId: number; motherPetId: string; fatherPetId: string }, record: ManualPairRecord) => void;
+}) {
+  const [pairs, setPairs] = useState<ManualPairRecord[]>([...initialPairs]);
+  return (
+    <Harness
+      initial={initial}
+      parentPool={batchPool}
+      manualPairs={pairs}
+      onSaveManualPair={async (input) => {
+        const record = { ...manualRecord(`srv-${pairs.length + 1}`, input.motherPetId, input.fatherPetId, input.eggGameId), createdAt: Date.now(), updatedAt: Date.now() };
+        setPairs((current) => [record, ...current]);
+        serverSave?.(input, record);
+        return record;
+      }}
+    />
+  );
+}
+
+const openPending = (state: EggWorkflowState = batchState(), parentPool: readonly ParentPoolPet[] = batchPool) => {
+  render(<Harness initial={state} parentPool={parentPool} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+};
+
+test('AC-B0a：手动父母弹层使用线上同款性格面板（八大/全部/全选/清除，全部按六组五列）', () => {
+  openPending();
+  fireEvent.click(screen.getByTestId('pending-manual-pair'));
+  expect(screen.getByTestId('pending-nature-panel')).toBeTruthy();
+  expect(screen.getByTestId('filter-nature-target-toggle')).toHaveTextContent('八大性格');
+  expect(screen.getByTestId('nature-show-all-toggle')).toHaveTextContent('全部性格');
+  expect(screen.getByTestId('filter-nature-select-all')).toHaveTextContent('全选');
+  expect(screen.getByTestId('filter-clear-nature')).toHaveTextContent('清除');
+  fireEvent.click(screen.getByTestId('nature-show-all-toggle'));
+  for (const stat of ['物攻', '物防', '魔攻', '魔防', '速度', '生命']) {
+    const group = screen.getByTestId(`filter-nature-group-${stat}`);
+    expect(group.querySelectorAll('button')).toHaveLength(6);
+  }
+});
+
+test('AC-B0b：父母卡的声音/高/重一行完整显示（不换行、不截断）', () => {
+  render(<Harness initial={batchState()} parentPool={batchPool} manualPairs={[manualRecord('srv-1')]} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  const stat = screen.getAllByTestId('pending-stat-line')[0];
+  expect(stat).toHaveTextContent('100dB / 高100% / 重100%');
+  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+  expect(css).toMatch(/\.pending-parent-card\s+\[data-testid="pending-stat-line"\]\s*\{[^}]*white-space:\s*nowrap/);
+});
+
+test('AC-B0c：父母卡复用 PetCardPortrait（头像 58 / 名字 / 性别 / 蛋组 / 性格 / 奖杯）', () => {
+  render(<Harness initial={batchState()} parentPool={batchPool} manualPairs={[manualRecord('srv-1')]} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  const parent = screen.getAllByTestId('pending-parent-card')[0];
+  expect(parent.querySelector('.pet-card-portrait')).not.toBeNull();
+  expect(parent).toContainElement(parent.querySelector('.pc-avatar') as HTMLElement);
+  expect(parent.querySelector('.pc-name')).not.toBeNull();
+  expect(parent.querySelector('.pc-egg')).not.toBeNull();
+  expect(screen.getAllByTestId('pending-stat-line').length).toBeGreaterThanOrEqual(2);
+});
+
+test('AC-B0d：未选母本时种公空态写清「先选母本 + 现在为什么点不了」', () => {
+  openPending();
+  fireEvent.click(screen.getByTestId('pending-manual-pair'));
+  const empty = screen.getByTestId('pending-stud-empty');
+  expect(empty).toHaveTextContent('先选母本');
+  expect(empty).toHaveTextContent('共蛋组');
+  expect(empty).toHaveTextContent('点不了');
+});
+
+test('AC-B1 / B2 / B3 / B15：无家园记录给出空态与手动按钮；母本/种公按本次待标注蛋+本号过滤', () => {
+  const state = { ...batchState(), birthLog: [] };
+  openPending(state);
+  expect(screen.getByTestId('pending-pair-empty-home')).toHaveTextContent('家园记录里没有能生出右侧这些蛋的配对');
+  expect(screen.getByTestId('pending-manual-pair')).toHaveTextContent('手动指定父母');
+
+  fireEvent.click(screen.getByTestId('pending-manual-pair'));
+  const optionIds = () => screen.getAllByTestId('pending-parent-option').map((item) => item.getAttribute('data-parent-id'));
+  expect(optionIds()).toEqual(['m3']);
+  expect(optionIds()).not.toContain('m1');
+  expect(optionIds()).not.toContain('u1');
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  expect(optionIds()).toEqual(['f1', 'f3']);
+  expect(optionIds()).not.toContain('f2');
+  expect(optionIds()).not.toContain('u1');
+});
+
+test('AC-B14：手动配对卡只在能孵出右列待标注蛋时显示，不置灰', () => {
+  render(<Harness initial={batchState()} parentPool={batchPool} manualPairs={[manualRecord('bad', 'm1', 'f3', 3001), manualRecord('good')]} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  const pairs = screen.getAllByTestId('pending-pair');
+  expect(pairs.some((pair) => pair.getAttribute('data-pair-key') === 'manual:good')).toBe(true);
+  expect(pairs.some((pair) => pair.getAttribute('data-pair-key') === 'manual:bad')).toBe(false);
+});
+
+test('AC-B4 / B6：确认手动父母→带〔手动〕卡并随服务端保存；刷新重挂仍在', () => {
+  const saved: ManualPairRecord[] = [];
+  const view = render(<ManualPairsHarness initial={batchState()} serverSave={(_, record) => saved.push(record)} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getByTestId('pending-manual-pair'));
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  fireEvent.click(screen.getByTestId('pending-confirm-pair'));
+  expect(saved).toHaveLength(1);
+  expect(saved[0].motherPetId).toBe('m3');
+  expect(saved[0].fatherPetId).toBe('f1');
+  const manual = screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'manual');
+  expect(manual).toBeTruthy();
+  expect(manual).toHaveTextContent('〔手动〕');
+  view.unmount();
+
+  // 刷新：使用服务端已保存的 manual_pairs 重新挂载
+  render(<Harness initial={batchState()} parentPool={batchPool} manualPairs={saved} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  expect(screen.getAllByTestId('pending-pair').some((pair) => pair.getAttribute('data-pair-source') === 'manual')).toBe(true);
+});
+
+test('AC-B5：选中配对 + 勾 3 颗 + 完成→写入父母与推算值并从待标注消失', () => {
+  let latest: EggWorkflowState = batchState();
+  render(<Harness initial={latest} parentPool={batchPool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  const homePair = screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'home')!;
+  fireEvent.click(homePair);
+  for (const card of screen.getAllByTestId('pending-egg')) {
+    fireEvent.click(within(card).getByTestId('pending-egg-select'));
+  }
+  expect(screen.getByTestId('pending-selected-pair')).not.toHaveTextContent('未选父母');
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 3 颗');
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  for (const id of ['p1', 'p2', 'p3']) {
+    const result = latest.eggs.find((item) => item.id === id);
+    expect(result?.parents?.mother?.id).toBe('monkey-m');
+    expect(result?.labelSource).toBe('manual');
+    expect(result && eggTradability(result)).toBe('listable');
+  }
+  expect(screen.queryByTestId('pending-egg')).toBeNull();
+  expect(screen.getByTestId('pending-notice')).toHaveTextContent('已标注 3 颗');
+});
+
+test('AC-B8：取消选择后底部恢复已选 0 颗', () => {
+  openPending();
+  fireEvent.click(screen.getAllByTestId('pending-egg-select')[0]);
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 1 颗');
+  fireEvent.click(screen.getByTestId('pending-clear-selection'));
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 0 颗');
+  expect(screen.getAllByTestId('pending-egg-select')[0]).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('AC-B12 / B10：串窝蛋单独区、不可勾，不混进候选配对', () => {
+  const state = batchState();
+  state.eggs.push(egg('cw', { eggGameId: 3002, chuanwo: true }));
+  openPending(state);
+  const chuanwo = screen.getByTestId('pending-chuanwo');
+  expect(within(chuanwo).getAllByTestId('pending-chuanwo-egg')).toHaveLength(1);
+  expect(within(chuanwo).queryByTestId('pending-egg-select')).toBeNull();
+  expect(screen.getAllByTestId('pending-egg')).toHaveLength(3);
+  expect(screen.getAllByTestId('pending-egg').some((card) => card.getAttribute('data-egg-id') === 'cw')).toBe(false);
+});
+
+test('AC-B13：勾了与所选父母不符的蛋→提交前弹 N 颗推算不符提醒，确认后才写入', () => {
+  let latest: EggWorkflowState = batchState();
+  latest = { ...latest, eggs: [...latest.eggs, egg('wrong', { eggGameId: 3001 })] };
+  render(<Harness initial={latest} parentPool={batchPool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'home')!);
+  fireEvent.click(within(screen.getAllByTestId('pending-egg').find((card) => card.getAttribute('data-egg-id') === 'wrong')!).getByTestId('pending-egg-select'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg').find((card) => card.getAttribute('data-egg-id') === 'p1')!).getByTestId('pending-egg-select'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  expect(screen.getByTestId('pending-mismatch-confirm')).toBeInTheDocument();
+  expect(screen.getByTestId('pending-mismatch-confirm')).toHaveTextContent('其中 1 颗');
+  expect(screen.getByTestId('pending-mismatch-list')).toHaveTextContent('蛋名与母本物种不一致');
+  expect(screen.getByTestId('pending-mismatch-submit')).toHaveTextContent('仍然提交 2 颗');
+  expect(latest.eggs.find((item) => item.id === 'wrong')?.parents).toBeUndefined();
+  fireEvent.click(screen.getByTestId('pending-mismatch-submit'));
+  expect(latest.eggs.find((item) => item.id === 'wrong')?.parents?.mother?.id).toBe('monkey-m');
+  expect(latest.eggs.find((item) => item.id === 'p1')?.parents?.mother?.id).toBe('monkey-m');
+});
+
+test('AC-B7：别号精灵不进入待标注；B9/B11：已上架、特殊、自产带亲本不进待标注', () => {
+  const state = batchState();
+  state.eggs.push(
+    egg('other-account', { accountId: 'B', gameAccountKey: 'uid:2' }),
+    egg('listed-egg', { listed: true }),
+    egg('special-egg', { kind: 'special' }),
+    egg('self-with-parents', { parents: parentsOf(parent('m1', 3002), [parent('f1', 3004)]), provenance: 'self-bred' }),
+  );
+  openPending(state);
+  const ids = screen.getAllByTestId('pending-egg').map((card) => card.getAttribute('data-egg-id'));
+  for (const excluded of ['other-account', 'listed-egg', 'special-egg', 'self-with-parents']) {
+    expect(ids).not.toContain(excluded);
+  }
 });
