@@ -349,10 +349,10 @@ export function EggMatchingHub({
   const cardList = api.loading ? (
     <div className={empty}>正在读取…</div>
   ) : visible.length ? (
-    <div className="egg-demand-grid grid grid-cols-4 gap-1">
+    <div className={`egg-demand-grid grid grid-cols-4 gap-1${visible.length <= 4 ? ' is-sparse-cards' : ''}`}>
       {visible.map((d) => (
+        <div key={d.id} className="egg-demand-slot">
         <EggDemandCard
-          key={d.id}
           demand={d}
           name={name(d.eggGameId)}
           statusLabel={`已收 ${d.fulfilled}/${d.quantity}`}
@@ -361,21 +361,26 @@ export function EggMatchingHub({
             setError('');
           }}
         />
+        </div>
       ))}
     </div>
   ) : (
     <EmptyState actionLabel="去计划添加" actionOnly onGoImport={onGoPlan} />
   );
   const doneCards = completed.length ? (
-    <div className="egg-demand-grid grid grid-cols-4 gap-1" data-testid="egg-hub-done-grid">
+    <div
+      className={`egg-demand-grid grid grid-cols-4 gap-1${completed.length <= 4 ? ' is-sparse-cards' : ''}`}
+      data-testid="egg-hub-done-grid"
+    >
       {completed.map((d) => (
+        <div key={d.id} className="egg-demand-slot">
         <EggDemandCard
-          key={d.id}
           demand={d}
           name={name(d.eggGameId)}
           statusLabel="已完成"
           onOpen={(value) => setDetailId(value.id)}
         />
+        </div>
       ))}
     </div>
   ) : (
@@ -428,10 +433,11 @@ export function EggMatchingHub({
       {(['mine', 'market'] as const).map((t) => (
         <RailNavItem
           key={t}
-          active={tab === t}
+          active={!page && tab === t}
           title={t === 'mine' ? '计划收集' : '集市'}
           testId={`egg-hub-tab-${t}`}
           onClick={() => {
+            setPage(null);
             if (t === 'market') openMarket('browse');
             else {
               setTab('mine');
@@ -445,6 +451,12 @@ export function EggMatchingHub({
     </RailNav>
   );
   // 竖屏走一行五入口（navRow）；横屏的蛋仓 / 货架 / 订单进右侧标题栏（railEntries，2026-12-08 标注）。
+  const railContent = (
+    <>
+      {railTabs}
+      {railEntries}
+    </>
+  );
   const rail = (
     <RailAside
       title="换蛋"
@@ -452,9 +464,42 @@ export function EggMatchingHub({
       collapse={{ collapsed: swapRail.collapsed, toggle: swapRail.toggle }}
       testIds={{ aside: 'egg-hub-rail', toggle: 'egg-hub-rail-toggle' }}
     >
-      {railTabs}
-      {railEntries}
+      {railContent}
     </RailAside>
+  );
+  /**
+   * 换蛋页内进蛋仓：主区只留蛋卡，上方控件全部收进右侧筛选列；标题栏的
+   * 「收起筛选」控制这一列。从「我的」直达且带 onStockBack 时，蛋仓仍走
+   * 自己的「返回我的 / 我的蛋仓」标题栏，不叠两条。
+   */
+  const stockRail = (
+    <RailAside
+      title="换蛋"
+      hideTitle
+      collapse={{ collapsed: swapRail.collapsed, toggle: swapRail.toggle }}
+      testIds={{ aside: 'egg-hub-rail', toggle: 'egg-hub-rail-toggle' }}
+    >
+      {railContent}
+    </RailAside>
+  );
+
+  const stockScreen = (
+    <EggStoreScreen
+      api={api}
+      groupId={groupId}
+      me={me}
+      snapshots={snapshots}
+      onRetrySync={stock.retrySync}
+      onBack={onStockBack}
+      backLabel={stockBackLabel ?? '返回换蛋'}
+      initialSelectedId={focusEggId}
+      listedEggIds={serverListedEggIds}
+      hiddenEggIds={serverHiddenEggIds}
+      onCharacterChange={(character) => setStockCharacter(character)}
+      sidePanel={landscape && !onStockBack}
+      sideCollapsed={swapRail.collapsed}
+      hideCharacterSelect={landscape && !onStockBack}
+    />
   );
 
 
@@ -492,6 +537,7 @@ export function EggMatchingHub({
         tab === 'market' ? (
           <RailLayout
             collapsed={swapRail.collapsed}
+            className="egg-hub-market-layout"
             aside={rail}
             testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
           >
@@ -500,6 +546,7 @@ export function EggMatchingHub({
               eggs={state.eggs}
               me={me}
               busy={api.busy}
+              sideCollapsed={swapRail.collapsed}
               initialTab={marketTab}
               onToggleListed={async (eggId, listed) => {
                 await api.mutate({ type: 'list', id: eggId, listed });
@@ -513,6 +560,7 @@ export function EggMatchingHub({
         ) : (
           <RailLayout
             collapsed={swapRail.collapsed}
+            className="egg-hub-plan-layout"
             filters={
               <>
                 {searchField}
@@ -533,6 +581,7 @@ export function EggMatchingHub({
             eggs={state.eggs}
             me={me}
             busy={api.busy}
+            sideCollapsed={swapRail.collapsed}
             initialTab={marketTab}
             onToggleListed={async (eggId, listed) => {
               await api.mutate({ type: 'list', id: eggId, listed });
@@ -555,19 +604,16 @@ export function EggMatchingHub({
         </>
       )}
       {page === 'stock' ? (
-        <EggStoreScreen
-          api={api}
-          groupId={groupId}
-          me={me}
-          snapshots={snapshots}
-          onRetrySync={stock.retrySync}
-          onBack={onStockBack}
-          backLabel={stockBackLabel ?? '返回换蛋'}
-          initialSelectedId={focusEggId}
-          listedEggIds={serverListedEggIds}
-          hiddenEggIds={serverHiddenEggIds}
-          onCharacterChange={(character) => setStockCharacter(character)}
-        />
+        landscape && !onStockBack ? (
+          <RailLayout
+            collapsed={false}
+            className="egg-hub-stock-layout"
+            aside={stockRail}
+            testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
+          >
+            {stockScreen}
+          </RailLayout>
+        ) : stockScreen
       ) : null}
       {demand ? (
         <ModalSurface open title={mine && demand.status === 'open' ? '调整需求' : '需求详情'} onClose={() => setDetailId(null)} size="lg">

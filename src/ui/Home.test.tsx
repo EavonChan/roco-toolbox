@@ -463,7 +463,7 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     window.localStorage.removeItem('roco.homeView');
   });
 
-  test('账号 / 接单上窝 / 蛋仓进右侧标题栏，刷新家园留在主区标题行', () => {
+  test('账号 / 接单上窝进右侧标题栏（蛋仓入口已移除），刷新家园留在主区标题行', () => {
     setOrientation(true);
     h.snapshots = [snapshotWithHome()];
     render(<HomeLand />);
@@ -473,7 +473,7 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     expect(screen.queryByTestId('home-header')).toBeNull();
     expect(within(rail).getByTestId('home-account-summary')).toHaveTextContent('测试甲');
     expect(within(rail).getByTestId('home-rail-demands')).toHaveTextContent('接单上窝');
-    expect(within(rail).getByTestId('home-rail-stock')).toHaveTextContent('蛋仓');
+    expect(within(rail).queryByTestId('home-rail-stock')).toBeNull();
     // 2026-11-24 用户口径：刷新家园留在家园页，不进右侧栏
     expect(within(rail).queryByTestId('home-refresh')).toBeNull();
     expect(screen.getByTestId('home-refresh')).toBeTruthy();
@@ -501,16 +501,11 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     }
   });
 
-  test('右侧标题栏的蛋仓入口仍是页内一屏，返回家园回到家园', () => {
+  test('家园账号卡在横屏主区居中显示', () => {
     setOrientation(true);
     h.snapshots = [snapshotWithHome()];
     render(<HomeLand />);
-
-    fireEvent.click(screen.getByTestId('home-rail-stock'));
-    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'stock');
-    expect(screen.getByTestId('home-title')).toHaveTextContent('我的蛋仓');
-
-    fireEvent.click(screen.getByTestId('egg-stock-rail-back'));
-    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
+    const card = screen.getByTestId(`home-account-${snapshotWithHome().gameId}`);
+    expect(card).toHaveClass('mx-auto', 'w-full', 'max-w-3xl');
   });
 });

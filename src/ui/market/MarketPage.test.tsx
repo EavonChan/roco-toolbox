@@ -100,6 +100,8 @@ function Harness({
   eggs,
   me = 'me',
   embedded = false,
+  initialTab,
+  sideCollapsed = false,
   eggDetails,
   onToggleListed = async () => undefined,
   onOpenEggDetail,
@@ -108,6 +110,8 @@ function Harness({
   eggs: readonly WorkflowEgg[];
   me?: string;
   embedded?: boolean;
+  initialTab?: 'browse' | 'mine' | 'orders';
+  sideCollapsed?: boolean;
   eggDetails?: Record<string, MarketEggDetail>;
   onToggleListed?: (eggId: string, listed: boolean) => Promise<void>;
   onOpenEggDetail?: (egg: WorkflowEgg) => void;
@@ -121,6 +125,8 @@ function Harness({
       now={T}
       busy={false}
       embedded={embedded}
+      initialTab={initialTab}
+      sideCollapsed={sideCollapsed}
       eggDetails={eggDetails}
       onChange={setData}
       onToggleListed={onToggleListed}
@@ -598,8 +604,14 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     const { data } = s1States();
     const eggWithInfo = egg('e1', {
       heightCm: 31, weightGrams: 18_800, parents: {
-        mother: { id: 'm1', gameId: 3227, name: '母本', nature: '平和', body: '大块头', voice: '婉转声' },
-        fathers: [{ id: 'f1', gameId: 3436, name: '父本', nature: '固执', body: '大块头', voice: '+100' }],
+        mother: {
+          id: 'm1', gameId: 3227, name: '母本', nature: '平和', body: '大块头', voice: '婉转声',
+          individualBonuses: [{ name: '物攻', value: 8 }, { name: '生命', value: 9 }],
+        },
+        fathers: [{
+          id: 'f1', gameId: 3436, name: '父本', nature: '固执', body: '大块头', voice: '+100',
+          individualBonuses: [{ name: '速度', value: 10 }],
+        }],
       },
     });
     const onOpenEggDetail = vi.fn();
@@ -614,9 +626,15 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     expect(facts).toHaveTextContent('婉转声');
     expect(dialog).toHaveTextContent('平和');
     // 体型奖牌仍在 95px 小卡上（卡面只画图标，体型名写在 alt / title）
-    expect(within(dialog).getByAltText('大块头')).toBeInTheDocument();
-    // 父母行与「查看详情」现在在蛋卡下方
-    expect(within(dialog).getByTestId('market-sheet-parents')).toHaveTextContent('母本 × 父本');
+    expect(within(dialog).getAllByAltText('大块头').length).toBeGreaterThan(0);
+    // 父母行复用家园配窝卡（带个体三维），与「查看详情」一起在蛋卡下方
+    const parentCards = within(dialog).getAllByTestId('market-sheet-parent-card');
+    expect(parentCards).toHaveLength(2);
+    expect(parentCards[0]).toHaveTextContent('母本');
+    expect(parentCards[0]).toHaveTextContent('物攻+8');
+    expect(parentCards[0]).toHaveTextContent('生命+9');
+    expect(parentCards[1]).toHaveTextContent('父本');
+    expect(parentCards[1]).toHaveTextContent('速度+10');
     // 原详情块整块删除：testid 与标题都不再出现
     expect(screen.queryByTestId('market-sheet-detail')).toBeNull();
     expect(dialog).not.toHaveTextContent(['蛋', '信息'].join(''));
@@ -885,6 +903,94 @@ describe('集市页（吃蛋仓真实蛋）', () => {
     fireEvent.click(button);
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 — · 结算中 —');
+  });
+});
+
+describe('换蛋页横屏：蛋卡上方控件收进右侧筛选列', () => {
+  const original = window.matchMedia;
+  const setLandscape = () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('landscape'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+  };
+  afterEach(() => {
+    if (original) window.matchMedia = original;
+    else delete (window as unknown as { matchMedia?: typeof window.matchMedia }).matchMedia;
+  });
+
+  test('集市：积分、签到、搜索、筛选、排序都在右侧；主区只有蛋卡网格', () => {
+    setLandscape();
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} embedded initialTab="browse" />);
+
+    const side = screen.getByTestId('market-side-filters');
+    const main = screen.getByTestId('market-main');
+    for (const id of ['market-balance', 'market-signin', 'market-browse-filters', 'market-search', 'market-filters-toggle', 'market-filters-reset', 'market-sort-toggle', 'market-sort-order']) {
+      expect(within(side).getByTestId(id)).toBeTruthy();
+    }
+    expect(within(main).getByTestId('market-grid')).toHaveClass('market-card-grid');
+    expect(main.querySelectorAll('.egg-card-slot').length).toBeGreaterThan(0);
+    expect(within(main).queryByTestId('market-browse-filters')).toBeNull();
+    expect(within(main).queryByTestId('market-search')).toBeNull();
+    expect(within(main).queryByTestId('market-balance')).toBeNull();
+
+    // 筛选在右侧就地展开，不回到主区
+    fireEvent.click(within(side).getByTestId('market-filters-toggle'));
+    expect(within(side).getByTestId('market-filters')).toBeTruthy();
+    expect(within(main).queryByTestId('market-filters')).toBeNull();
+  });
+
+  test('货架：状态筛选与搜索在右侧，主区只有货架蛋卡网格', () => {
+    setLandscape();
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} embedded initialTab="mine" />);
+
+    const side = screen.getByTestId('market-side-filters');
+    const main = screen.getByTestId('market-main');
+    expect(within(side).getByTestId('shelf-filter')).toBeTruthy();
+    expect(within(side).getByTestId('shelf-search')).toBeTruthy();
+    expect(within(main).getByTestId('shelf-grid')).toHaveClass('market-card-grid');
+    expect(main.querySelectorAll('.egg-card-slot').length).toBeGreaterThan(0);
+    expect(within(main).getAllByTestId('market-my-listing').length).toBeGreaterThan(0);
+    expect(within(main).queryByTestId('shelf-filter')).toBeNull();
+    expect(within(main).queryByTestId('shelf-search')).toBeNull();
+  });
+
+  test('订单：状态筛选与搜索在右侧，主区只有订单蛋卡网格', () => {
+    setLandscape();
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} embedded initialTab="orders" />);
+
+    const side = screen.getByTestId('market-side-filters');
+    const main = screen.getByTestId('market-main');
+    expect(within(side).getByTestId('order-filter')).toBeTruthy();
+    expect(within(side).getByTestId('orders-search')).toBeTruthy();
+    for (const id of ['order-filter-all', 'order-filter-placed', 'order-filter-delivered', 'order-filter-done', 'order-filter-cancelled']) {
+      expect(within(side).getByTestId(id)).toHaveClass('whitespace-nowrap');
+    }
+    expect(within(main).getByTestId('orders-grid')).toHaveClass('market-card-grid');
+    expect(main.querySelectorAll('.egg-card-slot').length).toBeGreaterThan(0);
+    expect(within(main).getAllByTestId('market-my-order').length).toBeGreaterThan(0);
+    expect(within(main).queryByTestId('order-filter')).toBeNull();
+    expect(within(main).queryByTestId('orders-search')).toBeNull();
+  });
+
+  test('标题栏收起筛选后：右侧整列消失，蛋卡网格仍留在主区', () => {
+    setLandscape();
+    const { data, eggs } = s1States();
+    render(<Harness initial={data} eggs={eggs} embedded initialTab="browse" sideCollapsed />);
+
+    expect(screen.queryByTestId('market-side-filters')).toBeNull();
+    expect(screen.getByTestId('market-landscape')).toHaveAttribute('data-collapsed', 'true');
+    expect(within(screen.getByTestId('market-main')).getByTestId('market-grid')).toBeTruthy();
+    expect(screen.queryByTestId('market-browse-filters')).toBeNull();
   });
 });
 

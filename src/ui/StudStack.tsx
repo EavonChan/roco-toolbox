@@ -80,7 +80,7 @@ function CandidateCard({
         <PetAvatar gameId={candidate.gameId} name={candidate.name} size={44} />
       </div>
       <p className="absolute left-[58px] right-1.5 top-[18px] truncate text-[12px] font-bold text-slate-900">
-        {candidate.name} <span className="text-[9px] text-slate-400">♂</span>
+        {candidate.name} <span className="text-[10px] text-slate-500">♂</span>
       </p>
       <p className="absolute left-[58px] right-1.5 top-[36px] truncate text-[9.5px] text-slate-500">
         {candidate.voiceDb != null ? `${candidate.voiceDb}dB` : '—'}

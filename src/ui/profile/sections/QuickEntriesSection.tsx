@@ -42,7 +42,8 @@ const BADGE =
   'inline-flex min-h-5 shrink-0 items-center rounded-chip px-1.5 text-caption font-semibold max-[380px]:px-1 max-[380px]:text-[9px] max-[340px]:min-h-[15px] max-[340px]:px-px max-[340px]:text-[8px]';
 
 const SUB =
-  'mt-1 truncate pl-[44px] text-meta leading-tight text-ink-muted max-[380px]:pl-10 max-[340px]:pl-9 max-[340px]:text-[10.5px] max-[340px]:leading-[14px] max-[340px]:tracking-[-.1px]';
+  // 2026-12-14 设计检查：窄屏 10.5px 特例去掉，统一 text-meta
+  'mt-1 truncate pl-[44px] text-meta leading-tight text-ink-muted max-[380px]:pl-10 max-[340px]:pl-9';
 
 /** 整卡可点时补键盘：Enter / 空格等同点击。 */
 const activateOnKey = (action: () => void) => (event: KeyboardEvent<HTMLElement>) => {
@@ -188,9 +189,10 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
             <span className={ICON_BOX} aria-hidden data-testid="profile-entry-points-icon">
               <PointsIcon />
             </span>
-            <span className={`${TITLE} !text-[12px] !leading-4`} data-testid="profile-entry-points-title">
+            <span className={TITLE} data-testid="profile-entry-points-title">
               我的积分
             </span>
+            {/* 2026-12-14 设计检查：触区 44×44；字号 10.5/9.5 → 语义 text-meta */}
             <button
               type="button"
               data-testid="profile-entry-points-signin"
@@ -218,24 +220,25 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
           </div>
           <div
             data-testid="profile-entry-points-line"
-            className="mt-1.5 flex min-w-0 items-baseline gap-[5px] overflow-hidden whitespace-nowrap"
+            className="mt-1.5 flex min-w-0 items-baseline gap-[5px] whitespace-nowrap"
           >
             {points.available == null ? (
               <span
                 data-testid="profile-entry-points-value"
-                className="text-[12px] font-semibold leading-none text-ink-muted"
+                className="text-meta font-semibold leading-none text-ink-muted"
               >
                 登录后查看
               </span>
             ) : (
               <>
+                {/* 2026-12-14 复验收尾：20px 特例并入 text-hero，收敛字号档数 */}
                 <span
                   data-testid="profile-entry-points-value"
-                  className="text-[20px] font-bold leading-none tracking-[-.2px] text-emerald-600"
+                  className="text-hero font-bold leading-none tracking-[-.2px] text-emerald-600"
                 >
                   {formatPoints(points.available)}
                 </span>
-                <span className="text-[10px] leading-none text-ink-muted" data-testid="profile-entry-points-unit">
+                <span className="text-meta leading-none text-ink-muted" data-testid="profile-entry-points-unit">
                   分
                 </span>
               </>

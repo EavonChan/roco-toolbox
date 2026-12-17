@@ -171,7 +171,7 @@ export function FilterAccordion({
                 <button
                   type="button"
                   onClick={active.onClear}
-                  className={`text-[11px] font-medium text-emerald-600 ${
+                  className={`text-meta font-medium text-emerald-600 ${
                     centered ? 'absolute right-0' : ''
                   }`}
                   data-testid={`filter-clear-${active.id}`}
@@ -198,6 +198,7 @@ export function FilterAccordion({
                     }`
               }
             >
+              {/* 2026-12-14 设计检查：inline 档选项原 10px → text-meta(11px) */}
               {active.options.map((opt) => {
                 const on = active.selected.includes(opt.value);
                 return (
@@ -210,7 +211,7 @@ export function FilterAccordion({
                     data-testid={`filter-opt-${active.id}-${opt.value}`}
                     className={`min-w-0 rounded-md border transition active:scale-95 disabled:cursor-not-allowed ${
                       inline
-                        ? 'min-h-[26px] px-2 py-1 text-[10px]'
+                        ? 'min-h-[26px] px-2 py-1 text-meta'
                         : 'min-h-[28px] px-2 py-1 text-xs'
                     } ${
                       active.columns ? 'flex items-center justify-center gap-1 truncate px-1' : ''
@@ -264,7 +265,7 @@ export function FilterAccordion({
               </span>
               <span className="flex items-center gap-1">
                 {d.selected.length === 0 ? (
-                  <span className="filter-tile-hint text-[9px] font-normal text-slate-300">{emptyHint}</span>
+                  <span className="filter-tile-hint text-[10px] font-normal text-slate-500">{emptyHint}</span>
                 ) : d.selected.length <= 2 ? (
                   /* 2026-12-09：只选一个时显示它的名字（性格/蛋组同理） */
                   /* 2026-12-09：最多展示两项，各占一行（控件高度不变） */
@@ -273,7 +274,7 @@ export function FilterAccordion({
                     data-testid={`filter-tile-single-${d.id}`}
                   >
                     {d.selected.slice(0, 2).map((value) => (
-                      <span key={value} className="max-w-[6.5rem] truncate text-[9px] font-medium">
+                      <span key={value} className="max-w-[6.5rem] truncate text-[10px] font-medium">
                         {d.options.find((o) => o.value === value)?.label ?? value}
                       </span>
                     ))}
@@ -283,7 +284,8 @@ export function FilterAccordion({
                     {d.selected.length}
                   </span>
                 )}
-                <span className={`text-[10px] text-slate-300 transition-transform ${open ? 'rotate-180' : ''}`}>
+                {/* 2026-12-14 设计检查：▼ 原 10px/slate-300 对比 2.56:1 */}
+                <span className={`text-meta text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`}>
                   ▼
                 </span>
               </span>

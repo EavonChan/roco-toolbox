@@ -4,7 +4,7 @@ import { heightMetersOf, weightKgOf } from '../domain/petFilters';
 import { petBodyMedalIcon, petVoiceMedalIcon, rarityIcon, voiceMedalName } from '../domain/petIcons';
 import { speciesDisplayName } from '../domain/speciesName';
 import { formatPercent } from './formatPercent';
-import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsCardLabel, getMyPetsCardLabelMetric, getMyPetsSizeUnit } from './myPetsFilterStore';
+import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsCardLabel, getMyPetsSizeUnit } from './myPetsFilterStore';
 import { PetCard } from './PetCard';
 import { PetCardPortrait } from './PetCardPortrait';
 import { useLandscape } from './useWideLandscape';
@@ -44,6 +44,19 @@ const THREE_COLUMN_ZOOM = 1.35;
 const RENDER_CHUNK = 20;
 /** 每次空闲回调最多追加的卡片数 */
 const IDLE_BATCH = 20;
+
+/**
+ * 2026-12-17 用户口径：精灵背包首屏优先铺满一页，再出现 / 触发加载更多。
+ * 按当前列数与视口高度估算一屏可放的行数：桌面大横屏（5 列）首屏可铺到约 30 张，
+ * 竖屏 4 列约 20 张；测试环境 / 未知视口保持原来的 20 张。
+ */
+function initialPetPageSize(columns: number, landscape: boolean): number {
+  if (typeof window === 'undefined' || !window.innerHeight) return RENDER_CHUNK;
+  if (columns < 4 || columns > 6) return RENDER_CHUNK;
+  const rowHeight = landscape ? 112 : 121;
+  const rows = Math.max(2, Math.floor(Math.max(0, window.innerHeight - 140) / rowHeight));
+  return Math.max(columns, columns * rows);
+}
 /** 哨兵进入视口下方这么多像素时就开始加载下一批 */
 const SENTINEL_ROOT_MARGIN = '400px 0px';
 
@@ -67,7 +80,7 @@ export function PetList({
   const zoomStyle: CSSProperties | undefined =
     columns === 3 && !landscape ? { zoom: THREE_COLUMN_ZOOM } : undefined;
 
-  const [limit, setLimit] = useState(RENDER_CHUNK);
+  const [limit, setLimit] = useState(() => initialPetPageSize(columns, landscape));
   const idleHandleRef = useRef<number | null>(null);
   const pendingAppendRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -88,11 +101,11 @@ export function PetList({
     pendingAppendRef.current = false;
   }, []);
 
-  // 搜索 / 筛选改变结果集时从头开始渲染，取消未完成的空闲追加
+  // 搜索 / 筛选改变结果集、或列数随筛选展开收起变化时，重算首屏铺满一页的张数
   useEffect(() => {
     cancelIdle();
-    setLimit(RENDER_CHUNK);
-  }, [pets, cancelIdle]);
+    setLimit(initialPetPageSize(columns, landscape));
+  }, [pets, columns, landscape, cancelIdle]);
 
   /** 调度一次空闲追加：每批 IDLE_BATCH 张 */
   const scheduleIdleAppend = useCallback(() => {
@@ -154,8 +167,6 @@ export function PetList({
   /** 蛋组 / 图鉴号开关（默认关）：横屏与竖屏卡共用同一个筛选区开关 */
   const showEggGroups = getMyPetsShowEggGroups();
   const cardLabel = getMyPetsCardLabel();
-  /** 2026-12-14：横屏卡左列显示身高还是体重（竖屏卡仍用 cardLabel 的编号/蛋组语义） */
-  const cardLabelMetric = getMyPetsCardLabelMetric();
 
   return (
     <div className="space-y-2">
@@ -194,8 +205,6 @@ export function PetList({
                 eggGroupNames={eggGroupNames}
                 showEggGroups={showEggGroups}
                 labelUnit={cardLabel}
-                /* 只在横屏传：竖屏卡（含竖屏三列）保持原有写法不变 */
-                labelMetric={landscape ? cardLabelMetric : undefined}
               />
             )}
           </li>

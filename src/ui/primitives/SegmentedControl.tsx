@@ -64,6 +64,7 @@ export function SegmentedControl({
       ? STUDIO.segmentOn
       : 'rounded-md bg-white shadow-sm';
 
+  // 2026-12-14 设计检查：未选中态原 slate-500 在浅底仅 4.34:1，改语义 ink-soft。
   return (
     <div
       role="group"
@@ -96,14 +97,14 @@ export function SegmentedControl({
             disabled={option.disabled}
             onClick={() => onValueChange(option.value)}
             data-testid={optionTestId?.(option.value)}
-            className={`relative z-10 min-h-[30px] flex-1 px-2 text-xs disabled:cursor-not-allowed disabled:text-slate-300 ${
+            className={`relative z-10 min-h-[30px] flex-1 whitespace-nowrap px-2 text-xs disabled:cursor-not-allowed disabled:text-slate-300 ${
               studio
                 ? dark
                   ? on
                     ? 'rounded-full font-semibold text-[color:var(--color-hero)]'
                     : 'rounded-full text-[color:var(--color-hero-sub)]'
                   : `${on ? 'rounded-pill font-semibold text-on-accent' : STUDIO.segmentOff}`
-                : `rounded-md ${on ? 'font-medium text-emerald-700' : 'text-slate-500'}`
+                : `rounded-md ${on ? 'font-medium text-emerald-700' : 'text-ink-soft'}`
             }`}
           >
             {option.label}

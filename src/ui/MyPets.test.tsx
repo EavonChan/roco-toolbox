@@ -189,6 +189,15 @@ describe('MyPets', () => {
     expect(natureGroupControls).toContainElement(screen.getByTestId('nature-show-all-toggle'));
     expect(natureGroupControls).toContainElement(screen.getByTestId('filter-clear-nature'));
     expect(natureGroupControls).toHaveClass('relative', 'w-full');
+    expect(natureGroupControls).toHaveClass('grid', 'grid-cols-4');
+    for (const controlId of [
+      'filter-nature-target-toggle',
+      'nature-show-all-toggle',
+      'filter-nature-select-all',
+      'filter-clear-nature',
+    ]) {
+      expect(screen.getByTestId(controlId)).toHaveClass('w-full', 'min-w-0', 'whitespace-nowrap');
+    }
     // 2026-12-09：「清除」改成「全部性格」右侧的行内按钮，不再绝对定位
     expect(screen.getByTestId('filter-clear-nature')).not.toHaveClass('absolute');
 
@@ -315,7 +324,8 @@ describe('MyPets', () => {
     expect(
       eggGroupOption.parentElement,
     ).toHaveClass('grid-cols-4');
-    expect(eggGroupOption).toHaveClass('text-[10px]');
+    // 2026-12-14 设计检查：inline 档筛选选项已由 text-[10px] 收敛为 text-meta（FilterAccordion.tsx:214）
+    expect(eggGroupOption).toHaveClass('text-meta');
     const eggGroupModes = screen.getByTestId('egg-group-match-mode');
     // 模式切换在二级卡片里独占一行，上下留白更足
     expect(eggGroupModes.parentElement).toHaveClass('mb-2', 'w-full');
@@ -509,10 +519,9 @@ describe('MyPets', () => {
 });
 
 /**
- * 2026-12-14 用户口径：横屏收集页首行「编号 / 蛋组」滑块换成「身高 | 体重」，视觉形式不变；
- * 蛋组不再画到横屏卡上；竖屏卡完全不变。横屏卡本体在 PetList.test.tsx / PetCard.test.tsx。
+ * 2026-12-17 用户口径：横屏收集页首行恢复「编号 / 蛋组」滑块，卡面身高与体重同时显示。
  */
-describe('横屏首行「身高 | 体重」滑块（AC-1/AC-3/R-3）', () => {
+describe('横屏首行「编号 | 蛋组」滑块', () => {
   const originalMatchMedia = window.matchMedia;
 
   beforeEach(() => {
@@ -533,32 +542,31 @@ describe('横屏首行「身高 | 体重」滑块（AC-1/AC-3/R-3）', () => {
     window.matchMedia = originalMatchMedia;
   });
 
-  test('AC-1 首行滑块是「身高 / 体重」，不再是「编号 / 蛋组」', () => {
+  test('首行滑块是「编号 / 蛋组」，不再是「身高 / 体重」', () => {
     render(<MyPets />);
     const row = screen.getByTestId('inventory-row-1');
-    expect(row).toHaveTextContent('身高');
-    expect(row).toHaveTextContent('体重');
-    expect(row).not.toHaveTextContent('编号');
-    expect(row).not.toHaveTextContent('蛋组');
+    expect(row).toHaveTextContent('编号');
+    expect(row).toHaveTextContent('蛋组');
+    expect(row).not.toHaveTextContent('身高');
+    expect(row).not.toHaveTextContent('体重');
     expect(screen.getByTestId('card-label-toggle')).toBeInTheDocument();
-    expect(screen.getByTestId('card-label-height')).toBeInTheDocument();
-    expect(screen.getByTestId('card-label-weight')).toBeInTheDocument();
+    expect(screen.getByTestId('card-label-number')).toBeInTheDocument();
+    expect(screen.getByTestId('card-label-eggGroup')).toBeInTheDocument();
   });
 
-  test('AC-3 默认选中身高，点「体重」后切换选中态', () => {
+  test('默认选中编号，点「蛋组」后切换选中态', () => {
     render(<MyPets />);
-    expect(screen.getByTestId('card-label-height')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('card-label-weight')).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByTestId('card-label-weight'));
-    expect(screen.getByTestId('card-label-weight')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('card-label-height')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('card-label-number')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-eggGroup')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByTestId('card-label-eggGroup'));
+    expect(screen.getByTestId('card-label-eggGroup')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-number')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('R-3 蛋组筛选入口仍在，只是不上卡', () => {
+  test('蛋组筛选入口与卡片标签切换均在', () => {
     render(<MyPets />);
-    // 左侧筛选栏的蛋组维度不受影响
     expect(screen.getByTestId('inventory-filter-rail')).toBeInTheDocument();
-    expect(screen.queryByTestId('card-label-eggGroup')).toBeNull();
+    expect(screen.getByTestId('card-label-eggGroup')).toBeInTheDocument();
   });
 });
 
@@ -575,7 +583,7 @@ describe('宽横屏卡片标签与滑块一致（R-4）', () => {
     cleanup();
   });
 
-  test('R-4 宽横屏（非手机横屏）滑块是「身高 / 体重」，不是「编号 / 蛋组」', () => {
+  test('宽横屏卡片标签滑块同样是「编号 / 蛋组」，卡面同时显示身高体重', () => {
     // 只命中 useLandscape / useWideLandscape 的宽横屏查询，不命中 usePhoneLandscape
     window.matchMedia = ((query: string) => ({
       matches: query.includes('landscape') && query.includes('1120') ? true : query === '(orientation: landscape)',
@@ -590,9 +598,9 @@ describe('宽横屏卡片标签与滑块一致（R-4）', () => {
 
     render(<MyPets />);
     const toggle = screen.getByTestId('card-label-toggle');
-    expect(toggle).toHaveTextContent('身高');
-    expect(toggle).toHaveTextContent('体重');
-    expect(toggle).not.toHaveTextContent('编号');
-    expect(toggle).not.toHaveTextContent('蛋组');
+    expect(toggle).toHaveTextContent('编号');
+    expect(toggle).toHaveTextContent('蛋组');
+    expect(toggle).not.toHaveTextContent('身高');
+    expect(toggle).not.toHaveTextContent('体重');
   });
 });

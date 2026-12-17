@@ -1,10 +1,10 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { eggGroupNames, species, targetNatureNames } from '../data/catalog';
 import { heightMetersOf, weightKgOf } from '../domain/petFilters';
 import { petBodyMedalIcon, petVoiceMedalIcon } from '../domain/petIcons';
 import type { NestPairing, NestPet, NestPlan } from '../domain/nestPlan';
 import { sortIndividualBonuses } from '../domain/individualBonuses';
-import { useSlidingHighlight } from './primitives/useSlidingHighlight';
 import type { IndividualBonus } from '../domain/types';
 import {
   recommendedNatureChance,
@@ -33,6 +33,19 @@ const EIGHT_NATURES = new Set(targetNatureNames);
  */
 const SUGGESTION_FIRST_PAGE = 5;
 const SUGGESTION_PAGE_SIZE = 20;
+
+/**
+ * 2026-12-17 用户口径：首屏优先展示满一页配窝卡，再出现「显示更多」按钮。
+ * 按视口高度估算能放下的行数（每行两列配对卡）；测试环境 / 矮屏保留原来的 5 条，
+ * 宽高大屏（如 1528×836）首屏约 8 条，一屏放满后再显示更多。
+ */
+function initialSuggestionPageSize(): number {
+  if (typeof window === 'undefined' || !window.innerHeight) return SUGGESTION_FIRST_PAGE;
+  const height = window.innerHeight;
+  if (height <= 800) return SUGGESTION_FIRST_PAGE;
+  const rows = Math.max(2, Math.floor((height - 140) / 170));
+  return Math.max(SUGGESTION_FIRST_PAGE, rows * 2);
+}
 
 export const groupName = (groupId: number): string => eggGroupNames[groupId] ?? `蛋组${groupId}`;
 
@@ -445,7 +458,7 @@ export function PairingPetCard({
           ) : null}
         </div>
         {eggCard ? null : (
-          <div data-testid="pair-card-stats" className={`flex min-w-0 flex-col items-end gap-px text-slate-600 ${large ? 'text-[10.5px] leading-[14px]' : home ? 'text-[10px] leading-[13px]' : 'text-[10px] leading-3'}`}>
+          <div data-testid="pair-card-stats" className={`flex min-w-0 flex-col items-end gap-px text-slate-600 ${large ? 'text-[11px] leading-[14px]' : home ? 'text-[10px] leading-[13px]' : 'text-[10px] leading-3'}`}>
             <span className="flex min-w-0 items-center justify-end gap-0.5">
               <GenderMark gender={pet.gender} />
               <span
@@ -1310,6 +1323,8 @@ export function NestPlanCard({
   studCompleteAccounts,
   selectedAccounts,
   accountFilterActive = false,
+  listHost = null,
+  cardsOnly = false,
 }: {
   plans: NestPlan[];
   /** 皮肤：'studio' = 极简工作室（选中胶囊纯黑）；默认不变 */
@@ -1351,6 +1366,10 @@ export function NestPlanCard({
   motherGaps?: MotherGapCard[];
   onOpenMotherGap?: (chainKey: string) => void;
   onOpenMotherGaps?: () => void;
+  /** 看板横屏：把种公配窝建议列表挂到主区居中显示；不传则留在原卡片里 */
+  listHost?: HTMLElement | null;
+  /** 看板收起右栏：只显示配窝卡片列表，账号页签 / 标题 / 切换控件都隐藏 */
+  cardsOnly?: boolean;
 }) {
   /** 只看种公 / 只看母本：不传 = 两段都显示（2026-11-20 用户口径：跟「看板行动」开关联动） */
   const showStuds = section !== 'mothers';
@@ -1361,13 +1380,12 @@ export function NestPlanCard({
   const [motherTab, setMotherTab] = useState<'high' | 'low'>('high');
   /** 种公推荐分组横条：高概率 / 低概率 / 缺口（2026-11-20 用户口径） */
   const [studTab, setStudTab] = useState<'high' | 'low'>('high');
-  /** 2026-12-12：配窝建议 / 低概率 胶囊下面的滑块位置。 */
-  const [studTabEl, setStudTabEl] = useState<HTMLButtonElement | null>(null);
-  const studSlider = useSlidingHighlight(studTabEl);
-  /** 种公推荐「配窝建议」当前展示几条（默认 5，点「显示更多」+20） */
-  const [studShown, setStudShown] = useState(SUGGESTION_FIRST_PAGE);
-  /** 母本缺口「配窝建议」当前展示几条（默认 5，点「显示更多」+20） */
-  const [motherShown, setMotherShown] = useState(SUGGESTION_FIRST_PAGE);
+  /** 首屏先铺满一页配窝卡（矮屏 / 测试环境 5 条，大屏按视口高度约 8~10 条）；之后再「显示更多」+20 */
+  const firstPage = initialSuggestionPageSize();
+  /** 种公推荐「配窝建议」当前展示几条 */
+  const [studShown, setStudShown] = useState(firstPage);
+  /** 母本缺口「配窝建议」当前展示几条 */
+  const [motherShown, setMotherShown] = useState(firstPage);
   /**
    * 占窝勾选（2026-11-20 用户口径）：默认 **零个窝**，不按方案自动算；
    * 用户在对应号的配窝卡右上角自己点圆圈，种公卡和母本卡记在同一份窝数里。
@@ -1712,7 +1730,7 @@ export function NestPlanCard({
     ...new Set((active?.views ?? []).flatMap((view) => receiversOf(view))),
   ];
   return (
-    <div className="mt-1">
+    <div className={cardsOnly ? 'nest-cards-only mt-0' : 'mt-1'}>
       {visible.length > 1 ? (
         <div
           className="mb-1.5 grid gap-1.5"
@@ -1733,19 +1751,19 @@ export function NestPlanCard({
                 aria-pressed={selected}
                 onClick={() => {
                   setActiveAccount(entry.plan.account);
-                  setStudShown(SUGGESTION_FIRST_PAGE);
-                  setMotherShown(SUGGESTION_FIRST_PAGE);
+                  setStudShown(firstPage);
+                  setMotherShown(firstPage);
                 }}
                 className={`flex w-full min-w-0 items-center justify-center whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium transition-colors ${
                   selected
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-accent-strong text-white'
                     : 'bg-slate-100 text-slate-600 active:bg-slate-200'
                 }`}
               >
                 {entry.plan.account}
                 <span
                   className={`ml-1 shrink-0 text-[10px] ${
-                    selected ? 'text-emerald-100' : 'text-slate-400'
+                    selected ? 'text-emerald-50' : 'text-slate-600'
                   }`}
                 >
                   {tabBadgeOf(entry.plan)}
@@ -1788,7 +1806,7 @@ export function NestPlanCard({
           active.views.length === 0 &&
           activeGapCount === 0 &&
           (!showMothers || !hasMotherContent) ? (
-            <p className="mt-1 text-xs text-slate-400" data-testid="breed-idle">
+            <p className="mt-1 text-xs text-ink-muted" data-testid="breed-idle">
               {activeComplete
                 ? '本号种公都收齐了；暂时没有能从本号补的号。'
                 : '这个号不用出窝：缺口由别的号补，孵好再把蛋传过来。'}
@@ -1797,16 +1815,9 @@ export function NestPlanCard({
           {showStuds && (active.views.length > 0 || activeGapCount > 0) ? (
             <>
               <div
-                className="relative mt-1.5 grid w-fit grid-cols-2 gap-0.5 overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5"
+                className="mt-1.5 flex w-fit items-center gap-1"
                 data-testid="stud-tabs"
               >
-                {/* 2026-12-12 用户标注：像标题栏那样只有一块底在滑 */}
-                <span
-                  aria-hidden="true"
-                  data-testid="stud-tabs-slider"
-                  className="pointer-events-none absolute rounded-md bg-emerald-100 ring-1 ring-emerald-300 transition-all duration-200 ease-out motion-reduce:transition-none"
-                  style={{ left: studSlider.left, top: studSlider.top, width: studSlider.width, height: studSlider.height }}
-                />
                 {(
                   [
                     { key: 'high', label: '配窝建议', count: activeHighLayouts.length },
@@ -1820,20 +1831,21 @@ export function NestPlanCard({
                       type="button"
                       onClick={() => {
                         setStudTab(item.key);
-                        setStudShown(SUGGESTION_FIRST_PAGE);
+                        setStudShown(firstPage);
                       }}
                       aria-pressed={selected}
-                      ref={selected ? setStudTabEl : undefined}
                       data-testid={`stud-tab-${item.key}`}
-                      className={`relative z-10 flex min-h-[26px] items-center justify-center gap-0.5 whitespace-nowrap rounded-md px-2.5 text-[11px] ${
-                        selected ? 'font-semibold text-emerald-700' : 'text-slate-500'
+                      className={`flex min-h-[26px] items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[11px] transition-colors ${
+                        selected
+                          ? 'bg-emerald-600 font-semibold text-white'
+                          : 'bg-slate-100 text-slate-600 active:bg-slate-200'
                       }`}
                     >
                       {item.label}
                       {item.count != null ? (
                         <span
                           className={`ml-1 text-[10px] ${
-                            selected ? 'text-emerald-600' : 'text-slate-400'
+                            selected ? 'text-emerald-50' : 'text-slate-400'
                           }`}
                         >
                           {item.count}
@@ -1846,6 +1858,8 @@ export function NestPlanCard({
 
               {activeStudLayouts.length > 0 ? (
                 <>
+                  {(() => {
+                    const list = (
                   <ul className="mt-1.5 space-y-1.5" data-testid="breed-list">
                     {visibleStudLayouts.map((layout) => {
                       const collectedGroupIds =
@@ -1885,6 +1899,9 @@ export function NestPlanCard({
                       );
                     })}
                   </ul>
+                    );
+                    return listHost ? createPortal(list, listHost) : list;
+                  })()}
                   {studTab === 'high' && studRemaining > 0 ? (
                     <ShowMoreButton
                       remaining={studRemaining}
@@ -1926,13 +1943,13 @@ export function NestPlanCard({
                       type="button"
                       onClick={() => {
                         setMotherTab(item.key);
-                        setMotherShown(SUGGESTION_FIRST_PAGE);
+                        setMotherShown(firstPage);
                       }}
                       aria-pressed={selected}
                       data-testid={`mother-tab-${item.key}`}
                       className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         selected
-                          ? 'bg-amber-500 text-white'
+                          ? 'bg-amber-700 text-white'
                           : 'bg-slate-100 text-slate-600 active:bg-slate-200'
                       }`}
                     >
@@ -1940,7 +1957,7 @@ export function NestPlanCard({
                       {item.count != null ? (
                         <span
                           className={`ml-1 text-[10px] ${
-                            selected ? 'text-amber-100' : 'text-slate-400'
+                            selected ? 'text-amber-50' : 'text-slate-600'
                           }`}
                         >
                           {item.count}
@@ -1951,7 +1968,8 @@ export function NestPlanCard({
                 })}
               </div>
 
-              {motherTab === 'high' ? (
+              {motherTab === 'high' ? (() => {
+                const block = (
                 <div className="space-y-1.5" data-testid="mother-high">
                   {activeIncoming.length > 0 ? (
                     <p
@@ -2011,9 +2029,12 @@ export function NestPlanCard({
                     />
                   ) : null}
                 </div>
-              ) : null}
+                );
+                return listHost ? createPortal(block, listHost) : block;
+              })() : null}
 
-              {motherTab === 'low' ? (
+              {motherTab === 'low' ? (() => {
+                const block = (
                 <div className="space-y-1.5" data-testid="mother-low">
                   {activeLocal.low.length === 0 && lowHelps.length === 0 ? (
                     <p className="text-[11px] text-slate-400">没有低概率配窝。</p>
@@ -2046,7 +2067,9 @@ export function NestPlanCard({
                     />
                   ))}
                 </div>
-              ) : null}
+                );
+                return listHost ? createPortal(block, listHost) : block;
+              })() : null}
             </div>
           ) : null}
 
@@ -2061,4 +2084,3 @@ export function NestPlanCard({
     </div>
   );
 }
-

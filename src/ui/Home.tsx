@@ -179,7 +179,10 @@ function AccountHome({
   const academy = home.nests.filter((nest) => nest.nestType === 'academy').length;
   const eggCount = home.sceneEggs.length;
   return (
-    <section className="rounded-2xl bg-white p-1.5 shadow-sm" data-testid={`home-account-${snapshot.gameId}`}>
+    <section
+      className="home-account-card mx-auto w-full max-w-3xl rounded-2xl bg-white p-1.5 shadow-sm"
+      data-testid={`home-account-${snapshot.gameId}`}
+    >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className={TITLE}>{label} 的家园</h2>
@@ -191,7 +194,7 @@ function AccountHome({
             {home.roomLevel ? <span>· 房间 {home.roomLevel} 级</span> : null}
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                eggCount > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'
+                eggCount > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'
               }`}
               data-testid="home-egg-count"
             >
@@ -236,7 +239,7 @@ function AccountHome({
       <div className="mt-3" data-testid="home-pair-cards">
         <div className="flex items-baseline justify-between gap-2">
           <div className="text-xs font-medium text-slate-500">配窝卡片</div>
-          <div className="text-[10px] text-slate-400">按游戏实际配对</div>
+          <div className="text-meta text-ink-muted">按游戏实际配对</div>
         </div>
         {home.layEggCouples.length === 0 ? (
           <p className={HINT} data-testid="home-no-pairs">
@@ -317,7 +320,7 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
       id="home-account-options"
       role="group"
       aria-label="切换家园账号"
-      className="home-rail-account-options"
+      className="rail-account-popover"
       data-testid="home-account-options"
     >
       {accounts.map((account) => {
@@ -332,11 +335,7 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
               setAccountPickerOpen(false);
             }}
             title={account}
-            className={`min-h-[32px] w-full min-w-0 max-w-full truncate rounded-lg border px-2 text-left text-xs ${
-              selected
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                : 'border-slate-200 bg-white text-slate-600'
-            }`}
+            className="rail-account-option"
             data-testid={`home-account-option-${account}`}
           >
             {account}
@@ -355,10 +354,13 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
           aria-expanded={accountPickerOpen}
           aria-controls={accountPickerOpen ? 'home-account-options' : undefined}
           title={activeAccount ?? undefined}
-          className="rail-nav-item home-rail-account"
+          className="dashboard-rail-account home-rail-account"
           data-testid="home-account-summary"
         >
-          {activeAccount}
+          <span className="dashboard-rail-account-name">{activeAccount}</span>
+          <span className="dashboard-rail-account-count">
+            ({activeAccount ? 1 : 0}/{accounts.length})
+          </span>
         </button>
         {accountOptions}
       </div>
@@ -369,14 +371,6 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
         data-testid="home-rail-demands"
       >
         接单上窝
-      </button>
-      <button
-        type="button"
-        onClick={() => changeView('stock')}
-        className="rail-nav-item"
-        data-testid="home-rail-stock"
-      >
-        蛋仓
       </button>
     </RailAside>
   );
@@ -435,7 +429,12 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
   return (
     <div className={PAGE} data-testid="home-page" data-view={view}>
       {rail ? (
-        <RailLayout collapsed={false} aside={railAside} testIds={{ main: 'home-rail-main' }}>
+        <RailLayout
+          collapsed={false}
+          className="home-rail-layout"
+          aside={railAside}
+          testIds={{ main: 'home-rail-main' }}
+        >
           <HomeRefreshNotice refresh={homeRefresh} />
           {content}
         </RailLayout>
