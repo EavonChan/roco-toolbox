@@ -768,3 +768,41 @@ CREATE UNIQUE INDEX IF NOT EXISTS uniq_manual_pairs_scope
 CREATE INDEX IF NOT EXISTS idx_manual_pairs_account_updated
   ON manual_pairs(account_id, updated_at DESC);
 -- <<< manual-pairs (2026-12-13)
+
+-- >>> egg-state-split (2026-12-18)
+-- 每颗蛋一行，按 (group_id, account_id, egg_id) 唯一；ord 保留原 eggs 数组顺序。
+-- state_json 只留轻量 meta（demands / trades / lines / birthLog / ...），不再有 eggs。
+CREATE TABLE IF NOT EXISTS egg_matching_group_eggs (
+  group_id   TEXT NOT NULL REFERENCES egg_matching_groups(group_id) ON DELETE CASCADE,
+  account_id TEXT NOT NULL,
+  egg_id     TEXT NOT NULL,
+  ord        INTEGER NOT NULL CHECK(ord >= 0),
+  data_json  TEXT NOT NULL,
+  PRIMARY KEY (group_id, account_id, egg_id)
+);
+CREATE INDEX IF NOT EXISTS idx_egg_matching_group_eggs_order
+  ON egg_matching_group_eggs(group_id, ord);
+CREATE INDEX IF NOT EXISTS idx_egg_matching_group_eggs_account
+  ON egg_matching_group_eggs(group_id, account_id, ord);
+
+-- 把既有所有小组的 $.eggs 无损搬进子表；空 / 非法 state 跳过，不炸迁移。
+INSERT OR IGNORE INTO egg_matching_group_eggs (group_id, account_id, egg_id, ord, data_json)
+SELECT g.group_id,
+       COALESCE(json_extract(e.value, '$.accountId'), ''),
+       COALESCE(json_extract(e.value, '$.id'), ''),
+       CAST(e.key AS INTEGER),
+       json(e.value)
+  FROM egg_matching_groups g,
+       json_each(
+         CASE WHEN json_valid(g.state_json) THEN g.state_json ELSE '{}' END,
+         '$.eggs'
+       ) e
+ WHERE CASE WHEN json_valid(g.state_json)
+            THEN json_type(g.state_json, '$.eggs')
+            ELSE NULL END = 'array';
+
+UPDATE egg_matching_groups
+   SET state_json = json_remove(state_json, '$.eggs')
+ WHERE json_valid(state_json)
+   AND json_type(state_json, '$.eggs') = 'array';
+-- <<< egg-state-split (2026-12-18)

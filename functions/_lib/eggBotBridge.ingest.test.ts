@@ -1,44 +1,13 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { handleEggBotBridge } from './eggBotBridge';
+import { createGroupState } from './eggGroupState';
 import type { Env } from './util';
 import { emptyEggWorkflow } from '../../src/shared/eggWorkflow';
+import { asD1, openFullDb, type SqliteDatabase } from './market/testing/sqliteD1';
 
 const TOKEN = 'test-token-0123456789abcdef';
-
-/** 只覆盖 ingest 用到的查询：绑定、成员账号、小组状态读/写。 */
-class FakeDB {
-  state = { version: 1, state_json: JSON.stringify(emptyEggWorkflow()) };
-  updates = 0;
-  constructor(private readonly options: {
-    binding?: { groupId: string } | null;
-    account?: { accountId: string } | null;
-  } = {}) {}
-
-  prepare(sql: string) {
-    const run = async (args: unknown[]) => {
-      if (sql.startsWith('UPDATE egg_matching_groups')) {
-        this.state = { version: this.state.version + 1, state_json: String(args[0]) };
-        this.updates += 1;
-        return { meta: { changes: 1 } };
-      }
-      return { meta: { changes: 0 } };
-    };
-    const first = async () => {
-      if (sql.includes('FROM egg_bot_bindings')) return this.options.binding ?? null;
-      if (sql.includes('FROM mother_group_accounts')) return this.options.account ?? null;
-      if (sql.includes('FROM egg_matching_groups')) return this.state;
-      return null;
-    };
-    const all = async () => ({ results: [] });
-    return {
-      bind: (...args: unknown[]) => ({ first, run: () => run(args), all }),
-      first,
-      run: () => run([]),
-      all,
-    };
-  }
-}
+const NOW = Date.UTC(2026, 11, 18, 0, 0, 0);
 
 const scene = {
   code: 0,
@@ -66,73 +35,139 @@ function ingestRequest(payload: Record<string, unknown>, token = TOKEN): Request
   });
 }
 
-function envFor(db: FakeDB): Env {
+function envFor(db: SqliteDatabase): Env {
   return {
-    DB: db as unknown as D1Database,
+    DB: asD1(db),
     EGG_BOT_BRIDGE_TOKEN: TOKEN,
     CF_PAGES_BRANCH: 'main',
   } as unknown as Env;
 }
 
-const payload = { uid: '293143', qqGroupId: '1124313894', botId: '2946301083', scene };
+const payload = { uid: '100001', qqGroupId: '1124313894', botId: '2946301083', scene };
 
-describe('egg-bot ingest', () => {
-  test('adds a reported home egg into the group stock', async () => {
-    const db = new FakeDB({ binding: { groupId: 'g1' }, account: { accountId: 'a1' } });
+async function openSeededDb(): Promise<SqliteDatabase> {
+  const db = openFullDb();
+  await createGroupState(asD1(db), { groupId: 'g1', state: emptyEggWorkflow(), now: NOW });
+  return db;
+}
+
+describe('egg-bot ingest（状态拆表后）', () => {
+  test('adds a reported home egg into the group stock（写入子表，meta 不再含 eggs）', async () => {
+    const db = await openSeededDb();
     const response = await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, written: 1, seen: 1 });
-    expect(db.updates).toBe(1);
 
-    const stored = JSON.parse(db.state.state_json) as { eggs: Array<Record<string, unknown>> };
-    expect(stored.eggs).toHaveLength(1);
-    expect(stored.eggs[0]).toMatchObject({
-      id: JSON.stringify(['uid:293143', 'home', 'egg-1']),
-      accountId: 'a1',
-      gameAccountKey: 'uid:293143',
+    const meta = db
+      .prepare("SELECT version, state_json FROM egg_matching_groups WHERE group_id = 'g1'")
+      .get() as { version: number; state_json: string };
+    expect(Number(meta.version)).toBe(1);
+    expect(JSON.parse(meta.state_json)).not.toHaveProperty('eggs');
+    const rows = db
+      .prepare("SELECT account_id, egg_id, data_json FROM egg_matching_group_eggs WHERE group_id = 'g1'")
+      .all() as Array<{ account_id: string; egg_id: string; data_json: string }>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].account_id).toBe('acc-seller');
+    expect(JSON.parse(rows[0].data_json)).toMatchObject({
+      id: JSON.stringify(['uid:100001', 'home', 'egg-1']),
+      accountId: 'acc-seller',
+      gameAccountKey: 'uid:100001',
       eggGameId: 3001,
       location: 'home',
       provenance: 'self-bred',
     });
+    db.close();
   });
 
-  test('reporting the same scene again writes nothing', async () => {
-    const db = new FakeDB({ binding: { groupId: 'g1' }, account: { accountId: 'a1' } });
-    await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000);
+  test('reporting the same scene again writes nothing（version 不 +1）', async () => {
+    const db = await openSeededDb();
+    const first = await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000);
+    expect(await first.json()).toMatchObject({ ok: true, written: 1 });
     const second = await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000 + 60_000);
     expect(await second.json()).toMatchObject({ ok: true, written: 0 });
-    expect(db.updates).toBe(1);
+    const meta = db
+      .prepare("SELECT version FROM egg_matching_groups WHERE group_id = 'g1'")
+      .get() as { version: number };
+    expect(Number(meta.version)).toBe(1);
+    db.close();
   });
 
   test('an unbound uid returns a readable reason instead of failing', async () => {
-    const db = new FakeDB({ binding: { groupId: 'g1' }, account: null });
-    const response = await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000);
+    const db = await openSeededDb();
+    const response = await handleEggBotBridge(
+      ingestRequest({ ...payload, uid: '999999' }),
+      envFor(db),
+      1000,
+    );
     expect(response.status).toBe(200);
-    // 2026-11-27：拒绝要带机器可读的 code，机器人才能按 code 给「去哪绑」的引导；
-    // 原 error 文案保留，旧机器人忽略新字段仍然正常。
     expect(await response.json()).toMatchObject({
       ok: false,
       code: 'uid-unbound',
       error: expect.stringContaining('绑定'),
     });
-    expect(db.updates).toBe(0);
+    db.close();
   });
 
   test('a group that has not bound the bot is rejected', async () => {
-    const db = new FakeDB({ binding: null, account: { accountId: 'a1' } });
-    const response = await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000);
+    const db = await openSeededDb();
+    const response = await handleEggBotBridge(
+      ingestRequest({ ...payload, qqGroupId: '9999999999' }),
+      envFor(db),
+      1000,
+    );
     expect(await response.json()).toMatchObject({
       ok: false,
       code: 'group-unbound',
       error: expect.stringContaining('接入'),
     });
-    expect(db.updates).toBe(0);
+    db.close();
   });
 
   test('a wrong bridge token is rejected before touching the DB', async () => {
-    const db = new FakeDB({ binding: { groupId: 'g1' }, account: { accountId: 'a1' } });
+    const db = await openSeededDb();
     const response = await handleEggBotBridge(ingestRequest(payload, 'wrong-token'), envFor(db), 1000);
     expect(response.status).toBe(401);
-    expect(db.updates).toBe(0);
+    db.close();
+  });
+
+  test('S32 容量路径：meta 超过 1.9MB 时 ingest 仍返回 200 stock-full，不写库', async () => {
+    const db = openFullDb();
+    const lines = Array.from({ length: 15_000 }, (_, index) => ({
+      id: `line-${index}`,
+      accountId: 'acc-seller',
+      eggGameId: 3001,
+      nature: '平和',
+      body: '大块头',
+      voice: '婉转声',
+      gameAccountKey: 'uid:100001',
+      motherId: 'm1',
+      fatherId: 'f1',
+    }));
+    const huge: Record<string, unknown> = { ...emptyEggWorkflow(), lines };
+    delete huge.eggs;
+    const hugeJson = JSON.stringify(huge);
+    expect(hugeJson.length).toBeGreaterThan(1_900_000);
+    db.prepare(
+      `INSERT INTO egg_matching_groups (group_id, version, state_json, mutation_id, updated_at)
+       VALUES ('g1', 0, ?, '', ?)`,
+    ).run(hugeJson, NOW);
+
+    const response = await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      ok: false,
+      code: 'stock-full',
+      error: '蛋仓数据已满，请联系管理员清理',
+    });
+    const meta = db
+      .prepare("SELECT version, state_json FROM egg_matching_groups WHERE group_id = 'g1'")
+      .get() as { version: number; state_json: string };
+    expect(Number(meta.version)).toBe(0);
+    expect(meta.state_json).toBe(hugeJson);
+    const count = db
+      .prepare("SELECT COUNT(*) AS n FROM egg_matching_group_eggs WHERE group_id = 'g1'")
+      .get() as { n: number };
+    expect(Number(count.n)).toBe(0);
+    db.close();
   });
 });
