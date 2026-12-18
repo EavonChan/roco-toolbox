@@ -1,6 +1,6 @@
 import type { EggParentsInfo } from './eggMatching';
 import type { PatrolEgg, PatrolObservation, PatrolTask } from './eggPatrol';
-import { isGreenNestEgg, parentsInfo, type EggLabelIndex } from './eggPatrolStock';
+import { isGreenNestEgg, parentsInfo, type EggLabelIndex } from './eggParentInfo';
 import type { EggWorkflowState } from './eggWorkflow';
 
 /**
@@ -38,18 +38,36 @@ export interface BirthRecord {
   matchedEggId?: string;
 }
 
-/** 一次巡查看到的蛋 → 生蛋记录（同一颗只更新最近确认）。 */
-export function recordBirthFromPatrol(
+/** 家园蛋写入生蛋记录的输入（巡查 / 机器人 ingest 共用；不再绑死到巡查任务）。 */
+export interface HomeEggBirthInput {
+  accountId: string;
+  gameAccountKey: string;
+  eggGameId: number;
+  egg: PatrolEgg;
+  now: number;
+}
+
+export interface HomeEggBirthOptions {
+  /**
+   * 重复看到同一颗未取走的蛋时，确认时间至少间隔多久才刷新（ms）。
+   * 默认 0 = 每次都刷新；机器人 ingest 传 30 分钟与家园行确认节流一致，避免重复上报反复写库。
+   */
+  minConfirmRefreshMs?: number;
+}
+
+/**
+ * 家园蛋 → 生蛋记录（2026-12-18 泛化自 `recordBirthFromPatrol`）：
+ * - 同一账号 + 游戏号 + 同一 `actorId`（或同窝同物种）的未取走记录只刷新，不新建；
+ * - 同一窝位换物种 → 先按巡查发现把旧记录标已取走，再新建；
+ * - 首次发现只在 firstSeenAt 写一次；parents / 绿窝只在缺失时补，不覆盖已有。
+ */
+export function recordBirthFromHomeEgg(
   previous: EggWorkflowState,
-  task: PatrolTask,
-  observation: PatrolObservation,
-  egg: PatrolEgg,
-  now: number,
+  input: HomeEggBirthInput,
   index?: EggLabelIndex,
+  options: HomeEggBirthOptions = {},
 ): EggWorkflowState {
-  if (observation.status !== 'produced' || observation.actorId !== egg.actorId) return previous;
-  const accountId = task.producerAccountId;
-  const gameAccountKey = `uid:${task.uid}`;
+  const { accountId, gameAccountKey, eggGameId, egg, now } = input;
   const parents = parentsInfo(egg, index);
   const greenNest = isGreenNestEgg(egg, parents);
   const log = previous.birthLog ?? [];
@@ -58,14 +76,14 @@ export function recordBirthFromPatrol(
     record.gameAccountKey === gameAccountKey &&
     record.takenAt === undefined &&
     ((record.actorId !== undefined && record.actorId === egg.actorId) ||
-      (record.nestKey === egg.nestId && record.eggGameId === task.eggGameId)));
+      (record.nestKey === egg.nestId && record.eggGameId === eggGameId)));
 
   if (!current) {
     const record: BirthRecord = {
       id: `birth:${JSON.stringify([gameAccountKey, egg.actorId, now])}`,
       accountId,
       gameAccountKey,
-      eggGameId: task.eggGameId,
+      eggGameId,
       actorId: egg.actorId,
       nestKey: egg.nestId,
       parents: parents ?? {},
@@ -76,22 +94,50 @@ export function recordBirthFromPatrol(
     // 同一窝位换成了另一个物种的蛋：旧记录一定已经不在家园，先按巡查发现收口再新增。
     const logWithClosed = log.map(existing =>
       existing.accountId === accountId && existing.gameAccountKey === gameAccountKey &&
-      existing.takenAt === undefined && existing.nestKey === egg.nestId && existing.eggGameId !== task.eggGameId
+      existing.takenAt === undefined && existing.nestKey === egg.nestId && existing.eggGameId !== eggGameId
         ? { ...existing, takenAt: now, takenAtSource: 'patrol' as const, takenAtApprox: true }
         : existing);
     return { ...previous, birthLog: [...logWithClosed, record] };
   }
 
+  const minRefresh = options.minConfirmRefreshMs ?? 0;
+  const refreshDue = minRefresh <= 0 || now - current.lastConfirmedAt >= minRefresh;
   const next: BirthRecord = {
     ...current,
     // 首次发现只写一次；旧记录缺时间（迁移前）时用当时已知的确认时间补一次。
     firstSeenAt: current.firstSeenAt > 0 ? current.firstSeenAt : now,
-    lastConfirmedAt: Math.max(current.lastConfirmedAt, now),
+    lastConfirmedAt: refreshDue ? Math.max(current.lastConfirmedAt, now) : current.lastConfirmedAt,
     ...(current.actorId === undefined && egg.actorId ? { actorId: egg.actorId } : {}),
     ...(!current.parents.mother && !(current.parents.fathers?.length) && parents ? { parents } : {}),
     ...(current.greenNest === undefined && greenNest ? { greenNest: true } : {}),
   };
+  if (next.firstSeenAt === current.firstSeenAt &&
+      next.lastConfirmedAt === current.lastConfirmedAt &&
+      next.actorId === current.actorId &&
+      next.greenNest === current.greenNest &&
+      JSON.stringify(next.parents) === JSON.stringify(current.parents)) {
+    return previous;
+  }
   return { ...previous, birthLog: log.map(record => record.id === current.id ? next : record) };
+}
+
+/** 一次巡查看到的蛋 → 生蛋记录（同一颗只更新最近确认）。 */
+export function recordBirthFromPatrol(
+  previous: EggWorkflowState,
+  task: PatrolTask,
+  observation: PatrolObservation,
+  egg: PatrolEgg,
+  now: number,
+  index?: EggLabelIndex,
+): EggWorkflowState {
+  if (observation.status !== 'produced' || observation.actorId !== egg.actorId) return previous;
+  return recordBirthFromHomeEgg(previous, {
+    accountId: task.producerAccountId,
+    gameAccountKey: `uid:${task.uid}`,
+    eggGameId: task.eggGameId,
+    egg,
+    now,
+  }, index);
 }
 
 /**
