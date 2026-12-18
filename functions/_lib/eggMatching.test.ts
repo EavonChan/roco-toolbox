@@ -179,4 +179,41 @@ describe('GET / POST 状态仍从拆表后的层读', () => {
     expect(meta.state_json.length).toBeLessThan(100_000);
     db.close();
   });
+
+  test('RV-124：旧结构 meta 含 $.eggs 时 GET 能读，POST label 首次保存不丢蛋', async () => {
+    const db = openFullDb();
+    db.prepare(
+      `INSERT INTO egg_matching_groups (group_id, version, state_json, mutation_id, updated_at)
+       VALUES ('g1', 0, ?, '', ?)`,
+    ).run(JSON.stringify(stateWith([eggOf('legacy-0')])), NOW);
+
+    const first = await handleEggMatching(request('GET'), envOf(db), null, 'acc-seller', 'g1', NOW);
+    expect(first.status).toBe(200);
+    expect((await read(first)).state.eggs.map((egg: Record<string, any>) => egg.id)).toEqual(['legacy-0']);
+
+    const labelled = await handleEggMatching(
+      request('POST', {
+        baseVersion: 0,
+        action: { type: 'label', id: 'legacy-0', nature: '固执', body: '大块头', voice: '婉转声' },
+      }),
+      envOf(db),
+      null,
+      'acc-seller',
+      'g1',
+      NOW + 1000,
+    );
+    expect(labelled.status).toBe(200);
+    expect((await read(labelled)).version).toBe(1);
+
+    const count = db
+      .prepare("SELECT COUNT(*) AS n FROM egg_matching_group_eggs WHERE group_id = 'g1'")
+      .get() as { n: number };
+    expect(Number(count.n)).toBe(1);
+    const meta = db.prepare("SELECT state_json FROM egg_matching_groups WHERE group_id = 'g1'").get() as { state_json: string };
+    expect(JSON.parse(meta.state_json)).not.toHaveProperty('eggs');
+    const stored = await loadGroupState(asD1(db), 'g1');
+    expect(stored?.state.eggs.map((egg) => egg.id)).toEqual(['legacy-0']);
+    expect(stored?.state.eggs[0].nature).toBe('固执');
+    db.close();
+  });
 });

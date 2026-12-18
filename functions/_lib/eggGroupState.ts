@@ -95,19 +95,52 @@ export function serializeEggStateMeta(state: EggWorkflowState): string {
   return JSON.stringify(meta);
 }
 
-function stateFromRows(
-  rawMeta: string,
+function stateFromParsed(
+  parsed: Partial<EggWorkflowState>,
   eggs: readonly WorkflowEgg[],
   withEggs: boolean,
 ): EggWorkflowState {
-  const parsed = parseMeta(rawMeta);
-  const legacyEggs = withEggs && Array.isArray(parsed.eggs)
-    ? (parsed.eggs as WorkflowEgg[])
-    : [];
-  const eggList = withEggs ? (eggs.length ? eggs : legacyEggs) : [];
   // emptyEggWorkflow 兜住缺失的数组/对象字段（空 state 也能读）。
-  return { ...emptyEggWorkflow(), ...parsed, eggs: eggList } as EggWorkflowState;
+  return { ...emptyEggWorkflow(), ...parsed, eggs: withEggs ? [...eggs] : [] } as EggWorkflowState;
 }
+
+/** 旧结构：`state_json` 里还有 `$.eggs`（未迁移/回滚/恢复备份）。 */
+const legacyEggsOf = (parsed: Partial<EggWorkflowState>): WorkflowEgg[] => {
+  if (!Array.isArray(parsed.eggs)) return [];
+  return parsed.eggs.filter((value): value is WorkflowEgg =>
+    !!value && typeof value === 'object' && !Array.isArray(value));
+};
+
+/**
+ * 把子表蛋和 meta 里的旧蛋合并成读到的 eggs。
+ *
+ * 关键（RV-124）：旧结构下 meta 的 `$.eggs` **没有子表行**，这些蛋的
+ * `eggSnapshots` 必须为空 —— 保存时才会按「新蛋」全量 upsert 到子表；
+ * 否则 plan 会把它们当成「已存在且未变」跳过，同时 meta 又被删掉 `$.eggs`，蛋就丢了。
+ *
+ * 如果子表已经有行（部分迁移/两边共存），以子表为准；meta 里多出来、子表没有的蛋
+ * 也补进读取结果（无快照 → 下次保存会落子表），避免任何 `$.eggs` 残留被静默丢掉。
+ */
+const mergeLoadedEggs = (
+  withEggs: boolean,
+  childRowCount: number,
+  childEggs: WorkflowEgg[],
+  childSnapshots: Map<string, EggRowSnapshot>,
+  legacyEggs: WorkflowEgg[],
+): { eggs: WorkflowEgg[]; eggSnapshots: Map<string, EggRowSnapshot> } => {
+  if (!withEggs) return { eggs: [], eggSnapshots: new Map() };
+  if (legacyEggs.length === 0) return { eggs: childEggs, eggSnapshots: childSnapshots };
+  if (childRowCount === 0) return { eggs: [...legacyEggs], eggSnapshots: new Map() };
+  const eggs = [...childEggs];
+  const seen = new Set(childSnapshots.keys());
+  for (const egg of legacyEggs) {
+    const key = eggRowKey(egg);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    eggs.push(egg);
+  }
+  return { eggs, eggSnapshots: childSnapshots };
+};
 
 const eggRowsToState = (rows: readonly EggRow[], withEggs: boolean): {
   eggs: WorkflowEgg[];
@@ -154,21 +187,22 @@ export async function loadGroupState(
       .all<EggRow>();
     rows = result.results;
   }
-  const { eggs, eggSnapshots } = eggRowsToState(rows, withEggs);
-  const state = stateFromRows(row.state_json, eggs, withEggs);
-  // 旧形状（eggs 还在 meta 里）没有子表行：ord 按数组下标补。
-  if (withEggs && eggs.length === 0 && state.eggs.length) {
-    state.eggs.forEach((egg, index) => eggSnapshots.set(eggRowKey(egg), {
-      dataJson: JSON.stringify(egg),
-      ord: index,
-    }));
-  }
+  const { eggs: childEggs, eggSnapshots: childSnapshots } = eggRowsToState(rows, withEggs);
+  const parsed = parseMeta(row.state_json);
+  const merged = mergeLoadedEggs(
+    withEggs,
+    rows.length,
+    childEggs,
+    childSnapshots,
+    legacyEggsOf(parsed),
+  );
+  const state = stateFromParsed(parsed, merged.eggs, withEggs);
   return {
     version: row.version,
     mutationId: row.mutation_id ?? '',
     updatedAt: row.updated_at,
     state,
-    eggSnapshots,
+    eggSnapshots: merged.eggSnapshots,
   };
 }
 
@@ -244,20 +278,23 @@ export async function loadGroupStates(
   const result = new Map<string, EggGroupStateRecord>();
   for (const row of metaRows) {
     const groupId = row.group_id ?? '';
-    const withRows = eggRowsToState(eggsByGroup.get(groupId) ?? [], withEggs);
-    const state = stateFromRows(row.state_json, withRows.eggs, withEggs);
-    if (withEggs && withRows.eggs.length === 0 && state.eggs.length) {
-      state.eggs.forEach((egg, index) => withRows.eggSnapshots.set(eggRowKey(egg), {
-        dataJson: JSON.stringify(egg),
-        ord: index,
-      }));
-    }
+    const groupRows = eggsByGroup.get(groupId) ?? [];
+    const parsed = parseMeta(row.state_json);
+    const withRows = eggRowsToState(groupRows, withEggs);
+    const merged = mergeLoadedEggs(
+      withEggs,
+      groupRows.length,
+      withRows.eggs,
+      withRows.eggSnapshots,
+      legacyEggsOf(parsed),
+    );
+    const state = stateFromParsed(parsed, merged.eggs, withEggs);
     result.set(groupId, {
       version: row.version,
       mutationId: row.mutation_id ?? '',
       updatedAt: row.updated_at,
       state,
-      eggSnapshots: withRows.eggSnapshots,
+      eggSnapshots: merged.eggSnapshots,
     });
   }
   return result;
