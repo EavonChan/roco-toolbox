@@ -144,16 +144,19 @@ describe('egg-bot tick state capacity (2026-12-18)', () => {
     const response = await handleEggBotBridge(tickRequest(), db.env, TIME, async () => Response.json(scene(['egg1'])));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, queried: 1, queued: 1 });
-    const stored = JSON.parse(String((db.sql.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?').get('g') as { state_json: string }).state_json)) as { eggs: unknown[] };
-    expect(stored.eggs).toHaveLength(1);
-    const storedJson = String((db.sql.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?').get('g') as { state_json: string }).state_json);
-    expect(byteLengthOf(storedJson)).toBeLessThan(EGG_STATE_MAX_BYTES);
+    const storedRow = String((db.sql.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?').get('g') as { state_json: string }).state_json);
+    const stored = JSON.parse(storedRow) as { eggs?: unknown[] };
+    expect(stored).not.toHaveProperty('eggs');
+    const eggs = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=?').all('g') as Array<{ data_json: string }>;
+    expect(eggs).toHaveLength(1);
+    expect(byteLengthOf(storedRow)).toBeLessThan(EGG_STATE_MAX_BYTES);
     db.sql.close();
   });
 
-  test('巡查产出会把 state_json 推过 1.9MB：tick 返回 200 stock-full，不抛 500、不写坏 state', async () => {
-    const initialJson = stateJsonWith(1_899_000);
-    expect(byteLengthOf(initialJson)).toBeLessThan(EGG_STATE_MAX_BYTES);
+  test('meta 已超过 1.9MB：tick 返回 200 stock-full，不抛 500、不写坏 state', async () => {
+    const initialJson = stateJsonWith(1_900_200);
+    expect(byteLengthOf(initialJson)).toBeGreaterThan(EGG_STATE_MAX_BYTES);
+    expect(byteLengthOf(initialJson)).toBeLessThan(2_000_000);
     const db = database(initialJson);
     const response = await handleEggBotBridge(tickRequest(), db.env, TIME, async () => Response.json(scene(['egg1'])));
     expect(response.status).toBe(200);
@@ -166,6 +169,8 @@ describe('egg-bot tick state capacity (2026-12-18)', () => {
     });
     const stored = String((db.sql.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?').get('g') as { state_json: string }).state_json);
     expect(stored).toBe(initialJson);
+    const eggs = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=?').all('g') as Array<{ data_json: string }>;
+    expect(eggs).toHaveLength(0);
     db.sql.close();
   });
 });

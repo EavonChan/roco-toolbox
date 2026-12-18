@@ -1,5 +1,6 @@
 import type { EggWorkflowState, WorkflowTrade } from '../../src/shared/eggWorkflow';
 import catalog from '../../src/data/catalog.gen.json';
+import { loadGroupState } from './eggGroupState';
 
 /** 档位前缀：体型 + 声音 → 大婉 / 大粗 / 小婉 / 小粗。 */
 const TIER_BODY: Record<string, string> = { 大块头: '大', 满体重: '大', 小不点: '小', 零体重: '小' };
@@ -95,9 +96,9 @@ export async function prepareReminder(db: D1Database, groupId: string, state: Eg
 }
 
 export async function reminderCurrent(db: D1Database, groupId: string, tradeId: string, payload: ReminderPayload): Promise<boolean> {
-  const row = await db.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?').bind(groupId).first<{ state_json: string }>();
-  if (!row) return false;
-  const state = JSON.parse(row.state_json) as EggWorkflowState;
+  const record = await loadGroupState(db, groupId);
+  if (!record) return false;
+  const state = record.state;
   const trade = state.trades.find(t => t.id === tradeId && t.groupId === groupId);
   if (!trade || !['proposed', 'accepted'].includes(trade.status) || trade.reminderAt !== payload.reminderAt || trade.reminderBy !== payload.requesterAccountId) return false;
   const target = trade.reminderBy === trade.supplierAccountId ? trade.demanderAccountId : trade.supplierAccountId;
