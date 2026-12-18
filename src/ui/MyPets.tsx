@@ -27,6 +27,10 @@ import { formatPercent } from './formatPercent';
 import { FilterPanel } from './primitives/FilterPanel';
 import { FilterOptionRow } from './primitives/FilterOptionRow';
 import { useNoScrollThrough } from './primitives/useNoScrollThrough';
+import {
+  useCollapsibleRailContext,
+  useCollapsibleRailPanel,
+} from './primitives/collapsibleRail';
 import { SearchField } from './primitives/SearchField';
 import { StateNotice } from './primitives/StateNotice';
 import { useOwnedPets } from './useOwnedPets';
@@ -265,6 +269,9 @@ export function MyPets({
    */
   const landscape = useLandscape();
   const phoneLandscape = usePhoneLandscape();
+  const railPanelRef = useRef<HTMLDivElement>(null);
+  const railSlide = useCollapsibleRailContext();
+  useCollapsibleRailPanel(railPanelRef);
   /** 2026-12-09：横屏身高面板也是浮层，贴合自己的瓦片、留在筛选栏内。 */
   const [heightPanel, setHeightPanel] = useState<{ top: number; left: number; width: number } | null>(null);
   useEffect(() => {
@@ -851,7 +858,13 @@ export function MyPets({
     <main className="mx-auto max-w-md space-y-1 px-4 pb-4 pt-0.5" data-testid="collection-inventory">
       <div className="collection-layout">
         {phoneLandscape ? (
-          <aside className="inventory-filter-only" data-testid="collection-filter-compact">
+          <aside
+            ref={railPanelRef}
+            className="sp-panel inventory-filter-only"
+            data-side="right"
+            data-open={railSlide?.open ? 'true' : 'false'}
+            data-testid="collection-filter-compact"
+          >
             {filterRail}
           </aside>
         ) : (

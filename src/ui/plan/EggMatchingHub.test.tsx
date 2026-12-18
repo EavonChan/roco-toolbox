@@ -363,7 +363,8 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();
 
     fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));
-    expect(screen.queryByTestId('egg-hub-filters')).toBeNull();
+    // 2026-12-18 ANIM1：筛选列常驻 DOM 做滑出动画，收起态用 data-collapsed + visibility 隐藏
+    expect(screen.getByTestId('egg-hub-filters')).toHaveAttribute('data-collapsed', 'true');
     expect(screen.getByTestId('egg-hub-scope')).toHaveAttribute('data-collapsed', 'true');
     expect(window.localStorage.getItem('roco.swapRailCollapsed')).toBe('1');
 
@@ -423,10 +424,13 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
 
       // 标题栏的「收起筛选」收起整列，主区加宽；再点一次恢复
       fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));
-      expect(screen.queryByTestId('egg-store-side-filters')).toBeNull();
+      const collapsedSide = screen.getByTestId('egg-store-side-filters');
+      expect(collapsedSide).toHaveAttribute('data-open', 'false');
+      expect(collapsedSide).toHaveAttribute('inert');
       expect(screen.getByTestId('egg-store-page')).toHaveAttribute('data-collapsed', 'true');
       fireEvent.click(screen.getByTestId('egg-hub-rail-toggle'));
-      expect(screen.getByTestId('egg-store-side-filters')).toBeTruthy();
+      expect(screen.getByTestId('egg-store-side-filters')).toHaveAttribute('data-open', 'true');
+      expect(screen.getByTestId('egg-store-side-filters')).not.toHaveAttribute('inert');
 
       fireEvent.click(within(rail).getByTestId('egg-hub-tab-mine'));
       expect(screen.queryByTestId('egg-store-page')).toBeNull();

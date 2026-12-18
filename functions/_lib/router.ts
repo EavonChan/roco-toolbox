@@ -35,6 +35,8 @@
  *   GET  /api/points                    可用 / 结算中（需登录）
  *   GET  /api/points/ledger             积分流水（需登录）
  *   POST /api/points/signin             每日签到 +50（需登录，当日幂等）
+ *   GET  /api/manual-pairs[?uid=…]      待标注手动父母配对（需登录，按账号 + 角色收口）
+ *   POST /api/manual-pairs[/bind]       批量绑定一对父母 + N 颗蛋（需登录；推算不符放 mismatches）
  */
 import {
   handleChangePassword,
@@ -53,6 +55,7 @@ import { handleEggBotBridge } from './eggBotBridge';
 import { handleEvent, handleStats } from './events';
 import { handleMarket, handlePoints } from './market/http';
 import { handleMarketTick } from './market/tick';
+import { handleManualPairs } from './manualPairs/http';
 import { handleMotherGroups } from './motherGroups';
 import { handleSyncGet, handleSyncPut } from './sync';
 import { type Env, corsHeaders, fail, json, resolveOrigin } from './util';
@@ -106,6 +109,11 @@ export async function route(request: Request, env: Env): Promise<Response> {
   }
   if (pathname === '/api/points' || pathname.startsWith('/api/points/')) {
     return handlePoints(request, env, origin);
+  }
+
+  // 待标注手动父母（Q-122）：跨设备同步，账号 + 角色收口，推算不符不拒绝只提醒
+  if (pathname === '/api/manual-pairs' || pathname.startsWith('/api/manual-pairs/')) {
+    return handleManualPairs(request, env, origin);
   }
 
   return fail('没有这个接口', 404, origin);

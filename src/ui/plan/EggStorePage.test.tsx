@@ -989,6 +989,62 @@ test('AC-K5：折叠后组卡只显示头像 / 名字 / N颗，点开在下方�
   const cardsBefore = screen.getAllByTestId('egg-stock-card').length;
   fireEvent.click(groups[0]);
   expect(screen.getAllByTestId('egg-stock-card').length).toBeGreaterThan(cardsBefore);
+  // 展开组卡追加的子卡带 stagger 入场（已有卡片不重播）
+  const expandedSlots = screen.getByTestId('egg-stock-grid').querySelectorAll('.roco-stagger-enter');
+  expect(expandedSlots.length).toBeGreaterThan(0);
+  expect((expandedSlots[0] as HTMLElement).style.getPropertyValue('--i')).toBe('0');
   fireEvent.click(screen.getAllByTestId('egg-stock-group')[0]);
   expect(screen.getAllByTestId('egg-stock-card').length).toBe(cardsBefore);
+  expect(screen.getByTestId('egg-stock-grid').querySelectorAll('.roco-stagger-enter')).toHaveLength(0);
+});
+
+test('蛋仓页签与账号选择器同行（竖屏 / 横屏侧栏），账号不再占搜索框那一行', () => {
+  const original = window.matchMedia;
+  const setLandscape = (landscape: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(orientation: landscape)' ? landscape : false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  };
+  const renderStore = (landscape: boolean, sidePanel: boolean) => {
+    setLandscape(landscape);
+    return render(
+      <EggStorePage
+        state={stateS1()}
+        accountId="A"
+        gameAccountKey="uid:1"
+        species={species}
+        onChange={() => {}}
+        sidePanel={sidePanel}
+        accountLabel={<button type="button" data-testid="egg-store-account-button-stub">小号 (2/2)</button>}
+      />,
+    );
+  };
+
+  try {
+    for (const [landscape, sidePanel] of [[false, false], [true, true], [true, false]] as const) {
+      const view = renderStore(landscape, sidePanel);
+      const row = screen.getByTestId('egg-store-tab-row');
+      const tabs = within(row).getByTestId('egg-store-tabs');
+      const account = within(row).getByTestId('egg-store-account');
+      expect(within(account).getByTestId('egg-store-account-button-stub')).toBeTruthy();
+      expect(tabs.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(tabs.parentElement?.className).toContain('egg-store-tabs-wrap');
+      const searchRow = screen.getByTestId('egg-stock-search-row');
+      expect(searchRow.contains(account)).toBe(false);
+      if (landscape && sidePanel) {
+        const side = screen.getByTestId('egg-store-side-filters');
+        expect(side.contains(row)).toBe(true);
+      }
+      view.unmount();
+    }
+  } finally {
+    window.matchMedia = original;
+  }
 });

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { MotherGroup } from '../domain/petFilters';
 import type { OwnedPet } from '../domain/types';
@@ -301,7 +301,7 @@ describe('MotherView', () => {
     expect(screen.queryByTestId('mother-chain-list')).toBeNull();
   });
 
-  test('大列表首屏只渲染部分蛋组，其余空闲时间补齐（无显示更多按钮）', async () => {
+  test('大列表只挂首屏窗口行，静置不爬升、分区标题齐全（无显示更多、无骨架）', async () => {
     const manyGroups: MotherGroup[] = Array.from({ length: 120 }, (_, index) => ({
       ...groups[0],
       chainKey: `egg:${index + 1}`,
@@ -321,16 +321,19 @@ describe('MotherView', () => {
       />,
     );
 
-    // 首屏不全挂，但也没有「显示更多蛋组」可点
-    expect(screen.getAllByTestId('mother-chain-row').length).toBeLessThan(120);
+    // 行级虚拟化：只挂首屏窗口行，但也没有「显示更多蛋组」可点
+    const initialRows = screen.getAllByTestId('mother-chain-row').length;
+    expect(initialRows).toBeGreaterThan(0);
+    expect(initialRows).toBeLessThan(120);
     expect(screen.queryByTestId('mother-chain-show-more')).toBeNull();
-    // 空闲补齐：每片最多 IDLE_SLICE_MAX_SECTIONS=2 组 / IDLE_SLICE_MAX_CARDS=20 张，
-    // 120 条链分 12 个蛋组（每组 10 条）→ 2→4→6→8→10→12 共 5 片补齐，每片靠 setTimeout(0) 串联。
-    // 全量 verify（271 文件并行）时这些空闲回调会被拖慢；默认 waitFor 1000ms 只等得到 100 条，
-    // 断言本身不变（仍要 120），只把超时放大到 5s 让慢机器也能跑完 5 片。
-    await waitFor(() => expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(120), {
-      timeout: 5000,
+    // 12 个蛋组分区外壳/标题保留，内容仍完整可达（靠滚动平移窗口）
+    expect(screen.getAllByTestId('mother-chain-group-title')).toHaveLength(12);
+    expect(screen.queryAllByTestId('mother-chain-skeleton')).toHaveLength(0);
+    // 等待 160ms：旧实现会靠空闲任务一路补到 120 行（骨架→全量）；新契约必须保持窗口大小不变
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 160));
     });
+    expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(initialRows);
   });
 
   test('「计划收集」折叠区已下线，计划中的链只留在未收集清单里', () => {
@@ -1036,7 +1039,7 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     memberIndexes: [],
   });
   const eggGroupNames = { 1: '水族', 2: '虫', 3: '飞行', 4: '陆地' };
-  const renderPacking = (motherGroups: MotherGroup[], landscape = false) => {
+  const renderPacking = (motherGroups: MotherGroup[], landscape = false, filterCollapsed = false) => {
     if (landscape) {
       window.matchMedia = ((query: string) => ({
         matches: query.includes('landscape'),
@@ -1052,7 +1055,7 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     }
     return render(
       <MotherView owned={[]} searchIndex={new Map()} eggGroupNames={eggGroupNames}
-        motherGroups={motherGroups} mode="perfect" status="missing" />,
+        motherGroups={motherGroups} mode="perfect" status="missing" filterCollapsed={filterCollapsed} />,
     );
   };
   const cardsOf = (testId: string) =>
@@ -1163,6 +1166,24 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
       `repeat(${list.getAttribute('data-chain-capacity')}, minmax(0, 1fr))`,
     );
     expect(screen.getByTestId('mother-sort-bar')).toBeTruthy();
+  });
+
+  test('AC-08 展开筛选按当前左栏容量重新打包，标题列数与卡片网格一致', () => {
+    // 4 个蛋组各 2 只（合计 8）：折叠筛选容量 8 能并成一行；展开筛选后左栏只有 5 列，
+    // 必须按 5 列重新打包，标题网格才能与卡片网格对齐，不被挤在同一行。
+    const packGroups = [1, 2, 3, 4].flatMap((groupId) => [
+      makeGroup(groupId * 10 + 1, groupId, `${groupId}01`),
+      makeGroup(groupId * 10 + 2, groupId, `${groupId}02`),
+    ]);
+    renderPacking(packGroups, true, false);
+    const list = screen.getByTestId('mother-chain-group-list-1');
+    const capacity = Number(list.getAttribute('data-chain-capacity'));
+    expect(capacity).toBe(5);
+    expect(list.style.gridTemplateColumns).toBe(`repeat(${capacity}, minmax(0, 1fr))`);
+    const firstSection = screen.getByTestId('mother-chain-group-1');
+    const firstTitle = within(firstSection).getByTestId('mother-chain-group-title');
+    expect(firstTitle.style.gridTemplateColumns).toBe(`repeat(${capacity}, minmax(0, 1fr))`);
+    expect(screen.getAllByTestId('mother-chain-group-title').length).toBeGreaterThanOrEqual(2);
   });
 
   test('AC-06 按图鉴号模式不受打包影响：单个 list-all、整列升序', () => {

@@ -172,15 +172,14 @@ export function PetCard({
       }
       footer={
         <span
-          className="w-full text-center text-[7px] leading-[9px] text-slate-400"
+          className="w-full text-center text-[7px] leading-[10px] text-slate-400"
           title={position}
           data-testid="pet-card-position"
         >
-          <span className="block truncate">{accountLine}</span>
+          <span className="block">{accountLine}</span>
           {boxLine ? <span className="block truncate">{boxLine}</span> : null}
         </span>
       }
     />
   );
 }
-

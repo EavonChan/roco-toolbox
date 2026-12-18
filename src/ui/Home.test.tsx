@@ -121,6 +121,7 @@ afterEach(() => {
   window.localStorage.removeItem('roco.homeView');
   h.snapshots = [];
   h.loaded = true;
+  vi.unstubAllEnvs();
 });
 
 describe('家园页', () => {
@@ -439,6 +440,60 @@ describe('家园页', () => {
   });
 });
 
+describe('离线自持包（VITE_EAVON_OFFLINE=1）家园', () => {
+  test('有数据：竖屏页头不渲染「蛋仓」「接单上窝」，仍停在 nests 显示配窝卡与刷新', () => {
+    vi.stubEnv('VITE_EAVON_OFFLINE', '1');
+    h.snapshots = [snapshotWithHome()];
+    render(<HomeLand />);
+
+    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
+    expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
+    expect(screen.queryByTestId('home-egg-stock')).toBeNull();
+    expect(screen.queryByTestId('home-view-demands')).toBeNull();
+    expect(screen.queryByTestId('home-egg-stock-view')).toBeNull();
+    expect(screen.queryByTestId('home-demand-placements')).toBeNull();
+    expect(screen.getByTestId('home-page').textContent ?? '').not.toContain('我的蛋仓');
+    expect(screen.getByTestId('home-page').textContent ?? '').not.toContain('接单上窝');
+    expect(screen.getByTestId('home-refresh-start')).toBeTruthy();
+  });
+
+  test.each(['stock', 'demands'] as const)(
+    'localStorage 预置 roco.homeView=%s：仍渲染家园 nests，没有「我的蛋仓 / 接单上窝」标题',
+    (preset) => {
+      window.localStorage.setItem('roco.homeView', preset);
+      vi.stubEnv('VITE_EAVON_OFFLINE', '1');
+      h.snapshots = [snapshotWithHome()];
+      render(<HomeLand />);
+
+      expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
+      expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
+      expect(screen.queryByTestId('home-title')).toBeNull();
+      expect(screen.queryByTestId('home-view-nests')).toBeNull();
+      expect(screen.queryByTestId('home-egg-stock-view')).toBeNull();
+      expect(screen.queryByTestId('home-demand-placements')).toBeNull();
+      expect(document.body.textContent ?? '').not.toContain('我的蛋仓');
+      expect(document.body.textContent ?? '').not.toContain('接单上窝');
+    },
+  );
+
+  test('外部 saveHomeView("demands" / "stock") 离线被忽略：已挂载家园页始终停在 nests', () => {
+    vi.stubEnv('VITE_EAVON_OFFLINE', '1');
+    h.snapshots = [snapshotWithHome()];
+    render(<HomeLand />);
+
+    act(() => saveHomeView('demands'));
+    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
+    expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
+    expect(screen.queryByTestId('home-demand-placements')).toBeNull();
+    expect(screen.queryByTestId('home-title')).toBeNull();
+
+    act(() => saveHomeView('stock'));
+    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
+    expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
+    expect(screen.queryByTestId('home-egg-stock-view')).toBeNull();
+  });
+});
+
 describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
   const original = window.matchMedia;
   const setOrientation = (landscape: boolean) => {
@@ -457,9 +512,10 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     if (original) window.matchMedia = original;
     else delete (window as unknown as { matchMedia?: typeof window.matchMedia }).matchMedia;
     window.localStorage.removeItem('roco.homeView');
+    vi.unstubAllEnvs();
   });
 
-  test('账号 / 接单上窝进右侧标题栏（蛋仓入口已移除），刷新家园留在主区标题行', () => {
+  test('账号 / 刷新家园进右侧标题栏（接单上窝与蛋仓入口已移除），主区标题行不再重复刷新', () => {
     setOrientation(true);
     h.snapshots = [snapshotWithHome()];
     render(<HomeLand />);
@@ -468,15 +524,21 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     // 顶栏整行让给内容：竖屏那排按钮不再出现
     expect(screen.queryByTestId('home-header')).toBeNull();
     expect(within(rail).getByTestId('home-account-summary')).toHaveTextContent('测试甲');
-    expect(within(rail).getByTestId('home-rail-demands')).toHaveTextContent('接单上窝');
+    // 2026-12-19 用户标注：移除「接单上窝」，把「刷新家园」放在右侧栏这个位置
+    expect(within(rail).queryByTestId('home-rail-demands')).toBeNull();
+    expect(within(rail).queryByText('接单上窝')).toBeNull();
     expect(within(rail).queryByTestId('home-rail-stock')).toBeNull();
-    // 2026-11-24 用户口径：刷新家园留在家园页，不进右侧栏
-    expect(within(rail).queryByTestId('home-refresh')).toBeNull();
-    expect(screen.getByTestId('home-refresh')).toBeTruthy();
+    const refresh = within(rail).getByTestId('home-refresh');
+    expect(within(refresh).getByTestId('home-refresh-start')).toHaveTextContent('刷新家园');
+    expect(within(refresh).getByTestId('home-refresh-help')).toBeTruthy();
+    // 刷新入口只在右侧栏出现一次；主区账号卡的标题行不再重复一份
+    expect(screen.getAllByTestId('home-refresh')).toHaveLength(1);
+    const card = screen.getByTestId(`home-account-${snapshotWithHome().gameId}`);
+    expect(within(card).queryByTestId('home-refresh')).toBeNull();
     expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
   });
 
-  test('横屏 + 这份数据里没有家园记录：卡里仍留可点的刷新入口', () => {
+  test('横屏 + 这份数据里没有家园记录：右侧标题栏仍留可点的刷新入口，卡里不重复', () => {
     setOrientation(true);
     const snapshot = snapshotWithHome();
     snapshot.home = undefined;
@@ -486,12 +548,14 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     try {
       render(<HomeLand />);
 
-      // 横屏不渲染顶栏，所以刷新入口只能在空态卡里
+      // 横屏不渲染顶栏，刷新入口固定在右侧标题栏
       expect(screen.queryByTestId('home-header')).toBeNull();
-      const card = screen.getByTestId('home-no-capture');
-      const refresh = within(card).getByTestId('home-refresh-start');
+      const rail = screen.getByTestId('home-rail');
+      const refresh = within(rail).getByTestId('home-refresh-start');
       expect(refresh).toBeEnabled();
       expect(refresh).toHaveTextContent('刷新家园');
+      const card = screen.getByTestId('home-no-capture');
+      expect(within(card).queryByTestId('home-refresh')).toBeNull();
     } finally {
       delete (window as unknown as { RocoCapture?: unknown }).RocoCapture;
     }
@@ -503,5 +567,20 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     render(<HomeLand />);
     const card = screen.getByTestId(`home-account-${snapshotWithHome().gameId}`);
     expect(card).toHaveClass('mx-auto', 'w-full', 'max-w-3xl');
+  });
+
+  test('离线自持包：横屏右侧栏保留账号切换与刷新家园，不渲染「接单上窝」', () => {
+    setOrientation(true);
+    vi.stubEnv('VITE_EAVON_OFFLINE', '1');
+    h.snapshots = [snapshotWithHome()];
+    render(<HomeLand />);
+
+    const rail = screen.getByTestId('home-rail');
+    expect(within(rail).getByTestId('home-account-summary')).toHaveTextContent('测试甲');
+    expect(within(rail).getByTestId('home-refresh-start')).toHaveTextContent('刷新家园');
+    expect(within(rail).queryByTestId('home-rail-demands')).toBeNull();
+    expect(within(rail).queryByText('接单上窝')).toBeNull();
+    expect(screen.queryByTestId('home-header')).toBeNull();
+    expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
   });
 });

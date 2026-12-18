@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type { SpeciesEntry } from '../../domain/types';
 import { GREEN_NEST_ICON, bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
@@ -16,9 +24,15 @@ import { TRADABLE_BLOCKED_TEXT, eggTradability, tradableBlockedReason } from '..
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { useLandscape } from '../useWideLandscape';
+import { useCollapsibleRailPanel } from '../primitives/collapsibleRail';
 import { EggArt } from './EggStockPanel';
 import { EggParentPicker, type ParentPoolPet } from './EggParentPicker';
 import { formatEggObtainedAtFull } from './eggTime';
+import {
+  STAGGER_DELAY_CAP_STEPS,
+  STAGGER_EXPANDED_MAX_ITEMS,
+  useFirstScreenStagger,
+} from '../primitives/useStagger';
 import {
   batchLabelConfirmOf,
   batchListConfirmOf,
@@ -155,6 +169,8 @@ export function EggStorePage({
   const parentPoolSafe = parentPool ?? [];
   const landscape = useLandscape();
   const sideLandscape = sidePanel && landscape;
+  const sideFiltersRef = useRef<HTMLElement>(null);
+  useCollapsibleRailPanel(sideFiltersRef);
   const [sideHost, setSideHost] = useState<HTMLElement | null>(null);
 
   const withServerListed = (egg: WorkflowEgg): WorkflowEgg => listedEggIds
@@ -243,8 +259,8 @@ export function EggStorePage({
   ) : null;
 
   const tabBar = (
-    <div className="flex min-w-0 items-center gap-1">
-      <div className="min-w-0 flex-1">
+    <div className="egg-store-tab-row flex min-w-0 items-center gap-1" data-testid="egg-store-tab-row">
+      <div className="egg-store-tabs-wrap min-w-0 flex-1">
         <div
           role="tablist"
           aria-label="蛋仓分区"
@@ -286,7 +302,7 @@ export function EggStorePage({
           />
         </div>
       </div>
-      {!sideLandscape ? accountNode : null}
+      {accountNode}
     </div>
   );
 
@@ -314,7 +330,6 @@ export function EggStorePage({
       busy={busy}
       sideMode={sideLandscape}
       sideHost={sideHost}
-      accountSlot={sideLandscape ? accountNode : undefined}
     />
   ) : tab === 'birth' ? (
     <BirthTab
@@ -341,12 +356,16 @@ export function EggStorePage({
       <div className="egg-store-main flex min-w-0 flex-col gap-2" data-testid="egg-store-main">
         {content}
       </div>
-      {!sideCollapsed ? (
-        <aside className="egg-store-side-filters" data-testid="egg-store-side-filters">
-          {headerControls}
-          <div ref={setSideHost} />
-        </aside>
-      ) : null}
+      <aside
+        ref={sideFiltersRef}
+        className="sp-panel egg-store-side-filters"
+        data-side="right"
+        data-open={sideCollapsed ? 'false' : 'true'}
+        data-testid="egg-store-side-filters"
+      >
+        {headerControls}
+        <div ref={setSideHost} />
+      </aside>
     </div>
   ) : (
     <div className="flex min-w-0 flex-col gap-2" data-testid="egg-store-page" data-tab={tab}>
@@ -445,7 +464,6 @@ function StockTab({
   busy,
   sideMode = false,
   sideHost = null,
-  accountSlot,
 }: {
   eggs: readonly WorkflowEgg[];
   filter: 'all' | 'self-bred' | 'special';
@@ -456,7 +474,6 @@ function StockTab({
   busy: boolean;
   sideMode?: boolean;
   sideHost?: HTMLElement | null;
-  accountSlot?: ReactNode;
 }) {
   // 2026-12-08 标注：折叠同种蛋；展开的子卡按「右侧放得下就放右侧」的规则排
   const [tools, setTools] = useState<EggStockTools>(() => readTools(accountId));
@@ -468,6 +485,13 @@ function StockTab({
   const [openGroups, setOpenGroups] = useState<ReadonlySet<number>>(new Set());
   /** 筛选条件上方的搜索词（2026-12-08） */
   const [stockQuery, setStockQuery] = useState('');
+  /**
+   * 蛋仓首屏 stagger：切筛选 / 折叠模式时重播当前首屏；
+   * 展开组卡追加的子卡单独用 roco-stagger-enter 播一次，不动已有卡片。
+   */
+  const stockStaggerRef = useFirstScreenStagger<HTMLDivElement>(
+    `${filter}|${collapsed ? 'collapsed' : 'expanded'}|${accountId}|${sideMode ? 'side' : 'main'}`,
+  );
   useEffect(() => {
     writeTools(accountId, tools);
   }, [accountId, tools]);
@@ -488,11 +512,23 @@ function StockTab({
     });
   };
 
-  const cardOf = (egg: WorkflowEgg) => (
-    <div key={egg.id} className="egg-card-slot">
-      <StockCard egg={egg} species={species} onOpen={onOpen} />
-    </div>
-  );
+  const cardOf = (
+    egg: WorkflowEgg,
+    staggerIndex: number | null = null,
+    keyPrefix = '',
+  ) => {
+    const enter = staggerIndex !== null && staggerIndex < STAGGER_EXPANDED_MAX_ITEMS;
+    return (
+      <div
+        key={`${keyPrefix}${egg.id}`}
+        className={`egg-card-slot${enter ? ' roco-stagger-enter' : ''}`}
+        data-stagger-skip={enter ? 'true' : undefined}
+        style={enter ? ({ '--i': Math.min(staggerIndex, STAGGER_DELAY_CAP_STEPS) } as CSSProperties) : undefined}
+      >
+        <StockCard egg={egg} species={species} onOpen={onOpen} />
+      </div>
+    );
+  };
 
   /** 竖屏四列；横屏由 CSS 按竖屏卡宽自动加列（组卡展开时子卡紧跟组卡顺排） */
   const cells: ReactNode[] = [];
@@ -524,9 +560,7 @@ function StockTab({
       }
       // 点开组卡：组卡后面紧跟子卡顺排，整页不留空位（2026-12-08）
       cells.push(groupCard);
-      for (const child of group) {
-        cells.push(cardOf(child));
-      }
+      group.forEach((child, index) => cells.push(cardOf(child, index, 'expanded:')));
     }
   }
 
@@ -543,7 +577,6 @@ function StockTab({
             className="min-h-[32px] w-full rounded-lg border border-slate-200 px-2 text-[12px] text-slate-700 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100"
           />
         </div>
-        {accountSlot ?? null}
       </div>
       <div
         className={sideMode ? 'flex flex-col items-stretch gap-1.5' : 'flex items-center justify-between gap-1.5'}
@@ -609,6 +642,8 @@ function StockTab({
       {visibleEggs.length ? (
         <div
           className={`egg-stock-grid grid grid-cols-4 gap-1${cells.length > 0 && cells.length <= 4 ? ' is-sparse-cards' : ''}`}
+          data-stagger-grid
+          ref={stockStaggerRef}
           data-testid="egg-stock-grid"
           data-collapsed={collapsed ? 'true' : 'false'}
         >
@@ -855,11 +890,17 @@ function BirthTab({
   onDelete: (id: string) => void;
 }) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const staggerRef = useFirstScreenStagger<HTMLDivElement>('birth-log');
   if (!records.length) {
     return <p data-testid="birth-log-empty" className="py-6 text-center text-xs text-slate-500">还没有生蛋记录</p>;
   }
   return (
-    <div className="flex min-w-0 flex-col gap-1.5" data-testid="birth-log-page">
+    <div
+      className="flex min-w-0 flex-col gap-1.5"
+      data-testid="birth-log-page"
+      data-stagger-grid
+      ref={staggerRef}
+    >
       {records.map((record) => {
         const mothers = record.parents.mother ? [record.parents.mother] : [];
         const fathers = record.parents.fathers ?? [];
@@ -914,6 +955,9 @@ function PendingTab({
   species: readonly SpeciesEntry[];
   onOpenEgg: (id: string) => void;
 }) {
+  /** 换蛋页蛋仓 · 待标注：两块首屏网格各自 stagger 一次 */
+  const pendingStaggerRef = useFirstScreenStagger<HTMLDivElement>('pending-eggs');
+  const chuanwoStaggerRef = useFirstScreenStagger<HTMLDivElement>('pending-chuanwo');
   if (!eggs.length && !chuanwo.length) {
     return <p data-testid="pending-empty" className="py-6 text-center text-xs text-slate-500">现在没有待标注的蛋</p>;
   }
@@ -921,7 +965,12 @@ function PendingTab({
     <div className="flex min-w-0 flex-col gap-2" data-testid="pending-page">
       {/* 2026-12-10：去掉「待标注蛋」标题行与底部批量栏，选完亲本当即落库，网格直接顶上去 */}
       <section className="flex min-w-0 flex-col gap-1.5" data-testid="pending-egg-column">
-        <div className="grid grid-cols-4 gap-1" data-testid="pending-egg-grid">
+        <div
+          className="grid grid-cols-4 gap-1"
+          data-stagger-grid
+          ref={pendingStaggerRef}
+          data-testid="pending-egg-grid"
+        >
           {eggs.map((egg) => (
             <div key={egg.id} data-testid="pending-egg" data-egg-id={egg.id} className="flex min-w-0 rounded-lg [&>button]:w-full">
               <StockCard egg={egg} species={species} onOpen={onOpenEgg} />
@@ -933,7 +982,7 @@ function PendingTab({
       {chuanwo.length ? (
         <section className="flex min-w-0 flex-col gap-1.5" data-testid="pending-chuanwo">
           <h3 className="text-[10px] font-semibold text-slate-600">串窝蛋 · 不可勾选</h3>
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-4 gap-1" data-stagger-grid ref={chuanwoStaggerRef}>
             {chuanwo.map((egg) => (
               <div key={egg.id} data-testid="pending-chuanwo-egg" data-egg-id={egg.id} className="flex min-w-0 [&>button]:w-full">
                 <StockCard egg={egg} species={species} onOpen={onOpenEgg} />

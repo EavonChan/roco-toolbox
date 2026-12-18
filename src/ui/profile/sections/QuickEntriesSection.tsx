@@ -192,7 +192,7 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
             <span className={TITLE} data-testid="profile-entry-points-title">
               我的积分
             </span>
-            {/* 2026-12-14 设计检查：触区 44×44；字号 10.5/9.5 → 语义 text-meta */}
+            {/* 2026-12-18 视觉基准 v3：字号 10.5/9.5 → 语义 text-meta（12px），去掉窄屏 <12px 硬编码；触区 min-h-6 保留 */}
             <button
               type="button"
               data-testid="profile-entry-points-signin"
@@ -203,7 +203,7 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
                 event.stopPropagation();
                 points.signIn();
               }}
-              className={`inline-flex min-h-6 shrink-0 items-center justify-center rounded-md px-2 text-[10.5px] font-semibold transition-colors max-[340px]:px-1.5 max-[340px]:text-[9.5px] ${
+              className={`inline-flex min-h-6 shrink-0 items-center justify-center rounded-md px-2 text-meta font-semibold transition-colors max-[340px]:px-1.5 ${
                 points.available == null || points.signedToday
                   ? 'border border-line bg-surface text-ink-muted'
                   : 'border border-accent bg-accent text-on-accent active:opacity-80'
