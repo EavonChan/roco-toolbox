@@ -706,7 +706,7 @@ export function MyPets({
             {/* 2026-12-09 横屏第一行：百分比/数值 ｜ 身高/体重 ｜ 重置 */}
             <div className="flex flex-wrap items-center gap-1" data-testid="inventory-row-1">
               {cardSizeToggle}
-              {eggGroupsToggle}
+              {metricToggle}
               <button
                 type="button"
                 onClick={clearAllFilters}

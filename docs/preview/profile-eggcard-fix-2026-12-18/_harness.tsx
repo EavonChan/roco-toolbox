@@ -1,4 +1,4 @@
-﻿import { createRoot } from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import '../../../src/ui/kit/tokens.css';
 import '../../../src/ui/theme/themes.css';
 import '../../../src/index.css';
@@ -49,4 +49,3 @@ createRoot(document.getElementById('root')!).render(
     <QuickEntriesSection ctx={ctx} />
   </div>,
 );
-

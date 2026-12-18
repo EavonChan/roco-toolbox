@@ -8,7 +8,7 @@ import { DEMAND_NATURE_MAX, isDemandBody, isDemandVoice, type DemandBody, type D
 import { batchLabelEggs, inferLabelsFromParents, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import type { ManualPairRecord } from '../../api/manualPairs';
-import { batchListEggs } from '../../shared/eggStore';
+import { batchListEggs, listBlockedReason } from '../../shared/eggStore';
 import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { BODY_LABELS, PICKABLE_BODIES, PICKABLE_VOICES, VOICE_LABELS } from '../DemandPublishSheet';
 import { EggFacts, eggBodyMedalOf, eggWeightPercentOf } from '../EggFacts';
@@ -208,7 +208,17 @@ export function EggStorePage({
     .sort((a, b) => b.firstSeenAt - a.firstSeenAt), [state, accountId, gameAccountKey]);
   const selectedBase = state.eggs.find((egg) => egg.id === selectedId) ?? null;
   const selected = selectedBase ? withServerListed(selectedBase) : null;
-  const listConfirm = batchListConfirmOf(stock);
+  /**
+   * 批量挂出确认数必须和实际写入同一批蛋（2026-12-18 RV-125）：`batchListEggs` 按 state 里本账号
+   * 本角色的蛋遍历（含孵化中的蛋，它会记 skipped.unavailable），不再先经 `stockEggsOf` 把孵化蛋漏掉；
+   * 否则确认数按 stock、实际按 state，两边对不上。普通已上架的蛋 `batchListEggs` 静默不改也不计跳过，
+   * 确认数同样排除；被阻断的已上架蛋（如孵化中 / 家园 / 串窝）仍会实际计入跳过，保留在确认数里。
+   */
+  const listConfirm = batchListConfirmOf(state.eggs.filter((egg) => (
+    egg.accountId === accountId &&
+    (gameAccountKey === '' || egg.gameAccountKey === gameAccountKey) &&
+    (egg.listed !== true || listBlockedReason(egg) !== null)
+  )));
 
   const change = (next: EggWorkflowState) => {
     setNotice('');
@@ -772,7 +782,7 @@ function GroupEggCard({
  * - `deriveBody` 只有蛋详情小卡传（2026-12-10 用户口径）：蛋没标体型时按物种蛋重区间推算奖牌；
  *   列表卡默认 false，行为完全不变。
  */
-function StockCard({
+export function StockCard({
   egg,
   species,
   onOpen,
@@ -808,7 +818,7 @@ function StockCard({
     <>
       {/* 头部：左不可交易原因；右上角第一行性格（未知写「未知」）、下面竖排奖牌 */}
       <header className="flex w-full items-start justify-between gap-1 px-1 pt-1">
-        <span className="flex min-w-0 flex-col items-start gap-0.5">
+        <span className="relative flex min-w-0 flex-col items-start gap-0.5">
           {/* 2026-12-08：自产角标放左上角 */}
           {egg.provenance === 'self-bred' ? (
             <span
@@ -859,7 +869,7 @@ function StockCard({
               src={GREEN_NEST_ICON}
               alt="绿窝"
               title="绿窝"
-              className="size-2.5 shrink-0 object-contain"
+              className="pointer-events-none absolute left-0 top-full z-10 size-2.5 object-contain"
             />
           ) : null}
         </span>
@@ -893,7 +903,7 @@ function StockCard({
           ×{count}
         </span>
       ) : null}
-      <div className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 pb-1 [&>*]:shrink-0">
+      <div data-testid="egg-card-content" className="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 pb-1 [&>*]:shrink-0">
         <EggArt eggGameId={egg.eggGameId} name={nameOf(species, egg.eggGameId)} kind={egg.kind} itemConfId={egg.itemConfId} />
         <strong className="w-full truncate px-0.5 text-center text-[10.5px] leading-[13px]">{nameOf(species, egg.eggGameId)}</strong>
         <span data-testid="egg-card-measure" className="flex w-full flex-col items-center">
