@@ -4,6 +4,7 @@ import type { PatrolEgg, PatrolObservation, PatrolParent, PatrolTask } from './e
 import {
   backfillBirthTakenAt, deleteBirthRecord, markBirthDeparted, recordBirthFromHomeEgg, recordBirthFromPatrol, type BirthRecord,
 } from './birthLog';
+import type { EggLabelIndex } from './eggParentInfo';
 
 const task: PatrolTask = {
   groupId: 'g', tradeId: 't', side: 'give', uid: '293143',
@@ -112,6 +113,86 @@ describe('B. 生蛋记录（只增不减）', () => {
       id: state.birthLog![0].id, takenAt: 3000, takenAtSource: 'patrol', takenAtApprox: true,
     });
     expect(changed.birthLog?.[1]).toMatchObject({ actorId: 'egg-2', eggGameId: 3001, firstSeenAt: 3000 });
+  });
+
+  test('2026-12-19 父母 name 由物种名索引填入；无 index 时留空不崩', () => {
+    const input = {
+      accountId: 'a', gameAccountKey: 'uid:293143', eggGameId: 3062, egg: patrolEgg(), now: 1000,
+    };
+    const nameIndex: EggLabelIndex = {
+      bodySizeByGameId: new Map([[3062, { small: 50, big: 60 }]]),
+      natureNameById: new Map([[12, '固执']]),
+      speciesNameByGameId: new Map([[3062, '小独角兽']]),
+    };
+    const named = recordBirthFromHomeEgg(stateOf(), input, nameIndex);
+    expect(named.birthLog?.[0].parents.mother).toMatchObject({ id: 'mother', name: '小独角兽' });
+    expect(named.birthLog?.[0].parents.fathers?.[0]).toMatchObject({ id: 'father', name: '小独角兽' });
+
+    const unnamed = recordBirthFromHomeEgg(stateOf(), input);
+    expect(unnamed.birthLog?.[0].parents.mother?.name).toBe('');
+    expect(unnamed.birthLog?.[0].parents.fathers?.[0]?.name).toBe('');
+
+    // 物种 id 缺失（旧数据/未解析）时名称为空，不抛错
+    const noSpecies = recordBirthFromHomeEgg(stateOf(), {
+      ...input, egg: patrolEgg({ mother: parent('mother', { speciesGameId: null }) }),
+    }, nameIndex);
+    expect(noSpecies.birthLog?.[0].parents.mother?.name).toBe('');
+  });
+
+  test('2026-12-19 普通蛋新记录 greenNest 显式 false；学院小窝/绿窝亲本显式 true', () => {
+    const input = {
+      accountId: 'a', gameAccountKey: 'uid:293143', eggGameId: 3062, egg: patrolEgg(), now: 1000,
+    };
+    const normal = recordBirthFromHomeEgg(stateOf(), input);
+    expect(normal.birthLog?.[0].greenNest).toBe(false);
+
+    const academyEgg = recordBirthFromHomeEgg(stateOf(), { ...input, egg: patrolEgg({ nestConfigId: 1001072 }) });
+    expect(academyEgg.birthLog?.[0].greenNest).toBe(true);
+
+    const academyParent = recordBirthFromHomeEgg(stateOf(), {
+      ...input, egg: patrolEgg({ mother: parent('mother', { nestConfigId: 1001072 }) }),
+    });
+    expect(academyParent.birthLog?.[0].greenNest).toBe(true);
+  });
+
+  test('2026-12-19 旧记录缺 greenNest 刷新补 false/true；已有 false 不被后续 true 覆盖', () => {
+    const input = {
+      accountId: 'a', gameAccountKey: 'uid:293143', eggGameId: 3062, egg: patrolEgg(), now: 1000,
+    };
+    const base = recordBirthFromHomeEgg(stateOf(), input);
+    const withoutFlag = {
+      ...base,
+      birthLog: base.birthLog!.map(({ greenNest, ...rest }) => rest),
+    };
+
+    const filledFalse = recordBirthFromHomeEgg(withoutFlag, { ...input, now: 2000 });
+    expect(filledFalse.birthLog?.[0]).toMatchObject({ greenNest: false, lastConfirmedAt: 2000 });
+
+    const filledTrue = recordBirthFromHomeEgg(withoutFlag, {
+      ...input, egg: patrolEgg({ nestConfigId: 1001072 }), now: 2000,
+    });
+    expect(filledTrue.birthLog?.[0].greenNest).toBe(true);
+
+    const optedOut = {
+      ...base,
+      birthLog: base.birthLog!.map(record => ({ ...record, greenNest: false })),
+    };
+    const kept = recordBirthFromHomeEgg(optedOut, {
+      ...input, egg: patrolEgg({ nestConfigId: 1001072 }), now: 3000,
+    });
+    expect(kept.birthLog?.[0].greenNest).toBe(false);
+  });
+
+  test('2026-12-19 recordBirthFromPatrol 复用同一 helper：名称与显式布尔同时生效', () => {
+    const nameIndex: EggLabelIndex = {
+      bodySizeByGameId: new Map([[3062, { small: 50, big: 60 }]]),
+      natureNameById: new Map([[12, '固执']]),
+      speciesNameByGameId: new Map([[3062, '小独角兽']]),
+    };
+    const state = recordBirthFromPatrol(stateOf(), task, produced('egg-1'), patrolEgg(), 1000, nameIndex);
+    expect(state.birthLog?.[0].greenNest).toBe(false);
+    expect(state.birthLog?.[0].parents.mother?.name).toBe('小独角兽');
+    expect(state.birthLog?.[0].parents.fathers?.[0]?.name).toBe('小独角兽');
   });
 });
 

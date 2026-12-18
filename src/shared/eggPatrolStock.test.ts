@@ -562,4 +562,57 @@ describe('recordIngestedHomeEggs 写生蛋记录并触发自动标注', () => {
     });
     expect(manualResult.state.birthLog?.some(record => record.matchedEggId === 'bag-manual')).toBe(false);
   });
+
+  test('2026-12-19 ingest 生蛋记录与家园蛋行都带父母名称；普通蛋 greenNest=false、绿窝 true', () => {
+    const namedIndex: EggLabelIndex = {
+      ...labelIndex,
+      speciesNameByGameId: new Map([[3062, '小独角兽'], [3744, '火红尾']]),
+    };
+    const normal = recordIngestedHomeEggs(
+      emptyEggWorkflow(), 'b', '293143', [{ egg: labeledEgg, eggGameId: 3062 }], 1000, namedIndex,
+    );
+    expect(normal.state.eggs[0]).toMatchObject({
+      greenNest: false,
+      parents: {
+        mother: { name: '小独角兽' },
+        fathers: [{ name: '火红尾' }],
+      },
+    });
+    expect(normal.state.birthLog?.[0]).toMatchObject({
+      greenNest: false,
+      parents: {
+        mother: { name: '小独角兽' },
+        fathers: [{ name: '火红尾' }],
+      },
+    });
+
+    const academy: PatrolEgg = {
+      ...labeledEgg,
+      mother: { ...labeledEgg.mother!, nestConfigId: 1001072 },
+      fathers: [{ ...labeledEgg.fathers[0], nestConfigId: 1001071 }],
+    };
+    const green = recordIngestedHomeEggs(
+      emptyEggWorkflow(), 'b', '293143', [{ egg: academy, eggGameId: 3062 }], 1000, namedIndex,
+    );
+    expect(green.state.eggs[0]).toMatchObject({
+      greenNest: true,
+      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+    });
+    expect(green.state.birthLog?.[0]).toMatchObject({
+      greenNest: true,
+      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+    });
+  });
+
+  test('2026-12-19 recordPatrolProducedEgg 的蛋行父母名称也由同一个 index 填入', () => {
+    const namedIndex: EggLabelIndex = {
+      ...labelIndex,
+      speciesNameByGameId: new Map([[3062, '小独角兽'], [3744, '火红尾']]),
+    };
+    const state = recordPatrolProducedEgg(emptyEggWorkflow(), task, produced, egg, 1000, namedIndex);
+    expect(state.eggs[0]).toMatchObject({
+      greenNest: false,
+      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+    });
+  });
 });

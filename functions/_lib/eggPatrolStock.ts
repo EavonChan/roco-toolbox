@@ -62,7 +62,7 @@ export async function recordProducedPatrolEggs(
       }
     }
     for (const input of inputs) {
-      state = recordPatrolProducedEgg(state, input.task, input.observation, input.egg, now);
+      state = recordPatrolProducedEgg(state, input.task, input.observation, input.egg, now, index);
       if (input.observation.status === 'produced' && input.observation.actorId === input.egg.actorId) {
         state = recordBirthFromHomeEgg(state, {
           accountId: input.task.producerAccountId,

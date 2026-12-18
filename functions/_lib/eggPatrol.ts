@@ -29,6 +29,7 @@ export function eggGameIdOfSpecies(speciesGameId: number | null): number | undef
 export const eggLabelIndex: EggLabelIndex = {
   bodySizeByGameId: patrolIndex.bodySizeByGameId,
   natureNameById: patrolIndex.natureNameById,
+  speciesNameByGameId: new Map(catalogSpecies.map(entry => [entry.gameId, entry.name])),
 };
 
 const INTERVAL = 1800000;
@@ -197,7 +198,7 @@ export async function runEggPatrol(env: Env, now: number, fetcher: typeof fetch 
             uid: cache.uid,
             actorIds: presentActorIds,
             nestKeys: presentNestKeys,
-          }, patrolIndex);
+          }, eggLabelIndex);
         } catch (error) {
           // 单个小组撞容量不打断本轮巡查：其它小组照常入库，已产生的提醒/计数保留，
           // 由 handleEggBotBridge 返回 200 + stock-full 让机器人显示可读原因。
