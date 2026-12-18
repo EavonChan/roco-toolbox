@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { handleEggBotBridge } from './eggBotBridge';
-import { createGroupState } from './eggGroupState';
+import { createGroupState, loadGroupState } from './eggGroupState';
 import type { Env } from './util';
-import { emptyEggWorkflow } from '../../src/shared/eggWorkflow';
+import { emptyEggWorkflow, type WorkflowEgg } from '../../src/shared/eggWorkflow';
+import type { BirthRecord } from '../../src/shared/birthLog';
+import { pendingLabelEggIds } from '../../src/shared/eggLabeling';
 import { asD1, openFullDb, type SqliteDatabase } from './market/testing/sqliteD1';
 
 const TOKEN = 'test-token-0123456789abcdef';
@@ -50,6 +52,86 @@ async function openSeededDb(): Promise<SqliteDatabase> {
   await createGroupState(asD1(db), { groupId: 'g1', state: emptyEggWorkflow(), now: NOW });
   return db;
 }
+
+type SceneEggSpec = {
+  actorId: string;
+  nestId: string;
+  motherSpecies?: number;
+  motherNature?: number;
+  nestConfigId?: number;
+};
+
+/** 可造多颗蛋的完整家园场景（snapshot_status=valid + egg_count 与 eggs 长度一致）。 */
+function sceneWithEggs(specs: readonly SceneEggSpec[]) {
+  return {
+    code: 0,
+    data: {
+      home_scene_info: {
+        snapshot_status: 'valid',
+        egg_count: specs.length,
+        eggs: specs.map((spec) => ({
+          actor_id: spec.actorId,
+          nest_furniture_guid: spec.nestId,
+          ...(spec.nestConfigId !== undefined ? { nest_furniture_config_id: spec.nestConfigId } : {}),
+          mother_candidate: {
+            pet_gid: `mother-${spec.actorId}`,
+            pet_cfg_id: spec.motherSpecies ?? 3001,
+            nature: spec.motherNature ?? 2,
+            voice: 100,
+          },
+          father_candidates: [{
+            pet_gid: `father-${spec.actorId}`,
+            pet_cfg_id: 3004,
+            nature: 2,
+            voice: 100,
+          }],
+          biological_parentage_confirmed: true,
+        })),
+        home_pets: specs.flatMap((spec) => [
+          { pet_gid: `mother-${spec.actorId}`, pet_cfg_id: spec.motherSpecies ?? 3001, weight: 55_348 },
+          { pet_gid: `father-${spec.actorId}`, pet_cfg_id: 3004, weight: 30_257 },
+        ]),
+        breeding_pairs: [],
+      },
+    },
+  };
+}
+
+const bagEgg = (id: string, overrides: Partial<WorkflowEgg> = {}): WorkflowEgg => ({
+  id,
+  accountId: 'acc-seller',
+  gameAccountKey: 'uid:100001',
+  eggGameId: 3001,
+  nature: '',
+  body: 'unknown',
+  voice: 'unknown',
+  provenance: 'self-bred',
+  confidence: 'unknown',
+  status: 'available',
+  listed: false,
+  location: 'bag',
+  labelSource: 'unknown',
+  ...overrides,
+});
+
+const takenRecord = (id: string, motherId: string, motherNature: string): BirthRecord => ({
+  id,
+  accountId: 'acc-seller',
+  gameAccountKey: 'uid:100001',
+  eggGameId: 3001,
+  actorId: `actor-${id}`,
+  nestKey: `nest-${id}`,
+  parents: {
+    mother: { id: motherId, gameId: 3001, name: '', nature: motherNature, body: '大块头', voice: '+100' },
+    fathers: [{ id: `father-${id}`, gameId: 3004, name: '', nature: '固执', body: '大块头', voice: '+100' }],
+    confirmed: true,
+  },
+  firstSeenAt: 10,
+  lastConfirmedAt: 20,
+  takenAt: 20,
+  takenAtSource: 'patrol',
+  takenAtApprox: true,
+});
 
 describe('egg-bot ingest（状态拆表后）', () => {
   test('adds a reported home egg into the group stock（写入子表，meta 不再含 eggs）', async () => {
@@ -169,5 +251,198 @@ describe('egg-bot ingest（状态拆表后）', () => {
       .get() as { n: number };
     expect(Number(count.n)).toBe(0);
     db.close();
+  });
+
+  /* ---------------- 2026-12-18 生蛋记录 + 自动标注 ---------------- */
+
+  test('ingest 新场景 4 颗：meta birthLog 4 条、子表 4 行；同场景不重复，31 分钟后刷新 lastConfirmedAt', async () => {
+    const db = await openSeededDb();
+    const bigPayload = { ...payload, scene: sceneWithEggs([
+      { actorId: 'egg-a', nestId: 'nest-a', nestConfigId: 1001072 },
+      { actorId: 'egg-b', nestId: 'nest-b' },
+      { actorId: 'egg-c', nestId: 'nest-c' },
+      { actorId: 'egg-d', nestId: 'nest-d' },
+    ]) };
+
+    const first = await handleEggBotBridge(ingestRequest(bigPayload), envFor(db), 1000);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ ok: true, written: 4, labeled: 0, seen: 4 });
+
+    const loaded = await loadGroupState(asD1(db), 'g1');
+    expect(loaded?.state.eggs.filter(egg => egg.location === 'home')).toHaveLength(4);
+    expect(loaded?.state.birthLog).toHaveLength(4);
+    for (const record of loaded!.state.birthLog!) {
+      expect(record).toMatchObject({
+        accountId: 'acc-seller',
+        gameAccountKey: 'uid:100001',
+        eggGameId: 3001,
+        firstSeenAt: 1000,
+        lastConfirmedAt: 1000,
+      });
+      expect(record.id).toBe(`birth:${JSON.stringify(['uid:100001', record.actorId, 1000])}`);
+      expect(record.parents.mother).toMatchObject({ id: `mother-${record.actorId}`, gameId: 3001 });
+      expect(record.parents.fathers?.[0]).toMatchObject({ id: `father-${record.actorId}`, gameId: 3004 });
+    }
+    expect(loaded?.state.birthLog?.find(record => record.actorId === 'egg-a')?.greenNest).toBe(true);
+    expect(loaded?.state.birthLog?.find(record => record.actorId === 'egg-b')?.greenNest).toBeUndefined();
+
+    const meta = db.prepare("SELECT version, state_json FROM egg_matching_groups WHERE group_id = 'g1'")
+      .get() as { version: number; state_json: string };
+    const metaState = JSON.parse(meta.state_json) as { birthLog?: unknown[]; eggs?: unknown };
+    expect(metaState.birthLog).toHaveLength(4);
+    expect(metaState.eggs).toBeUndefined();
+    expect(Number(meta.version)).toBe(1);
+    const rows = db.prepare("SELECT COUNT(*) AS n FROM egg_matching_group_eggs WHERE group_id = 'g1'").get() as { n: number };
+    expect(Number(rows.n)).toBe(4);
+
+    // 同一场景 60 秒后再报：不重复新增、不写库（version 不 +1）
+    const same = await handleEggBotBridge(ingestRequest(bigPayload), envFor(db), 1000 + 60_000);
+    expect(await same.json()).toMatchObject({ ok: true, written: 0, seen: 4 });
+    expect(Number((db.prepare("SELECT version FROM egg_matching_groups WHERE group_id = 'g1'").get() as { version: number }).version)).toBe(1);
+
+    // 31 分钟后同场景再报：不重复新增，生蛋记录 lastConfirmedAt 刷新
+    const later = await handleEggBotBridge(ingestRequest(bigPayload), envFor(db), 1000 + 31 * 60_000);
+    expect(await later.json()).toMatchObject({ ok: true, written: 0, seen: 4 });
+    const after = JSON.parse((db.prepare("SELECT state_json FROM egg_matching_groups WHERE group_id = 'g1'").get() as { state_json: string }).state_json) as { birthLog: Array<Record<string, unknown>> };
+    expect(after.birthLog).toHaveLength(4);
+    for (const record of after.birthLog) {
+      expect(record.firstSeenAt).toBe(1000);
+      expect(record.lastConfirmedAt).toBe(1000 + 31 * 60_000);
+    }
+    db.close();
+  });
+
+  test('完整场景蛋消失 → birthLog 标已取走；不同 actorId 重现新增；不完整场景不误标', async () => {
+    const db = await openSeededDb();
+    const firstPayload = { ...payload, scene: sceneWithEggs([{ actorId: 'egg-1', nestId: 'nest-1' }]) };
+    const first = await handleEggBotBridge(ingestRequest(firstPayload), envFor(db), 1000);
+    expect(await first.json()).toMatchObject({ ok: true, written: 1, seen: 1 });
+
+    // 不完整场景：bridge 直接拒绝，birthLog 不被误标已取走
+    const partial = {
+      ...payload,
+      scene: {
+        ...sceneWithEggs([{ actorId: 'egg-1', nestId: 'nest-1' }]),
+        data: { home_scene_info: { ...sceneWithEggs([{ actorId: 'egg-1', nestId: 'nest-1' }]).data.home_scene_info, snapshot_status: 'partial' } },
+      },
+    };
+    const rejected = await handleEggBotBridge(ingestRequest(partial), envFor(db), 1500);
+    expect(await rejected.json()).toMatchObject({ ok: false, error: '家园场景还没准备好，请稍后再试' });
+    expect((await loadGroupState(asD1(db), 'g1'))?.state.birthLog?.[0].takenAt).toBeUndefined();
+
+    // 完整空场景：当前未取走记录标已取走（takenAt 为巡查发现，approx）
+    const gone = await handleEggBotBridge(
+      ingestRequest({ ...payload, scene: sceneWithEggs([]) }), envFor(db), 2000,
+    );
+    expect(await gone.json()).toMatchObject({ ok: true, written: 0, labeled: 0, seen: 0 });
+    const afterGone = await loadGroupState(asD1(db), 'g1');
+    expect(afterGone?.state.birthLog).toHaveLength(1);
+    expect(afterGone?.state.birthLog?.[0]).toMatchObject({
+      actorId: 'egg-1', takenAt: 2000, takenAtSource: 'patrol', takenAtApprox: true,
+    });
+
+    // 同一窝位再来一颗不同 actorId 的蛋：旧记录保留已取走，新记录新建且未取走
+    const reborn = await handleEggBotBridge(
+      ingestRequest({ ...payload, scene: sceneWithEggs([{ actorId: 'egg-2', nestId: 'nest-1' }]) }), envFor(db), 3000,
+    );
+    expect(await reborn.json()).toMatchObject({ ok: true, written: 1, seen: 1 });
+    const afterReborn = await loadGroupState(asD1(db), 'g1');
+    expect(afterReborn?.state.birthLog).toHaveLength(2);
+    expect(afterReborn?.state.birthLog?.[0]).toMatchObject({
+      actorId: 'egg-1', takenAt: 2000, takenAtSource: 'patrol', takenAtApprox: true,
+    });
+    expect(afterReborn?.state.birthLog?.[1]).toMatchObject({
+      actorId: 'egg-2', eggGameId: 3001, firstSeenAt: 3000, lastConfirmedAt: 3000,
+    });
+    expect(afterReborn?.state.birthLog?.[1].takenAt).toBeUndefined();
+    db.close();
+  });
+
+  test('ingest 联动自动标注：候选唯一 → 标背包蛋（system + parents + birthRecordId + matchedEggId），待标注移除', async () => {
+    const db = openFullDb();
+    const initial = { ...emptyEggWorkflow(), eggs: [bagEgg('bag-1')] };
+    await createGroupState(asD1(db), { groupId: 'g1', state: initial, now: NOW });
+    const oneEgg = { ...payload, scene: sceneWithEggs([{ actorId: 'egg-auto', nestId: 'nest-auto' }]) };
+
+    const first = await handleEggBotBridge(ingestRequest(oneEgg), envFor(db), 1000);
+    expect(await first.json()).toMatchObject({ ok: true, written: 1, labeled: 0, seen: 1 });
+    const afterFirst = await loadGroupState(asD1(db), 'g1');
+    expect(afterFirst?.state.birthLog).toHaveLength(1);
+    expect(afterFirst?.state.birthLog?.[0]).toMatchObject({
+      actorId: 'egg-auto', firstSeenAt: 1000, lastConfirmedAt: 1000,
+    });
+    expect(afterFirst?.state.birthLog?.[0].takenAt).toBeUndefined();
+    expect(afterFirst?.state.eggs.find(egg => egg.id === 'bag-1')).toMatchObject({ labelSource: 'unknown' });
+
+    // 下一轮完整空场景：记录标已取走，背包蛋命中唯一候选 → 自动标注
+    const gone = await handleEggBotBridge(
+      ingestRequest({ ...payload, scene: sceneWithEggs([]) }), envFor(db), 2000,
+    );
+    expect(await gone.json()).toMatchObject({ ok: true, written: 0, labeled: 1, seen: 0 });
+    const after = await loadGroupState(asD1(db), 'g1');
+    const record = after!.state.birthLog![0];
+    expect(record).toMatchObject({
+      takenAt: 2000, takenAtSource: 'patrol', takenAtApprox: true, matchedEggId: 'bag-1',
+    });
+    const bag = after!.state.eggs.find(egg => egg.id === 'bag-1');
+    expect(bag).toMatchObject({
+      labelSource: 'system',
+      confidence: 'system',
+      birthRecordId: record.id,
+    });
+    expect(bag?.parents?.mother?.id).toBe('mother-egg-auto');
+    expect(bag?.nature).not.toBe('');
+    expect(pendingLabelEggIds(after!.state, 'acc-seller', 'uid:100001')).not.toContain('bag-1');
+    db.close();
+  });
+
+  test('ingest 自动标注：候选不唯一仍待标注；手动标注蛋不被覆盖', async () => {
+    // 候选不唯一：两条结论冲突的已取走记录 + 一颗未标注背包蛋
+    const conflictDb = openFullDb();
+    await createGroupState(asD1(conflictDb), {
+      groupId: 'g1',
+      state: {
+        ...emptyEggWorkflow(),
+        eggs: [bagEgg('bag-pending')],
+        birthLog: [
+          takenRecord('r1', 'mother-1', '固执'),
+          takenRecord('r2', 'mother-2', '开朗'),
+        ],
+      },
+      now: NOW,
+    });
+    const pendingResp = await handleEggBotBridge(
+      ingestRequest({ ...payload, scene: sceneWithEggs([]) }), envFor(conflictDb), 1000,
+    );
+    expect(await pendingResp.json()).toMatchObject({ ok: true, written: 0, labeled: 0, seen: 0 });
+    const pendingState = await loadGroupState(asD1(conflictDb), 'g1');
+    expect(pendingState?.state.eggs.find(egg => egg.id === 'bag-pending')).toMatchObject({ labelSource: 'unknown' });
+    expect(pendingState?.state.birthLog?.every(record => record.matchedEggId === undefined)).toBe(true);
+    expect(pendingLabelEggIds(pendingState!.state, 'acc-seller', 'uid:100001')).toContain('bag-pending');
+    conflictDb.close();
+
+    // 手动标注蛋：即使候选唯一也不能被自动标注覆盖
+    const manualDb = openFullDb();
+    await createGroupState(asD1(manualDb), {
+      groupId: 'g1',
+      state: {
+        ...emptyEggWorkflow(),
+        eggs: [bagEgg('bag-manual', {
+          labelSource: 'manual', confidence: 'manual', nature: '开朗', body: '大块头', voice: '婉转声',
+        })],
+        birthLog: [takenRecord('r1', 'mother-1', '固执')],
+      },
+      now: NOW,
+    });
+    const manualResp = await handleEggBotBridge(
+      ingestRequest({ ...payload, scene: sceneWithEggs([]) }), envFor(manualDb), 1000,
+    );
+    expect(await manualResp.json()).toMatchObject({ ok: true, written: 0, labeled: 0, seen: 0 });
+    const manualState = await loadGroupState(asD1(manualDb), 'g1');
+    expect(manualState?.state.eggs.find(egg => egg.id === 'bag-manual')).toMatchObject({
+      labelSource: 'manual', confidence: 'manual', nature: '开朗', body: '大块头', voice: '婉转声',
+    });
+    expect(manualState?.state.birthLog?.[0].matchedEggId).toBeUndefined();
+    manualDb.close();
   });
 });

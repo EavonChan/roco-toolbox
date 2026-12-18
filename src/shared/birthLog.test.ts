@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from './eggWorkflow';
 import type { PatrolEgg, PatrolObservation, PatrolParent, PatrolTask } from './eggPatrol';
 import {
-  backfillBirthTakenAt, deleteBirthRecord, markBirthDeparted, recordBirthFromPatrol, type BirthRecord,
+  backfillBirthTakenAt, deleteBirthRecord, markBirthDeparted, recordBirthFromHomeEgg, recordBirthFromPatrol, type BirthRecord,
 } from './birthLog';
 
 const task: PatrolTask = {
@@ -83,6 +83,35 @@ describe('B. 生蛋记录（只增不减）', () => {
     const next = deleteBirthRecord(state, 'a', 'r1');
     expect(next.birthLog?.map(record => record.id)).toEqual(['r2']);
     expect(next.eggs).toEqual(eggs);
+  });
+
+  test('2026-12-18 recordBirthFromHomeEgg：新人可复用、同窝换物种先收口旧记录、可按间隔节流确认时间', () => {
+    const input = {
+      accountId: 'a', gameAccountKey: 'uid:293143', eggGameId: 3062, egg: patrolEgg(), now: 1000,
+    };
+    let state = recordBirthFromHomeEgg(stateOf(), input);
+    expect(state.birthLog).toHaveLength(1);
+    expect(state.birthLog?.[0]).toMatchObject({
+      id: `birth:${JSON.stringify(['uid:293143', 'egg-1', 1000])}`,
+      accountId: 'a', gameAccountKey: 'uid:293143', eggGameId: 3062, actorId: 'egg-1', nestKey: 'nest-1',
+      firstSeenAt: 1000, lastConfirmedAt: 1000,
+    });
+    // 默认每次都刷新确认时间，不新建
+    state = recordBirthFromHomeEgg(state, { ...input, now: 2000 });
+    expect(state.birthLog).toHaveLength(1);
+    expect(state.birthLog?.[0].lastConfirmedAt).toBe(2000);
+    // 传 minConfirmRefreshMs 时节流：间隔不够返回同一个 state
+    const throttled = recordBirthFromHomeEgg(state, { ...input, now: 2000 + 60_000 }, undefined, { minConfirmRefreshMs: 30 * 60_000 });
+    expect(throttled).toBe(state);
+    // 同一窝位换了物种 → 旧记录按巡查发现收口，再新增一条
+    const changed = recordBirthFromHomeEgg(state, {
+      ...input, eggGameId: 3001, egg: patrolEgg({ actorId: 'egg-2' }), now: 3000,
+    });
+    expect(changed.birthLog).toHaveLength(2);
+    expect(changed.birthLog?.[0]).toMatchObject({
+      id: state.birthLog![0].id, takenAt: 3000, takenAtSource: 'patrol', takenAtApprox: true,
+    });
+    expect(changed.birthLog?.[1]).toMatchObject({ actorId: 'egg-2', eggGameId: 3001, firstSeenAt: 3000 });
   });
 });
 

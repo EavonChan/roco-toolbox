@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { handleEggBotBridge } from './eggBotBridge';
 import { EGG_STATE_MAX_BYTES } from './eggStateCapacity';
 import type { Env } from './util';
-import { emptyEggWorkflow } from '../../src/shared/eggWorkflow';
+import { emptyEggWorkflow, type WorkflowEgg } from '../../src/shared/eggWorkflow';
 
 /** Vite/vitest 不认 `node:sqlite` 这个新内建模块，用 Node 22+ 的 getBuiltinModule 直接取。 */
 interface SqliteStatement {
@@ -31,7 +31,7 @@ const DatabaseSync = sqlite.DatabaseSync;
 const TOKEN = 'test-token-0123456789abcdef';
 const TIME = Date.parse('2026-11-16T08:00:00+08:00');
 
-function stateJsonWith(fillerLength: number): string {
+function stateJsonWith(fillerLength: number, eggs: readonly WorkflowEgg[] = []): string {
   const line = {
     eggGameId: 3062, nature: '固执', body: '', voice: '', gameAccountKey: 'uid:293143',
     motherId: 'capture_293143_64299', fatherId: 'capture_293143_64037',
@@ -42,8 +42,26 @@ function stateJsonWith(fillerLength: number): string {
     give: { id: 'line', accountId: 'b', eggGameId: 3062, nature: '固执', body: '', voice: '', status: 'reserved' },
     receive: null,
   };
-  return JSON.stringify({ ...emptyEggWorkflow(), trades: [trade], filler: 'x'.repeat(fillerLength) });
+  return JSON.stringify({
+    ...emptyEggWorkflow(), trades: [trade], ...(eggs.length ? { eggs } : {}), filler: 'x'.repeat(fillerLength),
+  });
 }
+
+const tickBagEgg: WorkflowEgg = {
+  id: 'bag-tick-1',
+  accountId: 'b',
+  gameAccountKey: 'uid:293143',
+  eggGameId: 3062,
+  nature: '',
+  body: 'unknown',
+  voice: 'unknown',
+  provenance: 'self-bred',
+  confidence: 'unknown',
+  status: 'available',
+  listed: false,
+  location: 'bag',
+  labelSource: 'unknown',
+};
 
 const scene = (ids: string[]) => ({
   code: 0,
@@ -171,6 +189,71 @@ describe('egg-bot tick state capacity (2026-12-18)', () => {
     expect(stored).toBe(initialJson);
     const eggs = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=?').all('g') as Array<{ data_json: string }>;
     expect(eggs).toHaveLength(0);
+    db.sql.close();
+  });
+
+  test('tick 巡查产出写 birthLog 到 meta（子表 1 行），字段/父母/窝位齐全', async () => {
+    const db = database(stateJsonWith(0));
+    const response = await handleEggBotBridge(tickRequest(), db.env, TIME, async () => Response.json(scene(['egg1'])));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, queried: 1, queued: 1 });
+
+    const metaRow = db.sql.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?').get('g') as { state_json: string };
+    const meta = JSON.parse(metaRow.state_json) as { birthLog?: Array<Record<string, unknown>>; eggs?: unknown };
+    expect(meta.eggs).toBeUndefined();
+    expect(meta.birthLog).toHaveLength(1);
+    expect(meta.birthLog?.[0]).toMatchObject({
+      id: `birth:${JSON.stringify(['uid:293143', 'egg1', TIME])}`,
+      accountId: 'b',
+      gameAccountKey: 'uid:293143',
+      eggGameId: 3062,
+      actorId: 'egg1',
+      nestKey: '5170452278714212143',
+      firstSeenAt: TIME,
+      lastConfirmedAt: TIME,
+    });
+    expect((meta.birthLog?.[0].parents as { mother?: { id?: string } }).mother?.id).toBe('64299');
+    expect(new TextEncoder().encode(metaRow.state_json).byteLength).toBeLessThan(EGG_STATE_MAX_BYTES);
+    const eggs = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=?').all('g') as Array<{ data_json: string }>;
+    expect(eggs).toHaveLength(1);
+    expect(JSON.parse(eggs[0].data_json)).toMatchObject({ location: 'home', eggGameId: 3062 });
+    db.sql.close();
+  });
+
+  test('tick 完整空场景：birthLog 标已取走 + 自动标注背包蛋（meta/子表都正确）', async () => {
+    const db = database(stateJsonWith(0));
+    db.sql.prepare(`INSERT INTO egg_matching_group_eggs(group_id, account_id, egg_id, ord, data_json)
+      VALUES (?,?,?,?,?)`).run('g', 'b', 'bag-tick-1', 0, JSON.stringify(tickBagEgg));
+    const firstTime = TIME;
+    const first = await handleEggBotBridge(tickRequest(), db.env, firstTime, async () => Response.json(scene(['egg1'])));
+    expect(await first.json()).toMatchObject({ ok: true, queried: 1, queued: 1 });
+    const afterFirst = db.sql.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?').get('g') as { state_json: string };
+    const firstMeta = JSON.parse(afterFirst.state_json) as { birthLog?: Array<Record<string, unknown>> };
+    expect(firstMeta.birthLog).toHaveLength(1);
+    expect(firstMeta.birthLog?.[0].takenAt).toBeUndefined();
+    const bagBefore = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=? AND egg_id=?').get('g', 'bag-tick-1') as { data_json: string };
+    expect(JSON.parse(bagBefore.data_json)).toMatchObject({ labelSource: 'unknown' });
+
+    // 31 分钟后（缓存到期）空场景：记录了蛋不在家园 → birthLog takenAt + autoLabel 背包蛋
+    const secondTime = firstTime + 31 * 60_000;
+    const second = await handleEggBotBridge(tickRequest(), db.env, secondTime, async () => Response.json(scene([])));
+    expect(second.status).toBe(200);
+    expect(await second.json()).toMatchObject({ ok: true, queried: 1, queued: 0 });
+
+    const metaRow = db.sql.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?').get('g') as { state_json: string };
+    const meta = JSON.parse(metaRow.state_json) as { birthLog?: Array<Record<string, unknown>> };
+    expect(meta.birthLog?.[0]).toMatchObject({
+      actorId: 'egg1',
+      takenAt: secondTime,
+      takenAtSource: 'patrol',
+      takenAtApprox: true,
+      matchedEggId: 'bag-tick-1',
+    });
+    const bagAfter = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=? AND egg_id=?').get('g', 'bag-tick-1') as { data_json: string };
+    const bag = JSON.parse(bagAfter.data_json) as { labelSource?: string; birthRecordId?: string; parents?: { mother?: { id?: string } }; nature?: string };
+    expect(bag).toMatchObject({ labelSource: 'system', birthRecordId: meta.birthLog?.[0].id });
+    expect(bag.parents?.mother?.id).toBe('64299');
+    expect(bag.nature).not.toBe('');
     db.sql.close();
   });
 });
