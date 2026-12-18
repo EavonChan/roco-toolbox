@@ -1,0 +1,198 @@
+{
+  "base": "http://127.0.0.1:5173",
+  "failed": false,
+  "results": [
+    {
+      "name": "390x844-portrait",
+      "width": 390,
+      "height": 844,
+      "kind": "portrait",
+      "shots": [
+        "390x844-portrait.png"
+      ],
+      "initial": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "media": {
+          "landscape": false,
+          "phoneLandscape": false,
+          "wideLandscape": false
+        },
+        "toggle": {
+          "count": 1,
+          "text": "编号蛋组",
+          "rect": {
+            "x": 234,
+            "y": 194,
+            "width": 70,
+            "height": 27
+          },
+          "heightPressed": null,
+          "weightPressed": null,
+          "numberExists": true,
+          "eggGroupExists": true
+        },
+        "firstCard": {
+          "portrait": true,
+          "labelMetric": null,
+          "details": "高—",
+          "eggGroups": false
+        },
+        "cardCount": 5
+      },
+      "issues": []
+    },
+    {
+      "name": "844x390-phone-landscape",
+      "width": 844,
+      "height": 390,
+      "kind": "landscape",
+      "shots": [
+        "844x390-default-height.png",
+        "844x390-weight.png"
+      ],
+      "initial": {
+        "viewport": {
+          "width": 844,
+          "height": 390
+        },
+        "media": {
+          "landscape": true,
+          "phoneLandscape": true,
+          "wideLandscape": false
+        },
+        "toggle": {
+          "count": 1,
+          "text": "身高体重",
+          "rect": {
+            "x": 627.1,
+            "y": 41.6,
+            "width": 57.6,
+            "height": 35.8
+          },
+          "heightPressed": "true",
+          "weightPressed": "false",
+          "numberExists": false,
+          "eggGroupExists": false
+        },
+        "firstCard": {
+          "portrait": false,
+          "labelMetric": "高—",
+          "details": "重98.4%",
+          "eggGroups": false
+        },
+        "cardCount": 5
+      },
+      "switched": {
+        "viewport": {
+          "width": 844,
+          "height": 390
+        },
+        "media": {
+          "landscape": true,
+          "phoneLandscape": true,
+          "wideLandscape": false
+        },
+        "toggle": {
+          "count": 1,
+          "text": "身高体重",
+          "rect": {
+            "x": 627.1,
+            "y": 41.6,
+            "width": 57.6,
+            "height": 35.8
+          },
+          "heightPressed": "false",
+          "weightPressed": "true",
+          "numberExists": false,
+          "eggGroupExists": false
+        },
+        "firstCard": {
+          "portrait": false,
+          "labelMetric": "重98.4%",
+          "details": "高—",
+          "eggGroups": false
+        },
+        "cardCount": 5
+      },
+      "issues": []
+    },
+    {
+      "name": "1180x820-wide-landscape",
+      "width": 1180,
+      "height": 820,
+      "kind": "landscape",
+      "shots": [
+        "1180x820-default-height.png",
+        "1180x820-weight.png"
+      ],
+      "initial": {
+        "viewport": {
+          "width": 1180,
+          "height": 820
+        },
+        "media": {
+          "landscape": true,
+          "phoneLandscape": false,
+          "wideLandscape": true
+        },
+        "toggle": {
+          "count": 1,
+          "text": "身高体重",
+          "rect": {
+            "x": 947.5,
+            "y": 81.5,
+            "width": 77.6,
+            "height": 35.8
+          },
+          "heightPressed": "true",
+          "weightPressed": "false",
+          "numberExists": false,
+          "eggGroupExists": false
+        },
+        "firstCard": {
+          "portrait": false,
+          "labelMetric": "高—",
+          "details": "重98.4%",
+          "eggGroups": false
+        },
+        "cardCount": 5
+      },
+      "switched": {
+        "viewport": {
+          "width": 1180,
+          "height": 820
+        },
+        "media": {
+          "landscape": true,
+          "phoneLandscape": false,
+          "wideLandscape": true
+        },
+        "toggle": {
+          "count": 1,
+          "text": "身高体重",
+          "rect": {
+            "x": 947.5,
+            "y": 81.5,
+            "width": 77.6,
+            "height": 35.8
+          },
+          "heightPressed": "false",
+          "weightPressed": "true",
+          "numberExists": false,
+          "eggGroupExists": false
+        },
+        "firstCard": {
+          "portrait": false,
+          "labelMetric": "重98.4%",
+          "details": "高—",
+          "eggGroups": false
+        },
+        "cardCount": 5
+      },
+      "issues": []
+    }
+  ]
+}
