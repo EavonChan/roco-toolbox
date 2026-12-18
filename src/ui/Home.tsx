@@ -528,7 +528,7 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
               ‹ 返回
             </button>
             <h1 className={`${TITLE} home-stock-title min-w-0 shrink-0`} data-testid="home-title">
-              我的蛋仓
+              生蛋记录
             </h1>
             {/* 角色筛选挂在标题后面（2026-11-23 用户口径）；选择器本体由蛋仓屏挂进来 */}
             <span
@@ -547,7 +547,7 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
             className="min-h-[28px] shrink-0 rounded-lg border border-slate-200 px-2 text-xs font-medium text-slate-600"
             data-testid="home-egg-stock"
           >
-            蛋仓
+            生蛋记录
           </button>
         ) : null}
         <div className="flex shrink-0 items-center gap-1">
