@@ -298,13 +298,13 @@ test('a legacy write overtaken by migration reports an upgrade conflict instead 
 test('oversized group state is rejected atomically without dropping existing history',async()=>{
  const db=database();await call(db,'a');
  const state=JSON.parse(db.sql.prepare("SELECT state_json FROM egg_matching_groups WHERE group_id='g'").get().state_json);
- state.orders[JSON.stringify('archived-account')]=['h'.repeat(1600000)];
+ state.orders[JSON.stringify('archived-account')]=['h'.repeat(1950000)];
  db.sql.prepare("UPDATE egg_matching_groups SET state_json=? WHERE group_id='g'").run(JSON.stringify(state));
  const result=await call(db,'a','POST',{baseVersion:0,action:{type:'publish',demand:{id:'new',eggGameId:3227,natures:[],body:'',voice:'',quantity:1}}});
  assert.equal(result.status,413);
  const after=db.sql.prepare("SELECT version,state_json FROM egg_matching_groups WHERE group_id='g'").get();
  assert.equal(after.version,0);assert.equal(JSON.parse(after.state_json).demands.length,0);
- assert.equal(JSON.parse(after.state_json).orders[JSON.stringify('archived-account')][0].length,1600000);
+ assert.equal(JSON.parse(after.state_json).orders[JSON.stringify('archived-account')][0].length,1950000);
  db.sql.close();
 });
 

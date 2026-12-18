@@ -7,6 +7,7 @@ import {
   type IngestedHomeEgg,
 } from '../../src/shared/eggPatrolStock';
 import type { EggWorkflowState } from '../../src/shared/eggWorkflow';
+import { EGG_STATE_MAX_BYTES, StockCapacityError } from './eggStateCapacity';
 
 interface StateRow {
   version: number;
@@ -68,7 +69,7 @@ export async function recordProducedPatrolEggs(
     }
     if (!changed) return 0;
     const stateJson = JSON.stringify(state);
-    if (new TextEncoder().encode(stateJson).byteLength > 1_500_000) throw new Error('STATE_CAPACITY');
+    if (new TextEncoder().encode(stateJson).byteLength > EGG_STATE_MAX_BYTES) throw new StockCapacityError();
     const result = await db.prepare('UPDATE egg_matching_groups SET state_json=?,version=version+1,updated_at=? WHERE group_id=? AND version=?')
       .bind(stateJson, now, groupId, row.version).run();
     if (result.meta.changes) return state.eggs.length - before;
@@ -100,7 +101,7 @@ export async function recordIngestedHomeEggs(
     const merged = mergeIngestedHomeEggs(state, accountId, uid, eggs, now, index);
     if (merged.state === state) return { written: 0, labeled: 0 };
     const stateJson = JSON.stringify(merged.state);
-    if (new TextEncoder().encode(stateJson).byteLength > 1_500_000) throw new Error('STATE_CAPACITY');
+    if (new TextEncoder().encode(stateJson).byteLength > EGG_STATE_MAX_BYTES) throw new StockCapacityError();
     const result = await db.prepare('UPDATE egg_matching_groups SET state_json=?,version=version+1,updated_at=? WHERE group_id=? AND version=?')
       .bind(stateJson, now, groupId, row.version).run();
     if (result.meta.changes) return { written: merged.written, labeled: merged.labeled };

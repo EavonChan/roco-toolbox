@@ -8,6 +8,7 @@ import type { CollectionDemand, CollectionDemandFeed } from '../../src/shared/co
 import { readPatrolStatus } from './eggPatrolStore';
 import { prepareReminder, readReminderStatus } from './eggReminders';
 import { prepareExchangeNotification } from './eggExchangeNotifications';
+import { EGG_STATE_MAX_BYTES } from './eggStateCapacity';
 
 interface StateRow { version: number; state_json: string }
 
@@ -139,7 +140,7 @@ async function writeStockSyncMerge(input: {
         state: { ...visible, reminders: await readReminderStatus(env.DB, groupId, visible) } });
     }
     const stateJson = JSON.stringify(next);
-    if (new TextEncoder().encode(stateJson).byteLength > 1_500_000) {
+    if (new TextEncoder().encode(stateJson).byteLength > EGG_STATE_MAX_BYTES) {
       return failCode(origin, 413, 'STATE_CAPACITY', '小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
     }
     // stock-sync 不改 trades / demands，锁定表与亲本预留不会变，所以这里不重跑那几条语句
@@ -208,7 +209,7 @@ export async function handleEggMatching(request: Request, env: Env, origin: stri
         state: { ...visible, reminders: await readReminderStatus(env.DB, groupId, visible) } });
     }
     const stateJson=JSON.stringify(next);
-    if(new TextEncoder().encode(stateJson).byteLength>1_500_000)return failCode(origin,413,'STATE_CAPACITY','小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
+    if(new TextEncoder().encode(stateJson).byteLength>EGG_STATE_MAX_BYTES)return failCode(origin,413,'STATE_CAPACITY','小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
     const version = current.version + 1;
     const mutation = crypto.randomUUID();
     const reminder = action.type === 'remind' ? await prepareReminder(env.DB, groupId, next, next.trades.find(t => t.id === action.id)!, accountId, mutation) : null;

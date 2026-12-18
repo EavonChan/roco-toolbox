@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { handleEggBotBridge } from './eggBotBridge';
+import { parsePatrolScene } from '../../src/shared/eggPatrol';
+import { EGG_STATE_MAX_BYTES, StockCapacityError } from './eggStateCapacity';
+import { recordIngestedHomeEggs } from './eggPatrolStock';
 import type { Env } from './util';
 import { emptyEggWorkflow } from '../../src/shared/eggWorkflow';
 
@@ -8,12 +11,15 @@ const TOKEN = 'test-token-0123456789abcdef';
 
 /** 只覆盖 ingest 用到的查询：绑定、成员账号、小组状态读/写。 */
 class FakeDB {
-  state = { version: 1, state_json: JSON.stringify(emptyEggWorkflow()) };
+  state: { version: number; state_json: string };
   updates = 0;
   constructor(private readonly options: {
     binding?: { groupId: string } | null;
     account?: { accountId: string } | null;
-  } = {}) {}
+    initialJson?: string;
+  } = {}) {
+    this.state = { version: 1, state_json: options.initialJson ?? JSON.stringify(emptyEggWorkflow()) };
+  }
 
   prepare(sql: string) {
     const run = async (args: unknown[]) => {
@@ -76,6 +82,12 @@ function envFor(db: FakeDB): Env {
 
 const payload = { uid: '293143', qqGroupId: '1124313894', botId: '2946301083', scene };
 
+/** 接近上限的合成 state_json：`filler` 只用于撑大单行 JSON，不影响 ingest 合并。 */
+const stateJsonWith = (fillerLength: number): string =>
+  JSON.stringify({ ...emptyEggWorkflow(), filler: 'x'.repeat(fillerLength) });
+
+const byteLengthOf = (text: string): number => new TextEncoder().encode(text).byteLength;
+
 describe('egg-bot ingest', () => {
   test('adds a reported home egg into the group stock', async () => {
     const db = new FakeDB({ binding: { groupId: 'g1' }, account: { accountId: 'a1' } });
@@ -133,6 +145,45 @@ describe('egg-bot ingest', () => {
     const db = new FakeDB({ binding: { groupId: 'g1' }, account: { accountId: 'a1' } });
     const response = await handleEggBotBridge(ingestRequest(payload, 'wrong-token'), envFor(db), 1000);
     expect(response.status).toBe(401);
+    expect(db.updates).toBe(0);
+  });
+
+  test('state_json 在旧 1.5MB 与新 1.9MB 之间可以正常合并写入', async () => {
+    const initialJson = stateJsonWith(1_520_000);
+    expect(byteLengthOf(initialJson)).toBeGreaterThan(1_500_000);
+    expect(byteLengthOf(initialJson)).toBeLessThan(EGG_STATE_MAX_BYTES);
+    const db = new FakeDB({ binding: { groupId: 'g1' }, account: { accountId: 'a1' }, initialJson });
+    const response = await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, written: 1, seen: 1 });
+    expect(db.updates).toBe(1);
+    expect(byteLengthOf(db.state.state_json)).toBeLessThan(EGG_STATE_MAX_BYTES);
+  });
+
+  test('接近新上限时合并 1 颗蛋超 1.9MB：返回 200 stock-full，不裸抛 500、不改 state', async () => {
+    const initialJson = stateJsonWith(1_899_700);
+    expect(byteLengthOf(initialJson)).toBeLessThan(EGG_STATE_MAX_BYTES);
+    const db = new FakeDB({ binding: { groupId: 'g1' }, account: { accountId: 'a1' }, initialJson });
+    const response = await handleEggBotBridge(ingestRequest(payload), envFor(db), 1000);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: false,
+      code: 'stock-full',
+      error: '蛋仓数据已满，请联系管理员清理',
+    });
+    expect(db.updates).toBe(0);
+    expect(db.state.state_json).toBe(initialJson);
+  });
+
+  test('recordIngestedHomeEggs 超限抛专用 StockCapacityError（不是裸 Error/STATE_CAPACITY）', async () => {
+    const db = new FakeDB({
+      binding: { groupId: 'g1' }, account: { accountId: 'a1' },
+      initialJson: stateJsonWith(1_899_700),
+    });
+    const egg = parsePatrolScene(scene, 1000).eggs[0];
+    await expect(recordIngestedHomeEggs(
+      db as unknown as D1Database, 'g1', 'a1', '293143', [{ egg, eggGameId: 3001 }], 1000,
+    )).rejects.toBeInstanceOf(StockCapacityError);
     expect(db.updates).toBe(0);
   });
 });
