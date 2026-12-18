@@ -1,7 +1,7 @@
 import { activePatrolTasks, patrolTaskKey, readPatrolStatus, type ActivePatrolTask } from './eggPatrolStore';
 import { eggGameIdOfSpecies, eggLabelIndex, runEggPatrol } from './eggPatrol';
 import { recordIngestedHomeEggs } from './eggPatrolStock';
-import { EggGroupStateCapacityError } from './eggGroupState';
+import { EGG_STATE_FULL_ERROR, StockCapacityError } from './eggStateCapacity';
 import { parsePatrolScene, type PatrolScene } from '../../src/shared/eggPatrol';
 import type { IngestedHomeEgg } from '../../src/shared/eggPatrolStock';
 import { reminderCurrent, type ReminderPayload } from './eggReminders';
@@ -91,7 +91,18 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
     const force = input.force === true || input.force === '1';
     // 强刷只在内测部署生效（正式部署 CF_PAGES_BRANCH=main）
     if (force && env.CF_PAGES_BRANCH !== 'test') return invalid(403, '强制巡查仅内测可用');
-    return json({ ok: true, ...await runEggPatrol(env, now, fetcher, force) }, 200, null);
+    const { stockFull, ...patrolResult } = await runEggPatrol(env, now, fetcher, force);
+    if (stockFull) {
+      return json({
+        ok: false,
+        code: 'stock-full',
+        error: EGG_STATE_FULL_ERROR,
+        queried: patrolResult.queried,
+        queued: patrolResult.queued,
+        ...(patrolResult.skippedPairs !== undefined ? { skippedPairs: patrolResult.skippedPairs } : {}),
+      }, 200, null);
+    }
+    return json({ ok: true, ...patrolResult }, 200, null);
   }
   if (action === 'ingest') {
     if (!validId(input.uid) || !validId(input.qqGroupId) || !validId(input.botId)) {
@@ -117,15 +128,14 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
       const eggGameId = eggGameIdOfSpecies(egg.mother?.speciesGameId ?? null);
       if (eggGameId) eggs.push({ egg, eggGameId });
     }
-    let result: { written: number; labeled: number };
+    let result: Awaited<ReturnType<typeof recordIngestedHomeEggs>>;
     try {
       result = await recordIngestedHomeEggs(
         env.DB, binding.groupId, account.accountId, input.uid, eggs, now, eggLabelIndex,
       );
     } catch (error) {
-      // S32（2026-12-18）：容量满时机器人要拿到可读的 200 响应，而不是 500。
-      if (error instanceof EggGroupStateCapacityError || (error instanceof Error && error.message === 'STATE_CAPACITY')) {
-        return json({ ok: false, code: 'stock-full', error: '蛋仓数据已满，请联系管理员清理' }, 200, null);
+      if (error instanceof StockCapacityError) {
+        return json({ ok: false, code: 'stock-full', error: EGG_STATE_FULL_ERROR }, 200, null);
       }
       throw error;
     }

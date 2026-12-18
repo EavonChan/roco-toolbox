@@ -8,8 +8,8 @@ import type { CollectionDemand, CollectionDemandFeed } from '../../src/shared/co
 import { readPatrolStatus } from './eggPatrolStore';
 import { prepareReminder, readReminderStatus } from './eggReminders';
 import { prepareExchangeNotification } from './eggExchangeNotifications';
+import { StockCapacityError } from './eggStateCapacity';
 import {
-  EggGroupStateCapacityError,
   createGroupState,
   loadGroupState,
   planGroupStateSave,
@@ -161,7 +161,7 @@ async function writeStockSyncMerge(input: {
         membershipAccountId: accountId,
       });
     } catch (error) {
-      if (error instanceof EggGroupStateCapacityError) {
+      if (error instanceof StockCapacityError) {
         return failCode(origin, 413, 'STATE_CAPACITY', '小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
       }
       throw error;
@@ -237,7 +237,7 @@ export async function handleEggMatching(request: Request, env: Env, origin: stri
         membershipAccountId: accountId,
       });
     } catch (error) {
-      if (error instanceof EggGroupStateCapacityError) {
+      if (error instanceof StockCapacityError) {
         return failCode(origin, 413, 'STATE_CAPACITY', '小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
       }
       throw error;

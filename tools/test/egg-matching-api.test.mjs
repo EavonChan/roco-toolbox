@@ -170,7 +170,9 @@ test('leaving an upgraded group cancels obligations and releases reservations wi
   await write('b',{type:'stock-sync',gameAccountKey:'uid:1',capturedAt:2,complete:true,eggs:[]});
   await leaveGroup(db.DB,'g','b');
   const stored=JSON.parse(db.sql.prepare("SELECT state_json FROM egg_matching_groups WHERE group_id='g'").get().state_json);
-  assert.equal(stored.eggs.some(e=>e.id==='give'),false);
+  assert.equal(Object.prototype.hasOwnProperty.call(stored,'eggs'),false);
+  const storedEggIds=db.sql.prepare("SELECT egg_id FROM egg_matching_group_eggs WHERE group_id='g'").all().map((row)=>row.egg_id);
+  assert.equal(storedEggIds.includes('give'),false);
   const state=(await call(db,'a')).body.state;
   assert.equal(state.trades[0].status,'cancelled');
   assert.equal(state.eggs[0].status,'available');
@@ -298,13 +300,13 @@ test('a legacy write overtaken by migration reports an upgrade conflict instead 
 test('oversized group state is rejected atomically without dropping existing history',async()=>{
  const db=database();await call(db,'a');
  const state=JSON.parse(db.sql.prepare("SELECT state_json FROM egg_matching_groups WHERE group_id='g'").get().state_json);
- state.orders[JSON.stringify('archived-account')]=['h'.repeat(1600000)];
+ state.orders[JSON.stringify('archived-account')]=['h'.repeat(1950000)];
  db.sql.prepare("UPDATE egg_matching_groups SET state_json=? WHERE group_id='g'").run(JSON.stringify(state));
  const result=await call(db,'a','POST',{baseVersion:0,action:{type:'publish',demand:{id:'new',eggGameId:3227,natures:[],body:'',voice:'',quantity:1}}});
  assert.equal(result.status,413);
  const after=db.sql.prepare("SELECT version,state_json FROM egg_matching_groups WHERE group_id='g'").get();
  assert.equal(after.version,0);assert.equal(JSON.parse(after.state_json).demands.length,0);
- assert.equal(JSON.parse(after.state_json).orders[JSON.stringify('archived-account')][0].length,1600000);
+ assert.equal(JSON.parse(after.state_json).orders[JSON.stringify('archived-account')][0].length,1950000);
  db.sql.close();
 });
 
@@ -416,7 +418,7 @@ test('蛋仓同步合并重试耗尽时给明确错误，不静默吞掉', async
   let collisions = 0;
   db.DB.prepare = (query) => {
     const statement = original(query);
-    if (query.startsWith('UPDATE egg_matching_groups SET state_json=?,version=?')) {
+    if (query.includes('SET state_json = ?') && query.includes('UPDATE egg_matching_groups')) {
       statement.run = async () => {
         // 每次 CAS 都落空：模拟一直被别的写抢走，同时把真实行版本推走
         collisions += 1;

@@ -14,23 +14,18 @@
  * - 单行 `state_json` 与单颗蛋 data_json 都有 1,900,000 B 容量保护（保留 S32 的新上限口径）。
  */
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../src/shared/eggWorkflow';
+import { EGG_STATE_MAX_BYTES, StockCapacityError } from './eggStateCapacity';
 import { newId } from './util';
 
-export const EGG_GROUP_STATE_MAX_BYTES = 1_900_000;
+export const EGG_GROUP_STATE_MAX_BYTES = EGG_STATE_MAX_BYTES;
 export const EGG_GROUP_STATE_SAVE_ATTEMPTS = 4;
+/** 兼容旧命名：容量异常就是 S32 hotfix 的 StockCapacityError。 */
+export { StockCapacityError as EggGroupStateCapacityError };
 
 /** 子表写入语句分块：每块 50 颗，避免单条 JSON 参数过大。 */
 const EGG_WRITE_CHUNK = 50;
 /** IN 查询分块：D1 单条语句绑定参数上限 100。 */
 const GROUP_ID_CHUNK = 90;
-
-export class EggGroupStateCapacityError extends Error {
-  readonly code = 'STATE_CAPACITY' as const;
-  constructor(message = 'STATE_CAPACITY') {
-    super(message);
-    this.name = 'EggGroupStateCapacityError';
-  }
-}
 
 export interface EggGroupStateRecord {
   version: number;
@@ -370,7 +365,7 @@ export function planGroupStateSave(
 ): GroupStateSavePlan {
   const metaJson = serializeEggStateMeta(input.nextState);
   const metaBytes = jsonBytes(metaJson);
-  if (metaBytes > EGG_GROUP_STATE_MAX_BYTES) throw new EggGroupStateCapacityError();
+  if (metaBytes > EGG_GROUP_STATE_MAX_BYTES) throw new StockCapacityError();
 
   const oldMap = new Map<string, { json: string; ord: number }>();
   for (const [key, snapshot] of input.previousSnapshots) {
@@ -381,7 +376,7 @@ export function planGroupStateSave(
   const nextMap = new Map<string, { egg: WorkflowEgg; key: string; json: string }>();
   for (const egg of input.nextState.eggs) {
     const json = JSON.stringify(egg);
-    if (jsonBytes(json) > EGG_GROUP_STATE_MAX_BYTES) throw new EggGroupStateCapacityError();
+    if (jsonBytes(json) > EGG_GROUP_STATE_MAX_BYTES) throw new StockCapacityError();
     const key = eggRowKey(egg);
     if (nextMap.has(key)) throw new Error('DUPLICATE_EGG_KEY');
     const row = { egg, key, json };
@@ -514,7 +509,7 @@ export async function createGroupState(
   input: CreateGroupStateInput,
 ): Promise<boolean> {
   const metaJson = serializeEggStateMeta(input.state);
-  if (jsonBytes(metaJson) > EGG_GROUP_STATE_MAX_BYTES) throw new EggGroupStateCapacityError();
+  if (jsonBytes(metaJson) > EGG_GROUP_STATE_MAX_BYTES) throw new StockCapacityError();
   const mutationId = input.mutationId ?? newId();
   const insert = input.legacyRevision === undefined
     ? db
@@ -536,7 +531,7 @@ export async function createGroupState(
   const rows: EggUpsertRow[] = [];
   for (const egg of input.state.eggs) {
     const json = JSON.stringify(egg);
-    if (jsonBytes(json) > EGG_GROUP_STATE_MAX_BYTES) throw new EggGroupStateCapacityError();
+    if (jsonBytes(json) > EGG_GROUP_STATE_MAX_BYTES) throw new StockCapacityError();
     rows.push({ egg, json, ord: rows.length });
   }
   statements.push(...eggUpsertStatements(db, input.groupId, mutationId, rows));
