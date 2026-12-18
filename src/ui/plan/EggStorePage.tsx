@@ -86,6 +86,8 @@ export interface EggStorePageProps {
   onSaveManualPair?: (input: { eggGameId: number; motherPetId: string; fatherPetId: string }) => Promise<ManualPairRecord>;
   /** 换蛋 → 蛋仓入口：不显示「生蛋记录」页签（生蛋记录只放在家园蛋仓，2026-12-18 用户口径）。 */
   hideBirthTab?: boolean;
+  /** 家园入口（2026-12-18 用户标注）：只渲染生蛋记录，不再渲染蛋仓 tab / 蛋卡 / 流程。 */
+  birthOnly?: boolean;
 }
 
 /** 蛋仓工具行的本机记忆（C1 折叠 / C2 只看可上架），按账号分开。 */
@@ -160,6 +162,7 @@ export function EggStorePage({
   manualPairs = [],
   onSaveManualPair,
   hideBirthTab = false,
+  birthOnly = false,
 }: EggStorePageProps) {
   const [tab, setTab] = useState<EggStoreTab>(
     hideBirthTab && initialTab === 'birth' ? 'stock' : initialTab,
@@ -224,6 +227,25 @@ export function EggStorePage({
     setNotice('');
     onChange(next);
   };
+
+  const birthOnlyPage = birthOnly ? (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="egg-store-page" data-tab="birth">
+      {characterSelect ? (
+        <div className="flex min-w-0 items-center" data-testid="egg-store-character">{characterSelect}</div>
+      ) : null}
+      {stale ? (
+        <p role="status" data-testid="egg-store-stale" className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] leading-4 text-amber-800">
+          数据可能过期，建议重新采集
+        </p>
+      ) : null}
+      {notice ? <p role="status" data-testid="egg-store-notice" className="text-[11px] leading-4 text-emerald-700">{notice}</p> : null}
+      <BirthTab
+        records={birth}
+        species={species}
+        onDelete={(id) => change(deleteBirthRecord(state, accountId, id))}
+      />
+    </div>
+  ) : null;
 
   /**
    * 保存这对父母 = 即刻落库（2026-12-12 用户标注）：改成「保存」，保存后**回到蛋详情页**，
@@ -402,20 +424,20 @@ export function EggStorePage({
 
   const body = railBack && landscape ? (
     <div className="egg-stock-layout" data-collapsed="true">
-      <div className="egg-stock-main flex min-w-0 flex-col gap-2">{page}</div>
+      <div className="egg-stock-main flex min-w-0 flex-col gap-2">{birthOnly ? birthOnlyPage : page}</div>
       <aside className="egg-stock-rail" data-testid="egg-stock-rail" aria-label="蛋仓标题栏">
         <button type="button" onClick={railBack.onClick} title={railBack.label ?? '返回家园'} className="egg-stock-rail-back" data-testid="egg-stock-rail-back">
           {railBack.label ?? '返回家园'}
         </button>
-        <h2 className="egg-stock-rail-title" data-testid="egg-stock-rail-title">我的蛋仓</h2>
+        <h2 className="egg-stock-rail-title" data-testid="egg-stock-rail-title">{birthOnly ? '生蛋记录' : '我的蛋仓'}</h2>
       </aside>
     </div>
-  ) : page;
+  ) : birthOnly ? birthOnlyPage : page;
 
   return (
     <>
       {body}
-      {selected ? (
+      {!birthOnly && selected ? (
         <EggDetail
           state={state}
           egg={selected}
@@ -428,9 +450,11 @@ export function EggStorePage({
           onClose={() => setSelectedId(null)}
         />
       ) : null}
-      <ModalSurface
-        open={confirm === 'list'}
-        title="批量挂出"
+      {!birthOnly ? (
+        <>
+          <ModalSurface
+            open={confirm === 'list'}
+            title="批量挂出"
         onClose={() => setConfirm(null)}
         footer={(
           <div className="flex gap-1.5">
@@ -474,6 +498,8 @@ export function EggStorePage({
         onNotice={(text) => { setConfirm(null); setNotice(text); }}
         onChange={change}
       />
+        </>
+      ) : null}
     </>
   );
 }
@@ -943,6 +969,23 @@ function BirthTab({
   species: readonly SpeciesEntry[];
   onDelete: (id: string) => void;
 }) {
+  const parentName = (parent: EggParentInfo): string => {
+    const explicit = parent.name?.trim();
+    if (explicit) return explicit;
+    if (parent.gameId > 0) {
+      // 旧记录只留 gameId、name 为空：按图鉴回填物种名；查不到不要拿「未收录精灵」冒充。
+      const catalogName = species.find((entry) => entry.gameId === parent.gameId)?.name?.trim();
+      if (catalogName) return catalogName;
+    }
+    return '未知';
+  };
+  const nestTextOf = (record: BirthRecord, hasParents: boolean): string => {
+    if (record.greenNest === true) return '绿窝';
+    if (record.greenNest === false) return '普窝';
+    // 旧写入路径普通蛋省略 greenNest(false)；有父母信息时按「普窝」兼容，完全没有父母才保留未知。
+    if (record.greenNest === undefined && hasParents) return '普窝';
+    return '窝型未知';
+  };
   const [confirmId, setConfirmId] = useState<string | null>(null);
   if (!records.length) {
     return <p data-testid="birth-log-empty" className="py-6 text-center text-xs text-slate-500">还没有生蛋记录</p>;
@@ -952,6 +995,7 @@ function BirthTab({
       {records.map((record) => {
         const mothers = record.parents.mother ? [record.parents.mother] : [];
         const fathers = record.parents.fathers ?? [];
+        const parentList = [...mothers, ...fathers];
         const taken = record.takenAt
           ? `${record.takenAtApprox ? '约 ' : ''}${timeText(record.takenAt)}（${record.takenAtSource === 'capture' ? '采集' : '巡查发现'}）`
           : '—';
@@ -962,11 +1006,11 @@ function BirthTab({
               <div className="flex min-w-0 items-center gap-1">
                 <strong className="min-w-0 truncate text-[11px] leading-4">{nameOf(species, record.eggGameId)}的蛋</strong>
                 <span data-testid="birth-nest" className="shrink-0 rounded bg-slate-50 px-1 text-[8.5px] leading-4 text-slate-500">
-                  {record.greenNest === true ? '绿窝' : record.greenNest === false ? '普窝' : '窝型未知'}
+                  {nestTextOf(record, parentList.length > 0)}
                 </span>
               </div>
               <p className="truncate text-[9.5px] leading-3 text-slate-500" data-testid="birth-parents">
-                父母：{[...mothers, ...fathers].map((parent) => `${parent.name || '未知名'}`).join(' × ') || '没有记录'}
+                父母：{parentList.map((parent) => parentName(parent)).join(' × ') || '没有记录'}
               </p>
               <p className="truncate text-[9.5px] leading-3 text-slate-500" data-testid="birth-first-seen">
                 发现 {timeText(record.firstSeenAt)}

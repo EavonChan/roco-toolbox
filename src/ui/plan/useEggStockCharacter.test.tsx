@@ -23,6 +23,15 @@ test('默认落在本机账号列表的第一个（主号），没有「全部�
   ]);
 });
 
+test('initialCharacter：调用方记住的有效角色初值直接用；无效初值立刻落回第一个', () => {
+  const eggs = [eggOf('uid:1', 'a'), eggOf('uid:2', 'b', '阿乙')];
+  const snapshots = snapshotsOf('阿甲', '阿乙');
+  const remembered = renderHook(() => useEggStockCharacter({ eggs, snapshots, initialCharacter: 'uid:2' }));
+  expect(remembered.result.current.activeCharacter).toBe('uid:2');
+  const stale = renderHook(() => useEggStockCharacter({ eggs, snapshots, initialCharacter: 'uid:removed' }));
+  expect(stale.result.current.activeCharacter).toBe('uid:1');
+});
+
 test('主号一颗蛋都没有也不藏：仍在第一个、蛋数 0（「这个角色还没有蛋」靠它）', () => {
   const { result } = renderHook(() => useEggStockCharacter({
     eggs: [eggOf('uid:2', 'x', '阿乙')],

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
@@ -92,9 +92,13 @@ export function EggMatchingHub({
   const [planStatusEl, setPlanStatusEl] = useState<HTMLButtonElement | null>(null);
   const planStatusBox = useSlidingHighlight(planStatusEl);
   const [focusEggId, setFocusEggId] = useState<string | null>(null);
-  const [stockCharacter, setStockCharacter] = useState('');
-  useEffect(() => {
-    setStockCharacter('');
+  /** 角色选择按账号隔离：换登录账号 me 后自动回到第一个角色（2026-12-18 换蛋蛋仓角色切换）。 */
+  const [stockCharacter, setStockCharacter] = useState<{ me: string; key: string }>({ me, key: '' });
+  const stockCharacterKey = stockCharacter.me === me ? stockCharacter.key : '';
+  const handleStockCharacterChange = useCallback((character: string) => {
+    setStockCharacter((current) => (
+      current.me === me && current.key === character ? current : { me, key: character }
+    ));
   }, [me]);
   /** 「我的」页蛋仓入口的直达请求：打开一次就回报，避免返回后被弹回来（2026-11-25 U2） */
   const stockOpenedRef = useRef(onStockOpened);
@@ -145,9 +149,9 @@ export function EggMatchingHub({
     return applyEggStoreOverlay(derived, readEggStoreOverlay(eggStoreOverlayKey(groupId, me)));
   }, [state, snapshots, me, groupId]);
   const eggStockCount = useMemo(() => {
-    const character = stockCharacter || eggCharactersOf(stockEggsOf(stockState, me), snapshots)[0]?.key || '';
+    const character = stockCharacterKey || eggCharactersOf(stockEggsOf(stockState, me), snapshots)[0]?.key || '';
     return eggStockCountOf(stockState, me, character);
-  }, [stockState, snapshots, me, stockCharacter]);
+  }, [stockState, snapshots, me, stockCharacterKey]);
   // 货架 / 订单与服务端同一份快照；未就绪时退回本地演示口径。
   const serverMarket = useServerMarket(me);
   const serverReady = serverMarket.loaded && serverMarket.status === 'ready';
@@ -485,6 +489,7 @@ export function EggMatchingHub({
 
   const stockScreen = (
     <EggStoreScreen
+      key={`stock-${me}`}
       api={api}
       groupId={groupId}
       me={me}
@@ -492,13 +497,13 @@ export function EggMatchingHub({
       onRetrySync={stock.retrySync}
       onBack={onStockBack}
       backLabel={stockBackLabel ?? '返回换蛋'}
+      initialCharacter={stockCharacterKey}
       initialSelectedId={focusEggId}
       listedEggIds={serverListedEggIds}
       hiddenEggIds={serverHiddenEggIds}
-      onCharacterChange={(character) => setStockCharacter(character)}
+      onCharacterChange={handleStockCharacterChange}
       sidePanel={landscape && !onStockBack}
       sideCollapsed={swapRail.collapsed}
-      hideCharacterSelect={landscape && !onStockBack}
       hideBirthTab
     />
   );
