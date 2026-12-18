@@ -6,11 +6,12 @@
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
-const OUT = 'docs/preview/green-geometry-2026-12-14';
+const OUT = process.env.RV30_OUT ?? 'docs/preview/green-geometry-2026-12-14';
+const BASE = (process.env.RV30_BASE ?? 'http://localhost:5237').replace(/\/$/, '');
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 300 }, deviceScaleFactor: 2 });
-await page.goto('http://localhost:5237/docs/preview/green-geometry-2026-12-14/index.html', { waitUntil: 'networkidle' });
+await page.goto(`${BASE}/docs/preview/green-geometry-2026-12-14/index.html`, { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-testid="egg-card-content"]');
 let failed = false;
 for (const width of [320, 375, 390]) {

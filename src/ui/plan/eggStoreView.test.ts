@@ -267,13 +267,13 @@ test('快照 3 颗：derive 后蛋仓总颗数 = 3', () => {
   expect(eggStockCountOf(derived.state, 'A', 'uid:1')).toBe(3);
 });
 
-test('改前/改后证据：同一份 3 颗快照蛋，旧待标注口径 0，蛋仓总颗数 3', () => {
+test('改前/改后证据：同一份 3 颗快照蛋，新口径未标注都进待标注（3 颗）；蛋仓总颗数 3', () => {
   const state = deriveEggStoreState(emptyEggWorkflow(), [snapshotOf([
     { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b1', speciesPetId: 3001 },
     { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b2', speciesPetId: 3001 },
     { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b3', speciesPetId: 3001 },
   ])], 'A').state;
-  expect(pendingLabelEggIds(state, 'A', 'uid:1')).toHaveLength(0);
+  expect(pendingLabelEggIds(state, 'A', 'uid:1')).toHaveLength(3);
   expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(3);
 });
 
@@ -294,13 +294,16 @@ test('2026-12-09 三分类：可上架 / 待标注 / 不可交易，标注后升
   expect(eggTradability(byId('listable'))).toBe('listable');
   expect(eggTradability(byId('missing-voice'))).toBe('labelable');
   expect(eggTradability(byId('no-parents'))).toBe('labelable');
-  expect(eggTradability(byId('system-guess'))).toBe('labelable');
+  expect(eggTradability(byId('system-guess'))).toBe('listable');
   expect(eggTradability(byId('system-missing-voice'))).toBe('labelable');
   expect(eggTradability(byId('shiny'))).toBe('untradable');
   expect(eggTradability(byId('chuanwo'))).toBe('untradable');
-  expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id).sort()).toEqual([
-    'missing-voice', 'no-parents', 'system-guess', 'system-missing-voice',
-  ]);
+  const pendingIds = ['missing-voice', 'no-parents', 'system-missing-voice'];
+  expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id).sort()).toEqual(pendingIds);
+  expect(pendingLabelEggIds(state, 'A', 'uid:1').sort()).toEqual(pendingIds);
+  const listConfirm = batchListConfirmOf(state.eggs);
+  expect(listConfirm.listable).toContain('system-guess');
+  expect(listConfirm.listable).not.toContain('system-missing-voice');
 
   const upgraded = labelEggManually(state, 'A', 'missing-voice', {
     nature: '平和', body: '大块头', voice: '婉转声', parents,
@@ -388,19 +391,21 @@ test('AC-K2/K3：批量挂出只算非串窝 + 双奖牌 + 已标注；跳过原
   expect(confirm.alreadyListed).toBe(1);
 });
 
-test('AC-H1/H2：批量标注只改未标注/系统标注，跳过手动标注', () => {
+test('2026-12-18：批量标注只改完整系统标注；未标注/系统不完整待标注与手动跳过', () => {
+  const parents = parentsOf(parent('m1', 3001), [parent('f1', 3002)]);
   const state = stateOf({
     eggs: [
       egg('unlabeled-1', { nature: '大块头' }),
-      egg('system-1', { nature: '平和', labelSource: 'system' }),
-      egg('manual-1', { nature: '固执', labelSource: 'manual' }),
+      egg('system-1', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'system', parents }),
+      egg('system-incomplete', { nature: '平和', labelSource: 'system', parents }),
+      egg('manual-1', { nature: '固执', body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
     ],
-    birthLog: [record('r1', parentsOf(parent('m1', 3001), [parent('f1', 3002)]))],
+    birthLog: [record('r1', parents)],
   });
   const confirm = batchLabelConfirmOf(state, 'A', 'uid:1', 3001);
-  expect(confirm.editable).toBe(2);
+  expect(confirm.editable).toBe(1);
   expect(confirm.annotated).toBe(1);
-  expect(confirm.pending).toBe(0);
+  expect(confirm.pending).toBe(2);
 });
 
 test('AC-H3：待标注清单里的蛋，批量标注跳过', () => {
@@ -435,6 +440,7 @@ test('孵化中的蛋不计入蛋仓库存 / 待标注 / 计数 / 串窝', () =>
   expect(stockEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['normal-1', 'normal-2']);
   expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(2);
   expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['normal-1', 'normal-2']);
+  expect(pendingLabelEggIds(state, 'A', 'uid:1').map((id) => id)).toEqual(['normal-1', 'normal-2']);
   expect(chuanwoEggsOf(state, 'A', 'uid:1')).toEqual([]);
 });
 

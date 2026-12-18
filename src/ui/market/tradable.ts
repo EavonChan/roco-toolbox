@@ -1,5 +1,6 @@
 import { PRICE_MAX, PRICE_MIN } from '../../domain/market';
 import { canCirculateEgg } from '../../shared/eggMatching';
+import { isEggFullyAnnotated } from '../../shared/eggLabeling';
 import { LIST_BODY_MEDALS, LIST_VOICE_MEDALS, listBlockedReason } from '../../shared/eggStore';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 
@@ -70,6 +71,8 @@ export function tradableBlockedLabel(reason: TradableBlockedReason, egg?: Workfl
 
 /** 可交易判定（不涉及价格）；返回原因码，`null` = 可交易。 */
 export function tradableBlockedReason(egg: WorkflowEgg): TradableBlockedReason | null {
+  // 孵化装置里的蛋不可流通（RV-125）：卡面 / 批量挂出 / 批量标注都不得把它当可交易或待标注。
+  if (egg.incubating === true) return 'UNAVAILABLE';
   if (egg.kind === 'shiny') return 'SHINY';
   if (egg.kind === 'special') return 'SPECIAL';
   if (egg.chuanwo === true) return 'CHUANWO';
@@ -87,24 +90,26 @@ export function isTradableEgg(egg: WorkflowEgg): boolean {
 }
 
 /**
- * 三分类（2026-12-09 用户口径）：
- * - listable：普通 + 非串窝 + 双奖牌 + 手动标注 + 有父母，能直接上架；
- * - labelable：普通 + 非串窝，但缺奖牌 / 缺父母 / 来源未确认，标完就能上架；
- * - untradable：异色 / 首领 / 活动 / 特殊 / 串窝，不可交易，不给上架入口。
+ * 三分类（2026-12-18 统一口径）：
+ * - listable：普通 + 非串窝 + 已标注（manual / system）+ 双奖牌 + 父母 + 可流通，能直接上架；
+ * - labelable：普通 + 非串窝 + 可流通 + 在背包，但缺奖牌 / 缺父母 / 未标注（含系统标注不完整），标完就能上架；
+ * - untradable：异色 / 首领 / 活动 / 特殊 / 串窝 / 不可流通，不可交易，不给上架入口。
  */
 export type EggTradability = 'listable' | 'labelable' | 'untradable';
 
 export function eggTradability(egg: WorkflowEgg): EggTradability {
+  // 孵化中的蛋不可交易（即使已带完整标注），也不进待标注。
+  if (egg.incubating === true) return 'untradable';
   if (egg.kind === 'shiny' || egg.kind === 'special' || egg.chuanwo === true) return 'untradable';
   if (!canCirculateEgg(egg) || (egg.location ?? 'bag') !== 'bag') return 'untradable';
   // 已经上架 = 已完成标注，不能再被当成待标注（用户 2026-12-09 验收）。
   if (egg.listed === true) return 'listable';
   if (tradableBlockedReason(egg) === 'UNAVAILABLE') return 'untradable';
 
-  const hasParents = Boolean(egg.parents?.mother);
-  const trustedLabel = egg.labelSource === 'manual' || egg.labelSource === 'system';
-  if (isTradableEgg(egg) && trustedLabel && hasParents && egg.labelSource === 'manual') return 'listable';
-  // 系统猜测、缺奖牌、缺父母都还能靠手动标注救回来；特殊 / 串窝已在上面排除。
+  // 系统标注与手动标注同口径可信：完整（双奖牌 + 父母）即可上架，不再当「待标注」。
+  // 与 `listBlockedReason` 允许 manual|system + 双奖牌对齐；缺奖牌 / 缺父母 / 未标注仍 labelable。
+  if (isTradableEgg(egg) && isEggFullyAnnotated(egg)) return 'listable';
+  // 系统标注不完整、缺奖牌、缺父母、未标注都还能靠手动标注救回来；特殊 / 串窝已在上面排除。
   return 'labelable';
 }
 

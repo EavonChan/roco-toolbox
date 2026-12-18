@@ -137,6 +137,7 @@ function conclusionKey(record: BirthRecord): string {
 
 function eligibleEggs(state: EggWorkflowState, accountId: string, gameAccountKey: string): WorkflowEgg[] {
   return state.eggs.filter(egg => egg.accountId === accountId && egg.gameAccountKey === gameAccountKey &&
+    egg.incubating !== true &&
     (egg.location ?? 'bag') === 'bag' &&
     egg.labelSource !== 'manual' && egg.labelSource !== 'system' &&
     egg.chuanwo !== true);
@@ -242,72 +243,51 @@ export function autoLabelEggs(state: EggWorkflowState, accountId: string, gameAc
 }
 
 /**
- * 奖牌不齐的蛋（缺体型 / 声音奖牌）需要补标注。
- *
- * 2026-12-09 用户标注：这些蛋原本不在 `eligibleEggs`（自动标注不会给它们落值），
- * 又没有候选生蛋记录，导致 `pendingEggsOf` 为 0、用户没法补性格/体型/声音。
- * 这里单独把它们纳入待标注，**不改变上架门槛**：`tradableBlockedReason` 的 MEDAL 判定照旧，
- * 补完标注仍要由批量预上架的条件决定能不能上架。
- * 只排除串窝 / 已转出 / 不在背包；手动标注过的不再重复进待标注。
+ * 一颗蛋的标注是否「完整」（2026-12-18 统一口径）：
+ * 已标注（手动 / 系统）+ 双奖牌（体型/声音）+ 父母齐全。
+ * 与可上架门槛对齐（`eggTradability` / `listBlockedReason`）；性格不参与该门槛。
  */
-const needsManualLabelForMedal = (egg: WorkflowEgg): boolean =>
-  egg.chuanwo !== true &&
-  egg.status !== 'transferred' &&
-  (egg.location ?? 'bag') === 'bag' &&
-  // 只补「系统标注过但奖牌不齐」的蛋：它们被 eligibleEggs 排除，常规候选路径也够不着。
-  // 未标注（unknown）的普通蛋仍走原来的候选记录路径，避免跨角色多选时误伤批量标注作用域。
-  egg.labelSource === 'system' &&
-  (!isDemandBody(egg.body) || egg.body === '' || !isDemandVoice(egg.voice) || egg.voice === '');
+export const isEggFullyAnnotated = (egg: WorkflowEgg): boolean =>
+  (egg.labelSource === 'manual' || egg.labelSource === 'system') &&
+  isDemandBody(egg.body) && egg.body !== '' &&
+  isDemandVoice(egg.voice) && egg.voice !== '' &&
+  !!egg.parents?.mother;
 
 /**
- * 不需要用户标注的蛋（2026-12-12 用户标注，测试站「换蛋」页）：
- * - 特殊蛋（`kind === 'special'`）：不可交易，标了也没用，从待标注里拿掉；
- * - 自产蛋且已带亲本（`provenance === 'self-bred'` 且有 `parents.mother`）：
- *   亲本是家园采集 / 巡查给的，结论已经确定，不应被再次修改标注。
+ * 是否处于「真缺标注」状态（2026-12-18 统一口径，与 `eggTradability === 'labelable'` 同判定）：
+ * - 不在待标注：特殊 / 异色 / 串窝 / 不可流通 / 不在背包 / 已上架 / 已完整标注；
+ * - 在待标注：未标注、缺奖牌、缺父母、系统标注但不完整等。
+ */
+export function isEggLabelable(egg: WorkflowEgg): boolean {
+  if (egg.incubating === true || egg.listed === true) return false;
+  if (egg.kind === 'shiny' || egg.kind === 'special' || egg.chuanwo === true) return false;
+  if (!canCirculateEgg(egg) || (egg.location ?? 'bag') !== 'bag') return false;
+  return !isEggFullyAnnotated(egg);
+}
+
+/**
+ * 不需要用户标注的蛋（2026-12-18 改）：
+ * - 特殊蛋（`kind === 'special'`）：不可交易，标了也没用；
+ * - 自产 + 有父母 + 已完整标注（trusted + 双奖牌 + 父母）：完整系统标注已可直接上架。
+ * 自产带父母但缺奖牌 / 缺值 / 系统值不全的仍要进待标注让用户补；
+ * 自产但无父母 / 未标注的同样进待标注。
  */
 export const needsNoPendingLabel = (egg: WorkflowEgg): boolean =>
-  egg.kind === 'special' || (egg.provenance === 'self-bred' && !!egg.parents?.mother);
+  egg.incubating === true || egg.kind === 'special'
+  || (egg.provenance === 'self-bred' && isEggFullyAnnotated(egg));
 
 /**
- * 待标注清单里的蛋：候选生蛋记录的父母组合不唯一（需要用户精确标注），
- * 或候选唯一但推算不出任何值。已自动标注 / 已手动标注 / 已打串窝标记的不在其中。
- * 2026-12-09：额外纳入「奖牌不齐」的蛋（见 `needsManualLabelForMedal`）。
- * 2026-12-12：特殊蛋、自产且已带亲本的蛋不进待标注（见 `needsNoPendingLabel`）。
+ * 待标注清单（2026-12-18 统一口径）：与卡面 `eggTradability === 'labelable'`、
+ * 待标注页签 `pendingEggsOf` 用同一最终判定。
+ * 不再按「候选是否唯一」另算：`autoLabelEggs` 跑完后仍剩 unknown（候选不唯一 /
+ * 推算不出 / 没记录）就是 labelable；系统标注但不完整（缺奖牌 / 缺父母 / 无父母）也是 labelable。
+ * 保留 stock 过滤：孵化中的蛋不在待标注；已上架的不待标注；串窝/特殊/异色/不可流通不待标注。
  */
 export function pendingLabelEggIds(state: EggWorkflowState, accountId: string, gameAccountKey: string): string[] {
-  const eggs = eligibleEggs(state, accountId, gameAccountKey).filter(egg => !needsNoPendingLabel(egg));
-  const result: string[] = [];
-  const bySpecies = new Map<number, WorkflowEgg[]>();
-  for (const egg of eggs) bySpecies.set(egg.eggGameId, [...(bySpecies.get(egg.eggGameId) ?? []), egg]);
-  for (const [eggGameId, batch] of bySpecies) {
-    const candidates = labelCandidates(state, accountId, gameAccountKey, eggGameId);
-    if (!candidates.length) continue;
-    const keys = new Set(candidates.map(conclusionKey));
-    if (keys.size > 1) {
-      result.push(...batch.map(egg => egg.id));
-      continue;
-    }
-    const inferred = inferLabelsFromParents(candidates[0].parents);
-    const hasValue = !!inferred.nature || inferred.body !== 'unknown' || inferred.voice !== 'unknown';
-    // 串窝候选由自动标注打标，不算「待标注」；只有推算不出值的才需要用户精确标注。
-    if (!inferred.chuanwo && !hasValue) result.push(...batch.map(egg => egg.id));
-  }
-  // 奖牌不齐的蛋即使没有候选生蛋记录、也进待标注（改动面小，不动 eligibleEggs，避免影响自动标注）。
-  // 只补「本物种没有候选记录」的那些：有候选的普通未标注蛋本来就走上面的路径，不重复纳入。
-  const seen = new Set(result);
-  const speciesWithCandidates = new Set<number>();
-  for (const eggGameId of bySpecies.keys()) {
-    if (labelCandidates(state, accountId, gameAccountKey, eggGameId).length) speciesWithCandidates.add(eggGameId);
-  }
-  for (const egg of state.eggs) {
-    if (egg.accountId !== accountId || egg.gameAccountKey !== gameAccountKey) continue;
-    if (seen.has(egg.id) || speciesWithCandidates.has(egg.eggGameId)) continue;
-    if (needsNoPendingLabel(egg)) continue;
-    if (!needsManualLabelForMedal(egg)) continue;
-    seen.add(egg.id);
-    result.push(egg.id);
-  }
-  return result;
+  return state.eggs
+    .filter(egg => egg.accountId === accountId && egg.gameAccountKey === gameAccountKey)
+    .filter(egg => egg.incubating !== true && !needsNoPendingLabel(egg) && isEggLabelable(egg))
+    .map(egg => egg.id);
 }
 
 export interface ManualLabelInput {
@@ -404,6 +384,8 @@ function batchLabelScopeOfRole(
   let pendingCount = 0;
   for (const egg of state.eggs) {
     if (egg.accountId !== accountId || egg.gameAccountKey !== gameAccountKey || egg.eggGameId !== eggGameId) continue;
+    // 孵化装置里的蛋不进入批量标注作用域（RV-125：不写值、不计跳过）。
+    if (egg.incubating === true) continue;
     if (egg.labelSource === 'manual') {
       labeled += 1;
       continue;

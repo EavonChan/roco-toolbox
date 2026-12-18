@@ -123,8 +123,9 @@ export function createDemand(input: DemandInput): EggDemand {
     ...(input.greenNest ? {greenNest:true} : {}) };
 }
 
-export function canCirculateEgg(egg: EggRecord): boolean {
-  return egg.status === 'available' && egg.kind !== 'shiny' && egg.kind !== 'special';
+export function canCirculateEgg(egg: EggRecord & { incubating?: boolean }): boolean {
+  // 孵化装置里的蛋仍在培育中，不能流通 / 上架 / 交易（2026-12-18 RV-125）。
+  return egg.status === 'available' && egg.kind !== 'shiny' && egg.kind !== 'special' && egg.incubating !== true;
 }
 
 export function canMatchDemand(demand: EggDemand, egg: Pick<EggRecord, 'eggGameId' | 'nature' | 'body' | 'voice'>): boolean {
