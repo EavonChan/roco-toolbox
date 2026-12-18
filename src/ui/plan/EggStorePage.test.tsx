@@ -781,7 +781,16 @@ test('AC-E8：串窝蛋可从待标注区打开详情手动标注，串窝标保
 /* ─────────── H 组 ─────────── */
 
 test('AC-H4：批量标注确认弹窗写明改 N 颗、跳过 M 颗（已标注 K / 待标注 J）', () => {
-  renderPage();
+  const initial = stateS1();
+  initial.eggs = initial.eggs.map((item) => item.id === 'batch-peer'
+    ? {
+        ...item,
+        nature: '平和', body: '大块头', voice: '婉转声',
+        labelSource: 'system' as const, confidence: 'system' as const,
+        parents: parentsOf(parent('bp-m', 3001), [parent('bp-f', 3004)]),
+      }
+    : item);
+  renderPage(initial);
   fireEvent.click(cardOf('annotated'));
   fireEvent.click(screen.getByTestId('egg-detail-batch-label'));
   expect(screen.getByTestId('egg-batch-label-text')).toHaveTextContent('将改 1 颗，跳过 1 颗（已标注 1 / 待标注 0）');
@@ -1222,19 +1231,52 @@ test('AC-B13：勾了与所选父母不符的蛋→提交前弹 N 颗推算不�
   expect(latest.eggs.find((item) => item.id === 'p1')?.parents?.mother?.id).toBe('monkey-m');
 });
 
-test('AC-B7：别号精灵不进入待标注；B9/B11：已上架、特殊、自产带亲本不进待标注', () => {
+test('AC-B7 / B9：别号、已上架、特殊不进待标注；2026-12-18：自产带父母但未完整标注仍进待标注，完整系统蛋不进', () => {
   const state = batchState();
   state.eggs.push(
     egg('other-account', { accountId: 'B', gameAccountKey: 'uid:2' }),
     egg('listed-egg', { listed: true }),
     egg('special-egg', { kind: 'special' }),
     egg('self-with-parents', { parents: parentsOf(parent('m1', 3002), [parent('f1', 3004)]), provenance: 'self-bred' }),
+    egg('self-complete', {
+      parents: parentsOf(parent('m1', 3002), [parent('f1', 3004)]), provenance: 'self-bred',
+      nature: '平和', body: '大块头', voice: '婉转声',
+      labelSource: 'system', confidence: 'system',
+    }),
   );
   openPending(state);
   const ids = screen.getAllByTestId('pending-egg').map((card) => card.getAttribute('data-egg-id'));
-  for (const excluded of ['other-account', 'listed-egg', 'special-egg', 'self-with-parents']) {
+  expect(ids).toContain('self-with-parents');
+  for (const excluded of ['other-account', 'listed-egg', 'special-egg', 'self-complete']) {
     expect(ids).not.toContain(excluded);
   }
+});
+
+test('2026-12-18：系统标注完整卡面不再「待标注」/不在待标注页；系统标注不完整卡面待标注且进待标注页', () => {
+  const initial = stateS1();
+  const parents = parentsOf(parent('sys-m', 3001), [parent('sys-f', 3004)]);
+  initial.eggs.push(
+    egg('sys-complete', {
+      eggGameId: 3001, nature: '平和', body: '大块头', voice: '婉转声',
+      labelSource: 'system', confidence: 'system', parents,
+    }),
+    egg('sys-incomplete', {
+      eggGameId: 3001, nature: '平和', body: 'unknown', voice: 'unknown',
+      labelSource: 'system', confidence: 'system', parents,
+    }),
+  );
+  renderPage(initial);
+  const completeCard = cardOf('sys-complete');
+  expect(within(completeCard).getByTestId('egg-card-status')).toHaveAttribute('data-tradable', 'unlisted');
+  expect(within(completeCard).getByTestId('egg-card-status')).toHaveTextContent('未上架');
+  const incompleteCard = cardOf('sys-incomplete');
+  expect(within(incompleteCard).getByTestId('egg-card-status')).toHaveAttribute('data-tradable', 'pending');
+  expect(within(incompleteCard).getByTestId('egg-card-status')).toHaveTextContent('待标注');
+
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  const pendingIds = screen.getAllByTestId('pending-egg').map((card) => card.getAttribute('data-egg-id'));
+  expect(pendingIds).toContain('sys-incomplete');
+  expect(pendingIds).not.toContain('sys-complete');
 });
 
 /* ─────────── 2026-12-18：换蛋入口页签 / 排序 / 搜索 / 孵化蛋 ─────────── */
