@@ -205,6 +205,8 @@ export type ListBlockedReason = 'chuanwo' | 'unlabeled' | 'medal' | 'unavailable
 
 /** 上架资格：非串窝 + 双奖牌 + 已标注；返回原因便于界面提示。 */
 export function listBlockedReason(egg: WorkflowEgg): ListBlockedReason | null {
+  // 孵化装置里的蛋不计入蛋仓库存、不能挂出（2026-12-18 RV-125）；所有调用者（含服务端 createListing）一致拒绝。
+  if (egg.incubating === true) return 'unavailable';
   if (egg.chuanwo === true) return 'chuanwo';
   if (egg.labelSource !== 'manual' && egg.labelSource !== 'system') return 'unlabeled';
   if (!LIST_BODY_MEDALS.includes(egg.body) || !LIST_VOICE_MEDALS.includes(egg.voice)) return 'medal';

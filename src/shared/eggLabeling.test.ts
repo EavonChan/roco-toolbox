@@ -181,6 +181,31 @@ describe('E. 串窝与绿窝', () => {
     expect(pendingLabelEggIds(state, 'a', 'uid:1').sort()).toEqual(['plain', 'self-noparent', 'self-parent']);
   });
 
+  test('RV-125：孵化中的蛋不进待标注 / 自动标注 / 批量标注作用域', () => {
+    const complete = {
+      nature: '平和', body: '大块头' as const, voice: '婉转声' as const,
+      labelSource: 'system' as const, confidence: 'system' as const,
+      parents: parentsOf(parent('m'), [parent('f')]),
+    };
+    const incubatingComplete = eggOf('incubating-complete', { ...complete, incubating: true });
+    const incubatingOpen = eggOf('incubating-open', { incubating: true });
+    const open = eggOf('open');
+    const state = stateOf([incubatingComplete, incubatingOpen, open]);
+    expect(needsNoPendingLabel(incubatingOpen)).toBe(true);
+    expect(pendingLabelEggIds(state, 'a', 'uid:1')).toEqual(['open']);
+
+    // 自动标注：孵化蛋即使有候选生蛋记录也不写值、不改标签。
+    const auto = autoLabelEggs(stateOf([incubatingOpen], [recordOf('r1')]), 'a', 'uid:1');
+    expect(auto.labeled).toBe(0);
+    expect(auto.state.eggs[0]).toMatchObject({ labelSource: 'unknown', confidence: 'unknown' });
+
+    // 批量标注：完整系统蛋可改，孵化蛋不进入 editable / skipped。
+    const systemComplete = eggOf('system', complete);
+    const scope = batchLabelScope(stateOf([incubatingComplete, systemComplete]), 'a', 'uid:1', 3062);
+    expect(scope.editable).toEqual(['system']);
+    expect(scope.skipped).toEqual({ labeled: 0, pending: 0 });
+  });
+
   test('needsNoPendingLabel：只排除特殊蛋与自产+父母+完整标注；缺值/缺父母的系统蛋仍需待标注', () => {
     const parents = parentsOf(parent('m'), [parent('f')]);
     const base = eggOf('base', {

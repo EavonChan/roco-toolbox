@@ -717,18 +717,22 @@ test('待标注列表里的蛋可以直接打开标注编辑器', () => {
   expect(screen.getByTestId('egg-label-editor')).toBeInTheDocument();
 });
 
-test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字', () => {
+test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字；绿窝标绝对定位不占内容区（AC-G1/G2，RV-117）', () => {
   renderPage();
   expect(within(cardOf('annotated')).getByTestId('egg-card-green-nest')).toBeInTheDocument();
   const green = within(cardOf('annotated')).getByTestId('egg-card-green-nest');
-  // 2026-12-14 找回版：绿窝图标改为左上角状态列内的普通 img（size-2.5 shrink-0 object-contain），
-  // 不再是 absolute 定位；relative 落在外层蛋卡根节点上，图标自身随状态列纵向堆叠。
+  // RV-117：绿窝标必须绝对定位（在「自产/待标注」状态标签之后、视觉在下方）且不占文档流；
+  // 父容器必须相对定位；内容区锚点 egg-card-content 保留给几何断言。
   expect(green.tagName).toBe('IMG');
+  expect(green.className).toContain('absolute');
+  expect(green.className).toContain('pointer-events-none');
+  expect(green.className).toContain('top-full');
+  expect(green.className).not.toContain('static');
   expect(green.className).toContain('size-2.5');
-  expect(green.className).toContain('shrink-0');
   expect(green.className).toContain('object-contain');
-  expect(green.parentElement?.className).toContain('flex');
+  expect(green.parentElement?.className).toContain('relative');
   expect(green.closest('[data-testid="egg-stock-card"]')?.className).toContain('relative');
+  expect(within(cardOf('annotated')).getByTestId('egg-card-content')).toBeInTheDocument();
   const status = within(cardOf('annotated')).getByTestId('egg-card-status');
   expect(status.compareDocumentPosition(green) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(cardOf('annotated'));
@@ -941,6 +945,33 @@ test('AC-K2/K3：批量挂出只挂符合条件的蛋，弹窗给出 N/M/已标�
   // 串窝 / 未标注的蛋不动；蛋仓仍展示，但标出不可交易原因
   expect(within(cardOf('chuanwo')).getByTestId('egg-card-status')).toHaveTextContent('串窝');
   expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('待标注');
+});
+
+test('RV-125：孵化中完整蛋不进蛋仓/待标注；批量挂出确认按 state 同一批蛋计数，与实际写入一致', () => {
+  const parents = parentsOf(parent('m-ok', 3001), [parent('f-ok', 3004)]);
+  const complete = {
+    nature: '平和', body: '大块头' as const, voice: '婉转声' as const,
+    labelSource: 'manual' as const, confidence: 'manual' as const, parents,
+  };
+  const state: EggWorkflowState = {
+    ...stateS1(),
+    eggs: [
+      egg('normal-ok', complete),
+      egg('incubating-ok', { ...complete, incubating: true }),
+    ],
+  };
+  renderPage(state);
+  expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id'))).toEqual(['normal-ok']);
+
+  fireEvent.click(screen.getByTestId('egg-batch-list'));
+  expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 1 颗（已标注 1 / 待标注 0）');
+  expect(screen.getByTestId('egg-batch-list-sheet')).toHaveTextContent('其它 1');
+  fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
+  expect(screen.getByTestId('egg-store-notice')).toHaveTextContent('已挂出 1 颗，跳过 1 颗');
+
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  expect(screen.queryAllByTestId('pending-egg')).toHaveLength(0);
+  expect(screen.getByTestId('pending-empty')).toBeInTheDocument();
 });
 
 test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不进批量挂出候选', () => {

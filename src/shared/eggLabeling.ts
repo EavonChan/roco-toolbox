@@ -137,6 +137,7 @@ function conclusionKey(record: BirthRecord): string {
 
 function eligibleEggs(state: EggWorkflowState, accountId: string, gameAccountKey: string): WorkflowEgg[] {
   return state.eggs.filter(egg => egg.accountId === accountId && egg.gameAccountKey === gameAccountKey &&
+    egg.incubating !== true &&
     (egg.location ?? 'bag') === 'bag' &&
     egg.labelSource !== 'manual' && egg.labelSource !== 'system' &&
     egg.chuanwo !== true);
@@ -258,7 +259,7 @@ export const isEggFullyAnnotated = (egg: WorkflowEgg): boolean =>
  * - 在待标注：未标注、缺奖牌、缺父母、系统标注但不完整等。
  */
 export function isEggLabelable(egg: WorkflowEgg): boolean {
-  if (egg.listed === true) return false;
+  if (egg.incubating === true || egg.listed === true) return false;
   if (egg.kind === 'shiny' || egg.kind === 'special' || egg.chuanwo === true) return false;
   if (!canCirculateEgg(egg) || (egg.location ?? 'bag') !== 'bag') return false;
   return !isEggFullyAnnotated(egg);
@@ -272,7 +273,8 @@ export function isEggLabelable(egg: WorkflowEgg): boolean {
  * 自产但无父母 / 未标注的同样进待标注。
  */
 export const needsNoPendingLabel = (egg: WorkflowEgg): boolean =>
-  egg.kind === 'special' || (egg.provenance === 'self-bred' && isEggFullyAnnotated(egg));
+  egg.incubating === true || egg.kind === 'special'
+  || (egg.provenance === 'self-bred' && isEggFullyAnnotated(egg));
 
 /**
  * 待标注清单（2026-12-18 统一口径）：与卡面 `eggTradability === 'labelable'`、
@@ -382,6 +384,8 @@ function batchLabelScopeOfRole(
   let pendingCount = 0;
   for (const egg of state.eggs) {
     if (egg.accountId !== accountId || egg.gameAccountKey !== gameAccountKey || egg.eggGameId !== eggGameId) continue;
+    // 孵化装置里的蛋不进入批量标注作用域（RV-125：不写值、不计跳过）。
+    if (egg.incubating === true) continue;
     if (egg.labelSource === 'manual') {
       labeled += 1;
       continue;

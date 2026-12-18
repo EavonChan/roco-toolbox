@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../../src/ui/kit/tokens.css';
 import '../../../src/ui/theme/themes.css';
@@ -28,8 +28,9 @@ const makeEgg = (id: string, extra: Partial<WorkflowEgg> = {}): WorkflowEgg => (
 const initial: EggWorkflowState = {
   ...emptyEggWorkflow(),
   eggs: [
-    makeEgg('sys-complete'),
-    makeEgg('sys-incomplete', { voice: 'unknown', nature: '' }),
+    makeEgg('sys-complete', { greenNest: true }),
+    makeEgg('sys-incomplete', { voice: 'unknown', nature: '', greenNest: false }),
+    makeEgg('sys-incubating', { incubating: true, greenNest: true }),
   ],
 };
 

@@ -440,6 +440,7 @@ test('孵化中的蛋不计入蛋仓库存 / 待标注 / 计数 / 串窝', () =>
   expect(stockEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['normal-1', 'normal-2']);
   expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(2);
   expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['normal-1', 'normal-2']);
+  expect(pendingLabelEggIds(state, 'A', 'uid:1').map((id) => id)).toEqual(['normal-1', 'normal-2']);
   expect(chuanwoEggsOf(state, 'A', 'uid:1')).toEqual([]);
 });
 

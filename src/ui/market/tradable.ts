@@ -71,6 +71,8 @@ export function tradableBlockedLabel(reason: TradableBlockedReason, egg?: Workfl
 
 /** 可交易判定（不涉及价格）；返回原因码，`null` = 可交易。 */
 export function tradableBlockedReason(egg: WorkflowEgg): TradableBlockedReason | null {
+  // 孵化装置里的蛋不可流通（RV-125）：卡面 / 批量挂出 / 批量标注都不得把它当可交易或待标注。
+  if (egg.incubating === true) return 'UNAVAILABLE';
   if (egg.kind === 'shiny') return 'SHINY';
   if (egg.kind === 'special') return 'SPECIAL';
   if (egg.chuanwo === true) return 'CHUANWO';
@@ -96,6 +98,8 @@ export function isTradableEgg(egg: WorkflowEgg): boolean {
 export type EggTradability = 'listable' | 'labelable' | 'untradable';
 
 export function eggTradability(egg: WorkflowEgg): EggTradability {
+  // 孵化中的蛋不可交易（即使已带完整标注），也不进待标注。
+  if (egg.incubating === true) return 'untradable';
   if (egg.kind === 'shiny' || egg.kind === 'special' || egg.chuanwo === true) return 'untradable';
   if (!canCirculateEgg(egg) || (egg.location ?? 'bag') !== 'bag') return 'untradable';
   // 已经上架 = 已完成标注，不能再被当成待标注（用户 2026-12-09 验收）。

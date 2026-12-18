@@ -118,6 +118,12 @@ test('2026-12-18 统一口径：系统标注与手动同等可信；完整=已�
   // 已上架优先「已上架」，不回去当待标注；特殊/异色/串窝不受影响。
   expect(eggTradability(listedNoParents)).toBe('listable');
   expect(isPendingLabelEgg(listedNoParents)).toBe(false);
+  // RV-125：孵化中的蛋（即便完整/已带 listed 旧数据）不可交易、不可待标注。
+  const incubatingComplete = egg('incubating', { incubating: true, labelSource: 'system', parents });
+  expect(tradableBlockedReason(incubatingComplete)).toBe('UNAVAILABLE');
+  expect(eggTradability(incubatingComplete)).toBe('untradable');
+  expect(isPendingLabelEgg(incubatingComplete)).toBe(false);
+  expect(eggTradability({ ...incubatingComplete, listed: true })).toBe('untradable');
   expect(eggTradability(egg('special', { kind: 'special', labelSource: 'system', parents }))).toBe('untradable');
   expect(eggTradability(egg('shiny', { kind: 'shiny', labelSource: 'system', parents }))).toBe('untradable');
   expect(eggTradability(egg('chuanwo', { chuanwo: true, labelSource: 'system', parents }))).toBe('untradable');
