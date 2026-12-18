@@ -213,10 +213,24 @@ describe('egg-bot tick state capacity (2026-12-18)', () => {
       lastConfirmedAt: TIME,
     });
     expect((meta.birthLog?.[0].parents as { mother?: { id?: string } }).mother?.id).toBe('64299');
+    expect(meta.birthLog?.[0].greenNest).toBe(false);
+    const birthParents = meta.birthLog?.[0].parents as {
+      mother?: { id?: string; name?: string };
+      fathers?: Array<{ id?: string; name?: string }>;
+    } | undefined;
+    expect(birthParents?.mother).toMatchObject({ id: '64299', name: '小独角兽' });
+    expect(birthParents?.fathers?.[0]).toMatchObject({ id: '64037', name: '火红尾' });
     expect(new TextEncoder().encode(metaRow.state_json).byteLength).toBeLessThan(EGG_STATE_MAX_BYTES);
     const eggs = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=?').all('g') as Array<{ data_json: string }>;
     expect(eggs).toHaveLength(1);
     expect(JSON.parse(eggs[0].data_json)).toMatchObject({ location: 'home', eggGameId: 3062 });
+    const eggRow = JSON.parse(eggs[0].data_json) as {
+      greenNest?: boolean;
+      parents?: { mother?: { name?: string }; fathers?: Array<{ name?: string }> };
+    };
+    expect(eggRow.greenNest).toBe(false);
+    expect(eggRow.parents?.mother?.name).toBe('小独角兽');
+    expect(eggRow.parents?.fathers?.[0]?.name).toBe('火红尾');
     db.sql.close();
   });
 
@@ -250,9 +264,9 @@ describe('egg-bot tick state capacity (2026-12-18)', () => {
       matchedEggId: 'bag-tick-1',
     });
     const bagAfter = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=? AND egg_id=?').get('g', 'bag-tick-1') as { data_json: string };
-    const bag = JSON.parse(bagAfter.data_json) as { labelSource?: string; birthRecordId?: string; parents?: { mother?: { id?: string } }; nature?: string };
+    const bag = JSON.parse(bagAfter.data_json) as { labelSource?: string; birthRecordId?: string; parents?: { mother?: { id?: string; name?: string } }; nature?: string };
     expect(bag).toMatchObject({ labelSource: 'system', birthRecordId: meta.birthLog?.[0].id });
-    expect(bag.parents?.mother?.id).toBe('64299');
+    expect(bag.parents?.mother).toMatchObject({ id: '64299', name: '小独角兽' });
     expect(bag.nature).not.toBe('');
     db.sql.close();
   });

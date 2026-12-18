@@ -2,8 +2,10 @@
 import { describe, expect, test } from 'vitest';
 import { recordIngestedHomeEggs, recordProducedPatrolEggs } from './eggPatrolStock';
 import { createGroupState, loadGroupState } from './eggGroupState';
+import { eggLabelIndex } from './eggPatrol';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../src/shared/eggWorkflow';
-import type { IngestedHomeEgg } from '../../src/shared/eggPatrolStock';
+import type { EggLabelIndex, IngestedHomeEgg } from '../../src/shared/eggPatrolStock';
+import type { PatrolEgg, PatrolObservation, PatrolTask } from '../../src/shared/eggPatrol';
 import { asD1, openFullDb } from './market/testing/sqliteD1';
 
 /**
@@ -43,6 +45,28 @@ const ingestedEgg: IngestedHomeEgg = {
     biologicalParentageConfirmed: true,
   },
 };
+
+const labelIndex: EggLabelIndex = {
+  bodySizeByGameId: new Map([[3062, { small: 50, big: 60 }], [3744, { small: 25, big: 35 }]]),
+  natureNameById: new Map([[2, '固执']]),
+  speciesNameByGameId: new Map([[3062, '小独角兽'], [3744, '火红尾']]),
+};
+
+const parentedPatrolEgg: PatrolEgg = {
+  actorId: 'parented-actor',
+  nestId: 'nest-parented',
+  mother: {
+    petId: 'mother', nestId: 'nest-parented', speciesGameId: 3062,
+    natureId: 2, voiceDb: 100, weightKg: 55,
+  },
+  fathers: [{
+    petId: 'father', nestId: 'nest-other', speciesGameId: 3744,
+    natureId: 2, voiceDb: 100, weightKg: 30,
+  }],
+  biologicalParentageConfirmed: true,
+};
+
+const parentedIngestEgg: IngestedHomeEgg = { egg: parentedPatrolEgg, eggGameId: 3062 };
 
 describe('入库 2208 颗蛋的组', () => {
   test('追加新蛋成功，原顺序不变，meta 行仍很小', async () => {
@@ -130,6 +154,66 @@ describe('巡查离开判定也走子表', () => {
     const loaded = await loadGroupState(d1, 'g1');
     expect(loaded?.state.eggs[0].leftHomeAt).toBe(NOW + 1000);
     expect(loaded?.version).toBe(1);
+    db.close();
+  });
+});
+
+describe('2026-12-19 生蛋记录父母名称与窝型（S32）', () => {
+  test('eggLabelIndex.speciesNameByGameId 来自图鉴（3062 小独角兽 / 3103 布是石）', () => {
+    expect(eggLabelIndex.speciesNameByGameId).toBeInstanceOf(Map);
+    expect(eggLabelIndex.speciesNameByGameId?.get(3062)).toBe('小独角兽');
+    expect(eggLabelIndex.speciesNameByGameId?.get(3103)).toBe('布是石');
+  });
+
+  test('ingest wrapper 不丢 index：家园蛋行与 birthLog 都写父母名称，普通蛋 greenNest=false', async () => {
+    const db = openFullDb();
+    const d1 = asD1(db);
+    await createGroupState(d1, { groupId: 'g1', state: emptyEggWorkflow(), now: NOW });
+    await recordIngestedHomeEggs(
+      d1, 'g1', 'acc-seller', '100001', [parentedIngestEgg], NOW + 1000, labelIndex, ['nest-parented'],
+    );
+    const loaded = await loadGroupState(d1, 'g1');
+    expect(loaded?.state.eggs.find(egg => egg.location === 'home')).toMatchObject({
+      greenNest: false,
+      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+    });
+    expect(loaded?.state.birthLog?.[0]).toMatchObject({
+      greenNest: false,
+      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+    });
+    db.close();
+  });
+
+  test('patrol wrapper 不丢 index：家园蛋行与 birthLog 都写父母名称，普通蛋 greenNest=false', async () => {
+    const db = openFullDb();
+    const d1 = asD1(db);
+    await createGroupState(d1, { groupId: 'g1', state: emptyEggWorkflow(), now: NOW });
+    const task: PatrolTask = {
+      groupId: 'g1', tradeId: 't', side: 'give', uid: '100001',
+      producerAccountId: 'acc-seller', recipientAccountId: 'acc-buyer',
+      motherId: 'mother', fatherId: 'father', eggGameId: 3062,
+      nature: '', body: '', voice: '',
+    };
+    const observation: PatrolObservation = {
+      task, actorId: parentedPatrolEgg.actorId, status: 'produced',
+    };
+    await recordProducedPatrolEggs(
+      d1, 'g1', [{ task, observation, egg: parentedPatrolEgg }], NOW + 1000,
+      {
+        accountId: 'acc-seller', uid: '100001',
+        actorIds: [parentedPatrolEgg.actorId], nestKeys: ['nest-parented'],
+      },
+      labelIndex,
+    );
+    const loaded = await loadGroupState(d1, 'g1');
+    expect(loaded?.state.eggs.find(egg => egg.location === 'home')).toMatchObject({
+      greenNest: false,
+      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+    });
+    expect(loaded?.state.birthLog?.[0]).toMatchObject({
+      greenNest: false,
+      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+    });
     db.close();
   });
 });

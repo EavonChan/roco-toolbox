@@ -110,11 +110,12 @@ export function recordPatrolProducedEgg(
   observation: PatrolObservation,
   egg: PatrolEgg,
   now: number,
+  index?: EggLabelIndex,
 ): EggWorkflowState {
   if (observation.status !== 'produced' || observation.actorId !== egg.actorId) return previous;
   const accountId = task.producerAccountId;
   const gameAccountKey = `uid:${task.uid}`;
-  const parents = parentsInfo(egg);
+  const parents = parentsInfo(egg, index);
   const greenNest = isGreenNestEgg(egg, parents);
   const existing = currentHomeEgg(previous.eggs, accountId, gameAccountKey, egg.actorId);
   const mutation = mutationKindOf(egg.mutationName);

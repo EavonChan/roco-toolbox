@@ -6,10 +6,12 @@ import { ACADEMY_NEST_CONFIG_ID, ORDINARY_NEST_CONFIG_ID } from './eggPatrol';
 import { averageVoice, bodyMedalOfWeight, voiceLabelOf } from './eggLabels';
 import { hasAcademyParent } from './eggWorkflow';
 
-/** 标注推理用的图鉴索引（物种→体型阈值、性格 id→名字）。 */
+/** 标注推理用的图鉴索引（物种→体型阈值、性格 id→名字、物种→物种名）。 */
 export interface EggLabelIndex {
   bodySizeByGameId: ReadonlyMap<number, BodySize>;
   natureNameById: ReadonlyMap<number, string>;
+  /** 2026-12-19：生蛋记录父母名称；可选，旧调用/测试未带时 name 留空。 */
+  speciesNameByGameId?: ReadonlyMap<number, string>;
 }
 
 function natureOf(parent: PatrolParent, index?: EggLabelIndex): string {
@@ -30,7 +32,9 @@ function parentInfo(parent: PatrolParent, index?: EggLabelIndex): EggParentInfo 
   return {
     id: parent.petId,
     gameId: parent.speciesGameId ?? 0,
-    name: '',
+    name: parent.speciesGameId != null
+      ? (index?.speciesNameByGameId?.get(parent.speciesGameId) ?? '')
+      : '',
     nature: natureOf(parent, index),
     body: bodyOf(parent, index),
     voice: voiceLabelOf(parent.voiceDb),

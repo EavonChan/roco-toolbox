@@ -280,11 +280,17 @@ describe('egg-bot ingest（状态拆表后）', () => {
         lastConfirmedAt: 1000,
       });
       expect(record.id).toBe(`birth:${JSON.stringify(['uid:100001', record.actorId, 1000])}`);
-      expect(record.parents.mother).toMatchObject({ id: `mother-${record.actorId}`, gameId: 3001 });
-      expect(record.parents.fathers?.[0]).toMatchObject({ id: `father-${record.actorId}`, gameId: 3004 });
+      expect(record.parents.mother).toMatchObject({ id: `mother-${record.actorId}`, gameId: 3001, name: '喵喵' });
+      expect(record.parents.fathers?.[0]).toMatchObject({ id: `father-${record.actorId}`, gameId: 3004, name: '迪莫' });
     }
     expect(loaded?.state.birthLog?.find(record => record.actorId === 'egg-a')?.greenNest).toBe(true);
-    expect(loaded?.state.birthLog?.find(record => record.actorId === 'egg-b')?.greenNest).toBeUndefined();
+    expect(loaded?.state.birthLog?.find(record => record.actorId === 'egg-b')?.greenNest).toBe(false);
+
+    const homeEgg = loaded?.state.eggs.find(egg => egg.id === JSON.stringify(['uid:100001', 'home', 'egg-a']));
+    expect(homeEgg).toMatchObject({
+      greenNest: true,
+      parents: { mother: { name: '喵喵' }, fathers: [{ name: '迪莫' }] },
+    });
 
     const meta = db.prepare("SELECT version, state_json FROM egg_matching_groups WHERE group_id = 'g1'")
       .get() as { version: number; state_json: string };
