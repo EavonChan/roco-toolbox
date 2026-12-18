@@ -14,6 +14,27 @@ vi.mock('./useEggMatching', () => ({ useEggMatching: () => ({ data: { version: 0
   busy: false, error: null, refresh: vi.fn(), mutate }) }));
 const props = { groupId: 'g', viewerAccountId: 'a', species: [{ gameId: 3227, eggGameId: 3227, name: '菊花梨',
   key: '3227', number: '1', eggGroups: [2] }], snapshots: [] };
+
+const stockEgg = (id: string, gameAccountKey: string, accountName: string, accountId = 'a'): WorkflowEgg => ({
+  id,
+  accountId,
+  gameAccountKey,
+  accountName,
+  eggGameId: 3227,
+  nature: '固执',
+  body: '大块头',
+  voice: '婉转声',
+  provenance: 'self-bred',
+  confidence: 'manual',
+  labelSource: 'manual',
+  kind: 'ordinary',
+  status: 'available',
+  listed: false,
+  location: 'bag',
+  parents: {
+    mother: { id: `mother-${id}`, gameId: 3001, name: '母本', nature: '固执', body: '大块头', voice: '婉转声' },
+  },
+});
 test('uses approved hub levels and species names, with stock as a utility entry', () => {
   const onGoPlan = vi.fn();
   render(<EggMatchingHub {...props} onGoPlan={onGoPlan} />);
@@ -260,16 +281,124 @@ test('竖屏：全部/计划中/已完成 三段筛选在搜索框上面（2026-
 });
 
 
-test('openStock：打开蛋仓屏，标题行有返回与角色切换器',()=>{
+test('openStock：打开蛋仓屏，标题行有返回与角色切换器（2026-12-18 换蛋蛋仓也可切换角色）',()=>{
+  const previous = state.eggs;
+  state.eggs = [stockEgg('open-stock-egg', 'uid:1', '石岚')];
+  window.localStorage.clear();
   const onStockOpened=vi.fn();
-  const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened}/>);
-  expect(onStockOpened).toHaveBeenCalledTimes(1);
-  expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
-  expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
-  expect(screen.queryByRole('heading',{name:'我的蛋仓'})).toBeNull();
-  expect(screen.queryByRole('button',{name:'‹ 返回'})).toBeNull();
-  expect(screen.getByTestId('egg-hub-entry-stock')).toBeInTheDocument();
-  view.unmount();
+  try {
+    const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened}/>);
+    expect(onStockOpened).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('egg-store-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('egg-stock-filter-chips')).toBeNull();
+    expect(screen.queryByRole('heading',{name:'我的蛋仓'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'‹ 返回'})).toBeNull();
+    expect(screen.getByTestId('egg-hub-entry-stock')).toBeInTheDocument();
+    const select = screen.getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+    expect(select.value).toBe('uid:1');
+    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['石岚（1）']);
+    expect(screen.queryByTestId('egg-store-tab-birth')).toBeNull();
+    for (const id of ['egg-store-tab-stock-all', 'egg-store-tab-stock-self-bred', 'egg-store-tab-stock-special', 'egg-store-tab-pending']) {
+      expect(screen.getByTestId(id)).toBeInTheDocument();
+    }
+    view.unmount();
+  } finally {
+    state.eggs = previous;
+  }
+});
+
+test('换蛋蛋仓竖屏：角色下拉可切换、只显示一个角色、计数与返回后保留所选角色（2026-12-18）', () => {
+  const previous = state.eggs;
+  state.eggs = [
+    stockEgg('a1', 'uid:1', '石岚'),
+    stockEgg('a2', 'uid:1', '石岚'),
+    stockEgg('b1', 'uid:2', '昭序'),
+  ];
+  window.localStorage.clear();
+  try {
+    render(<EggMatchingHub {...props} />);
+    const entry = screen.getByTestId('egg-hub-entry-stock');
+    expect(entry).toHaveTextContent('蛋仓2');
+    fireEvent.click(entry);
+    const select = screen.getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+    expect(select.value).toBe('uid:1');
+    expect(within(select).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['石岚（2）', '昭序（1）']);
+    expect(within(select).queryByRole('option', { name: '全部角色' })).toBeNull();
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')).sort())
+      .toEqual(['a1', 'a2']);
+
+    fireEvent.change(select, { target: { value: 'uid:2' } });
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['b1']);
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓1');
+
+    fireEvent.click(screen.getByTestId('egg-hub-tab-mine'));
+    expect(screen.queryByTestId('egg-store-page')).toBeNull();
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓1');
+
+    fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
+    const reopened = screen.getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+    expect(reopened.value).toBe('uid:2');
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['b1']);
+  } finally {
+    state.eggs = previous;
+  }
+});
+
+test('切换登录账号 me 后蛋仓角色重置回第一个（2026-12-18）', () => {
+  const previous = state.eggs;
+  state.eggs = [
+    stockEgg('a1', 'uid:1', '石岚', 'a'),
+    stockEgg('a2', 'uid:2', '昭序', 'a'),
+    stockEgg('b1', 'uid:3', '洛克', 'b'),
+    stockEgg('b2', 'uid:4', '莉亚', 'b'),
+  ];
+  window.localStorage.clear();
+  try {
+    const view = render(<EggMatchingHub {...props} openStock />);
+    const select = screen.getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+    expect(select.value).toBe('uid:1');
+    fireEvent.change(select, { target: { value: 'uid:2' } });
+    expect(select.value).toBe('uid:2');
+
+    view.rerender(<EggMatchingHub {...props} viewerAccountId="b" openStock />);
+    const reset = screen.getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+    expect(reset.value).toBe('uid:3');
+    expect(within(reset).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['洛克（1）', '莉亚（1）']);
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['b1']);
+    view.unmount();
+  } finally {
+    state.eggs = previous;
+  }
+});
+
+test('openStock + onStockBack：横屏从「我的」进蛋仓同样显示角色下拉并可切换（2026-12-18）', () => {
+  const previous = state.eggs;
+  state.eggs = [stockEgg('mine-a', 'uid:1', '石岚'), stockEgg('mine-b', 'uid:2', '昭序')];
+  window.localStorage.clear();
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('landscape'), media: query, onchange: null,
+    addEventListener: () => undefined, removeEventListener: () => undefined,
+    addListener: () => undefined, removeListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  try {
+    const view = render(<EggMatchingHub {...props} openStock onStockBack={() => undefined} stockBackLabel="返回我的" />);
+    const select = screen.getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+    expect(select.value).toBe('uid:1');
+    fireEvent.change(select, { target: { value: 'uid:2' } });
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['mine-b']);
+    view.unmount();
+  } finally {
+    window.matchMedia = original;
+    state.eggs = previous;
+  }
 });
 
 test('openStock + onStockBack：仍保留调用方给的道路（横屏 railBack 用）',()=>{
@@ -447,6 +576,47 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
       fireEvent.click(within(stockRailAgain).getByTestId('egg-hub-tab-market'));
       expect(screen.queryByTestId('egg-store-page')).toBeNull();
       expect(screen.getByTestId('egg-hub-tab-market')).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      state.eggs = previous;
+    }
+  });
+
+  test('横屏换蛋蛋仓：角色下拉在筛选栏，可切换并返回后保留所选角色（2026-12-18）', () => {
+    setOrientation(true);
+    const previous = state.eggs;
+    state.eggs = [
+      stockEgg('a1', 'uid:1', '石岚'),
+      stockEgg('a2', 'uid:1', '石岚'),
+      stockEgg('b1', 'uid:2', '昭序'),
+    ];
+    window.localStorage.clear();
+    try {
+      render(<EggMatchingHub {...props} />);
+      fireEvent.click(screen.getByTestId('egg-hub-entry-stock'));
+      const side = screen.getByTestId('egg-store-side-filters');
+      const select = within(side).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+      expect(select.value).toBe('uid:1');
+      expect(within(select).getAllByRole('option').map((option) => option.textContent))
+        .toEqual(['石岚（2）', '昭序（1）']);
+      expect(within(side).getByTestId('egg-store-tabs')).toBeTruthy();
+      expect(within(side).queryByTestId('egg-store-tab-birth')).toBeNull();
+      for (const id of ['egg-store-tab-stock-all', 'egg-store-tab-stock-self-bred', 'egg-store-tab-stock-special', 'egg-store-tab-pending']) {
+        expect(within(side).getByTestId(id)).toBeInTheDocument();
+      }
+
+      fireEvent.change(select, { target: { value: 'uid:2' } });
+      expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+        .toEqual(['b1']);
+      const rail = screen.getByTestId('egg-hub-rail');
+      expect(within(rail).getByTestId('egg-hub-entry-stock').querySelector('.rail-nav-count')?.textContent).toBe('1');
+
+      fireEvent.click(within(rail).getByTestId('egg-hub-tab-mine'));
+      expect(screen.queryByTestId('egg-store-page')).toBeNull();
+      fireEvent.click(within(screen.getByTestId('egg-hub-rail')).getByTestId('egg-hub-entry-stock'));
+      const reopened = within(screen.getByTestId('egg-store-side-filters')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+      expect(reopened.value).toBe('uid:2');
+      expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+        .toEqual(['b1']);
     } finally {
       state.eggs = previous;
     }

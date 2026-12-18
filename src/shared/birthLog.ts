@@ -87,7 +87,7 @@ export function recordBirthFromHomeEgg(
       actorId: egg.actorId,
       nestKey: egg.nestId,
       parents: parents ?? {},
-      ...(greenNest ? { greenNest: true } : {}),
+      greenNest,
       firstSeenAt: now,
       lastConfirmedAt: now,
     };
@@ -109,7 +109,7 @@ export function recordBirthFromHomeEgg(
     lastConfirmedAt: refreshDue ? Math.max(current.lastConfirmedAt, now) : current.lastConfirmedAt,
     ...(current.actorId === undefined && egg.actorId ? { actorId: egg.actorId } : {}),
     ...(!current.parents.mother && !(current.parents.fathers?.length) && parents ? { parents } : {}),
-    ...(current.greenNest === undefined && greenNest ? { greenNest: true } : {}),
+    ...(current.greenNest === undefined ? { greenNest } : {}),
   };
   if (next.firstSeenAt === current.firstSeenAt &&
       next.lastConfirmedAt === current.lastConfirmedAt &&

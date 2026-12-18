@@ -35,6 +35,7 @@ const species: SpeciesEntry[] = [
   },
   { key: 'lazy', gameId: 3003, name: '白发懒人', number: '3', eggGroups: [4] },
   { key: 'stone', gameId: 3004, name: '布是石', number: '4', eggGroups: [2] },
+  { key: 'fire', gameId: 3005, name: '火豆丁', number: '5', eggGroups: [2] },
   { key: 'wusi', gameId: 3733, name: '钨丝贝贝', number: '348', eggGroups: [1] },
 ];
 
@@ -120,7 +121,7 @@ function stateS1(): EggWorkflowState {
   };
 }
 
-function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool, manualPairs, onSaveManualPair, onChange, hideBirthTab }: {
+function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool, manualPairs, onSaveManualPair, onChange, hideBirthTab, birthOnly }: {
   initial: EggWorkflowState;
   listedEggIds?: ReadonlySet<string>;
   hiddenEggIds?: ReadonlySet<string>;
@@ -130,6 +131,7 @@ function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, paren
   onSaveManualPair?: (input: { eggGameId: number; motherPetId: string; fatherPetId: string }) => Promise<ManualPairRecord>;
   onChange?: (next: EggWorkflowState) => void;
   hideBirthTab?: boolean;
+  birthOnly?: boolean;
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -145,6 +147,7 @@ function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, paren
       manualPairs={manualPairs}
       onSaveManualPair={onSaveManualPair}
       hideBirthTab={hideBirthTab}
+      birthOnly={birthOnly}
       onChange={(next) => {
         setState(next);
         onChange?.(next);
@@ -589,6 +592,68 @@ test('S1 生蛋记录：两段取蛋时间（巡查发现标约 / 采集）、�
 
   const captured = rows.find((row) => row.textContent?.includes('（采集）'));
   expect(captured).toBeTruthy();
+});
+
+test('2026-12-19 生蛋记录旧记录兜底：name 空按 gameId 查图鉴物种名、多父全列、不出现「未知名」', () => {
+  const old = record('old-record', {
+    mother: parent('old-m', 3004, { name: '' }) as EggParentInfo,
+    fathers: [
+      parent('old-f1', 3005, { name: '' }) as EggParentInfo,
+      parent('old-f2', 3003, { name: '' }) as EggParentInfo,
+      parent('old-f3', 3002, { name: '' }) as EggParentInfo,
+    ],
+  }, { greenNest: undefined });
+  render(<Harness initial={{ ...stateS1(), birthLog: [old] }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
+  const row = screen.getByTestId('birth-record');
+  expect(within(row).getByTestId('birth-parents')).toHaveTextContent('父母：布是石 × 火豆丁 × 白发懒人 × 可爱猿');
+  expect(within(row).getByTestId('birth-parents')).not.toHaveTextContent('未知名');
+  expect(within(row).getByTestId('birth-nest')).toHaveTextContent('普窝');
+});
+
+test('2026-12-19 生蛋记录窝型：旧记录缺 greenNest 有父母=普窝；true=绿窝；false=普窝；无父母缺省=窝型未知', () => {
+  const parents = parentsOf(parent('nest-m', 3004, { name: '布是石' }), [parent('nest-f', 3005, { name: '火豆丁' })]);
+  const records: BirthRecord[] = [
+    { ...record('green', parents), greenNest: true },
+    { ...record('plain', parents), greenNest: false },
+    { ...record('legacy-plain', parents), greenNest: undefined },
+    { ...record('no-parent', parents), parents: {} as EggParentsInfo, greenNest: undefined },
+  ];
+  render(<Harness initial={{ ...stateS1(), birthLog: records }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
+  const nestText = (id: string) => within(
+    screen.getAllByTestId('birth-record').find((row) => row.getAttribute('data-record-id') === id)!,
+  ).getByTestId('birth-nest').textContent;
+  expect(nestText('green')).toBe('绿窝');
+  expect(nestText('plain')).toBe('普窝');
+  expect(nestText('legacy-plain')).toBe('普窝');
+  expect(nestText('no-parent')).toBe('窝型未知');
+});
+
+test('2026-12-19 生蛋记录新记录直接显示 parent.name，不被 gameId 图鉴名覆盖', () => {
+  const named = record('named', parentsOf(
+    parent('named-m', 3004, { name: '手工母本名' }) as EggParentInfo,
+    [parent('named-f', 3005, { name: '手工父本名' }) as EggParentInfo],
+  ));
+  render(<Harness initial={{ ...stateS1(), birthLog: [named] }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
+  const parents = screen.getByTestId('birth-parents');
+  expect(parents).toHaveTextContent('父母：手工母本名 × 手工父本名');
+  expect(parents).not.toHaveTextContent('布是石');
+  expect(parents).not.toHaveTextContent('火豆丁');
+});
+
+test('2026-12-19 birthOnly：家园入口只渲染生蛋记录，无蛋仓 tab / 蛋卡 / 批量上架 / 待标注', () => {
+  const state = { ...stateS1(), birthLog: [record('only', parentsOf(parent('only-m', 3004, { name: '' })))] };
+  render(<Harness initial={state} birthOnly />);
+  expect(screen.getByTestId('egg-store-page')).toHaveAttribute('data-tab', 'birth');
+  expect(screen.getByTestId('birth-record')).toBeInTheDocument();
+  expect(screen.queryByTestId('egg-store-tabs')).toBeNull();
+  expect(screen.queryByTestId('egg-store-tab-pending')).toBeNull();
+  expect(screen.queryByTestId('egg-store-tab-stock-all')).toBeNull();
+  expect(screen.queryByTestId('egg-stock-card')).toBeNull();
+  expect(screen.queryByTestId('egg-batch-list')).toBeNull();
+  expect(screen.queryByTestId('egg-stock-only-tradable')).toBeNull();
 });
 
 test('AC-B8：生蛋记录可删单条；删除只影响记录，不影响蛋仓', () => {

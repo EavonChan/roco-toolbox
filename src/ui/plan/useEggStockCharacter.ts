@@ -21,15 +21,19 @@ export interface EggStockCharacterState {
  * **只影响本机这一屏画哪些蛋**：不发请求、不改库存、不写库（别人的可见性只看服务端
  * `listed && available`，见 `EggMatchingHub` 的 `offers`）。
  */
-export function useEggStockCharacter({ eggs, snapshots }: {
+export function useEggStockCharacter({ eggs, snapshots, initialCharacter = '' }: {
   /** 参与统计的蛋（调用方决定范围：家园 / 广场都传「本账号、未换出」） */
   eggs: readonly { gameAccountKey?: string; accountName?: string }[];
   snapshots: readonly AccountSnapshot[];
+  /** 调用方记住的角色初值（换蛋页进出蛋仓保留选择）；不传 / 不在列表里就落第一个主号。 */
+  initialCharacter?: string;
 }): EggStockCharacterState {
-  const [character, setCharacter] = useState('');
+  const [character, setCharacter] = useState(initialCharacter);
   const characters = useMemo(() => eggCharactersOf(eggs, snapshots), [eggs, snapshots]);
-  /** 首帧就按第一个角色渲染，别先闪一下「全部」再跳过去。 */
-  const activeCharacter = character || characters[0]?.key || '';
+  /** 首帧就按选中的有效角色渲染，别先闪一下「全部」再跳过去；初值失效也立刻回第一个。 */
+  const activeCharacter = characters.some((item) => item.key === character)
+    ? character
+    : characters[0]?.key || '';
   useEffect(() => {
     if (!characters.length) {
       if (character) setCharacter('');
