@@ -91,6 +91,28 @@ describe('入库 2208 颗蛋的组', () => {
     expect(loaded?.version).toBe(2);
     db.close();
   });
+
+  test('RV-124：旧结构 meta 有 $.eggs 时首次 ingest 保存不丢旧蛋', async () => {
+    const db = openFullDb();
+    const d1 = asD1(db);
+    const legacy = [eggOf('legacy-0'), eggOf('legacy-1')];
+    db.prepare(
+      `INSERT INTO egg_matching_groups (group_id, version, state_json, mutation_id, updated_at)
+       VALUES ('g1', 0, ?, '', ?)`,
+    ).run(JSON.stringify(stateWith(legacy)), NOW);
+    const result = await recordIngestedHomeEggs(d1, 'g1', 'acc-seller', '100001', [ingestedEgg], NOW + 1000);
+    expect(result).toEqual({ written: 1, labeled: 0 });
+    const loaded = await loadGroupState(d1, 'g1');
+    expect(loaded?.state.eggs.map((egg) => egg.id).slice(0, 2)).toEqual(['legacy-0', 'legacy-1']);
+    expect(loaded?.state.eggs).toHaveLength(3);
+    const meta = db.prepare("SELECT state_json FROM egg_matching_groups WHERE group_id = 'g1'").get() as { state_json: string };
+    expect(JSON.parse(meta.state_json)).not.toHaveProperty('eggs');
+    const count = db
+      .prepare("SELECT COUNT(*) AS n FROM egg_matching_group_eggs WHERE group_id = 'g1'")
+      .get() as { n: number };
+    expect(Number(count.n)).toBe(3);
+    db.close();
+  });
 });
 
 describe('巡查离开判定也走子表', () => {

@@ -307,6 +307,166 @@ describe('存取层：diff 写回 / 顺序 / CAS / 容量', () => {
   });
 });
 
+describe('RV-124：旧结构（meta 仍有 $.eggs）保存不能丢蛋', () => {
+  for (const count of [1, 3]) {
+    test(`旧结构 ${count} 颗：load 读到、无变化 save 也全量落子表`, async () => {
+      const db = openFullDb();
+      const d1 = asD1(db);
+      const eggs = Array.from({ length: count }, (_, index) => eggOf(`legacy-${index}`));
+      const meta = stateWith([]);
+      insertLegacyGroup(db, 'g1', JSON.stringify({ ...meta, eggs }), 2);
+
+      const loaded = await loadGroupState(d1, 'g1');
+      expect(loaded).not.toBeNull();
+      expect(loaded!.state.eggs.map((egg) => egg.id)).toEqual(eggs.map((egg) => egg.id));
+
+      const saved = await saveGroupState(d1, {
+        groupId: 'g1',
+        expectedVersion: loaded!.version,
+        previousSnapshots: loaded!.eggSnapshots,
+        nextState: loaded!.state,
+        now: NOW + 1000,
+      });
+      expect(saved.saved).toBe(true);
+      expect(saved.version).toBe(3);
+      expect(saved.upsertedEggs).toBe(count);
+      expect(saved.deletedEggs).toBe(0);
+
+      const rows = db
+        .prepare("SELECT egg_id, ord FROM egg_matching_group_eggs WHERE group_id = 'g1' ORDER BY ord")
+        .all() as Array<{ egg_id: string; ord: number }>;
+      expect(rows.map((row) => [row.egg_id, Number(row.ord)])).toEqual(
+        eggs.map((egg, index) => [egg.id, index]),
+      );
+      const metaAfter = JSON.parse(
+        (db.prepare("SELECT state_json FROM egg_matching_groups WHERE group_id = 'g1'").get() as { state_json: string }).state_json,
+      ) as Record<string, unknown>;
+      expect(metaAfter).not.toHaveProperty('eggs');
+
+      const reloaded = await loadGroupState(d1, 'g1');
+      expect(reloaded!.state.eggs).toEqual(eggs);
+      // 第二次无变化保存是正常空 diff。
+      const second = await saveGroupState(d1, {
+        groupId: 'g1',
+        expectedVersion: reloaded!.version,
+        previousSnapshots: reloaded!.eggSnapshots,
+        nextState: reloaded!.state,
+        now: NOW + 2000,
+      });
+      expect(second.saved).toBe(true);
+      expect(second.upsertedEggs).toBe(0);
+      expect(second.deletedEggs).toBe(0);
+      db.close();
+    });
+  }
+
+  test('loadGroupStates 批量路径同样把旧蛋当未落库，保存后子表齐全', async () => {
+    const db = openFullDb();
+    const d1 = asD1(db);
+    const eggs = [eggOf('legacy-a'), eggOf('legacy-b')];
+    insertLegacyGroup(db, 'g1', JSON.stringify({ ...stateWith([]), eggs }), 1);
+    const records = await loadGroupStates(d1, ['g1']);
+    const record = records.get('g1');
+    expect(record?.state.eggs.map((egg) => egg.id)).toEqual(['legacy-a', 'legacy-b']);
+    const saved = await saveGroupState(d1, {
+      groupId: 'g1',
+      expectedVersion: record!.version,
+      previousSnapshots: record!.eggSnapshots,
+      nextState: record!.state,
+      now: NOW + 1000,
+    });
+    expect(saved.upsertedEggs).toBe(2);
+    const count = db
+      .prepare("SELECT COUNT(*) AS n FROM egg_matching_group_eggs WHERE group_id = 'g1'")
+      .get() as { n: number };
+    expect(Number(count.n)).toBe(2);
+    db.close();
+  });
+
+  test('子表已有行 + meta 还有旧 $.eggs：两边蛋都保留，meta 多出的蛋下次保存落子表', async () => {
+    const db = openFullDb();
+    const d1 = asD1(db);
+    const legacy = [eggOf('legacy-a'), eggOf('legacy-b')];
+    insertLegacyGroup(db, 'g1', JSON.stringify({ ...stateWith([]), eggs: legacy }), 0);
+    db.prepare(
+      `INSERT INTO egg_matching_group_eggs (group_id, account_id, egg_id, ord, data_json)
+       VALUES ('g1', 'acc-seller', 'legacy-a', 0, ?)`,
+    ).run(JSON.stringify(legacy[0]));
+
+    const loaded = await loadGroupState(d1, 'g1');
+    expect(loaded!.state.eggs.map((egg) => egg.id)).toEqual(['legacy-a', 'legacy-b']);
+    expect(loaded!.eggSnapshots.size).toBe(1);
+    const saved = await saveGroupState(d1, {
+      groupId: 'g1',
+      expectedVersion: loaded!.version,
+      previousSnapshots: loaded!.eggSnapshots,
+      nextState: loaded!.state,
+      now: NOW + 1000,
+    });
+    expect(saved.upsertedEggs).toBe(1); // legacy-b 首次落子表；legacy-a 已在子表
+    const count = db
+      .prepare("SELECT COUNT(*) AS n FROM egg_matching_group_eggs WHERE group_id = 'g1'")
+      .get() as { n: number };
+    expect(Number(count.n)).toBe(2);
+    expect((await loadGroupState(d1, 'g1'))!.state.eggs.map((egg) => egg.id))
+      .toEqual(['legacy-a', 'legacy-b']);
+    db.close();
+  });
+
+  test('旧结构并发冲突：stale save 不落子表，成功后重读再写不丢蛋', async () => {
+    const db = openFullDb();
+    const d1 = asD1(db);
+    const eggs = [eggOf('legacy-0'), eggOf('legacy-1')];
+    insertLegacyGroup(db, 'g1', JSON.stringify({ ...stateWith([]), eggs }), 0);
+    const first = await loadGroupState(d1, 'g1');
+    const second = await loadGroupState(d1, 'g1');
+
+    first!.state.eggs[0].nature = '固执';
+    const firstSave = await saveGroupState(d1, {
+      groupId: 'g1',
+      expectedVersion: first!.version,
+      previousSnapshots: first!.eggSnapshots,
+      nextState: first!.state,
+      now: NOW + 1000,
+    });
+    expect(firstSave.saved).toBe(true);
+    expect(firstSave.upsertedEggs).toBe(2);
+
+    second!.state.eggs[1].voice = '-100';
+    const stale = await saveGroupState(d1, {
+      groupId: 'g1',
+      expectedVersion: second!.version,
+      previousSnapshots: second!.eggSnapshots,
+      nextState: second!.state,
+      now: NOW + 2000,
+    });
+    expect(stale.saved).toBe(false);
+
+    const afterFirst = await loadGroupState(d1, 'g1');
+    expect(afterFirst!.state.eggs.map((egg) => egg.id)).toEqual(['legacy-0', 'legacy-1']);
+    expect(afterFirst!.state.eggs[0].nature).toBe('固执');
+    expect(afterFirst!.eggSnapshots.size).toBe(2);
+
+    afterFirst!.state.eggs[1].voice = '-100';
+    const retry = await saveGroupState(d1, {
+      groupId: 'g1',
+      expectedVersion: afterFirst!.version,
+      previousSnapshots: afterFirst!.eggSnapshots,
+      nextState: afterFirst!.state,
+      now: NOW + 3000,
+    });
+    expect(retry.saved).toBe(true);
+    expect(retry.upsertedEggs).toBe(1);
+    const final = await loadGroupState(d1, 'g1');
+    expect(final!.state.eggs[1].voice).toBe('-100');
+    const count = db
+      .prepare("SELECT COUNT(*) AS n FROM egg_matching_group_eggs WHERE group_id = 'g1'")
+      .get() as { n: number };
+    expect(Number(count.n)).toBe(2);
+    db.close();
+  });
+});
+
 describe('migration SQL：旧 state_json → 子表', () => {
   test('搬鸡蛋保持顺序、移除 $.eggs，可重跑；空/非法 state 不炸', async () => {
     const db = openPreSplitDb();
