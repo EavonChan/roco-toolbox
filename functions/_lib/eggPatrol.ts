@@ -187,13 +187,17 @@ export async function runEggPatrol(env: Env, now: number, fetcher: typeof fetch 
         group.inputs.push({ task: observation.task, observation, egg });
       }
       const presentActorIds = scene.eggs.map(egg => egg.actorId);
+      // `parsePatrolScene` 只在 snapshot_status='valid' 且 egg_count === eggs.length 时返回；
+      // `skippedPairs` 只影响配窝对（breeding_pairs），蛋清单完整，可以作为「已取走」判定依据。
+      const presentNestKeys = scene.eggs.map(egg => egg.nestId);
       for (const [groupId, group] of homeByGroup) {
         try {
           await recordProducedPatrolEggs(env.DB, groupId, group.inputs, now, {
             accountId: group.accountId,
             uid: cache.uid,
             actorIds: presentActorIds,
-          });
+            nestKeys: presentNestKeys,
+          }, patrolIndex);
         } catch (error) {
           // 单个小组撞容量不打断本轮巡查：其它小组照常入库，已产生的提醒/计数保留，
           // 由 handleEggBotBridge 返回 200 + stock-full 让机器人显示可读原因。

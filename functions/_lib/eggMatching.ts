@@ -8,9 +8,13 @@ import type { CollectionDemand, CollectionDemandFeed } from '../../src/shared/co
 import { readPatrolStatus } from './eggPatrolStore';
 import { prepareReminder, readReminderStatus } from './eggReminders';
 import { prepareExchangeNotification } from './eggExchangeNotifications';
-import { EGG_STATE_MAX_BYTES } from './eggStateCapacity';
-
-interface StateRow { version: number; state_json: string }
+import { StockCapacityError } from './eggStateCapacity';
+import {
+  createGroupState,
+  loadGroupState,
+  planGroupStateSave,
+  type EggGroupStateRecord,
+} from './eggGroupState';
 
 /**
  * 409 统一出口：把「当前 version」一起带回去，客户端不用再补拉一次（2026-11-26 R2）。
@@ -28,15 +32,15 @@ const MAX_STOCK_SYNC_ATTEMPTS = 4;
 
 /** Compatibility projection only: all post-migration writes use egg-matching. */
 export async function readMigratedDemandFeed(db:D1Database,groupId:string,viewer:string):Promise<CollectionDemandFeed|null>{
-  const row=await db.prepare('SELECT version,state_json FROM egg_matching_groups WHERE group_id=?').bind(groupId).first<StateRow>();
-  if(!row)return null;
-  const state=JSON.parse(row.state_json) as EggWorkflowState;
+  const record=await loadGroupState(db,groupId,{includeEggs:false});
+  if(!record)return null;
+  const state=record.state;
   const demands:CollectionDemand[]=[];
   const completedCounts:Record<string,number>={};
   const myRecentCompleted:CollectionDemand[]=[];
   for(const demand of state.demands){
     const trades=state.trades.filter(t=>t.demandId===demand.id&&t.status==='accepted');
-    const base={groupId,demanderAccountId:demand.demanderAccountId,eggGameId:demand.eggGameId,nature:demand.natures.join(' / '),gender:'' as const,body:demand.body,voice:demand.voice,version:row.version,createdAt:0,updatedAt:0,requireGreenNest:demand.greenNest};
+    const base={groupId,demanderAccountId:demand.demanderAccountId,eggGameId:demand.eggGameId,nature:demand.natures.join(' / '),gender:'' as const,body:demand.body,voice:demand.voice,version:record.version,createdAt:0,updatedAt:0,requireGreenNest:demand.greenNest};
     if(demand.status==='open'){
       if(demand.quantity-demand.fulfilled>trades.length)demands.push({...base,status:'open',claimerAccountId:null});
       for(const t of trades)demands.push({...base,nature:t.give.nature,status:'claimed',claimerAccountId:t.supplierAccountId,createdAt:t.createdAt,updatedAt:t.createdAt,placedAt:t.placed?t.createdAt:null});
@@ -44,14 +48,14 @@ export async function readMigratedDemandFeed(db:D1Database,groupId:string,viewer
   }
   for(const t of state.trades.filter(t=>t.status==='done')){
     completedCounts[t.supplierAccountId]=(completedCounts[t.supplierAccountId]??0)+1;
-    if(t.supplierAccountId===viewer)myRecentCompleted.push({groupId,demanderAccountId:t.demanderAccountId,eggGameId:t.give.eggGameId,nature:t.give.nature,gender:'',body:t.give.body==='unknown'?'':t.give.body,voice:t.give.voice==='unknown'?'':t.give.voice,status:'done',claimerAccountId:t.supplierAccountId,version:row.version,createdAt:t.createdAt,updatedAt:t.completedAt??t.createdAt});
+    if(t.supplierAccountId===viewer)myRecentCompleted.push({groupId,demanderAccountId:t.demanderAccountId,eggGameId:t.give.eggGameId,nature:t.give.nature,gender:'',body:t.give.body==='unknown'?'':t.give.body,voice:t.give.voice==='unknown'?'':t.give.voice,status:'done',claimerAccountId:t.supplierAccountId,version:record.version,createdAt:t.createdAt,updatedAt:t.completedAt??t.createdAt});
   }
   return {demands,completedCounts,myRecentCompleted:myRecentCompleted.sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,20)};
 }
 
-async function readState(db: D1Database, groupId: string): Promise<{ version: number; state: EggWorkflowState }> {
-  let row = await db.prepare('SELECT version,state_json FROM egg_matching_groups WHERE group_id=?').bind(groupId).first<StateRow>();
-  for(let attempt=0;!row&&attempt<4;attempt++){
+async function readState(db: D1Database, groupId: string): Promise<EggGroupStateRecord> {
+  let record = await loadGroupState(db, groupId);
+  for(let attempt=0;!record&&attempt<4;attempt++){
     const revision=await db.prepare('SELECT revision FROM egg_matching_legacy_revisions WHERE group_id=?').bind(groupId).first<{revision:number}>();
     const [demands, plans, completions] = await Promise.all([
       db.prepare('SELECT group_id,demander_account_id,egg_game_id,nature,gender,body,voice,status,claimer_account_id,placed_at,created_at,require_green_nest FROM collection_group_demands WHERE group_id=?').bind(groupId).all<LegacyDemandRow>(),
@@ -70,11 +74,16 @@ async function readState(db: D1Database, groupId: string): Promise<{ version: nu
         provenance: 'unknown', confidence: 'unknown', status: 'reserved',
       } };
     });
-    await db.prepare('INSERT INTO egg_matching_groups (group_id,state_json,updated_at) SELECT ?,?,? WHERE COALESCE((SELECT revision FROM egg_matching_legacy_revisions WHERE group_id=?),0)=? ON CONFLICT(group_id) DO NOTHING').bind(groupId, JSON.stringify(state), Date.now(),groupId,revision?.revision??0).run();
-    row = await db.prepare('SELECT version,state_json FROM egg_matching_groups WHERE group_id=?').bind(groupId).first<StateRow>();
+    await createGroupState(db, {
+      groupId,
+      state,
+      now: Date.now(),
+      legacyRevision: revision?.revision ?? 0,
+    });
+    record = await loadGroupState(db, groupId);
   }
-  if (!row) throw new Error('换蛋数据初始化失败');
-  return { version: row.version, state: JSON.parse(row.state_json) as EggWorkflowState };
+  if (!record) throw new Error('换蛋数据初始化失败');
+  return record;
 }
 
 /** Expose only listed group supplies and each participant's own task/inventory. */
@@ -127,7 +136,7 @@ async function writeStockSyncMerge(input: {
   action: unknown;
   now: number;
   members: Set<string>;
-  current: { version: number; state: EggWorkflowState };
+  current: EggGroupStateRecord;
 }): Promise<Response> {
   const { env, origin, groupId, accountId, action, now, members } = input;
   let latest = input.current;
@@ -139,19 +148,28 @@ async function writeStockSyncMerge(input: {
       return okJson(origin, { version: latest.version,
         state: { ...visible, reminders: await readReminderStatus(env.DB, groupId, visible) } });
     }
-    const stateJson = JSON.stringify(next);
-    if (new TextEncoder().encode(stateJson).byteLength > EGG_STATE_MAX_BYTES) {
-      return failCode(origin, 413, 'STATE_CAPACITY', '小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
-    }
     // stock-sync 不改 trades / demands，锁定表与亲本预留不会变，所以这里不重跑那几条语句
     // （它们只由换蛋状态机推进；以前每次同步都顺手重写一遍，纯属搭车）。
-    const version = latest.version + 1;
-    const result = await env.DB.prepare(`UPDATE egg_matching_groups SET state_json=?,version=?,mutation_id=?,updated_at=?
-      WHERE group_id=? AND version=? AND EXISTS (SELECT 1 FROM mother_group_members WHERE group_id=? AND account_id=?)`)
-      .bind(stateJson, version, crypto.randomUUID(), now, groupId, latest.version, groupId, accountId).run();
-    if (result.meta.changes) {
+    let plan;
+    try {
+      plan = planGroupStateSave(env.DB, {
+        groupId,
+        expectedVersion: latest.version,
+        previousSnapshots: latest.eggSnapshots,
+        nextState: next,
+        now,
+        membershipAccountId: accountId,
+      });
+    } catch (error) {
+      if (error instanceof StockCapacityError) {
+        return failCode(origin, 413, 'STATE_CAPACITY', '小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
+      }
+      throw error;
+    }
+    const result = await env.DB.batch(plan.statements);
+    if (result[0]?.meta.changes) {
       const visible = visibleState(next, accountId, members);
-      return okJson(origin, { version,
+      return okJson(origin, { version: plan.version,
         state: { ...visible, reminders: await readReminderStatus(env.DB, groupId, visible) } });
     }
     latest = await readState(env.DB, groupId);   // 被别的写抢走了：重读最新再合并
@@ -208,10 +226,24 @@ export async function handleEggMatching(request: Request, env: Env, origin: stri
       return okJson(origin, { version: current.version,
         state: { ...visible, reminders: await readReminderStatus(env.DB, groupId, visible) } });
     }
-    const stateJson=JSON.stringify(next);
-    if(new TextEncoder().encode(stateJson).byteLength>EGG_STATE_MAX_BYTES)return failCode(origin,413,'STATE_CAPACITY','小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
-    const version = current.version + 1;
-    const mutation = crypto.randomUUID();
+    let plan;
+    try {
+      plan = planGroupStateSave(env.DB, {
+        groupId,
+        expectedVersion: current.version,
+        previousSnapshots: current.eggSnapshots,
+        nextState: next,
+        now,
+        membershipAccountId: accountId,
+      });
+    } catch (error) {
+      if (error instanceof StockCapacityError) {
+        return failCode(origin, 413, 'STATE_CAPACITY', '小组换蛋记录已达容量，请联系管理员扩容；原记录未改变');
+      }
+      throw error;
+    }
+    const version = plan.version;
+    const mutation = plan.mutationId;
     const reminder = action.type === 'remind' ? await prepareReminder(env.DB, groupId, next, next.trades.find(t => t.id === action.id)!, accountId, mutation) : null;
     const exchangeNotification = await prepareExchangeNotification(
       env.DB,
@@ -222,9 +254,7 @@ export async function handleEggMatching(request: Request, env: Env, origin: stri
       mutation,
       now,
     );
-    const statements = [env.DB.prepare(`UPDATE egg_matching_groups SET state_json=?,version=?,mutation_id=?,updated_at=?
-      WHERE group_id=? AND version=? AND EXISTS (SELECT 1 FROM mother_group_members WHERE group_id=? AND account_id=?)`)
-      .bind(stateJson, version, mutation, now, groupId, current.version, groupId, accountId),
+    const statements = [...plan.statements,
       env.DB.prepare(`DELETE FROM egg_matching_locks WHERE group_id=? AND status='reserved' AND EXISTS
         (SELECT 1 FROM egg_matching_groups WHERE group_id=? AND mutation_id=?)`).bind(groupId, groupId, mutation)];
     const locks = new Map<string, { accountId: string; resourceId: string; tradeId: string; status: string }>();

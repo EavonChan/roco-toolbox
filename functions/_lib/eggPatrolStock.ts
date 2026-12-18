@@ -7,12 +7,9 @@ import {
   type IngestedHomeEgg,
 } from '../../src/shared/eggPatrolStock';
 import type { EggWorkflowState } from '../../src/shared/eggWorkflow';
-import { EGG_STATE_MAX_BYTES, StockCapacityError } from './eggStateCapacity';
-
-interface StateRow {
-  version: number;
-  state_json: string;
-}
+import { markBirthDeparted, recordBirthFromHomeEgg } from '../../src/shared/birthLog';
+import { autoLabelEggs } from '../../src/shared/eggLabeling';
+import { loadGroupState, saveGroupState } from './eggGroupState';
 
 export interface ProducedPatrolEgg {
   task: PatrolTask;
@@ -27,6 +24,11 @@ export interface PatrolHomePresence {
   /** 巡查账号的 uid（`gameAccountKey` 用）。 */
   uid: string;
   actorIds: readonly string[];
+  /**
+   * 本轮**完整**家园场景里还在的窝位（`scene.eggs.map(nestId)`）。
+   * 传了才做生蛋记录的「已取走」判定；场景不完整/未知不传，避免误标。
+   */
+  nestKeys?: readonly string[];
 }
 
 /**
@@ -44,35 +46,60 @@ export async function recordProducedPatrolEggs(
   inputs: readonly ProducedPatrolEgg[],
   now: number,
   presence?: PatrolHomePresence,
+  index?: EggLabelIndex,
 ): Promise<number> {
   if (inputs.length === 0 && !presence) return 0;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const row = await db.prepare('SELECT version,state_json FROM egg_matching_groups WHERE group_id=?')
-      .bind(groupId).first<StateRow>();
-    if (!row) return 0;
-    let state = JSON.parse(row.state_json) as EggWorkflowState;
+    const record = await loadGroupState(db, groupId);
+    if (!record) return 0;
+    const initialState = record.state;
+    let state: EggWorkflowState = initialState;
     const before = state.eggs.length;
-    let changed = false;
     if (presence) {
-      const marked = markDepartedHomeEggs(state, presence.accountId, presence.uid, presence.actorIds, now);
-      if (marked !== state) {
-        state = marked;
-        changed = true;
+      state = markDepartedHomeEggs(state, presence.accountId, presence.uid, presence.actorIds, now);
+      if (presence.nestKeys !== undefined) {
+        state = markBirthDeparted(state, presence.accountId, presence.uid, presence.nestKeys, now);
       }
     }
     for (const input of inputs) {
-      const next = recordPatrolProducedEgg(state, input.task, input.observation, input.egg, now);
-      if (next !== state) {
-        state = next;
-        changed = true;
+      state = recordPatrolProducedEgg(state, input.task, input.observation, input.egg, now);
+      if (input.observation.status === 'produced' && input.observation.actorId === input.egg.actorId) {
+        state = recordBirthFromHomeEgg(state, {
+          accountId: input.task.producerAccountId,
+          gameAccountKey: `uid:${input.task.uid}`,
+          eggGameId: input.task.eggGameId,
+          egg: input.egg,
+          now,
+        }, index);
       }
     }
-    if (!changed) return 0;
-    const stateJson = JSON.stringify(state);
-    if (new TextEncoder().encode(stateJson).byteLength > EGG_STATE_MAX_BYTES) throw new StockCapacityError();
-    const result = await db.prepare('UPDATE egg_matching_groups SET state_json=?,version=version+1,updated_at=? WHERE group_id=? AND version=?')
-      .bind(stateJson, now, groupId, row.version).run();
-    if (result.meta.changes) return state.eggs.length - before;
+    // 巡查写回后做自动标注：本轮没有新蛋/没离开也要跑（空巢只更新取蛋时间时，
+    // 已取走的记录可能刚让背包里那颗未标注蛋的候选唯一）。
+    const labelScopes = new Map<string, { accountId: string; gameAccountKey: string }>();
+    if (presence) {
+      const gameAccountKey = `uid:${presence.uid}`;
+      labelScopes.set(`${presence.accountId}\n${gameAccountKey}`, {
+        accountId: presence.accountId, gameAccountKey,
+      });
+    }
+    for (const input of inputs) {
+      const gameAccountKey = `uid:${input.task.uid}`;
+      labelScopes.set(`${input.task.producerAccountId}\n${gameAccountKey}`, {
+        accountId: input.task.producerAccountId, gameAccountKey,
+      });
+    }
+    for (const scope of labelScopes.values()) {
+      state = autoLabelEggs(state, scope.accountId, scope.gameAccountKey).state;
+    }
+    if (state === initialState) return 0;
+    const result = await saveGroupState(db, {
+      groupId,
+      expectedVersion: record.version,
+      previousSnapshots: record.eggSnapshots,
+      nextState: state,
+      now,
+    });
+    if (result.saved) return state.eggs.length - before;
   }
   throw new Error('PATROL_STATE_CONFLICT');
 }
@@ -91,20 +118,23 @@ export async function recordIngestedHomeEggs(
   eggs: readonly IngestedHomeEgg[],
   now: number,
   index?: EggLabelIndex,
+  presentNestKeys?: readonly string[],
 ): Promise<{ written: number; labeled: number }> {
-  if (eggs.length === 0) return { written: 0, labeled: 0 };
+  if (eggs.length === 0 && presentNestKeys === undefined) return { written: 0, labeled: 0 };
   for (let attempt = 0; attempt < 4; attempt++) {
-    const row = await db.prepare('SELECT version,state_json FROM egg_matching_groups WHERE group_id=?')
-      .bind(groupId).first<StateRow>();
-    if (!row) return { written: 0, labeled: 0 };
-    const state = JSON.parse(row.state_json) as EggWorkflowState;
-    const merged = mergeIngestedHomeEggs(state, accountId, uid, eggs, now, index);
+    const record = await loadGroupState(db, groupId);
+    if (!record) return { written: 0, labeled: 0 };
+    const state = record.state;
+    const merged = mergeIngestedHomeEggs(state, accountId, uid, eggs, now, index, presentNestKeys);
     if (merged.state === state) return { written: 0, labeled: 0 };
-    const stateJson = JSON.stringify(merged.state);
-    if (new TextEncoder().encode(stateJson).byteLength > EGG_STATE_MAX_BYTES) throw new StockCapacityError();
-    const result = await db.prepare('UPDATE egg_matching_groups SET state_json=?,version=version+1,updated_at=? WHERE group_id=? AND version=?')
-      .bind(stateJson, now, groupId, row.version).run();
-    if (result.meta.changes) return { written: merged.written, labeled: merged.labeled };
+    const result = await saveGroupState(db, {
+      groupId,
+      expectedVersion: record.version,
+      previousSnapshots: record.eggSnapshots,
+      nextState: merged.state,
+      now,
+    });
+    if (result.saved) return { written: merged.written, labeled: merged.labeled };
   }
   throw new Error('INGEST_STATE_CONFLICT');
 }

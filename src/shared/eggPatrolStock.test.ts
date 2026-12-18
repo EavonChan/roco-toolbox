@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { emptyEggWorkflow, type WorkflowEgg } from './eggWorkflow';
+import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from './eggWorkflow';
 import {
   markDepartedHomeEggs, mutationKindOf, recordIngestedHomeEggs, recordPatrolProducedEgg, type EggLabelIndex,
 } from './eggPatrolStock';
 import type { PatrolEgg, PatrolObservation, PatrolTask } from './eggPatrol';
+import { markBirthDeparted, recordBirthFromHomeEgg } from './birthLog';
+import { pendingLabelEggIds } from './eggLabeling';
 
 const task: PatrolTask = {
   groupId: 'g',
@@ -428,5 +430,136 @@ describe('家园蛋的首次巡查到 / 离开家园 / 收了又生', () => {
     expect(reborn.eggs).toHaveLength(2);
     expect(reborn.eggs[0]).toMatchObject({ id: baseId, claimPending: true, firstSeenAt: after(0) });
     expect(reborn.eggs[1]).toMatchObject({ firstSeenAt: after(40), lastConfirmedAt: after(40) });
+  });
+});
+
+/* ---------------- 2026-12-18 生蛋记录 + 自动标注（机器人 ingest 链路） ---------------- */
+
+describe('recordIngestedHomeEggs 写生蛋记录并触发自动标注', () => {
+  const labelIndex: EggLabelIndex = {
+    bodySizeByGameId: new Map([[3062, { small: 50, big: 60 }], [3744, { small: 25, big: 35 }]]),
+    natureNameById: new Map([[2, '固执'], [3, '胆小']]),
+  };
+  const labeledEgg: PatrolEgg = {
+    ...egg,
+    mother: { ...egg.mother!, weightKg: 60, natureId: 2, voiceDb: 100 },
+    fathers: [{ ...egg.fathers[0], weightKg: 35, natureId: 2, voiceDb: 100 }],
+  };
+  const bagEgg = (id = 'bag-1', overrides: Partial<WorkflowEgg> = {}): WorkflowEgg => ({
+    id,
+    accountId: 'b',
+    gameAccountKey: 'uid:293143',
+    eggGameId: 3062,
+    nature: '',
+    body: 'unknown',
+    voice: 'unknown',
+    provenance: 'self-bred',
+    confidence: 'unknown',
+    status: 'available',
+    listed: false,
+    location: 'bag',
+    labelSource: 'unknown',
+    ...overrides,
+  });
+
+  test('新建 birthLog → 30 分钟节流 → 31 分钟刷新 lastConfirmedAt → 完整空场景标 takenAt 并自动标注唯一候选', () => {
+    const first = recordIngestedHomeEggs(
+      { ...emptyEggWorkflow(), eggs: [bagEgg()] }, 'b', '293143',
+      [{ egg: labeledEgg, eggGameId: 3062 }], 1000, labelIndex, ['nest-1'],
+    );
+    expect(first.written).toBe(1);
+    expect(first.labeled).toBe(0);
+    expect(first.state.birthLog).toHaveLength(1);
+    expect(first.state.birthLog?.[0]).toMatchObject({
+      id: `birth:${JSON.stringify(['uid:293143', 'egg-1', 1000])}`,
+      accountId: 'b',
+      gameAccountKey: 'uid:293143',
+      eggGameId: 3062,
+      actorId: 'egg-1',
+      nestKey: 'nest-1',
+      firstSeenAt: 1000,
+      lastConfirmedAt: 1000,
+    });
+    expect(first.state.birthLog?.[0].parents.mother?.id).toBe('mother');
+    expect(first.state.birthLog?.[0].takenAt).toBeUndefined();
+    expect(first.state.eggs.find(value => value.id === 'bag-1')).toMatchObject({ labelSource: 'unknown' });
+
+    // 30 分钟内重复上报同一场景：节流，不重复新增也不写
+    const same = recordIngestedHomeEggs(
+      first.state, 'b', '293143', [{ egg: labeledEgg, eggGameId: 3062 }], 1000 + 60_000, labelIndex, ['nest-1'],
+    );
+    expect(same.state).toBe(first.state);
+    expect(same.written).toBe(0);
+    expect(same.state.birthLog).toHaveLength(1);
+
+    // 31 分钟后：同一条记录刷新 lastConfirmedAt，不新增
+    const refreshed = recordIngestedHomeEggs(
+      first.state, 'b', '293143', [{ egg: labeledEgg, eggGameId: 3062 }], 1000 + 31 * 60_000, labelIndex, ['nest-1'],
+    );
+    expect(refreshed.state.birthLog).toHaveLength(1);
+    expect(refreshed.state.birthLog?.[0]).toMatchObject({
+      id: first.state.birthLog?.[0].id,
+      firstSeenAt: 1000,
+      lastConfirmedAt: 1000 + 31 * 60_000,
+    });
+
+    // 下一轮完整场景里蛋不在了（presentNestKeys=[]）→ 标已取走 + 自动标注背包里的未标注蛋
+    const gone = recordIngestedHomeEggs(
+      refreshed.state, 'b', '293143', [], 1000 + 32 * 60_000, labelIndex, [],
+    );
+    expect(gone.written).toBe(0);
+    expect(gone.labeled).toBe(1);
+    const record = gone.state.birthLog?.[0];
+    expect(record).toMatchObject({
+      takenAt: 1000 + 32 * 60_000, takenAtSource: 'patrol', takenAtApprox: true, matchedEggId: 'bag-1',
+    });
+    expect(gone.state.eggs.find(value => value.id === 'bag-1')).toMatchObject({
+      labelSource: 'system', confidence: 'system', birthRecordId: record?.id, nature: '固执',
+    });
+    expect(gone.state.eggs.find(value => value.id === 'bag-1')?.parents?.mother?.id).toBe('mother');
+    expect(pendingLabelEggIds(gone.state, 'b', 'uid:293143')).not.toContain('bag-1');
+  });
+
+  test('不传 presentNestKeys（场景不完整/未知）不误标已取走', () => {
+    const first = recordIngestedHomeEggs(
+      emptyEggWorkflow(), 'b', '293143', [{ egg: labeledEgg, eggGameId: 3062 }], 1000, labelIndex, ['nest-1'],
+    );
+    const unknown = recordIngestedHomeEggs(first.state, 'b', '293143', [], 2000, labelIndex);
+    expect(unknown.state).toBe(first.state);
+    expect(unknown.state.birthLog?.[0].takenAt).toBeUndefined();
+  });
+
+  test('候选不唯一 → 仍待标注；手动标注的蛋不被自动覆盖', () => {
+    let state: EggWorkflowState = { ...emptyEggWorkflow(), eggs: [bagEgg('bag-pending')] };
+    state = recordBirthFromHomeEgg(state, {
+      accountId: 'b', gameAccountKey: 'uid:293143', eggGameId: 3062, egg: labeledEgg, now: 1000,
+    }, labelIndex);
+    state = markBirthDeparted(state, 'b', '293143', [], 2000);
+    const other: PatrolEgg = {
+      ...labeledEgg, actorId: 'egg-2', mother: { ...labeledEgg.mother!, petId: 'mother-2', natureId: 3 },
+    };
+    state = recordBirthFromHomeEgg(state, {
+      accountId: 'b', gameAccountKey: 'uid:293143', eggGameId: 3062, egg: other, now: 3000,
+    }, labelIndex);
+    state = markBirthDeparted(state, 'b', '293143', [], 4000);
+    expect(state.birthLog).toHaveLength(2);
+
+    const pending = recordIngestedHomeEggs(state, 'b', '293143', [], 5000, labelIndex, []);
+    expect(pending.labeled).toBe(0);
+    expect(pending.state.eggs.find(value => value.id === 'bag-pending')).toMatchObject({ labelSource: 'unknown' });
+    expect(pending.state.birthLog?.every(record => record.matchedEggId === undefined)).toBe(true);
+    expect(pendingLabelEggIds(pending.state, 'b', 'uid:293143')).toContain('bag-pending');
+
+    const manual = bagEgg('bag-manual', {
+      labelSource: 'manual', confidence: 'manual', nature: '开朗', body: '大块头', voice: '婉转声',
+    });
+    const manualResult = recordIngestedHomeEggs(
+      { ...state, eggs: [manual] }, 'b', '293143', [], 5000, labelIndex, [],
+    );
+    expect(manualResult.labeled).toBe(0);
+    expect(manualResult.state.eggs.find(value => value.id === 'bag-manual')).toMatchObject({
+      labelSource: 'manual', confidence: 'manual', nature: '开朗', body: '大块头', voice: '婉转声',
+    });
+    expect(manualResult.state.birthLog?.some(record => record.matchedEggId === 'bag-manual')).toBe(false);
   });
 });

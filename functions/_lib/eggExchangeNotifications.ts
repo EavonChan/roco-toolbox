@@ -1,5 +1,6 @@
 import type { EggWorkflowState, WorkflowTrade } from '../../src/shared/eggWorkflow';
 import catalog from '../../src/data/catalog.gen.json';
+import { loadGroupState } from './eggGroupState';
 import { targetUidsForTrade } from './eggReminders';
 
 export type ExchangeNotificationEvent = 'request' | 'accepted' | 'cancelled' | 'completed';
@@ -182,10 +183,9 @@ export async function exchangeNotificationCurrent(
   payload: ExchangeNotificationPayload,
 ): Promise<boolean> {
   if (payload.kind !== 'exchange' || payload.groupId !== groupId) return false;
-  const row = await db.prepare('SELECT state_json FROM egg_matching_groups WHERE group_id=?')
-    .bind(groupId).first<{ state_json: string }>();
-  if (!row) return false;
-  const state = JSON.parse(row.state_json) as EggWorkflowState;
+  const record = await loadGroupState(db, groupId, { includeEggs: false });
+  if (!record) return false;
+  const state = record.state;
   const trade = state.trades.find((item) => item.id === tradeId && item.groupId === groupId);
   if (!trade) return false;
   if (payload.event === 'request' && trade.status !== 'proposed') return false;

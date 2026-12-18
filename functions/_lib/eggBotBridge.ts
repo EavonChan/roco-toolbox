@@ -129,9 +129,13 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
       if (eggGameId) eggs.push({ egg, eggGameId });
     }
     let result: Awaited<ReturnType<typeof recordIngestedHomeEggs>>;
+    // `parsePatrolScene` 只在 snapshot_status=valid 且 egg_count 与解析到的蛋数一致时返回；
+    // 蛋条目/配对异常会抛错由上面的 try 转成「场景还没准备好」，不会走到这里。
+    // 因此这里拿到的 scene.eggs 是完整家园快照，可据此把不在场的生蛋记录标已取走。
+    const presentNestKeys = scene.eggs.map(egg => egg.nestId);
     try {
       result = await recordIngestedHomeEggs(
-        env.DB, binding.groupId, account.accountId, input.uid, eggs, now, eggLabelIndex,
+        env.DB, binding.groupId, account.accountId, input.uid, eggs, now, eggLabelIndex, presentNestKeys,
       );
     } catch (error) {
       if (error instanceof StockCapacityError) {
