@@ -2,6 +2,7 @@ import { inventoryFromSnapshot } from '../../domain/eggInventory';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import type { SpeciesEntry } from '../../domain/types';
 import { birthLogOf, type BirthRecord } from '../../shared/birthLog';
+import { mergeParentsInfo } from '../../shared/eggParentInfo';
 import { isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { batchLabelScope, inferLabelsFromParents, needsNoPendingLabel, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
 import { isPendingLabelEgg } from '../market/tradable';
@@ -331,28 +332,41 @@ export function candidatePairsOf(
 ): CandidatePair[] {
   const pending = pendingEggsOf(state, accountId, gameAccountKey);
   if (!pending.length) return [];
-  const groups = new Map<string, { parents: EggParentsInfo; records: BirthRecord[] }>();
+  const recordTime = (record: BirthRecord): number =>
+    Math.max(record.lastConfirmedAt ?? 0, record.takenAt ?? 0, record.firstSeenAt ?? 0);
+  const groups = new Map<string, { records: BirthRecord[] }>();
+  // 2026-12-19：按同一对父母 key 收集全部记录（含未取走 open 记录）补缺合并父母；
+  // 用户清除旧脏 taken 记录后，保留的 open 完整记录同样可作为候选项。
   for (const record of birthLogOf(state, accountId, gameAccountKey)) {
-    if (record.takenAt === undefined) continue;
     if (!record.parents.mother) continue;
     const key = pairKeyOf(record.parents);
     const current = groups.get(key);
     if (current) current.records.push(record);
-    else groups.set(key, { parents: record.parents, records: [record] });
+    else groups.set(key, { records: [record] });
   }
   const pairs: CandidatePair[] = [];
   for (const [key, group] of groups) {
-    if (!pending.some((egg) => pairCanProduce(group.parents, egg, species))) continue;
-    const mother = group.parents.mother;
+    // 旧记录在前、新记录在后按时间稳定合并；mergeParentsInfo 只补缺，空字段不会覆盖满字段。
+    const orderedRecords = [...group.records].sort((a, b) => (
+      recordTime(a) - recordTime(b) || a.id.localeCompare(b.id)
+    ));
+    let parents = orderedRecords[0].parents;
+    for (const record of orderedRecords.slice(1)) {
+      const merged = mergeParentsInfo(parents, record.parents);
+      if (merged) parents = merged;
+    }
+    if (!pending.some((egg) => pairCanProduce(parents, egg, species))) continue;
+    const mother = parents.mother;
     if (!mother) continue;
-    const inferred = inferLabelsFromParents(group.parents);
-    const knownGreen = [...group.records].reverse().find((record) => record.greenNest !== undefined)?.greenNest;
+    const inferred = inferLabelsFromParents(parents);
+    const knownGreen = [...orderedRecords].reverse()
+      .find((record) => record.greenNest !== undefined)?.greenNest;
     pairs.push({
       key,
       eggGameId: mother.gameId,
-      parents: group.parents,
+      parents,
       mother,
-      fathers: [...(group.parents.fathers ?? [])],
+      fathers: [...(parents.fathers ?? [])],
       records: [...group.records].sort((a, b) => a.firstSeenAt - b.firstSeenAt),
       greenNest: inferred.greenNest ?? knownGreen,
       nature: inferred.nature,
