@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedOn": "2026-11-21",
+  "reviewedOn": "2026-12-20",
   "productionBaseline": "release/prod-1.5.0 @ 88bce8dfbe5f9e5f7bcd6151a21417bdbf2d47b2",
   "verification": "朋友改页面分支只保留可直接修改的当前稿、共用外壳和必要参考；明确已被替代的页面已删除，重复分享包与个人数据不带入。",
   "assets": [
@@ -1173,6 +1173,43 @@
         {
           "path": "docs/preview/pending-pairing-v5-2026-12-17/320-6-推算不符提醒.png",
           "detail": "320 推算不符提醒。"
+        }
+      ],
+      "supersededBy": []
+    },
+    {
+      "id": "shelf-warehouse-2026-12-20",
+      "title": "货架与备货仓库重制",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "换蛋→货架页内拆为「在售货架（默认：只列 active listing，改价/下架）」与「备货仓库（只列可卖未上架；搜索/绿窝/自产筛选；单颗与多选批量填价上架）」；换蛋主导航仍五项，不改统一蛋详情/标注/亲本/订单功能。",
+      "remaining": "待用户审方案与可交互原型；确认后再落 src 实现。当前仅原型：未改业务代码、未部署。",
+      "files": [
+        {
+          "path": "docs/prototypes/shelf-warehouse-2026-12-20.html",
+          "sha256": "4bcd50d6900469ea6420d3670a51775c3fb17ae10eb33d859ba251fb4c91c7b0"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/方案/货架与备货仓库-2026-12-20.md",
+          "detail": "方案：用户 12-19 原话、职责边界、在售/备货/蛋仓口径、状态流转、交互与初始 AC。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20/390-shelf.png",
+          "detail": "390 在售货架：只列在售蛋、售价、改价/下架、已下单提示与去订单入口。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20/390-warehouse.png",
+          "detail": "390 备货仓库：可卖未上架、搜索/筛选、单颗/多选上架与去蛋仓事实条。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20/390-price.png",
+          "detail": "390 改价浮层：当前售价、整数校验、快捷价与保存。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20/390-empty-shelf.png",
+          "detail": "390 在售空态：说明备货有可卖蛋并给去备货仓库按钮。"
         }
       ],
       "supersededBy": []
