@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from './eggWorkflow';
-import { applyBagSnapshot, applyCaptureSnapshot, batchListEggs, type BagSnapshot } from './eggStore';
+import { applyBagSnapshot, applyCaptureSnapshot, batchListEggs, listBlockedReason, type BagSnapshot } from './eggStore';
 
 const eggOf = (id: string, over: Partial<WorkflowEgg> = {}): WorkflowEgg => ({
   id,
@@ -148,6 +148,25 @@ describe('K. 挂出与红点（数据层）', () => {
     expect(result.skipped).toMatchObject({ chuanwo: 1, medal: 1, unlabeled: 1 });
     expect(result.state.eggs.find(egg => egg.id === 'manual-good')?.listed).toBe(true);
     expect(result.state.eggs.find(egg => egg.id === 'other-role')?.listed).toBe(false);
+  });
+
+  test('RV-125：孵化中的蛋不可流通/不可挂出；批量挂出跳过且计数 unavailable；快照不恢复 listed', () => {
+    const good = { nature: '平和', body: '大块头' as const, voice: '婉转声' as const, labelSource: 'manual' as const, confidence: 'manual' as const };
+    const incubating = eggOf('incubating', { ...good, incubating: true });
+    expect(listBlockedReason(incubating)).toBe('unavailable');
+
+    const state = stateOf([eggOf('normal', good), incubating]);
+    const result = batchListEggs(state, 'a', 'uid:1');
+    expect(result.listed).toEqual(['normal']);
+    expect(result.skipped.unavailable).toBe(1);
+    expect(result.state.eggs.find(egg => egg.id === 'normal')?.listed).toBe(true);
+    expect(result.state.eggs.find(egg => egg.id === 'incubating')?.listed).toBe(false);
+
+    const before = stateOf([eggOf('was-listed', { ...good, listed: true })]);
+    const snap = applyBagSnapshot(before, 'a', snapshotOf([{
+      id: 'was-listed', eggGameId: 3062, incubating: true, nature: '平和', body: '大块头', voice: '婉转声',
+    }]));
+    expect(snap.state.eggs[0]).toMatchObject({ incubating: true, listed: false });
   });
 
   test('AC-K2/K3 多选（2026-12-08）：传角色数组时批量挂出跨角色合并', () => {

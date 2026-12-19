@@ -3,7 +3,9 @@ import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import {
   countOnShelf,
   countTradable,
+  eggTradability,
   isEggOnShelf,
+  isPendingLabelEgg,
   isTradableEgg,
   isValidPrice,
   pricedEggIdsOf,
@@ -72,12 +74,59 @@ describe('tradableBlockedReason：按用户口径的优先级返回原因码', (
     expect(tradableBlockedReason(egg('home', { location: 'home' }))).toBe('UNAVAILABLE');
   });
 
-  test('页面提示文案统一为「不可交易（原因）」', () => {
-    expect(tradableBlockedLabel('SHINY')).toBe('不可交易（异色）');
+  test('页面提示文案统一为「不可交易（分类名）」：异色蛋 / 活动蛋 / 首领蛋 / 珍贵精灵蛋（特殊）', () => {
+    expect(tradableBlockedLabel('SHINY')).toBe('不可交易（异色蛋）');
+    expect(tradableBlockedLabel('SPECIAL')).toBe('不可交易（珍贵精灵蛋（特殊））');
+    expect(tradableBlockedLabel('SPECIAL', egg('activity', { kind: 'special', specialCategory: 'activity' })))
+      .toBe('不可交易（活动蛋）');
+    expect(tradableBlockedLabel('SPECIAL', egg('boss', { kind: 'special', specialCategory: 'boss' })))
+      .toBe('不可交易（首领蛋）');
+    expect(tradableBlockedLabel('SPECIAL', egg('rare', { kind: 'special', specialCategory: 'rare' })))
+      .toBe('不可交易（珍贵精灵蛋（特殊））');
     expect(tradableBlockedLabel('CHUANWO')).toBe('不可交易（串窝）');
     expect(tradableBlockedLabel('MEDAL')).toBe('不可交易（奖牌不齐）');
     expect(tradableBlockedLabel('UNLABELED')).toBe('不可交易（未标注）');
   });
+});
+
+test('2026-12-18 统一口径：系统标注与手动同等可信；完整=已标注+双奖牌+父母；不完整仍待标注', () => {
+  const parents = {
+    mother: { id: 'm', gameId: 3227, name: '母', nature: '平和', body: '大块头', voice: '婉转声' },
+  };
+  const sysComplete = egg('sys-complete', { labelSource: 'system', parents });
+  const manualComplete = egg('manual-complete', { labelSource: 'manual', parents });
+  const sysNoParents = egg('sys-no-parents', { labelSource: 'system', listed: false });
+  const sysNoVoice = egg('sys-no-voice', { labelSource: 'system', voice: 'unknown', listed: false, parents });
+  const sysNoBody = egg('sys-no-body', { labelSource: 'system', body: 'unknown', listed: false, parents });
+  const unknownComplete = egg('unknown-complete', { labelSource: 'unknown', listed: false, parents });
+  const manualNoParents = egg('manual-no-parents', { labelSource: 'manual', listed: false });
+  const listedNoParents = egg('listed-no-parents', { labelSource: 'system', listed: true });
+
+  expect(eggTradability(sysComplete)).toBe('listable');
+  expect(eggTradability(manualComplete)).toBe('listable');
+  expect(isPendingLabelEgg(sysComplete)).toBe(false);
+  expect(isTradableEgg(sysComplete)).toBe(true);
+  // 系统标注但不完整：缺父母 / 缺声音 / 缺体型都仍 labelable，不能上架。
+  expect(eggTradability(sysNoParents)).toBe('labelable');
+  expect(eggTradability(sysNoVoice)).toBe('labelable');
+  expect(eggTradability(sysNoBody)).toBe('labelable');
+  expect(eggTradability(unknownComplete)).toBe('labelable');
+  expect(eggTradability(manualNoParents)).toBe('labelable');
+  expect(isPendingLabelEgg(sysNoParents)).toBe(true);
+  expect(isPendingLabelEgg(sysNoVoice)).toBe(true);
+  expect(isPendingLabelEgg(unknownComplete)).toBe(true);
+  // 已上架优先「已上架」，不回去当待标注；特殊/异色/串窝不受影响。
+  expect(eggTradability(listedNoParents)).toBe('listable');
+  expect(isPendingLabelEgg(listedNoParents)).toBe(false);
+  // RV-125：孵化中的蛋（即便完整/已带 listed 旧数据）不可交易、不可待标注。
+  const incubatingComplete = egg('incubating', { incubating: true, labelSource: 'system', parents });
+  expect(tradableBlockedReason(incubatingComplete)).toBe('UNAVAILABLE');
+  expect(eggTradability(incubatingComplete)).toBe('untradable');
+  expect(isPendingLabelEgg(incubatingComplete)).toBe(false);
+  expect(eggTradability({ ...incubatingComplete, listed: true })).toBe('untradable');
+  expect(eggTradability(egg('special', { kind: 'special', labelSource: 'system', parents }))).toBe('untradable');
+  expect(eggTradability(egg('shiny', { kind: 'shiny', labelSource: 'system', parents }))).toBe('untradable');
+  expect(eggTradability(egg('chuanwo', { chuanwo: true, labelSource: 'system', parents }))).toBe('untradable');
 });
 
 describe('价格与「已上架」', () => {

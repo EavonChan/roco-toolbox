@@ -54,6 +54,8 @@ import {
   type StudSlotCoverage,
 } from '../../src/shared/collectionGroups';
 import { MotherStoreError, isMember, publishMemberResource, gameAccountConflictText } from './motherGroupsStore';
+import { loadGroupState, planGroupStateSave } from './eggGroupState';
+import type { EggWorkflowState } from '../../src/shared/eggWorkflow';
 
 interface GroupRow {
   id: string;
@@ -945,6 +947,43 @@ export async function updateCollectionTarget(
   return { targetRevision: baseTargetRevision + 1 };
 }
 
+/** 退组 / 被移除时对换蛋状态做的纯变换（2026-12-18 改自原 SQL json_set）。 */
+function stateAfterMemberRemoval(
+  state: EggWorkflowState,
+  accountId: string,
+): { next: EggWorkflowState; cancelledTradeIds: string[] } {
+  const acceptedTrades = state.trades.filter((trade) =>
+    trade.status === 'accepted'
+    && (trade.supplierAccountId === accountId || trade.demanderAccountId === accountId));
+  const eggs = state.eggs.map((egg) => {
+    if (egg.status !== 'reserved') return egg;
+    const reservedByMember = acceptedTrades.some((trade) =>
+      (egg.id === trade.give.id && egg.accountId === trade.give.accountId)
+      || (trade.receive != null && egg.id === trade.receive.id && egg.accountId === trade.receive.accountId));
+    return reservedByMember ? { ...egg, status: 'available' as const, listed: false } : egg;
+  }).filter((egg) => !(egg.status === 'available' && egg.missingFromCapture));
+  const trades = state.trades.map((trade) =>
+    (trade.status === 'proposed' || trade.status === 'accepted')
+    && (trade.supplierAccountId === accountId || trade.demanderAccountId === accountId)
+      ? { ...trade, status: 'cancelled' as const }
+      : trade);
+  const demands = state.demands.map((demand) =>
+    demand.demanderAccountId === accountId && demand.status === 'open'
+      ? { ...demand, status: 'withdrawn' as const }
+      : demand);
+  const next: EggWorkflowState = {
+    ...state,
+    eggs,
+    trades,
+    demands,
+    ...(state.lines ? { lines: state.lines.filter((line) => line.accountId !== accountId) } : {}),
+  };
+  return {
+    next,
+    cancelledTradeIds: trades.filter((trade) => trade.status === 'cancelled').map((trade) => trade.id),
+  };
+}
+
 /** 退出 / 被移除的公共清理：释放承接、递增资源版本、删成员（共享资源随外键级联删除）。 */
 async function removeMemberCleanup(
   db: D1Database,
@@ -952,81 +991,149 @@ async function removeMemberCleanup(
   accountId: string,
   cancelUnfinishedDemands: boolean,
 ): Promise<void> {
-  const now = Date.now();
-  const statements = [
-    db
-      .prepare(
-        `UPDATE collection_group_tasks
-            SET owner_account_id = NULL, status = 'open',
-                updated_at = ?, version = version + 1
-          WHERE group_id = ? AND owner_account_id = ? AND status = 'claimed'`,
-      )
-      .bind(now, groupId, accountId),
-    // 需求承接也要释放，否则退出的人留下的「已接单」会永远卡住别人的需求
-    db
-      .prepare(
-        `UPDATE collection_group_demands
-            SET status = 'open', claimer_account_id = NULL,
-                updated_at = ?, version = version + 1
-          WHERE group_id = ? AND claimer_account_id = ? AND status = 'claimed' AND NOT EXISTS(SELECT 1 FROM egg_matching_groups WHERE group_id=collection_group_demands.group_id)`,
-      )
-      .bind(now, groupId, accountId),
-    // 成员离开改变了组内资源集合：递增 epoch。注意：客户端目前**没有**消费这个字段
-    // （缓存失效靠整份重拉），这里只是预留，别把它当成已生效的失效信号（R2-7-L03）
-    db
-      .prepare(
-        `UPDATE collection_group_configs
-            SET resource_epoch = resource_epoch + 1, updated_at = ?
-          WHERE group_id = ?`,
-      )
-      .bind(now, groupId),
-  ];
-  if (cancelUnfinishedDemands) {
-    // 被移除的人未完成的需求一并取消；已完成的行在归档表里，与成员行无关。
-    // 必须排在删成员行之前——删除成员会触发外键级联，之后的 DELETE 一行也删不到。
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const member = await db.prepare('SELECT 1 FROM mother_group_members WHERE group_id = ? AND account_id = ?')
+      .bind(groupId, accountId)
+      .first();
+    if (!member) throw new MotherStoreError('NOT_MEMBER', '不是该组成员');
+    const now = Date.now();
+    const record = await loadGroupState(db, groupId);
+
+    if (!record) {
+      // 未迁移到 egg-matching 的旧组：保持原清理，不动 state_json。
+      const statements: D1PreparedStatement[] = [
+        db
+          .prepare(
+            `UPDATE collection_group_tasks
+                SET owner_account_id = NULL, status = 'open',
+                    updated_at = ?, version = version + 1
+              WHERE group_id = ? AND owner_account_id = ? AND status = 'claimed'`,
+          )
+          .bind(now, groupId, accountId),
+        // 需求承接也要释放，否则退出的人留下的「已接单」会永远卡住别人的需求
+        db
+          .prepare(
+            `UPDATE collection_group_demands
+                SET status = 'open', claimer_account_id = NULL,
+                    updated_at = ?, version = version + 1
+              WHERE group_id = ? AND claimer_account_id = ? AND status = 'claimed' AND NOT EXISTS(SELECT 1 FROM egg_matching_groups WHERE group_id=collection_group_demands.group_id)`,
+          )
+          .bind(now, groupId, accountId),
+        // 成员离开改变了组内资源集合：递增 epoch。注意：客户端目前**没有**消费这个字段
+        // （缓存失效靠整份重拉），这里只是预留，别把它当成已生效的失效信号（R2-7-L03）
+        db
+          .prepare(
+            `UPDATE collection_group_configs
+                SET resource_epoch = resource_epoch + 1, updated_at = ?
+              WHERE group_id = ?`,
+          )
+          .bind(now, groupId),
+      ];
+      if (cancelUnfinishedDemands) {
+        // 被移除的人未完成的需求一并取消；已完成的行在归档表里，与成员行无关。
+        statements.push(
+          db
+            .prepare(
+              `DELETE FROM collection_group_demands
+                WHERE group_id = ? AND demander_account_id = ? AND status != 'done' AND NOT EXISTS(SELECT 1 FROM egg_matching_groups WHERE group_id=collection_group_demands.group_id)`,
+            )
+            .bind(groupId, accountId),
+        );
+      }
+      const memberIndex = statements.length;
+      statements.push(
+        db
+          .prepare('DELETE FROM mother_group_members WHERE group_id = ? AND account_id = ?')
+          .bind(groupId, accountId),
+      );
+      const result = await db.batch(statements);
+      if ((result[memberIndex]?.meta.changes ?? 0) === 0) {
+        throw new MotherStoreError('NOT_MEMBER', '不是该组成员');
+      }
+      return;
+    }
+
+    const { next, cancelledTradeIds } = stateAfterMemberRemoval(record.state, accountId);
+    const plan = planGroupStateSave(db, {
+      groupId,
+      expectedVersion: record.version,
+      previousSnapshots: record.eggSnapshots,
+      nextState: next,
+      now,
+    });
+    const guard = 'AND EXISTS (SELECT 1 FROM egg_matching_groups WHERE group_id = ? AND mutation_id = ?)';
+    const statements: D1PreparedStatement[] = [...plan.statements];
     statements.push(
       db
         .prepare(
-          `DELETE FROM collection_group_demands
-            WHERE group_id = ? AND demander_account_id = ? AND status != 'done' AND NOT EXISTS(SELECT 1 FROM egg_matching_groups WHERE group_id=collection_group_demands.group_id)`,
+          `UPDATE collection_group_tasks
+              SET owner_account_id = NULL, status = 'open',
+                  updated_at = ?, version = version + 1
+            WHERE group_id = ? AND owner_account_id = ? AND status = 'claimed' ${guard}`,
         )
-        .bind(groupId, accountId),
+        .bind(now, groupId, accountId, groupId, plan.mutationId),
+      db
+        .prepare(
+          `UPDATE collection_group_demands
+              SET status = 'open', claimer_account_id = NULL,
+                  updated_at = ?, version = version + 1
+            WHERE group_id = ? AND claimer_account_id = ? AND status = 'claimed'
+              AND NOT EXISTS(SELECT 1 FROM egg_matching_groups WHERE group_id=collection_group_demands.group_id)
+              ${guard}`,
+        )
+        .bind(now, groupId, accountId, groupId, plan.mutationId),
+      db
+        .prepare(
+          `UPDATE collection_group_configs
+              SET resource_epoch = resource_epoch + 1, updated_at = ?
+            WHERE group_id = ? ${guard}`,
+        )
+        .bind(now, groupId, groupId, plan.mutationId),
     );
+    if (cancelUnfinishedDemands) {
+      statements.push(
+        db
+          .prepare(
+            `DELETE FROM collection_group_demands
+              WHERE group_id = ? AND demander_account_id = ? AND status != 'done'
+                AND NOT EXISTS(SELECT 1 FROM egg_matching_groups WHERE group_id=collection_group_demands.group_id)
+                ${guard}`,
+          )
+          .bind(groupId, accountId, groupId, plan.mutationId),
+      );
+    }
+    // 取消的交易的锁 / 亲本预留一起释放（原 SQL 用 state_json json_each；现在用 JS 算好的 id 列表）。
+    for (let index = 0; index < cancelledTradeIds.length; index += 90) {
+      const chunk = cancelledTradeIds.slice(index, index + 90);
+      const placeholders = chunk.map(() => '?').join(',');
+      statements.push(
+        db
+          .prepare(
+            `DELETE FROM egg_matching_locks
+              WHERE group_id = ? AND status = 'reserved' AND trade_id IN (${placeholders}) ${guard}`,
+          )
+          .bind(groupId, ...chunk, groupId, plan.mutationId),
+        db
+          .prepare(
+            `DELETE FROM egg_matching_parent_reservations
+              WHERE group_id = ? AND trade_id IN (${placeholders}) ${guard}`,
+          )
+          .bind(groupId, ...chunk, groupId, plan.mutationId),
+      );
+    }
+    const memberIndex = statements.length;
+    statements.push(
+      db
+        .prepare(
+          `DELETE FROM mother_group_members
+            WHERE group_id = ? AND account_id = ? ${guard}`,
+        )
+        .bind(groupId, accountId, groupId, plan.mutationId),
+    );
+    const result = await db.batch(statements);
+    if ((result[memberIndex]?.meta.changes ?? 0) > 0) return;
   }
-  statements.push(
-    db.prepare(`UPDATE egg_matching_groups SET version=version+1,updated_at=?,state_json=json_set(state_json,
-      '$.eggs',json((SELECT json_group_array(json(CASE
-        WHEN json_extract(e.value,'$.status')='reserved' AND EXISTS(
-          SELECT 1 FROM json_each(state_json,'$.trades') t
-          WHERE json_extract(t.value,'$.status')='accepted'
-          AND ? IN(json_extract(t.value,'$.supplierAccountId'),json_extract(t.value,'$.demanderAccountId'))
-          AND ((json_extract(e.value,'$.id')=json_extract(t.value,'$.give.id') AND json_extract(e.value,'$.accountId')=json_extract(t.value,'$.give.accountId'))
-            OR (json_extract(e.value,'$.id')=json_extract(t.value,'$.receive.id') AND json_extract(e.value,'$.accountId')=json_extract(t.value,'$.receive.accountId')))
-        ) THEN json_set(e.value,'$.status','available','$.listed',json('false')) ELSE e.value END))
-        FROM json_each(state_json,'$.eggs') e)),
-      '$.trades',json((SELECT json_group_array(json(CASE WHEN json_extract(t.value,'$.status') IN('proposed','accepted')
-        AND ? IN(json_extract(t.value,'$.supplierAccountId'),json_extract(t.value,'$.demanderAccountId'))
-        THEN json_set(t.value,'$.status','cancelled') ELSE t.value END)) FROM json_each(state_json,'$.trades') t)),
-      '$.demands',json((SELECT json_group_array(json(CASE WHEN json_extract(d.value,'$.demanderAccountId')=? AND json_extract(d.value,'$.status')='open'
-        THEN json_set(d.value,'$.status','withdrawn') ELSE d.value END)) FROM json_each(state_json,'$.demands') d)),
-      '$.lines',json((SELECT json_group_array(json(l.value)) FROM json_each(state_json,'$.lines') l WHERE json_extract(l.value,'$.accountId')<>?))
-    ) WHERE group_id=?`).bind(now,accountId,accountId,accountId,accountId,groupId),
-    db.prepare(`UPDATE egg_matching_groups SET state_json=json_set(state_json,'$.eggs',json((SELECT json_group_array(json(value)) FROM json_each(state_json,'$.eggs') WHERE NOT(json_extract(value,'$.status')='available' AND COALESCE(json_extract(value,'$.missingFromCapture'),0)=1)))) WHERE group_id=?`).bind(groupId),
-    db.prepare(`DELETE FROM egg_matching_locks WHERE group_id=? AND status='reserved'
-      AND trade_id IN(SELECT json_extract(value,'$.id') FROM egg_matching_groups,json_each(state_json,'$.trades') WHERE group_id=? AND json_extract(value,'$.status')='cancelled')`).bind(groupId,groupId),
-    db.prepare(`DELETE FROM egg_matching_parent_reservations WHERE group_id=?
-      AND trade_id IN(SELECT json_extract(value,'$.id') FROM egg_matching_groups,json_each(state_json,'$.trades') WHERE group_id=? AND json_extract(value,'$.status')='cancelled')`).bind(groupId,groupId),
-  );
-  const memberIndex = statements.length;
-  statements.push(
-    db
-      .prepare('DELETE FROM mother_group_members WHERE group_id = ? AND account_id = ?')
-      .bind(groupId, accountId),
-  );
-  const result = await db.batch(statements);
-  if ((result[memberIndex]?.meta.changes ?? 0) === 0) {
-    throw new MotherStoreError('NOT_MEMBER', '不是该组成员');
-  }
+  throw new MotherStoreError('REVISION_CONFLICT', '小组数据正在被更新，请稍后再试');
 }
 
 /** 普通成员退出：释放自己认领的任务与需求，删成员（种公摘要随外键级联删除），并递增资源版本。 */

@@ -93,7 +93,8 @@ export const chainTopNaturesByGameId: Map<number, string[]> = (() => {
   }
   const result = new Map<number, string[]>();
   for (const members of byChain.values()) {
-    const normal = members.filter((entry) => entry.form !== '首领形态');
+    // 新版 wiki 用 `is_lord_evolution` 标记首领进化，旧数据曾写成 `form='首领形态'`，两个都要排除。
+    const normal = members.filter((entry) => entry.form !== '首领形态' && entry.isLordEvolution !== true);
     const pool = normal.length > 0 ? normal : members;
     const maxStage = Math.max(...pool.map((entry) => entry.stage ?? 0));
     const top = pool.filter((entry) => (entry.stage ?? 0) === maxStage);

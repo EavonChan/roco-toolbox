@@ -37,7 +37,7 @@ export function defaultEggNatures(
   const chain = base.evolutionId
     ? species.filter((entry) => entry.evolutionId === base.evolutionId)
     : [base];
-  const normal = chain.filter((entry) => entry.form !== '首领形态');
+  const normal = chain.filter((entry) => entry.form !== '首领形态' && entry.isLordEvolution !== true);
   const pool = normal.length > 0 ? normal : chain;
   const maxStage = Math.max(...pool.map((entry) => entry.stage ?? 0));
   const top = pool.filter((entry) => (entry.stage ?? 0) === maxStage);

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as motherGroupsApi from '../../api/motherGroups';
 import type { AccountSnapshot } from '../../domain/parseBackup';
+import type { BirthRecord } from '../../shared/birthLog';
 import { readCurrentGroupId, saveCurrentGroupId } from '../motherGroupStore';
 import { EggStockView, parentPoolOf } from './EggStockView';
 
@@ -30,37 +31,19 @@ test('选择亲本候选池用蛋集合的 gameAccountKey 收口，不拿 app UU
   expect(characterPool.map((pet) => pet.id)).not.toContain('a2-pet');
 });
 
-test('页面级：待标注选择亲本只出现本号 A 的精灵，不出现 B 号', async () => {
-  const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
-  window.localStorage.setItem('roco.accountId', uuid);
-  saveCurrentGroupId(uuid, 'g1');
+test('家园入口只渲染生蛋记录：无四个蛋仓 tab / 待标注 / 蛋卡 / 批量上架', async () => {
   h.eggs = [{
     ...eggOf('pending', 'uid:1'),
-    accountId: uuid,
-    labelSource: 'system',
-    voice: 'unknown',
-    parents: undefined,
+    labelSource: 'system', voice: 'unknown', parents: undefined,
   }];
-  const pet = (id: string) => ({
-    captureId: id, gameId: 3227, name: id, gender: '母', nature: '平和',
-    voiceDb: 100, medalBody: '大块头', heightPercent: 100, weightPercent: 100,
-  });
-  const snapshots = [
-    { ...snapshotOf(1, '阿甲'), pets: [pet('a1-pet')] },
-    { ...snapshotOf(2, '阿乙'), pets: [pet('b1-pet')] },
-  ] as AccountSnapshot[];
-
-  render(<SlotHarness snapshots={snapshots} />);
-  await screen.findByTestId('egg-store-tab-pending');
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  const pending = await screen.findByTestId('pending-egg');
-  fireEvent.click(within(pending).getByTestId('egg-stock-card'));
-  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
-
-  const motherIds = screen.getAllByTestId('picker-mother-option').map((item) => item.getAttribute('data-parent-id'));
-  expect(motherIds).toContain('a1-pet');
-  expect(motherIds).not.toContain('b1-pet');
-  expect(screen.queryByTestId('picker-mother-empty')).toBeNull();
+  render(<SlotHarness />);
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(2);
+  expect(screen.queryByTestId('egg-store-tabs')).toBeNull();
+  expect(screen.queryByTestId('egg-store-tab-stock-all')).toBeNull();
+  expect(screen.queryByTestId('egg-store-tab-pending')).toBeNull();
+  expect(screen.queryByTestId('egg-stock-card')).toBeNull();
+  expect(screen.queryByTestId('egg-batch-list')).toBeNull();
+  expect(screen.queryByTestId('egg-stock-only-tradable')).toBeNull();
 });
 
 /** jsdom 没有 matchMedia：横屏用例给一份方向判定。 */
@@ -98,7 +81,7 @@ const detail = {
   members: [{ accountId: 'acc-1', displayName: '甲', joinedAt: 1, resourceRevision: 0, resource: null }],
 };
 
-const h = vi.hoisted(() => ({ eggs: [] as Array<Record<string, unknown>> }));
+const h = vi.hoisted(() => ({ eggs: [] as Array<Record<string, unknown>>, birthLog: [] as BirthRecord[] }));
 
 const eggOf = (id: string, gameAccountKey: string, accountName?: string, eggGameId = 3227): Record<string, unknown> => ({
   id, accountId: 'acc-1', gameAccountKey, ...(accountName ? { accountName } : {}),
@@ -108,6 +91,24 @@ const eggOf = (id: string, gameAccountKey: string, accountName?: string, eggGame
   parents: {
     mother: { id: `mother-${id}`, gameId: eggGameId, name: '母本', nature: '固执', body: '大块头', voice: '婉转声' },
   },
+});
+
+const birthOf = (id: string, gameAccountKey: string, overrides: Partial<BirthRecord> = {}): BirthRecord => ({
+  id,
+  accountId: 'acc-1',
+  gameAccountKey,
+  eggGameId: 3227,
+  nestKey: `nest-${id}`,
+  parents: {
+    mother: { id: `m-${id}`, gameId: 3001, name: '', nature: '平和', body: '大块头', voice: '婉转声' },
+  },
+  greenNest: true,
+  firstSeenAt: Date.UTC(2026, 11, 18, 1, 0),
+  lastConfirmedAt: Date.UTC(2026, 11, 18, 1, 0),
+  takenAt: Date.UTC(2026, 11, 18, 2, 0),
+  takenAtSource: 'patrol',
+  takenAtApprox: true,
+  ...overrides,
 });
 
 const snapshotOf = (gameId: number, accountName: string): AccountSnapshot => ({
@@ -122,7 +123,7 @@ const snapshotOf = (gameId: number, accountName: string): AccountSnapshot => ({
 
 vi.mock('./useEggMatching', () => ({
   useEggMatching: () => ({
-    data: { version: 1, state: { demands: [], eggs: h.eggs, lines: [], trades: [] } },
+    data: { version: 1, state: { demands: [], eggs: h.eggs, birthLog: h.birthLog, lines: [], trades: [] } },
     loading: false,
     busy: false,
     error: null,
@@ -149,6 +150,7 @@ beforeEach(() => {
   vi.mocked(motherGroupsApi.listMotherGroups).mockResolvedValue([summary]);
   vi.mocked(motherGroupsApi.getMotherGroup).mockResolvedValue(detail);
   h.eggs = [eggOf('e1', 'uid:1', '阿甲'), eggOf('e2', 'uid:1', '阿甲', 3436)];
+  h.birthLog = [birthOf('birth-a1', 'uid:1'), birthOf('birth-a2', 'uid:1'), birthOf('birth-b1', 'uid:2')];
 });
 
 afterEach(() => {
@@ -156,41 +158,40 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-test('账号 UUID 与快照 uid 混用：显示账号名，不裸露 UUID', async () => {
+test('账号 UUID 与快照 uid 混用：生蛋记录角色下拉显示快照账号名，不裸露 UUID', async () => {
   const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
   window.localStorage.setItem('roco.accountId', uuid);
   saveCurrentGroupId(uuid, 'g1');
   h.eggs = [{ ...eggOf('e1', 'uid:1'), accountId: uuid }];
+  h.birthLog = [birthOf('a1', 'uid:1', { accountId: uuid })];
   render(<SlotHarness snapshots={[snapshotOf(1, '阿甲')]} />);
-  await screen.findAllByTestId('egg-stock-card');
-  expect(screen.getByTestId('egg-store-account')).toHaveTextContent('阿甲');
-  expect(screen.getByTestId('egg-store-account')).not.toHaveTextContent(uuid);
+  await screen.findByTestId('birth-record');
+  const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
+  expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['阿甲（1）']);
+  expect(document.body.textContent).not.toContain(uuid);
 });
 
-test('账号名对不上时显示「未命名账号」，不显示 UUID', async () => {
-  const uuid = '1597217b-8757-4577-9a20-31feb4cc5f66';
-  window.localStorage.setItem('roco.accountId', uuid);
-  saveCurrentGroupId(uuid, 'g1');
-  h.eggs = [{ ...eggOf('e1', 'uid:1'), accountId: uuid }];
-  render(<SlotHarness snapshots={[]} />);
-  await screen.findAllByTestId('egg-stock-card');
-  const account = screen.getByTestId('egg-store-account');
-  expect(account).toHaveTextContent('未命名账号');
-  expect(account).not.toHaveTextContent(uuid);
+test('家园生蛋记录：无账号选择器 / 蛋仓 tab，只有生蛋记录内容', async () => {
+  render(<SlotHarness />);
+  await screen.findAllByTestId('birth-record');
+  expect(screen.queryByTestId('egg-store-account')).toBeNull();
+  expect(screen.queryByTestId('egg-store-tabs')).toBeNull();
+  expect(screen.queryByTestId('egg-store-tab-pending')).toBeNull();
+  expect(screen.queryByTestId('egg-stock-card')).toBeNull();
 });
 
-test('有小组时把换蛋的蛋仓原样搬进家园页', async () => {
+test('有小组时家园屏原样显示该角色的生蛋记录（不显示蛋仓列表）', async () => {
   saveCurrentGroupId('acc-1', 'g1');
   render(<EggStockView snapshots={[]} />);
-  // 蛋仓列表本体就是组内广场那套（egg-stock-card）
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(2);
+  expect(screen.queryAllByTestId('egg-stock-card')).toHaveLength(0);
 });
 
-test('本地没记住作用域 ID、服务端有数据：照样渲染蛋仓，不出现空态', async () => {
+test('本地没记住作用域 ID、服务端有数据：照样渲染生蛋记录，不出现空态', async () => {
   // 线上场景：账号在组里，但这台设备从没进过组内广场 → localStorage 没有当前组
   expect(readCurrentGroupId('acc-1')).toBeNull();
   render(<EggStockView snapshots={[]} />);
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(2);
   expect(screen.queryByTestId('egg-stock-need-group')).toBeNull();
   // 回落到的组要记住，下次进来不用再等列表
   expect(readCurrentGroupId('acc-1')).toBe('g1');
@@ -213,7 +214,7 @@ test('蛋仓数据还在加载时只说读取中，不先闪空态', async () =>
   expect(screen.getByTestId('egg-stock-loading-groups')).toBeTruthy();
   expect(screen.queryByTestId('egg-stock-need-group')).toBeNull();
   await act(async () => { resolveList([summary]); });
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(2);
 });
 
 test('数据读失败：不说没有蛋仓，给重试', async () => {
@@ -231,14 +232,18 @@ test('没登录时提示先登录，不渲染蛋仓列表', async () => {
   fireEvent.click(screen.getByRole('button', { name: '去登录' }));
   expect(onGoAccount).toHaveBeenCalledTimes(1);
   expect(screen.queryAllByTestId('egg-stock-card')).toHaveLength(0);
+  expect(screen.queryAllByTestId('birth-record')).toHaveLength(0);
   expect(screen.queryByTestId('egg-stock-need-group')).toBeNull();
 });
 
-test('角色切换：一次只显示一个角色，选项带蛋数，默认第一个', async () => {
+test('角色切换：一次只显示一个角色生蛋记录，选项带蛋数，默认第一个', async () => {
   h.eggs = [eggOf('a1', 'uid:1', '阿甲'), eggOf('a2', 'uid:1', '阿甲', 3436), eggOf('b1', 'uid:2', '阿乙')];
+  h.birthLog = [birthOf('a1-birth', 'uid:1'), birthOf('a2-birth', 'uid:1'), birthOf('b1-birth', 'uid:2')];
   render(<SlotHarness />);
-  // 默认落在第一个角色（阿甲）的蛋上，不再有「全部角色」
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
+  // 默认落在第一个角色（阿甲）的生蛋记录上，不再有「全部角色」
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(2);
+  expect(screen.getAllByTestId('birth-record').map((row) => row.getAttribute('data-record-id')))
+    .toEqual(['a1-birth', 'a2-birth']);
   const slot = screen.getByTestId('header-slot');
   const select = within(slot).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
   expect(select.value).toBe('uid:1');
@@ -246,15 +251,17 @@ test('角色切换：一次只显示一个角色，选项带蛋数，默认第�
     .toEqual(['阿甲（2）', '阿乙（1）']);
   expect(within(select).queryByRole('option', { name: '全部角色' })).toBeNull();
   fireEvent.change(select, { target: { value: 'uid:2' } });
-  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(1);
+  expect(screen.getAllByTestId('birth-record')).toHaveLength(1);
+  expect(screen.getByTestId('birth-record')).toHaveAttribute('data-record-id', 'b1-birth');
 });
 
-test('默认展示账号角色列表的第一个（主号）：主号没蛋也不落到别的角色', async () => {
+test('默认展示账号角色列表的第一个（主号）：主号没蛋/没记录也不落到别的角色', async () => {
   h.eggs = [eggOf('b1', 'uid:2', '阿乙')];
+  h.birthLog = [birthOf('b1-birth', 'uid:2')];
   render(<SlotHarness snapshots={[snapshotOf(1, '阿甲'), snapshotOf(2, '阿乙')]} />);
-  // 主号阿甲没有蛋：屏幕应停在他身上并说明，不是自动跳到有蛋的阿乙
-  expect(await screen.findByText('还没有采集到背包蛋')).toBeTruthy();
-  expect(screen.queryAllByTestId('egg-stock-card')).toHaveLength(0);
+  // 主号阿甲没有生蛋记录：屏幕应停在他身上并说明，不是自动跳到有记录的阿乙
+  expect(await screen.findByText('还没有生蛋记录')).toBeTruthy();
+  expect(screen.queryAllByTestId('birth-record')).toHaveLength(0);
   const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
   expect(select.value).toBe('uid:1');
   expect(within(select).getAllByRole('option').map((option) => option.textContent))
@@ -264,7 +271,7 @@ test('默认展示账号角色列表的第一个（主号）：主号没蛋也�
 test('蛋上没带角色名：用本机快照里的账号名顶上，顺序仍按账号列表', async () => {
   h.eggs = [eggOf('a1', 'uid:1', '阿甲'), eggOf('b1', 'uid:2')];
   render(<SlotHarness snapshots={[snapshotOf(2, '阿乙')]} />);
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(1);
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(1);
   const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
   expect(select.value).toBe('uid:2');
   expect(within(select).getAllByRole('option').map((option) => option.textContent))
@@ -273,28 +280,30 @@ test('蛋上没带角色名：用本机快照里的账号名顶上，顺序仍�
 
 test('只有一个游戏角色：仍显示当前角色，点开可确认', async () => {
   render(<SlotHarness />);
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(2);
   const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
   expect(select.value).toBe('uid:1');
   expect(within(select).getAllByRole('option')).toHaveLength(1);
 });
 
-test('多角色：切换后只显示该角色的蛋', async () => {
+test('多角色：切换后只显示该角色的生蛋记录', async () => {
   h.eggs = [eggOf('a1', 'uid:1', '阿甲'), eggOf('b1', 'uid:2', '阿乙')];
+  h.birthLog = [birthOf('a1-birth', 'uid:1'), birthOf('b1-birth', 'uid:2')];
   render(<SlotHarness />);
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(1);
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(1);
   const select = within(screen.getByTestId('header-slot')).getByRole('combobox', { name: '按游戏角色筛选' }) as HTMLSelectElement;
   fireEvent.change(select, { target: { value: 'uid:2' } });
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(1);
-  expect(screen.getByTestId('egg-stock-card')).toHaveAttribute('data-egg-id', 'b1');
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(1);
+  expect(screen.getByTestId('birth-record')).toHaveAttribute('data-record-id', 'b1-birth');
 });
 
-test('横屏蛋仓的标题栏带返回家园，点了回家园页', async () => {
+test('横屏家园生蛋记录标题栏写「生蛋记录」，返回按钮点了回家园页', async () => {
   setLandscape(true);
   saveCurrentGroupId('acc-1', 'g1');
   const onBack = vi.fn();
   render(<EggStockView snapshots={[]} onBack={onBack} />);
-  await screen.findAllByTestId('egg-stock-card');
+  await screen.findAllByTestId('birth-record');
+  expect(screen.getByTestId('egg-stock-rail-title')).toHaveTextContent('生蛋记录');
   fireEvent.click(screen.getByRole('button', { name: '返回家园' }));
   expect(onBack).toHaveBeenCalledTimes(1);
 });
@@ -375,7 +384,7 @@ test('加载中不抹掉分页记忆：别把「还在读小组」当成空态',
   expect(screen.getByTestId('egg-stock-loading-groups')).toBeTruthy();
   expect(window.localStorage.getItem('roco.homeView')).toBe('stock');
   await act(async () => { resolveList([summary]); });
-  await screen.findAllByTestId('egg-stock-card');
+  await screen.findAllByTestId('birth-record');
   expect(window.localStorage.getItem('roco.homeView')).toBe('stock');
 });
 
@@ -383,6 +392,6 @@ test('有账号有小组时保留分页记忆，不打扰正常回访', async ()
   window.localStorage.setItem('roco.homeView', 'stock');
   saveCurrentGroupId('acc-1', 'g1');
   render(<EggStockView snapshots={[]} />);
-  expect(await screen.findAllByTestId('egg-stock-card')).toHaveLength(2);
+  expect(await screen.findAllByTestId('birth-record')).toHaveLength(2);
   expect(window.localStorage.getItem('roco.homeView')).toBe('stock');
 });

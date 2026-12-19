@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>母本卡列数对比 · 4 列 / 自适应（2026-12-14，重建版）</title>
+<style>
+  html,body{margin:0;background:#f1f5f9;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#0f172a}
+  .wrap{max-width:900px;margin:0 auto;padding:14px 12px 40px}
+  h1{font-size:17px;margin:4px 0 4px}
+  .sub{font-size:12px;color:#64748b;line-height:1.7;margin:0 0 12px}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;margin:10px 0}
+  .cols{display:flex;gap:12px;flex-wrap:wrap}
+  .col{flex:1 1 320px}
+  h2{font-size:13.5px;margin:8px 0 6px}
+  img{width:100%;height:auto;border:1px solid #e2e8f0;border-radius:10px;display:block}
+  .kv{font-size:12px;color:#475569;line-height:1.8}
+  .warn{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;font-size:12px;color:#92400e;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>母本卡列数对比：固定 4 列 → 自适应</h1>
+  <p class="sub">用户 2026-12-14 看过三方案（4 列 / 3 列 / 自适应）后选定 <b>自适应</b>（回执 `docs/汇报/回执-S51-母本卡自适应列-2026-12-14.md`）。</p>
+
+  <div class="warn">
+    本页为 <b>2026-12-15 重建</b>：原方案对比页（`docs/preview/母本卡列数对比-2026-12-14.html`）没有入库，复审 RV-96 指出「用户选定自适应的证据无法复核」。这里用 PR #103 自带的前后对比截图重建，供复核；原始三方案交互页无法找回。
+  </div>
+
+  <div class="cols">
+    <div class="col card">
+      <h2>390 宽 · 母本页（前 / 后）</h2>
+      <img src="../pr/cards-typography-1215/compare-390-mother.png" alt="390 母本卡前后对比" />
+      <p class="kv">左：固定 4 列（卡宽约 37–43px，触区不足）；右：<code>repeat(auto-fill, minmax(44px, 1fr))</code> 自适应。</p>
+    </div>
+    <div class="col card">
+      <h2>1180 宽 · 母本页（前 / 后）</h2>
+      <img src="../pr/cards-typography-1215/compare-1180-mother.png" alt="1180 母本卡前后对比" />
+      <p class="kv">更宽的容器会自动增加列数（每列 ≥ 44px）。</p>
+    </div>
+  </div>
+
+  <div class="card kv">
+    <b>结论（回执 S51）</b>：栅格由写死 4/5/6 列改为 <code>repeat(auto-fill, minmax(44px, 1fr))</code>，列数随容器自适应、永不低于 44px，从栅格层解决用户报告的 8 项「37×120 触区不足」。<br/>
+    <b>后续（2026-12-16 21:5x）</b>：RV-97/98/102/106/108 均已关闭；两件已确认——分组口径「每组独立一行」（RV-107）与窄卡 ≤70px 隐藏蛋组/性格（RV-109）。
+  </div>
+</div>
+</body>
+</html>

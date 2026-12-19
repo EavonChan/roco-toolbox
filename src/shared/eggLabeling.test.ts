@@ -4,7 +4,7 @@ import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from './egg
 import type { BirthRecord } from './birthLog';
 import {
   autoLabelEggs, batchLabelEggs, batchLabelScope, chuanwoOfParents, inferLabelsFromParents, labelEggManually,
-  pendingLabelEggIds,
+  needsNoPendingLabel, pendingLabelEggIds,
 } from './eggLabeling';
 
 const parent = (id: string, over: Partial<EggParentInfo> = {}): EggParentInfo => ({
@@ -124,7 +124,7 @@ describe('C. 自动标注', () => {
     expect(result.state.eggs[0]).toMatchObject({ voice: '婉转声', labelSource: 'system' });
   });
 
-  test('2026-12-09：奖牌不齐且没有候选记录的蛋进待标注，手动标注后退出待标注', () => {
+  test('2026-12-18：系统标注缺奖牌进待标注；补全双奖牌仍缺父母不退出，补全父母后才退出', () => {
     // 这颗蛋系统标注过但体型/声音奖牌不齐（capture 给了非奖牌值），也没有生蛋记录候选。
     const medalShort = eggOf('medal-short', {
       nature: '平和', body: 'unknown', voice: 'unknown',
@@ -133,8 +133,15 @@ describe('C. 自动标注', () => {
     const state = stateOf([medalShort]);
     expect(pendingLabelEggIds(state, 'a', 'uid:1')).toEqual(['medal-short']);
 
+    const withoutParents = labelEggManually(state, 'a', 'medal-short', {
+      nature: '平和', body: '大块头', voice: '婉转声',
+    });
+    expect(withoutParents.eggs[0]).toMatchObject({ labelSource: 'manual' });
+    expect(pendingLabelEggIds(withoutParents, 'a', 'uid:1')).toEqual(['medal-short']);
+
     const labeled = labelEggManually(state, 'a', 'medal-short', {
       nature: '平和', body: '大块头', voice: '婉转声',
+      parents: parentsOf(parent('m'), [parent('f')]),
     });
     expect(labeled.eggs[0]).toMatchObject({
       nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'manual',
@@ -144,7 +151,7 @@ describe('C. 自动标注', () => {
 });
 
 describe('E. 串窝与绿窝', () => {
-  test('2026-12-12：特殊蛋与自产带亲本的蛋不进待标注', () => {
+  test('2026-12-18：特殊不进待标注；自产带父母但未标注/系统值不全都进待标注', () => {
     const records = [
       recordOf('special-candidate-1', {
         eggGameId: 9999,
@@ -163,9 +170,57 @@ describe('E. 串窝与绿窝', () => {
         parents: { mother: parent('m'), fathers: [], confirmed: false, stale: false },
       }),
       eggOf('self-noparent', { provenance: 'self-bred' }),
+      eggOf('self-complete', {
+        provenance: 'self-bred', eggGameId: 3063,
+        nature: '平和', body: '大块头', voice: '婉转声',
+        labelSource: 'system', confidence: 'system',
+        parents: { mother: parent('m'), fathers: [], confirmed: false, stale: false },
+      }),
       eggOf('plain', { nature: '平和', body: 'unknown', voice: 'unknown', labelSource: 'system', confidence: 'system' }),
     ], records);
-    expect(pendingLabelEggIds(state, 'a', 'uid:1')).toEqual(['plain']);
+    expect(pendingLabelEggIds(state, 'a', 'uid:1').sort()).toEqual(['plain', 'self-noparent', 'self-parent']);
+  });
+
+  test('RV-125：孵化中的蛋不进待标注 / 自动标注 / 批量标注作用域', () => {
+    const complete = {
+      nature: '平和', body: '大块头' as const, voice: '婉转声' as const,
+      labelSource: 'system' as const, confidence: 'system' as const,
+      parents: parentsOf(parent('m'), [parent('f')]),
+    };
+    const incubatingComplete = eggOf('incubating-complete', { ...complete, incubating: true });
+    const incubatingOpen = eggOf('incubating-open', { incubating: true });
+    const open = eggOf('open');
+    const state = stateOf([incubatingComplete, incubatingOpen, open]);
+    expect(needsNoPendingLabel(incubatingOpen)).toBe(true);
+    expect(pendingLabelEggIds(state, 'a', 'uid:1')).toEqual(['open']);
+
+    // 自动标注：孵化蛋即使有候选生蛋记录也不写值、不改标签。
+    const auto = autoLabelEggs(stateOf([incubatingOpen], [recordOf('r1')]), 'a', 'uid:1');
+    expect(auto.labeled).toBe(0);
+    expect(auto.state.eggs[0]).toMatchObject({ labelSource: 'unknown', confidence: 'unknown' });
+
+    // 批量标注：完整系统蛋可改，孵化蛋不进入 editable / skipped。
+    const systemComplete = eggOf('system', complete);
+    const scope = batchLabelScope(stateOf([incubatingComplete, systemComplete]), 'a', 'uid:1', 3062);
+    expect(scope.editable).toEqual(['system']);
+    expect(scope.skipped).toEqual({ labeled: 0, pending: 0 });
+  });
+
+  test('needsNoPendingLabel：只排除特殊蛋与自产+父母+完整标注；缺值/缺父母的系统蛋仍需待标注', () => {
+    const parents = parentsOf(parent('m'), [parent('f')]);
+    const base = eggOf('base', {
+      provenance: 'self-bred', parents,
+      nature: '平和', body: '大块头', voice: '婉转声',
+      labelSource: 'system', confidence: 'system',
+    });
+    expect(needsNoPendingLabel(base)).toBe(true);
+    expect(needsNoPendingLabel({ ...base, provenance: 'external' })).toBe(false);
+    expect(needsNoPendingLabel({ ...base, kind: 'special' })).toBe(true);
+    expect(needsNoPendingLabel({ ...base, labelSource: 'manual' })).toBe(true);
+    expect(needsNoPendingLabel({ ...base, labelSource: 'unknown' })).toBe(false);
+    expect(needsNoPendingLabel({ ...base, body: 'unknown' })).toBe(false);
+    expect(needsNoPendingLabel({ ...base, voice: 'unknown' })).toBe(false);
+    expect(needsNoPendingLabel({ ...base, parents: undefined })).toBe(false);
   });
   test('AC-E1 性格冲突：平和父 + 冷静父 + 平和母 → 打串窝', () => {
     const parents = parentsOf(
@@ -254,24 +309,32 @@ describe('H. 批量标注的作用域', () => {
   const labelInput = { eggGameId: 3062, nature: '固执', body: '大块头' as const, voice: '+100' as const };
 
   const baseState = (eggs: WorkflowEgg[], records: BirthRecord[]) => stateOf(eggs, records);
+  const systemComplete = (id: string, over: Partial<WorkflowEgg> = {}): WorkflowEgg => eggOf(id, {
+    nature: '平和', body: '大块头', voice: '婉转声',
+    labelSource: 'system', confidence: 'system',
+    parents: parentsOf(parent('m'), [parent('f')]),
+    ...over,
+  });
 
-  test('AC-H1/H2/H4/H6 只改未标注与系统标注；跳过手动；作用域=当前角色+同物种', () => {
+  test('2026-12-18：批量标注只改完整系统标注；待标注（未标注/系统不完整）与手动跳过；作用域=当前角色+同物种', () => {
     const state = baseState([
       eggOf('open'),
-      eggOf('system', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'system', confidence: 'system' }),
+      systemComplete('system'),
+      eggOf('system-incomplete', { nature: '平和', body: '大块头', voice: 'unknown', labelSource: 'system', confidence: 'system' }),
       eggOf('manual', { nature: '冷静', body: '小不点', voice: '-100', labelSource: 'manual', confidence: 'manual' }),
       eggOf('other-role', { gameAccountKey: 'uid:2' }),
       eggOf('other-species', { eggGameId: 3436 }),
     ], [recordOf('r1')]);
     const scope = batchLabelScope(state, 'a', 'uid:1', 3062);
-    expect(scope.editable.sort()).toEqual(['open', 'system']);
-    expect(scope.skipped).toEqual({ labeled: 1, pending: 0 });
+    expect(scope.editable).toEqual(['system']);
+    expect(scope.skipped).toEqual({ labeled: 1, pending: 2 });
 
     const result = batchLabelEggs(state, 'a', 'uid:1', labelInput);
-    expect(result.changed).toBe(2);
-    expect(result.skipped).toEqual({ labeled: 1, pending: 0 });
-    expect(result.state.eggs.find(egg => egg.id === 'open')).toMatchObject({ nature: '固执', labelSource: 'manual' });
+    expect(result.changed).toBe(1);
+    expect(result.skipped).toEqual({ labeled: 1, pending: 2 });
+    expect(result.state.eggs.find(egg => egg.id === 'open')).toMatchObject({ labelSource: 'unknown' });
     expect(result.state.eggs.find(egg => egg.id === 'system')).toMatchObject({ nature: '固执', labelSource: 'manual' });
+    expect(result.state.eggs.find(egg => egg.id === 'system-incomplete')).toMatchObject({ labelSource: 'system' });
     expect(result.state.eggs.find(egg => egg.id === 'manual')).toMatchObject({ nature: '冷静', labelSource: 'manual' });
     expect(result.state.eggs.find(egg => egg.id === 'other-role')).toMatchObject({ nature: '', labelSource: 'unknown' });
     expect(result.state.eggs.find(egg => egg.id === 'other-species')).toMatchObject({ nature: '', labelSource: 'unknown' });
@@ -295,10 +358,10 @@ describe('H. 批量标注的作用域', () => {
     expect(result.state.eggs.every(egg => egg.labelSource === 'unknown')).toBe(true);
   });
 
-  test('AC-H5 绿窝不批量写：批量后每颗蛋保留自己的绿窝标记', () => {
+  test('AC-H5 绿窝不批量写：完整系统蛋批量后每颗蛋保留自己的绿窝标记', () => {
     const state = baseState([
-      eggOf('green', { greenNest: true }),
-      eggOf('plain'),
+      systemComplete('green', { greenNest: true }),
+      systemComplete('plain'),
     ], [recordOf('r1')]);
     const result = batchLabelEggs(state, 'a', 'uid:1', labelInput);
     expect(result.changed).toBe(2);
@@ -308,9 +371,9 @@ describe('H. 批量标注的作用域', () => {
 
   test('多选（2026-12-08）：传角色数组时批量标注跨角色合并，跳过其它角色', () => {
     const state = baseState([
-      eggOf('r1-open'),
-      eggOf('r2-open', { gameAccountKey: 'uid:2' }),
-      eggOf('r3-open', { gameAccountKey: 'uid:3' }),
+      systemComplete('r1-open'),
+      systemComplete('r2-open', { gameAccountKey: 'uid:2' }),
+      systemComplete('r3-open', { gameAccountKey: 'uid:3' }),
       eggOf('r2-manual', { gameAccountKey: 'uid:2', nature: '冷静', labelSource: 'manual', confidence: 'manual' }),
     ], [recordOf('r1')]);
     const scope = batchLabelScope(state, 'a', ['uid:1', 'uid:2'], 3062);
@@ -318,6 +381,6 @@ describe('H. 批量标注的作用域', () => {
     expect(scope.skipped).toEqual({ labeled: 1, pending: 0 });
     const result = batchLabelEggs(state, 'a', ['uid:1', 'uid:2'], labelInput);
     expect(result.changed).toBe(2);
-    expect(result.state.eggs.find(egg => egg.id === 'r3-open')?.labelSource).toBe('unknown');
+    expect(result.state.eggs.find(egg => egg.id === 'r3-open')?.labelSource).toBe('system');
   });
 });

@@ -64,7 +64,7 @@ describe('四入口', () => {
     render(
       <QuickEntriesSection
         ctx={makeCtx({
-          todos: { ...sampleTodos, eggPending: 5, eggListed: 2 },
+          todos: { ...sampleTodos, eggPending: 5, eggListed: 2, eggTotal: 12 },
         })}
       />,
     );
@@ -79,8 +79,13 @@ describe('四入口', () => {
     for (const card of cards) expect(grid.contains(card)).toBe(true);
 
     expect(cards[0]).toHaveTextContent('我的蛋仓');
-    expect(cards[0]).toHaveTextContent('待标注 5');
-    expect(cards[0]).toHaveTextContent('采集覆盖 · 标注');
+    expect(screen.getByTestId('profile-entry-egg-stock')).toHaveTextContent(/^我的蛋仓$/);
+    const badge = screen.getByTestId('profile-egg-badge');
+    expect(badge).toHaveTextContent(/^5$/);
+    expect(badge).not.toHaveTextContent('待标注');
+    expect(badge.className).toBe(screen.getByTestId('profile-shelf-badge').className);
+    expect(screen.getByTestId('profile-egg-sub')).toHaveTextContent('共有 12 · 待标注 5');
+    expect(cards[0]).not.toHaveTextContent('采集覆盖 · 标注');
     expect(cards[1]).toHaveTextContent('我的积分');
     expect(cards[1]).toHaveTextContent('1,240');
     expect(cards[1]).toHaveTextContent('分');
@@ -144,7 +149,7 @@ describe('四入口', () => {
         })}
       />,
     );
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('待标注 0');
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('共有 0 · 待标注 0');
     expect(screen.getByTestId('profile-entry-points-value')).toHaveTextContent('登录后查看');
     expect(screen.getByTestId('profile-entry-points-signin')).toBeDisabled();
     expect(screen.getByTestId('profile-shelf-card')).toHaveTextContent('在售 0');
@@ -152,14 +157,24 @@ describe('四入口', () => {
     expect(screen.queryByText('暂无待处理')).toBeNull();
   });
 
-  test('两个蛋仓数字取不到（null）时按 0 写', () => {
+  test('三个蛋仓数字取不到（null）时按 0 写：徽标只写 0，第二行完整', () => {
     seedServerPoints('acc-1', 100);
     render(
       <QuickEntriesSection
-        ctx={makeCtx({ todos: { ...sampleTodos, eggPending: null, eggListed: null } })}
+        ctx={makeCtx({ todos: { ...sampleTodos, eggPending: null, eggListed: null, eggTotal: null } })}
       />,
     );
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('待标注 0');
+    expect(screen.getByTestId('profile-egg-badge')).toHaveTextContent(/^0$/);
+    expect(screen.getByTestId('profile-egg-sub')).toHaveTextContent('共有 0 · 待标注 0');
     expect(screen.getByTestId('profile-shelf-card')).toHaveTextContent('在售 0');
+  });
+
+  test('旧上下文没有 eggTotal 时第二行按共有 0 写', () => {
+    seedServerPoints('acc-1', 100);
+    const todos = { ...sampleTodos, eggPending: 3, eggListed: 1 };
+    delete (todos as Partial<typeof sampleTodos>).eggTotal;
+    render(<QuickEntriesSection ctx={makeCtx({ todos })} />);
+    expect(screen.getByTestId('profile-egg-badge')).toHaveTextContent(/^3$/);
+    expect(screen.getByTestId('profile-egg-sub')).toHaveTextContent('共有 0 · 待标注 3');
   });
 });

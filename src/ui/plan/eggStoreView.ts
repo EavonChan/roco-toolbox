@@ -3,10 +3,12 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import type { SpeciesEntry } from '../../domain/types';
 import { birthLogOf, type BirthRecord } from '../../shared/birthLog';
 import { isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
-import { batchLabelScope, inferLabelsFromParents, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
+import { batchLabelScope, inferLabelsFromParents, needsNoPendingLabel, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
 import { isPendingLabelEgg } from '../market/tradable';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { applyCaptureSnapshot, LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
+import type { ManualPairRecord } from '../../api/manualPairs';
+import type { ParentPoolPet } from './EggParentPicker';
 import { hasAcademyParent, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
 import {
   isTradableEgg,
@@ -96,8 +98,104 @@ export function stockEggsOf(
       accountMatch &&
       characterMatch &&
       (egg.location ?? 'bag') === 'bag' &&
-      egg.status !== 'transferred'
+      egg.status !== 'transferred' &&
+      // 孵化装置里的蛋不算蛋仓库存（2026-12-18 用户拍板：蛋仓 166 不含孵化 5 颗）。
+      egg.incubating !== true
     );
+  });
+}
+
+/** 蛋仓排序方式（2026-12-18）：品质排序（默认）/ 获取时间排序。 */
+export type EggStockSortMode = 'quality' | 'time';
+/** 蛋仓排序方向：升序 / 降序均可与排序方式组合。 */
+export type EggStockSortDir = 'asc' | 'desc';
+/**
+ * 品质分档（2026-12-18 00:2x 用户最终口径，5 类）：
+ * 活动蛋 → 异色蛋 → 首领蛋 → 珍贵精灵蛋（特殊）→ 普通蛋（可交易）。
+ */
+export type EggQualityTier = 'activity' | 'shiny' | 'boss' | 'special' | 'ordinary';
+
+const QUALITY_RANK: Record<EggQualityTier, number> = {
+  activity: 0,
+  shiny: 1,
+  boss: 2,
+  special: 3,
+  ordinary: 4,
+};
+
+/**
+ * 品质分档（2026-12-18 00:2x 用户最终口径）：
+ * 1. 异色蛋 = 所有 `isShiny`（采集入库时已归到 `kind: 'shiny'`，含赛季异色活动蛋 / 异色活动蛋）；
+ * 2. 活动蛋 = 活动来源且**非异色**（`sourceType='活动'` / `activityEggType` → `specialCategory: 'activity'`）；
+ * 3. 首领蛋 = `sourceType='首领'` → `specialCategory: 'boss'`；
+ * 4. 珍贵精灵蛋（特殊）= 其它特殊（`specialEggConfId`/`appearanceType`/`extensionType` 等 → `specialCategory: 'special'|'rare'`）；
+ * 5. 普通蛋（可交易）= 其余（巢穴/自产 + 普通来源）。
+ * 先判异色、活动、首领，再落到珍贵精灵蛋（特殊）——活动蛋的 `kind` 也是 `special`，不能混进第 4 类。
+ */
+export function eggQualityTierOf(egg: WorkflowEgg): EggQualityTier {
+  if (egg.kind === 'shiny' || egg.specialCategory === 'shiny') return 'shiny';
+  if (egg.specialCategory === 'activity') return 'activity';
+  if (egg.specialCategory === 'boss') return 'boss';
+  if (egg.specialCategory === 'special' || egg.specialCategory === 'rare' || egg.kind === 'special') return 'special';
+  return 'ordinary';
+}
+
+const catalogNumberOf = (species: readonly SpeciesEntry[], gameId: number): number | undefined => {
+  const raw = species.find((entry) => entry.gameId === gameId)?.number;
+  if (raw == null || String(raw).trim() === '') return undefined;
+  const number = Number(raw);
+  return Number.isFinite(number) ? number : undefined;
+};
+
+const obtainedAtMs = (value?: string): number | undefined => {
+  if (!value) return undefined;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : undefined;
+};
+
+/**
+ * 蛋仓列表排序（2026-12-18）：只用于蛋仓「全部 / 自产 / 特殊」列表。
+ *
+ * - 品质排序：活动蛋 → 异色蛋 → 首领蛋 → 珍贵精灵蛋（特殊）→ 普通蛋（可交易）；同档按图鉴编号
+ *   （`species[].number` 数值）升序；降序整体反过来（档位与同档编号都反）。
+ * - 获取时间排序：按 `obtainedAt`；缺失时间的蛋升序 / 降序都排最后。
+ * - 图鉴编号缺失的蛋同样排最后（不让未收录精灵插到已知编号中间）。
+ * - 完全并列时按 id 升序，保证重复渲染顺序稳定。
+ */
+export function sortStockEggs<T extends WorkflowEgg>(
+  eggs: readonly T[],
+  species: readonly SpeciesEntry[],
+  mode: EggStockSortMode = 'quality',
+  dir: EggStockSortDir = 'asc',
+): T[] {
+  const sign = dir === 'desc' ? -1 : 1;
+  const tierByEgg = new Map<T, EggQualityTier>();
+  const numberByEgg = new Map<T, number | undefined>();
+  for (const egg of eggs) {
+    tierByEgg.set(egg, eggQualityTierOf(egg));
+    numberByEgg.set(egg, catalogNumberOf(species, egg.eggGameId));
+  }
+  return [...eggs].sort((a, b) => {
+    if (mode === 'quality') {
+      const tierDiff = QUALITY_RANK[tierByEgg.get(a)!] - QUALITY_RANK[tierByEgg.get(b)!];
+      if (tierDiff !== 0) return tierDiff * sign;
+      const numberA = numberByEgg.get(a);
+      const numberB = numberByEgg.get(b);
+      if (numberA !== numberB) {
+        if (numberA === undefined) return 1;
+        if (numberB === undefined) return -1;
+        return (numberA - numberB) * sign;
+      }
+    } else {
+      const timeA = obtainedAtMs(a.obtainedAt);
+      const timeB = obtainedAtMs(b.obtainedAt);
+      if (timeA !== timeB) {
+        if (timeA === undefined) return 1;
+        if (timeB === undefined) return -1;
+        return (timeA - timeB) * sign;
+      }
+    }
+    return a.id.localeCompare(b.id);
   });
 }
 
@@ -135,7 +233,7 @@ export function sourceLabelsOf(egg: WorkflowEgg): string[] {
  */
 export function statusTextOf(egg: WorkflowEgg): string {
   const blocked = tradableBlockedReason(egg);
-  if (blocked) return tradableBlockedLabel(blocked);
+  if (blocked) return tradableBlockedLabel(blocked, egg);
   return egg.listed ? '已上架' : '未上架';
 }
 
@@ -155,7 +253,7 @@ export function pendingEggsOf(
 ): WorkflowEgg[] {
   const ids = new Set(pendingLabelEggIds(state, accountId, gameAccountKey));
   return stockEggsOf(state, accountId, gameAccountKey).filter(
-    (egg) => ids.has(egg.id) || isPendingLabelEgg(egg),
+    (egg) => !needsNoPendingLabel(egg) && (ids.has(egg.id) || isPendingLabelEgg(egg)),
   );
 }
 
@@ -180,6 +278,10 @@ export interface CandidatePair {
   body: DemandBody | 'unknown';
   voice: DemandVoice | 'unknown';
   lastSeenAt: number;
+  /** 来自服务端手动配对；home 记录不写这个字段。 */
+  source?: 'manual';
+  /** 服务端 manual_pairs.id（删除 / 同步用）。 */
+  manualPairId?: string;
 }
 
 const pairKeyOf = (parents: EggParentsInfo): string => JSON.stringify([
@@ -257,6 +359,49 @@ export function candidatePairsOf(
       body: inferred.body,
       voice: inferred.voice,
       lastSeenAt: group.records.reduce((max, record) => Math.max(max, record.firstSeenAt), 0),
+    });
+  }
+  return pairs.sort((a, b) => b.lastSeenAt - a.lastSeenAt || a.key.localeCompare(b.key));
+}
+
+/**
+ * 服务端手动配对 → 待标注左列卡片（Q-122 / AC-B4 / B14）。
+ *
+ * 只保留「当前本机还能解析出父母、且能孵出右列至少一颗待标注蛋」的配对；
+ * 不能孵出任何待标注蛋的手动配对直接不显示，但服务端记录不动。
+ */
+export function manualCandidatePairsOf(
+  manualPairs: readonly ManualPairRecord[],
+  parentPool: readonly ParentPoolPet[],
+  pending: readonly WorkflowEgg[],
+  species: readonly SpeciesEntry[],
+): CandidatePair[] {
+  if (!manualPairs.length || !pending.length) return [];
+  const poolById = new Map(parentPool.map((pet) => [pet.id, pet] as const));
+  const pairs: CandidatePair[] = [];
+  for (const record of manualPairs) {
+    if (record.deletedAt != null) continue;
+    const mother = poolById.get(record.motherPetId);
+    const father = poolById.get(record.fatherPetId);
+    if (!mother || !father) continue;
+    if (mother.gender !== '母' || father.gender !== '公') continue;
+    const parents: EggParentsInfo = { mother, fathers: [father] };
+    if (!pending.some((egg) => pairCanProduce(parents, egg, species))) continue;
+    const inferred = inferLabelsFromParents(parents);
+    pairs.push({
+      key: `manual:${record.id}`,
+      eggGameId: record.eggGameId,
+      parents,
+      mother,
+      fathers: [father],
+      records: [],
+      greenNest: inferred.greenNest,
+      nature: inferred.nature,
+      body: inferred.body,
+      voice: inferred.voice,
+      lastSeenAt: record.updatedAt,
+      source: 'manual',
+      manualPairId: record.id,
     });
   }
   return pairs.sort((a, b) => b.lastSeenAt - a.lastSeenAt || a.key.localeCompare(b.key));

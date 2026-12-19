@@ -4,91 +4,12 @@
  * 与 `accountResources.test.ts` 同一套路：不 mock SQL，直接跑真实的 SQLite，
  * 这样唯一索引、CHECK、触发器、batch 回滚这些「并发与一致性」的保证才真的被测到。
  */
-import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openSqliteDatabase, type SqliteDatabase } from '../../testing/sqliteD1';
 
-interface SqliteStatement {
-  get(...params: unknown[]): Record<string, unknown> | undefined;
-  all(...params: unknown[]): Record<string, unknown>[];
-  run(...params: unknown[]): { changes: number | bigint };
-}
-
-export interface SqliteDatabase {
-  prepare(sql: string): SqliteStatement;
-  exec(sql: string): void;
-  close(): void;
-}
-
-export class SqliteD1Statement {
-  constructor(
-    private readonly db: SqliteDatabase,
-    private readonly sql: string,
-    private readonly params: readonly unknown[] = [],
-  ) {}
-
-  bind(...params: unknown[]): SqliteD1Statement {
-    return new SqliteD1Statement(this.db, this.sql, params);
-  }
-
-  first<T>(): Promise<T | null> {
-    const row = this.db.prepare(this.sql).get(...this.params);
-    return Promise.resolve((row ?? null) as T | null);
-  }
-
-  all<T>(): Promise<{ results: T[] }> {
-    return Promise.resolve({ results: this.db.prepare(this.sql).all(...this.params) as T[] });
-  }
-
-  run(): Promise<{ meta: { changes: number } }> {
-    const result = this.db.prepare(this.sql).run(...this.params);
-    return Promise.resolve({ meta: { changes: Number(result.changes) } });
-  }
-}
-
-/** D1 的 batch 是「一个事务里顺序执行」，这里照做（失败整批回滚）。
- *  并发 batch 按队列串行（真实 D1 也是单写者），这样测试才能用 Promise.all 模拟两人同时下单。 */
-export class SqliteD1 {
-  private queue: Promise<unknown> = Promise.resolve();
-
-  constructor(readonly db: SqliteDatabase) {}
-
-  prepare(sql: string): SqliteD1Statement {
-    return new SqliteD1Statement(this.db, sql);
-  }
-
-  batch(statements: SqliteD1Statement[]): Promise<{ meta: { changes: number } }[]> {
-    const work = this.queue.then(
-      () => this.runBatch(statements),
-      () => this.runBatch(statements),
-    );
-    this.queue = work.then(
-      () => undefined,
-      () => undefined,
-    );
-    return work;
-  }
-
-  private async runBatch(
-    statements: SqliteD1Statement[],
-  ): Promise<{ meta: { changes: number } }[]> {
-    const results: { meta: { changes: number } }[] = [];
-    this.db.exec('BEGIN');
-    try {
-      for (const statement of statements) results.push(await statement.run());
-      this.db.exec('COMMIT');
-      return results;
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
-  }
-}
-
-const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as {
-  DatabaseSync: new (path: string) => SqliteDatabase;
-};
+export { asD1, type SqliteDatabase } from '../../testing/sqliteD1';
 
 export const MARKET_MIGRATION_SQL = readFileSync(
   path.resolve(
@@ -106,7 +27,7 @@ const FULL_SCHEMA_SQL = readFileSync(
 /** 新库：账号 / 令牌最小表 + 集市 migration（migration 自己建全部集市表）。
  *  另建最小的事件队列表，让下单时的 created 事件写入不报错（没有绑定组 → 事件跳过）。 */
 export function openMarketDb(): SqliteDatabase {
-  const db = new DatabaseSync(':memory:');
+  const db = openSqliteDatabase();
   db.exec('PRAGMA foreign_keys = OFF;');
   db.exec(`
     CREATE TABLE accounts (
@@ -169,7 +90,7 @@ export function openMarketDb(): SqliteDatabase {
 
 /** 完整 schema（含现有桥的 egg_patrol_notifications / 小组 / 绑定），用于 tick 与 claim 测试。 */
 export function openFullDb(): SqliteDatabase {
-  const db = new DatabaseSync(':memory:');
+  const db = openSqliteDatabase();
   db.exec('PRAGMA foreign_keys = OFF;');
   db.exec(FULL_SCHEMA_SQL);
 
@@ -209,8 +130,4 @@ export function openFullDb(): SqliteDatabase {
      VALUES ('g1', '1124313894', '2946301083', 'binding-1', 1, ?)`,
   ).run(stamp);
   return db;
-}
-
-export function asD1(db: SqliteDatabase): D1Database {
-  return new SqliteD1(db) as unknown as D1Database;
 }

@@ -12,6 +12,7 @@ import {
   candidatePairsOf,
   chuanwoEggsOf,
   deriveEggStoreState,
+  eggQualityTierOf,
   eggStockCountOf,
   formatHeight,
   formatWeight,
@@ -19,6 +20,7 @@ import {
   labelInputOfPair,
   pendingEggsOf,
   sameAccount,
+  sortStockEggs,
   sourceLabelsOf,
   statusTextOf,
   stockEggsOf,
@@ -38,6 +40,7 @@ const species: SpeciesEntry[] = [
   { key: 'lazy', gameId: 3003, name: '白发懒人', number: '3', eggGroups: [4] },
   { key: 'stone', gameId: 3004, name: '布是石', number: '4', eggGroups: [2] },
   { key: 'bug', gameId: 3005, name: '柴渣虫', number: '5', eggGroups: [8] },
+  { key: 'wusi', gameId: 3733, name: '钨丝贝贝', number: '348', eggGroups: [1] },
 ];
 
 const parent = (id: string, gameId: number, overrides: Partial<EggParentInfo> = {}): EggParentInfo => ({
@@ -264,13 +267,13 @@ test('快照 3 颗：derive 后蛋仓总颗数 = 3', () => {
   expect(eggStockCountOf(derived.state, 'A', 'uid:1')).toBe(3);
 });
 
-test('改前/改后证据：同一份 3 颗快照蛋，旧待标注口径 0，蛋仓总颗数 3', () => {
+test('改前/改后证据：同一份 3 颗快照蛋，新口径未标注都进待标注（3 颗）；蛋仓总颗数 3', () => {
   const state = deriveEggStoreState(emptyEggWorkflow(), [snapshotOf([
     { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b1', speciesPetId: 3001 },
     { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b2', speciesPetId: 3001 },
     { petName: '圣剑侍从', weightGrams: 40_000, obtainedAt: '2026-12-07T08:00:00.000Z', externalEggId: 'b3', speciesPetId: 3001 },
   ])], 'A').state;
-  expect(pendingLabelEggIds(state, 'A', 'uid:1')).toHaveLength(0);
+  expect(pendingLabelEggIds(state, 'A', 'uid:1')).toHaveLength(3);
   expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(3);
 });
 
@@ -279,10 +282,10 @@ test('2026-12-09 三分类：可上架 / 待标注 / 不可交易，标注后升
   const state = stateOf({
     eggs: [
       egg('listable', { body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
-      egg('missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'manual', parents }),
+      egg('missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'manual', parents, provenance: 'external' }),
       egg('no-parents', { body: '大块头', voice: '婉转声', labelSource: 'manual' }),
-      egg('system-guess', { body: '大块头', voice: '婉转声', labelSource: 'system', parents }),
-      egg('system-missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'system', parents }),
+      egg('system-guess', { body: '大块头', voice: '婉转声', labelSource: 'system', parents, provenance: 'external' }),
+      egg('system-missing-voice', { body: '大块头', voice: 'unknown', labelSource: 'system', parents, provenance: 'external' }),
       egg('shiny', { kind: 'shiny', body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
       egg('chuanwo', { chuanwo: true, body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
     ],
@@ -291,13 +294,16 @@ test('2026-12-09 三分类：可上架 / 待标注 / 不可交易，标注后升
   expect(eggTradability(byId('listable'))).toBe('listable');
   expect(eggTradability(byId('missing-voice'))).toBe('labelable');
   expect(eggTradability(byId('no-parents'))).toBe('labelable');
-  expect(eggTradability(byId('system-guess'))).toBe('labelable');
+  expect(eggTradability(byId('system-guess'))).toBe('listable');
   expect(eggTradability(byId('system-missing-voice'))).toBe('labelable');
   expect(eggTradability(byId('shiny'))).toBe('untradable');
   expect(eggTradability(byId('chuanwo'))).toBe('untradable');
-  expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id).sort()).toEqual([
-    'missing-voice', 'no-parents', 'system-guess', 'system-missing-voice',
-  ]);
+  const pendingIds = ['missing-voice', 'no-parents', 'system-missing-voice'];
+  expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id).sort()).toEqual(pendingIds);
+  expect(pendingLabelEggIds(state, 'A', 'uid:1').sort()).toEqual(pendingIds);
+  const listConfirm = batchListConfirmOf(state.eggs);
+  expect(listConfirm.listable).toContain('system-guess');
+  expect(listConfirm.listable).not.toContain('system-missing-voice');
 
   const upgraded = labelEggManually(state, 'A', 'missing-voice', {
     nature: '平和', body: '大块头', voice: '婉转声', parents,
@@ -385,19 +391,21 @@ test('AC-K2/K3：批量挂出只算非串窝 + 双奖牌 + 已标注；跳过原
   expect(confirm.alreadyListed).toBe(1);
 });
 
-test('AC-H1/H2：批量标注只改未标注/系统标注，跳过手动标注', () => {
+test('2026-12-18：批量标注只改完整系统标注；未标注/系统不完整待标注与手动跳过', () => {
+  const parents = parentsOf(parent('m1', 3001), [parent('f1', 3002)]);
   const state = stateOf({
     eggs: [
       egg('unlabeled-1', { nature: '大块头' }),
-      egg('system-1', { nature: '平和', labelSource: 'system' }),
-      egg('manual-1', { nature: '固执', labelSource: 'manual' }),
+      egg('system-1', { nature: '平和', body: '大块头', voice: '婉转声', labelSource: 'system', parents }),
+      egg('system-incomplete', { nature: '平和', labelSource: 'system', parents }),
+      egg('manual-1', { nature: '固执', body: '大块头', voice: '婉转声', labelSource: 'manual', parents }),
     ],
-    birthLog: [record('r1', parentsOf(parent('m1', 3001), [parent('f1', 3002)]))],
+    birthLog: [record('r1', parents)],
   });
   const confirm = batchLabelConfirmOf(state, 'A', 'uid:1', 3001);
-  expect(confirm.editable).toBe(2);
+  expect(confirm.editable).toBe(1);
   expect(confirm.annotated).toBe(1);
-  expect(confirm.pending).toBe(0);
+  expect(confirm.pending).toBe(2);
 });
 
 test('AC-H3：待标注清单里的蛋，批量标注跳过', () => {
@@ -412,4 +420,160 @@ test('AC-H3：待标注清单里的蛋，批量标注跳过', () => {
   expect(confirm.editable).toBe(0);
   expect(confirm.pending).toBe(2);
   expect(confirm.annotated).toBe(0);
+});
+
+/* ---------------- 孵化装置不计入蛋仓（2026-12-18） ---------------- */
+
+test('孵化中的蛋不计入蛋仓库存 / 待标注 / 计数 / 串窝', () => {
+  const state = stateOf({
+    eggs: [
+      egg('normal-1'),
+      egg('normal-2'),
+      egg('incubating-1', { incubating: true, hatchRemainingSeconds: 86076, incubatorPlacedAt: 1797433002 }),
+      egg('incubating-pending', {
+        incubating: true, hatchRemainingSeconds: 86072, incubatorPlacedAt: 1797433002,
+        nature: '', voice: 'unknown', labelSource: 'unknown',
+      }),
+      egg('incubating-chuanwo', { incubating: true, chuanwo: true }),
+    ],
+  });
+  expect(stockEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['normal-1', 'normal-2']);
+  expect(eggStockCountOf(state, 'A', 'uid:1')).toBe(2);
+  expect(pendingEggsOf(state, 'A', 'uid:1').map((item) => item.id)).toEqual(['normal-1', 'normal-2']);
+  expect(pendingLabelEggIds(state, 'A', 'uid:1').map((id) => id)).toEqual(['normal-1', 'normal-2']);
+  expect(chuanwoEggsOf(state, 'A', 'uid:1')).toEqual([]);
+});
+
+test('合成快照回归（pcap 同分布 171 颗，孵化 5 颗）：蛋仓 166；五类 19/27/0/0/125、蛋仓 16/27/0/0/123；搜索命中 1', async () => {
+  const { parseBackup } = await import('../../domain/parseBackup');
+  const incubating = { rawDetailFields: { '4': [86076], '5': [1797433002], '6': [57600] } };
+  const normal = { rawDetailFields: { '4': [0], '5': [0], '6': [28800] } };
+  const eggs: Record<string, unknown>[] = [
+    // 活动蛋（非异色）19 颗：其中 3 颗在孵化装置（4825/4826/4827），另 16 颗含「钨丝贝贝」3733 一颗。
+    ...[4825, 4826, 4827].map((id, index) => ({
+      externalEggId: String(id), speciesPetId: [3897, 3891, 3894][index], petName: '孵化中的活动蛋',
+      weightGrams: 2100, obtainedAt: '2026-12-15T15:00:00.000Z', sourceType: '活动',
+      isOrdinary: false, isShiny: false, ...incubating,
+    })),
+    ...Array.from({ length: 16 }, (_, index) => ({
+      externalEggId: `activity-${index}`, speciesPetId: index === 0 ? 3733 : 3436,
+      petName: index === 0 ? '钨丝贝贝' : '柴渣虫', weightGrams: 2100,
+      obtainedAt: '2026-12-15T09:03:09.000Z', sourceType: '活动', activityEggType: '活动蛋',
+      isOrdinary: false, isShiny: false, ...normal,
+    })),
+    // 异色蛋 27 颗（赛季异色活动蛋 / 异色活动蛋）。
+    ...Array.from({ length: 27 }, (_, index) => ({
+      externalEggId: `shiny-${index}`, speciesPetId: 3436, petName: '柴渣虫', weightGrams: 2100,
+      obtainedAt: '2026-12-15T09:03:09.000Z', sourceType: '活动',
+      activityEggType: index === 0 ? '赛季异色活动蛋' : '异色活动蛋',
+      isOrdinary: false, isShiny: true, preciousEggType: 2, ...normal,
+    })),
+    // 巢穴 / 自产 119 颗：其中 2 颗在孵化装置（4793/4807），其余 117 颗。
+    ...[4793, 4807].map((id) => ({
+      externalEggId: String(id), speciesPetId: 3062, petName: '小独角兽', weightGrams: 2100,
+      obtainedAt: '2026-12-14T06:49:18.000Z', sourceType: '巢穴', isOrdinary: true, isShiny: false, ...incubating,
+    })),
+    ...Array.from({ length: 117 }, (_, index) => ({
+      externalEggId: `nest-${index}`, speciesPetId: 3436, petName: '柴渣虫', weightGrams: 2100,
+      obtainedAt: '2026-12-15T09:03:09.000Z', sourceType: '巢穴', isOrdinary: true, isShiny: false, ...normal,
+    })),
+    // 普通来源 6 颗。
+    ...Array.from({ length: 6 }, (_, index) => ({
+      externalEggId: `normal-${index}`, speciesPetId: 3436, petName: '柴渣虫', weightGrams: 2100,
+      obtainedAt: '2026-12-15T09:03:09.000Z', sourceType: '普通', isOrdinary: true, isShiny: false, ...normal,
+    })),
+  ];
+  expect(eggs).toHaveLength(171);
+  const snapshot = parseBackup({
+    meta: { type: 'hatch-backup', playerName: '石岚', gameId: 293143, exportedAt: '2026-12-17T15:30:00.000Z' },
+    collections: { petBackpack: { items: [] }, eggInventory: { complete: true, eggs } },
+  }, 'now');
+  expect(snapshot.eggs).toHaveLength(171);
+  expect(snapshot.eggs.filter((item) => item.incubating === true)).toHaveLength(5);
+  const derived = deriveEggStoreState(emptyEggWorkflow(), [snapshot], 'A');
+  // 派生状态本身保留全部 171 颗（孵化蛋只是不进蛋仓），五类 = 活动 19 / 异色 27 / 首领 0 / 珍贵特殊 0 / 普通 125。
+  const tierCounts = (list: readonly WorkflowEgg[]) => {
+    const counts: Record<string, number> = { activity: 0, shiny: 0, boss: 0, special: 0, ordinary: 0 };
+    for (const item of list) counts[eggQualityTierOf(item)] += 1;
+    return counts;
+  };
+  expect(derived.state.eggs).toHaveLength(171);
+  expect(tierCounts(derived.state.eggs)).toEqual({ activity: 19, shiny: 27, boss: 0, special: 0, ordinary: 125 });
+
+  const stock = stockEggsOf(derived.state, 'A', 'uid:293143');
+  expect(stock).toHaveLength(166);
+  expect(eggStockCountOf(derived.state, 'A', 'uid:293143')).toBe(166);
+  expect(tierCounts(stock)).toEqual({ activity: 16, shiny: 27, boss: 0, special: 0, ordinary: 123 });
+  // 搜索「钨丝贝贝」命中 1 颗（speciesPetId 3733）。
+  const wusi = species.find((entry) => entry.name === '钨丝贝贝');
+  const hits = stock.filter((item) => (species.find((entry) => entry.gameId === item.eggGameId)?.name ?? '').includes('钨丝贝贝'));
+  expect(wusi).toBeTruthy();
+  expect(hits).toHaveLength(1);
+  expect(hits[0].eggGameId).toBe(3733);
+});
+
+/* ---------------- 蛋仓排序（2026-12-18 00:2x 五类口径） ---------------- */
+
+const sortSpecies: SpeciesEntry[] = [
+  { key: 'a', gameId: 3001, name: '一号', number: '1', eggGroups: [2] },
+  { key: 'b', gameId: 3002, name: '二号', number: '035', eggGroups: [2] },
+  { key: 'c', gameId: 3003, name: '三号', number: '2', eggGroups: [2] },
+  { key: 'd', gameId: 3004, name: '四号', number: '100', eggGroups: [2] },
+  { key: 'e', gameId: 3005, name: '无编号', number: '', eggGroups: [2] },
+  { key: 'f', gameId: 3006, name: '六号', number: '50', eggGroups: [2] },
+  { key: 'g', gameId: 3007, name: '七号', number: '7', eggGroups: [2] },
+];
+
+const sortEggs = [
+  egg('ordinary-100', { eggGameId: 3004, provenance: 'self-bred', kind: 'ordinary', obtainedAt: '2026-12-01T00:00:00.000Z' }),
+  egg('ordinary-35', { eggGameId: 3002, provenance: 'external', kind: 'ordinary', obtainedAt: '2026-12-04T00:00:00.000Z' }),
+  egg('shiny-2', { eggGameId: 3003, provenance: 'external', kind: 'shiny', specialCategory: 'shiny', obtainedAt: '2026-12-02T00:00:00.000Z' }),
+  egg('activity-1', { eggGameId: 3001, provenance: 'external', kind: 'special', specialCategory: 'activity', obtainedAt: '2026-12-03T00:00:00.000Z' }),
+  egg('shiny-unknown', { eggGameId: 3005, provenance: 'external', kind: 'shiny', specialCategory: 'shiny' }),
+  egg('activity-2', { eggGameId: 3001, provenance: 'external', kind: 'special', specialCategory: 'activity', obtainedAt: '2026-12-05T00:00:00.000Z' }),
+  egg('boss-50', { eggGameId: 3006, provenance: 'external', kind: 'special', specialCategory: 'boss', obtainedAt: '2026-12-06T00:00:00.000Z' }),
+  egg('special-7', { eggGameId: 3007, provenance: 'external', kind: 'special', specialCategory: 'special', obtainedAt: '2026-12-07T00:00:00.000Z' }),
+  egg('special-rare', { eggGameId: 3007, provenance: 'external', kind: 'special', specialCategory: 'rare', obtainedAt: '2026-12-08T00:00:00.000Z' }),
+];
+
+test('五类品质分档：活动→异色→首领→珍贵精灵蛋（特殊）→普通；活动蛋不混进特殊', () => {
+  expect(eggQualityTierOf(sortEggs[0])).toBe('ordinary'); // 巢穴/自产也是普通蛋（可交易）
+  expect(eggQualityTierOf(sortEggs[1])).toBe('ordinary');
+  expect(eggQualityTierOf(sortEggs[2])).toBe('shiny');
+  expect(eggQualityTierOf(sortEggs[3])).toBe('activity');
+  expect(eggQualityTierOf(sortEggs[6])).toBe('boss');
+  expect(eggQualityTierOf(sortEggs[7])).toBe('special');
+  expect(eggQualityTierOf(sortEggs[8])).toBe('special');
+  // 异色活动蛋（kind=shiny / specialCategory=shiny）优先归「异色蛋」，不是「活动蛋」。
+  expect(eggQualityTierOf(egg('shiny-activity', { kind: 'shiny', specialCategory: 'shiny' }))).toBe('shiny');
+  // kind=special 但特殊分类缺失（老数据）归「珍贵精灵蛋（特殊）」，不冒充普通蛋。
+  expect(eggQualityTierOf(egg('legacy-special', { kind: 'special' }))).toBe('special');
+});
+
+test('品质排序：默认升序 活动→异色→首领→珍贵精灵蛋（特殊）→普通，同档图鉴编号升序；降序整体反转', () => {
+  expect(sortStockEggs(sortEggs, sortSpecies, 'quality', 'asc').map((item) => item.id)).toEqual([
+    'activity-1', 'activity-2',
+    'shiny-2', 'shiny-unknown',
+    'boss-50',
+    'special-7', 'special-rare',
+    'ordinary-35', 'ordinary-100',
+  ]);
+  expect(sortStockEggs(sortEggs, sortSpecies, 'quality', 'desc').map((item) => item.id)).toEqual([
+    'ordinary-100', 'ordinary-35',
+    'special-7', 'special-rare',
+    'boss-50',
+    'shiny-2', 'shiny-unknown',
+    'activity-1', 'activity-2',
+  ]);
+});
+
+test('获取时间排序：按 obtainedAt 升/降序，缺失时间始终排最后', () => {
+  expect(sortStockEggs(sortEggs, sortSpecies, 'time', 'asc').map((item) => item.id)).toEqual([
+    'ordinary-100', 'shiny-2', 'activity-1', 'ordinary-35', 'activity-2', 'boss-50',
+    'special-7', 'special-rare', 'shiny-unknown',
+  ]);
+  expect(sortStockEggs(sortEggs, sortSpecies, 'time', 'desc').map((item) => item.id)).toEqual([
+    'special-rare', 'special-7', 'boss-50', 'activity-2', 'ordinary-35', 'activity-1',
+    'shiny-2', 'ordinary-100', 'shiny-unknown',
+  ]);
 });

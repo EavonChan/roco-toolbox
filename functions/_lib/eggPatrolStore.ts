@@ -1,6 +1,7 @@
-import type { EggWorkflowState, WorkflowTrade } from '../../src/shared/eggWorkflow';
+import type { WorkflowTrade } from '../../src/shared/eggWorkflow';
 import { tradeLines } from '../../src/shared/eggWorkflow';
 import { patrolWindowOpen, type PatrolTask, type PatrolTaskStatus } from '../../src/shared/eggPatrol';
+import { loadGroupStates } from './eggGroupState';
 
 export interface ActivePatrolTask extends PatrolTask {
   bindingVersion: string; qqGroupId: string; botId: string;
@@ -37,14 +38,15 @@ export async function activePatrolTasks(db: D1Database, groupIds?: readonly stri
   const filter = groupIds ? [...new Set(groupIds)] : null;
   if (filter && filter.length === 0) return [];
   const where = filter ? ` WHERE e.group_id IN (${filter.map(() => '?').join(',')})` : '';
-  const rows = await db.prepare(`SELECT e.group_id,e.state_json,b.binding_version,b.qq_group_id,b.bot_id
+  const rows = await db.prepare(`SELECT e.group_id,b.binding_version,b.qq_group_id,b.bot_id
     FROM egg_matching_groups e JOIN egg_bot_bindings b ON b.group_id=e.group_id AND b.enabled=1${where}`)
     .bind(...(filter ?? [])).all<{
-    group_id: string; state_json: string; binding_version: string; qq_group_id: string; bot_id: string;
+    group_id: string; binding_version: string; qq_group_id: string; bot_id: string;
   }>();
   if (!rows.results.length) return [];
   // 成员一次批量查回来，按小组分组；不再每个小组一条 SQL
   const ids = [...new Set(rows.results.map(row => row.group_id))];
+  const states = await loadGroupStates(db, ids, { includeEggs: false });
   const members = await db.prepare(`SELECT group_id,account_id,display_name FROM mother_group_members
     WHERE group_id IN (${ids.map(() => '?').join(',')})`)
     .bind(...ids).all<{ group_id: string; account_id: string; display_name: string }>();
@@ -56,7 +58,8 @@ export async function activePatrolTasks(db: D1Database, groupIds?: readonly stri
   }
   const tasks: ActivePatrolTask[] = [];
   for (const row of rows.results) {
-    const state = JSON.parse(row.state_json) as EggWorkflowState;
+    const state = states.get(row.group_id)?.state;
+    if (!state) continue;
     const names = namesByGroup.get(row.group_id) ?? new Map<string, string>();
     for (const trade of state.trades) {
       if (trade.status !== 'accepted' || !names.has(trade.supplierAccountId) || !names.has(trade.demanderAccountId)) continue;

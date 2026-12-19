@@ -76,3 +76,17 @@ test('empty or invalid obtained time is not forwarded as a string',()=>{
   }]},'a');
   expect(bad.eggs[0].obtainedAt).toBeUndefined();
 });
+
+test('孵化装置标记随采集蛋进入 CapturedStockEgg（供蛋仓排除）',()=>{
+  const result=inventoryFromSnapshot({...snapshot,eggs:[
+    { petName:'小独角兽',speciesPetId:3062,externalEggId:'4793',weightGrams:2100,
+      obtainedAt:'2026-12-14T06:49:18.000Z',sourceType:'巢穴',incubating:true,
+      hatchRemainingSeconds:86076,incubatorPlacedAt:1797433002 },
+    { petName:'柴渣虫',speciesPetId:3436,externalEggId:'4777',weightGrams:2100,
+      obtainedAt:'2026-12-12T11:08:58.000Z',sourceType:'巢穴' },
+  ]},'a');
+  expect(result.eggs[0]).toMatchObject({
+    incubating:true,hatchRemainingSeconds:86076,incubatorPlacedAt:1797433002,
+  });
+  expect(result.eggs[1].incubating).toBeUndefined();
+});

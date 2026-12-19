@@ -144,16 +144,16 @@ describe('Profile（我的）', () => {
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-market', view: 'orders' });
   });
 
-  test('蛋仓卡不再按登录态改写副文案（登录前后都写清它去哪）', async () => {
+  test('蛋仓卡副文案固定写总数/待标注（登录前后一致）', async () => {
     await seedImportedPets();
     window.localStorage.clear();
     const first = render(<Profile section="data" onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('采集覆盖 · 标注');
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('共有 0 · 待标注 0');
     first.unmount();
 
     window.localStorage.setItem('roco.accountId', 'acc-1');
     render(<Profile section="data" onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('采集覆盖 · 标注');
+    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('共有 0 · 待标注 0');
   });
 
   test('已登录：身份卡右侧是「同步」+「切换账号」，同步在卡下就地展开', async () => {
@@ -305,7 +305,7 @@ describe('Profile（我的）', () => {
     fireEvent.click(screen.getByTestId('clear-local-confirm'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('待标注 0'),
+      expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('共有 0 · 待标注 0'),
     );
     expect(screen.getByTestId('profile-collect-card')).toHaveTextContent('暂无采集记录');
     expect(screen.getByTestId('profile-nearby-count')).toHaveTextContent('0');

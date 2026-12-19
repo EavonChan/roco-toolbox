@@ -1,22 +1,22 @@
-import type { DemandBody, DemandVoice } from './collectionGroups';
-import type { EggParentInfo, EggParentsInfo } from './eggMatching';
+import type { EggParentsInfo } from './eggMatching';
 import type { EggWorkflowState, WorkflowEgg } from './eggWorkflow';
-import { autoListStock, hasAcademyParent } from './eggWorkflow';
-import type { BodySize } from './bodySize.js';
-import type { PatrolEgg, PatrolObservation, PatrolParent, PatrolTask } from './eggPatrol';
-import { ACADEMY_NEST_CONFIG_ID, ORDINARY_NEST_CONFIG_ID } from './eggPatrol';
-import { averageVoice, bodyMedalOfWeight, voiceLabelOf } from './eggLabels';
+import { autoListStock } from './eggWorkflow';
+import type { PatrolEgg, PatrolObservation, PatrolTask } from './eggPatrol';
+import { autoLabelEggs } from './eggLabeling';
+import { markBirthDeparted, recordBirthFromHomeEgg } from './birthLog';
+import {
+  inferEggLabels,
+  isGreenNestEgg,
+  parentsInfo,
+  type EggLabelIndex,
+} from './eggParentInfo';
+
+export { inferEggLabels, isGreenNestEgg, parentsInfo, type EggLabelIndex, type InferredLabels } from './eggParentInfo';
 
 /** 机器人「生蛋了吗」上报的一颗家园蛋。 */
 export interface IngestedHomeEgg {
   egg: PatrolEgg;
   eggGameId: number;
-}
-
-/** 标注推理用的图鉴索引（物种→体型阈值、性格 id→名字）。 */
-export interface EggLabelIndex {
-  bodySizeByGameId: ReadonlyMap<number, BodySize>;
-  natureNameById: ReadonlyMap<number, string>;
 }
 
 /** 同一颗蛋重复上报时，确认时间至少间隔这么久才更新，避免每次都写库。 */
@@ -96,101 +96,6 @@ export function mutationKindOf(name: string | undefined): {
   return { kind: 'special', specialCategory: 'special' };
 }
 
-function natureOf(parent: PatrolParent, index?: EggLabelIndex): string {
-  if (parent.natureId === null || !index) return '';
-  return index.natureNameById.get(parent.natureId) ?? '';
-}
-
-function bodyOf(parent: PatrolParent, index?: EggLabelIndex): DemandBody | 'unknown' {
-  if (!index || parent.speciesGameId === null) return 'unknown';
-  const size = index.bodySizeByGameId.get(parent.speciesGameId);
-  const label = size ? bodyMedalOfWeight(size, parent.weightKg) : '';
-  return label || 'unknown';
-}
-
-function parentInfo(parent: PatrolParent, index?: EggLabelIndex): EggParentInfo {
-  const academy = parent.nestConfigId === ACADEMY_NEST_CONFIG_ID;
-  const ordinary = parent.nestConfigId === ORDINARY_NEST_CONFIG_ID;
-  return {
-    id: parent.petId,
-    gameId: parent.speciesGameId ?? 0,
-    name: '',
-    nature: natureOf(parent, index),
-    body: bodyOf(parent, index),
-    voice: voiceLabelOf(parent.voiceDb),
-    ...(parent.voiceDb != null ? { voiceDb: parent.voiceDb } : {}),
-    ...(academy ? { nestName: '学院小窝', academy: true } : ordinary ? { nestName: '普通小窝' } : {}),
-  };
-}
-
-/** 家园蛋 → 蛋仓父母信息（巡查 / 机器人入库共用）；生蛋记录也用它，口径只有这一份。 */
-export function parentsInfo(egg: PatrolEgg, index?: EggLabelIndex): EggParentsInfo | undefined {
-  const mother = egg.mother ? parentInfo(egg.mother, index) : undefined;
-  const fathers = egg.fathers.map(father => parentInfo(father, index));
-  if (!mother && fathers.length === 0) return undefined;
-  return {
-    ...(mother ? { mother } : {}),
-    ...(fathers.length ? { fathers } : {}),
-    confirmed: egg.biologicalParentageConfirmed,
-  };
-}
-
-export interface InferredLabels {
-  nature: string;
-  body: DemandBody | 'unknown';
-  voice: DemandVoice | 'unknown';
-}
-
-/**
- * 绿窝（学院小窝）：蛋自己或任一亲本住在学院小窝就是绿窝蛋。
- *
- * 2026-11-25 用户实证：rc「生蛋了吗」入库的蛋永远没有绿窝标记——这两条入库函数以前完全不写
- * `greenNest`。判定与展示/合并共用 `hasAcademyParent`（父母里有 `academy: true` 即可，
- * 不要求恰好一只、也不要求它有性格）。
- */
-export function isGreenNestEgg(egg: PatrolEgg, parents?: EggParentsInfo): boolean {
-  return egg.nestConfigId === ACADEMY_NEST_CONFIG_ID || hasAcademyParent(parents);
-}
-
-/**
- * 由父母本推蛋的标注（与抓包导入 `homeEggAdapter` 同一套口径）：
- * - 性格：双亲都有且完全相同才落值（绿色小窝 100% 遗传的场景里，抓包入口会另标）；
- * - 体型：双亲都能判、且同档才落值；
- * - 声音：所有父本与母本都能算平均档、且落点一致才落值。
- */
-export function inferEggLabels(egg: PatrolEgg, index: EggLabelIndex): InferredLabels {
-  const mother = egg.mother;
-  const fathers = egg.fathers;
-
-  const motherNature = mother ? natureOf(mother, index) : '';
-  const fatherNatures = fathers.map(father => natureOf(father, index));
-  // 学院小窝（绿窝）那只的当前性格 100% 遗传；只有一只且它有性格时优先按它标。
-  const academy = [mother, ...fathers].filter(
-    (parent): parent is PatrolParent => !!parent &&
-      parent.nestConfigId === ACADEMY_NEST_CONFIG_ID && !!natureOf(parent, index),
-  );
-  const nature = academy.length === 1
-    ? natureOf(academy[0], index)
-    : motherNature && fatherNatures.length > 0 &&
-      fatherNatures.every(value => value === motherNature) ? motherNature : '';
-
-  const motherBody = mother ? bodyOf(mother, index) : 'unknown';
-  const fatherBodies = fathers.map(father => bodyOf(father, index));
-  const body = motherBody !== 'unknown' && fatherBodies.length > 0 &&
-    fatherBodies.every(value => value === motherBody) ? motherBody : 'unknown';
-
-  let voice: DemandVoice | 'unknown' = 'unknown';
-  const motherDb = mother?.voiceDb ?? null;
-  const fatherDbs = fathers.map(father => father.voiceDb);
-  if (typeof motherDb === 'number' && fatherDbs.length > 0 &&
-    fatherDbs.every((db): db is number => typeof db === 'number')) {
-    const labels = new Set(fatherDbs.map(db => voiceLabelOf(averageVoice(db, motherDb))));
-    if (labels.size === 1) voice = [...labels][0] as DemandVoice | 'unknown';
-  }
-
-  return { nature, body, voice };
-}
-
 /**
  * 巡查确认的蛋补进蛋仓。
  *
@@ -205,11 +110,12 @@ export function recordPatrolProducedEgg(
   observation: PatrolObservation,
   egg: PatrolEgg,
   now: number,
+  index?: EggLabelIndex,
 ): EggWorkflowState {
   if (observation.status !== 'produced' || observation.actorId !== egg.actorId) return previous;
   const accountId = task.producerAccountId;
   const gameAccountKey = `uid:${task.uid}`;
-  const parents = parentsInfo(egg);
+  const parents = parentsInfo(egg, index);
   const greenNest = isGreenNestEgg(egg, parents);
   const existing = currentHomeEgg(previous.eggs, accountId, gameAccountKey, egg.actorId);
   const mutation = mutationKindOf(egg.mutationName);
@@ -337,8 +243,16 @@ export function recordIngestedHomeEggs(
   eggs: readonly IngestedHomeEgg[],
   now: number,
   index?: EggLabelIndex,
+  /**
+   * 本轮**完整**家园场景里还在的窝位（`scene.eggs.map(nestId)`）。
+   * 仅完整场景传入：用来把不在本轮的未取走生蛋记录标已取走；
+   * 不传 = 场景不完整/未知，不误标离开。
+   */
+  presentNestKeys?: readonly string[],
 ): IngestStockResult {
-  if (eggs.length === 0) return { state: previous, written: 0, labeled: 0 };
+  if (eggs.length === 0 && presentNestKeys === undefined) {
+    return { state: previous, written: 0, labeled: 0 };
+  }
   const gameAccountKey = `uid:${uid}`;
   const nextEggs = [...previous.eggs];
   // 按「哪只宠生的」找当前这颗的行：收了又生会留下多行（旧行带 leftHomeAt / claimPending），
@@ -453,10 +367,26 @@ export function recordIngestedHomeEggs(
 
   // 入库完成后再走自动挂出；家园蛋不满足「在背包」，这里只会补到已合并成背包的行。
   // autoListStock 无变化时返回原对象，保持「没变化就返回同一个 state」的契约。
-  const state = changed ? { ...previous, eggs: nextEggs } : previous;
-  return {
-    state: autoListStock(state, accountId, gameAccountKey),
-    written,
-    labeled,
-  };
+  const mergedState = changed ? { ...previous, eggs: nextEggs } : previous;
+  let state = autoListStock(mergedState, accountId, gameAccountKey);
+
+  // 2026-12-18：生蛋记录（birthLog）与蛋仓同步写入——
+  // - 本轮上报的家园蛋：新建/刷新未取走的记录（30 分钟确认节流与家园行一致）；
+  // - 完整场景里不在的窝位：把未取走记录标已取走（takenAt 约等于巡查发现时间）；
+  // - 写完后跑自动标注：已取走且有匹配父母结论的记录可以自动标注背包里的未标注蛋。
+  for (const input of eggs) {
+    if (!Number.isSafeInteger(input.eggGameId) || input.eggGameId <= 0) continue;
+    state = recordBirthFromHomeEgg(state, {
+      accountId,
+      gameAccountKey,
+      eggGameId: input.eggGameId,
+      egg: input.egg,
+      now,
+    }, index, { minConfirmRefreshMs: INGEST_CONFIRM_REFRESH_MS });
+  }
+  if (presentNestKeys !== undefined) {
+    state = markBirthDeparted(state, accountId, uid, presentNestKeys, now);
+  }
+  const auto = autoLabelEggs(state, accountId, gameAccountKey);
+  return { state: auto.state, written, labeled: labeled + auto.labeled };
 }

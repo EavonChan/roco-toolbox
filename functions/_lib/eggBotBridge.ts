@@ -1,6 +1,7 @@
 import { activePatrolTasks, patrolTaskKey, readPatrolStatus, type ActivePatrolTask } from './eggPatrolStore';
 import { eggGameIdOfSpecies, eggLabelIndex, runEggPatrol } from './eggPatrol';
 import { recordIngestedHomeEggs } from './eggPatrolStock';
+import { EGG_STATE_FULL_ERROR, StockCapacityError } from './eggStateCapacity';
 import { parsePatrolScene, type PatrolScene } from '../../src/shared/eggPatrol';
 import type { IngestedHomeEgg } from '../../src/shared/eggPatrolStock';
 import { reminderCurrent, type ReminderPayload } from './eggReminders';
@@ -90,7 +91,18 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
     const force = input.force === true || input.force === '1';
     // 强刷只在内测部署生效（正式部署 CF_PAGES_BRANCH=main）
     if (force && env.CF_PAGES_BRANCH !== 'test') return invalid(403, '强制巡查仅内测可用');
-    return json({ ok: true, ...await runEggPatrol(env, now, fetcher, force) }, 200, null);
+    const { stockFull, ...patrolResult } = await runEggPatrol(env, now, fetcher, force);
+    if (stockFull) {
+      return json({
+        ok: false,
+        code: 'stock-full',
+        error: EGG_STATE_FULL_ERROR,
+        queried: patrolResult.queried,
+        queued: patrolResult.queued,
+        ...(patrolResult.skippedPairs !== undefined ? { skippedPairs: patrolResult.skippedPairs } : {}),
+      }, 200, null);
+    }
+    return json({ ok: true, ...patrolResult }, 200, null);
   }
   if (action === 'ingest') {
     if (!validId(input.uid) || !validId(input.qqGroupId) || !validId(input.botId)) {
@@ -116,9 +128,21 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
       const eggGameId = eggGameIdOfSpecies(egg.mother?.speciesGameId ?? null);
       if (eggGameId) eggs.push({ egg, eggGameId });
     }
-    const result = await recordIngestedHomeEggs(
-      env.DB, binding.groupId, account.accountId, input.uid, eggs, now, eggLabelIndex,
-    );
+    let result: Awaited<ReturnType<typeof recordIngestedHomeEggs>>;
+    // `parsePatrolScene` 只在 snapshot_status=valid 且 egg_count 与解析到的蛋数一致时返回；
+    // 蛋条目/配对异常会抛错由上面的 try 转成「场景还没准备好」，不会走到这里。
+    // 因此这里拿到的 scene.eggs 是完整家园快照，可据此把不在场的生蛋记录标已取走。
+    const presentNestKeys = scene.eggs.map(egg => egg.nestId);
+    try {
+      result = await recordIngestedHomeEggs(
+        env.DB, binding.groupId, account.accountId, input.uid, eggs, now, eggLabelIndex, presentNestKeys,
+      );
+    } catch (error) {
+      if (error instanceof StockCapacityError) {
+        return json({ ok: false, code: 'stock-full', error: EGG_STATE_FULL_ERROR }, 200, null);
+      }
+      throw error;
+    }
     return json({
       ok: true, written: result.written, labeled: result.labeled, seen: scene.eggs.length,
     }, 200, null);

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
-import { LIST_BODY_MEDALS } from '../../shared/eggStore';
+import type { WorkflowEgg } from '../../shared/eggWorkflow';
+import { allNatureNames } from '../../data/catalog';
+import { LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
 import { bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
 import { sortIndividualBonuses } from '../../domain/individualBonuses';
 import { GenderMark } from '../GenderMark';
@@ -10,6 +12,9 @@ import { PetAvatar } from '../PetAvatar';
 import { Button } from '../primitives/Button';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { NatureChips } from '../primitives/NatureChips';
+import { NatureFilterPanel } from '../primitives/NatureFilterPanel';
+import { pairCanProduce } from './eggStoreView';
+import { PendingParentCard } from './PendingParentCard';
 
 /**
  * 选择亲本弹窗（2026-12-10 用户确认口径）。
@@ -31,6 +36,12 @@ export interface EggParentPickerProps {
   species: readonly SpeciesEntry[];
   /** 已采集到的精灵池（父 / 母都从这里挑）。 */
   pool: readonly ParentPoolPet[];
+  /**
+   * 待标注批量流的本次待标注蛋：传了就按「能孵化至少一颗本次待标注蛋」过滤
+   * 母本 / 种公（AC-B15），并启用 v5 的线上性格面板与精灵卡布局。
+   * 不传 = 保留蛋详情里的旧选择亲本行为。
+   */
+  targetEggs?: readonly WorkflowEgg[];
   onCancel: () => void;
   onConfirm: (parents: EggParentsInfo) => void;
 }
@@ -155,7 +166,8 @@ function PickerPetCard({
   );
 }
 
-export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onConfirm }: EggParentPickerProps) {
+export function EggParentPicker({ open, eggGameId, species, pool, targetEggs, onCancel, onConfirm }: EggParentPickerProps) {
+  const pendingMode = targetEggs !== undefined;
   const [motherId, setMotherId] = useState<string | null>(null);
   const [fatherId, setFatherId] = useState<string | null>(null);
   /**
@@ -165,6 +177,12 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
   const [natureFilter, setNatureFilter] = useState('');
   const [medalFilter, setMedalFilter] = useState('');
   const [voiceFilter, setVoiceFilter] = useState('');
+  const [pendingNatures, setPendingNatures] = useState<ReadonlySet<string>>(new Set());
+  const [pendingBodies, setPendingBodies] = useState<ReadonlySet<string>>(new Set());
+  const [pendingVoices, setPendingVoices] = useState<ReadonlySet<string>>(new Set());
+  const [pendingShowAll, setPendingShowAll] = useState(false);
+  const [pendingFilterOpen, setPendingFilterOpen] = useState<'body' | 'voice' | null>(null);
+  const [pendingNotice, setPendingNotice] = useState('');
 
   // 每次打开都从「没选」开始：上一次取消的半成品不能带进下一次。
   useEffect(() => {
@@ -174,20 +192,98 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
       setNatureFilter('');
       setMedalFilter('');
       setVoiceFilter('');
+      setPendingNatures(new Set());
+      setPendingBodies(new Set());
+      setPendingVoices(new Set());
+      setPendingShowAll(false);
+      setPendingFilterOpen(null);
+      setPendingNotice('');
     }
   }, [open, eggGameId]);
 
-  const mothers = useMemo(
-    () => pool.filter((item) => item.gameId === eggGameId && item.gender === '母'),
-    [pool, eggGameId],
-  );
+  /**
+   * 全屏选择亲本页（以及蛋详情里的旧选择亲本弹窗）进出浏览器历史栈：
+   * - 打开时 push 一条带 `rocoEggParentPicker` 标记的 entry，保留原 history.state 字段；
+   * - 系统返回 / 手势触发 popstate：只关闭本层（onCancel），页面本身留在待标注/详情；
+   * - 页面内取消 / 关闭 / Esc / 保存成功（父组件 open=false）：当前 entry 仍是本层标记时
+   *   才 back 一次，把历史栈还原；若已被系统返回消费，则不再 back；
+   * - 用 ref 防止同一次打开多次 push、主动 back 后的 popstate 再次关闭 / 二次 back。
+   */
+  const onCancelRef = useRef(onCancel);
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
+  const historyOpenRef = useRef(false);
+  const historyClosingRef = useRef(false);
+
+  useEffect(() => {
+    if (open) {
+      if (historyOpenRef.current) return;
+      const previous = window.history.state && typeof window.history.state === 'object'
+        ? window.history.state as Record<string, unknown>
+        : {};
+      try {
+        window.history.pushState({ ...previous, rocoEggParentPicker: true }, '');
+        historyOpenRef.current = true;
+        historyClosingRef.current = false;
+      } catch {
+        historyOpenRef.current = false;
+      }
+      return;
+    }
+    if (!historyOpenRef.current) return;
+    historyOpenRef.current = false;
+    const current = window.history.state;
+    const ours = current && typeof current === 'object'
+      && (current as { rocoEggParentPicker?: boolean }).rocoEggParentPicker === true;
+    if (!ours) return;
+    historyClosingRef.current = true;
+    try {
+      window.history.back();
+    } catch {
+      historyClosingRef.current = false;
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (historyClosingRef.current) {
+        // 这次 popstate 是我们页面内关闭后主动 history.back() 的回声：只清标记，不再关一次。
+        historyClosingRef.current = false;
+        return;
+      }
+      if (!historyOpenRef.current) return;
+      const state = window.history.state;
+      const marker = state && typeof state === 'object'
+        && (state as { rocoEggParentPicker?: boolean }).rocoEggParentPicker === true;
+      if (marker) return;
+      // 系统返回把本层 entry 退掉了：只关选择亲本层，不 history.back()。
+      historyOpenRef.current = false;
+      onCancelRef.current();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const mothers = useMemo(() => {
+    if (!pendingMode) return pool.filter((item) => item.gameId === eggGameId && item.gender === '母');
+    const targets = targetEggs ?? [];
+    return pool.filter((item) => item.gender === '母' && targets.some((egg) =>
+      egg.eggGameId === item.gameId
+      && pool.some((candidate) =>
+        candidate.gender === '公'
+        && candidate.id !== item.id
+        && pairCanProduce({ mother: item, fathers: [candidate] }, egg, species))));
+  }, [pool, eggGameId, species, pendingMode, targetEggs]);
   const mother = motherId ? mothers.find((item) => item.id === motherId) ?? null : null;
-  const fathers = useMemo(
-    () => (mother
-      ? pool.filter((item) => item.gender === '公' && item.id !== mother.id && shareEggGroup(mother.gameId, item.gameId, species))
-      : []),
-    [pool, mother, species],
-  );
+  const fathers = useMemo(() => {
+    if (!mother) return [];
+    if (!pendingMode) {
+      return pool.filter((item) => item.gender === '公' && item.id !== mother.id && shareEggGroup(mother.gameId, item.gameId, species));
+    }
+    return pool.filter((item) => item.gender === '公' && item.id !== mother.id
+      && (targetEggs ?? []).some((egg) => pairCanProduce({ mother, fathers: [item] }, egg, species)));
+  }, [pool, mother, species, pendingMode, targetEggs]);
   const father = fatherId ? fathers.find((item) => item.id === fatherId) ?? null : null;
 
   const matchesFilters = (item: ParentPoolPet): boolean =>
@@ -195,8 +291,25 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
     && (!medalFilter || (item.medalBody ?? '') === medalFilter)
     && (!voiceFilter || voiceLabelOfPicker(item.voiceDb) === voiceFilter);
 
-  const visibleMothers = mothers.filter(matchesFilters);
-  const visibleFathers = fathers.filter(matchesFilters);
+  const matchesPendingFilters = (item: ParentPoolPet): boolean => {
+    if (pendingNatures.size && !pendingNatures.has(`nature:${knownText(item.nature)}`)) return false;
+    if (pendingBodies.size && !pendingBodies.has(item.body ?? '')) return false;
+    if (pendingVoices.size && !pendingVoices.has(voiceLabelOfPicker(item.voiceDb))) return false;
+    return true;
+  };
+
+  const visibleMothers = mothers.filter(pendingMode ? matchesPendingFilters : matchesFilters);
+  const visibleFathers = fathers.filter(pendingMode ? matchesPendingFilters : matchesFilters);
+  const natureTags = useMemo(
+    () => allNatureNames.map((name) => ({ id: `nature:${name}`, kind: 'nature' as const, label: name })),
+    [],
+  );
+  const natureCounts = useMemo(() => {
+    const list = mother ? fathers : mothers;
+    const counts: Record<string, number> = {};
+    for (const tag of natureTags) counts[tag.id] = list.filter((item) => knownText(item.nature) === tag.label).length;
+    return counts;
+  }, [fathers, mothers, mother, natureTags]);
 
   const selectMother = (item: ParentPoolPet) => {
     setMotherId(item.id);
@@ -254,6 +367,237 @@ export function EggParentPicker({ open, eggGameId, species, pool, onCancel, onCo
       </button>
     </div>
   );
+
+  if (pendingMode) {
+    const targetCount = targetEggs?.length ?? 0;
+    const list = mother ? visibleFathers : visibleMothers;
+    const baseList = mother ? fathers : mothers;
+    const hasPendingFilter = pendingNatures.size > 0 || pendingBodies.size > 0 || pendingVoices.size > 0;
+    const togglePendingValue = (
+      current: ReadonlySet<string>,
+      update: (next: ReadonlySet<string>) => void,
+      value: string,
+    ) => {
+      const next = new Set(current);
+      if (next.has(value)) next.delete(value);
+      else next.add(value);
+      update(next);
+    };
+    const optionButton = (value: string, current: ReadonlySet<string>, update: (next: ReadonlySet<string>) => void) => (
+      <button
+        key={value}
+        type="button"
+        aria-pressed={current.has(value)}
+        onClick={() => togglePendingValue(current, update, value)}
+        className={`min-h-[28px] rounded-md border px-2 text-[10px] ${
+          current.has(value) ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-700' : 'border-slate-200 bg-white text-slate-500'
+        }`}
+      >
+        {value}
+      </button>
+    );
+    const selectedPending = (item: ParentPoolPet, role: '母本' | '种公', testId: string, clearId: string, onClear: () => void) => (
+      <div className="min-w-0" data-testid={testId}>
+        <div className="mb-1 flex items-center justify-between text-[10px] text-slate-500">
+          <span className="font-semibold">{role === '母本' ? '母本 ♀' : '种公 ♂'}</span>
+          <button type="button" className="text-[10px] text-rose-500" data-testid={clearId} onClick={onClear}>清除</button>
+        </div>
+        <div className="rounded-xl ring-2 ring-emerald-500">
+          <PendingParentCard pet={item} role={role} species={species} />
+        </div>
+      </div>
+    );
+    return (
+      <ModalSurface
+        open={open}
+        title="选择亲本"
+        size="xl"
+        placement="sheet"
+        fullScreen
+        closeLabel="取消"
+        testId="pending-parent-picker"
+        onClose={onCancel}
+        footer={(
+          <div className="flex items-center justify-end gap-2">
+            <Button size="md" variant="secondary" data-testid="pending-picker-close" onClick={onCancel}>关闭</Button>
+            <Button
+              size="md"
+              variant="danger"
+              data-testid="pending-confirm-pair"
+              style={{ backgroundColor: '#e11d48', borderColor: '#e11d48', color: '#fff' }}
+              disabled={!mother || !father}
+              onClick={() => {
+                if (!mother || !father) return;
+                onConfirm({ mother, fathers: [father] });
+              }}
+            >
+              确认这对父母
+            </Button>
+          </div>
+        )}
+      >
+        <div className="flex min-h-0 flex-col gap-2 text-sm" data-testid="pending-parent-picker-body">
+          <div className="grid grid-cols-2 items-start gap-2 px-3 pt-3">
+            <div className="min-w-0" data-testid="pending-picked-mother">
+              <div className="mb-1 text-[10px] font-semibold text-slate-500">母本 ♀</div>
+              {mother ? (
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="rounded-xl ring-2 ring-emerald-500">
+                    <PendingParentCard pet={mother} role="母本" species={species} />
+                  </div>
+                  <button type="button" className="text-[10px] text-rose-500" data-testid="pending-clear-mother" onClick={() => { setMotherId(null); setFatherId(null); }}>
+                    清除
+                  </button>
+                </div>
+              ) : (
+                <div className="flex min-h-[121px] flex-col justify-center gap-1 rounded-xl border border-dashed border-pink-200 bg-pink-50/50 p-2 text-pink-800" data-testid="pending-mother-empty">
+                  <div className="text-xs font-semibold">母本 ♀</div>
+                  <div className="text-[10px] leading-4">从下方候选里点一只本号同物种的母本。</div>
+                  <div className="text-[10px] leading-4 opacity-70">选好后，种公位才会列出可配的种公。</div>
+                </div>
+              )}
+            </div>
+            <div className="min-w-0" data-testid="pending-picked-father">
+              <div className="mb-1 text-[10px] font-semibold text-slate-500">种公 ♂</div>
+              {father ? (
+                selectedPending(father, '种公', 'pending-selected-father-card', 'pending-clear-father', () => setFatherId(null))
+              ) : !mother ? (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  data-testid="pending-stud-empty"
+                  onClick={() => setPendingNotice('先选母本：种公按母本共同蛋组匹配，选好母本后才能选')}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setPendingNotice('先选母本：种公按母本共同蛋组匹配，选好母本后才能选');
+                    }
+                  }}
+                  className="flex min-h-[121px] flex-col justify-center gap-1 rounded-xl border border-dashed border-sky-200 bg-sky-50/50 p-2 text-sky-900"
+                >
+                  <div className="text-xs font-semibold">先选母本</div>
+                  <div className="text-[10px] leading-4">种公按「与母本共蛋组」匹配；还没选母本时没有可配对象，所以这里现在点不了。</div>
+                  <div className="text-[10px] leading-4 opacity-70">选好母本后，这里和下方会自动列出可配种公。</div>
+                </div>
+              ) : (
+                <div className="flex min-h-[121px] flex-col justify-center gap-1 rounded-xl border border-dashed border-sky-200 bg-sky-50/40 p-2 text-slate-600" data-testid="pending-stud-pending">
+                  <div className="text-xs font-semibold text-sky-900">选种公 ♂</div>
+                  <div className="text-[10px] leading-4">从下方同蛋组种公里点一只，或点「清除」重选母本。</div>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="border-b border-slate-200 px-3 pb-2">
+            <NatureFilterPanel
+              tags={natureTags}
+              counts={natureCounts}
+              selected={new Set([...pendingNatures])}
+              onToggle={(tagId) => {
+                const next = new Set(pendingNatures);
+                if (next.has(tagId)) next.delete(tagId);
+                else next.add(tagId);
+                setPendingNatures(next);
+              }}
+              onToggleMany={(tagsToToggle) => {
+                const next = new Set(pendingNatures);
+                const allOn = tagsToToggle.every((tag) => next.has(tag.id));
+                for (const tag of tagsToToggle) {
+                  if (allOn) next.delete(tag.id);
+                  else next.add(tag.id);
+                }
+                setPendingNatures(next);
+              }}
+              onClear={() => setPendingNatures(new Set())}
+              showAll={pendingShowAll}
+              onShowAllChange={setPendingShowAll}
+              testId="pending-nature-panel"
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="pending-picker-filters">
+              <span className="text-[10px] text-slate-400">筛选</span>
+              <button
+                type="button"
+                aria-expanded={pendingFilterOpen === 'body'}
+                data-testid="pending-filter-body"
+                onClick={() => setPendingFilterOpen((current) => (current === 'body' ? null : 'body'))}
+                className={`rounded-xl border px-2 py-1.5 text-xs ${pendingBodies.size ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-700' : 'border-slate-200 bg-white text-slate-600'}`}
+              >
+                体型 {pendingBodies.size ? pendingBodies.size : '▾'}
+              </button>
+              <button
+                type="button"
+                aria-expanded={pendingFilterOpen === 'voice'}
+                data-testid="pending-filter-voice"
+                onClick={() => setPendingFilterOpen((current) => (current === 'voice' ? null : 'voice'))}
+                className={`rounded-xl border px-2 py-1.5 text-xs ${pendingVoices.size ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-700' : 'border-slate-200 bg-white text-slate-600'}`}
+              >
+                声音 {pendingVoices.size ? pendingVoices.size : '▾'}
+              </button>
+              <span className="ml-auto text-[10px] text-slate-400" data-testid="pending-picker-scope">
+                {mother ? '种公：仅本号 · 与母本共蛋组' : '母本：仅本号 · 与蛋同物种'}
+              </span>
+            </div>
+            {pendingFilterOpen === 'body' ? (
+              <div className="mt-1 flex flex-wrap gap-1" data-testid="pending-filter-body-options">
+                {LIST_BODY_MEDALS.map((value) => optionButton(value, pendingBodies, setPendingBodies))}
+              </div>
+            ) : null}
+            {pendingFilterOpen === 'voice' ? (
+              <div className="mt-1 flex flex-wrap gap-1" data-testid="pending-filter-voice-options">
+                {LIST_VOICE_MEDALS.map((value) => optionButton(value, pendingVoices, setPendingVoices))}
+              </div>
+            ) : null}
+            {hasPendingFilter ? (
+              <button
+                type="button"
+                data-testid="pending-filter-reset"
+                onClick={() => { setPendingNatures(new Set()); setPendingBodies(new Set()); setPendingVoices(new Set()); }}
+                className="mt-1 rounded px-1 text-[10px] text-slate-500 underline"
+              >
+                清除筛选
+              </button>
+            ) : null}
+            {pendingNotice ? <p role="status" data-testid="pending-picker-notice" className="mt-1 text-[10px] text-slate-500">{pendingNotice}</p> : null}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2" data-testid="pending-parent-list">
+            {list.length ? (
+              <div className="grid grid-cols-2 items-start gap-1.5" data-testid="pending-parent-grid">
+                {list.map((item) => (
+                  <div
+                    key={item.id}
+                    role="button"
+                    tabIndex={0}
+                    data-testid="pending-parent-option"
+                    data-parent-id={item.id}
+                    aria-pressed={item.id === (mother ? fatherId : motherId)}
+                    onClick={() => {
+                      setPendingFilterOpen(null);
+                      if (!mother) selectMother(item);
+                      else setFatherId((current) => (current === item.id ? null : item.id));
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return;
+                      event.preventDefault();
+                      if (!mother) selectMother(item);
+                      else setFatherId((current) => (current === item.id ? null : item.id));
+                    }}
+                    className={`min-w-0 rounded-xl text-left ${item.id === (mother ? fatherId : motherId) ? 'ring-2 ring-emerald-400' : ''}`}
+                  >
+                    <PendingParentCard pet={item} role={mother ? '种公' : '母本'} species={species} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-[11px] leading-relaxed text-slate-500" data-testid={mother ? 'pending-father-empty' : 'pending-mother-empty-list'}>
+                {baseList.length === 0
+                  ? (targetCount && mother ? '这个号里没有能孵出本次待标注蛋的种公' : '这个号里没有符合条件的精灵')
+                  : '当前筛选下没有可选项，点上面的「清除筛选」恢复'}
+              </p>
+            )}
+          </div>
+        </div>
+      </ModalSurface>
+    );
+  }
 
   return (
     <ModalSurface

@@ -1,5 +1,6 @@
 import { PRICE_MAX, PRICE_MIN } from '../../domain/market';
 import { canCirculateEgg } from '../../shared/eggMatching';
+import { isEggFullyAnnotated } from '../../shared/eggLabeling';
 import { LIST_BODY_MEDALS, LIST_VOICE_MEDALS, listBlockedReason } from '../../shared/eggStore';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 
@@ -22,7 +23,7 @@ import type { WorkflowEgg } from '../../shared/eggWorkflow';
  * `src/shared/eggStore.ts` 的 `listBlockedReason`（非串窝 + 已标注 + 双奖牌 + 可流通）。
  * 本文件复用它，并在末尾再判一次，服务端以后加门槛时前端会一起变红。
  * 异色 / 特殊蛋在 `canCirculateEgg` 里本来就不流通；这里提前分开，只为给界面一个
- * 说得清的原因（「不可交易（异色）」而不是笼统的「不可流通」）。
+ * 说得清的原因（「不可交易（异色蛋）」而不是笼统的「不可流通」）。
  */
 export type TradableBlockedReason =
   | 'SHINY'
@@ -35,23 +36,43 @@ export type TradableBlockedReason =
 /** 「已上架」多一层价格判定；价格不在蛋上，所以只在上架 / 在售场景出现。 */
 export type ShelfBlockedReason = TradableBlockedReason | 'UNPRICED';
 
-/** 原因码 → 卡片上的短标签（蛋仓卡面空间窄，不加「不可交易」前缀）。 */
+/**
+ * 原因码 → 卡片上的短标签（蛋仓卡面空间窄，不加「不可交易」前缀）。
+ * 2026-12-18 00:2x 用户口径：分类名统一为 5 类——
+ * 普通蛋（可交易） / 活动蛋 / 异色蛋 / 首领蛋 / 珍贵精灵蛋（特殊）。
+ */
 export const TRADABLE_BLOCKED_TEXT: Record<TradableBlockedReason, string> = {
-  SHINY: '异色',
-  SPECIAL: '特殊',
+  SHINY: '异色蛋',
+  SPECIAL: '珍贵精灵蛋（特殊）',
   CHUANWO: '串窝',
   MEDAL: '奖牌不齐',
   UNLABELED: '未标注',
   UNAVAILABLE: '不可流通',
 };
 
-/** 蛋仓卡片 / 详情统一写「不可交易（异色）」这种整句。 */
-export function tradableBlockedLabel(reason: TradableBlockedReason): string {
-  return `不可交易（${TRADABLE_BLOCKED_TEXT[reason]}）`;
+/** 特殊蛋按 `specialCategory` 细分文案：活动 / 首领 / 其余（珍贵精灵蛋（特殊））。 */
+function specialCategoryText(egg?: WorkflowEgg): string {
+  if (egg?.specialCategory === 'activity') return '活动蛋';
+  if (egg?.specialCategory === 'boss') return '首领蛋';
+  return TRADABLE_BLOCKED_TEXT.SPECIAL;
+}
+
+/** 不可交易原因短标签；传入蛋时 SPECIAL 可按活动蛋 / 首领蛋 / 珍贵精灵蛋（特殊）细分。 */
+export function tradableBlockedText(reason: TradableBlockedReason, egg?: WorkflowEgg): string {
+  if (reason === 'SHINY') return TRADABLE_BLOCKED_TEXT.SHINY;
+  if (reason === 'SPECIAL') return specialCategoryText(egg);
+  return TRADABLE_BLOCKED_TEXT[reason];
+}
+
+/** 蛋仓卡片 / 详情统一写「不可交易（异色蛋）」这种整句。 */
+export function tradableBlockedLabel(reason: TradableBlockedReason, egg?: WorkflowEgg): string {
+  return `不可交易（${tradableBlockedText(reason, egg)}）`;
 }
 
 /** 可交易判定（不涉及价格）；返回原因码，`null` = 可交易。 */
 export function tradableBlockedReason(egg: WorkflowEgg): TradableBlockedReason | null {
+  // 孵化装置里的蛋不可流通（RV-125）：卡面 / 批量挂出 / 批量标注都不得把它当可交易或待标注。
+  if (egg.incubating === true) return 'UNAVAILABLE';
   if (egg.kind === 'shiny') return 'SHINY';
   if (egg.kind === 'special') return 'SPECIAL';
   if (egg.chuanwo === true) return 'CHUANWO';
@@ -69,24 +90,26 @@ export function isTradableEgg(egg: WorkflowEgg): boolean {
 }
 
 /**
- * 三分类（2026-12-09 用户口径）：
- * - listable：普通 + 非串窝 + 双奖牌 + 手动标注 + 有父母，能直接上架；
- * - labelable：普通 + 非串窝，但缺奖牌 / 缺父母 / 来源未确认，标完就能上架；
- * - untradable：异色 / 首领 / 活动 / 特殊 / 串窝，不可交易，不给上架入口。
+ * 三分类（2026-12-18 统一口径）：
+ * - listable：普通 + 非串窝 + 已标注（manual / system）+ 双奖牌 + 父母 + 可流通，能直接上架；
+ * - labelable：普通 + 非串窝 + 可流通 + 在背包，但缺奖牌 / 缺父母 / 未标注（含系统标注不完整），标完就能上架；
+ * - untradable：异色 / 首领 / 活动 / 特殊 / 串窝 / 不可流通，不可交易，不给上架入口。
  */
 export type EggTradability = 'listable' | 'labelable' | 'untradable';
 
 export function eggTradability(egg: WorkflowEgg): EggTradability {
+  // 孵化中的蛋不可交易（即使已带完整标注），也不进待标注。
+  if (egg.incubating === true) return 'untradable';
   if (egg.kind === 'shiny' || egg.kind === 'special' || egg.chuanwo === true) return 'untradable';
   if (!canCirculateEgg(egg) || (egg.location ?? 'bag') !== 'bag') return 'untradable';
   // 已经上架 = 已完成标注，不能再被当成待标注（用户 2026-12-09 验收）。
   if (egg.listed === true) return 'listable';
   if (tradableBlockedReason(egg) === 'UNAVAILABLE') return 'untradable';
 
-  const hasParents = Boolean(egg.parents?.mother);
-  const trustedLabel = egg.labelSource === 'manual' || egg.labelSource === 'system';
-  if (isTradableEgg(egg) && trustedLabel && hasParents && egg.labelSource === 'manual') return 'listable';
-  // 系统猜测、缺奖牌、缺父母都还能靠手动标注救回来；特殊 / 串窝已在上面排除。
+  // 系统标注与手动标注同口径可信：完整（双奖牌 + 父母）即可上架，不再当「待标注」。
+  // 与 `listBlockedReason` 允许 manual|system + 双奖牌对齐；缺奖牌 / 缺父母 / 未标注仍 labelable。
+  if (isTradableEgg(egg) && isEggFullyAnnotated(egg)) return 'listable';
+  // 系统标注不完整、缺奖牌、缺父母、未标注都还能靠手动标注救回来；特殊 / 串窝已在上面排除。
   return 'labelable';
 }
 

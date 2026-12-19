@@ -89,6 +89,7 @@ function s0(): ProfilePageContext {
       nearbyTargets: 0,
       eggPending: 0,
       eggListed: 0,
+      eggTotal: 0,
       syncedAt: null,
     },
   });
@@ -110,6 +111,7 @@ function s1(): ProfilePageContext {
       nearbyTargets: 3,
       eggPending: 5,
       eggListed: 2,
+      eggTotal: 12,
       syncedAt: Date.UTC(2026, 10, 28, 4, 30),
     },
   });
@@ -132,6 +134,7 @@ function s1ThreeRoles(): ProfilePageContext {
       nearbyTargets: 3,
       eggPending: 5,
       eggListed: 2,
+      eggTotal: 12,
       syncedAt: Date.UTC(2026, 10, 28, 4, 30),
     },
   });
@@ -230,12 +233,12 @@ describe.each(STATES)('「我的」页 AC · $name', ({ name, build }) => {
     expect(screen.queryByTestId('profile-group-card')).toBeNull();
 
     if (name === 'S0') {
-      // S0 也要渲染（0 待标注 / 在售 0 / 订单 0），不能因为没数据就把卡片藏起来
-      expectText(/待标注\s*0/);
+      // S0 也要渲染（共有 0 / 待标注 0 / 在售 0 / 订单 0），不能因为没数据就把卡片藏起来
+      expectText(/共有\s*0\s*·\s*待标注\s*0/);
       expectText(/在售\s*0/);
       expectText(/待发货\s*0\s*·\s*待确认\s*0/);
     } else {
-      expectText(/待标注\s*5/);
+      expectText(/共有\s*12\s*·\s*待标注\s*5/);
       expectText(/1,240/);
       expectText(/在售\s*2/);
       expectText(/待发货\s*1\s*·\s*待确认\s*2/);

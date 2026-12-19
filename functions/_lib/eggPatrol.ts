@@ -1,6 +1,7 @@
 import { observeSceneEggs, observeScenePlacements, parsePatrolScene, patrolWindowOpen, type PatrolSpeciesIndex } from '../../src/shared/eggPatrol';
 import { activePatrolTasks, patrolTaskKey } from './eggPatrolStore';
 import { recordProducedPatrolEggs, type ProducedPatrolEgg } from './eggPatrolStock';
+import { StockCapacityError } from './eggStateCapacity';
 import type { EggLabelIndex } from '../../src/shared/eggPatrolStock';
 import { type Env, newToken } from './util';
 import { species as catalogSpecies } from '../../src/data/catalog';
@@ -28,6 +29,7 @@ export function eggGameIdOfSpecies(speciesGameId: number | null): number | undef
 export const eggLabelIndex: EggLabelIndex = {
   bodySizeByGameId: patrolIndex.bodySizeByGameId,
   natureNameById: patrolIndex.natureNameById,
+  speciesNameByGameId: new Map(catalogSpecies.map(entry => [entry.gameId, entry.name])),
 };
 
 const INTERVAL = 1800000;
@@ -56,8 +58,8 @@ function sceneResult(raw: unknown): unknown {
   return raw;
 }
 
-export async function runEggPatrol(env: Env, now: number, fetcher: typeof fetch = fetch, force = false): Promise<{ queried: number; queued: number; error?: string; skippedPairs?: number }> {
-  const count: { queried: number; queued: number; error?: string; skippedPairs?: number } = { queried: 0, queued: 0 };
+export async function runEggPatrol(env: Env, now: number, fetcher: typeof fetch = fetch, force = false): Promise<{ queried: number; queued: number; error?: string; skippedPairs?: number; stockFull?: boolean }> {
+  const count: { queried: number; queued: number; error?: string; skippedPairs?: number; stockFull?: boolean } = { queried: 0, queued: 0 };
   // force 只给内测强刷用：跳过夜间窗口与 30 分钟缓存，但配额、租约、去重照旧
   if ((!force && !patrolWindowOpen(now)) || !env.ROCOM_PATROL_API_KEY) return count;
   const tasks = await activePatrolTasks(env.DB);
@@ -186,16 +188,28 @@ export async function runEggPatrol(env: Env, now: number, fetcher: typeof fetch 
         group.inputs.push({ task: observation.task, observation, egg });
       }
       const presentActorIds = scene.eggs.map(egg => egg.actorId);
+      // `parsePatrolScene` 只在 snapshot_status='valid' 且 egg_count === eggs.length 时返回；
+      // `skippedPairs` 只影响配窝对（breeding_pairs），蛋清单完整，可以作为「已取走」判定依据。
+      const presentNestKeys = scene.eggs.map(egg => egg.nestId);
       for (const [groupId, group] of homeByGroup) {
-        await recordProducedPatrolEggs(env.DB, groupId, group.inputs, now, {
-          accountId: group.accountId,
-          uid: cache.uid,
-          actorIds: presentActorIds,
-        });
+        try {
+          await recordProducedPatrolEggs(env.DB, groupId, group.inputs, now, {
+            accountId: group.accountId,
+            uid: cache.uid,
+            actorIds: presentActorIds,
+            nestKeys: presentNestKeys,
+          }, eggLabelIndex);
+        } catch (error) {
+          // 单个小组撞容量不打断本轮巡查：其它小组照常入库，已产生的提醒/计数保留，
+          // 由 handleEggBotBridge 返回 200 + stock-full 让机器人显示可读原因。
+          if (error instanceof StockCapacityError) { count.stockFull = true; continue; }
+          throw error;
+        }
       }
     } catch (error) {
+      if (error instanceof StockCapacityError) count.stockFull = true;
       // 强刷时把失败原因带回响应，方便内测排查（正式 tick 不返回，避免泄露上游细节）
-      if (force) count.error = error instanceof Error ? error.message : 'UPSTREAM';
+      if (force && !(error instanceof StockCapacityError)) count.error = error instanceof Error ? error.message : 'UPSTREAM';
       await env.DB.prepare("UPDATE egg_patrol_cache SET next_at=?,lease_until=0,pending_task_id=NULL,status='error' WHERE uid=? AND lease_token=?")
         .bind(now + INTERVAL, cache.uid, lease).run();
     }

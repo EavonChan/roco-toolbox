@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getEggMatching } from '../../api/eggMatching';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
 import { countOnShelf } from '../market/tradable';
+import { pendingLabelEggIds } from '../../shared/eggLabeling';
+import { stockEggsOf } from '../plan/eggStoreView';
 import { resetProfileEggCacheForTest, useProfileTodos } from './useProfileTodos';
 
 vi.mock('../../api/eggMatching', () => ({ getEggMatching: vi.fn() }));
@@ -72,6 +74,60 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+test('eggTotal 按本账号角色累加蛋仓库存：不含孵化装置 / 家园 / 已换出 / 别号；读取失败为 null', async () => {
+  const mixed: EggWorkflowState = {
+    ...stateWithShelf(),
+    eggs: [
+      ...stateWithShelf().eggs,
+      egg('other-role', { accountId: ACCOUNT, gameAccountKey: 'uid:2' }),
+      egg('incubating', { incubating: true }),
+      egg('other-account', { accountId: 'acc-2', gameAccountKey: 'uid:9' }),
+    ],
+  };
+  mockedGet.mockResolvedValueOnce({ version: 1, state: mixed });
+  const { result } = renderHook(() => useProfileTodos(ACCOUNT, priced));
+  expect(result.current.eggTotal).toBeNull();
+  await waitFor(() => expect(result.current.eggTotal).toBe(10));
+  expect(result.current.eggTotal).toBe(
+    [...new Set(mixed.eggs.filter((item) => item.accountId === ACCOUNT).map((item) => item.gameAccountKey))]
+      .reduce((sum, key) => sum + stockEggsOf(mixed, ACCOUNT, key).length, 0),
+  );
+  cleanup();
+
+  resetProfileEggCacheForTest();
+  mockedGet.mockRejectedValueOnce(new Error('network'));
+  const failed = renderHook(() => useProfileTodos(ACCOUNT));
+  await waitFor(() => expect(failed.result.current.loaded).toBe(true));
+  expect(failed.result.current.eggTotal).toBeNull();
+});
+
+test('RV-125：eggPending 走 pendingLabelEggIds、eggTotal 走 stockEggsOf，二者一致排除孵化蛋', async () => {
+  const mixed: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('bag-pending', {
+        listed: false, labelSource: 'unknown', confidence: 'unknown',
+        nature: '', body: 'unknown', voice: 'unknown',
+      }),
+      egg('incubating-pending', {
+        incubating: true, listed: false, labelSource: 'unknown', confidence: 'unknown',
+        nature: '', body: 'unknown', voice: 'unknown',
+      }),
+      egg('bag-complete-system', {
+        listed: false, labelSource: 'system', confidence: 'system',
+        parents: { mother: { id: 'm', gameId: 3001, name: '', nature: '开朗', body: '大块头', voice: '婉转声' } },
+      }),
+    ],
+  };
+  mockedGet.mockResolvedValueOnce({ version: 1, state: mixed });
+  const { result } = renderHook(() => useProfileTodos(ACCOUNT, new Set()));
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  expect(pendingLabelEggIds(mixed, ACCOUNT, 'uid:1')).toEqual(['bag-pending']);
+  expect(result.current.eggPending).toBe(1);
+  expect(result.current.eggTotal).toBe(2);
+  expect(result.current.eggTotal).toBe(stockEggsOf(mixed, ACCOUNT, 'uid:1').length);
+});
 
 describe('useProfileTodos · 货架数字稳定', () => {
   test('在售数与共享 selector 一致；切页重新挂载时先读缓存，不先归零', async () => {
