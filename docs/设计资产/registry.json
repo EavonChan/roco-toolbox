@@ -1176,6 +1176,38 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "user-guide-2026-12-20",
+      "title": "小布助手 · 对外使用指南手册（2026-12-20 评审稿）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "对外分享的响应式图文长页（非应用内页面）：封面 / 30 秒看懂 / 3 分钟开始 / 功能地图（看板、家园、收集、换蛋、我的）/ 常见问题 / 下载与反馈；单文件 HTML + 正式站真实 390 截图 + 打印样式。依据用户 2026-12-20 02:2x 提出的「对外可分享图文使用指南手册」方向。",
+      "remaining": "待用户审阅版式与文案；待 lead 上传公网（拟 https://xbzs.fun/guide/）并回读；QQ 群二维码/群号待补；PDF 未生成（保留打印样式）。",
+      "files": [
+        {
+          "path": "docs/preview/user-guide-2026-12-20/index.html",
+          "sha256": "858cc781e979cd909a44031558e5110a08f844fdb5673044dc2d1edf451ab938"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/user-guide-2026-12-20/README.md",
+          "detail": "制作说明：页面结构、截图来源、已核验链接、未验证项与复跑命令。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20/capture/verify-final-report.json",
+          "detail": "375/390/768/1280 四档无横向溢出、9 图全部加载、锚点 0 缺失、外链 200。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20/screenshots/manual-390.png",
+          "detail": "手册长页 390 宽首屏截图（2026-12-20）。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20/screenshots/manual-1280.png",
+          "detail": "手册长页 1280 宽首屏截图（2026-12-20）。"
+        }
+      ]
     }
   ],
   "attachments": [],

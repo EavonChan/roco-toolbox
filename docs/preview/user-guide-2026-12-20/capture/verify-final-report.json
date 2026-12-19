@@ -1,0 +1,196 @@
+{
+  "checkedAt": "2026-12-19T18:57:08.895Z",
+  "baseUrl": "https://xbzs.fun/proto/user-guide-2026-12-20/index.html",
+  "results": [
+    {
+      "tag": "375",
+      "viewport": [
+        375,
+        812
+      ],
+      "overflow": 0,
+      "bodyOverflow": 0,
+      "imgCount": 9,
+      "imgBroken": [],
+      "brokenAnchors": [],
+      "links": [
+        "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+        "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+        "https://roco-toolbox.pages.dev/",
+        "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+        "https://xbzs.fun/",
+        "https://github.com/sasaki-ishiran/roco-toolbox"
+      ],
+      "title": "小布助手 · 使用指南（2026-12-20）",
+      "sections": [
+        "(hero)",
+        "what",
+        "start",
+        "features",
+        "dashboard",
+        "home",
+        "collection",
+        "exchange",
+        "my",
+        "faq",
+        "download"
+      ],
+      "height": 17295,
+      "h1": "小布助手",
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "pageBg": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "tag": "390",
+      "viewport": [
+        390,
+        844
+      ],
+      "overflow": 0,
+      "bodyOverflow": 0,
+      "imgCount": 9,
+      "imgBroken": [],
+      "brokenAnchors": [],
+      "links": [
+        "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+        "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+        "https://roco-toolbox.pages.dev/",
+        "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+        "https://xbzs.fun/",
+        "https://github.com/sasaki-ishiran/roco-toolbox"
+      ],
+      "title": "小布助手 · 使用指南（2026-12-20）",
+      "sections": [
+        "(hero)",
+        "what",
+        "start",
+        "features",
+        "dashboard",
+        "home",
+        "collection",
+        "exchange",
+        "my",
+        "faq",
+        "download"
+      ],
+      "height": 16798,
+      "h1": "小布助手",
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "pageBg": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "tag": "768",
+      "viewport": [
+        768,
+        1024
+      ],
+      "overflow": 0,
+      "bodyOverflow": 0,
+      "imgCount": 9,
+      "imgBroken": [],
+      "brokenAnchors": [],
+      "links": [
+        "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+        "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+        "https://roco-toolbox.pages.dev/",
+        "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+        "https://xbzs.fun/",
+        "https://github.com/sasaki-ishiran/roco-toolbox"
+      ],
+      "title": "小布助手 · 使用指南（2026-12-20）",
+      "sections": [
+        "(hero)",
+        "what",
+        "start",
+        "features",
+        "dashboard",
+        "home",
+        "collection",
+        "exchange",
+        "my",
+        "faq",
+        "download"
+      ],
+      "height": 11414,
+      "h1": "小布助手",
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "pageBg": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "tag": "1280",
+      "viewport": [
+        1280,
+        900
+      ],
+      "overflow": 0,
+      "bodyOverflow": 0,
+      "imgCount": 9,
+      "imgBroken": [],
+      "brokenAnchors": [],
+      "links": [
+        "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+        "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+        "https://roco-toolbox.pages.dev/",
+        "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+        "https://xbzs.fun/",
+        "https://github.com/sasaki-ishiran/roco-toolbox"
+      ],
+      "title": "小布助手 · 使用指南（2026-12-20）",
+      "sections": [
+        "(hero)",
+        "what",
+        "start",
+        "features",
+        "dashboard",
+        "home",
+        "collection",
+        "exchange",
+        "my",
+        "faq",
+        "download"
+      ],
+      "height": 8797,
+      "h1": "小布助手",
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "pageBg": "rgb(255, 255, 255)"
+      }
+    }
+  ],
+  "linkStatus": [
+    {
+      "url": "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+      "status": 200
+    },
+    {
+      "url": "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+      "status": 200
+    },
+    {
+      "url": "https://roco-toolbox.pages.dev/",
+      "status": 200
+    },
+    {
+      "url": "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+      "status": 200
+    },
+    {
+      "url": "https://xbzs.fun/",
+      "status": 200
+    },
+    {
+      "url": "https://github.com/sasaki-ishiran/roco-toolbox",
+      "status": 200
+    }
+  ]
+}
