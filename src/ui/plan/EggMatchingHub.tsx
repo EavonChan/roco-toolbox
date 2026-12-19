@@ -27,6 +27,40 @@ import { setMarketIntent } from '../market/marketIntent';
 
 /** 换蛋页右侧筛选列是否收起（2026-11-22 规范：按设备记，收起后主区变宽）。 */
 const SWAP_RAIL_KEY = 'roco.swapRailCollapsed';
+/** 换蛋蛋仓右侧账号/角色选择缓存（2026-12-19）：JSON map，按登录账号 me 隔离。 */
+export const STOCK_CHARACTER_CACHE_KEY = 'roco.eggStockCharacter';
+
+function readStockCharacterCache(): Record<string, string> {
+  try {
+    if (typeof window === 'undefined') return {};
+    const raw = window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const entries = Object.entries(parsed as Record<string, unknown>)
+      .filter((entry): entry is [string, string] => typeof entry[0] === 'string' && typeof entry[1] === 'string' && entry[1] !== '');
+    return Object.fromEntries(entries);
+  } catch {
+    return {};
+  }
+}
+
+function readStockCharacter(me: string): string {
+  return readStockCharacterCache()[me] ?? '';
+}
+
+function writeStockCharacter(me: string, character: string): void {
+  if (!me || !character) return;
+  try {
+    if (typeof window === 'undefined') return;
+    const cache = readStockCharacterCache();
+    if (cache[me] === character) return;
+    cache[me] = character;
+    window.localStorage.setItem(STOCK_CHARACTER_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // 隐私模式 / 配额不足：缓存失败不影响当前页面选择。
+  }
+}
 
 export interface EggMatchingHubProps {
   groupId: string;
@@ -92,13 +126,31 @@ export function EggMatchingHub({
   const [planStatusEl, setPlanStatusEl] = useState<HTMLButtonElement | null>(null);
   const planStatusBox = useSlidingHighlight(planStatusEl);
   const [focusEggId, setFocusEggId] = useState<string | null>(null);
-  /** 角色选择按账号隔离：换登录账号 me 后自动回到第一个角色（2026-12-18 换蛋蛋仓角色切换）。 */
-  const [stockCharacter, setStockCharacter] = useState<{ me: string; key: string }>({ me, key: '' });
-  const stockCharacterKey = stockCharacter.me === me ? stockCharacter.key : '';
-  const handleStockCharacterChange = useCallback((character: string) => {
-    setStockCharacter((current) => (
-      current.me === me && current.key === character ? current : { me, key: character }
+  /** 角色选择按账号隔离并持久化：刷新/切顶级页签后从缓存恢复，换登录账号 me 读各自缓存（2026-12-19）。 */
+  const [stockCharacter, setStockCharacter] = useState<{ me: string; key: string }>(() => ({
+    me,
+    key: readStockCharacter(me),
+  }));
+  const stockCharacterRef = useRef(stockCharacter);
+  stockCharacterRef.current = stockCharacter;
+  const previousStockMeRef = useRef(me);
+  useEffect(() => {
+    if (previousStockMeRef.current === me) return;
+    previousStockMeRef.current = me;
+    const cached = readStockCharacter(me);
+    setStockCharacter((current) => (current.me === me ? current : { me, key: cached }));
+  }, [me]);
+  // me 刚变化的同一帧直接读目标 me 的缓存，避免先闪回第一个角色。
+  const stockCharacterKey = stockCharacter.me === me ? stockCharacter.key : readStockCharacter(me);
+  const handleStockCharacterChange = useCallback((character: string, characters?: readonly { key: string }[]) => {
+    if (!character || (characters && !characters.some((item) => item.key === character))) return;
+    const current = stockCharacterRef.current;
+    const previousKey = current.me === me ? current.key : readStockCharacter(me);
+    setStockCharacter((state) => (
+      state.me === me && state.key === character ? state : { me, key: character }
     ));
+    // 首次无缓存挂载时只同步内部状态，不把默认首个角色写成用户选择；已有有效选择才落缓存。
+    if (previousKey) writeStockCharacter(me, character);
   }, [me]);
   /** 「我的」页蛋仓入口的直达请求：打开一次就回报，避免返回后被弹回来（2026-11-25 U2） */
   const stockOpenedRef = useRef(onStockOpened);
@@ -148,10 +200,17 @@ export function EggMatchingHub({
     const derived = deriveEggStoreState(state, snapshots, me).state;
     return applyEggStoreOverlay(derived, readEggStoreOverlay(eggStoreOverlayKey(groupId, me)));
   }, [state, snapshots, me, groupId]);
-  const eggStockCount = useMemo(() => {
-    const character = stockCharacterKey || eggCharactersOf(stockEggsOf(stockState, me), snapshots)[0]?.key || '';
-    return eggStockCountOf(stockState, me, character);
-  }, [stockState, snapshots, me, stockCharacterKey]);
+  const stockCharacters = useMemo(
+    () => eggCharactersOf(stockEggsOf(stockState, me), snapshots),
+    [stockState, snapshots, me],
+  );
+  const effectiveStockCharacterKey = stockCharacters.some((character) => character.key === stockCharacterKey)
+    ? stockCharacterKey
+    : stockCharacters[0]?.key || '';
+  const eggStockCount = useMemo(
+    () => eggStockCountOf(stockState, me, effectiveStockCharacterKey),
+    [stockState, me, effectiveStockCharacterKey],
+  );
   // 货架 / 订单与服务端同一份快照；未就绪时退回本地演示口径。
   const serverMarket = useServerMarket(me);
   const serverReady = serverMarket.loaded && serverMarket.status === 'ready';
@@ -497,7 +556,7 @@ export function EggMatchingHub({
       onRetrySync={stock.retrySync}
       onBack={onStockBack}
       backLabel={stockBackLabel ?? '返回换蛋'}
-      initialCharacter={stockCharacterKey}
+      initialCharacter={effectiveStockCharacterKey}
       initialSelectedId={focusEggId}
       listedEggIds={serverListedEggIds}
       hiddenEggIds={serverHiddenEggIds}
