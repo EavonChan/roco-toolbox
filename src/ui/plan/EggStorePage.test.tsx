@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test } from 'vitest';
 import type { SpeciesEntry } from '../../domain/types';
@@ -1242,6 +1242,110 @@ test('AC-B14：手动配对卡只在能孵出右列待标注蛋时显示，不�
   const pairs = screen.getAllByTestId('pending-pair');
   expect(pairs.some((pair) => pair.getAttribute('data-pair-key') === 'manual:good')).toBe(true);
   expect(pairs.some((pair) => pair.getAttribute('data-pair-key') === 'manual:bad')).toBe(false);
+});
+
+test('2026-12-19 待标注家园配对卡：绿窝记录显示「绿窝」标签；普窝不显示', () => {
+  const greenState: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('green-pair', parentsOf(
+      parent('green-m', 3002, { academy: true, nestName: '学院小窝' }),
+      [parent('green-f', 3002, { academy: false, nestName: '普通小窝' })],
+    ), { greenNest: true })],
+  };
+  openPending(greenState);
+  const pair = screen.getByTestId('pending-pair');
+  expect(within(pair).getByTestId('pending-pair-green-nest')).toHaveTextContent('绿窝');
+});
+
+test('2026-12-19 待标注家园配对卡：普窝/多父混窝不显示绿窝', () => {
+  const plainState: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('plain-pair', parentsOf(
+      parent('plain-m', 3002, { academy: false, nestName: '普通小窝' }),
+      [parent('plain-f', 3002, { academy: false, nestName: '普通小窝' })],
+    ), { greenNest: false })],
+  };
+  openPending(plainState);
+  expect(screen.queryByTestId('pending-pair-green-nest')).toBeNull();
+
+  // 同一对父母多个父本时，一只是学院小窝、其它不是 → 混窝，仍按 candidatePairsOf 的 false 不显示。
+  cleanup();
+  const mixedState: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('mixed-pair', parentsOf(
+      parent('mixed-m', 3002, { academy: true, nestName: '学院小窝' }),
+      [
+        parent('mixed-f1', 3002, { academy: false, nestName: '普通小窝' }),
+        parent('mixed-f2', 3002, { academy: true, nestName: '学院小窝' }),
+      ],
+    ))],
+  };
+  openPending(mixedState);
+  expect(screen.queryByTestId('pending-pair-green-nest')).toBeNull();
+});
+
+test('2026-12-19 家园记录旧配对只有 record.greenNest/mother academy 时也显示绿窝', () => {
+  const academyState: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('academy-only', parentsOf(
+      parent('academy-m', 3002, { academy: true, nestName: '学院小窝' }),
+      [parent('academy-f', 3002)],
+    ))],
+  };
+  openPending(academyState);
+  expect(screen.getByTestId('pending-pair-green-nest')).toHaveTextContent('绿窝');
+});
+
+test('2026-12-19 家园配对父母卡高/重：有 heightPercent/weightPercent 显示百分比，旧记录无字段仍为 —', () => {
+  const richState: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('stat-pair', parentsOf(
+      parent('stat-m', 3002, { heightPercent: 100, weightPercent: 88.5 }),
+      [parent('stat-f', 3002, { heightPercent: 77.5, weightPercent: 66 })],
+    ))],
+  };
+  openPending(richState);
+  const cards = screen.getAllByTestId('pending-parent-card');
+  expect(cards[0]).toHaveTextContent('婉转声 / 高100% / 重88.5%');
+  expect(cards[1]).toHaveTextContent('婉转声 / 高77.5% / 重66%');
+  expect(cards[0]).not.toHaveTextContent('高—');
+  expect(cards[0]).not.toHaveTextContent('重—');
+
+  cleanup();
+  const oldState: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('old-stat-pair', parentsOf(
+      parent('old-stat-m', 3002),
+      [parent('old-stat-f', 3004)],
+    ))],
+  };
+  openPending(oldState);
+  const oldCards = screen.getAllByTestId('pending-parent-card');
+  expect(oldCards[0]).toHaveTextContent('高—');
+  expect(oldCards[0]).toHaveTextContent('重—');
+});
+
+test('2026-12-19 家园配对父母卡：parentPool 命中但缺高/重时保留 fallback 的高/重与名字', () => {
+  const fallbackPool: ParentPoolPet[] = batchPool.map((pet) => (
+    pet.id === 'm3' || pet.id === 'f1'
+      ? { ...pet, name: '', heightPercent: undefined, weightPercent: undefined }
+      : pet
+  ));
+  const state: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('fallback-stats', parentsOf(
+      parent('m3', 3002, { name: '记录母名', heightPercent: 91, weightPercent: 82 }),
+      [parent('f1', 3002, { name: '记录父名', heightPercent: 73, weightPercent: 64 })],
+    ))],
+  };
+  openPending(state, fallbackPool);
+  const cards = screen.getAllByTestId('pending-parent-card');
+  expect(cards[0]).toHaveTextContent('记录母名');
+  expect(cards[0]).toHaveTextContent('高91%');
+  expect(cards[0]).toHaveTextContent('重82%');
+  expect(cards[1]).toHaveTextContent('记录父名');
+  expect(cards[1]).toHaveTextContent('高73%');
+  expect(cards[1]).toHaveTextContent('重64%');
 });
 
 test('2026-12-19 选择亲本：选中种公后不再重复「种公 ♂」，卡片与清除按钮结构与母本一致', () => {
