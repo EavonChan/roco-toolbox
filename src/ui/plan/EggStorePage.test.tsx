@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test } from 'vitest';
 import type { SpeciesEntry } from '../../domain/types';
@@ -1244,7 +1244,25 @@ test('AC-B14：手动配对卡只在能孵出右列待标注蛋时显示，不�
   expect(pairs.some((pair) => pair.getAttribute('data-pair-key') === 'manual:bad')).toBe(false);
 });
 
-test('AC-B4 / B6：确认手动父母→带〔手动〕卡并随服务端保存；刷新重挂仍在', () => {
+test('2026-12-19 选择亲本：选中种公后不再重复「种公 ♂」，卡片与清除按钮结构与母本一致', () => {
+  openPending();
+  fireEvent.click(screen.getByTestId('pending-manual-pair'));
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  const picked = screen.getByTestId('pending-picked-father');
+  expect(within(picked).getAllByText('种公 ♂')).toHaveLength(1);
+  const selected = screen.getByTestId('pending-selected-father-card');
+  expect(within(selected).queryByText('种公 ♂')).toBeNull();
+  expect(within(selected).getByTestId('pending-parent-card')).toBeInTheDocument();
+  expect(within(selected).getByTestId('pending-clear-father')).toBeInTheDocument();
+  const cardRing = selected.firstElementChild as HTMLElement;
+  expect(cardRing.className).toContain('rounded-xl');
+  expect(cardRing.className).toContain('ring-2');
+  expect(within(cardRing).queryByTestId('pending-clear-father')).toBeNull();
+  expect(cardRing.nextElementSibling).toBe(within(selected).getByTestId('pending-clear-father'));
+});
+
+test('AC-B4 / B6：确认手动父母→带〔手动〕卡并随服务端保存；刷新重挂仍在', async () => {
   const saved: ManualPairRecord[] = [];
   const view = render(<ManualPairsHarness initial={batchState()} serverSave={(_, record) => saved.push(record)} />);
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
@@ -1255,6 +1273,8 @@ test('AC-B4 / B6：确认手动父母→带〔手动〕卡并随服务端保存�
   expect(saved).toHaveLength(1);
   expect(saved[0].motherPetId).toBe('m3');
   expect(saved[0].fatherPetId).toBe('f1');
+  await waitFor(() => expect(screen.getByTestId('pending-notice')).toHaveTextContent('已添加手动配对'));
+  expect(screen.getByTestId('pending-notice')).not.toHaveTextContent('随账号同步');
   const manual = screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'manual');
   expect(manual).toBeTruthy();
   expect(manual).toHaveTextContent('〔手动〕');
@@ -1295,6 +1315,61 @@ test('AC-B8：取消选择后底部恢复已选 0 颗', () => {
   fireEvent.click(screen.getByTestId('pending-clear-selection'));
   expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 0 颗');
   expect(screen.getAllByTestId('pending-egg-select')[0]).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('2026-12-19 待标注卡片单层：外层不再画卡片，复选框在卡片外不遮挡内容，选中用卡片 ring', () => {
+  openPending();
+  const eggBox = screen.getAllByTestId('pending-egg')[0];
+  expect(eggBox.className).not.toContain('border');
+  expect(eggBox.className).not.toContain('bg-white');
+  expect(eggBox.className.split(/\s+/)).not.toContain('p-1');
+  const card = within(eggBox).getByTestId('egg-stock-card');
+  const select = within(eggBox).getByTestId('pending-egg-select');
+  expect(card.contains(select)).toBe(false);
+  expect(select.className).not.toContain('absolute');
+  expect(select).toHaveAttribute('aria-pressed', 'false');
+  expect(card.className).not.toContain('ring-2');
+  fireEvent.click(select);
+  expect(select).toHaveAttribute('aria-pressed', 'true');
+  expect(card.className).toContain('ring-2');
+  expect(card.className).toContain('ring-rose-400');
+  expect(eggBox).toHaveAttribute('data-selected', 'true');
+  expect(screen.queryByTestId('egg-detail')).toBeNull();
+  fireEvent.click(card);
+  expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+});
+
+test('2026-12-19 pending-footer 常驻：sticky 到视口底部，白底分隔阴影，列表留底部空间', () => {
+  openPending();
+  const footer = screen.getByTestId('pending-footer');
+  expect(footer.className).toContain('sticky');
+  expect(footer.className).toContain('bottom-0');
+  expect(footer.className).toContain('z-30');
+  expect(footer.className).toContain('bg-white/95');
+  expect(footer.className).toContain('border-t');
+  expect(footer.className).toContain('shadow-');
+  expect(footer.style.paddingBottom).toContain('safe-area-inset-bottom');
+  expect(screen.getByTestId('pending-egg-grid').className).toContain('pb-16');
+  expect(screen.getByTestId('pending-page').querySelectorAll('[data-testid="pending-footer"]')).toHaveLength(1);
+});
+
+test('2026-12-19 待标注排序：同物种的蛋连续相邻，渲染顺序稳定', () => {
+  const state: EggWorkflowState = {
+    ...batchState(),
+    eggs: [
+      egg('monkey-1', { eggGameId: 3002 }),
+      egg('sword-1', { eggGameId: 3001 }),
+      egg('stone-1', { eggGameId: 3004 }),
+      egg('sword-2', { eggGameId: 3001 }),
+      egg('monkey-2', { eggGameId: 3002 }),
+      egg('stone-2', { eggGameId: 3004 }),
+    ],
+  };
+  openPending(state);
+  const ids = screen.getAllByTestId('pending-egg').map((card) => card.getAttribute('data-egg-id'));
+  expect(ids).toEqual(['sword-1', 'sword-2', 'monkey-1', 'monkey-2', 'stone-1', 'stone-2']);
+  const speciesSequence = ids.map((id) => state.eggs.find((item) => item.id === id)?.eggGameId);
+  expect(speciesSequence).toEqual([3001, 3001, 3002, 3002, 3004, 3004]);
 });
 
 test('AC-B12 / B10：串窝蛋单独区、不可勾，不混进候选配对', () => {

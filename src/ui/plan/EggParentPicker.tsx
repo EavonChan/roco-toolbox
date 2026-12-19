@@ -397,14 +397,11 @@ export function EggParentPicker({ open, eggGameId, species, pool, targetEggs, on
       </button>
     );
     const selectedPending = (item: ParentPoolPet, role: '母本' | '种公', testId: string, clearId: string, onClear: () => void) => (
-      <div className="min-w-0" data-testid={testId}>
-        <div className="mb-1 flex items-center justify-between text-[10px] text-slate-500">
-          <span className="font-semibold">{role === '母本' ? '母本 ♀' : '种公 ♂'}</span>
-          <button type="button" className="text-[10px] text-rose-500" data-testid={clearId} onClick={onClear}>清除</button>
-        </div>
+      <div className="flex min-w-0 flex-col gap-1" data-testid={testId}>
         <div className="rounded-xl ring-2 ring-emerald-500">
           <PendingParentCard pet={item} role={role} species={species} />
         </div>
+        <button type="button" className="self-start text-[10px] text-rose-500" data-testid={clearId} onClick={onClear}>清除</button>
       </div>
     );
     return (
