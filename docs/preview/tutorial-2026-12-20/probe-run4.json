@@ -1,0 +1,166 @@
+{
+  "groupsSkipTimeline": [
+    {
+      "ms": 221,
+      "progress": "第 1 / 3 步",
+      "title": "换蛋页的五个入口",
+      "spot": 0
+    },
+    {
+      "ms": 437,
+      "progress": "第 1 / 3 步",
+      "title": "换蛋页的五个入口",
+      "spot": 0
+    },
+    {
+      "ms": 658,
+      "progress": "第 1 / 3 步",
+      "title": "换蛋页的五个入口",
+      "spot": 0
+    },
+    {
+      "ms": 869,
+      "progress": "第 1 / 3 步",
+      "title": "换蛋页的五个入口",
+      "spot": 0
+    },
+    {
+      "ms": 1087,
+      "progress": "第 1 / 3 步",
+      "title": "换蛋页的五个入口",
+      "spot": 0
+    },
+    {
+      "ms": 1308,
+      "progress": "第 2 / 3 步",
+      "title": "集市在哪",
+      "spot": 0
+    },
+    {
+      "ms": 1525,
+      "progress": "第 2 / 3 步",
+      "title": "集市在哪",
+      "spot": 0
+    },
+    {
+      "ms": 1742,
+      "progress": "第 2 / 3 步",
+      "title": "集市在哪",
+      "spot": 0
+    },
+    {
+      "ms": 1960,
+      "progress": "第 2 / 3 步",
+      "title": "集市在哪",
+      "spot": 0
+    },
+    {
+      "ms": 2179,
+      "progress": "第 2 / 3 步",
+      "title": "集市在哪",
+      "spot": 0
+    },
+    {
+      "ms": 2393,
+      "progress": "第 3 / 3 步",
+      "title": "签到与积分",
+      "spot": 0
+    },
+    {
+      "ms": 2612,
+      "progress": "第 3 / 3 步",
+      "title": "签到与积分",
+      "spot": 0
+    },
+    {
+      "ms": 2828,
+      "progress": "第 3 / 3 步",
+      "title": "签到与积分",
+      "spot": 0
+    },
+    {
+      "ms": 3046,
+      "progress": "第 3 / 3 步",
+      "title": "签到与积分",
+      "spot": 0
+    },
+    {
+      "ms": 3264,
+      "progress": "第 3 / 3 步",
+      "title": "签到与积分",
+      "spot": 0
+    },
+    {
+      "ms": 3479,
+      "closed": true
+    }
+  ],
+  "register": {
+    "afterRegisterPanel": "还差一步：采集一次\n\n角色数据要采集一次才会出现，不是填完就有。\n\n开始采集\n稍后",
+    "afterRegisterCard": "n\nnewbie\n同步\n切换账号\n暂无角色\n\n已注册 newbie · 采集一次后角色会自动出现",
+    "afterStartCollect": "采集数据\n0%\n收起\n\n网页版只查看：真正的采集进度在桌面版 / 安卓版里显示。\n\n角色：等待登录\n背包：还没读到\n蛋仓：等待打开蛋仓\n采集数据\n›\n保存到本机\n›\n导入解析\n›\n私有同步",
+    "notice": null
+  },
+  "replayEmpty": {
+    "我的": {
+      "progress": "第 1 / 5 步",
+      "title": "身份卡：先看登录态",
+      "spot": 1
+    },
+    "看板": {
+      "progress": "第 1 / 2 步",
+      "title": "先定你的目标",
+      "spot": 1
+    },
+    "家园": {
+      "progress": "第 1 / 4 步",
+      "title": "家园分三块",
+      "spot": 1
+    },
+    "收集": {
+      "progress": "第 1 / 3 步",
+      "title": "收集页三个视图",
+      "spot": 1
+    },
+    "换蛋": {
+      "progress": "第 1 / 3 步",
+      "title": "换蛋页的五个入口",
+      "spot": 0
+    }
+  },
+  "upgradeV7": {
+    "first": {
+      "progress": "第 1 / 6 步",
+      "title": "先让数据进来",
+      "spot": 1
+    },
+    "afterStartClosed": null,
+    "dashboard": {
+      "progress": "第 1 / 2 步",
+      "title": "先定你的目标",
+      "spot": 1
+    },
+    "storage": {
+      "roco.tourSeen.start": "8"
+    }
+  },
+  "legacyUser": {
+    "first": {
+      "progress": "第 1 / 6 步",
+      "title": "先让数据进来",
+      "spot": 1
+    },
+    "afterStartClosed": null,
+    "dashboard": null,
+    "storage": {
+      "roco.tourSeen": "1",
+      "roco.tourSeen.dashboard": "8",
+      "roco.tourSeen.profile": "8",
+      "roco.tourSeen.collection": "8",
+      "roco.tourSeen.home": "8",
+      "roco.tourSeen.start": "8",
+      "roco.tourSeen.nearby": "8",
+      "roco.tourSeen.groups": "8"
+    }
+  }
+}
