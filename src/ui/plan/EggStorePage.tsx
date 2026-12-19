@@ -822,6 +822,7 @@ export function StockCard({
   deriveBody = false,
   testId = 'egg-stock-card',
   selected = false,
+  onActivate,
 }: {
   egg: WorkflowEgg;
   species: readonly SpeciesEntry[];
@@ -833,6 +834,8 @@ export function StockCard({
   testId?: string;
   /** 待标注页选中态：只由外层 ring 表达，卡片仍保持单层；默认 false 不影响蛋仓/详情/几何。 */
   selected?: boolean;
+  /** 待标注页：点卡片本体切换选中（不再打开详情）；详情走独立入口。不传时保持原 onClick=onOpen。 */
+  onActivate?: () => void;
 }) {
   /**
    * 体型奖牌（2026-12-10）：蛋自己标了合法档位就用它；`deriveBody` 时没标注就按蛋重推算，
@@ -960,7 +963,14 @@ export function StockCard({
     );
   }
   return (
-    <button type="button" data-testid={testId} data-egg-id={egg.id} onClick={() => onOpen(egg.id)} className={cardClassName}>
+    <button
+      type="button"
+      data-testid={testId}
+      data-egg-id={egg.id}
+      aria-pressed={onActivate ? selected : undefined}
+      onClick={() => (onActivate ? onActivate() : onOpen(egg.id))}
+      className={cardClassName}
+    >
       {content}
     </button>
   );
@@ -1232,6 +1242,9 @@ function PendingTab({
     });
     setMessage('');
   };
+  const togglePair = (key: string) => {
+    setSelectedPairKey((current) => (current === key ? null : key));
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="pending-page">
@@ -1267,11 +1280,11 @@ function PendingTab({
                   data-testid="pending-pair"
                   data-pair-key={pair.key}
                   data-pair-source={isManual ? 'manual' : 'home'}
-                  onClick={() => setSelectedPairKey(pair.key)}
+                  onClick={() => togglePair(pair.key)}
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter' && event.key !== ' ') return;
                     event.preventDefault();
-                    setSelectedPairKey(pair.key);
+                    togglePair(pair.key);
                   }}
                   className={`min-w-0 rounded-xl border bg-white p-1 ${
                     selectedPairKey === pair.key ? 'border-rose-400 ring-2 ring-rose-200' : 'border-slate-200'
@@ -1332,22 +1345,24 @@ function PendingTab({
                     data-selected={checked ? 'true' : 'false'}
                     className="flex min-w-0 flex-col gap-1"
                   >
-                    <StockCard egg={egg} species={species} onOpen={onOpenEgg} selected={checked} />
+                    <StockCard
+                      egg={egg}
+                      species={species}
+                      onOpen={onOpenEgg}
+                      onActivate={() => toggleEgg(egg.id)}
+                      selected={checked}
+                    />
                     <div className="flex min-w-0 items-center justify-end px-0.5">
                       <button
                         type="button"
-                        aria-label={`选择 ${nameOf(species, egg.eggGameId)}`}
-                        aria-pressed={checked}
-                        data-testid="pending-egg-select"
-                        onClick={() => toggleEgg(egg.id)}
-                        className={`flex h-5 items-center gap-1 rounded-md border px-1.5 text-[9px] leading-none ${
-                          checked ? 'border-rose-500 bg-rose-500 text-white' : 'border-slate-300 bg-white text-slate-600'
-                        }`}
+                        data-testid="pending-egg-detail"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onOpenEgg(egg.id);
+                        }}
+                        className="min-h-5 px-1 text-[9px] leading-none text-slate-500 underline underline-offset-2"
                       >
-                        <span className={`flex h-3 w-3 items-center justify-center rounded-sm border text-[8px] ${
-                          checked ? 'border-white bg-white text-rose-500' : 'border-slate-300 bg-white text-transparent'
-                        }`}>✓</span>
-                        <span>{checked ? '已选' : '选择'}</span>
+                        详情
                       </button>
                     </div>
                   </div>

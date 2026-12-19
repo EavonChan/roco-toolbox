@@ -19,7 +19,7 @@ import { countOnShelf, pricedEggIdsOf } from '../market/tradable';
 import { marketStore } from '../market/marketStore';
 import { useServerMarket } from '../market/serverMarketStore';
 import { eggCharactersOf } from './eggCharacter';
-import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay } from './eggStoreOverlay';
+import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay, subscribeEggStoreOverlay } from './eggStoreOverlay';
 import { deriveEggStoreState, eggStockCountOf, stockEggsOf } from './eggStoreView';
 import { RailLayout, RailAside, RailNav, RailNavItem, useRailCollapsed } from '../primitives/RailLayout';
 import { useSlidingHighlight } from '../primitives/useSlidingHighlight';
@@ -126,6 +126,12 @@ export function EggMatchingHub({
   const [planStatusEl, setPlanStatusEl] = useState<HTMLButtonElement | null>(null);
   const planStatusBox = useSlidingHighlight(planStatusEl);
   const [focusEggId, setFocusEggId] = useState<string | null>(null);
+  // focusEggId 只消费一次：蛋仓挂载拿到 initialSelectedId 后立即清空，切页/重进不再自动弹。
+  useEffect(() => {
+    if (page === 'stock' && focusEggId) setFocusEggId(null);
+  }, [page, focusEggId]);
+  const [overlayRevision, setOverlayRevision] = useState(0);
+  useEffect(() => subscribeEggStoreOverlay(() => setOverlayRevision((value) => value + 1)), []);
   /** 角色选择按账号隔离并持久化：刷新/切顶级页签后从缓存恢复，换登录账号 me 读各自缓存（2026-12-19）。 */
   const [stockCharacter, setStockCharacter] = useState<{ me: string; key: string }>(() => ({
     me,
@@ -199,7 +205,7 @@ export function EggMatchingHub({
   const stockState = useMemo(() => {
     const derived = deriveEggStoreState(state, snapshots, me).state;
     return applyEggStoreOverlay(derived, readEggStoreOverlay(eggStoreOverlayKey(groupId, me)));
-  }, [state, snapshots, me, groupId]);
+  }, [state, snapshots, me, groupId, overlayRevision]);
   const stockCharacters = useMemo(
     () => eggCharactersOf(stockEggsOf(stockState, me), snapshots),
     [stockState, snapshots, me],
@@ -608,7 +614,7 @@ export function EggMatchingHub({
           >
             <MarketPane
               key={`market-${marketTab}`}
-              eggs={state.eggs}
+              eggs={stockState.eggs}
               me={me}
               busy={api.busy}
               sideCollapsed={swapRail.collapsed}
@@ -643,7 +649,7 @@ export function EggMatchingHub({
         <>
           <MarketPane
             key={`market-${marketTab}`}
-            eggs={state.eggs}
+            eggs={stockState.eggs}
             me={me}
             busy={api.busy}
             sideCollapsed={swapRail.collapsed}

@@ -669,7 +669,7 @@ test('AC-B8：生蛋记录可删单条；删除只影响记录，不影响蛋仓
 
 /* ─────────── D / E 组 ─────────── */
 
-test('A：待标注页左右两列，左列候选父母、右列 2 列蛋卡 + 底部完成栏，点卡仍开蛋详情', () => {
+test('A：待标注页左右两列，左列候选父母、右列 2 列蛋卡 + 底部完成栏，点卡选中、详情入口开蛋详情', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent(/待标注/);
@@ -679,11 +679,16 @@ test('A：待标注页左右两列，左列候选父母、右列 2 列蛋卡 + �
   expect(screen.getByTestId('pending-egg-grid').className).toContain('grid-cols-2');
   expect(screen.getByText('待标注蛋')).toBeTruthy();
   expect(screen.getByTestId('pending-footer')).toBeTruthy();
-  const card = within(pendingCardOf('pending')).getByTestId('egg-stock-card');
+  const eggBox = pendingCardOf('pending');
+  const card = within(eggBox).getByTestId('egg-stock-card');
   expect(within(card).getByTestId('egg-card-measure')).toHaveTextContent('0.310 m');
 
   fireEvent.click(card);
+  expect(eggBox).toHaveAttribute('data-selected', 'true');
+  expect(screen.queryByTestId('egg-detail')).toBeNull();
+  fireEvent.click(within(eggBox).getByTestId('pending-egg-detail'));
   expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+  expect(eggBox).toHaveAttribute('data-selected', 'true');
 });
 
 test('A2：串窝区同构——4 列 + egg-stock-card', () => {
@@ -769,14 +774,14 @@ test('系统标注缺声音：进待标注，详情写明父母无声音数据',
   expect(tab).toHaveTextContent('待标注1');
   fireEvent.click(tab);
   expect(screen.getAllByTestId('pending-egg')).toHaveLength(1);
-  fireEvent.click(within(screen.getByTestId('pending-egg')).getByTestId('egg-stock-card'));
+  fireEvent.click(within(screen.getByTestId('pending-egg')).getByTestId('pending-egg-detail'));
   expect(screen.getByTestId('egg-detail-voice-reason')).toHaveTextContent('父母无声音数据');
 });
 
 test('待标注列表里的蛋可以直接打开标注编辑器', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('pending-egg-detail'));
   expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
   fireEvent.click(screen.getByTestId('egg-detail-label'));
   expect(screen.getByTestId('egg-label-editor')).toBeInTheDocument();
@@ -875,7 +880,7 @@ test('AC-H4：批量标注确认弹窗写明改 N 颗、跳过 M 颗（已标注
 test('B：详情有且仅有三个按钮：选择亲本 / 标注此蛋 / 批量标注同类蛋（按此顺序）', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click(within(pendingCardOf('pending')).getByTestId('egg-stock-card'));
+  fireEvent.click(within(pendingCardOf('pending')).getByTestId('pending-egg-detail'));
 
   const ids = ['egg-detail-pick-parents', 'egg-detail-label', 'egg-detail-batch-label'];
   expect(ids.map((id) => screen.getByTestId(id).textContent))
@@ -957,7 +962,7 @@ test('E-亲本空态：只有母本、没有公本时，种公列提示去收集
 test('P：传 parentPool 时，保存即落库并回到蛋详情页——蛋离开待标注、notice 已标注 1 颗', () => {
   renderPage(stateS1(), parentPoolFixture);
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click(within(pendingCardOf('pending')).getByTestId('egg-stock-card'));
+  fireEvent.click(within(pendingCardOf('pending')).getByTestId('pending-egg-detail'));
 
   fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
   // 2026-12-12：按钮文案改成「保存」
@@ -985,6 +990,82 @@ test('P：传 parentPool 时，保存即落库并回到蛋详情页——蛋离�
   expect(parentCards[1]).toHaveTextContent('100dB');
   expect(parentCards[1]).toHaveTextContent('高100%');
   expect(parentCards[1]).toHaveTextContent('重100%');
+});
+
+test('2026-12-19 更换亲本弹窗：已选种公再点取消、已选母本点击联动清种公，清除按钮仍生效', () => {
+  renderPage(stateS1(), parentPoolFixture);
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  const motherOption = () => screen.getAllByTestId('picker-mother-option')
+    .find((item) => item.getAttribute('data-parent-id') === 'm1')!;
+  const fatherOption = () => screen.getAllByTestId('picker-father-option')
+    .find((item) => item.getAttribute('data-parent-id') === 'f1')!;
+
+  fireEvent.click(motherOption());
+  expect(screen.getByTestId('picker-selected-mother')).toBeInTheDocument();
+  fireEvent.click(fatherOption());
+  expect(screen.getByTestId('picker-selected-father')).toBeInTheDocument();
+  expect(screen.getByTestId('picker-confirm')).not.toBeDisabled();
+
+  // 再点已选中的种公选项 → 只清种公，母本保留
+  fireEvent.click(fatherOption());
+  expect(screen.getByTestId('picker-selected-father-empty')).toBeInTheDocument();
+  expect(screen.getByTestId('picker-selected-mother')).toBeInTheDocument();
+  expect(fatherOption()).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByTestId('picker-confirm')).toBeDisabled();
+
+  // 再选种公后点击已选母本卡 → 母本与种公一起清空
+  fireEvent.click(fatherOption());
+  fireEvent.click(screen.getByTestId('picker-selected-mother'));
+  expect(screen.getByTestId('picker-selected-mother-empty')).toBeInTheDocument();
+  expect(screen.getByTestId('picker-selected-father-empty')).toBeInTheDocument();
+  expect(motherOption()).toHaveAttribute('aria-pressed', 'false');
+
+  // 清除按钮仍分别生效：种公清除只清种公，母本清除联动清种公
+  fireEvent.click(motherOption());
+  fireEvent.click(fatherOption());
+  fireEvent.click(screen.getByTestId('picker-clear-father'));
+  expect(screen.getByTestId('picker-selected-father-empty')).toBeInTheDocument();
+  expect(screen.getByTestId('picker-selected-mother')).toBeInTheDocument();
+  fireEvent.click(fatherOption());
+  fireEvent.click(screen.getByTestId('picker-clear-mother'));
+  expect(screen.getByTestId('picker-selected-mother-empty')).toBeInTheDocument();
+  expect(screen.getByTestId('picker-selected-father-empty')).toBeInTheDocument();
+});
+
+test('2026-12-19 待标注手动父母弹窗：再点已选种公取消、已选母本点击联动清种公，清除按钮仍生效', () => {
+  openPending();
+  fireEvent.click(screen.getByTestId('pending-manual-pair'));
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  expect(screen.getByTestId('pending-selected-mother-card')).toBeInTheDocument();
+  const fatherId = screen.getAllByTestId('pending-parent-option')[0].getAttribute('data-parent-id');
+  const fatherOption = () => screen.getAllByTestId('pending-parent-option')
+    .find((item) => item.getAttribute('data-parent-id') === fatherId)!;
+
+  fireEvent.click(fatherOption());
+  expect(screen.getByTestId('pending-selected-father-card')).toBeInTheDocument();
+  expect(screen.getByTestId('pending-confirm-pair')).not.toBeDisabled();
+  fireEvent.click(fatherOption());
+  expect(screen.queryByTestId('pending-selected-father-card')).toBeNull();
+  expect(screen.getByTestId('pending-stud-pending')).toBeInTheDocument();
+  expect(screen.getByTestId('pending-selected-mother-card')).toBeInTheDocument();
+  expect(screen.getByTestId('pending-confirm-pair')).toBeDisabled();
+
+  // 再选种公后点击已选母本卡 → 母本取消并联动清种公
+  fireEvent.click(fatherOption());
+  fireEvent.click(screen.getByTestId('pending-selected-mother-card'));
+  expect(screen.getByTestId('pending-mother-empty')).toBeInTheDocument();
+  expect(screen.getByTestId('pending-stud-empty')).toBeInTheDocument();
+  expect(screen.queryByTestId('pending-selected-father-card')).toBeNull();
+
+  // 清除按钮仍生效：母本清除联动清种公
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  const fatherId2 = screen.getAllByTestId('pending-parent-option')[0].getAttribute('data-parent-id');
+  fireEvent.click(screen.getAllByTestId('pending-parent-option').find((item) => item.getAttribute('data-parent-id') === fatherId2)!);
+  expect(screen.getByTestId('pending-selected-father-card')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('pending-clear-mother'));
+  expect(screen.getByTestId('pending-mother-empty')).toBeInTheDocument();
+  expect(screen.getByTestId('pending-stud-empty')).toBeInTheDocument();
 });
 
 test('F：反向——串窝蛋详情没有「本次标注」按钮，标注按钮照旧', () => {
@@ -1428,7 +1509,7 @@ test('AC-B5：选中配对 + 勾 3 颗 + 完成→写入父母与推算值并从
   const homePair = screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'home')!;
   fireEvent.click(homePair);
   for (const card of screen.getAllByTestId('pending-egg')) {
-    fireEvent.click(within(card).getByTestId('pending-egg-select'));
+    fireEvent.click(within(card).getByTestId('egg-stock-card'));
   }
   expect(screen.getByTestId('pending-selected-pair')).not.toHaveTextContent('未选父母');
   expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 3 颗');
@@ -1445,33 +1526,85 @@ test('AC-B5：选中配对 + 勾 3 颗 + 完成→写入父母与推算值并从
 
 test('AC-B8：取消选择后底部恢复已选 0 颗', () => {
   openPending();
-  fireEvent.click(screen.getAllByTestId('pending-egg-select')[0]);
+  const eggBox = screen.getAllByTestId('pending-egg')[0];
+  const card = within(eggBox).getByTestId('egg-stock-card');
+  fireEvent.click(card);
   expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 1 颗');
   fireEvent.click(screen.getByTestId('pending-clear-selection'));
   expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 0 颗');
-  expect(screen.getAllByTestId('pending-egg-select')[0]).toHaveAttribute('aria-pressed', 'false');
+  expect(eggBox).toHaveAttribute('data-selected', 'false');
+  expect(card).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('2026-12-19 待标注卡片单层：外层不再画卡片，复选框在卡片外不遮挡内容，选中用卡片 ring', () => {
+test('2026-12-19 待标注无复选框：点蛋卡切换选中/取消，详情入口独立打开蛋详情', () => {
   openPending();
   const eggBox = screen.getAllByTestId('pending-egg')[0];
+  const card = within(eggBox).getByTestId('egg-stock-card');
+  expect(screen.queryByTestId('pending-egg-select')).toBeNull();
+  for (const box of screen.getAllByTestId('pending-egg')) {
+    expect(within(box).queryByTestId('pending-egg-select')).toBeNull();
+    expect(within(box).queryByText('✓')).toBeNull();
+    expect(within(box).queryByText('选择')).toBeNull();
+    expect(within(box).queryByText('已选')).toBeNull();
+  }
   expect(eggBox.className).not.toContain('border');
   expect(eggBox.className).not.toContain('bg-white');
   expect(eggBox.className.split(/\s+/)).not.toContain('p-1');
-  const card = within(eggBox).getByTestId('egg-stock-card');
-  const select = within(eggBox).getByTestId('pending-egg-select');
-  expect(card.contains(select)).toBe(false);
-  expect(select.className).not.toContain('absolute');
-  expect(select).toHaveAttribute('aria-pressed', 'false');
   expect(card.className).not.toContain('ring-2');
-  fireEvent.click(select);
-  expect(select).toHaveAttribute('aria-pressed', 'true');
+  expect(card).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 0 颗');
+
+  fireEvent.click(card);
+  expect(eggBox).toHaveAttribute('data-selected', 'true');
+  expect(card).toHaveAttribute('aria-pressed', 'true');
   expect(card.className).toContain('ring-2');
   expect(card.className).toContain('ring-rose-400');
-  expect(eggBox).toHaveAttribute('data-selected', 'true');
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 1 颗');
   expect(screen.queryByTestId('egg-detail')).toBeNull();
+
   fireEvent.click(card);
+  expect(eggBox).toHaveAttribute('data-selected', 'false');
+  expect(card).toHaveAttribute('aria-pressed', 'false');
+  expect(card.className).not.toContain('ring-2');
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 0 颗');
+
+  fireEvent.click(card);
+  fireEvent.click(within(eggBox).getByTestId('pending-egg-detail'));
   expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+  expect(eggBox).toHaveAttribute('data-selected', 'true');
+  expect(card).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('2026-12-19 候选配对卡再点取消选中，另一张可切换，不影响勾选蛋', () => {
+  openPending();
+  const [first, second] = screen.getAllByTestId('pending-pair');
+  expect(first).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(first);
+  expect(first).toHaveAttribute('aria-pressed', 'true');
+  expect(first.className).toContain('border-rose-400');
+  expect(first.className).toContain('ring-2');
+  expect(screen.getByTestId('pending-selected-pair')).not.toHaveTextContent('未选父母');
+
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 1 颗');
+
+  fireEvent.click(first);
+  expect(first).toHaveAttribute('aria-pressed', 'false');
+  expect(first.className).not.toContain('border-rose-400');
+  expect(first.className).not.toContain('ring-2');
+  expect(screen.getByTestId('pending-selected-pair')).toHaveTextContent('未选父母');
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 1 颗');
+
+  fireEvent.click(second);
+  expect(second).toHaveAttribute('aria-pressed', 'true');
+  expect(first).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.keyDown(second, { key: 'Enter' });
+  expect(second).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.keyDown(second, { key: ' ' });
+  expect(second).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.keyDown(second, { key: ' ' });
+  expect(second).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 1 颗');
 });
 
 test('2026-12-19 pending-footer 常驻：sticky 到视口底部，白底分隔阴影，列表留底部空间', () => {
@@ -1514,6 +1647,7 @@ test('AC-B12 / B10：串窝蛋单独区、不可勾，不混进候选配对', ()
   const chuanwo = screen.getByTestId('pending-chuanwo');
   expect(within(chuanwo).getAllByTestId('pending-chuanwo-egg')).toHaveLength(1);
   expect(within(chuanwo).queryByTestId('pending-egg-select')).toBeNull();
+  expect(screen.queryByTestId('pending-egg-select')).toBeNull();
   expect(screen.getAllByTestId('pending-egg')).toHaveLength(3);
   expect(screen.getAllByTestId('pending-egg').some((card) => card.getAttribute('data-egg-id') === 'cw')).toBe(false);
 });
@@ -1524,8 +1658,8 @@ test('AC-B13：勾了与所选父母不符的蛋→提交前弹 N 颗推算不�
   render(<Harness initial={latest} parentPool={batchPool} onChange={(next) => { latest = next; }} />);
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   fireEvent.click(screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'home')!);
-  fireEvent.click(within(screen.getAllByTestId('pending-egg').find((card) => card.getAttribute('data-egg-id') === 'wrong')!).getByTestId('pending-egg-select'));
-  fireEvent.click(within(screen.getAllByTestId('pending-egg').find((card) => card.getAttribute('data-egg-id') === 'p1')!).getByTestId('pending-egg-select'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg').find((card) => card.getAttribute('data-egg-id') === 'wrong')!).getByTestId('egg-stock-card'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg').find((card) => card.getAttribute('data-egg-id') === 'p1')!).getByTestId('egg-stock-card'));
   fireEvent.click(screen.getByTestId('pending-finish'));
   expect(screen.getByTestId('pending-mismatch-confirm')).toBeInTheDocument();
   expect(screen.getByTestId('pending-mismatch-confirm')).toHaveTextContent('其中 1 颗');

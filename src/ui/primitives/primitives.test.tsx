@@ -190,6 +190,42 @@ describe('FilterPanel', () => {
     );
     expect(screen.queryByText('面板内容')).toBeNull();
   });
+
+  test('summaryPosition=bottom 时已选摘要在内容之后、卡片之内；默认仍在上方', () => {
+    const { rerender } = render(
+      <FilterPanel
+        title="筛选"
+        summary="已选：大块头"
+        summaryPosition="bottom"
+        testId="filters"
+        summaryTestId="filters-summary"
+        headerOverride={<div data-testid="filters-header" />}
+      >
+        <p data-testid="filters-content">面板内容</p>
+      </FilterPanel>,
+    );
+    const panel = screen.getByTestId('filters');
+    const summary = screen.getByTestId('filters-summary');
+    const content = screen.getByTestId('filters-content');
+    expect(panel).toContainElement(summary);
+    expect(panel.lastElementChild).toBe(summary);
+    expect(content.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    rerender(
+      <FilterPanel
+        title="筛选"
+        summary="已选：大块头"
+        summaryPosition="top"
+        testId="filters"
+        summaryTestId="filters-summary"
+      >
+        <p data-testid="filters-content">面板内容</p>
+      </FilterPanel>,
+    );
+    const topSummary = screen.getByTestId('filters-summary');
+    const topContent = screen.getByTestId('filters-content');
+    expect(topSummary.compareDocumentPosition(topContent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe('Button', () => {

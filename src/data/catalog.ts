@@ -19,6 +19,10 @@ export const CATALOG_SOURCE = data.source;
 export const CATALOG_SOURCE_URL = 'https://wiki.biligame.com/nrc/';
 export const CATALOG_FETCHED_AT = data.fetchedAt;
 export const CATALOG_VERSION = data.dataVersion;
+/** 性格 id → 显示名（rc 配窝快照只带 nature id，卡片要显示名字）。 */
+export const natureNameById: ReadonlyMap<number, string> = new Map(
+  data.natures.map((nature) => [nature.id, nature.name]),
+);
 
 /**
  * 蛋组显示名的玩家习惯叫法覆盖。

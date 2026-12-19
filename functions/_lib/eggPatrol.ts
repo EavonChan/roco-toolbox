@@ -2,6 +2,7 @@ import { observeSceneEggs, observeScenePlacements, parsePatrolScene, patrolWindo
 import { activePatrolTasks, patrolTaskKey } from './eggPatrolStore';
 import { recordProducedPatrolEggs, type ProducedPatrolEgg } from './eggPatrolStock';
 import { StockCapacityError } from './eggStateCapacity';
+import { homeSceneJson } from './homePairs';
 import type { EggLabelIndex } from '../../src/shared/eggPatrolStock';
 import { type Env, newToken } from './util';
 import { species as catalogSpecies } from '../../src/data/catalog';
@@ -166,8 +167,9 @@ export async function runEggPatrol(env: Env, now: number, fetcher: typeof fetch 
         ? env.DB.prepare(`DELETE FROM egg_patrol_notifications WHERE uid=? AND side IN ('give','return') AND status='pending'
           AND actor_id NOT IN (${present.map(() => '?').join(',')})`).bind(cache.uid, ...present)
         : env.DB.prepare("DELETE FROM egg_patrol_notifications WHERE uid=? AND side IN ('give','return') AND status='pending'").bind(cache.uid));
-      statements.push(env.DB.prepare(`UPDATE egg_patrol_cache SET scene_json=?,task_keys_json=?,success_at=?,next_at=?,lease_until=0,pending_task_id=NULL,status='ok'
-        WHERE uid=? AND lease_token=?`).bind(JSON.stringify(scene), JSON.stringify(latestTasks.map(patrolTaskKey)), now, now + INTERVAL, cache.uid, lease));
+      const homeScene = homeSceneJson(scene, 'patrol');
+      statements.push(env.DB.prepare(`UPDATE egg_patrol_cache SET scene_json=COALESCE(?,scene_json),task_keys_json=?,success_at=?,next_at=?,lease_until=0,pending_task_id=NULL,status='ok'
+        WHERE uid=? AND lease_token=?`).bind(homeScene, JSON.stringify(latestTasks.map(patrolTaskKey)), now, now + INTERVAL, cache.uid, lease));
       const results = await env.DB.batch(statements);
       count.queued += notificationIndexes.reduce((sum, index) => sum + results[index].meta.changes, 0);
       /**
