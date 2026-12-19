@@ -1348,6 +1348,37 @@ test('2026-12-19 家园配对父母卡：parentPool 命中但缺高/重时保留
   expect(cards[1]).toHaveTextContent('重64%');
 });
 
+test('2026-12-19 家园旧 taken + 新 open 同父母合并后，待标注配对卡显示高重与绿窝', () => {
+  const oldParents = parentsOf(
+    parent('merge-m', 3002, { name: '', heightPercent: undefined, weightPercent: undefined }),
+    [parent('merge-f', 3002, { name: '', heightPercent: undefined, weightPercent: undefined })],
+  );
+  const newParents = parentsOf(
+    parent('merge-m', 3002, { name: '甜田螺', heightPercent: 100, weightPercent: 99.42 }),
+    [parent('merge-f', 3002, { name: '克莱因龙', heightPercent: 100, weightPercent: 98.45 })],
+  );
+  const state: EggWorkflowState = {
+    ...batchState(),
+    eggs: [egg('p1', { eggGameId: 3002 })],
+    birthLog: [
+      record('old-taken', oldParents, { takenAt: 2000, firstSeenAt: 1000 }),
+      record('new-open', newParents, { takenAt: undefined, firstSeenAt: 3000, lastConfirmedAt: 3000, greenNest: true }),
+    ],
+  };
+  openPending(state);
+  const pair = screen.getByTestId('pending-pair');
+  expect(within(pair).getByTestId('pending-pair-green-nest')).toHaveTextContent('绿窝');
+  const cards = within(pair).getAllByTestId('pending-parent-card');
+  expect(cards[0]).toHaveTextContent('甜田螺');
+  expect(cards[0]).toHaveTextContent('高100%');
+  expect(cards[0]).toHaveTextContent('重99.42%');
+  expect(cards[0]).not.toHaveTextContent('高—');
+  expect(cards[0]).not.toHaveTextContent('重—');
+  expect(cards[1]).toHaveTextContent('克莱因龙');
+  expect(cards[1]).toHaveTextContent('高100%');
+  expect(cards[1]).toHaveTextContent('重98.45%');
+});
+
 test('2026-12-19 选择亲本：选中种公后不再重复「种公 ♂」，卡片与清除按钮结构与母本一致', () => {
   openPending();
   fireEvent.click(screen.getByTestId('pending-manual-pair'));

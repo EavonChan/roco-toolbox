@@ -215,8 +215,8 @@ test('AC-D2 / AC-D3 / AC-D4：母物种、体型、家园记录三条过滤都�
       record('wrong-mother', parentsOf(parent('m2', 3003), [parent('f2', 3001)])),
       // 体型不符
       record('wrong-body', parentsOf(parent('m3', 3001, { body: '小不点' }), [parent('f3', 3002, { body: '小不点' })])),
-      // 没有家园记录：这条压根不存在；用「未取走」记录代替（不在已取走集合）
-      record('not-taken', parentsOf(parent('m4', 3001), [parent('f4', 3002)]), { takenAt: undefined }),
+      // 母物种不符（含未取走记录也不因 takenAt 被误放进候选）
+      record('wrong-mother-open', parentsOf(parent('m4', 3003), [parent('f4', 3002)]), { takenAt: undefined }),
     ],
   });
   const pairs = candidatePairsOf(state, 'A', 'uid:1', species);
@@ -229,6 +229,83 @@ const noiseRecord = (id: string, eggGameId = 3001) => record(id, parentsOf(
   parent(`noise-m-${id}`, eggGameId, { nature: '固执', body: '小不点', voice: '粗嗓门' }),
   [parent(`noise-f-${id}`, 3002, { nature: '固执', body: '小不点', voice: '粗嗓门' })],
 ), { firstSeenAt: 9000 });
+
+test('2026-12-19 AC-D2 更新：只有 open（未取走）的完整记录同样作为候选，父母带名称/高重/绿窝', () => {
+  const state = stateOf({
+    eggs: [egg('pending-1', { eggGameId: 3001 })],
+    birthLog: [record('open-only', parentsOf(
+      parent('open-m', 3001, { name: '甜田螺', heightPercent: 100, weightPercent: 99.42 }),
+      [parent('open-f', 3002, { name: '克莱因龙', heightPercent: 100, weightPercent: 98.45 })],
+    ), { takenAt: undefined, firstSeenAt: 3000, lastConfirmedAt: 3000, greenNest: true })],
+  });
+  const pairs = candidatePairsOf(state, 'A', 'uid:1', species);
+  expect(pairs).toHaveLength(1);
+  expect(pairs[0].mother.name).toBe('甜田螺');
+  expect(pairs[0].mother.heightPercent).toBe(100);
+  expect(pairs[0].mother.weightPercent).toBe(99.42);
+  expect(pairs[0].fathers[0].name).toBe('克莱因龙');
+  expect(pairs[0].fathers[0].heightPercent).toBe(100);
+  expect(pairs[0].fathers[0].weightPercent).toBe(98.45);
+  expect(pairs[0].greenNest).toBe(true);
+  expect(pairs[0].records.map((item) => item.id)).toEqual(['open-only']);
+});
+
+test('2026-12-19：旧 taken 空父母 + 新 open 同父母高重合并成候选，records 含同 key 记录', () => {
+  const oldParents = parentsOf(
+    parent('甜田螺', 3001, { name: '', heightPercent: undefined, weightPercent: undefined }),
+    [parent('克莱因龙', 3002, { name: '', heightPercent: undefined, weightPercent: undefined })],
+  );
+  const newParents = parentsOf(
+    parent('甜田螺', 3001, { name: '甜田螺', heightPercent: 100, weightPercent: 99.42 }),
+    [parent('克莱因龙', 3002, { name: '克莱因龙', heightPercent: 100, weightPercent: 98.45 })],
+  );
+  const state = stateOf({
+    eggs: [egg('pending-1', { eggGameId: 3001 })],
+    birthLog: [
+      record('old-taken', oldParents, { takenAt: 2000, firstSeenAt: 1000 }),
+      record('new-open', newParents, { takenAt: undefined, firstSeenAt: 3000, lastConfirmedAt: 3000, greenNest: true }),
+    ],
+  });
+  const pairs = candidatePairsOf(state, 'A', 'uid:1', species);
+  expect(pairs).toHaveLength(1);
+  expect(pairs[0].mother.id).toBe('甜田螺');
+  expect(pairs[0].mother.name).toBe('甜田螺');
+  expect(pairs[0].mother.heightPercent).toBe(100);
+  expect(pairs[0].mother.weightPercent).toBe(99.42);
+  expect(pairs[0].fathers[0].name).toBe('克莱因龙');
+  expect(pairs[0].fathers[0].heightPercent).toBe(100);
+  expect(pairs[0].fathers[0].weightPercent).toBe(98.45);
+  expect(pairs[0].records.map((item) => item.id)).toEqual(['old-taken', 'new-open']);
+  expect(pairs[0].greenNest).toBe(true);
+});
+
+test('2026-12-19：同 key 多记录父母信息部分互补合并，已有非空不覆盖', () => {
+  const oldParents = parentsOf(
+    parent('m-merge', 3001, { name: '旧母名', heightPercent: 88, weightPercent: undefined, voiceDb: 96 }),
+    [parent('f-merge', 3002, { name: '', heightPercent: undefined, weightPercent: 70, voiceDb: undefined })],
+  );
+  const newParents = parentsOf(
+    parent('m-merge', 3001, { name: '新母名', heightPercent: 100, weightPercent: 99.42, voiceDb: 100 }),
+    [parent('f-merge', 3002, { name: '新父名', heightPercent: 77, weightPercent: 98.45, voiceDb: 98 })],
+  );
+  const state = stateOf({
+    eggs: [egg('pending-1', { eggGameId: 3001 })],
+    birthLog: [
+      record('old', oldParents, { takenAt: 2000, firstSeenAt: 1000 }),
+      record('new', newParents, { takenAt: undefined, firstSeenAt: 3000, lastConfirmedAt: 3000 }),
+    ],
+  });
+  const pair = candidatePairsOf(state, 'A', 'uid:1', species)[0];
+  expect(pair.mother.name).toBe('旧母名');
+  expect(pair.mother.heightPercent).toBe(88);
+  expect(pair.mother.weightPercent).toBe(99.42);
+  expect(pair.mother.voiceDb).toBe(96);
+  expect(pair.fathers[0].name).toBe('新父名');
+  expect(pair.fathers[0].heightPercent).toBe(77);
+  expect(pair.fathers[0].weightPercent).toBe(70);
+  expect(pair.fathers[0].voiceDb).toBe(98);
+  expect(pair.records.map((item) => item.id)).toEqual(['old', 'new']);
+});
 
 test('AC-C6：声音不参与候选筛选——父母声音对不上照样列出来', () => {
   const state = stateOf({
