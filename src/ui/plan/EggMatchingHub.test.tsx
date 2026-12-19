@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { EggMatchingHub } from './EggMatchingHub';
+import { EggMatchingHub, STOCK_CHARACTER_CACHE_KEY } from './EggMatchingHub';
 import { EggStorePage } from './EggStorePage';
 import { deriveEggStoreState } from './eggStoreView';
 import { createDemand } from '../../shared/eggMatching';
@@ -14,6 +14,14 @@ vi.mock('./useEggMatching', () => ({ useEggMatching: () => ({ data: { version: 0
   busy: false, error: null, refresh: vi.fn(), mutate }) }));
 const props = { groupId: 'g', viewerAccountId: 'a', species: [{ gameId: 3227, eggGameId: 3227, name: '菊花梨',
   key: '3227', number: '1', eggGroups: [2] }], snapshots: [] };
+
+afterEach(() => {
+  try {
+    window.localStorage.removeItem(STOCK_CHARACTER_CACHE_KEY);
+  } catch {
+    // 隐私模式测试可能让 localStorage getter 抛错。
+  }
+});
 
 const stockEgg = (id: string, gameAccountKey: string, accountName: string, accountId = 'a'): WorkflowEgg => ({
   id,
@@ -392,6 +400,174 @@ test('切换登录账号 me 后蛋仓右侧角色重置回第一个（2026-12-19
     expect(screen.queryByTestId('egg-stock-character')).toBeNull();
     view.unmount();
   } finally {
+    state.eggs = previous;
+  }
+});
+
+test('2026-12-19 换蛋蛋仓角色缓存：选第二角色后卸载重挂仍选第二角色，列表/计数/缓存正确', () => {
+  const previous = state.eggs;
+  state.eggs = [
+    stockEgg('cache-a1', 'uid:1', '石岚'),
+    stockEgg('cache-b1', 'uid:2', '昭序'),
+  ];
+  window.localStorage.clear();
+  try {
+    const first = render(<EggMatchingHub {...props} openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('石岚');
+    fireEvent.click(screen.getByTestId('egg-store-account-button'));
+    fireEvent.click(screen.getByTestId('egg-store-account-option-昭序'));
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('昭序');
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['cache-b1']);
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓1');
+    expect(JSON.parse(window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY) ?? '{}').a).toBe('uid:2');
+    const storedRaw = window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY);
+    first.unmount();
+
+    render(<EggMatchingHub {...props} openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('昭序');
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['cache-b1']);
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓1');
+    // 重挂读取已有有效缓存，不重复覆盖同一值。
+    expect(window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY)).toBe(storedRaw);
+    expect(screen.queryByTestId('egg-stock-character')).toBeNull();
+    expect(screen.queryByTestId('egg-store-character')).toBeNull();
+  } finally {
+    state.eggs = previous;
+    window.localStorage.removeItem(STOCK_CHARACTER_CACHE_KEY);
+  }
+});
+
+test('2026-12-19 换蛋蛋仓角色缓存：无缓存首次默认第一且不无谓写缓存，选择后才写入', () => {
+  const previous = state.eggs;
+  state.eggs = [
+    stockEgg('nocache-a1', 'uid:1', '石岚'),
+    stockEgg('nocache-b1', 'uid:2', '昭序'),
+  ];
+  window.localStorage.clear();
+  try {
+    const view = render(<EggMatchingHub {...props} openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('石岚');
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓1');
+    expect(window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY)).toBeNull();
+    fireEvent.click(screen.getByTestId('egg-store-account-button'));
+    fireEvent.click(screen.getByTestId('egg-store-account-option-昭序'));
+    expect(JSON.parse(window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY) ?? '{}').a).toBe('uid:2');
+    view.unmount();
+  } finally {
+    state.eggs = previous;
+    window.localStorage.removeItem(STOCK_CHARACTER_CACHE_KEY);
+  }
+});
+
+test('2026-12-19 换蛋蛋仓角色缓存按 me 隔离：切 me 读各自缓存，无缓存回第一个', () => {
+  const previous = state.eggs;
+  state.eggs = [
+    stockEgg('me-a1', 'uid:1', '石岚', 'a'),
+    stockEgg('me-a2', 'uid:2', '昭序', 'a'),
+    stockEgg('me-b1', 'uid:3', '洛克', 'b'),
+    stockEgg('me-b2', 'uid:4', '莉亚', 'b'),
+  ];
+  window.localStorage.clear();
+  try {
+    const view = render(<EggMatchingHub {...props} openStock />);
+    fireEvent.click(screen.getByTestId('egg-store-account-button'));
+    fireEvent.click(screen.getByTestId('egg-store-account-option-昭序'));
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('昭序');
+
+    view.rerender(<EggMatchingHub {...props} viewerAccountId="b" openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('洛克');
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['me-b1']);
+    fireEvent.click(screen.getByTestId('egg-store-account-button'));
+    fireEvent.click(screen.getByTestId('egg-store-account-option-莉亚'));
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('莉亚');
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓1');
+    const stored = JSON.parse(window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY) ?? '{}');
+    expect(stored.a).toBe('uid:2');
+    expect(stored.b).toBe('uid:4');
+
+    view.rerender(<EggMatchingHub {...props} viewerAccountId="a" openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('昭序');
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['me-a2']);
+    view.rerender(<EggMatchingHub {...props} viewerAccountId="b" openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('莉亚');
+    view.rerender(<EggMatchingHub {...props} viewerAccountId="a" openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('昭序');
+  } finally {
+    state.eggs = previous;
+    window.localStorage.removeItem(STOCK_CHARACTER_CACHE_KEY);
+  }
+});
+
+test('2026-12-19 蛋仓角色缓存失效：缓存 key 不在当前 characters 时回退第一并校正缓存，不空屏', () => {
+  const previous = state.eggs;
+  state.eggs = [
+    stockEgg('invalid-a1', 'uid:1', '石岚'),
+    stockEgg('invalid-b1', 'uid:2', '昭序'),
+  ];
+  window.localStorage.clear();
+  window.localStorage.setItem(STOCK_CHARACTER_CACHE_KEY, JSON.stringify({ a: 'uid:gone' }));
+  try {
+    const view = render(<EggMatchingHub {...props} openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('石岚');
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['invalid-a1']);
+    expect(screen.getByTestId('egg-hub-entry-stock')).toHaveTextContent('蛋仓1');
+    expect(JSON.parse(window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY) ?? '{}').a).toBe('uid:1');
+    fireEvent.click(screen.getByTestId('egg-store-account-button'));
+    expect(screen.getByTestId('egg-store-account-option-昭序')).toHaveAttribute('aria-pressed', 'false');
+    view.unmount();
+  } finally {
+    state.eggs = previous;
+    window.localStorage.removeItem(STOCK_CHARACTER_CACHE_KEY);
+  }
+});
+
+test('2026-12-19 蛋仓角色缓存解析损坏：按无缓存回退第一个，不崩，重新选择后可恢复', () => {
+  const previous = state.eggs;
+  state.eggs = [
+    stockEgg('broken-a1', 'uid:1', '石岚'),
+    stockEgg('broken-b1', 'uid:2', '昭序'),
+  ];
+  window.localStorage.clear();
+  window.localStorage.setItem(STOCK_CHARACTER_CACHE_KEY, '{broken-json');
+  try {
+    const view = render(<EggMatchingHub {...props} openStock />);
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('石岚');
+    expect(window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY)).toBe('{broken-json');
+    fireEvent.click(screen.getByTestId('egg-store-account-button'));
+    fireEvent.click(screen.getByTestId('egg-store-account-option-昭序'));
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('昭序');
+    expect(JSON.parse(window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY) ?? '{}').a).toBe('uid:2');
+    view.unmount();
+  } finally {
+    state.eggs = previous;
+    window.localStorage.removeItem(STOCK_CHARACTER_CACHE_KEY);
+  }
+});
+
+test('2026-12-19 蛋仓角色缓存：localStorage 抛异常（隐私模式）不崩，仍可正常切换', () => {
+  const previous = state.eggs;
+  state.eggs = [
+    stockEgg('denied-a1', 'uid:1', '石岚'),
+    stockEgg('denied-b1', 'uid:2', '昭序'),
+  ];
+  const storage = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+    throw new Error('storage denied');
+  });
+  try {
+    expect(() => render(<EggMatchingHub {...props} openStock />)).not.toThrow();
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('石岚');
+    fireEvent.click(screen.getByTestId('egg-store-account-button'));
+    fireEvent.click(screen.getByTestId('egg-store-account-option-昭序'));
+    expect(screen.getByTestId('egg-store-account-button')).toHaveTextContent('昭序');
+    expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
+      .toEqual(['denied-b1']);
+  } finally {
+    storage.mockRestore();
     state.eggs = previous;
   }
 });
