@@ -1,0 +1,3053 @@
+{
+  "log": [
+    {
+      "stage": "first-launch",
+      "tour": {
+        "progress": "第 1 / 6 步",
+        "title": "先让数据进来",
+        "body": "这个工具的一切都按你采集 / 同步进来的数据算，没有数据等于全空。先到「我的」：最上面是身份卡，下面是蛋仓 / 积分 / 货架 / 订单四个入口，最下面是设置。",
+        "spot": 1,
+        "wait": 0,
+        "prev": 0,
+        "done": 0
+      },
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n本\n本机模式 · 未登录\n注册\n登录\n暂无角色\n我的蛋仓\n0\n\n共有 0 · 待标注 0\n\n我的积分\n签到\n登录后查看\n我的货架\n0\n\n在售 0 颗\n\n我的订单\n0\n\n待发货 0 · 待确认 0\n\n采集\n已停止\n\n上次 暂无\n\n暂无采集记录\n\n历史 0 条 ›\n单次采集\n附近精灵\n完整列表 ›\n\n0\n只\n\n稀有 0 · 目标 0 只\n\n战斗\n跑图\n持续采集\n外观画风\n原生\n›\n新手引导\n重看一遍\n›\n导出 / 数据来源\n设置\n›\n使用统计\n已开启\n清空本机数据\n不可撤销\n›\n版本 2026-12-20 01:49\n·\n自定义\n第 1 / 6 步\n跳过\n先让数据进来\n\n这个工具的一切都按你采集 / 同步进来的数据算，没有数据等于全空。先到「我的」：最上面是身份卡，下面是蛋仓 / 积分 / 货架 / 订单四个入口，最下面是设置。\n\n下一步\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "本",
+            "testid": "profile-header-avatar",
+            "tour": null,
+            "aria": "本机模式 · 未登录"
+          },
+          {
+            "tag": "button",
+            "text": "本机模式 · 未登录",
+            "testid": "profile-header-identity",
+            "tour": null,
+            "aria": "我的身份"
+          },
+          {
+            "tag": "button",
+            "text": "注册",
+            "testid": "profile-header-register",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "登录",
+            "testid": "profile-header-action",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "签到",
+            "testid": "profile-entry-points-signin",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "历史 0 条 ›",
+            "testid": "profile-collect-history",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "单次采集",
+            "testid": "profile-entry-collect",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "完整列表 ›",
+            "testid": "profile-nearby-more",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "战斗",
+            "testid": "profile-nearby-mode-battle",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "跑图",
+            "testid": "profile-nearby-mode-nearby",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "持续采集",
+            "testid": "profile-nearby-live",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "外观画风原生›",
+            "testid": "profile-settings-theme",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "新手引导重看一遍›",
+            "testid": "profile-guide",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "导出 / 数据来源设置›",
+            "testid": "profile-settings-more",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "已开启",
+            "testid": "analytics-toggle",
+            "tour": null,
+            "aria": "使用统计"
+          },
+          {
+            "tag": "button",
+            "text": "清空本机数据不可撤销›",
+            "testid": "profile-settings-clear",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "跳过",
+            "testid": "tour-skip",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "下一步",
+            "testid": "tour-next",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h3",
+            "text": "先让数据进来",
+            "testid": "tour-title",
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "profile-page",
+          "profile-section-fade",
+          "profile-home",
+          "profile-header",
+          "profile-header-avatar",
+          "profile-header-identity",
+          "profile-header-name",
+          "profile-header-register",
+          "profile-header-action",
+          "profile-header-roles",
+          "profile-quick-entries",
+          "profile-egg-card",
+          "profile-entry-egg-icon",
+          "profile-entry-egg-stock",
+          "profile-egg-badge",
+          "profile-egg-sub",
+          "profile-entry-points",
+          "profile-entry-points-icon",
+          "profile-entry-points-title",
+          "profile-entry-points-signin",
+          "profile-entry-points-line",
+          "profile-entry-points-value",
+          "profile-shelf-card",
+          "profile-entry-shelf-icon",
+          "profile-entry-shelf",
+          "profile-shelf-badge",
+          "profile-shelf-sub",
+          "profile-order-card",
+          "profile-entry-orders-icon",
+          "profile-entry-orders",
+          "profile-order-badge",
+          "profile-order-sub",
+          "profile-collect-card",
+          "profile-collect-status",
+          "profile-collect-last",
+          "profile-collect-result",
+          "profile-collect-history",
+          "profile-collect-single",
+          "profile-entry-collect",
+          "profile-nearby-card",
+          "profile-nearby-more",
+          "profile-nearby-count",
+          "profile-nearby-meta",
+          "profile-nearby-mode-battle",
+          "profile-nearby-mode-nearby",
+          "profile-collect-live",
+          "profile-nearby-live",
+          "profile-settings-list",
+          "profile-settings-theme",
+          "profile-guide",
+          "profile-settings-more",
+          "settings-analytics",
+          "analytics-toggle",
+          "profile-settings-clear",
+          "app-version",
+          "env-badge",
+          "tour-root",
+          "tour-spotlight",
+          "tour-card",
+          "tour-progress",
+          "tour-skip",
+          "tour-title",
+          "tour-body",
+          "tour-next"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "profile-identity",
+          "profile-collect-card",
+          "profile-nearby-card",
+          "profile-collect-live",
+          "profile-settings-list"
+        ],
+        "storage": {
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.lastTab": "import"
+        }
+      }
+    },
+    {
+      "stage": "start-tour",
+      "startSteps": [
+        {
+          "progress": "第 1 / 6 步",
+          "title": "先让数据进来",
+          "body": "这个工具的一切都按你采集 / 同步进来的数据算，没有数据等于全空。先到「我的」：最上面是身份卡，下面是蛋仓 / 积分 / 货架 / 订单四个入口，最下面是设置。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 0,
+          "done": 0
+        },
+        {
+          "progress": "第 2 / 6 步",
+          "title": "网页版怎么拿到数据",
+          "body": "网页版不能采集，也没有文件导入：点身份卡的「登录」/「注册」，用同一账号登录后点「同步」→「立即同步」，云端数据就会拉下来。想自己采，就用安卓版 / 电脑版采一次。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 3 / 6 步",
+          "title": "这就是你的缺口",
+          "body": "我们跳到「看板」：这块「种公全收集」和右边「母本全收集」就是你的缺口；上面的「追满分 / 追双牌」决定怎么算达标。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 4 / 6 步",
+          "title": "点开一张卡看「怎么补」",
+          "body": "点开任意一张配窝卡 →「怎么补」：本号直配、跨号传蛋、加入计划。",
+          "spot": 0,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 5 / 6 步",
+          "title": "你孵的蛋在这儿",
+          "body": "我们跳到「家园」：右上角「蛋仓」要登录后才看得到；自产 / 绿窝会打标，点开能标注和挂出。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 6 / 6 步",
+          "title": "随时能重看引导",
+          "body": "点顶部「教程」能重看当前页的引导；想从头再走一遍，到「我的」最下面的设置点「新手引导 · 重看一遍」。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 1
+        }
+      ]
+    },
+    {
+      "stage": "after-start",
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n生蛋记录\n接单上窝\n\n还没有数据\n\n到电脑版或安卓版采集一次，或登录同一账号同步后，这里就有内容了。\n\n去采集 / 同步\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "生蛋记录",
+            "testid": "home-egg-stock",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "接单上窝",
+            "testid": "home-view-demands",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "去采集 / 同步",
+            "testid": "empty-go-import",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "home-page",
+          "home-header",
+          "home-egg-stock",
+          "home-view-demands",
+          "empty-state",
+          "empty-go-import"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "home-tabs"
+        ],
+        "storage": {
+          "roco.lastTab": "home",
+          "roco.homeView": "nests",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.start": "8"
+        }
+      }
+    },
+    {
+      "stage": "first-tab-看板",
+      "steps": [
+        {
+          "progress": "第 1 / 2 步",
+          "title": "先定你的目标",
+          "body": "追满分看声音 ±100，追双牌看声音奖牌；四档组合决定种公覆盖和配窝怎么算。右上角账号可多选，只看某几个号。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 0,
+          "done": 0
+        },
+        {
+          "progress": "第 2 / 2 步",
+          "title": "跨号传蛋",
+          "body": "多号时这里会列出「跨号传蛋」：窝记在出蛋号，记得去那个号勾占窝。",
+          "spot": 0,
+          "wait": 0,
+          "prev": 1,
+          "done": 1
+        }
+      ],
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n种公全收集\n?\n\n0 / 14\n\n母本全收集\n?\n\n0 / 212\n\n目标奖牌组合\n追满分\n追双牌\n?\n大块头\n婉转声\n大块头\n粗嗓门\n小不点\n婉转声\n小不点\n粗嗓门\n种公推荐\n母本缺口\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "种公全收集?0 / 14",
+            "testid": "progress-card-action-stud",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "母本全收集?0 / 212",
+            "testid": "progress-card-action-mother",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "追满分",
+            "testid": "target-mode-perfect",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "追双牌",
+            "testid": "target-mode-medal",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "?",
+            "testid": "dashboard-target-help",
+            "tour": null,
+            "aria": "目标说明"
+          },
+          {
+            "tag": "button",
+            "text": "大块头婉转声",
+            "testid": "dashboard-target-grade-大婉",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "大块头粗嗓门",
+            "testid": "dashboard-target-grade-大粗",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "小不点婉转声",
+            "testid": "dashboard-target-grade-小婉",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "小不点粗嗓门",
+            "testid": "dashboard-target-grade-小粗",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "种公推荐",
+            "testid": "dashboard-action-studs",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "母本缺口",
+            "testid": "dashboard-action-mothers",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h2",
+            "text": "种公全收集",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h2",
+            "text": "母本全收集",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h2",
+            "text": "目标奖牌组合",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "dashboard-page",
+          "target-mode",
+          "dashboard-target-header",
+          "dashboard-collect-stats",
+          "progress-card-action-stud",
+          "progress-card-info",
+          "progress-card-action-mother",
+          "progress-card-info",
+          "dashboard-target-grades",
+          "dashboard-target-mode-slider",
+          "target-mode-perfect",
+          "target-mode-medal",
+          "dashboard-target-help",
+          "dashboard-target-combinations",
+          "dashboard-target-combinations",
+          "dashboard-target-slider",
+          "dashboard-target-grade-大婉",
+          "dashboard-target-grade-大粗",
+          "dashboard-target-grade-小婉",
+          "dashboard-target-grade-小粗",
+          "dashboard-main-column",
+          "dashboard-action-switch",
+          "dashboard-action-slider",
+          "dashboard-action-studs",
+          "dashboard-action-mothers"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "dashboard-target",
+          "dashboard-actions"
+        ],
+        "storage": {
+          "roco.lastTab": "dashboard",
+          "roco.tourSeen.dashboard": "8",
+          "roco.homeView": "nests",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.start": "8"
+        }
+      }
+    },
+    {
+      "stage": "first-tab-家园",
+      "steps": [
+        {
+          "progress": "第 1 / 4 步",
+          "title": "家园分三块",
+          "body": "家园现状（窝和实际配对）/ 接单上窝（接的单上哪个窝）/ 我的蛋仓（手上的蛋）。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 0,
+          "done": 0
+        },
+        {
+          "progress": "第 2 / 4 步",
+          "title": "配窝卡",
+          "body": "每对父母、窝位、预计能出几只；卡底三格是个体三维，没采到会显「—」。",
+          "spot": 0,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 3 / 4 步",
+          "title": "蛋仓先选角色",
+          "body": "一次只看一个角色：下拉里带每个号的蛋数，没有「全部角色」；主号没蛋也停在主号，免得以为丢蛋。",
+          "spot": 0,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 4 / 4 步",
+          "title": "标注与挂出",
+          "body": "点开一颗蛋 → 标注性格/体型/声音/绿窝，或「标注所有同类蛋」；「挂出」后才会进集市。五项齐全会自动挂出，你手动下架过的不会被挂回。",
+          "spot": 0,
+          "wait": 0,
+          "prev": 1,
+          "done": 1
+        }
+      ],
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n‹ 返回\n生蛋记录\n\n蛋仓跟着账号走：先登录，蛋仓才会同步到这台设备。\n\n去登录\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "‹ 返回",
+            "testid": "home-view-nests",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "去登录",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h1",
+            "text": "生蛋记录",
+            "testid": "home-title",
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "home-page",
+          "home-header",
+          "home-view-nests",
+          "home-title",
+          "home-stock-character-slot",
+          "home-egg-stock-view",
+          "egg-stock-need-account"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "home-tabs"
+        ],
+        "storage": {
+          "roco.tourSeen.home": "8",
+          "roco.lastTab": "home",
+          "roco.tourSeen.dashboard": "8",
+          "roco.homeView": "stock",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.start": "8"
+        }
+      }
+    },
+    {
+      "stage": "first-tab-收集",
+      "steps": [
+        {
+          "progress": "第 1 / 3 步",
+          "title": "收集页三个视图",
+          "body": "精灵背包（现有的）/ 母本（还缺哪些蛋）/ 种公（覆盖度）。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 0,
+          "done": 0
+        },
+        {
+          "progress": "第 2 / 3 步",
+          "title": "母本三种状态",
+          "body": "未收集（含「其他号可补」）/ 收集中（计划·进度）/ 已收集；点未收集的卡进「怎么补」。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 3 / 3 步",
+          "title": "覆盖矩阵怎么读",
+          "body": "绿 = 这个蛋组已有达标种公，点一行展开看缺哪只。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 1
+        }
+      ],
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n精灵背包\n母本\n种公\n\n还没有数据\n\n到电脑版或安卓版采集一次，或登录同一账号同步后，这里就有内容了。\n\n去采集 / 同步\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "精灵背包",
+            "testid": "collection-kind-inventory",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "母本",
+            "testid": "collection-kind-mothers",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "种公",
+            "testid": "collection-kind-studs",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起筛选",
+            "testid": "collection-rail-toggle",
+            "tour": null,
+            "aria": "收起筛选"
+          },
+          {
+            "tag": "button",
+            "text": "去采集 / 同步",
+            "testid": "empty-go-import",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "collection-scope",
+          "collection-kinds",
+          "collection-kind-inventory",
+          "collection-kind-mothers",
+          "collection-kind-studs",
+          "collection-rail-toggle",
+          "collection-studs",
+          "empty-state",
+          "empty-go-import"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "collection-kinds",
+          "collection-studs"
+        ],
+        "storage": {
+          "roco.tourSeen.home": "8",
+          "roco.lastTab": "coverage",
+          "roco.tourSeen.dashboard": "8",
+          "roco.homeView": "stock",
+          "roco.tourSeen.collection": "8",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.start": "8"
+        }
+      }
+    },
+    {
+      "stage": "first-tab-换蛋",
+      "steps": [
+        {
+          "progress": "第 1 / 3 步",
+          "title": "换蛋页的五个入口",
+          "body": "计划收集 / 集市 / 蛋仓 / 货架 / 订单 都在这一行：集市是买卖现蛋的地方，蛋仓按账号同步本机采集到的蛋，货架是你在卖的，订单是买卖记录。",
+          "spot": 0,
+          "wait": 0,
+          "prev": 0,
+          "done": 0
+        },
+        {
+          "progress": "第 2 / 3 步",
+          "title": "集市在哪",
+          "body": "切「集市」看挂出的蛋：同物种合成一张 ×N 卡，点开看价格和卖家，再点「买」。",
+          "spot": 0,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 3 / 3 步",
+          "title": "签到与积分",
+          "body": "集市顶部是可用 / 结算中；每天点「签到 +50」，买蛋先记结算中，卖家交付后确认才归卖家。",
+          "spot": 0,
+          "wait": 0,
+          "prev": 1,
+          "done": 1
+        }
+      ],
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n\n集市 · 蛋仓\n\n登录并同步后，蛋仓、货架和订单都在这里。\n\n去登录 / 同步\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "去登录 / 同步",
+            "testid": "group-go-profile",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "collection-groups",
+          "group-feed-hint",
+          "group-go-profile"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile"
+        ],
+        "storage": {
+          "roco.swapView": "eggs",
+          "roco.lastTab": "swap",
+          "roco.tourSeen.dashboard": "8",
+          "roco.homeView": "stock",
+          "roco.tourSeen.collection": "8",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.home": "8",
+          "roco.tourSeen.start": "8",
+          "roco.tourSeen.groups": "8"
+        }
+      }
+    },
+    {
+      "stage": "first-tab-我的",
+      "steps": [
+        {
+          "progress": "第 1 / 5 步",
+          "title": "身份卡：先看登录态",
+          "body": "最上面是身份卡：未登录点「注册」「登录」；已登录点「同步」→「立即同步」拉云端，或「切换账号」。下面一行是角色 chips，点开能备注、删除、手动添加。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 0,
+          "done": 0
+        },
+        {
+          "progress": "第 2 / 5 步",
+          "title": "单次采集就地看进度",
+          "body": "采集卡上点「单次采集」：进度面板就在卡下展开，角色 / 背包 / 蛋仓三项检查都看得到；走满自动停止、保存并导入，不跳页。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 3 / 5 步",
+          "title": "持续采集：卡下实时面板",
+          "body": "「持续采集」也在卡下展开实时面板：当前模式、已采大小、三项检查；点「停止并保存」结束。跑图和战斗采的内容不同，面板跟着你选的模式走。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 4 / 5 步",
+          "title": "悬浮窗跟着模式走",
+          "body": "「战斗 / 跑图」也决定悬浮窗显示什么：战斗时只显示战斗卡；跑图时显示附近列表和小地图。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 0
+        },
+        {
+          "progress": "第 5 / 5 步",
+          "title": "设置在这四行",
+          "body": "最下面是设置：新手引导（重看一遍）、导出 / 数据来源、使用统计、清空本机数据。",
+          "spot": 1,
+          "wait": 0,
+          "prev": 1,
+          "done": 1
+        }
+      ],
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n本\n本机模式 · 未登录\n注册\n登录\n暂无角色\n我的蛋仓\n0\n\n共有 0 · 待标注 0\n\n我的积分\n签到\n登录后查看\n我的货架\n0\n\n在售 0 颗\n\n我的订单\n0\n\n待发货 0 · 待确认 0\n\n采集\n已停止\n\n上次 暂无\n\n暂无采集记录\n\n历史 0 条 ›\n单次采集\n附近精灵\n完整列表 ›\n\n0\n只\n\n稀有 0 · 目标 0 只\n\n战斗\n跑图\n持续采集\n外观画风\n原生\n›\n新手引导\n重看一遍\n›\n导出 / 数据来源\n设置\n›\n使用统计\n已开启\n清空本机数据\n不可撤销\n›\n版本 2026-12-20 01:49\n·\n自定义\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "本",
+            "testid": "profile-header-avatar",
+            "tour": null,
+            "aria": "本机模式 · 未登录"
+          },
+          {
+            "tag": "button",
+            "text": "本机模式 · 未登录",
+            "testid": "profile-header-identity",
+            "tour": null,
+            "aria": "我的身份"
+          },
+          {
+            "tag": "button",
+            "text": "注册",
+            "testid": "profile-header-register",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "登录",
+            "testid": "profile-header-action",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "签到",
+            "testid": "profile-entry-points-signin",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "历史 0 条 ›",
+            "testid": "profile-collect-history",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "单次采集",
+            "testid": "profile-entry-collect",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "完整列表 ›",
+            "testid": "profile-nearby-more",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "战斗",
+            "testid": "profile-nearby-mode-battle",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "跑图",
+            "testid": "profile-nearby-mode-nearby",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "持续采集",
+            "testid": "profile-nearby-live",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "外观画风原生›",
+            "testid": "profile-settings-theme",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "新手引导重看一遍›",
+            "testid": "profile-guide",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "导出 / 数据来源设置›",
+            "testid": "profile-settings-more",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "已开启",
+            "testid": "analytics-toggle",
+            "tour": null,
+            "aria": "使用统计"
+          },
+          {
+            "tag": "button",
+            "text": "清空本机数据不可撤销›",
+            "testid": "profile-settings-clear",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "profile-page",
+          "profile-section-fade",
+          "profile-home",
+          "profile-header",
+          "profile-header-avatar",
+          "profile-header-identity",
+          "profile-header-name",
+          "profile-header-register",
+          "profile-header-action",
+          "profile-header-roles",
+          "profile-quick-entries",
+          "profile-egg-card",
+          "profile-entry-egg-icon",
+          "profile-entry-egg-stock",
+          "profile-egg-badge",
+          "profile-egg-sub",
+          "profile-entry-points",
+          "profile-entry-points-icon",
+          "profile-entry-points-title",
+          "profile-entry-points-signin",
+          "profile-entry-points-line",
+          "profile-entry-points-value",
+          "profile-shelf-card",
+          "profile-entry-shelf-icon",
+          "profile-entry-shelf",
+          "profile-shelf-badge",
+          "profile-shelf-sub",
+          "profile-order-card",
+          "profile-entry-orders-icon",
+          "profile-entry-orders",
+          "profile-order-badge",
+          "profile-order-sub",
+          "profile-collect-card",
+          "profile-collect-status",
+          "profile-collect-last",
+          "profile-collect-result",
+          "profile-collect-history",
+          "profile-collect-single",
+          "profile-entry-collect",
+          "profile-nearby-card",
+          "profile-nearby-more",
+          "profile-nearby-count",
+          "profile-nearby-meta",
+          "profile-nearby-mode-battle",
+          "profile-nearby-mode-nearby",
+          "profile-collect-live",
+          "profile-nearby-live",
+          "profile-settings-list",
+          "profile-settings-theme",
+          "profile-guide",
+          "profile-settings-more",
+          "settings-analytics",
+          "analytics-toggle",
+          "profile-settings-clear",
+          "app-version",
+          "env-badge"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "profile-identity",
+          "profile-collect-card",
+          "profile-nearby-card",
+          "profile-collect-live",
+          "profile-settings-list"
+        ],
+        "storage": {
+          "roco.swapView": "eggs",
+          "roco.lastTab": "import",
+          "roco.tourSeen.dashboard": "8",
+          "roco.tourSeen.profile": "8",
+          "roco.homeView": "stock",
+          "roco.tourSeen.collection": "8",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.home": "8",
+          "roco.tourSeen.start": "8",
+          "roco.tourSeen.groups": "8"
+        }
+      }
+    },
+    {
+      "stage": "no-data-看板",
+      "tour": null,
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n种公全收集\n?\n\n0 / 14\n\n母本全收集\n?\n\n0 / 212\n\n目标奖牌组合\n追满分\n追双牌\n?\n大块头\n婉转声\n大块头\n粗嗓门\n小不点\n婉转声\n小不点\n粗嗓门\n种公推荐\n母本缺口\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "种公全收集?0 / 14",
+            "testid": "progress-card-action-stud",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "母本全收集?0 / 212",
+            "testid": "progress-card-action-mother",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "追满分",
+            "testid": "target-mode-perfect",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "追双牌",
+            "testid": "target-mode-medal",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "?",
+            "testid": "dashboard-target-help",
+            "tour": null,
+            "aria": "目标说明"
+          },
+          {
+            "tag": "button",
+            "text": "大块头婉转声",
+            "testid": "dashboard-target-grade-大婉",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "大块头粗嗓门",
+            "testid": "dashboard-target-grade-大粗",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "小不点婉转声",
+            "testid": "dashboard-target-grade-小婉",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "小不点粗嗓门",
+            "testid": "dashboard-target-grade-小粗",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "种公推荐",
+            "testid": "dashboard-action-studs",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "母本缺口",
+            "testid": "dashboard-action-mothers",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h2",
+            "text": "种公全收集",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h2",
+            "text": "母本全收集",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h2",
+            "text": "目标奖牌组合",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "dashboard-page",
+          "target-mode",
+          "dashboard-target-header",
+          "dashboard-collect-stats",
+          "progress-card-action-stud",
+          "progress-card-info",
+          "progress-card-action-mother",
+          "progress-card-info",
+          "dashboard-target-grades",
+          "dashboard-target-mode-slider",
+          "target-mode-perfect",
+          "target-mode-medal",
+          "dashboard-target-help",
+          "dashboard-target-combinations",
+          "dashboard-target-combinations",
+          "dashboard-target-slider",
+          "dashboard-target-grade-大婉",
+          "dashboard-target-grade-大粗",
+          "dashboard-target-grade-小婉",
+          "dashboard-target-grade-小粗",
+          "dashboard-main-column",
+          "dashboard-action-switch",
+          "dashboard-action-slider",
+          "dashboard-action-studs",
+          "dashboard-action-mothers"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "dashboard-target",
+          "dashboard-actions"
+        ],
+        "storage": {
+          "roco.swapView": "eggs",
+          "roco.lastTab": "dashboard",
+          "roco.tourSeen.dashboard": "8",
+          "roco.tourSeen.profile": "8",
+          "roco.homeView": "stock",
+          "roco.tourSeen.collection": "8",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.home": "8",
+          "roco.tourSeen.start": "8",
+          "roco.tourSeen.groups": "8"
+        }
+      }
+    },
+    {
+      "stage": "no-data-家园",
+      "tour": null,
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n‹ 返回\n生蛋记录\n\n蛋仓跟着账号走：先登录，蛋仓才会同步到这台设备。\n\n去登录\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "‹ 返回",
+            "testid": "home-view-nests",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "去登录",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "h1",
+            "text": "生蛋记录",
+            "testid": "home-title",
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "home-page",
+          "home-header",
+          "home-view-nests",
+          "home-title",
+          "home-stock-character-slot",
+          "home-egg-stock-view",
+          "egg-stock-need-account"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "home-tabs"
+        ],
+        "storage": {
+          "roco.swapView": "eggs",
+          "roco.lastTab": "home",
+          "roco.tourSeen.dashboard": "8",
+          "roco.tourSeen.profile": "8",
+          "roco.tourSeen.collection": "8",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.home": "8",
+          "roco.tourSeen.start": "8",
+          "roco.tourSeen.groups": "8"
+        }
+      }
+    },
+    {
+      "stage": "no-data-收集",
+      "tour": null,
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n精灵背包\n母本\n种公\n\n还没有数据\n\n到电脑版或安卓版采集一次，或登录同一账号同步后，这里就有内容了。\n\n去采集 / 同步\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "精灵背包",
+            "testid": "collection-kind-inventory",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "母本",
+            "testid": "collection-kind-mothers",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "种公",
+            "testid": "collection-kind-studs",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起筛选",
+            "testid": "collection-rail-toggle",
+            "tour": null,
+            "aria": "收起筛选"
+          },
+          {
+            "tag": "button",
+            "text": "去采集 / 同步",
+            "testid": "empty-go-import",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "collection-scope",
+          "collection-kinds",
+          "collection-kind-inventory",
+          "collection-kind-mothers",
+          "collection-kind-studs",
+          "collection-rail-toggle",
+          "collection-studs",
+          "empty-state",
+          "empty-go-import"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "collection-kinds",
+          "collection-studs"
+        ],
+        "storage": {
+          "roco.swapView": "eggs",
+          "roco.lastTab": "coverage",
+          "roco.tourSeen.dashboard": "8",
+          "roco.tourSeen.profile": "8",
+          "roco.tourSeen.collection": "8",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.home": "8",
+          "roco.tourSeen.start": "8",
+          "roco.tourSeen.groups": "8"
+        }
+      }
+    },
+    {
+      "stage": "no-data-换蛋",
+      "tour": null,
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n\n集市 · 蛋仓\n\n登录并同步后，蛋仓、货架和订单都在这里。\n\n去登录 / 同步\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "去登录 / 同步",
+            "testid": "group-go-profile",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "collection-groups",
+          "group-feed-hint",
+          "group-go-profile"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile"
+        ],
+        "storage": {
+          "roco.swapView": "eggs",
+          "roco.lastTab": "swap",
+          "roco.tourSeen.dashboard": "8",
+          "roco.tourSeen.profile": "8",
+          "roco.tourSeen.collection": "8",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.home": "8",
+          "roco.tourSeen.start": "8",
+          "roco.tourSeen.groups": "8"
+        }
+      }
+    },
+    {
+      "stage": "no-data-我的",
+      "tour": null,
+      "page": {
+        "url": "http://127.0.0.1:5310/",
+        "title": "小布助手",
+        "bodyText": "小布助手\n刷新\n教程\n看板\n家园\n收集\n换蛋\n我的\n本\n本机模式 · 未登录\n注册\n登录\n暂无角色\n我的蛋仓\n0\n\n共有 0 · 待标注 0\n\n我的积分\n签到\n登录后查看\n我的货架\n0\n\n在售 0 颗\n\n我的订单\n0\n\n待发货 0 · 待确认 0\n\n采集\n已停止\n\n上次 暂无\n\n暂无采集记录\n\n历史 0 条 ›\n单次采集\n附近精灵\n完整列表 ›\n\n0\n只\n\n稀有 0 · 目标 0 只\n\n战斗\n跑图\n持续采集\n外观画风\n原生\n›\n新手引导\n重看一遍\n›\n导出 / 数据来源\n设置\n›\n使用统计\n已开启\n清空本机数据\n不可撤销\n›\n版本 2026-12-20 01:49\n·\n自定义\n标注\n列表\n0\n挪动\n设置\n✎\n标注\n横屏\n收起",
+        "buttons": [
+          {
+            "tag": "button",
+            "text": "刷新",
+            "testid": "app-refresh",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "教程",
+            "testid": "guide-open",
+            "tour": "guide-open",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "看板",
+            "testid": null,
+            "tour": "tab-dashboard",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "家园",
+            "testid": null,
+            "tour": "tab-home",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收集",
+            "testid": null,
+            "tour": "tab-collection",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "换蛋",
+            "testid": null,
+            "tour": "tab-groups",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "我的",
+            "testid": null,
+            "tour": "tab-profile",
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "本",
+            "testid": "profile-header-avatar",
+            "tour": null,
+            "aria": "本机模式 · 未登录"
+          },
+          {
+            "tag": "button",
+            "text": "本机模式 · 未登录",
+            "testid": "profile-header-identity",
+            "tour": null,
+            "aria": "我的身份"
+          },
+          {
+            "tag": "button",
+            "text": "注册",
+            "testid": "profile-header-register",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "登录",
+            "testid": "profile-header-action",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "签到",
+            "testid": "profile-entry-points-signin",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "历史 0 条 ›",
+            "testid": "profile-collect-history",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "单次采集",
+            "testid": "profile-entry-collect",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "完整列表 ›",
+            "testid": "profile-nearby-more",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "战斗",
+            "testid": "profile-nearby-mode-battle",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "跑图",
+            "testid": "profile-nearby-mode-nearby",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "持续采集",
+            "testid": "profile-nearby-live",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "外观画风原生›",
+            "testid": "profile-settings-theme",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "新手引导重看一遍›",
+            "testid": "profile-guide",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "导出 / 数据来源设置›",
+            "testid": "profile-settings-more",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "已开启",
+            "testid": "analytics-toggle",
+            "tour": null,
+            "aria": "使用统计"
+          },
+          {
+            "tag": "button",
+            "text": "清空本机数据不可撤销›",
+            "testid": "profile-settings-clear",
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "标注",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "列表 0",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "挪动",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "设置",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "✎标注",
+            "testid": null,
+            "tour": null,
+            "aria": "展开标注工具"
+          },
+          {
+            "tag": "button",
+            "text": "选中父级 ↑",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "横屏",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          },
+          {
+            "tag": "button",
+            "text": "收起",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "links": [],
+        "headings": [
+          {
+            "tag": "h1",
+            "text": "小布助手",
+            "testid": null,
+            "tour": null,
+            "aria": null
+          }
+        ],
+        "testids": [
+          "app-refresh",
+          "guide-open",
+          "tab-nav-segments",
+          "tab-nav-slider",
+          "profile-page",
+          "profile-section-fade",
+          "profile-home",
+          "profile-header",
+          "profile-header-avatar",
+          "profile-header-identity",
+          "profile-header-name",
+          "profile-header-register",
+          "profile-header-action",
+          "profile-header-roles",
+          "profile-quick-entries",
+          "profile-egg-card",
+          "profile-entry-egg-icon",
+          "profile-entry-egg-stock",
+          "profile-egg-badge",
+          "profile-egg-sub",
+          "profile-entry-points",
+          "profile-entry-points-icon",
+          "profile-entry-points-title",
+          "profile-entry-points-signin",
+          "profile-entry-points-line",
+          "profile-entry-points-value",
+          "profile-shelf-card",
+          "profile-entry-shelf-icon",
+          "profile-entry-shelf",
+          "profile-shelf-badge",
+          "profile-shelf-sub",
+          "profile-order-card",
+          "profile-entry-orders-icon",
+          "profile-entry-orders",
+          "profile-order-badge",
+          "profile-order-sub",
+          "profile-collect-card",
+          "profile-collect-status",
+          "profile-collect-last",
+          "profile-collect-result",
+          "profile-collect-history",
+          "profile-collect-single",
+          "profile-entry-collect",
+          "profile-nearby-card",
+          "profile-nearby-more",
+          "profile-nearby-count",
+          "profile-nearby-meta",
+          "profile-nearby-mode-battle",
+          "profile-nearby-mode-nearby",
+          "profile-collect-live",
+          "profile-nearby-live",
+          "profile-settings-list",
+          "profile-settings-theme",
+          "profile-guide",
+          "profile-settings-more",
+          "settings-analytics",
+          "analytics-toggle",
+          "profile-settings-clear",
+          "app-version",
+          "env-badge"
+        ],
+        "tours": [
+          "guide-open",
+          "tab-nav",
+          "tab-dashboard",
+          "tab-home",
+          "tab-collection",
+          "tab-groups",
+          "tab-profile",
+          "profile-identity",
+          "profile-collect-card",
+          "profile-nearby-card",
+          "profile-collect-live",
+          "profile-settings-list"
+        ],
+        "storage": {
+          "roco.swapView": "eggs",
+          "roco.lastTab": "import",
+          "roco.tourSeen.dashboard": "8",
+          "roco.tourSeen.profile": "8",
+          "roco.tourSeen.collection": "8",
+          "roco.groupsCleanupDone.v1": "2026-12-19T17:49:58.194Z",
+          "roco.tourSeen.home": "8",
+          "roco.tourSeen.start": "8",
+          "roco.tourSeen.groups": "8"
+        }
+      }
+    }
+  ],
+  "errors": [
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s dashboard \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s dashboard \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s home \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s home \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s home \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s home \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s home \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s collection \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s collection \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s collection \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s collection \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s collection \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s groups \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s groups \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s groups \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s groups \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s profile \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s profile \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s profile \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s profile \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s profile \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)",
+    "Warning: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.%s profile \n    at App (http://127.0.0.1:5310/src/App.tsx:72:39)"
+  ]
+}
