@@ -37,6 +37,9 @@ export interface EggParentInfo {
    * 所以生蛋记录要把它留下来；抓包 / 手动标注拿不到分贝时不写。
    */
   voiceDb?: number | null;
+  /** 2026-12-19：亲本个体身高 / 体重百分位（0~100，两位小数）；场景缺数据时不写。 */
+  heightPercent?: number | null;
+  weightPercent?: number | null;
   /** 个体三维（抓包 individualBonuses）；首页配窝卡与蛋详情父母卡底部三格用。 */
   individualBonuses?: readonly { name: string; value: number }[];
 }

@@ -30,6 +30,10 @@ export const eggLabelIndex: EggLabelIndex = {
   bodySizeByGameId: patrolIndex.bodySizeByGameId,
   natureNameById: patrolIndex.natureNameById,
   speciesNameByGameId: new Map(catalogSpecies.map(entry => [entry.gameId, entry.name])),
+  heightSizeByGameId: new Map(
+    catalogSpecies.flatMap(entry => entry.heightSize
+      ? [[entry.gameId, entry.heightSize] as [number, { min: number; max: number }]] : []),
+  ),
 };
 
 const INTERVAL = 1800000;

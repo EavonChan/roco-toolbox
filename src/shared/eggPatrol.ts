@@ -27,6 +27,8 @@ export interface PatrolParent {
   voiceDb: number | null;
   /** home_pets 里的weight（克）换算成 kg；缺了算不出体型档位。 */
   weightKg: number | null;
+  /** home_pets 里的height（厘米）；缺了算不出身高百分位。 */
+  heightCm: number | null;
   /** 亲本所在小窝的家具配置 id：1001072 = 学院小窝（绿窝）。 */
   nestConfigId?: number | null;
 }
@@ -111,6 +113,7 @@ function parent(value: unknown): PatrolParent {
     natureId: optionalInteger(raw.nature),
     voiceDb: optionalNumber(raw.voice),
     weightKg: null,
+    heightCm: null,
     nestConfigId: nestConfigIdOf(raw),
     ...(nestId === null && typeof raw.furniture_guid === 'number' && Number.isFinite(raw.furniture_guid)
       ? { roundedNestId: raw.furniture_guid } : {}),
@@ -120,7 +123,7 @@ function parent(value: unknown): PatrolParent {
 /**
  * 解析家园场景。
  *
- * 亲本的物种 / 性格 / 声音在蛋的候选亲本上就有；体重只在 `home_pets` 里，
+ * 亲本的物种 / 性格 / 声音在蛋的候选亲本上就有；体重、身高只在 `home_pets` 里，
  * 所以按 pet_gid 关联一次补进去（2026-11-18：巡查改为按蛋目标判定，不再只认亲本编号）。
  */
 export function parsePatrolScene(raw: unknown, now: number): PatrolScene {
@@ -132,17 +135,21 @@ export function parsePatrolScene(raw: unknown, now: number): PatrolScene {
       !Number.isSafeInteger(scene.egg_count) || scene.egg_count !== scene.eggs.length ||
       !Number.isFinite(now) || now <= 0) throw new Error('家园场景尚未完整');
   const weightByPetId = new Map<string, number>();
+  const heightByPetId = new Map<string, number>();
   if (Array.isArray(scene.home_pets)) {
     for (const value of scene.home_pets) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
       const pet = value as ObjectValue;
-      const grams = optionalNumber(pet.weight);
-      if (pet.pet_gid === undefined || grams === null || grams <= 0) continue;
+      let petId: string;
       try {
-        weightByPetId.set(exactId(pet.pet_gid), grams / 1000);
+        petId = exactId(pet.pet_gid);
       } catch {
         continue;
       }
+      const grams = optionalNumber(pet.weight);
+      if (grams !== null && grams > 0) weightByPetId.set(petId, grams / 1000);
+      const height = optionalNumber(pet.height);
+      if (height !== null && height > 0) heightByPetId.set(petId, height);
     }
   }
   const eggs = scene.eggs.map(value => {
@@ -156,6 +163,7 @@ export function parsePatrolScene(raw: unknown, now: number): PatrolScene {
     if (new Set(fathers.map(father => father.petId)).size !== fathers.length) throw new Error('亲本信息重复');
     for (const value of mother ? [mother, ...fathers] : fathers) {
       value.weightKg = weightByPetId.get(value.petId) ?? null;
+      value.heightCm = heightByPetId.get(value.petId) ?? null;
     }
     return {
       actorId, nestId, mother, fathers,
@@ -176,10 +184,12 @@ export function parsePatrolScene(raw: unknown, now: number): PatrolScene {
       try {
         const mother = parent(raw.female);
         mother.weightKg = weightByPetId.get(mother.petId) ?? null;
+        mother.heightCm = heightByPetId.get(mother.petId) ?? null;
         const rawFathers = Array.isArray(raw.male_partners) ? raw.male_partners : [];
         const fathers = rawFathers.map(value => {
           const father = parent(value);
           father.weightKg = weightByPetId.get(father.petId) ?? null;
+          father.heightCm = heightByPetId.get(father.petId) ?? null;
           return father;
         });
         if (fathers.length) pairs.push({ mother, fathers });

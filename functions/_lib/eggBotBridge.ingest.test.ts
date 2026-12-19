@@ -88,8 +88,8 @@ function sceneWithEggs(specs: readonly SceneEggSpec[]) {
           biological_parentage_confirmed: true,
         })),
         home_pets: specs.flatMap((spec) => [
-          { pet_gid: `mother-${spec.actorId}`, pet_cfg_id: spec.motherSpecies ?? 3001, weight: 55_348 },
-          { pet_gid: `father-${spec.actorId}`, pet_cfg_id: 3004, weight: 30_257 },
+          { pet_gid: `mother-${spec.actorId}`, pet_cfg_id: spec.motherSpecies ?? 3001, weight: 55_348, height: 60 },
+          { pet_gid: `father-${spec.actorId}`, pet_cfg_id: 3004, weight: 30_257, height: 65 },
         ]),
         breeding_pairs: [],
       },
@@ -280,8 +280,14 @@ describe('egg-bot ingest（状态拆表后）', () => {
         lastConfirmedAt: 1000,
       });
       expect(record.id).toBe(`birth:${JSON.stringify(['uid:100001', record.actorId, 1000])}`);
-      expect(record.parents.mother).toMatchObject({ id: `mother-${record.actorId}`, gameId: 3001, name: '喵喵' });
-      expect(record.parents.fathers?.[0]).toMatchObject({ id: `father-${record.actorId}`, gameId: 3004, name: '迪莫' });
+      expect(record.parents.mother).toMatchObject({
+        id: `mother-${record.actorId}`, gameId: 3001, name: '喵喵',
+        heightPercent: 31.82, weightPercent: 100,
+      });
+      expect(record.parents.fathers?.[0]).toMatchObject({
+        id: `father-${record.actorId}`, gameId: 3004, name: '迪莫',
+        heightPercent: 45.83, weightPercent: 100,
+      });
     }
     expect(loaded?.state.birthLog?.find(record => record.actorId === 'egg-a')?.greenNest).toBe(true);
     expect(loaded?.state.birthLog?.find(record => record.actorId === 'egg-b')?.greenNest).toBe(false);
@@ -289,7 +295,10 @@ describe('egg-bot ingest（状态拆表后）', () => {
     const homeEgg = loaded?.state.eggs.find(egg => egg.id === JSON.stringify(['uid:100001', 'home', 'egg-a']));
     expect(homeEgg).toMatchObject({
       greenNest: true,
-      parents: { mother: { name: '喵喵' }, fathers: [{ name: '迪莫' }] },
+      parents: {
+        mother: { name: '喵喵', heightPercent: 31.82, weightPercent: 100 },
+        fathers: [{ name: '迪莫', heightPercent: 45.83, weightPercent: 100 }],
+      },
     });
 
     const meta = db.prepare("SELECT version, state_json FROM egg_matching_groups WHERE group_id = 'g1'")
@@ -315,6 +324,50 @@ describe('egg-bot ingest（状态拆表后）', () => {
       expect(record.firstSeenAt).toBe(1000);
       expect(record.lastConfirmedAt).toBe(1000 + 31 * 60_000);
     }
+    db.close();
+  });
+
+  test('2026-12-19 ingest 刷新旧 open 生蛋记录：补父母名称与高重，不新建记录', async () => {
+    const db = openFullDb();
+    const legacy: BirthRecord = {
+      id: 'birth:legacy', accountId: 'acc-seller', gameAccountKey: 'uid:100001',
+      eggGameId: 3001, actorId: 'egg-a', nestKey: 'nest-a',
+      parents: {
+        mother: {
+          id: 'mother-egg-a', gameId: 3001, name: '', nature: '', body: 'unknown', voice: '', voiceDb: 100,
+        },
+        fathers: [{
+          id: 'father-egg-a', gameId: 3004, name: '', nature: '', body: 'unknown', voice: '', voiceDb: 100,
+        }],
+        confirmed: true,
+      },
+      greenNest: false, firstSeenAt: 10, lastConfirmedAt: 10,
+    };
+    await createGroupState(asD1(db), {
+      groupId: 'g1',
+      state: { ...emptyEggWorkflow(), birthLog: [legacy] },
+      now: NOW,
+    });
+    const response = await handleEggBotBridge(
+      ingestRequest({ ...payload, scene: sceneWithEggs([{ actorId: 'egg-a', nestId: 'nest-a' }]) }),
+      envFor(db),
+      1000,
+    );
+    expect(await response.json()).toMatchObject({ ok: true, written: 1, seen: 1 });
+    const loaded = await loadGroupState(asD1(db), 'g1');
+    expect(loaded?.state.birthLog).toHaveLength(1);
+    expect(loaded?.state.birthLog?.[0]).toMatchObject({
+      id: 'birth:legacy',
+      parents: {
+        mother: { name: '喵喵', heightPercent: 31.82, weightPercent: 100 },
+        fathers: [{ name: '迪莫', heightPercent: 45.83, weightPercent: 100 }],
+      },
+    });
+    const homeEgg = loaded?.state.eggs.find(egg => egg.location === 'home');
+    expect(homeEgg?.parents).toMatchObject({
+      mother: { name: '喵喵', heightPercent: 31.82, weightPercent: 100 },
+      fathers: [{ name: '迪莫', heightPercent: 45.83, weightPercent: 100 }],
+    });
     db.close();
   });
 
