@@ -5,7 +5,7 @@ import { GREEN_NEST_ICON, bodyMedalIconByLabel, voiceMedalIconByLabel } from '..
 import { allNatureNames, targetNatureNames } from '../../data/catalog';
 import { deleteBirthRecord, type BirthRecord } from '../../shared/birthLog';
 import { DEMAND_NATURE_MAX, isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
-import { batchLabelEggs, inferLabelsFromParents, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
+import { batchLabelEggs, greenNestOfParents, inferLabelsFromParents, labelEggManually, type BatchLabelInput } from '../../shared/eggLabeling';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import type { ManualPairRecord } from '../../api/manualPairs';
 import { batchListEggs, listBlockedReason } from '../../shared/eggStore';
@@ -1108,11 +1108,30 @@ function PendingTab({
     }
   }, [displayedPairs, selectedPairKey]);
 
+  /** S32 合并前后兼容：旧 EggParentInfo 还没有身高/体重字段，用本地扩展读 fallback。 */
+  type ParentStats = { heightPercent?: number | null; weightPercent?: number | null };
   const parentById = (id: string, fallback: EggParentInfo, role: '母本' | '种公'): ParentPoolPet => {
     const found = parentPool.find((pet) => pet.id === id);
-    if (found) return found;
-    return { ...fallback, gender: role === '母本' ? '母' : '公' };
+    const fallbackStats = fallback as EggParentInfo & ParentStats;
+    if (found) {
+      return {
+        ...found,
+        name: found.name?.trim() ? found.name : fallback.name,
+        heightPercent: found.heightPercent ?? fallbackStats.heightPercent ?? null,
+        weightPercent: found.weightPercent ?? fallbackStats.weightPercent ?? null,
+      };
+    }
+    return {
+      ...(fallback as ParentPoolPet),
+      gender: role === '母本' ? '母' : '公',
+      heightPercent: fallbackStats.heightPercent ?? null,
+      weightPercent: fallbackStats.weightPercent ?? null,
+    };
   };
+  const pairIsGreenNest = (pair: CandidatePair): boolean => (
+    pair.greenNest === true ||
+    (pair.greenNest === undefined && greenNestOfParents(pair.parents) === true)
+  );
   const pairMother = (pair: CandidatePair) => parentById(pair.mother.id, pair.mother, '母本');
   const pairFather = (pair: CandidatePair) => {
     const father = pair.fathers[0] ?? pair.parents.fathers?.[0];
@@ -1238,6 +1257,7 @@ function PendingTab({
               const mother = pairMother(pair);
               const father = pairFather(pair);
               const isManual = pair.source === 'manual';
+              const greenNest = pairIsGreenNest(pair);
               return (
                 <div
                   key={pair.key}
@@ -1262,6 +1282,14 @@ function PendingTab({
                       配对 {pairLabelByKey.get(pair.key) ?? 'A'}
                     </span>
                     <span className="flex items-center gap-1">
+                      {greenNest ? (
+                        <span
+                          data-testid="pending-pair-green-nest"
+                          className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-px text-[9px] text-emerald-700"
+                        >
+                          绿窝
+                        </span>
+                      ) : null}
                       <span className={`rounded border px-1.5 py-px text-[9px] ${
                         isManual ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
                       }`}>
