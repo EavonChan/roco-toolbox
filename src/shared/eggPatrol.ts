@@ -44,9 +44,10 @@ export interface PatrolEgg {
   mutationName?: string;
   mutationType?: number | null;
 }
+export type PatrolSceneSource = 'patrol' | 'rc-ingest';
 /** 家园里已经排上的一对亲本（breeding_pairs）。用于判定「已上窝」。 */
 export interface PatrolPair { mother: PatrolParent; fathers: PatrolParent[] }
-export interface PatrolScene { eggs: PatrolEgg[]; pairs: PatrolPair[]; capturedAt: number; /** 本轮解析失败被跳过的配窝条数（排查用） */ skippedPairs?: number }
+export interface PatrolScene { eggs: PatrolEgg[]; pairs: PatrolPair[]; capturedAt: number; /** 本轮解析失败被跳过的配窝条数（排查用） */ skippedPairs?: number; /** 最近一次写入 scene_json 的来源（rc 上报 / 服务端巡查）；老缓存没有 */ source?: PatrolSceneSource }
 /**
  * 巡查判定用的图鉴索引（由服务端从 catalog 构建一次）。
  *
