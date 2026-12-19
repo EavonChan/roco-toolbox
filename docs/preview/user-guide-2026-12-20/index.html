@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="小布助手使用指南：洛克王国：世界孵蛋规划工具箱，看板、家园、收集、换蛋、我的与同步，一页看懂。">
+  <meta name="theme-color" content="#059669">
+  <title>小布助手 · 使用指南（2026-12-20）</title>
+  <style>
+    :root{
+      --green:#059669; --green-dark:#047857; --green-soft:#ecfdf5; --green-line:#a7f3d0;
+      --ink:#0f172a; --ink-2:#334155; --muted:#64748b; --faint:#94a3b8;
+      --bg:#f6f8fb; --card:#ffffff; --line:#e2e8f0; --line-soft:#eef2f7;
+      --amber:#b45309; --amber-soft:#fffbeb; --amber-line:#fde68a;
+      --radius:18px; --shadow:0 8px 28px rgba(15,23,42,.07); --shadow-sm:0 2px 10px rgba(15,23,42,.05);
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.72;font-size:16px;-webkit-font-smoothing:antialiased}
+    img{max-width:100%;height:auto;display:block}
+    a{color:var(--green-dark);text-decoration-thickness:1px;text-underline-offset:2px}
+    a:hover{color:var(--green)}
+    :focus-visible{outline:3px solid #6ee7b7;outline-offset:2px;border-radius:6px}
+    .wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 20px}
+    .skip{position:absolute;left:-9999px;top:8px;background:#fff;padding:8px 12px;border-radius:8px;z-index:100}
+    .skip:focus{left:12px}
+
+    /* 顶栏 */
+    .topbar{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line-soft)}
+    .topbar-inner{max-width:1120px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:16px}
+    .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:16px;color:var(--ink);text-decoration:none;flex:0 0 auto;letter-spacing:.01em}
+    .brand-mark{width:28px;height:28px;border-radius:9px;background:linear-gradient(145deg,#34d399,#059669);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:800;box-shadow:0 4px 12px rgba(5,150,105,.28)}
+    .topnav{display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+    .topnav::-webkit-scrollbar{display:none}
+    .topnav a{white-space:nowrap;text-decoration:none;color:var(--ink-2);font-size:14px;padding:7px 10px;border-radius:999px}
+    .topnav a:hover{background:var(--green-soft);color:var(--green-dark)}
+    .print-btn{margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+    .print-btn:hover{border-color:var(--green-line);color:var(--green-dark);background:var(--green-soft)}
+    @media (max-width:700px){.print-btn{display:none}}
+
+    /* Hero */
+    .hero{position:relative;overflow:hidden;background:
+      radial-gradient(900px 420px at 88% -8%, #d1fae5 0%, rgba(209,250,229,0) 62%),
+      radial-gradient(700px 380px at -5% 20%, #e0f2fe 0%, rgba(224,242,254,0) 60%),
+      #fff;border-bottom:1px solid var(--line-soft)}
+    .hero-inner{max-width:1120px;margin:0 auto;padding:56px 20px 52px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(280px,.95fr);gap:44px;align-items:center}
+    .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--green-dark);background:var(--green-soft);border:1px solid var(--green-line);border-radius:999px;padding:5px 12px;margin:0 0 16px}
+    h1{font-size:clamp(38px,5.4vw,64px);line-height:1.08;letter-spacing:-.02em;margin:0 0 8px;font-weight:850}
+    .subtitle{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 16px;color:var(--ink-2);font-weight:650;font-size:clamp(16px,2vw,20px)}
+    .subtitle .dot{width:5px;height:5px;border-radius:50%;background:var(--green);display:inline-block}
+    .lede{font-size:clamp(16px,1.6vw,19px);color:var(--ink-2);margin:0 0 22px;max-width:38em}
+    .lede strong{color:var(--ink);font-weight:750}
+    .btn-row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:14px;font-weight:750;font-size:15px;text-decoration:none;border:1px solid transparent;transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
+    .btn:hover{transform:translateY(-1px)}
+    .btn-primary{background:var(--green-dark);color:#fff;box-shadow:0 8px 18px rgba(5,150,105,.24)}
+    .btn-primary:hover{background:var(--green);color:#fff}
+    .btn-soft{background:#fff;border-color:var(--line);color:var(--ink);box-shadow:var(--shadow-sm)}
+    .btn-soft:hover{border-color:var(--green-line);color:var(--green-dark);background:var(--green-soft)}
+    .btn-ghost{background:transparent;border-color:var(--green-line);color:var(--green-dark)}
+    .btn small{font-weight:600;font-size:11px;opacity:.8}
+    .meta-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+    .meta-chips li{font-size:12.5px;color:var(--ink-2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 10px;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+    .hero-note{font-size:12.5px;color:var(--muted);margin:14px 0 0}
+    .hero-visual{display:flex;justify-content:center}
+    .phone{width:min(270px,74vw);border:10px solid #0f172a;border-radius:40px;background:#0f172a;box-shadow:0 26px 60px rgba(15,23,42,.25);position:relative;overflow:hidden}
+    .phone::before{content:"";position:absolute;z-index:2;top:9px;left:50%;transform:translateX(-50%);width:34%;height:18px;background:#0f172a;border-radius:999px;pointer-events:none}
+    .phone img{border-radius:30px}
+
+    /* Sections */
+    main{display:block}
+    section{padding:56px 0}
+    section + section{border-top:1px solid var(--line-soft)}
+    .sec-head{max-width:760px;margin:0 0 26px}
+    .kicker{display:inline-flex;align-items:center;gap:8px;color:var(--green-dark);font-weight:750;font-size:13px;letter-spacing:.05em;margin:0 0 8px;text-transform:uppercase}
+    .kicker::before{content:"";width:18px;height:2px;border-radius:2px;background:var(--green)}
+    h2{font-size:clamp(26px,3.4vw,38px);line-height:1.2;letter-spacing:-.01em;margin:0 0 10px;font-weight:820}
+    h3{font-size:19px;line-height:1.35;margin:0 0 8px;font-weight:780}
+    .sec-head p{color:var(--ink-2);margin:0;font-size:16px}
+    .muted{color:var(--muted)}
+    .small{font-size:13px;color:var(--muted)}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+    .pad{padding:20px}
+    .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+    .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+    .feature-card{padding:20px;border-radius:var(--radius);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-sm);position:relative;overflow:hidden}
+    .feature-card::after{content:"";position:absolute;inset:auto -30px -36px auto;width:100px;height:100px;border-radius:50%;background:var(--green-soft);opacity:.65;z-index:0}
+    .feature-card > *{position:relative;z-index:1}
+    .feature-tag{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:12px;background:var(--green-soft);color:var(--green-dark);font-weight:800;font-size:14px;margin-bottom:10px;border:1px solid var(--green-line)}
+    .feature-card h3{margin-bottom:5px}
+    .feature-card p{margin:0;color:var(--ink-2);font-size:14.5px}
+    .feature-card ul{margin:8px 0 0;padding-left:18px;color:var(--ink-2);font-size:14px}
+    .feature-card li{margin:3px 0}
+
+    /* Steps */
+    .steps{display:grid;gap:14px;counter-reset:step}
+    .step{display:grid;grid-template-columns:46px minmax(0,1fr);gap:14px;padding:20px;border-radius:var(--radius);background:#fff;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+    .step-no{width:40px;height:40px;border-radius:14px;background:var(--green-dark);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px;box-shadow:0 6px 14px rgba(5,150,105,.22)}
+    .step h3{margin:1px 0 6px}
+    .step p{margin:0 0 8px;color:var(--ink-2);font-size:15px}
+    .step p:last-child{margin-bottom:0}
+    .step ul{margin:6px 0 0;padding-left:18px;color:var(--ink-2);font-size:14.5px}
+    .step li{margin:4px 0}
+    .callout{border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.7;margin:14px 0 0;border:1px solid var(--line);background:#fff;color:var(--ink-2)}
+    .callout strong{color:var(--ink)}
+    .callout.green{background:var(--green-soft);border-color:var(--green-line)}
+    .callout.amber{background:var(--amber-soft);border-color:var(--amber-line);color:#78350f}
+    .callout.blue{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
+
+    /* tables */
+    .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:var(--shadow-sm)}
+    table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+    th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+    th{background:#f8fafc;color:var(--ink-2);font-size:13px;font-weight:750;white-space:nowrap}
+    tr:last-child td{border-bottom:0}
+    td strong{font-weight:750}
+    .yes{color:var(--green-dark);font-weight:750}
+    .no{color:var(--faint)}
+
+    /* TOC */
+    .toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+    .toc a{display:block;text-decoration:none;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 16px;box-shadow:var(--shadow-sm);transition:border-color .12s ease,transform .12s ease}
+    .toc a:hover{border-color:var(--green-line);transform:translateY(-1px)}
+    .toc b{display:block;font-size:16px;margin-bottom:3px}
+    .toc span{display:block;color:var(--muted);font-size:13px}
+
+    /* Feature sections */
+    .feature{padding:52px 0}
+    .feature-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.82fr);gap:36px;align-items:start}
+    .feature-grid.reverse{grid-template-columns:minmax(280px,.82fr) minmax(0,1fr)}
+    .feature-grid.reverse .feature-copy{order:2}
+    .feature-grid.reverse .feature-figure{order:1}
+    .feature-copy p{color:var(--ink-2);margin:0 0 14px}
+    .feature-copy ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+    .feature-copy li{position:relative;padding-left:22px;color:var(--ink-2);font-size:15px}
+    .feature-copy li::before{content:"";position:absolute;left:2px;top:.68em;width:7px;height:7px;border-radius:50%;background:var(--green)}
+    .feature-copy li strong{color:var(--ink);font-weight:750}
+    .feature-figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+    .feature-figure .phone{width:min(260px,72vw)}
+    .feature-figure figcaption{font-size:12.5px;color:var(--muted);text-align:center}
+    .figure-pair{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+    .figure-pair .phone{width:min(190px,38vw);border-width:7px;border-radius:30px}
+    .figure-pair .phone::before{height:12px;top:6px}
+    .note-box{margin-top:16px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid var(--line);font-size:14px;color:var(--ink-2)}
+    .note-box strong{color:var(--ink)}
+
+    /* FAQ */
+    .faq{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+    .faq-item{padding:20px;border-radius:var(--radius);background:#fff;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+    .faq-item h3{font-size:16.5px;margin:0 0 8px;display:flex;gap:8px;align-items:flex-start}
+    .faq-item h3::before{content:"?";flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);font-size:13px;display:grid;place-items:center;margin-top:1px;border:1px solid var(--green-line)}
+    .faq-item p{margin:0;color:var(--ink-2);font-size:14px}
+    .faq-item p + p{margin-top:8px}
+
+    /* Download */
+    .dl{background:linear-gradient(160deg,#052e24 0%,#064e3b 55%,#065f46 100%);color:#ecfdf5;border-radius:26px;padding:34px;box-shadow:0 22px 52px rgba(6,78,59,.24);position:relative;overflow:hidden}
+    .dl::after{content:"";position:absolute;right:-80px;top:-100px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,#34d39955 0%,transparent 68%)}
+    .dl > *{position:relative;z-index:1}
+    .dl h2{color:#fff;margin-bottom:8px}
+    .dl p{color:#d1fae5;margin:0 0 18px}
+    .dl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .dl-card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:16px;backdrop-filter:blur(4px)}
+    .dl-card h3{color:#fff;margin:0 0 4px;font-size:17px}
+    .dl-card p{font-size:13px;color:#d1fae5;margin:0 0 10px}
+    .dl-card a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:10px;background:#fff;color:#065f46;font-weight:750;font-size:14px;text-decoration:none;width:100%}
+    .dl-card a:hover{background:#d1fae5}
+    .dl-card small{display:block;margin-top:7px;color:#a7f3d0;font-size:11.5px;word-break:break-all}
+    .dl-foot{margin-top:18px;display:flex;flex-wrap:wrap;gap:10px 22px;font-size:13px;color:#d1fae5}
+    .dl-foot a{color:#fff;font-weight:650}
+
+    footer{padding:30px 0 42px;color:var(--muted);font-size:13px}
+    footer .foot-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;align-items:flex-start}
+    footer a{color:var(--ink-2)}
+    footer p{margin:4px 0}
+    .to-top{position:fixed;right:16px;bottom:18px;z-index:40;width:42px;height:42px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);display:grid;place-items:center;text-decoration:none;color:var(--ink-2);font-size:18px;font-weight:700}
+    .to-top:hover{color:var(--green-dark);border-color:var(--green-line)}
+
+    @media (max-width:900px){
+      .hero-inner{grid-template-columns:1fr;padding:40px 20px 38px;gap:26px}
+      .hero-visual{order:2}
+      .hero-copy{order:1}
+      .feature-grid,.feature-grid.reverse{grid-template-columns:1fr;gap:22px}
+      .feature-grid.reverse .feature-copy,.feature-grid.reverse .feature-figure{order:initial}
+      .feature-figure{order:-1}
+      section{padding:42px 0}
+      .feature{padding:40px 0}
+      .dl{padding:24px}
+    }
+    @media (max-width:520px){
+      .wrap,.hero-inner,.topbar-inner{padding-left:16px;padding-right:16px}
+      .step{grid-template-columns:38px minmax(0,1fr);padding:16px;gap:12px}
+      .step-no{width:34px;height:34px;font-size:15px;border-radius:11px}
+      .hero-inner{padding-top:30px}
+      .feature-figure .phone{width:min(240px,76vw)}
+      .btn{width:100%}
+      .btn-row{gap:8px}
+    }
+    @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+    @media print{
+      @page{size:A4;margin:14mm}
+      body{background:#fff;color:#000;font-size:11pt;line-height:1.55}
+      .topbar,.to-top,.print-btn,.btn-row,.toc-visual,.no-print{display:none!important}
+      .hero{background:#fff;border-bottom:1px solid #ccc}
+      .hero-inner{padding:0 0 12mm;grid-template-columns:1.05fr .95fr;gap:8mm}
+      section{padding:8mm 0;border-top:1px solid #ddd}
+      .feature{padding:8mm 0}
+      .wrap,.hero-inner{max-width:none;padding:0}
+      .card,.feature-card,.step,.faq-item,.note-box,.dl{box-shadow:none;break-inside:avoid}
+      .feature-grid,.feature-grid.reverse{grid-template-columns:1fr .72fr;gap:8mm}
+      .feature-figure .phone{width:62mm;border-width:6px;border-radius:24px}
+      .feature-figure .phone::before{display:none}
+      a{color:#000;text-decoration:none}
+      a[href^="http"]::after{content:" (" attr(href) ")";font-size:8pt;color:#555;word-break:break-all}
+      .dl{background:#fff;color:#000;border:1px solid #ccc;padding:10mm}
+      .dl::after{display:none}
+      .dl h2,.dl-card h3{color:#000}
+      .dl p,.dl-card p,.dl-card small,.dl-foot{color:#222}
+      .dl-card{background:#fff;border-color:#bbb}
+      .dl-card a{background:#fff;color:#000;border:1px solid #999}
+      .hero-visual .phone{width:58mm;border-width:6px;border-radius:24px}
+      .hero-visual .phone::before{display:none}
+      h1{font-size:30pt}
+      h2{font-size:18pt}
+      h3{font-size:12.5pt}
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="小布助手使用指南首页">
+        <span class="brand-mark" aria-hidden="true">布</span>
+        <span>小布助手 · 使用指南</span>
+      </a>
+      <nav class="topnav" aria-label="指南目录">
+        <a href="#what">30 秒看懂</a>
+        <a href="#start">3 分钟开始</a>
+        <a href="#features">功能地图</a>
+        <a href="#faq">常见问题</a>
+        <a href="#download">下载</a>
+      </nav>
+      <button type="button" class="print-btn" onclick="window.print()">打印 / 存为 PDF</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">洛克王国：世界 · 孵蛋规划工具箱</p>
+          <h1 id="hero-title">小布助手</h1>
+          <p class="subtitle"><span>小阿布 QQ 机器人</span><span class="dot" aria-hidden="true"></span><span>使用指南</span></p>
+          <p class="lede">把你游戏里的精灵数据导进来，算清楚<strong>还缺哪些母本、该换什么蛋、家园小窝怎么摆</strong>。安卓 / 电脑采集一次，网页和手机随时看结果；登录后还能跨设备同步。</p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="https://xbzs.fun/dl/android/roco-toolbox-latest.apk" target="_blank" rel="noopener">下载安卓版 <small>APK</small></a>
+            <a class="btn btn-primary" href="https://xbzs.fun/dl/pc/xiaobu-latest.exe" target="_blank" rel="noopener">下载电脑版 <small>Windows</small></a>
+            <a class="btn btn-soft" href="https://roco-toolbox.pages.dev/" target="_blank" rel="noopener">打开网页版</a>
+          </div>
+          <ul class="meta-chips" aria-label="产品特点">
+            <li>安卓 / 电脑采集</li>
+            <li>网页随时查看</li>
+            <li>本机优先 · 可选云同步</li>
+            <li>QQ 群小阿布</li>
+          </ul>
+          <p class="hero-note">资料日期 2026-12-20 · 适用于正式站当前版本 · 下载链接已核验可访问</p>
+        </div>
+        <div class="hero-visual">
+          <div class="phone">
+            <img src="assets/prod-dashboard-390.png" width="390" height="844" alt="小布助手看板页：种公全收集、母本全收集进度和配窝建议" fetchpriority="high">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="what" aria-labelledby="what-title">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="kicker">30 秒看懂</p>
+          <h2 id="what-title">小布助手能帮你做什么</h2>
+          <p>一句话：把「我有什么、还缺什么、该配谁、去哪换」这几件事放进同一个工具箱。下面六块，打开应用就能看到。</p>
+        </div>
+        <div class="grid-3">
+          <article class="feature-card">
+            <span class="feature-tag" aria-hidden="true">01</span>
+            <h3>看板：缺什么，一目了然</h3>
+            <p>种公 / 母本两块收集进度、目标奖牌组合、配窝建议，卡底还能点开看「怎么补」。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-tag" aria-hidden="true">02</span>
+            <h3>家园：小窝和生蛋记录</h3>
+            <p>看当前账号的家园等级、小窝、精灵配对和产蛋记录，接单也能安排上窝。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-tag" aria-hidden="true">03</span>
+            <h3>收集：背包、母本、种公</h3>
+            <p>精灵背包按条件筛选；母本看还缺哪些蛋；种公用覆盖矩阵看还差哪只。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-tag" aria-hidden="true">04</span>
+            <h3>换蛋：蛋仓和集市</h3>
+            <p>计划收集、集市、蛋仓、货架、订单都在换蛋页；登录并同步后可用。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-tag" aria-hidden="true">05</span>
+            <h3>我的：采集和账号</h3>
+            <p>采集入口、登录 / 同步、我的蛋仓 / 积分 / 货架 / 订单，还有外观和数据设置。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-tag" aria-hidden="true">06</span>
+            <h3>小阿布：QQ 群里的助手</h3>
+            <p>在已接入的 QQ 群里按提示绑定游戏 UID，就能在群里查蛋仓、看提醒。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="start" aria-labelledby="start-title">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="kicker">3 分钟开始</p>
+          <h2 id="start-title">从安装到看到第一个结果</h2>
+          <p>第一次使用按顺序做四件事就够了：拿数据、登录同步、看结果、知道去哪重看。网页版开箱是空的，不是坏了——数据要先从安卓或电脑版来。</p>
+        </div>
+        <div class="steps">
+          <article class="step">
+            <div class="step-no" aria-hidden="true">1</div>
+            <div>
+              <h3>先拿到你的游戏数据</h3>
+              <p>选你手边的设备。三条路能拿到数据：</p>
+              <ul>
+                <li><strong>安卓版：</strong>安装 APK → 打开小布助手 →「我的」采集卡点「单次采集」→ 同意 VPN 授权 → 回到游戏走一遍精灵仓库、背包与蛋仓（想在家园页看到配窝和生蛋记录，再进家园转一圈：切一次楼层、打开一次小窝）→ 进度走满会自动停止、保存并导入。</li>
+                <li><strong>电脑版：</strong>下载便携版 → 第一次采集选好网卡（默认自动；没装过抓包驱动需要按提示安装 Npcap）→ 打开游戏走一遍同样的地方 → 进度走满自动停止并导入。</li>
+                <li><strong>网页版：</strong>不能采集，也不能导入文件。用安卓或电脑版采一次；有账号的话，登录后点「同步」→「立即同步」把云端数据拉下来。</li>
+              </ul>
+              <p class="small">采集数据保存在当前设备里；网页、安卓、电脑各自的本机数据不会自动串门，换设备走下一步的「登录同步」。</p>
+            </div>
+          </article>
+          <article class="step">
+            <div class="step-no" aria-hidden="true">2</div>
+            <div>
+              <h3>登录 / 同步（可选，但换设备要用）</h3>
+              <p>打开「我的」最上面的<strong>身份卡</strong>：没有账号就点「注册」，已有账号点「登录」。</p>
+              <ul>
+                <li><strong>不登录也能用：</strong>数据只保存在当前设备。</li>
+                <li><strong>登录后：</strong>点「同步」→「立即同步」；换手机 / 换电脑时用同一账号登录再同步。</li>
+                <li><strong>注册后：</strong>要采集一次才会有角色和精灵数据，不是填完账号就出现。</li>
+              </ul>
+              <div class="callout green"><strong>小提示：</strong>同步是把本机数据与云端合并，不是覆盖；切换设备前建议先同步一次。</div>
+            </div>
+          </article>
+          <article class="step">
+            <div class="step-no" aria-hidden="true">3</div>
+            <div>
+              <h3>看结果：从看板开始</h3>
+              <p>点顶部「看板」：最上面两块数字就是你的<strong>种公全收集</strong>和<strong>母本全收集</strong>进度；下面选好目标奖牌组合（追满分 / 追双牌），再看配窝建议。</p>
+              <p>点开任意一张配窝卡，可以看「怎么补」：本号直配、跨号传蛋、加入计划。</p>
+            </div>
+          </article>
+          <article class="step">
+            <div class="step-no" aria-hidden="true">4</div>
+            <div>
+              <h3>日常用：记住这三个入口</h3>
+              <ul>
+                <li><strong>顶部五个页签：</strong>看板、家园、收集、换蛋、我的。</li>
+                <li><strong>右上角「教程」：</strong>随时重看当前页的新手引导。</li>
+                <li><strong>「我的」最下面：</strong>外观画风、导出 / 数据来源、使用统计、清空本机数据。</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+
+        <div style="margin-top:22px" class="table-wrap">
+          <table>
+            <caption class="small" style="text-align:left;padding:12px 14px;color:var(--muted)">网页版和安卓 / 电脑版怎么选</caption>
+            <thead>
+              <tr><th scope="col">能力</th><th scope="col">网页版</th><th scope="col">安卓版</th><th scope="col">电脑版</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>查看看板 / 收集 / 换蛋</strong></td><td><span class="yes">可以</span></td><td><span class="yes">可以</span></td><td><span class="yes">可以</span></td></tr>
+              <tr><td><strong>登录 / 云同步</strong></td><td><span class="yes">可以</span></td><td><span class="yes">可以</span></td><td><span class="yes">可以</span></td></tr>
+              <tr><td><strong>本机采集</strong></td><td><span class="no">不支持</span></td><td><span class="yes">支持（VPN 授权）</span></td><td><span class="yes">支持（选网卡）</span></td></tr>
+              <tr><td><strong>悬浮窗 / 附近精灵</strong></td><td><span class="no">不支持采集</span></td><td><span class="yes">支持</span></td><td><span class="yes">支持</span></td></tr>
+              <tr><td><strong>推荐场景</strong></td><td>随时查看、同步</td><td>手机采集</td><td>电脑边玩边采</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2" style="margin-top:16px">
+          <div class="callout blue"><strong>小阿布（QQ 群机器人）是什么？</strong><br>它不是安装包，而是 QQ 群里的机器人助手。在已经接入小阿布的群里，按群内提示绑定游戏 UID（常见指令如 <code>rc绑定uid &lt;UID&gt;</code>），就可以在群里发 <code>rc生蛋了吗</code> 等指令查询，以群内实际回复为准。群的接入和解绑由群管理员配置，应用内不提供绑定入口；群号 / 二维码请以你所在群的公告为准。</div>
+          <div class="callout"><strong>网页版为什么是空的？</strong><br>网页版没有采集能力，也不会凭空出现数据。先在安卓或电脑版采集一次，或用同一账号登录后同步；如果两边账号不同，同步下来的自然也不是你那份数据。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="kicker">功能地图</p>
+          <h2 id="features-title">五个页签，各管什么</h2>
+          <p>下面每一节都有正式站真实页面截图和 3–5 条「在哪点 / 能做什么 / 注意什么」。截图里的名字和数字都是示例数据。</p>
+        </div>
+        <div class="toc toc-visual" aria-label="功能章节快捷入口">
+          <a href="#dashboard"><b>看板</b><span>还缺哪些种公、母本</span></a>
+          <a href="#home"><b>家园</b><span>小窝、配窝、生蛋记录</span></a>
+          <a href="#collection"><b>收集</b><span>精灵背包、母本、种公</span></a>
+          <a href="#exchange"><b>换蛋</b><span>计划收集、集市、蛋仓</span></a>
+          <a href="#my"><b>我的</b><span>采集、账号、设置</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="feature" id="dashboard" aria-labelledby="dashboard-title">
+      <div class="wrap">
+        <div class="feature-grid">
+          <div class="feature-copy">
+            <p class="kicker">看板</p>
+            <h2 id="dashboard-title">看板：先看还差多少</h2>
+            <p>看板回答三个问题：离全收集还有多远、现在按什么目标算、下一步该配谁。</p>
+            <ul>
+              <li><strong>两块进度：</strong>顶部「种公全收集」「母本全收集」直接显示当前达成数。</li>
+              <li><strong>目标奖牌组合：</strong>追满分看声音 ±100，追双牌看声音奖牌；旁边的「?」有规则说明。</li>
+              <li><strong>账号下拉：</strong>右上角可切换账号，多个号可以分开看。</li>
+              <li><strong>配窝建议：</strong>卡底显示父母、窝位、预计出蛋等；点开任意一张卡看「怎么补」。</li>
+              <li><strong>还没有数据？</strong>这里会先显示 0：先回「我的」采集或登录同步，再回来看。</li>
+            </ul>
+          </div>
+          <figure class="feature-figure">
+            <div class="phone"><img src="assets/prod-dashboard-390.png" width="390" height="844" loading="lazy" alt="看板页：种公全收集和母本全收集进度、目标奖牌组合、配窝建议"></div>
+            <figcaption>正式站 · 390×844 · 示例数据（2026-12-20）</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="feature" id="home" aria-labelledby="home-title">
+      <div class="wrap">
+        <div class="feature-grid reverse">
+          <div class="feature-copy">
+            <p class="kicker">家园</p>
+            <h2 id="home-title">家园：小窝、配窝和生蛋记录</h2>
+            <p>家园页把你游戏里「正在孵什么、怎么配」搬进工具箱，方便对照着摆窝。</p>
+            <ul>
+              <li><strong>当前账号的家园：</strong>顶部可切换账号；显示家园等级、小窝数量、精灵数量和实际配对。</li>
+              <li><strong>配窝卡片：</strong>看父母是谁、在哪一窝、预计能出几只；卡底三格是个体信息，没采到会显示「—」。</li>
+              <li><strong>生蛋记录：</strong>右上角「生蛋记录」看本号产蛋记录；蛋仓跟着登录账号走，登录并同步后更完整。</li>
+              <li><strong>接单上窝：</strong>把接到的收集单安排到具体小窝。</li>
+              <li><strong>没有家园记录？</strong>采集时进入家园走一圈（切一次楼层、打开一次小窝）再结束采集，数据和配窝才会进来。</li>
+            </ul>
+          </div>
+          <figure class="feature-figure">
+            <div class="phone"><img src="assets/prod-home-390.png" width="390" height="844" loading="lazy" alt="家园页：当前账号的家园等级、小窝、配窝卡片"></div>
+            <figcaption>正式站 · 390×844 · 示例数据（2026-12-20）</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="feature" id="collection" aria-labelledby="collection-title">
+      <div class="wrap">
+        <div class="feature-grid">
+          <div class="feature-copy">
+            <p class="kicker">收集</p>
+            <h2 id="collection-title">收集：背包、母本、种公</h2>
+            <p>收集页有三个子页签，分别对应「我有的」「我缺的」「能配的」。</p>
+            <ul>
+              <li><strong>精灵背包：</strong>列出已有的精灵，可按账号、性别、性格、体型、声音筛选。</li>
+              <li><strong>母本：</strong>按蛋组列出 212 条进化链，未收集 / 收集中 / 已收集一目了然；点未收集的卡看「怎么补」。</li>
+              <li><strong>种公：</strong>覆盖矩阵按蛋组 × 性格展开，绿格表示已有达标种公；点一行看还缺哪只。</li>
+              <li><strong>筛选：</strong>顶部可切追满分 / 追双牌、体型和声音；也能只算推荐性格。</li>
+              <li><strong>注意：</strong>这里和看板共用同一份数据，没数据时先去采集或同步。</li>
+            </ul>
+          </div>
+          <figure class="feature-figure">
+            <div class="figure-pair">
+              <div class="phone"><img src="assets/prod-pets-390.png" width="390" height="844" loading="lazy" alt="收集页精灵背包：已有精灵卡片"></div>
+              <div class="phone"><img src="assets/prod-collection-390.png" width="390" height="844" loading="lazy" alt="收集页母本：按蛋组列出还缺的蛋"></div>
+            </div>
+            <figcaption>正式站 · 390×844 · 示例数据（2026-12-20）</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="feature" id="exchange" aria-labelledby="exchange-title">
+      <div class="wrap">
+        <div class="feature-grid reverse">
+          <div class="feature-copy">
+            <p class="kicker">换蛋</p>
+            <h2 id="exchange-title">换蛋：蛋仓、集市和订单</h2>
+            <p>换蛋页把「我的蛋」和「买蛋卖蛋」放在一起。登录并同步蛋仓后，这一页会出现五个入口。</p>
+            <ul>
+              <li><strong>五个入口：</strong>计划收集 / 集市 / 蛋仓 / 货架 / 订单，横排一行。</li>
+              <li><strong>集市：</strong>浏览别人挂出的现蛋，可搜索、筛选；点开卡片看价格和卖家。</li>
+              <li><strong>蛋仓：</strong>按角色查看本号已有的蛋；点开一颗蛋可标注性格、体型、声音、绿窝，按页面提示完成标注后可挂出。</li>
+              <li><strong>货架 / 订单：</strong>货架看自己在售的蛋；订单看待发货、待确认收货等记录。</li>
+              <li><strong>积分：</strong>在「我的」看积分并签到，每天可签到领积分；具体以页面显示为准。</li>
+              <li><strong>没登录？</strong>页面只显示「去登录 / 同步」，点它去「我的」登录并同步蛋仓即可。</li>
+            </ul>
+          </div>
+          <figure class="feature-figure">
+            <div class="phone"><img src="assets/prod-exchange-logged-390.png" width="390" height="844" loading="lazy" alt="换蛋页：计划收集、集市、蛋仓、货架、订单五个入口"></div>
+            <figcaption>正式站 · 390×844 · 示例数据（2026-12-20，登录态与数据为本地模拟）</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="feature" id="my" aria-labelledby="my-title">
+      <div class="wrap">
+        <div class="feature-grid">
+          <div class="feature-copy">
+            <p class="kicker">我的</p>
+            <h2 id="my-title">我的：采集、账号和数据</h2>
+            <p>「我的」是入口最多的一页：拿数据、登录同步、看蛋仓和积分，都从这里开始。</p>
+            <ul>
+              <li><strong>身份卡：</strong>最上面。未登录点「注册」「登录」；登录后点「同步」→「立即同步」或「切换账号」。角色 chip 点开可备注、删除、手动添加。</li>
+              <li><strong>四个入口：</strong>我的蛋仓、我的积分、我的货架、我的订单。</li>
+              <li><strong>采集卡：</strong>单次采集 / 持续采集、采集历史和三项进度；网页版只显示说明，真正采集在安卓 / 电脑。</li>
+              <li><strong>附近精灵：</strong>看附近列表、切战斗 / 跑图，继续「完整列表」。</li>
+              <li><strong>设置（最下面）：</strong>外观画风、新手引导、导出 / 数据来源、使用统计（匿名，可关闭）、清空本机数据（不可撤销，先同步）。</li>
+            </ul>
+          </div>
+          <figure class="feature-figure">
+            <div class="figure-pair">
+              <div class="phone"><img src="assets/prod-my-390.png" width="390" height="844" loading="lazy" alt="我的页：身份卡、四个入口、采集和附近卡片"></div>
+              <div class="phone"><img src="assets/prod-my-settings-390.png" width="390" height="844" loading="lazy" alt="我的页下半部分：外观、新手引导、导出、使用统计和清空本机数据"></div>
+            </div>
+            <figcaption>正式站 · 390×844 · 示例数据（2026-12-20）</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="kicker">常见问题</p>
+          <h2 id="faq-title">遇到问题先看这里</h2>
+          <p>下面这些是新手最常问的；如果还是没有解决，欢迎到项目仓库提 Issue，或在获取安装包的群里反馈。</p>
+        </div>
+        <div class="faq">
+          <article class="faq-item">
+            <h3>打开后没有数据 / 全是 0，怎么办？</h3>
+            <p>数据不会自动出现。安卓或电脑版采集一次，或登录同一账号后点「同步」→「立即同步」。网页版不能采集，所以没有数据是正常的。</p>
+          </article>
+          <article class="faq-item">
+            <h3>网页版和安卓 / 电脑版有什么区别？</h3>
+            <p>网页版能查看、登录同步、使用规划和换蛋；不能采集。采集、悬浮窗和附近精灵采集要安卓版（VPN 授权）或电脑版（选网卡）。</p>
+          </article>
+          <article class="faq-item">
+            <h3>不登录能用吗？注册登录有什么区别？</h3>
+            <p>不登录也能在本机使用，数据只存在当前设备。登录后可以把账号数据和偏好同步到云端、换设备继续用；注册后还需要采集一次才会有角色和精灵。</p>
+          </article>
+          <article class="faq-item">
+            <h3>换手机 / 换电脑，数据怎么迁移？</h3>
+            <p>在旧设备先登录并同步；新设备打开同一网页 / 安装同一版本，登录同一账号，点「同步」→「立即同步」即可。不要用「清空本机数据」来迁移。</p>
+          </article>
+          <article class="faq-item">
+            <h3>清空本机数据会删掉云端吗？</h3>
+            <p>不会。它清的是当前设备里的账号快照和派生缓存；云端那份还在。清空前先同步，清空后重新登录并「立即同步」就能拉回来。清空操作不可撤销，请谨慎。</p>
+          </article>
+          <article class="faq-item">
+            <h3>为什么「家园」页没有记录？</h3>
+            <p>家园数据来自采集时的家园场景。采集时要在游戏里进入家园走一圈（切一次楼层、打开一次小窝）再结束采集；否则抓包里没有家园数据。</p>
+          </article>
+          <article class="faq-item">
+            <h3>为什么「换蛋」页让我先登录 / 同步？</h3>
+            <p>蛋仓、货架和订单跟着账号走。先在「我的」登录并同步蛋仓，再回到换蛋页；只有本机数据但没有登录时，这一页只会显示登录入口。</p>
+          </article>
+          <article class="faq-item">
+            <h3>采集失败 / 进度一直不走？</h3>
+            <p>安卓版确认已同意 VPN 授权；电脑版确认已安装 Npcap 并选对网卡。重新点「单次采集」再试；采集历史里可以重新导入。进度走满会自动停止并保存。</p>
+          </article>
+          <article class="faq-item">
+            <h3>数据存在哪？隐私怎么保证？</h3>
+            <p>你的游戏数据默认只存在当前设备的浏览器 / 应用本地存储里，不会自动上传。登录并同步后，账号快照和部分偏好才会传到云端。匿名使用统计默认开启，可在「我的」最下面关闭；「导出 / 数据来源」可以导出全部数据用于离线备份或排障。</p>
+          </article>
+          <article class="faq-item">
+            <h3>导出文件能重新导入吗？</h3>
+            <p>目前应用内不提供文件导入入口。导出只用于离线备份和排障；换设备或用同一账号登录同步，不要指望把导出的文件直接塞回应用。</p>
+          </article>
+          <article class="faq-item">
+            <h3>找不到某个按钮 / 教程又忘了？</h3>
+            <p>顶部右上角「教程」可以重看当前页的引导；「我的」最下面还有「新手引导 · 重看一遍」。也可以随时回到这份使用指南，按页签目录查看。</p>
+          </article>
+          <article class="faq-item">
+            <h3>小阿布 QQ 机器人怎么用？</h3>
+            <p>小阿布在已接入的 QQ 群里使用，常见操作是按群内提示用 <code>rc绑定uid &lt;UID&gt;</code> 绑定角色，再发 <code>rc生蛋了吗</code> 等指令查询；具体以群内回复为准。群接入 / 解绑由群管理员配置，应用内没有绑定入口。</p>
+          </article>
+        </div>
+
+        <div style="margin-top:22px" class="grid-2">
+          <figure class="feature-figure" style="align-items:flex-start">
+            <div class="phone" style="width:min(190px,50vw);border-width:7px;border-radius:30px"><img src="assets/empty-my-390.png" width="390" height="844" loading="lazy" alt="没有任何数据时的我的页：身份卡提示未登录，并提供注册和登录入口"></div>
+            <figcaption>还没有数据时：先登录或去采集</figcaption>
+          </figure>
+          <div class="feature-copy" style="align-self:center">
+            <h3>第一次打开是空的，先做这一件事</h3>
+            <p>如果你是在网页版第一次打开：先到安卓或电脑版采集一次，或者用已经采集过的账号登录。应用不会替你去猜账号，也不会自动替你生成数据。</p>
+            <p class="small">截图：正式站空状态 · 390×844 · 2026-12-20</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" aria-labelledby="download-title">
+      <div class="wrap">
+        <div class="dl">
+          <p class="kicker" style="color:#a7f3d0">下载与反馈</p>
+          <h2 id="download-title">把这份指南转给需要的朋友</h2>
+          <p>安卓版采集手机数据，电脑版边玩边采，网页版随时查看。下载链接固定，长期有效。</p>
+          <div class="dl-grid">
+            <div class="dl-card">
+              <h3>安卓版（APK）</h3>
+              <p>手机安装，带着 VPN 授权采集</p>
+              <a href="https://xbzs.fun/dl/android/roco-toolbox-latest.apk" target="_blank" rel="noopener">下载安卓版</a>
+              <small>xbzs.fun/dl/android/roco-toolbox-latest.apk</small>
+            </div>
+            <div class="dl-card">
+              <h3>电脑版（Windows）</h3>
+              <p>便携版，不安装直接运行</p>
+              <a href="https://xbzs.fun/dl/pc/xiaobu-latest.exe" target="_blank" rel="noopener">下载电脑版</a>
+              <small>xbzs.fun/dl/pc/xiaobu-latest.exe</small>
+            </div>
+            <div class="dl-card">
+              <h3>网页版</h3>
+              <p>打开即用，查看和同步</p>
+              <a href="https://roco-toolbox.pages.dev/" target="_blank" rel="noopener">打开网页版</a>
+              <small>roco-toolbox.pages.dev</small>
+            </div>
+          </div>
+          <div class="dl-foot">
+            <span>反馈与交流：<a href="https://github.com/sasaki-ishiran/roco-toolbox/issues" target="_blank" rel="noopener">GitHub Issues</a> · 也可在获取安装包的 QQ 群反馈</span>
+            <span>备用网页入口：<a href="https://xbzs.fun/" target="_blank" rel="noopener">xbzs.fun</a></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-row">
+      <div>
+        <p><strong>小布助手 · 使用指南</strong>（2026-12-20 版）</p>
+        <p>本指南介绍正式站当前功能；页面内截图均为 390×844 手机视口，示例数据来自仓库 fixture / 本地 mock，不代表任何真实用户。</p>
+      </div>
+      <div>
+        <p>网页版：<a href="https://roco-toolbox.pages.dev/" target="_blank" rel="noopener">roco-toolbox.pages.dev</a></p>
+        <p>项目仓库：<a href="https://github.com/sasaki-ishiran/roco-toolbox" target="_blank" rel="noopener">github.com/sasaki-ishiran/roco-toolbox</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <a class="to-top" href="#top" aria-label="返回顶部">↑</a>
+</body>
+</html>
