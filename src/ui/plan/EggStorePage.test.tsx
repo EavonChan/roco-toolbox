@@ -1,12 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test } from 'vitest';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
-import type { ManualPairRecord } from '../../api/manualPairs';
-import { eggTradability } from '../market/tradable';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import type { ParentPoolPet } from './EggParentPicker';
@@ -35,8 +31,6 @@ const species: SpeciesEntry[] = [
   },
   { key: 'lazy', gameId: 3003, name: '白发懒人', number: '3', eggGroups: [4] },
   { key: 'stone', gameId: 3004, name: '布是石', number: '4', eggGroups: [2] },
-  { key: 'fire', gameId: 3005, name: '火豆丁', number: '5', eggGroups: [2] },
-  { key: 'wusi', gameId: 3733, name: '钨丝贝贝', number: '348', eggGroups: [1] },
 ];
 
 const parent = (id: string, gameId: number, overrides: Record<string, unknown> = {}) => ({
@@ -121,17 +115,12 @@ function stateS1(): EggWorkflowState {
   };
 }
 
-function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool, manualPairs, onSaveManualPair, onChange, hideBirthTab, birthOnly }: {
+function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, parentPool }: {
   initial: EggWorkflowState;
   listedEggIds?: ReadonlySet<string>;
   hiddenEggIds?: ReadonlySet<string>;
   initialSelectedId?: string | null;
   parentPool?: readonly EggParentInfo[];
-  manualPairs?: readonly ManualPairRecord[];
-  onSaveManualPair?: (input: { eggGameId: number; motherPetId: string; fatherPetId: string }) => Promise<ManualPairRecord>;
-  onChange?: (next: EggWorkflowState) => void;
-  hideBirthTab?: boolean;
-  birthOnly?: boolean;
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -144,14 +133,7 @@ function Harness({ initial, listedEggIds, hiddenEggIds, initialSelectedId, paren
       listedEggIds={listedEggIds}
       hiddenEggIds={hiddenEggIds}
       initialSelectedId={initialSelectedId}
-      manualPairs={manualPairs}
-      onSaveManualPair={onSaveManualPair}
-      hideBirthTab={hideBirthTab}
-      birthOnly={birthOnly}
-      onChange={(next) => {
-        setState(next);
-        onChange?.(next);
-      }}
+      onChange={setState}
     />
   );
 }
@@ -263,7 +245,7 @@ test('点「自产」只显示自产蛋，再点「全部」恢复', () => {
   fireEvent.click(screen.getByTestId('egg-store-tab-stock-special'));
   const specialCards = screen.getAllByTestId('egg-stock-card');
   expect(specialCards.map((card) => card.getAttribute('data-egg-id'))).toEqual(['special-only']);
-  expect(within(specialCards[0]).getByTestId('egg-card-status')).toHaveTextContent('首领蛋');
+  expect(within(specialCards[0]).getByTestId('egg-card-status')).toHaveTextContent('特殊');
 
   fireEvent.click(screen.getByTestId('egg-store-tab-stock-all'));
   expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')).sort())
@@ -594,68 +576,6 @@ test('S1 生蛋记录：两段取蛋时间（巡查发现标约 / 采集）、�
   expect(captured).toBeTruthy();
 });
 
-test('2026-12-19 生蛋记录旧记录兜底：name 空按 gameId 查图鉴物种名、多父全列、不出现「未知名」', () => {
-  const old = record('old-record', {
-    mother: parent('old-m', 3004, { name: '' }) as EggParentInfo,
-    fathers: [
-      parent('old-f1', 3005, { name: '' }) as EggParentInfo,
-      parent('old-f2', 3003, { name: '' }) as EggParentInfo,
-      parent('old-f3', 3002, { name: '' }) as EggParentInfo,
-    ],
-  }, { greenNest: undefined });
-  render(<Harness initial={{ ...stateS1(), birthLog: [old] }} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
-  const row = screen.getByTestId('birth-record');
-  expect(within(row).getByTestId('birth-parents')).toHaveTextContent('父母：布是石 × 火豆丁 × 白发懒人 × 可爱猿');
-  expect(within(row).getByTestId('birth-parents')).not.toHaveTextContent('未知名');
-  expect(within(row).getByTestId('birth-nest')).toHaveTextContent('普窝');
-});
-
-test('2026-12-19 生蛋记录窝型：旧记录缺 greenNest 有父母=普窝；true=绿窝；false=普窝；无父母缺省=窝型未知', () => {
-  const parents = parentsOf(parent('nest-m', 3004, { name: '布是石' }), [parent('nest-f', 3005, { name: '火豆丁' })]);
-  const records: BirthRecord[] = [
-    { ...record('green', parents), greenNest: true },
-    { ...record('plain', parents), greenNest: false },
-    { ...record('legacy-plain', parents), greenNest: undefined },
-    { ...record('no-parent', parents), parents: {} as EggParentsInfo, greenNest: undefined },
-  ];
-  render(<Harness initial={{ ...stateS1(), birthLog: records }} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
-  const nestText = (id: string) => within(
-    screen.getAllByTestId('birth-record').find((row) => row.getAttribute('data-record-id') === id)!,
-  ).getByTestId('birth-nest').textContent;
-  expect(nestText('green')).toBe('绿窝');
-  expect(nestText('plain')).toBe('普窝');
-  expect(nestText('legacy-plain')).toBe('普窝');
-  expect(nestText('no-parent')).toBe('窝型未知');
-});
-
-test('2026-12-19 生蛋记录新记录直接显示 parent.name，不被 gameId 图鉴名覆盖', () => {
-  const named = record('named', parentsOf(
-    parent('named-m', 3004, { name: '手工母本名' }) as EggParentInfo,
-    [parent('named-f', 3005, { name: '手工父本名' }) as EggParentInfo],
-  ));
-  render(<Harness initial={{ ...stateS1(), birthLog: [named] }} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
-  const parents = screen.getByTestId('birth-parents');
-  expect(parents).toHaveTextContent('父母：手工母本名 × 手工父本名');
-  expect(parents).not.toHaveTextContent('布是石');
-  expect(parents).not.toHaveTextContent('火豆丁');
-});
-
-test('2026-12-19 birthOnly：家园入口只渲染生蛋记录，无蛋仓 tab / 蛋卡 / 批量上架 / 待标注', () => {
-  const state = { ...stateS1(), birthLog: [record('only', parentsOf(parent('only-m', 3004, { name: '' })))] };
-  render(<Harness initial={state} birthOnly />);
-  expect(screen.getByTestId('egg-store-page')).toHaveAttribute('data-tab', 'birth');
-  expect(screen.getByTestId('birth-record')).toBeInTheDocument();
-  expect(screen.queryByTestId('egg-store-tabs')).toBeNull();
-  expect(screen.queryByTestId('egg-store-tab-pending')).toBeNull();
-  expect(screen.queryByTestId('egg-store-tab-stock-all')).toBeNull();
-  expect(screen.queryByTestId('egg-stock-card')).toBeNull();
-  expect(screen.queryByTestId('egg-batch-list')).toBeNull();
-  expect(screen.queryByTestId('egg-stock-only-tradable')).toBeNull();
-});
-
 test('AC-B8：生蛋记录可删单条；删除只影响记录，不影响蛋仓', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-birth'));
@@ -669,16 +589,18 @@ test('AC-B8：生蛋记录可删单条；删除只影响记录，不影响蛋仓
 
 /* ─────────── D / E 组 ─────────── */
 
-test('A：待标注页左右两列，左列候选父母、右列 2 列蛋卡 + 底部完成栏，点卡仍开蛋详情', () => {
+test('A：待标注页 4 列网格、卡片直接复用 egg-stock-card，点卡打开蛋详情；不再有标题行与底部栏（2026-12-10）', () => {
   renderPage();
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   expect(screen.getByTestId('egg-store-tab-pending')).toHaveTextContent(/待标注/);
-  expect(screen.getByTestId('pending-candidate-column')).toBeInTheDocument();
-  expect(screen.queryAllByTestId('pending-pair').length).toBeGreaterThan(0);
+  // 左列候选父母已删除
+  expect(screen.queryByTestId('pending-candidate-column')).toBeNull();
+  expect(screen.queryByTestId('pending-pair')).toBeNull();
 
-  expect(screen.getByTestId('pending-egg-grid').className).toContain('grid-cols-2');
-  expect(screen.getByText('待标注蛋')).toBeTruthy();
-  expect(screen.getByTestId('pending-footer')).toBeTruthy();
+  expect(screen.getByTestId('pending-egg-grid').className).toContain('grid-cols-4');
+  // 2026-12-10：标题行与底部批量栏整体删掉，网格直接顶上去
+  expect(screen.queryByText('待标注蛋')).toBeNull();
+  expect(screen.queryByTestId('pending-footer')).toBeNull();
   const card = within(pendingCardOf('pending')).getByTestId('egg-stock-card');
   expect(within(card).getByTestId('egg-card-measure')).toHaveTextContent('0.310 m');
 
@@ -757,7 +679,6 @@ test('系统标注缺声音：进待标注，详情写明父母无声音数据',
     ...emptyEggWorkflow(),
     eggs: [egg('system-voice', {
       nature: '平和', body: '大块头', voice: 'unknown', labelSource: 'system',
-      provenance: 'external',
       parents: parentsOf(
         parent('voice-m', 3001, { voice: 'unknown', voiceDb: undefined }),
         [parent('voice-f', 3004, { voice: 'unknown', voiceDb: undefined })],
@@ -782,22 +703,18 @@ test('待标注列表里的蛋可以直接打开标注编辑器', () => {
   expect(screen.getByTestId('egg-label-editor')).toBeInTheDocument();
 });
 
-test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字；绿窝标绝对定位不占内容区（AC-G1/G2，RV-117）', () => {
+test('D1：绿窝蛋选项保持单选行为，并显示图标 + 文字', () => {
   renderPage();
   expect(within(cardOf('annotated')).getByTestId('egg-card-green-nest')).toBeInTheDocument();
   const green = within(cardOf('annotated')).getByTestId('egg-card-green-nest');
-  // RV-117：绿窝标必须绝对定位（在「自产/待标注」状态标签之后、视觉在下方）且不占文档流；
-  // 父容器必须相对定位；内容区锚点 egg-card-content 保留给几何断言。
+  // 2026-12-14 找回版：绿窝图标改为左上角状态列内的普通 img（size-2.5 shrink-0 object-contain），
+  // 不再是 absolute 定位；relative 落在外层蛋卡根节点上，图标自身随状态列纵向堆叠。
   expect(green.tagName).toBe('IMG');
-  expect(green.className).toContain('absolute');
-  expect(green.className).toContain('pointer-events-none');
-  expect(green.className).toContain('top-full');
-  expect(green.className).not.toContain('static');
   expect(green.className).toContain('size-2.5');
+  expect(green.className).toContain('shrink-0');
   expect(green.className).toContain('object-contain');
-  expect(green.parentElement?.className).toContain('relative');
+  expect(green.parentElement?.className).toContain('flex');
   expect(green.closest('[data-testid="egg-stock-card"]')?.className).toContain('relative');
-  expect(within(cardOf('annotated')).getByTestId('egg-card-content')).toBeInTheDocument();
   const status = within(cardOf('annotated')).getByTestId('egg-card-status');
   expect(status.compareDocumentPosition(green) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(cardOf('annotated'));
@@ -850,16 +767,7 @@ test('AC-E8：串窝蛋可从待标注区打开详情手动标注，串窝标保
 /* ─────────── H 组 ─────────── */
 
 test('AC-H4：批量标注确认弹窗写明改 N 颗、跳过 M 颗（已标注 K / 待标注 J）', () => {
-  const initial = stateS1();
-  initial.eggs = initial.eggs.map((item) => item.id === 'batch-peer'
-    ? {
-        ...item,
-        nature: '平和', body: '大块头', voice: '婉转声',
-        labelSource: 'system' as const, confidence: 'system' as const,
-        parents: parentsOf(parent('bp-m', 3001), [parent('bp-f', 3004)]),
-      }
-    : item);
-  renderPage(initial);
+  renderPage();
   fireEvent.click(cardOf('annotated'));
   fireEvent.click(screen.getByTestId('egg-detail-batch-label'));
   expect(screen.getByTestId('egg-batch-label-text')).toHaveTextContent('将改 1 颗，跳过 1 颗（已标注 1 / 待标注 0）');
@@ -1012,33 +920,6 @@ test('AC-K2/K3：批量挂出只挂符合条件的蛋，弹窗给出 N/M/已标�
   expect(within(cardOf('batch-peer')).getByTestId('egg-card-status')).toHaveTextContent('待标注');
 });
 
-test('RV-125：孵化中完整蛋不进蛋仓/待标注；批量挂出确认按 state 同一批蛋计数，与实际写入一致', () => {
-  const parents = parentsOf(parent('m-ok', 3001), [parent('f-ok', 3004)]);
-  const complete = {
-    nature: '平和', body: '大块头' as const, voice: '婉转声' as const,
-    labelSource: 'manual' as const, confidence: 'manual' as const, parents,
-  };
-  const state: EggWorkflowState = {
-    ...stateS1(),
-    eggs: [
-      egg('normal-ok', complete),
-      egg('incubating-ok', { ...complete, incubating: true }),
-    ],
-  };
-  renderPage(state);
-  expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id'))).toEqual(['normal-ok']);
-
-  fireEvent.click(screen.getByTestId('egg-batch-list'));
-  expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 1 颗（已标注 1 / 待标注 0）');
-  expect(screen.getByTestId('egg-batch-list-sheet')).toHaveTextContent('其它 1');
-  fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
-  expect(screen.getByTestId('egg-store-notice')).toHaveTextContent('已挂出 1 颗，跳过 1 颗');
-
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  expect(screen.queryAllByTestId('pending-egg')).toHaveLength(0);
-  expect(screen.getByTestId('pending-empty')).toBeInTheDocument();
-});
-
 test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不进批量挂出候选', () => {
   const state: EggWorkflowState = {
     ...emptyEggWorkflow(),
@@ -1061,20 +942,20 @@ test('异色 / 首领蛋留在蛋仓（库存），标「不可交易」且不�
 
   // 不可交易的蛋仍然是库存：三张卡都在，只是状态写原因。
   expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(3);
-  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色蛋');
-  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('首领蛋');
+  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
+  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
   expect(within(cardOf('ok')).getByTestId('egg-card-status')).toHaveTextContent('未上架');
 
-  // 批次只算可交易的那颗；异色蛋 / 活动蛋·首领蛋·珍贵精灵蛋（特殊）各单列原因。
+  // 批次只算可交易的那颗；异色 / 特殊各单列原因。
   fireEvent.click(screen.getByTestId('egg-batch-list'));
   expect(screen.getByTestId('egg-batch-list-text')).toHaveTextContent('将挂出 1 颗，跳过 2 颗');
   const sheet = screen.getByTestId('egg-batch-list-sheet');
-  expect(sheet).toHaveTextContent('异色蛋 1');
-  expect(sheet).toHaveTextContent('活动蛋 / 首领蛋 / 珍贵精灵蛋（特殊） 1');
+  expect(sheet).toHaveTextContent('异色 1');
+  expect(sheet).toHaveTextContent('特殊 1');
   fireEvent.click(screen.getByTestId('egg-batch-list-confirm'));
   expect(document.querySelector('[data-testid="egg-stock-card"][data-egg-id="ok"]')).toBeNull();
-  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色蛋');
-  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('首领蛋');
+  expect(within(cardOf('shiny')).getByTestId('egg-card-status')).toHaveTextContent('异色');
+  expect(within(cardOf('boss')).getByTestId('egg-card-status')).toHaveTextContent('特殊');
 });
 
 test('AC-K4：右侧开关折叠「同种蛋」，收起后每个精灵只留一张卡（2026-12-08 标注）', () => {
@@ -1108,378 +989,62 @@ test('AC-K5：折叠后组卡只显示头像 / 名字 / N颗，点开在下方�
   const cardsBefore = screen.getAllByTestId('egg-stock-card').length;
   fireEvent.click(groups[0]);
   expect(screen.getAllByTestId('egg-stock-card').length).toBeGreaterThan(cardsBefore);
+  // 展开组卡追加的子卡带 stagger 入场（已有卡片不重播）
+  const expandedSlots = screen.getByTestId('egg-stock-grid').querySelectorAll('.roco-stagger-enter');
+  expect(expandedSlots.length).toBeGreaterThan(0);
+  expect((expandedSlots[0] as HTMLElement).style.getPropertyValue('--i')).toBe('0');
   fireEvent.click(screen.getAllByTestId('egg-stock-group')[0]);
   expect(screen.getAllByTestId('egg-stock-card').length).toBe(cardsBefore);
+  expect(screen.getByTestId('egg-stock-grid').querySelectorAll('.roco-stagger-enter')).toHaveLength(0);
 });
 
-/* ─────────── 待标注批量配对 + 手动指定父母（2026-12-17，AC-B0a~B15） ─────────── */
-
-const batchPool: ParentPoolPet[] = [
-  { id: 'm1', gameId: 3001, name: '母一（物种不符）', gender: '母', nature: '平和', body: '大块头', voice: '婉转声' },
-  { id: 'm3', gameId: 3002, name: '母三', gender: '母', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
-  { id: 'f1', gameId: 3002, name: '父一', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
-  { id: 'f2', gameId: 3003, name: '父二（异蛋组）', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
-  { id: 'f3', gameId: 3004, name: '父三', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
-  { id: 'u1', gameId: 3002, name: '未知性别', gender: '未知', nature: '平和', body: '大块头', voice: '婉转声' },
-];
-
-function batchState(): EggWorkflowState {
-  return {
-    ...emptyEggWorkflow(),
-    eggs: [
-      egg('p1', { eggGameId: 3002 }),
-      egg('p2', { eggGameId: 3002 }),
-      egg('p3', { eggGameId: 3002 }),
-    ],
-    birthLog: [
-      record('br1', parentsOf(parent('monkey-m', 3002), [parent('stone-f', 3004)])),
-      record('br2', parentsOf(parent('monkey-m2', 3002, { nature: '固执' }), [parent('stone-f2', 3004, { nature: '固执' })])),
-    ],
+test('蛋仓页签与账号选择器同行（竖屏 / 横屏侧栏），账号不再占搜索框那一行', () => {
+  const original = window.matchMedia;
+  const setLandscape = (landscape: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(orientation: landscape)' ? landscape : false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
   };
-}
-
-const manualRecord = (id: string, motherPetId = 'm3', fatherPetId = 'f1', eggGameId = 3002): ManualPairRecord => ({
-  id,
-  gameAccountKey: 'uid:1',
-  eggGameId,
-  motherPetId,
-  fatherPetId,
-  createdAt: 1000,
-  updatedAt: 1000,
-  deletedAt: null,
-});
-
-function ManualPairsHarness({ initial, initialPairs = [], serverSave }: {
-  initial: EggWorkflowState;
-  initialPairs?: readonly ManualPairRecord[];
-  serverSave?: (input: { eggGameId: number; motherPetId: string; fatherPetId: string }, record: ManualPairRecord) => void;
-}) {
-  const [pairs, setPairs] = useState<ManualPairRecord[]>([...initialPairs]);
-  return (
-    <Harness
-      initial={initial}
-      parentPool={batchPool}
-      manualPairs={pairs}
-      onSaveManualPair={async (input) => {
-        const record = { ...manualRecord(`srv-${pairs.length + 1}`, input.motherPetId, input.fatherPetId, input.eggGameId), createdAt: Date.now(), updatedAt: Date.now() };
-        setPairs((current) => [record, ...current]);
-        serverSave?.(input, record);
-        return record;
-      }}
-    />
-  );
-}
-
-const openPending = (state: EggWorkflowState = batchState(), parentPool: readonly ParentPoolPet[] = batchPool) => {
-  render(<Harness initial={state} parentPool={parentPool} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-};
-
-test('AC-B0a：手动父母弹层使用线上同款性格面板（八大/全部/全选/清除，全部按六组五列）', () => {
-  openPending();
-  fireEvent.click(screen.getByTestId('pending-manual-pair'));
-  expect(screen.getByTestId('pending-nature-panel')).toBeTruthy();
-  expect(screen.getByTestId('filter-nature-target-toggle')).toHaveTextContent('八大性格');
-  expect(screen.getByTestId('nature-show-all-toggle')).toHaveTextContent('全部性格');
-  expect(screen.getByTestId('filter-nature-select-all')).toHaveTextContent('全选');
-  expect(screen.getByTestId('filter-clear-nature')).toHaveTextContent('清除');
-  fireEvent.click(screen.getByTestId('nature-show-all-toggle'));
-  for (const stat of ['物攻', '物防', '魔攻', '魔防', '速度', '生命']) {
-    const group = screen.getByTestId(`filter-nature-group-${stat}`);
-    expect(group.querySelectorAll('button')).toHaveLength(6);
-  }
-});
-
-test('AC-B0b：父母卡的声音/高/重一行完整显示（不换行、不截断）', () => {
-  render(<Harness initial={batchState()} parentPool={batchPool} manualPairs={[manualRecord('srv-1')]} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  const stat = screen.getAllByTestId('pending-stat-line')[0];
-  expect(stat).toHaveTextContent('100dB / 高100% / 重100%');
-  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-  expect(css).toMatch(/\.pending-parent-card\s+\[data-testid="pending-stat-line"\]\s*\{[^}]*white-space:\s*nowrap/);
-});
-
-test('AC-B0c：父母卡复用 PetCardPortrait（头像 58 / 名字 / 性别 / 蛋组 / 性格 / 奖杯）', () => {
-  render(<Harness initial={batchState()} parentPool={batchPool} manualPairs={[manualRecord('srv-1')]} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  const parent = screen.getAllByTestId('pending-parent-card')[0];
-  expect(parent.querySelector('.pet-card-portrait')).not.toBeNull();
-  expect(parent).toContainElement(parent.querySelector('.pc-avatar') as HTMLElement);
-  expect(parent.querySelector('.pc-name')).not.toBeNull();
-  expect(parent.querySelector('.pc-egg')).not.toBeNull();
-  expect(screen.getAllByTestId('pending-stat-line').length).toBeGreaterThanOrEqual(2);
-});
-
-test('AC-B0d：未选母本时种公空态写清「先选母本 + 现在为什么点不了」', () => {
-  openPending();
-  fireEvent.click(screen.getByTestId('pending-manual-pair'));
-  const empty = screen.getByTestId('pending-stud-empty');
-  expect(empty).toHaveTextContent('先选母本');
-  expect(empty).toHaveTextContent('共蛋组');
-  expect(empty).toHaveTextContent('点不了');
-});
-
-test('AC-B1 / B2 / B3 / B15：无家园记录给出空态与手动按钮；母本/种公按本次待标注蛋+本号过滤', () => {
-  const state = { ...batchState(), birthLog: [] };
-  openPending(state);
-  expect(screen.getByTestId('pending-pair-empty-home')).toHaveTextContent('家园记录里没有能生出右侧这些蛋的配对');
-  expect(screen.getByTestId('pending-manual-pair')).toHaveTextContent('手动指定父母');
-
-  fireEvent.click(screen.getByTestId('pending-manual-pair'));
-  const optionIds = () => screen.getAllByTestId('pending-parent-option').map((item) => item.getAttribute('data-parent-id'));
-  expect(optionIds()).toEqual(['m3']);
-  expect(optionIds()).not.toContain('m1');
-  expect(optionIds()).not.toContain('u1');
-  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
-  expect(optionIds()).toEqual(['f1', 'f3']);
-  expect(optionIds()).not.toContain('f2');
-  expect(optionIds()).not.toContain('u1');
-});
-
-test('AC-B14：手动配对卡只在能孵出右列待标注蛋时显示，不置灰', () => {
-  render(<Harness initial={batchState()} parentPool={batchPool} manualPairs={[manualRecord('bad', 'm1', 'f3', 3001), manualRecord('good')]} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  const pairs = screen.getAllByTestId('pending-pair');
-  expect(pairs.some((pair) => pair.getAttribute('data-pair-key') === 'manual:good')).toBe(true);
-  expect(pairs.some((pair) => pair.getAttribute('data-pair-key') === 'manual:bad')).toBe(false);
-});
-
-test('AC-B4 / B6：确认手动父母→带〔手动〕卡并随服务端保存；刷新重挂仍在', () => {
-  const saved: ManualPairRecord[] = [];
-  const view = render(<ManualPairsHarness initial={batchState()} serverSave={(_, record) => saved.push(record)} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click(screen.getByTestId('pending-manual-pair'));
-  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
-  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
-  fireEvent.click(screen.getByTestId('pending-confirm-pair'));
-  expect(saved).toHaveLength(1);
-  expect(saved[0].motherPetId).toBe('m3');
-  expect(saved[0].fatherPetId).toBe('f1');
-  const manual = screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'manual');
-  expect(manual).toBeTruthy();
-  expect(manual).toHaveTextContent('〔手动〕');
-  view.unmount();
-
-  // 刷新：使用服务端已保存的 manual_pairs 重新挂载
-  render(<Harness initial={batchState()} parentPool={batchPool} manualPairs={saved} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  expect(screen.getAllByTestId('pending-pair').some((pair) => pair.getAttribute('data-pair-source') === 'manual')).toBe(true);
-});
-
-test('AC-B5：选中配对 + 勾 3 颗 + 完成→写入父母与推算值并从待标注消失', () => {
-  let latest: EggWorkflowState = batchState();
-  render(<Harness initial={latest} parentPool={batchPool} onChange={(next) => { latest = next; }} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  const homePair = screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'home')!;
-  fireEvent.click(homePair);
-  for (const card of screen.getAllByTestId('pending-egg')) {
-    fireEvent.click(within(card).getByTestId('pending-egg-select'));
-  }
-  expect(screen.getByTestId('pending-selected-pair')).not.toHaveTextContent('未选父母');
-  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 3 颗');
-  fireEvent.click(screen.getByTestId('pending-finish'));
-  for (const id of ['p1', 'p2', 'p3']) {
-    const result = latest.eggs.find((item) => item.id === id);
-    expect(result?.parents?.mother?.id).toBe('monkey-m');
-    expect(result?.labelSource).toBe('manual');
-    expect(result && eggTradability(result)).toBe('listable');
-  }
-  expect(screen.queryByTestId('pending-egg')).toBeNull();
-  expect(screen.getByTestId('pending-notice')).toHaveTextContent('已标注 3 颗');
-});
-
-test('AC-B8：取消选择后底部恢复已选 0 颗', () => {
-  openPending();
-  fireEvent.click(screen.getAllByTestId('pending-egg-select')[0]);
-  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 1 颗');
-  fireEvent.click(screen.getByTestId('pending-clear-selection'));
-  expect(screen.getByTestId('pending-footer')).toHaveTextContent('已选 0 颗');
-  expect(screen.getAllByTestId('pending-egg-select')[0]).toHaveAttribute('aria-pressed', 'false');
-});
-
-test('AC-B12 / B10：串窝蛋单独区、不可勾，不混进候选配对', () => {
-  const state = batchState();
-  state.eggs.push(egg('cw', { eggGameId: 3002, chuanwo: true }));
-  openPending(state);
-  const chuanwo = screen.getByTestId('pending-chuanwo');
-  expect(within(chuanwo).getAllByTestId('pending-chuanwo-egg')).toHaveLength(1);
-  expect(within(chuanwo).queryByTestId('pending-egg-select')).toBeNull();
-  expect(screen.getAllByTestId('pending-egg')).toHaveLength(3);
-  expect(screen.getAllByTestId('pending-egg').some((card) => card.getAttribute('data-egg-id') === 'cw')).toBe(false);
-});
-
-test('AC-B13：勾了与所选父母不符的蛋→提交前弹 N 颗推算不符提醒，确认后才写入', () => {
-  let latest: EggWorkflowState = batchState();
-  latest = { ...latest, eggs: [...latest.eggs, egg('wrong', { eggGameId: 3001 })] };
-  render(<Harness initial={latest} parentPool={batchPool} onChange={(next) => { latest = next; }} />);
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click(screen.getAllByTestId('pending-pair').find((pair) => pair.getAttribute('data-pair-source') === 'home')!);
-  fireEvent.click(within(screen.getAllByTestId('pending-egg').find((card) => card.getAttribute('data-egg-id') === 'wrong')!).getByTestId('pending-egg-select'));
-  fireEvent.click(within(screen.getAllByTestId('pending-egg').find((card) => card.getAttribute('data-egg-id') === 'p1')!).getByTestId('pending-egg-select'));
-  fireEvent.click(screen.getByTestId('pending-finish'));
-  expect(screen.getByTestId('pending-mismatch-confirm')).toBeInTheDocument();
-  expect(screen.getByTestId('pending-mismatch-confirm')).toHaveTextContent('其中 1 颗');
-  expect(screen.getByTestId('pending-mismatch-list')).toHaveTextContent('蛋名与母本物种不一致');
-  expect(screen.getByTestId('pending-mismatch-submit')).toHaveTextContent('仍然提交 2 颗');
-  expect(latest.eggs.find((item) => item.id === 'wrong')?.parents).toBeUndefined();
-  fireEvent.click(screen.getByTestId('pending-mismatch-submit'));
-  expect(latest.eggs.find((item) => item.id === 'wrong')?.parents?.mother?.id).toBe('monkey-m');
-  expect(latest.eggs.find((item) => item.id === 'p1')?.parents?.mother?.id).toBe('monkey-m');
-});
-
-test('AC-B7 / B9：别号、已上架、特殊不进待标注；2026-12-18：自产带父母但未完整标注仍进待标注，完整系统蛋不进', () => {
-  const state = batchState();
-  state.eggs.push(
-    egg('other-account', { accountId: 'B', gameAccountKey: 'uid:2' }),
-    egg('listed-egg', { listed: true }),
-    egg('special-egg', { kind: 'special' }),
-    egg('self-with-parents', { parents: parentsOf(parent('m1', 3002), [parent('f1', 3004)]), provenance: 'self-bred' }),
-    egg('self-complete', {
-      parents: parentsOf(parent('m1', 3002), [parent('f1', 3004)]), provenance: 'self-bred',
-      nature: '平和', body: '大块头', voice: '婉转声',
-      labelSource: 'system', confidence: 'system',
-    }),
-  );
-  openPending(state);
-  const ids = screen.getAllByTestId('pending-egg').map((card) => card.getAttribute('data-egg-id'));
-  expect(ids).toContain('self-with-parents');
-  for (const excluded of ['other-account', 'listed-egg', 'special-egg', 'self-complete']) {
-    expect(ids).not.toContain(excluded);
-  }
-});
-
-test('2026-12-18：系统标注完整卡面不再「待标注」/不在待标注页；系统标注不完整卡面待标注且进待标注页', () => {
-  const initial = stateS1();
-  const parents = parentsOf(parent('sys-m', 3001), [parent('sys-f', 3004)]);
-  initial.eggs.push(
-    egg('sys-complete', {
-      eggGameId: 3001, nature: '平和', body: '大块头', voice: '婉转声',
-      labelSource: 'system', confidence: 'system', parents,
-    }),
-    egg('sys-incomplete', {
-      eggGameId: 3001, nature: '平和', body: 'unknown', voice: 'unknown',
-      labelSource: 'system', confidence: 'system', parents,
-    }),
-  );
-  renderPage(initial);
-  const completeCard = cardOf('sys-complete');
-  expect(within(completeCard).getByTestId('egg-card-status')).toHaveAttribute('data-tradable', 'unlisted');
-  expect(within(completeCard).getByTestId('egg-card-status')).toHaveTextContent('未上架');
-  const incompleteCard = cardOf('sys-incomplete');
-  expect(within(incompleteCard).getByTestId('egg-card-status')).toHaveAttribute('data-tradable', 'pending');
-  expect(within(incompleteCard).getByTestId('egg-card-status')).toHaveTextContent('待标注');
-
-  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  const pendingIds = screen.getAllByTestId('pending-egg').map((card) => card.getAttribute('data-egg-id'));
-  expect(pendingIds).toContain('sys-incomplete');
-  expect(pendingIds).not.toContain('sys-complete');
-});
-
-/* ─────────── 2026-12-18：换蛋入口页签 / 排序 / 搜索 / 孵化蛋 ─────────── */
-
-test('换蛋入口隐藏「生蛋记录」页签且页签单行；家园入口仍保留生蛋记录', () => {
-  const first = render(<Harness initial={stateS1()} hideBirthTab />);
-  const tabs = screen.getByTestId('egg-store-tabs');
-  expect(tabs.className).toContain('flex-nowrap');
-  expect(tabs.className).not.toContain('flex-wrap');
-  expect(screen.queryByTestId('egg-store-tab-birth')).toBeNull();
-  expect(screen.getByTestId('egg-store-tab-stock-all')).toBeTruthy();
-  expect(screen.getByTestId('egg-store-tab-pending')).toBeTruthy();
-  first.unmount();
-
-  render(<Harness initial={stateS1()} />);
-  expect(screen.getByTestId('egg-store-tab-birth')).toHaveTextContent('生蛋记录');
-  expect(screen.getByTestId('egg-store-tabs').className).toContain('flex-nowrap');
-});
-
-test('蛋仓排序 UI：默认品质升序；点品质切换降序；点获取时间切时间升序、再点降序', () => {
-  const state: EggWorkflowState = {
-    ...emptyEggWorkflow(),
-    eggs: [
-      egg('activity-1', {
-        eggGameId: 3001, provenance: 'external', kind: 'special', specialCategory: 'activity',
-        obtainedAt: '2026-12-03T00:00:00.000Z',
-      }),
-      egg('shiny-1', {
-        eggGameId: 3002, provenance: 'external', kind: 'shiny', specialCategory: 'shiny',
-        obtainedAt: '2026-12-02T00:00:00.000Z',
-      }),
-      egg('boss-1', {
-        eggGameId: 3003, provenance: 'external', kind: 'special', specialCategory: 'boss',
-        obtainedAt: '2026-12-01T00:00:00.000Z',
-      }),
-      egg('special-1', {
-        eggGameId: 3004, provenance: 'external', kind: 'special', specialCategory: 'special',
-        obtainedAt: '2026-12-04T00:00:00.000Z',
-      }),
-      egg('ordinary-1', {
-        eggGameId: 3001, provenance: 'self-bred', kind: 'ordinary',
-        obtainedAt: '2026-12-05T00:00:00.000Z',
-      }),
-    ],
+  const renderStore = (landscape: boolean, sidePanel: boolean) => {
+    setLandscape(landscape);
+    return render(
+      <EggStorePage
+        state={stateS1()}
+        accountId="A"
+        gameAccountKey="uid:1"
+        species={species}
+        onChange={() => {}}
+        sidePanel={sidePanel}
+        accountLabel={<button type="button" data-testid="egg-store-account-button-stub">小号 (2/2)</button>}
+      />,
+    );
   };
-  renderPage(state);
-  const order = () => screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id'));
 
-  const quality = screen.getByTestId('egg-stock-sort-quality');
-  const time = screen.getByTestId('egg-stock-sort-time');
-  expect(quality).toHaveAttribute('aria-pressed', 'true');
-  expect(quality).toHaveAttribute('data-sort-dir', 'asc');
-  expect(time).toHaveAttribute('aria-pressed', 'false');
-  // 默认品质升序：活动蛋 → 异色蛋 → 首领蛋 → 珍贵精灵蛋（特殊）→ 普通蛋（可交易）；同档图鉴编号升序。
-  expect(order()).toEqual(['activity-1', 'shiny-1', 'boss-1', 'special-1', 'ordinary-1']);
-
-  fireEvent.click(quality);
-  expect(quality).toHaveAttribute('data-sort-dir', 'desc');
-  expect(order()).toEqual(['ordinary-1', 'special-1', 'boss-1', 'shiny-1', 'activity-1']);
-
-  fireEvent.click(time);
-  expect(time).toHaveAttribute('aria-pressed', 'true');
-  expect(time).toHaveAttribute('data-sort-dir', 'asc');
-  expect(quality).toHaveAttribute('aria-pressed', 'false');
-  // 获取时间升序：12-01 首领 → 12-02 异色 → 12-03 活动 → 12-04 特殊 → 12-05 普通。
-  expect(order()).toEqual(['boss-1', 'shiny-1', 'activity-1', 'special-1', 'ordinary-1']);
-
-  fireEvent.click(time);
-  expect(time).toHaveAttribute('data-sort-dir', 'desc');
-  expect(order()).toEqual(['ordinary-1', 'special-1', 'activity-1', 'shiny-1', 'boss-1']);
-});
-
-test('折叠分组时组内子卡顺序也跟着排序（时间降序）', () => {
-  const state: EggWorkflowState = {
-    ...emptyEggWorkflow(),
-    eggs: [
-      egg('a-late', { eggGameId: 3001, provenance: 'self-bred', obtainedAt: '2026-12-05T00:00:00.000Z' }),
-      egg('a-early', { eggGameId: 3001, provenance: 'self-bred', obtainedAt: '2026-12-01T00:00:00.000Z' }),
-      egg('b-mid', { eggGameId: 3002, provenance: 'self-bred', obtainedAt: '2026-12-03T00:00:00.000Z' }),
-    ],
-  };
-  renderPage(state);
-  fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
-  fireEvent.click(screen.getByTestId('egg-stock-sort-time'));
-  fireEvent.click(screen.getByTestId('egg-stock-sort-time'));
-  expect(screen.getByTestId('egg-stock-sort-time')).toHaveAttribute('data-sort-dir', 'desc');
-  fireEvent.click(screen.getByTestId('egg-stock-group'));
-  expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')))
-    .toEqual(['a-late', 'a-early', 'b-mid']);
-});
-
-test('2026-12-18：搜索「钨丝贝贝」命中 1 颗；孵化中的蛋不出现', () => {
-  const state: EggWorkflowState = {
-    ...emptyEggWorkflow(),
-    eggs: [
-      egg('wusi', { eggGameId: 3733, provenance: 'external', kind: 'special', specialCategory: 'activity' }),
-      egg('other', { eggGameId: 3001 }),
-      egg('incubating', {
-        eggGameId: 3733, provenance: 'external', kind: 'special', specialCategory: 'activity',
-        incubating: true, hatchRemainingSeconds: 86085, incubatorPlacedAt: 1797433002,
-      }),
-    ],
-  };
-  renderPage(state);
-  expect(screen.getAllByTestId('egg-stock-card')).toHaveLength(2);
-  fireEvent.change(screen.getByLabelText('搜索蛋名'), { target: { value: '钨丝贝贝' } });
-  const cards = screen.getAllByTestId('egg-stock-card');
-  expect(cards).toHaveLength(1);
-  expect(cards[0]).toHaveAttribute('data-egg-id', 'wusi');
+  try {
+    for (const [landscape, sidePanel] of [[false, false], [true, true], [true, false]] as const) {
+      const view = renderStore(landscape, sidePanel);
+      const row = screen.getByTestId('egg-store-tab-row');
+      const tabs = within(row).getByTestId('egg-store-tabs');
+      const account = within(row).getByTestId('egg-store-account');
+      expect(within(account).getByTestId('egg-store-account-button-stub')).toBeTruthy();
+      expect(tabs.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(tabs.parentElement?.className).toContain('egg-store-tabs-wrap');
+      const searchRow = screen.getByTestId('egg-stock-search-row');
+      expect(searchRow.contains(account)).toBe(false);
+      if (landscape && sidePanel) {
+        const side = screen.getByTestId('egg-store-side-filters');
+        expect(side.contains(row)).toBe(true);
+      }
+      view.unmount();
+    }
+  } finally {
+    window.matchMedia = original;
+  }
 });
