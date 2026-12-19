@@ -5,6 +5,7 @@ import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../..
 import { countOnShelf } from '../market/tradable';
 import { pendingLabelEggIds } from '../../shared/eggLabeling';
 import { stockEggsOf } from '../plan/eggStoreView';
+import { eggStoreOverlayKey, writeEggStoreOverlay } from '../plan/eggStoreOverlay';
 import { resetProfileEggCacheForTest, useProfileTodos } from './useProfileTodos';
 
 vi.mock('../../api/eggMatching', () => ({ getEggMatching: vi.fn() }));
@@ -127,6 +128,30 @@ test('RV-125：eggPending 走 pendingLabelEggIds、eggTotal 走 stockEggsOf，�
   expect(result.current.eggPending).toBe(1);
   expect(result.current.eggTotal).toBe(2);
   expect(result.current.eggTotal).toBe(stockEggsOf(mixed, ACCOUNT, 'uid:1').length);
+});
+
+test('2026-12-19 我的页蛋仓数字读同一份 canonical 状态：本机 overlay 标注后待标注减少', async () => {
+  const pending = egg('overlay-pending', {
+    listed: false, labelSource: 'unknown', confidence: 'unknown',
+    nature: '', body: 'unknown', voice: 'unknown', parents: undefined,
+  });
+  mockedGet.mockResolvedValueOnce({ version: 1, state: { ...emptyEggWorkflow(), eggs: [pending] } });
+  writeEggStoreOverlay(eggStoreOverlayKey(GROUP, ACCOUNT), {
+    eggs: {
+      'overlay-pending': {
+        id: 'overlay-pending', nature: '开朗', body: '大块头', voice: '婉转声',
+        labelSource: 'manual', confidence: 'manual',
+        parents: {
+          mother: { id: 'm', gameId: 3001, name: '母', nature: '开朗', body: '大块头', voice: '婉转声' },
+        },
+      },
+    },
+    birthChanged: {},
+    birthDeleted: [],
+  });
+  const { result } = renderHook(() => useProfileTodos(ACCOUNT, new Set(), []));
+  await waitFor(() => expect(result.current.eggTotal).toBe(1));
+  expect(result.current.eggPending).toBe(0);
 });
 
 describe('useProfileTodos · 货架数字稳定', () => {

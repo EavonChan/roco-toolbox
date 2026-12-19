@@ -11,9 +11,11 @@ import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
  *
  * 只存**用户改过的蛋**和**改过/删掉的生蛋记录**，不复制整份状态。
  */
+export type EggOverlayPatch = Partial<Omit<WorkflowEgg, 'id'>> & { id: string };
+
 export interface EggStoreOverlay {
-  /** 蛋 id → 用户改过的整颗蛋（写回时覆盖同 id）。 */
-  eggs: Record<string, WorkflowEgg>;
+  /** 蛋 id → 用户改过的字段（只存差异，不存整颗蛋，避免覆盖服务端字段）。 */
+  eggs: Record<string, EggOverlayPatch>;
   /** 生蛋记录 id → 改过的整条记录（目前只有 matchedEggId）。 */
   birthChanged: Record<string, BirthRecord>;
   /** 用户删掉的生蛋记录 id（服务端还没有删记录动作，先本地隐藏）。 */
@@ -25,11 +27,46 @@ export const EMPTY_OVERLAY: EggStoreOverlay = { eggs: {}, birthChanged: {}, birt
 const MAX_EGGS = 800;
 const MAX_BIRTH = 800;
 
+const OVERLAY_EGG_KEYS = [
+  'nature', 'body', 'voice', 'greenNest', 'parents', 'chuanwo', 'labelSource', 'confidence', 'listed',
+] as const;
+const LEGACY_FULL_MARKERS = new Set(['accountId', 'gameAccountKey', 'eggGameId', 'status', 'location', 'provenance', 'kind']);
+
+const jsonEqual = (a: unknown, b: unknown): boolean => {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+};
+
+const isLegacyFullPatch = (patch: EggOverlayPatch): boolean =>
+  Object.keys(patch).some((key) => LEGACY_FULL_MARKERS.has(key));
+
+/** 旧版 overlay 存了整颗蛋；只允许补回标注字段，服务端管理的字段一律以服务端为准。 */
 export function applyEggStoreOverlay(state: EggWorkflowState, overlay: EggStoreOverlay): EggWorkflowState {
-  const eggPatch = overlay.eggs;
   const deleted = new Set(overlay.birthDeleted);
   const changed = overlay.birthChanged;
-  const eggs = state.eggs.map((egg) => eggPatch[egg.id] ? { ...egg, ...eggPatch[egg.id] } : egg);
+  const eggs = state.eggs.map((egg) => {
+    const patch = overlay.eggs[egg.id];
+    if (!patch) return egg;
+    const legacyFull = isLegacyFullPatch(patch);
+    const merged: Record<string, unknown> = { ...egg };
+    let changedEgg = false;
+    for (const key of OVERLAY_EGG_KEYS) {
+      if (key === 'listed') {
+        // listed 由服务端挂单 / 批量挂出接口管：旧整颗蛋不覆盖；服务端已挂出时也不允许旧本地 false 覆盖。
+        if (legacyFull || egg.listed === true) continue;
+      }
+      if (!(key in patch)) continue;
+      const value = (patch as Record<string, unknown>)[key];
+      if (!jsonEqual(value, (egg as unknown as Record<string, unknown>)[key])) {
+        merged[key] = value;
+        changedEgg = true;
+      }
+    }
+    return changedEgg ? merged as unknown as WorkflowEgg : egg;
+  });
   const birthLog = state.birthLog
     ?.filter((record) => !deleted.has(record.id))
     .map((record) => changed[record.id] ? { ...record, ...changed[record.id] } : record);
@@ -63,8 +100,18 @@ export function mergeEggStoreOverlay(
   for (const egg of next.eggs) {
     const before = baseEggs.get(egg.id);
     if (!before) continue;
-    if (json(before) === json(egg)) continue;
-    eggs[egg.id] = egg;
+    const patch: Record<string, unknown> = { id: egg.id };
+    let changed = false;
+    for (const key of OVERLAY_EGG_KEYS) {
+      const beforeValue = (before as unknown as Record<string, unknown>)[key];
+      const nextValue = (egg as unknown as Record<string, unknown>)[key];
+      if (!jsonEqual(beforeValue, nextValue)) {
+        patch[key] = nextValue;
+        changed = true;
+      }
+    }
+    if (changed) eggs[egg.id] = patch as EggOverlayPatch;
+    else delete eggs[egg.id];
   }
   const birthChanged = { ...previous.birthChanged };
   const birthDeleted = new Set(previous.birthDeleted);
@@ -90,6 +137,77 @@ export function mergeEggStoreOverlay(
 
 export function eggStoreOverlayKey(groupId: string, accountId: string): string {
   return `roco.eggStoreOverlay.v1:${groupId}:${accountId}`;
+}
+
+const overlayListeners = new Set<() => void>();
+
+/** 订阅本机 overlay 的变化（写入 / 清理 / 合并后通知，Hub 用来即时刷新 canonical 状态）。 */
+export function subscribeEggStoreOverlay(listener: () => void): () => void {
+  overlayListeners.add(listener);
+  return () => { overlayListeners.delete(listener); };
+}
+
+function notifyEggStoreOverlay(): void {
+  for (const listener of [...overlayListeners]) {
+    try {
+      listener();
+    } catch {
+      // 单个订阅者出错不影响其它页面区域
+    }
+  }
+}
+
+/** 服务端确认写入后，只清掉已同步的本地字段；其它未同步字段（如本地挂出）继续保留。 */
+export function clearEggOverlayFields(
+  overlay: EggStoreOverlay,
+  eggIds: readonly string[],
+  fields: readonly string[] = OVERLAY_EGG_KEYS,
+): EggStoreOverlay {
+  const ids = new Set(eggIds);
+  const fieldSet = new Set(fields);
+  const eggs = { ...overlay.eggs };
+  let changed = false;
+  for (const id of ids) {
+    const patch = eggs[id];
+    if (!patch) continue;
+    const next = { ...patch } as EggOverlayPatch & Record<string, unknown>;
+    let removed = false;
+    for (const field of fieldSet) {
+      if (field === 'id' || !(field in next)) continue;
+      delete next[field];
+      removed = true;
+    }
+    if (!removed) continue;
+    changed = true;
+    if (Object.keys(next).every((key) => key === 'id')) delete eggs[id];
+    else eggs[id] = next;
+  }
+  return changed ? { ...overlay, eggs } : overlay;
+}
+
+/** base（服务端 / 快照派生）已经追上本地值的字段，从 overlay 清掉，避免旧值长期压住服务端。 */
+export function reconcileEggOverlayWithBase(overlay: EggStoreOverlay, base: EggWorkflowState): EggStoreOverlay {
+  const baseById = new Map(base.eggs.map((egg) => [egg.id, egg] as const));
+  const eggs = { ...overlay.eggs };
+  let changed = false;
+  for (const [id, patch] of Object.entries(overlay.eggs)) {
+    const baseEgg = baseById.get(id);
+    if (!baseEgg) continue;
+    const next = { ...patch } as EggOverlayPatch & Record<string, unknown>;
+    let removed = false;
+    for (const key of OVERLAY_EGG_KEYS) {
+      if (!(key in next)) continue;
+      if (jsonEqual(next[key], (baseEgg as unknown as Record<string, unknown>)[key])) {
+        delete next[key];
+        removed = true;
+      }
+    }
+    if (!removed) continue;
+    changed = true;
+    if (Object.keys(next).every((key) => key === 'id')) delete eggs[id];
+    else eggs[id] = next;
+  }
+  return changed ? { ...overlay, eggs } : overlay;
 }
 
 function storageOf(): Pick<Storage, 'getItem' | 'setItem'> | null {
@@ -134,20 +252,20 @@ export function writeEggStoreOverlay(
   overlay: EggStoreOverlay,
   storage: Pick<Storage, 'setItem'> | null = storageOf(),
 ): void {
-  if (!storage) return;
   try {
-    storage.setItem(key, JSON.stringify(overlay));
+    if (storage) storage.setItem(key, JSON.stringify(overlay));
   } catch {
     // 隐私模式 / 配额满：本次仍然生效，只是下次进页面不记得
   }
+  notifyEggStoreOverlay();
 }
 
 /** 只在测试里用：清掉某个 key，避免用例互相影响。 */
 export function clearEggStoreOverlay(key: string, storage: Pick<Storage, 'setItem'> | null = storageOf()): void {
-  if (!storage) return;
   try {
-    storage.setItem(key, JSON.stringify(EMPTY_OVERLAY));
+    if (storage) storage.setItem(key, JSON.stringify(EMPTY_OVERLAY));
   } catch {
     // ignore
   }
+  notifyEggStoreOverlay();
 }

@@ -141,15 +141,27 @@ function individualBonusesOf(value: unknown): { name: string; value: number }[] 
   });
   return list.length ? list : undefined;
 }
+function optionalParentNumber(value: unknown, min?: number, max?: number): number | null | undefined {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('亲本数值无效');
+  if ((min !== undefined && value < min) || (max !== undefined && value > max)) throw new Error('亲本数值无效');
+  return value;
+}
 function parentInfoOf(value: unknown): EggParentInfo {
   const raw = record(value);
   // gameId 允许 0：抓包只拿到名字/窝时仍保留父母展示，不伪造物种。
   if (!Number.isSafeInteger(raw.gameId) || Number(raw.gameId) < 0) throw new Error('亲本物种无效');
   const bonuses = individualBonusesOf(raw.individualBonuses);
+  const voiceDb = optionalParentNumber(raw.voiceDb);
+  const heightPercent = optionalParentNumber(raw.heightPercent, 0, 100);
+  const weightPercent = optionalParentNumber(raw.weightPercent, 0, 100);
   return { id: str(raw.id), gameId: Number(raw.gameId),
     name: typeof raw.name === 'string' ? raw.name.slice(0, 80) : '',
     nature: typeof raw.nature === 'string' ? raw.nature.slice(0, 32) : '',
     body: isDemandBody(raw.body) ? raw.body : '', voice: isDemandVoice(raw.voice) ? raw.voice : '',
+    ...(voiceDb !== undefined ? { voiceDb } : {}),
+    ...(heightPercent !== undefined ? { heightPercent } : {}),
+    ...(weightPercent !== undefined ? { weightPercent } : {}),
     ...(bonuses ? { individualBonuses: bonuses } : {}),
     ...(typeof raw.nestName === 'string' && raw.nestName ? { nestName: raw.nestName.slice(0, 40) } : {}),
     ...(raw.academy === true ? { academy: true } : {}) };
@@ -168,11 +180,12 @@ function claimBackupOf(value: unknown): { nature: string; body: EggRecord['body'
 function parentsOf(value: unknown): EggParentsInfo | undefined {
   if (value == null) return undefined;
   const raw = record(value);
-  const mother = raw.mother == null ? undefined : parentInfoOf(raw.mother);
+  const mothers = raw.mother == null ? undefined : parentInfoOf(raw.mother);
   const fathers = Array.isArray(raw.fathers) ? raw.fathers.slice(0, 4).map(parentInfoOf) : [];
-  if (!mother && !fathers.length) throw new Error('亲本信息无效');
+  if (!mothers && !fathers.length) throw new Error('亲本信息无效');
   if (new Set(fathers.map(father => father.id)).size !== fathers.length) throw new Error('亲本信息重复');
-  return { ...(mother ? { mother } : {}), ...(fathers.length ? { fathers } : {}),
+  if (mothers && fathers.some(father => father.id === mothers.id)) throw new Error('亲本信息重复');
+  return { ...(mothers ? { mother: mothers } : {}), ...(fathers.length ? { fathers } : {}),
     confirmed: raw.confirmed === true, stale: raw.stale === true };
 }
 function normalizeEgg(value: unknown, accountId: string, gameAccountKey: string, capture = false): WorkflowEgg {
@@ -549,6 +562,9 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
           // 用户改过的属性不能被下一次采集覆盖，来源保持 manual。
           egg.nature = before.nature; egg.body = before.body; egg.voice = before.voice;
           egg.greenNest = before.greenNest;
+          // 手动写回的父母 / 串窝标记同样是用户标注，后续采集不能把它们清掉。
+          if (before.parents) egg.parents = before.parents;
+          if (before.chuanwo === true) egg.chuanwo = true;
           egg.labelSource = 'manual'; egg.confidence = 'manual';
         } else {
           // Missing captured attributes do not erase the user's label.
@@ -664,13 +680,25 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
       return state;
     }
     if (action.type === 'label-parents') {
-      const mother = parentInfoOf(record(action.mother));
-      const father = parentInfoOf(record(action.father));
-      if (mother.id === father.id) throw new Error('父母不能是同一只');
-      egg.parents = { mother, fathers: [father], confirmed: false };
+      let nextParents: EggParentsInfo | undefined;
+      if (action.parents !== undefined) {
+        nextParents = parentsOf(action.parents);
+        if (!nextParents) throw new Error('亲本信息无效');
+      } else {
+        const mother = parentInfoOf(record(action.mother));
+        const father = parentInfoOf(record(action.father));
+        if (mother.id === father.id) throw new Error('父母不能是同一只');
+        nextParents = { mother, fathers: [father], confirmed: false };
+      }
+      if (action.greenNest !== undefined && typeof action.greenNest !== 'boolean') throw new Error('绿窝标注无效');
+      if (action.chuanwo !== undefined && typeof action.chuanwo !== 'boolean') throw new Error('串窝标注无效');
+      egg.parents = nextParents;
       egg.labelSource = 'manual';
       egg.confidence = 'manual';
-      if (egg.greenNest === undefined) egg.greenNest = hasAcademyParent(egg.parents);
+      if (typeof action.greenNest === 'boolean') egg.greenNest = action.greenNest;
+      else if (egg.greenNest === undefined) egg.greenNest = hasAcademyParent(egg.parents);
+      if (action.chuanwo === true) egg.chuanwo = true;
+      else if (action.chuanwo === false) delete egg.chuanwo;
       return state;
     }
     // claim-egg：保留家蛋 id / 父母 / 自产，补上背包的时间、蛋重、蛋高、性格。
@@ -714,6 +742,12 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
       if (typeof action.nature !== 'string' || action.nature.length > 32 || !isDemandBody(action.body) || !isDemandVoice(action.voice)) throw new Error('标注无效');
       if (action.greenNest !== undefined && typeof action.greenNest !== 'boolean') throw new Error('绿窝标注无效');
       if (action.type === 'label') {
+        let nextParents: EggParentsInfo | undefined;
+        if (action.parents !== undefined) {
+          nextParents = parentsOf(action.parents);
+          if (!nextParents) throw new Error('亲本信息无效');
+        }
+        if (action.chuanwo !== undefined && typeof action.chuanwo !== 'boolean') throw new Error('串窝标注无效');
         const egg = ownEgg(state, actor, str(action.id));
         available(egg);
         Object.assign(egg, {
@@ -721,6 +755,14 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
           ...(action.greenNest === undefined ? {} : { greenNest: action.greenNest }),
           confidence: 'manual', labelSource: 'manual',
         });
+        if (nextParents) {
+          egg.parents = nextParents;
+          if (action.greenNest === undefined && egg.greenNest === undefined) {
+            egg.greenNest = hasAcademyParent(nextParents);
+          }
+        }
+        if (action.chuanwo === true) egg.chuanwo = true;
+        else if (action.chuanwo === false) delete egg.chuanwo;
       } else {
         /**
          * 「标注所有同类蛋」的作用域 = 当前账号 + 当前游戏角色（`gameAccountKey`）+ 同物种（R4-10）。
@@ -738,7 +780,16 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
         const matched = state.eggs.filter(egg => egg.accountId === actor && egg.eggGameId === Number(action.eggGameId) &&
           (role === undefined || egg.gameAccountKey === role));
         if (!matched.length) throw new Error('同类蛋不存在');
-        const editable = matched.filter(canCirculateEgg);
+        let idFilter: Set<string> | undefined;
+        if (action.ids !== undefined) {
+          if (!Array.isArray(action.ids) || action.ids.length > 2000 ||
+              action.ids.some(id => typeof id !== 'string' || !id || id.length > 1024)) {
+            throw new Error('标注范围无效');
+          }
+          idFilter = new Set(action.ids);
+        }
+        const editable = matched.filter(egg => canCirculateEgg(egg) &&
+          (idFilter === undefined || idFilter.has(egg.id)));
         // 一颗都改不了：不写库、不推进版本（空操作；服务端按 next === previous 判定）。
         if (!editable.length) return previous;
         for (const egg of editable) {

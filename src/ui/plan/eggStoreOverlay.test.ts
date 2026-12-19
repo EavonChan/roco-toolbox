@@ -98,3 +98,37 @@ test('localStorage 往返：坏数据退回空叠加层', () => {
   store.set(key, '{bad json');
   expect(readEggStoreOverlay(key, storage)).toEqual(EMPTY_OVERLAY);
 });
+
+test('2026-12-19 merge 只保存用户改动的字段，不把 listed/status/leftHomeAt/firstSeenAt 整颗带进 overlay', () => {
+  const base = stateOf({ eggs: [egg('a', { listed: false, status: 'available', firstSeenAt: 11, leftHomeAt: 22 })] });
+  const next = stateOf({
+    eggs: [{ ...base.eggs[0], nature: '平和', labelSource: 'manual', confidence: 'manual' }],
+  });
+  const overlay = mergeEggStoreOverlay(EMPTY_OVERLAY, base, next);
+  expect(overlay.eggs.a).toMatchObject({ id: 'a', nature: '平和', labelSource: 'manual', confidence: 'manual' });
+  expect(overlay.eggs.a).not.toHaveProperty('listed');
+  expect(overlay.eggs.a).not.toHaveProperty('status');
+  expect(overlay.eggs.a).not.toHaveProperty('leftHomeAt');
+  expect(overlay.eggs.a).not.toHaveProperty('firstSeenAt');
+});
+
+test('2026-12-19 旧整颗蛋 overlay 不覆盖服务端 listed/status/leftHomeAt/firstSeenAt，只补标注字段', () => {
+  const base = stateOf({
+    eggs: [egg('a', { listed: true, status: 'reserved', firstSeenAt: 99, leftHomeAt: 88 })],
+  });
+  const legacyOverlay = {
+    eggs: {
+      a: egg('a', {
+        nature: '旧标注', labelSource: 'manual', confidence: 'manual',
+        listed: false, status: 'available', firstSeenAt: 1, leftHomeAt: 2,
+      }),
+    },
+    birthChanged: {},
+    birthDeleted: [],
+  };
+  const applied = applyEggStoreOverlay(base, legacyOverlay);
+  expect(applied.eggs[0]).toMatchObject({
+    nature: '旧标注', labelSource: 'manual', confidence: 'manual',
+    listed: true, status: 'reserved', firstSeenAt: 99, leftHomeAt: 88,
+  });
+});
