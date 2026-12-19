@@ -859,3 +859,94 @@ test('stock-backfill 不碰家园蛋', () => {
   }, 2);
   expect(next).toBe(base);
 });
+
+test('2026-12-19 manual label writes full parents/high-weight/voiceDb/greenNest/chuanwo and survives stock sync', () => {
+  const parents = {
+    mother: {
+      id: 'm1', gameId: 3062, name: '小独角兽', nature: '固执', body: '大块头', voice: '+100',
+      voiceDb: 100, heightPercent: 51.16, weightPercent: 98.21,
+      academy: true, nestName: '学院小窝', individualBonuses: [{ name: '生命', value: 9 }, { name: '物攻', value: 8 }],
+    },
+    fathers: [{
+      id: 'f1', gameId: 3744, name: '火红尾', nature: '固执', body: '大块头', voice: '+100',
+      voiceDb: 98, heightPercent: 50, weightPercent: 98.13, nestName: '普通小窝',
+    }],
+    confirmed: true,
+    stale: false,
+  };
+  let state = sync(initial(), 'a', 'egg-full', 3062);
+  state.eggs[0].listed = true;
+  state = applyEggAction(state, 'g', 'a', {
+    type: 'label', id: 'egg-full', nature: '固执', body: '大块头', voice: '+100',
+    greenNest: true, parents, chuanwo: true,
+  }, 2);
+  expect(state.eggs[0]).toMatchObject({
+    nature: '固执', body: '大块头', voice: '+100', greenNest: true,
+    labelSource: 'manual', confidence: 'manual', chuanwo: true, listed: true, status: 'available',
+  });
+  expect(state.eggs[0].parents).toEqual(parents);
+
+  state = applyEggAction(state, 'g', 'a', {
+    type: 'stock-sync', gameAccountKey: 'uid:1', capturedAt: 2, complete: true,
+    eggs: [{ ...stock('egg-full', 3062), parents: {
+      mother: { id: 'm1', gameId: 3062, name: '', nature: '', body: '', voice: '' }, confirmed: true,
+    } }],
+  }, 3);
+  expect(state.eggs[0]).toMatchObject({
+    labelSource: 'manual', chuanwo: true, greenNest: true, nature: '固执',
+  });
+  expect(state.eggs[0].parents).toEqual(parents);
+});
+
+test('2026-12-19 label-parents keeps full parent fields and optional greenNest/chuanwo', () => {
+  const mother = {
+    id: 'm1', gameId: 3062, name: '小独角兽', nature: '固执', body: '大块头', voice: '+100',
+    voiceDb: 100, heightPercent: 51.16, weightPercent: 98.21, academy: true, nestName: '学院小窝',
+    individualBonuses: [{ name: '生命', value: 9 }],
+  };
+  const father = {
+    id: 'f1', gameId: 3744, name: '火红尾', nature: '固执', body: '大块头', voice: '+100',
+    voiceDb: 98, heightPercent: 50, weightPercent: 98.13, nestName: '普通小窝',
+  };
+  let state = sync(initial(), 'a', 'egg-parents', 3062);
+  state = applyEggAction(state, 'g', 'a', {
+    type: 'label-parents', id: 'egg-parents', mother, father, greenNest: true, chuanwo: true,
+  }, 2);
+  expect(state.eggs[0]).toMatchObject({
+    labelSource: 'manual', confidence: 'manual', greenNest: true, chuanwo: true,
+  });
+  expect(state.eggs[0].parents).toMatchObject({
+    mother, fathers: [father], confirmed: false,
+  });
+});
+
+test('2026-12-19 label rejects invalid parent measure values and missing identity', () => {
+  const state = sync(initial(), 'a', 'egg-invalid', 3062);
+  const base = { type: 'label', id: 'egg-invalid', nature: '固执', body: '大块头', voice: '+100' };
+  const mother = { id: 'm', gameId: 3062, name: '', nature: '固执', body: '大块头', voice: '+100' };
+  expect(() => applyEggAction(state, 'g', 'a', {
+    ...base, parents: { mother: { ...mother, heightPercent: 120 } },
+  }, 2)).toThrow(/亲本/);
+  expect(() => applyEggAction(state, 'g', 'a', {
+    ...base, parents: { mother: { ...mother, weightPercent: 'bad' } },
+  }, 2)).toThrow(/亲本/);
+  expect(() => applyEggAction(state, 'g', 'a', {
+    ...base, parents: { mother: { ...mother, id: '' } },
+  }, 2)).toThrow();
+  expect(() => applyEggAction(state, 'g', 'a', {
+    ...base, parents: { mother: { ...mother, gameId: -1 } },
+  }, 2)).toThrow();
+});
+
+test('2026-12-19 label-many with ids only updates the requested eggs', () => {
+  let state = applyEggAction(initial(), 'g', 'a', {
+    type: 'stock-sync', gameAccountKey: 'uid:1', capturedAt: 1, complete: true,
+    eggs: [stock('one', 3227), stock('two', 3227)],
+  }, 1);
+  state = applyEggAction(state, 'g', 'a', {
+    type: 'label-many', eggGameId: 3227, gameAccountKey: 'uid:1', ids: ['one'],
+    nature: '冷静/平和', body: '大块头', voice: '婉转声',
+  }, 2);
+  expect(state.eggs.find(egg => egg.id === 'one')).toMatchObject({ nature: '冷静/平和', labelSource: 'manual' });
+  expect(state.eggs.find(egg => egg.id === 'two')).toMatchObject({ nature: '固执', labelSource: 'unknown' });
+});

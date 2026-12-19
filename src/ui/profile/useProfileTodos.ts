@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getEggMatching } from '../../api/eggMatching';
+import type { AccountSnapshot } from '../../domain/parseBackup';
 import { pendingLabelEggIds } from '../../shared/eggLabeling';
-import { stockEggsOf } from '../plan/eggStoreView';
+import { deriveEggStoreState, stockEggsOf } from '../plan/eggStoreView';
+import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay, subscribeEggStoreOverlay } from '../plan/eggStoreOverlay';
 import type { EggWorkflowState } from '../../shared/eggWorkflow';
 import { useNearbyTargets } from '../../nearby/nearbyTargetStore';
 import { readCollectionGroupCache } from '../collectionGroupCache';
@@ -66,9 +68,12 @@ export function resetProfileEggCacheForTest(): void {
 export function useProfileTodos(
   accountId: string | null,
   pricedEggIds: ReadonlySet<string> = EMPTY_PRICED_EGG_IDS,
+  snapshots: readonly AccountSnapshot[] = [],
 ): ProfileTodos {
   const targets = useNearbyTargets();
   const serverMarket = useServerMarket(accountId);
+  const [overlayRevision, setOverlayRevision] = useState(0);
+  useEffect(() => subscribeEggStoreOverlay(() => setOverlayRevision((value) => value + 1)), []);
 
   const groupId = useMemo(() => {
     const cache = readCollectionGroupCache(accountId);
@@ -131,27 +136,38 @@ export function useProfileTodos(
     };
   }, [accountId, groupId]);
 
+  /** 与蛋仓/货架/集市同一份 canonical 状态：服务端读取 → 本机快照派生 → 未同步 overlay。 */
+  const viewedState = useMemo(() => {
+    if (!eggState) return null;
+    const derived = accountId && snapshots.length
+      ? deriveEggStoreState(eggState, snapshots, accountId).state
+      : eggState;
+    return accountId && groupId
+      ? applyEggStoreOverlay(derived, readEggStoreOverlay(eggStoreOverlayKey(groupId, accountId)))
+      : derived;
+  }, [eggState, snapshots, accountId, groupId, overlayRevision]);
+
   // 待标注：同一份蛋仓快照里按角色算（取数失败保留 null，不写 0）。
   const eggPending = useMemo(() => {
-    if (!eggState || !accountId) return null;
-    const mine = eggState.eggs.filter((egg) => egg.accountId === accountId);
+    if (!viewedState || !accountId) return null;
+    const mine = viewedState.eggs.filter((egg) => egg.accountId === accountId);
     const keys = [...new Set(mine.map((egg) => egg.gameAccountKey).filter(Boolean))];
     return keys.reduce(
-      (sum, key) => sum + pendingLabelEggIds(eggState, accountId, key).length,
+      (sum, key) => sum + pendingLabelEggIds(viewedState, accountId, key).length,
       0,
     );
-  }, [eggState, accountId]);
+  }, [viewedState, accountId]);
 
   // 蛋仓总颗数：与 eggPending 同样遍历本账号角色 keys，按蛋仓库存口径累加（孵化装置不计）。
   const eggTotal = useMemo(() => {
-    if (!eggState || !accountId) return null;
-    const mine = eggState.eggs.filter((egg) => egg.accountId === accountId);
+    if (!viewedState || !accountId) return null;
+    const mine = viewedState.eggs.filter((egg) => egg.accountId === accountId);
     const keys = [...new Set(mine.map((egg) => egg.gameAccountKey).filter(Boolean))];
     return keys.reduce(
-      (sum, key) => sum + stockEggsOf(eggState, accountId, key).length,
+      (sum, key) => sum + stockEggsOf(viewedState, accountId, key).length,
       0,
     );
-  }, [eggState, accountId]);
+  }, [viewedState, accountId]);
 
   // 在售：服务端有快照时读同一份在售记录；否则退回「蛋仓快照 + 本机价格」兜底。
   const eggListed = useMemo(() => {
@@ -159,9 +175,9 @@ export function useProfileTodos(
       return (serverMarket.listings ?? []).filter((listing) =>
         listing.accountId === accountId && listing.status === 'active').length;
     }
-    if (!eggState || !accountId) return null;
-    return countOnShelf(eggState.eggs, pricedEggIds, accountId);
-  }, [serverMarket.loaded, serverMarket.listings, eggState, accountId, pricedEggIds]);
+    if (!viewedState || !accountId) return null;
+    return countOnShelf(viewedState.eggs, pricedEggIds, accountId);
+  }, [serverMarket.loaded, serverMarket.listings, viewedState, accountId, pricedEggIds]);
 
   const known = server.claims !== null || !accountId || !groupId;
   return {
