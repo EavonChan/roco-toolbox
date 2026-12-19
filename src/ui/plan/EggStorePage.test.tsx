@@ -1827,3 +1827,215 @@ test('2026-12-18：搜索「钨丝贝贝」命中 1 颗；孵化中的蛋不出�
   expect(cards).toHaveLength(1);
   expect(cards[0]).toHaveAttribute('data-egg-id', 'wusi');
 });
+
+/* ─────────── 2026-12-19 父母本个体值（H 档 UI 修复） ─────────── */
+
+const bonusPairPool: ParentPoolPet[] = [
+  {
+    id: 'x-m', gameId: 3002, name: '池母', gender: '母', nature: '平和', body: '大块头', voice: '婉转声',
+    voiceDb: 100, heightPercent: 100, weightPercent: 100,
+    individualBonuses: [{ name: '生命', value: 8 }, { name: '物攻', value: 9 }],
+  },
+  {
+    id: 'x-f1', gameId: 3004, name: '池父一', gender: '公', nature: '平和', body: '大块头', voice: '婉转声',
+    voiceDb: 96, heightPercent: 80, weightPercent: 90,
+    individualBonuses: [{ name: '速度', value: 10 }],
+  },
+  {
+    id: 'x-f2', gameId: 3002, name: '池父二', gender: '公', nature: '平和', body: '大块头', voice: '婉转声',
+    voiceDb: 88, heightPercent: 70, weightPercent: 60,
+    individualBonuses: [{ name: '物防', value: 7 }],
+  },
+];
+
+const bonusDetailPool: ParentPoolPet[] = parentPoolFixture.map((pet) => (
+  pet.id === 'm3'
+    ? {
+        ...pet,
+        individualBonuses: [{ name: '生命', value: 8 }, { name: '物攻', value: 9 }],
+      }
+    : pet.id === 'f1'
+      ? { ...pet, individualBonuses: [{ name: '速度', value: 10 }] }
+      : pet
+));
+
+test('AC-1 / AC-3：待标注家园配对保存时按 id 补父母 individualBonuses 与缺项/高重，写回后详情可见', () => {
+  const state: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('home-bonus', parentsOf(
+      parent('x-m', 3002, { name: '', nature: '平和', body: '大块头', voice: '婉转声', heightPercent: 66.6, weightPercent: 77.7 }),
+      [parent('x-f1', 3004, { name: '', nature: '平和', body: '大块头', voice: '婉转声' })],
+    ))],
+  };
+  let latest: EggWorkflowState | null = null;
+  render(<Harness initial={state} parentPool={bonusPairPool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getByTestId('pending-pair'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  expect(latest).not.toBeNull();
+  const saved = latest!.eggs.find((item) => item.id === 'p1')!;
+  const mother = saved.parents?.mother;
+  const father = saved.parents?.fathers?.[0];
+  expect(mother?.id).toBe('x-m');
+  expect(mother?.name).toBe('池母');
+  expect(mother?.voiceDb).toBe(100);
+  expect(mother?.heightPercent).toBe(66.6);
+  expect(mother?.weightPercent).toBe(77.7);
+  expect(mother?.individualBonuses).toEqual([{ name: '生命', value: 8 }, { name: '物攻', value: 9 }]);
+  expect(father?.id).toBe('x-f1');
+  expect(father?.name).toBe('池父一');
+  expect(father?.voiceDb).toBe(96);
+  expect(father?.heightPercent).toBe(80);
+  expect(father?.weightPercent).toBe(90);
+  expect(father?.individualBonuses).toEqual([{ name: '速度', value: 10 }]);
+  expect('listed' in (mother ?? {})).toBe(false);
+  expect('status' in (mother ?? {})).toBe(false);
+  expect(saved.nature).toBe('平和');
+  expect(saved.body).toBe('大块头');
+  expect(saved.voice).toBe('婉转声');
+  expect(saved.labelSource).toBe('manual');
+
+  cleanup();
+  render(<Harness initial={latest!} parentPool={bonusPairPool} initialSelectedId="p1" />);
+  const cards = screen.getAllByTestId('egg-detail-parent');
+  expect(within(cards[0]).getByTestId('breed-pet-stat-0')).toHaveTextContent('生命+8');
+  expect(within(cards[1]).getByTestId('breed-pet-stat-0')).toHaveTextContent('速度+10');
+});
+
+test('AC-4：多个父本逐个按 id 补个体值；pool 无匹配父母时不伪造', () => {
+  const state: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('home-multi-fathers', parentsOf(
+      parent('x-m', 3002, { name: '', heightPercent: undefined, weightPercent: undefined }),
+      [parent('x-f1', 3004, { name: '' }), parent('x-f2', 3002, { name: '' })],
+    ))],
+  };
+  let latest: EggWorkflowState | null = null;
+  render(<Harness initial={state} parentPool={bonusPairPool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getByTestId('pending-pair'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  const savedFathers = latest!.eggs.find((item) => item.id === 'p1')!.parents?.fathers ?? [];
+  expect(savedFathers.map((item) => item.id)).toEqual(['x-f1', 'x-f2']);
+  expect(savedFathers[0].individualBonuses).toEqual([{ name: '速度', value: 10 }]);
+  expect(savedFathers[1].individualBonuses).toEqual([{ name: '物防', value: 7 }]);
+
+  cleanup();
+  let noPoolLatest: EggWorkflowState | null = null;
+  const noMatch: EggWorkflowState = {
+    ...batchState(),
+    birthLog: [record('home-no-pool', parentsOf(
+      parent('missing-m', 3002, { name: '无池母' }),
+      [parent('missing-f', 3004, { name: '无池父' })],
+    ))],
+  };
+  render(<Harness initial={noMatch} parentPool={[]} onChange={(next) => { noPoolLatest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getByTestId('pending-pair'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  const unmatched = noPoolLatest!.eggs.find((item) => item.id === 'p1')!;
+  expect(unmatched.parents?.mother?.name).toBe('无池母');
+  expect(unmatched.parents?.mother?.individualBonuses).toBeUndefined();
+  expect(unmatched.parents?.fathers?.[0]?.individualBonuses).toBeUndefined();
+});
+
+test('AC-2 / AC-4：旧标注蛋详情用 parentPool 补个体值，已有个体值优先，无池仍显示 —，打开不触发 onChange', () => {
+  const oldState = stateS1();
+  const oldEgg = oldState.eggs.find((item) => item.id === 'annotated')!;
+  oldEgg.parents = parentsOf(
+    parent('m3', 3002, { name: '母三' }),
+    [parent('f1', 3002, { name: '父一' })],
+  );
+  let changes = 0;
+  render(<Harness initial={oldState} parentPool={bonusDetailPool} onChange={() => { changes += 1; }} />);
+  fireEvent.click(cardOf('annotated'));
+  const cards = screen.getAllByTestId('egg-detail-parent');
+  expect(cards).toHaveLength(2);
+  expect(within(cards[0]).getByTestId('breed-pet-stat-0')).toHaveTextContent('生命+8');
+  expect(within(cards[0]).getByTestId('breed-pet-stat-1')).toHaveTextContent('物攻+9');
+  expect(within(cards[1]).getByTestId('breed-pet-stat-0')).toHaveTextContent('速度+10');
+  expect(screen.getByTestId('egg-detail-parents').querySelector('.grid-cols-2')).not.toBeNull();
+  expect(changes).toBe(0);
+
+  cleanup();
+  const ownState = stateS1();
+  const ownEgg = ownState.eggs.find((item) => item.id === 'annotated')!;
+  ownEgg.parents = parentsOf(
+    parent('m3', 3002, { name: '母三', individualBonuses: [{ name: '生命', value: 5 }] }),
+    [parent('f1', 3002, { name: '父一', individualBonuses: [{ name: '速度', value: 4 }] })],
+  );
+  render(<Harness initial={ownState} parentPool={bonusDetailPool} />);
+  fireEvent.click(cardOf('annotated'));
+  const ownCards = screen.getAllByTestId('egg-detail-parent');
+  expect(within(ownCards[0]).getByTestId('breed-pet-stat-0')).toHaveTextContent('生命+5');
+  expect(within(ownCards[0]).queryByText('生命+8')).toBeNull();
+  expect(within(ownCards[1]).getByTestId('breed-pet-stat-0')).toHaveTextContent('速度+4');
+  expect(within(ownCards[1]).queryByText('速度+10')).toBeNull();
+
+  cleanup();
+  const noPoolState = stateS1();
+  const noPoolEgg = noPoolState.eggs.find((item) => item.id === 'annotated')!;
+  noPoolEgg.parents = parentsOf(
+    parent('m3', 3002, { name: '母三' }),
+    [parent('f1', 3002, { name: '父一' })],
+  );
+  render(<Harness initial={noPoolState} parentPool={[]} />);
+  fireEvent.click(cardOf('annotated'));
+  const noPoolCards = screen.getAllByTestId('egg-detail-parent');
+  expect(within(noPoolCards[0]).getByTestId('breed-pet-stat-0')).toHaveTextContent('—');
+  expect(within(noPoolCards[1]).getByTestId('breed-pet-stat-0')).toHaveTextContent('—');
+});
+
+test('AC-5：详情「标注此蛋」保存写回补全 parents（含 individualBonuses），保留 id/高重/绿窝/推断', () => {
+  const state = stateS1();
+  const annotated = state.eggs.find((item) => item.id === 'annotated')!;
+  annotated.parents = parentsOf(
+    parent('m3', 3002, { name: '母三', heightPercent: 66, weightPercent: 77 }),
+    [parent('f1', 3002, { name: '父一' })],
+  );
+  let latest: EggWorkflowState | null = null;
+  let changes = 0;
+  render(<Harness initial={state} parentPool={bonusDetailPool} onChange={(next) => { latest = next; changes += 1; }} />);
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-label'));
+  fireEvent.click(screen.getByTestId('egg-detail-label'));
+  expect(changes).toBe(1);
+  const saved = latest!.eggs.find((item) => item.id === 'annotated')!;
+  expect(saved.parents?.mother?.id).toBe('m3');
+  expect(saved.parents?.mother?.name).toBe('母三');
+  expect(saved.parents?.mother?.heightPercent).toBe(66);
+  expect(saved.parents?.mother?.weightPercent).toBe(77);
+  expect(saved.parents?.mother?.individualBonuses).toEqual([{ name: '生命', value: 8 }, { name: '物攻', value: 9 }]);
+  expect(saved.parents?.fathers?.[0]?.id).toBe('f1');
+  expect(saved.parents?.fathers?.[0]?.individualBonuses).toEqual([{ name: '速度', value: 10 }]);
+  expect(saved.nature).toBe('平和');
+  expect(saved.body).toBe('大块头');
+  expect(saved.voice).toBe('婉转声');
+  expect(saved.greenNest).toBe(true);
+});
+
+test('AC-3：更换亲本确认保留 parentPool 父母的 individualBonuses 与父母 id', () => {
+  const pickerPool = parentPoolFixture.map((pet) => (
+    pet.id === 'm1'
+      ? { ...pet, individualBonuses: [{ name: '生命', value: 6 }] }
+      : pet.id === 'f1'
+        ? { ...pet, individualBonuses: [{ name: '速度', value: 12 }] }
+        : pet
+  ));
+  let latest: EggWorkflowState | null = null;
+  render(<Harness initial={stateS1()} parentPool={pickerPool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(cardOf('annotated'));
+  fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+  fireEvent.click(screen.getAllByTestId('picker-mother-option').find((item) => item.getAttribute('data-parent-id') === 'm1')!);
+  fireEvent.click(screen.getAllByTestId('picker-father-option').find((item) => item.getAttribute('data-parent-id') === 'f1')!);
+  fireEvent.click(screen.getByTestId('picker-confirm'));
+  const saved = latest!.eggs.find((item) => item.id === 'annotated')!;
+  expect(saved.parents?.mother?.id).toBe('m1');
+  expect(saved.parents?.mother?.individualBonuses).toEqual([{ name: '生命', value: 6 }]);
+  expect(saved.parents?.fathers?.[0]?.id).toBe('f1');
+  expect(saved.parents?.fathers?.[0]?.individualBonuses).toEqual([{ name: '速度', value: 12 }]);
+  expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
+});
