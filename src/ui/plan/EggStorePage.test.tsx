@@ -2039,3 +2039,138 @@ test('AC-3：更换亲本确认保留 parentPool 父母的 individualBonuses 与
   expect(saved.parents?.fathers?.[0]?.individualBonuses).toEqual([{ name: '速度', value: 12 }]);
   expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
 });
+
+test('2026-12-19 真实 id 形态：parent.id 数字按 captureId 后缀匹配，保存补个体值且保留原 id，旧蛋详情同形态可显示', () => {
+  const realIdPool: ParentPoolPet[] = [
+    {
+      id: 'capture_293143_69641', gameId: 3004, name: '布是石', gender: '母', nature: '平和', body: '大块头', voice: '婉转声',
+      voiceDb: 100, heightPercent: 100, weightPercent: 100,
+      individualBonuses: [{ name: '生命', value: 8 }],
+    },
+    {
+      id: 'capture_293143_69638', gameId: 3004, name: '布是石', gender: '公', nature: '平和', body: '大块头', voice: '婉转声',
+      voiceDb: 100, heightPercent: 100, weightPercent: 100,
+      individualBonuses: [{ name: '速度', value: 10 }],
+    },
+  ];
+  const state: EggWorkflowState = {
+    ...batchState(),
+    eggs: [egg('p1', { eggGameId: 3004 })],
+    birthLog: [record('real-numeric-ids', parentsOf(
+      parent('69641', 3004, { name: '布是石', nature: '平和', body: '大块头', voice: '婉转声' }),
+      [parent('69638', 3004, { name: '布是石', nature: '平和', body: '大块头', voice: '婉转声' })],
+    ))],
+  };
+  let latest: EggWorkflowState | null = null;
+  render(<Harness initial={state} parentPool={realIdPool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getByTestId('pending-pair'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  const saved = latest!.eggs.find((item) => item.id === 'p1')!;
+  expect(saved.parents?.mother?.id).toBe('69641');
+  expect(saved.parents?.fathers?.[0]?.id).toBe('69638');
+  expect(saved.parents?.mother?.id).not.toContain('capture_');
+  expect(saved.parents?.fathers?.[0]?.id).not.toContain('capture_');
+  expect(saved.parents?.mother?.individualBonuses).toEqual([{ name: '生命', value: 8 }]);
+  expect(saved.parents?.fathers?.[0]?.individualBonuses).toEqual([{ name: '速度', value: 10 }]);
+  expect(saved.parents?.mother?.heightPercent).toBe(100);
+  expect(saved.parents?.fathers?.[0]?.weightPercent).toBe(100);
+
+  cleanup();
+  const oldState = stateS1();
+  const oldEgg = oldState.eggs.find((item) => item.id === 'annotated')!;
+  oldEgg.parents = parentsOf(
+    parent('69641', 3004, { name: '布是石' }),
+    [parent('69638', 3004, { name: '布是石' })],
+  );
+  render(<Harness initial={oldState} parentPool={realIdPool} initialSelectedId="annotated" />);
+  const cards = screen.getAllByTestId('egg-detail-parent');
+  expect(cards).toHaveLength(2);
+  expect(cards[0]).toHaveAttribute('title', '编号 69641');
+  expect(cards[1]).toHaveAttribute('title', '编号 69638');
+  expect(within(cards[0]).getByTestId('breed-pet-stat-0')).toHaveTextContent('生命+8');
+  expect(within(cards[1]).getByTestId('breed-pet-stat-0')).toHaveTextContent('速度+10');
+});
+
+test('2026-12-19 真实 id 匹配：多父逐个补、同后缀多候选按 gameId 区分，不覆盖已有 individualBonuses', () => {
+  const pool: ParentPoolPet[] = [
+    {
+      id: 'capture_1_100', gameId: 3004, name: '同后缀本号母', gender: '母', nature: '平和', body: '大块头', voice: '婉转声',
+      voiceDb: 100, heightPercent: 100, weightPercent: 100,
+      individualBonuses: [{ name: '生命', value: 8 }],
+    },
+    {
+      id: 'capture_2_100', gameId: 3002, name: '同后缀异号母', gender: '母', nature: '平和', body: '大块头', voice: '婉转声',
+      individualBonuses: [{ name: '物攻', value: 99 }],
+    },
+    {
+      id: 'capture_3_101', gameId: 3004, name: '父一', gender: '公', nature: '平和', body: '大块头', voice: '婉转声',
+      individualBonuses: [{ name: '速度', value: 10 }],
+    },
+    {
+      id: 'capture_4_102', gameId: 3004, name: '父二', gender: '公', nature: '平和', body: '大块头', voice: '婉转声',
+      individualBonuses: [{ name: '物防', value: 7 }],
+    },
+  ];
+  const state: EggWorkflowState = {
+    ...batchState(),
+    eggs: [egg('p1', { eggGameId: 3004 })],
+    birthLog: [record('suffix-multi-father', parentsOf(
+      parent('100', 3004, { name: '原始母名', individualBonuses: [{ name: '魔攻', value: 6 }] }),
+      [parent('101', 3004, { name: '原始父一' }), parent('102', 3004, { name: '原始父二' })],
+    ))],
+  };
+  let latest: EggWorkflowState | null = null;
+  render(<Harness initial={state} parentPool={pool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getByTestId('pending-pair'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  const saved = latest!.eggs.find((item) => item.id === 'p1')!;
+  expect(saved.parents?.mother?.id).toBe('100');
+  expect(saved.parents?.mother?.individualBonuses).toEqual([{ name: '魔攻', value: 6 }]);
+  expect(saved.parents?.fathers?.map((item) => item.id)).toEqual(['101', '102']);
+  expect(saved.parents?.fathers?.[0]?.individualBonuses).toEqual([{ name: '速度', value: 10 }]);
+  expect(saved.parents?.fathers?.[1]?.individualBonuses).toEqual([{ name: '物防', value: 7 }]);
+});
+
+test('2026-12-19 真实 id 匹配：同后缀且同 gameId 多候选不乱补；精确 id 原路径仍生效', () => {
+  const pool: ParentPoolPet[] = [
+    {
+      id: 'capture_alpha_200', gameId: 3004, name: '母甲', gender: '母', nature: '平和', body: '大块头', voice: '婉转声',
+      individualBonuses: [{ name: '生命', value: 8 }],
+    },
+    {
+      id: 'capture_beta_200', gameId: 3004, name: '母乙', gender: '母', nature: '平和', body: '大块头', voice: '婉转声',
+      individualBonuses: [{ name: '物攻', value: 9 }],
+    },
+    {
+      id: '201', gameId: 3004, name: '精确父', gender: '公', nature: '平和', body: '大块头', voice: '婉转声',
+      heightPercent: 81, weightPercent: 82,
+      individualBonuses: [{ name: '速度', value: 12 }],
+    },
+  ];
+  const state: EggWorkflowState = {
+    ...batchState(),
+    eggs: [egg('p1', { eggGameId: 3004 })],
+    birthLog: [record('ambiguous-suffix', parentsOf(
+      parent('200', 3004, { name: '原始母名' }),
+      [parent('201', 3004, { name: '原始父名' })],
+    ))],
+  };
+  let latest: EggWorkflowState | null = null;
+  render(<Harness initial={state} parentPool={pool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  fireEvent.click(screen.getByTestId('pending-pair'));
+  fireEvent.click(within(screen.getAllByTestId('pending-egg')[0]).getByTestId('egg-stock-card'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  const saved = latest!.eggs.find((item) => item.id === 'p1')!;
+  expect(saved.parents?.mother?.id).toBe('200');
+  expect(saved.parents?.mother?.name).toBe('原始母名');
+  expect(saved.parents?.mother?.individualBonuses).toBeUndefined();
+  expect(saved.parents?.fathers?.[0]?.id).toBe('201');
+  expect(saved.parents?.fathers?.[0]?.name).toBe('原始父名');
+  expect(saved.parents?.fathers?.[0]?.heightPercent).toBe(81);
+  expect(saved.parents?.fathers?.[0]?.individualBonuses).toEqual([{ name: '速度', value: 12 }]);
+});

@@ -147,13 +147,38 @@ const hasParentText = (value: string | null | undefined): value is string =>
  * 2026-12-19：父母显示/保存兜底：已有非空值优先，缺的 name/voiceDb/高/重/个体值由本机
  * parentPool 同 id 补齐；池里没有该父母或没有个体值时保留原样，不伪造。
  */
+/**
+ * 真实家园记录的 parent.id 是 pet_gid（如 "69641"），本机 parentPool 的 id 是
+ * captureId（如 "capture_293143_69641"）。先精确匹配；找不到再按 captureId 最后一段
+ * 实例号匹配。多个候选优先同 gameId，仍不唯一就不补（不猜）。返回的 id 仍是调用方
+ * 传入的原始 id（不把数字 id 改成 captureId）。
+ */
+const matchParentPool = (
+  id: string,
+  fallback: EggParentInfo,
+  parentPool: readonly ParentPoolPet[],
+): ParentPoolPet | undefined => {
+  const exact = parentPool.filter((pet) => pet.id === id);
+  let candidates = exact;
+  if (!candidates.length && id) {
+    candidates = parentPool.filter((pet) => {
+      const separator = pet.id.lastIndexOf('_');
+      return separator >= 0 && pet.id.slice(separator + 1) === id;
+    });
+  }
+  if (!candidates.length) return undefined;
+  const sameGame = candidates.filter((pet) => pet.gameId === fallback.gameId);
+  if (sameGame.length) candidates = sameGame;
+  return candidates.length === 1 ? candidates[0] : undefined;
+};
+
 const resolveParentById = (
   id: string,
   fallback: EggParentInfo,
   role: '母本' | '种公',
   parentPool: readonly ParentPoolPet[],
 ): ParentPoolPet => {
-  const found = parentPool.find((pet) => pet.id === id);
+  const found = matchParentPool(id, fallback, parentPool);
   const base = fallback as EggParentInfo & Partial<ParentPoolPet>;
   if (!found) {
     return {
