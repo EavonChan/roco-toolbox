@@ -83,8 +83,8 @@ const scene = (ids: string[]) => ({
         biological_parentage_confirmed: false,
       })),
       home_pets: [
-        { pet_gid: 64299, pet_cfg_id: 3062, weight: 55348 },
-        { pet_gid: 64037, pet_cfg_id: 3744, weight: 30257 },
+        { pet_gid: 64299, pet_cfg_id: 3062, weight: 55348, height: 120 },
+        { pet_gid: 64037, pet_cfg_id: 3744, weight: 30257, height: 85 },
       ],
       breeding_pairs: [],
     },
@@ -215,22 +215,29 @@ describe('egg-bot tick state capacity (2026-12-18)', () => {
     expect((meta.birthLog?.[0].parents as { mother?: { id?: string } }).mother?.id).toBe('64299');
     expect(meta.birthLog?.[0].greenNest).toBe(false);
     const birthParents = meta.birthLog?.[0].parents as {
-      mother?: { id?: string; name?: string };
-      fathers?: Array<{ id?: string; name?: string }>;
+      mother?: { id?: string; name?: string; heightPercent?: number; weightPercent?: number };
+      fathers?: Array<{ id?: string; name?: string; heightPercent?: number; weightPercent?: number }>;
     } | undefined;
-    expect(birthParents?.mother).toMatchObject({ id: '64299', name: '小独角兽' });
-    expect(birthParents?.fathers?.[0]).toMatchObject({ id: '64037', name: '火红尾' });
+    expect(birthParents?.mother).toMatchObject({
+      id: '64299', name: '小独角兽', heightPercent: 51.16, weightPercent: 98.21,
+    });
+    expect(birthParents?.fathers?.[0]).toMatchObject({
+      id: '64037', name: '火红尾', heightPercent: 50, weightPercent: 98.13,
+    });
     expect(new TextEncoder().encode(metaRow.state_json).byteLength).toBeLessThan(EGG_STATE_MAX_BYTES);
     const eggs = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=?').all('g') as Array<{ data_json: string }>;
     expect(eggs).toHaveLength(1);
     expect(JSON.parse(eggs[0].data_json)).toMatchObject({ location: 'home', eggGameId: 3062 });
     const eggRow = JSON.parse(eggs[0].data_json) as {
       greenNest?: boolean;
-      parents?: { mother?: { name?: string }; fathers?: Array<{ name?: string }> };
+      parents?: {
+        mother?: { name?: string; heightPercent?: number; weightPercent?: number };
+        fathers?: Array<{ name?: string; heightPercent?: number; weightPercent?: number }>;
+      };
     };
     expect(eggRow.greenNest).toBe(false);
-    expect(eggRow.parents?.mother?.name).toBe('小独角兽');
-    expect(eggRow.parents?.fathers?.[0]?.name).toBe('火红尾');
+    expect(eggRow.parents?.mother).toMatchObject({ name: '小独角兽', heightPercent: 51.16, weightPercent: 98.21 });
+    expect(eggRow.parents?.fathers?.[0]).toMatchObject({ name: '火红尾', heightPercent: 50, weightPercent: 98.13 });
     db.sql.close();
   });
 
@@ -264,9 +271,11 @@ describe('egg-bot tick state capacity (2026-12-18)', () => {
       matchedEggId: 'bag-tick-1',
     });
     const bagAfter = db.sql.prepare('SELECT data_json FROM egg_matching_group_eggs WHERE group_id=? AND egg_id=?').get('g', 'bag-tick-1') as { data_json: string };
-    const bag = JSON.parse(bagAfter.data_json) as { labelSource?: string; birthRecordId?: string; parents?: { mother?: { id?: string; name?: string } }; nature?: string };
+    const bag = JSON.parse(bagAfter.data_json) as { labelSource?: string; birthRecordId?: string; parents?: { mother?: { id?: string; name?: string; heightPercent?: number; weightPercent?: number } }; nature?: string };
     expect(bag).toMatchObject({ labelSource: 'system', birthRecordId: meta.birthLog?.[0].id });
-    expect(bag.parents?.mother).toMatchObject({ id: '64299', name: '小独角兽' });
+    expect(bag.parents?.mother).toMatchObject({
+      id: '64299', name: '小独角兽', heightPercent: 51.16, weightPercent: 98.21,
+    });
     expect(bag.nature).not.toBe('');
     db.sql.close();
   });
