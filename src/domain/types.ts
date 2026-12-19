@@ -195,4 +195,6 @@ export interface HomeSnapshot {
   sceneEggs: HomeEgg[];
   couplesStale: boolean;
   snapshotKind?: 'full' | 'delta';
+  /** 来源：本机抓包快照没有该字段；rc 上报/巡查合并进来时写来源，页面显示准确采集时间与来源。 */
+  source?: 'capture' | 'rc-ingest' | 'patrol';
 }

@@ -11,6 +11,8 @@ import { RailAside, RailLayout } from './primitives/RailLayout';
 import { useSnapshots } from './useSnapshots';
 import { labelerFor } from './useOwnedPets';
 import { useHomeRefresh, type HomeRefreshController } from './useHomeRefresh';
+import { useRemoteHomePairs } from './useRemoteHomePairs';
+import { mergeRemoteHomePairs } from '../domain/homeRemote';
 import { useLandscape } from './useWideLandscape';
 import { EggStockView } from './plan/EggStockView';
 
@@ -178,6 +180,11 @@ function AccountHome({
   if (!home) return null;
   const academy = home.nests.filter((nest) => nest.nestType === 'academy').length;
   const eggCount = home.sceneEggs.length;
+  const sourceLabel = home.source === 'rc-ingest'
+    ? ' · rc 上报'
+    : home.source === 'patrol'
+      ? ' · 服务端巡查'
+      : '';
   return (
     <section
       className="home-account-card mx-auto w-full max-w-3xl rounded-2xl bg-white p-1.5 shadow-sm"
@@ -188,7 +195,7 @@ function AccountHome({
           <h2 className={TITLE}>{label} 的家园</h2>
           <p className={`${HINT} flex flex-wrap items-center gap-x-2 gap-y-0.5`}>
             <span data-testid="home-captured-at">
-              采集时间 {formatCapturedAt(home.capturedAt)}
+              采集时间 {formatCapturedAt(home.capturedAt)}{sourceLabel}
             </span>
             {home.homeLevel ? <span>· 家园 {home.homeLevel} 级</span> : null}
             {home.roomLevel ? <span>· 房间 {home.roomLevel} 级</span> : null}
@@ -266,12 +273,18 @@ function AccountHome({
 /** 家园现状默认展示首个账号；接单上窝可从页头切换。 */
 export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
   const { snapshots, loaded } = useSnapshots();
+  const remoteHomes = useRemoteHomePairs();
+  const effectiveSnapshots = useMemo(
+    () => mergeRemoteHomePairs(snapshots, remoteHomes),
+    [snapshots, remoteHomes],
+  );
   const homeRefresh = useHomeRefresh();
-  const labelOf = useMemo(() => labelerFor(snapshots), [snapshots]);
+  const localLabelOf = useMemo(() => labelerFor(snapshots), [snapshots]);
+  const labelOf = useMemo(() => labelerFor(effectiveSnapshots), [effectiveSnapshots]);
   /** 账号切换器按数字排序（2026-11-20 用户口径）：默认第一个也是排最前的号。 */
   const orderedSnapshots = useMemo(
-    () => sortByAccountName(snapshots, (snapshot) => labelOf(snapshot)),
-    [snapshots, labelOf],
+    () => sortByAccountName(effectiveSnapshots, (snapshot) => labelOf(snapshot)),
+    [effectiveSnapshots, labelOf],
   );
   const accounts = useMemo(() => orderedSnapshots.map(labelOf), [orderedSnapshots, labelOf]);
   /** 全账号精灵（待补母本的真实来源）：跨号算，不受当前账号选择影响 */
@@ -384,7 +397,7 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
       </div>
     ) : (
       // 接单上窝按全部账号计算，不受家园页的当前账号选择影响。
-      <HomeDemandPlacements snapshots={snapshots} labelOf={labelOf} />
+      <HomeDemandPlacements snapshots={snapshots} labelOf={localLabelOf} />
     )
   ) : view === 'stock' ? (
     // 蛋仓跟着账号走，和有没有家园数据无关，所以排在家园判空前面。
@@ -394,7 +407,7 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
       onBack={() => changeView('nests')}
       headerSlot={eggStockHeaderSlot}
     />
-  ) : snapshots.length === 0 ? (
+  ) : effectiveSnapshots.length === 0 ? (
     <div className="home-empty-center">
       <EmptyState onGoImport={onGoImport} />
     </div>

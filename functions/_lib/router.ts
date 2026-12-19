@@ -20,6 +20,7 @@
  *   DELETE /api/account                 注销账号（清空该账号全部云端数据）
  *   GET  /api/sync[?full=1]             取云端快照（需登录）
  *   PUT  /api/sync                      写云端快照（需登录，带 baseVersion）
+ *   GET  /api/home-pairs                我绑定的游戏账号最新家园配窝（rc 上报/巡查缓存；需登录）
  *   GET  /api/mother-groups             我加入的母本共享小组（需登录，只含母本组）
  *   GET  /api/collection-groups         我加入的小组（母本组 / 种公组，需登录）
  *   GET  /api/manual-pairs              我的手动配对（需登录；可带角色 / 物种 / includeDeleted）
@@ -54,6 +55,7 @@ import {
 import { handleCollectionGroups } from './collectionGroups';
 import { handleEggBotBridge } from './eggBotBridge';
 import { handleEvent, handleStats } from './events';
+import { handleHomePairs } from './homePairs';
 import { handleMarket, handlePoints } from './market/http';
 import { handleMarketTick } from './market/tick';
 import { handleManualPairs } from './manualPairs/http';
@@ -89,6 +91,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
 
   if (pathname === '/api/sync' && method === 'GET') return handleSyncGet(request, env, origin);
   if (pathname === '/api/sync' && method === 'PUT') return handleSyncPut(request, env, origin);
+  // 家园配窝（rc 上报 / 巡查缓存）：只读当前登录账号绑定的小组游戏账号，需要登录
+  if (pathname === '/api/home-pairs') return handleHomePairs(request, env, origin);
 
   // 多人母本资源共享：全部需要登录，权限与子路由在 handleMotherGroups 内处理
   if (pathname === '/api/mother-groups' || pathname.startsWith('/api/mother-groups/')) {
