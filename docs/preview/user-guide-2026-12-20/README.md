@@ -1,6 +1,6 @@
 # 小布助手 · 对外使用指南手册（2026-12-20 评审稿）
 
-> 面向新用户与可分享推广的图文长页。**评审中，尚未上传公网**；页面可以直接用浏览器打开，也可打印 / 另存为 PDF。
+> 面向新用户与可分享推广的图文长页。**评审中；已上传到原型目录供预览与分享**：https://xbzs.fun/proto/user-guide-2026-12-20/index.html （2026-12-20 回读 200；正式短地址 `/guide/` 待 lead 确认）。页面可以直接用浏览器打开，也可打印 / 另存为 PDF。
 > 本轮只改 `docs/`：未改 `src/`、`functions/`、`scripts/`、`tools/`；未部署应用、未打包、未跑全量。
 
 ## 文件
@@ -57,7 +57,7 @@
 
 ## 未验证 / 待确认
 
-1. **公网地址**：手册尚未上传；拟用 `https://xbzs.fun/guide/`（由 lead 上传并回读 200；本轮未部署）。
+1. **正式短地址**：手册已上传到 `https://xbzs.fun/proto/user-guide-2026-12-20/index.html` 并回读 200；拟用的 `https://xbzs.fun/guide/` 尚未配置，留给 lead 决定是否复制/反代。
 2. **QQ 群二维码 / 群号**：仓库里没有可用于公开分发的群二维码或群号；页面留了「获取安装包的 QQ 群反馈」文字，没有放二维码图片。需要时由部署方在尾页 `#download` 补一张真实二维码。
 3. **PDF**：未生成 PDF；已写打印样式（A4、隐藏导航、链接展开地址）。浏览器打开后点右上角「打印 / 存为 PDF」即可。
 4. **小阿布指令**：页面只写常用指令示例（`rc绑定uid <UID>`、`rc生蛋了吗`）并注明以群内实际提示为准；未在 QQ 群里实测，需按实际机器人版本确认。
@@ -75,7 +75,7 @@ python -m http.server 8787 --bind 127.0.0.1
 node capture\verify-final.mjs
 ```
 
-`capture/verify-final-report.json` 结果：
+`capture/verify-final-report.json` 结果（本地与公网版本均跑过；最近一次 `MANUAL_URL=https://xbzs.fun/proto/user-guide-2026-12-20/index.html`，日志 `capture/verify-public.log`）：
 
 - 375×812、390×844、768×1024、1280×900 四档：**横向溢出 0**；9 张图片全部加载；锚点 0 缺失；打印媒体下顶栏/返回顶部隐藏。
 - 页面内 6 个外链 GET 回读全部 200。
