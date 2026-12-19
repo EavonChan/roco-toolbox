@@ -1,6 +1,6 @@
 import type { EggParentsInfo } from './eggMatching';
 import type { PatrolEgg, PatrolObservation, PatrolTask } from './eggPatrol';
-import { isGreenNestEgg, parentsInfo, type EggLabelIndex } from './eggParentInfo';
+import { isGreenNestEgg, mergeParentsInfo, parentsInfo, type EggLabelIndex } from './eggParentInfo';
 import type { EggWorkflowState } from './eggWorkflow';
 
 /**
@@ -102,13 +102,15 @@ export function recordBirthFromHomeEgg(
 
   const minRefresh = options.minConfirmRefreshMs ?? 0;
   const refreshDue = minRefresh <= 0 || now - current.lastConfirmedAt >= minRefresh;
+  const mergedParents = mergeParentsInfo(current.parents, parents);
   const next: BirthRecord = {
     ...current,
     // 首次发现只写一次；旧记录缺时间（迁移前）时用当时已知的确认时间补一次。
     firstSeenAt: current.firstSeenAt > 0 ? current.firstSeenAt : now,
     lastConfirmedAt: refreshDue ? Math.max(current.lastConfirmedAt, now) : current.lastConfirmedAt,
     ...(current.actorId === undefined && egg.actorId ? { actorId: egg.actorId } : {}),
-    ...(!current.parents.mother && !(current.parents.fathers?.length) && parents ? { parents } : {}),
+    // 2026-12-19：父母按 id/角色合并补缺（名字/高重/缺失字段），已有非空值不覆盖。
+    ...(mergedParents ? { parents: mergedParents } : {}),
     ...(current.greenNest === undefined ? { greenNest } : {}),
   };
   if (next.firstSeenAt === current.firstSeenAt &&

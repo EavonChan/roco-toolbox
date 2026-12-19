@@ -14,7 +14,7 @@ const task: PatrolTask = {
 };
 
 const parent = (petId: string, over: Partial<PatrolParent> = {}): PatrolParent => ({
-  petId, nestId: 'nest-parent', speciesGameId: 3062, natureId: 12, voiceDb: 100, weightKg: 50, ...over,
+  petId, nestId: 'nest-parent', speciesGameId: 3062, natureId: 12, voiceDb: 100, weightKg: 50, heightCm: 120, ...over,
 });
 
 const patrolEgg = (over: Partial<PatrolEgg> = {}): PatrolEgg => ({
@@ -193,6 +193,106 @@ describe('B. 生蛋记录（只增不减）', () => {
     expect(state.birthLog?.[0].greenNest).toBe(false);
     expect(state.birthLog?.[0].parents.mother?.name).toBe('小独角兽');
     expect(state.birthLog?.[0].parents.fathers?.[0]?.name).toBe('小独角兽');
+  });
+
+  const measuredIndex: EggLabelIndex = {
+    bodySizeByGameId: new Map([
+      [3062, { small: 41.782, big: 55.318 }],
+      [3744, { small: 17.76, big: 30.24 }],
+    ]),
+    natureNameById: new Map([[12, '固执']]),
+    speciesNameByGameId: new Map([[3062, '小独角兽'], [3744, '火红尾']]),
+    heightSizeByGameId: new Map([
+      [3062, { min: 0.98, max: 1.41 }],
+      [3744, { min: 0.72, max: 0.98 }],
+    ]),
+  };
+
+  const measuredEgg = (actorId = 'egg-1'): PatrolEgg => patrolEgg({
+    actorId,
+    mother: parent('mother', { weightKg: 55.348, heightCm: 120 }),
+    fathers: [parent('father', { speciesGameId: 3744, weightKg: 30.257, heightCm: 85 })],
+  });
+
+  test('2026-12-19 新记录带父母高重百分位；缺高重/无 size 不写', () => {
+    const input = {
+      accountId: 'a', gameAccountKey: 'uid:293143', eggGameId: 3062, egg: measuredEgg(), now: 1000,
+    };
+    const state = recordBirthFromHomeEgg(stateOf(), input, measuredIndex);
+    expect(state.birthLog?.[0].parents.mother).toMatchObject({
+      name: '小独角兽', heightPercent: 51.16, weightPercent: 98.21,
+    });
+    expect(state.birthLog?.[0].parents.fathers?.[0]).toMatchObject({
+      name: '火红尾', heightPercent: 50, weightPercent: 98.13,
+    });
+
+    const noMeasure = recordBirthFromHomeEgg(stateOf(), {
+      ...input,
+      egg: patrolEgg({
+        mother: parent('mother', { weightKg: null, heightCm: null }),
+        fathers: [parent('father', { speciesGameId: 3744, weightKg: null, heightCm: null })],
+      }),
+    }, measuredIndex);
+    expect(noMeasure.birthLog?.[0].parents.mother?.heightPercent).toBeUndefined();
+    expect(noMeasure.birthLog?.[0].parents.mother?.weightPercent).toBeUndefined();
+    expect(noMeasure.birthLog?.[0].parents.fathers?.[0]?.heightPercent).toBeUndefined();
+    expect(noMeasure.birthLog?.[0].parents.fathers?.[0]?.weightPercent).toBeUndefined();
+
+    const noSize = recordBirthFromHomeEgg(stateOf(), input, {
+      ...measuredIndex, heightSizeByGameId: new Map(), bodySizeByGameId: new Map(),
+    });
+    expect(noSize.birthLog?.[0].parents.mother?.heightPercent).toBeUndefined();
+    expect(noSize.birthLog?.[0].parents.mother?.weightPercent).toBeUndefined();
+  });
+
+  test('2026-12-19 刷新旧记录：父母按 id/角色合并补高重与缺字段，已有非空值不覆盖', () => {
+    const egg = patrolEgg({
+      actorId: 'egg-merge',
+      mother: parent('mother', { nestConfigId: 1001072, weightKg: 55.348, heightCm: 120 }),
+      fathers: [
+        parent('father-1', { speciesGameId: 3744, weightKg: 30.257, heightCm: 85 }),
+        parent('father-2', { speciesGameId: 3744, weightKg: 30.257, heightCm: 85 }),
+      ],
+    });
+    const input = {
+      accountId: 'a', gameAccountKey: 'uid:293143', eggGameId: 3062, egg, now: 1000,
+    };
+    const first = recordBirthFromHomeEgg(stateOf(), input);
+    const original = first.birthLog![0];
+    const oldMother = original.parents.mother!;
+    const oldFathers = original.parents.fathers!;
+    const legacy = {
+      ...first,
+      birthLog: [{
+        ...original,
+        parents: {
+          ...original.parents,
+          mother: {
+            ...oldMother,
+            name: '', nature: '旧性格', body: 'unknown', voice: '', voiceDb: null,
+            academy: undefined, nestName: undefined, heightPercent: undefined, weightPercent: 56.78,
+          },
+          // 故意倒序，验证 fathers 按 id 对齐而不是按数组下标
+          fathers: [
+            { ...oldFathers[1], name: '旧父2', nature: '旧性格', body: 'unknown', voice: '', weightPercent: 77.77 },
+            { ...oldFathers[0], name: '', nature: '', body: 'unknown', voice: '' },
+          ],
+        },
+      }],
+    };
+    const refreshed = recordBirthFromHomeEgg(legacy, { ...input, now: 2000 }, measuredIndex);
+    const parents = refreshed.birthLog![0].parents;
+    expect(parents.mother).toMatchObject({
+      id: 'mother', name: '小独角兽', nature: '旧性格', body: '大块头',
+      voice: '+100', voiceDb: 100, heightPercent: 51.16, weightPercent: 56.78,
+      academy: true, nestName: '学院小窝',
+    });
+    expect(parents.fathers?.find(father => father.id === 'father-1')).toMatchObject({
+      name: '火红尾', body: '大块头', voice: '+100', heightPercent: 50, weightPercent: 98.13,
+    });
+    expect(parents.fathers?.find(father => father.id === 'father-2')).toMatchObject({
+      name: '旧父2', nature: '旧性格', body: '大块头', heightPercent: 50, weightPercent: 77.77,
+    });
   });
 });
 
