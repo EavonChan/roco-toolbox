@@ -199,8 +199,13 @@ export function EggStorePage({
   );
   const stockCount = stock.length;
   const pending = useMemo(
-    () => pendingEggsOf(state, accountId, gameAccountKey).map(withServerListed).filter(isHeldByUser),
-    [state, accountId, gameAccountKey, listedEggIds, hiddenEggIds],
+    () => sortStockEggs(
+      pendingEggsOf(state, accountId, gameAccountKey).map(withServerListed).filter(isHeldByUser),
+      species,
+      'quality',
+      'asc',
+    ),
+    [state, accountId, gameAccountKey, listedEggIds, hiddenEggIds, species],
   );
   const chuanwo = useMemo(
     () => chuanwoEggsOf(state, accountId, gameAccountKey).filter(isHeldByUser),
@@ -816,6 +821,7 @@ export function StockCard({
   interactive = true,
   deriveBody = false,
   testId = 'egg-stock-card',
+  selected = false,
 }: {
   egg: WorkflowEgg;
   species: readonly SpeciesEntry[];
@@ -825,6 +831,8 @@ export function StockCard({
   /** 蛋详情小卡用：蛋没标体型时用 `eggBodyMedalOf(物种蛋重区间, 蛋重)` 推算奖牌（默认 false）。 */
   deriveBody?: boolean;
   testId?: string;
+  /** 待标注页选中态：只由外层 ring 表达，卡片仍保持单层；默认 false 不影响蛋仓/详情/几何。 */
+  selected?: boolean;
 }) {
   /**
    * 体型奖牌（2026-12-10）：蛋自己标了合法档位就用它；`deriveBody` 时没标注就按蛋重推算，
@@ -839,7 +847,7 @@ export function StockCard({
   const voiceIcon = voiceMedalIconByLabel(egg.voice);
   const blocked = tradableBlockedReason(egg);
   const labelable = eggTradability(egg) === 'labelable';
-  const cardClassName = 'relative flex h-[119px] min-w-0 flex-col items-center overflow-hidden rounded-lg border border-slate-200 bg-white text-left';
+  const cardClassName = `relative flex h-[119px] min-w-0 flex-col items-center overflow-hidden rounded-lg border border-slate-200 bg-white text-left${selected ? ' ring-2 ring-rose-400' : ''}`;
   const content = (
     <>
       {/* 头部：左不可交易原因；右上角第一行性格（未知写「未知」）、下面竖排奖牌 */}
@@ -1188,7 +1196,7 @@ function PendingTab({
       if (!onSaveManualPair) setLocalManualPairs((current) => [saved, ...current]);
       setSelectedPairKey(`manual:${saved.id}`);
       setPickerOpen(false);
-      setMessage('已添加手动配对（随账号同步，换设备也在）');
+      setMessage('已添加手动配对');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '手动配对保存失败');
     } finally {
@@ -1285,7 +1293,7 @@ function PendingTab({
             <span data-testid="pending-egg-count">{eggs.length}</span>
           </div>
           {eggs.length ? (
-            <div className="grid grid-cols-2 gap-1.5" data-testid="pending-egg-grid">
+            <div className="grid grid-cols-2 gap-1.5 pb-16" data-testid="pending-egg-grid">
               {eggs.map((egg) => {
                 const checked = selectedEggIds.has(egg.id);
                 return (
@@ -1294,22 +1302,25 @@ function PendingTab({
                     data-testid="pending-egg"
                     data-egg-id={egg.id}
                     data-selected={checked ? 'true' : 'false'}
-                    className={`relative min-w-0 rounded-lg border bg-white p-1 ${checked ? 'border-rose-400' : 'border-slate-200'}`}
+                    className="flex min-w-0 flex-col gap-1"
                   >
-                    <button
-                      type="button"
-                      aria-label={`选择 ${nameOf(species, egg.eggGameId)}`}
-                      aria-pressed={checked}
-                      data-testid="pending-egg-select"
-                      onClick={() => toggleEgg(egg.id)}
-                      className={`absolute right-1 top-1 z-10 h-4 w-4 rounded border ${
-                        checked ? 'border-rose-500 bg-rose-500' : 'border-slate-300 bg-white'
-                      }`}
-                    >
-                      {checked ? <span className="block text-[10px] leading-3 text-white">✓</span> : null}
-                    </button>
-                    <div className="min-w-0 [&>button]:w-full">
-                      <StockCard egg={egg} species={species} onOpen={onOpenEgg} />
+                    <StockCard egg={egg} species={species} onOpen={onOpenEgg} selected={checked} />
+                    <div className="flex min-w-0 items-center justify-end px-0.5">
+                      <button
+                        type="button"
+                        aria-label={`选择 ${nameOf(species, egg.eggGameId)}`}
+                        aria-pressed={checked}
+                        data-testid="pending-egg-select"
+                        onClick={() => toggleEgg(egg.id)}
+                        className={`flex h-5 items-center gap-1 rounded-md border px-1.5 text-[9px] leading-none ${
+                          checked ? 'border-rose-500 bg-rose-500 text-white' : 'border-slate-300 bg-white text-slate-600'
+                        }`}
+                      >
+                        <span className={`flex h-3 w-3 items-center justify-center rounded-sm border text-[8px] ${
+                          checked ? 'border-white bg-white text-rose-500' : 'border-slate-300 bg-white text-transparent'
+                        }`}>✓</span>
+                        <span>{checked ? '已选' : '选择'}</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -1320,7 +1331,11 @@ function PendingTab({
           )}
         </section>
       </div>
-      <div className="flex items-center gap-2 border-t border-slate-200 bg-white px-1 py-2 text-xs text-slate-500" data-testid="pending-footer">
+      <div
+        className="sticky bottom-0 z-30 flex items-center gap-2 rounded-t-lg border-t border-slate-200 bg-white/95 px-2 py-2 text-xs text-slate-500 shadow-[0_-2px_8px_rgba(15,23,42,0.08)] backdrop-blur-sm"
+        data-testid="pending-footer"
+        style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+      >
         <div className="min-w-0 flex-1 truncate">
           已选 <b className="text-slate-800">{selectedEggIds.size}</b> 颗 ·{' '}
           <span data-testid="pending-selected-pair">
