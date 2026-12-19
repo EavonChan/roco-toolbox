@@ -140,6 +140,65 @@ const labelInputOfParents = (parents: EggParentsInfo, egg: WorkflowEgg) => {
   };
 };
 
+const hasParentText = (value: string | null | undefined): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
+/**
+ * 2026-12-19：父母显示/保存兜底：已有非空值优先，缺的 name/voiceDb/高/重/个体值由本机
+ * parentPool 同 id 补齐；池里没有该父母或没有个体值时保留原样，不伪造。
+ */
+const resolveParentById = (
+  id: string,
+  fallback: EggParentInfo,
+  role: '母本' | '种公',
+  parentPool: readonly ParentPoolPet[],
+): ParentPoolPet => {
+  const found = parentPool.find((pet) => pet.id === id);
+  const base = fallback as EggParentInfo & Partial<ParentPoolPet>;
+  if (!found) {
+    return {
+      ...(base as ParentPoolPet),
+      id,
+      gender: base.gender ?? (role === '母本' ? '母' : '公'),
+      heightPercent: base.heightPercent ?? null,
+      weightPercent: base.weightPercent ?? null,
+    };
+  }
+  const bonuses = base.individualBonuses?.length ? base.individualBonuses : found.individualBonuses;
+  return {
+    ...found,
+    ...(hasParentText(base.name) ? { name: base.name } : {}),
+    ...(hasParentText(base.nature) ? { nature: base.nature } : {}),
+    ...(base.body && base.body !== 'unknown' ? { body: base.body } : {}),
+    ...(base.voice && base.voice !== 'unknown' ? { voice: base.voice } : {}),
+    ...(base.voiceDb !== undefined && base.voiceDb !== null ? { voiceDb: base.voiceDb } : {}),
+    ...(base.heightPercent !== undefined && base.heightPercent !== null ? { heightPercent: base.heightPercent } : {}),
+    ...(base.weightPercent !== undefined && base.weightPercent !== null ? { weightPercent: base.weightPercent } : {}),
+    ...(hasParentText(base.nestName) ? { nestName: base.nestName } : {}),
+    ...(base.academy !== undefined ? { academy: base.academy } : {}),
+    ...(bonuses?.length ? { individualBonuses: bonuses } : {}),
+    ...(base.gender ? { gender: base.gender } : {}),
+    ...(base.medalBody !== undefined ? { medalBody: base.medalBody } : {}),
+    id,
+    gameId: base.gameId || found.gameId,
+  };
+};
+
+/** 一对父母按 id 逐个补本机个体值/缺项；不改变父母 id、数量与派生标签。 */
+const resolveEggParents = (
+  parents: EggParentsInfo | undefined,
+  parentPool: readonly ParentPoolPet[],
+): EggParentsInfo | undefined => {
+  if (!parents) return undefined;
+  const mother = parents.mother ? resolveParentById(parents.mother.id, parents.mother, '母本', parentPool) : undefined;
+  const fathers = parents.fathers?.map((father) => resolveParentById(father.id, father, '种公', parentPool));
+  return {
+    ...parents,
+    ...(mother ? { mother } : {}),
+    ...(parents.fathers ? { fathers: fathers ?? [] } : {}),
+  };
+};
+
 export function EggStorePage({
   state,
   accountId,
@@ -1118,26 +1177,10 @@ function PendingTab({
     }
   }, [displayedPairs, selectedPairKey]);
 
-  /** S32 合并前后兼容：旧 EggParentInfo 还没有身高/体重字段，用本地扩展读 fallback。 */
-  type ParentStats = { heightPercent?: number | null; weightPercent?: number | null };
-  const parentById = (id: string, fallback: EggParentInfo, role: '母本' | '种公'): ParentPoolPet => {
-    const found = parentPool.find((pet) => pet.id === id);
-    const fallbackStats = fallback as EggParentInfo & ParentStats;
-    if (found) {
-      return {
-        ...found,
-        name: found.name?.trim() ? found.name : fallback.name,
-        heightPercent: found.heightPercent ?? fallbackStats.heightPercent ?? null,
-        weightPercent: found.weightPercent ?? fallbackStats.weightPercent ?? null,
-      };
-    }
-    return {
-      ...(fallback as ParentPoolPet),
-      gender: role === '母本' ? '母' : '公',
-      heightPercent: fallbackStats.heightPercent ?? null,
-      weightPercent: fallbackStats.weightPercent ?? null,
-    };
-  };
+  /** 显示沿用同一 id 合并：已有非空优先、缺的字段/个体值由 parentPool 补。 */
+  const parentById = (id: string, fallback: EggParentInfo, role: '母本' | '种公'): ParentPoolPet => (
+    resolveParentById(id, fallback, role, parentPool)
+  );
   const pairIsGreenNest = (pair: CandidatePair): boolean => (
     pair.greenNest === true ||
     (pair.greenNest === undefined && greenNestOfParents(pair.parents) === true)
@@ -1164,10 +1207,27 @@ function PendingTab({
   const applyLabel = (pair: CandidatePair, eggIds: readonly string[]) => {
     let next = state;
     let labeled = 0;
+    // 写入前把父母按 id 与本机池补全（重点 individualBonuses，以及缺的 name/voiceDb/高/重）。
+    const resolvedParents = resolveEggParents(pair.parents, parentPool);
     for (const eggId of eggIds) {
       const egg = state.eggs.find((item) => item.id === eggId && item.accountId === accountId);
       if (!egg) continue;
-      next = labelEggManually(next, accountId, egg.id, labelInputOfPair(pair, egg));
+      const input = labelInputOfPair(pair, egg);
+      next = labelEggManually(
+        next,
+        accountId,
+        egg.id,
+        resolvedParents ? { ...input, parents: resolvedParents } : input,
+      );
+      // labelEggManually 带 parents 时会按父母重算绿窝；候选配对已有的 greenNest 结论要保留。
+      if (input.greenNest !== undefined) {
+        next = {
+          ...next,
+          eggs: next.eggs.map((item) => (
+            item.id === egg.id && item.accountId === accountId ? { ...item, greenNest: input.greenNest } : item
+          )),
+        };
+      }
       labeled += 1;
     }
     onChange(next);
@@ -1508,9 +1568,11 @@ function EggDetail({
   const [voice, setVoice] = useState<DemandVoice>('婉转声');
   const [greenNest, setGreenNest] = useState(false);
   const [error, setError] = useState('');
-  /** 实际父母只看蛋自己记录的（2026-12-10：选完亲本就落库，不再有内存里的临时父母）。 */
+  /** 实际父母以蛋自己记录的为准；显示/保存时按 id 用 parentPool 补个体值与缺项（不写回未保存数据）。 */
   const parents = egg.parents;
-  const allParents = [parents?.mother, ...(parents?.fathers ?? [])].filter((parent): parent is EggParentInfo => !!parent);
+  const displayParents = resolveEggParents(parents, parentPool);
+  const allParents = [displayParents?.mother, ...(displayParents?.fathers ?? [])]
+    .filter((parent): parent is EggParentInfo => !!parent);
   /**
    * 蛋重百分比（2026-12-10 修正）：按蛋对应物种的 `eggSize`（蛋重区间，**克**）线性换算到 0~100。
    * 物种查不到 / 没有 `eggSize` 时给 null，EggFacts 就不显示那一行（不编造假百分比）。
@@ -1547,9 +1609,19 @@ function EggDetail({
       : current.length >= DEMAND_NATURE_MAX ? current : [...current, value]);
   const save = () => {
     try {
-      onChange(labelEggManually(state, egg.accountId, egg.id, {
+      // 旧标注蛋重新保存时把兜底补全的父母（含 individualBonuses）一并写回；无父母保持原逻辑。
+      let next = labelEggManually(state, egg.accountId, egg.id, {
         nature: natures.join(' / '), body, voice, greenNest,
-      }));
+        ...(displayParents ? { parents: displayParents } : {}),
+      });
+      // labelEggManually 带 parents 时会按父母重算绿窝；「标注此蛋」以编辑器的绿窝勾选为准。
+      next = {
+        ...next,
+        eggs: next.eggs.map((item) => (
+          item.id === egg.id && item.accountId === egg.accountId ? { ...item, greenNest } : item
+        )),
+      };
+      onChange(next);
       setLabeling(false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : '标注失败');
