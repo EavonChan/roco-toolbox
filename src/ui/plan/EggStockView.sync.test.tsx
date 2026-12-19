@@ -38,7 +38,8 @@ const apiOf = (mutate: ReturnType<typeof vi.fn>, state = { ...emptyEggWorkflow()
 
 const openAndLabel = async () => {
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
-  fireEvent.click((await screen.findAllByTestId('egg-stock-card'))[0]);
+  await screen.findAllByTestId('egg-stock-card');
+  fireEvent.click(screen.getByTestId('pending-egg-detail'));
   fireEvent.click(screen.getByTestId('egg-detail-label'));
   fireEvent.click(screen.getByTestId('egg-detail-label'));
 };
