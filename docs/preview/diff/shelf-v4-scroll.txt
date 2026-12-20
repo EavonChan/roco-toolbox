@@ -1,0 +1,8 @@
+# AC-V4-09 11 卡滚动保持 · 390x844
+# 前置：npx vite --port 5173 --strictPort
+$ node src/ui/market/__preview__/scroll11-check.mjs
+SCROLL 390x844 before {"cards":11,"scrollH":1055,"clientH":844}
+SCROLL 390x844 close=X start={"scrollY":80,"sameList":true} open={"scrollY":80,"dialog":true,"sameList":true,"keep":"yes","cards":11,"active":"egg-detail"} closed={"scrollY":80,"dialog":false,"sameList":true,"keep":"yes","cards":11} result=PASS
+SCROLL 390x844 close=backdrop start={"scrollY":80,"sameList":true} open={"scrollY":80,"dialog":true,"sameList":true,"keep":"yes","cards":11,"active":"egg-detail"} closed={"scrollY":80,"dialog":false,"sameList":true,"keep":"yes","cards":11} result=PASS
+SCROLL 390x844 close=Esc start={"scrollY":80,"sameList":true} open={"scrollY":80,"dialog":true,"sameList":true,"keep":"yes","cards":11,"active":"egg-detail"} closed={"scrollY":80,"dialog":false,"sameList":true,"keep":"yes","cards":11} result=PASS
+RESULT 390x844 scrollY=80->80->80 X/backdrop/Esc all sameList=true cards=11 PASS
