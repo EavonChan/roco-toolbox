@@ -222,6 +222,70 @@ describe('stackCards', () => {
     expect(scaleOf(a)).toBe('');
   });
 
+  it('焦点模式：滚动停止后回到平铺，最后一张恢复原高、卡与卡不再交叠；再滚动重新接上动效', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('innerHeight', 1000); // midline 500
+    const list = makeList(4);
+    const [a, b, c, d] = [...list.children] as HTMLElement[];
+    // 卡高 100；滚动中共 4 张在放大区（c=1.12 / d=1.09），c 的放大是从上边缩放 → 会压到 d
+    setCard(a, { top: 60, height: 100 });
+    setCard(b, { top: 250, height: 100 });
+    setCard(c, { top: 440, height: 100 });
+    setCard(d, { top: 630, height: 100 });
+    const ctl = stackCards(list, { focus: true });
+
+    // 滚动中仍有堆叠 / 放大动效
+    expect(c.getAttribute('data-sc-active')).toBe('true');
+    expect(scaleOf(c)).toBe('1.1200');
+    expect(scaleOf(d)).toBe('1.0900');
+    expect(scaleOf(b)).toBe('0.9412');
+
+    // 停止滚动 160ms：全部回到正常文档流，scale 清空（最后一张 = 平铺原高）
+    vi.advanceTimersByTime(200);
+    for (const el of [a, b, c, d]) {
+      expect(el.getAttribute('data-sc-role')).toBe('below');
+      expect(el.getAttribute('data-sc-active')).toBeNull();
+      expect(el.getAttribute('data-sc-next')).toBeNull();
+      expect(el.style.top).toBe('');
+      expect(scaleOf(el)).toBe('');
+    }
+
+    // 动效没被删：再滚一下，堆叠 / 放大重新接上
+    window.dispatchEvent(new Event('scroll'));
+    expect(c.getAttribute('data-sc-active')).toBe('true');
+    expect(scaleOf(c)).toBe('1.1200');
+    expect(scaleOf(d)).toBe('1.0900');
+
+    // 再停下来还是回到平铺
+    vi.advanceTimersByTime(200);
+    expect(scaleOf(c)).toBe('');
+    expect(scaleOf(d)).toBe('');
+    expect(c.getAttribute('data-sc-role')).toBe('below');
+
+    ctl.destroy();
+    vi.useRealTimers();
+  });
+
+  it('焦点模式：装在视口底部的卡停止滚动后不再被缩到 0.72（平铺高度还原）', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('innerHeight', 1000);
+    const list = makeList(2);
+    const [a, b] = [...list.children] as HTMLElement[];
+    // b 的顶边在 960：视口底部只剩 40px → 滚动中按「装不下」缩到 focusMinScale 0.72
+    setCard(a, { top: 930, height: 124 });
+    setCard(b, { top: 960, height: 124 });
+    const ctl = stackCards(list, { focus: true });
+    expect(scaleOf(b)).toBe('0.7200');
+
+    vi.advanceTimersByTime(200);
+    expect(scaleOf(a)).toBe('');
+    expect(scaleOf(b)).toBe('');
+    expect(a.getAttribute('data-sc-role')).toBe('below');
+    expect(b.getAttribute('data-sc-role')).toBe('below');
+    ctl.destroy();
+    vi.useRealTimers();
+  });
+
   it('同一列表重复调用先拆旧的', () => {
     const list = makeList(2);
     stackCards(list);
