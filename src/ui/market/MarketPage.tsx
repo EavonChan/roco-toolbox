@@ -36,6 +36,7 @@ import { formatEggObtainedAt } from '../plan/eggTime';
 import { useFirstScreenStagger } from '../primitives/useStagger';
 import { useLayoutFlip } from '../primitives/useLayoutFlip';
 import { marketErrorText } from './marketServerModel';
+import { ShelfV4 } from './ShelfV4';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
@@ -134,6 +135,12 @@ export interface MarketPageProps {
   server?: MarketServerNotice;
   /** 换蛋页横屏：蛋卡上方控件移进右侧筛选列后，由外层的「收起筛选」统一收起。 */
   sideCollapsed?: boolean;
+  /** 换蛋 → 货架 v4（在售货架 / 备货仓库 / 蛋详情居中弹窗）。 */
+  shelfV4?: boolean;
+  /** v4 货架「去订单」：由换蛋页切到订单子页（不传就本地切 tab）。 */
+  onGoOrders?: () => void;
+  /** v4 备货页尾「去蛋仓」：由换蛋页切到蛋仓屏。 */
+  onGoStock?: () => void;
 }
 
 const TABS: Array<{ id: MarketTab; label: string; testId: string }> = [
@@ -195,6 +202,9 @@ export function MarketPage({
   actions,
   server,
   sideCollapsed = false,
+  shelfV4 = false,
+  onGoOrders,
+  onGoStock,
 }: MarketPageProps) {
   const landscape = useLandscape();
   /** 仅换蛋页内嵌的横屏：主区只放蛋卡，控件收进右侧筛选列。 */
@@ -375,6 +385,12 @@ export function MarketPage({
     (filters.greenNest ? 1 : 0) +
     (filters.minPrice.trim() || filters.maxPrice.trim() ? 1 : 0);
   const priceActive = Boolean(filters.minPrice.trim() || filters.maxPrice.trim());
+  /** 2026-12-20 P0：搜索 / 筛选 / 未收集任一激活，才能把 0 命中解释成「筛选无结果」。 */
+  const hasActiveBrowseFilter =
+    filters.query.trim() !== '' ||
+    selectedFilterCount > 0 ||
+    uncollectedOnly ||
+    filters.species.length > 0;
   const marketBase = useMemo(
     () => marketEggs(eggs, data).filter((egg) => !isSold(data, egg.id) && !activeOrderForEgg(data, egg.id)),
     [data, eggs],
@@ -538,6 +554,12 @@ export function MarketPage({
     });
   };
 
+  /** 清空集市搜索与全部筛选（含未收集 chip），回到完整列表。 */
+  const clearBrowseFilters = (): void => {
+    setFilters(emptyFilters());
+    setUncollectedOnly(false);
+  };
+
   const chip = (label: string, active: boolean, onClick: () => void, testId: string) => (
     <button
       key={testId}
@@ -575,6 +597,7 @@ export function MarketPage({
    */
   const eggCard = (row: MarketRow) => {
     const poor = available == null || available < row.price!;
+    const shortfall = available == null ? 0 : row.price! - available;
     const buyTitle = row.ordered
       ? '已被下单'
       : row.own
@@ -583,6 +606,15 @@ export function MarketPage({
           ? '登录后购买'
           : poor
             ? '积分不足'
+            : undefined;
+    const buyBlockedText = row.ordered
+      ? '已被下单'
+      : row.own
+        ? '自己的上架'
+        : available == null
+          ? '登录后购买'
+          : shortfall > 0
+            ? `积分不足 · 还差 ${shortfall} 分 · 可签到赚积分`
             : undefined;
     return (
       <MarketEggCard
@@ -595,11 +627,8 @@ export function MarketPage({
         ordered={row.ordered}
         own={row.own}
         buyTitle={buyTitle}
+        buyBlockedText={buyBlockedText}
         busy={actionBusy}
-        onAddToCart={() => {
-          setError('');
-          setNotice('购物车暂未开放');
-        }}
         onBuy={() => {
           if (row.own || row.ordered) return;
           if (available == null) {
@@ -639,10 +668,25 @@ export function MarketPage({
 
   const browsePanel =
     visibleGroups.length === 0 ? (
-      <div data-testid="market-empty-browse" className="py-8 text-center">
-        <strong className="block text-sm text-slate-700">集市还没有上架的蛋</strong>
-        <p className="mt-1 text-xs text-slate-500">到蛋仓把蛋挂出，再回货架填价上架。</p>
-      </div>
+      hasActiveBrowseFilter ? (
+        <div data-testid="market-empty-filtered" className="py-8 text-center">
+          <strong className="block text-sm text-slate-700">没有符合条件的蛋</strong>
+          <p className="mt-1 text-xs text-slate-500">放宽条件，或清除筛选后再看看。</p>
+          <button
+            type="button"
+            data-testid="market-empty-clear-filters"
+            onClick={clearBrowseFilters}
+            className="mt-2 min-h-[30px] rounded-md border border-emerald-500 bg-emerald-50 px-3 text-xs font-medium text-emerald-700"
+          >
+            清除筛选
+          </button>
+        </div>
+      ) : (
+        <div data-testid="market-empty-browse" className="py-8 text-center">
+          <strong className="block text-sm text-slate-700">集市还没有上架的蛋</strong>
+          <p className="mt-1 text-xs text-slate-500">到蛋仓把蛋挂出，再回货架填价上架。</p>
+        </div>
+      )
     ) : (
       <>
         <div
@@ -1276,7 +1320,7 @@ export function MarketPage({
     <button
       type="button"
       data-testid="market-filters-reset"
-      onClick={() => setFilters(emptyFilters())}
+      onClick={clearBrowseFilters}
       className="min-h-[30px] shrink-0 whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-2 text-[10.5px] font-medium text-red-600 transition hover:bg-red-100"
     >
       重置{selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}
@@ -1396,11 +1440,29 @@ export function MarketPage({
     </div>
   );
 
-  const panelNode = tab === 'browse' ? browsePanel : tab === 'mine' ? minePanel : ordersPanel;
+  const shelfV4Node = (
+    <ShelfV4
+      data={data}
+      eggs={eggs}
+      me={me}
+      now={now}
+      busy={actionBusy}
+      actions={actions}
+      onChange={onChange}
+      onToggleListed={onToggleListed}
+      onGoOrders={onGoOrders ?? (() => setTab('orders'))}
+      onGoStock={onGoStock}
+    />
+  );
+  const panelNode = tab === 'browse'
+    ? browsePanel
+    : tab === 'mine'
+      ? (shelfV4 ? shelfV4Node : minePanel)
+      : ordersPanel;
   const sideContent = tab === 'browse'
     ? <>{balanceRow}{browseFiltersNode}</>
     : tab === 'mine'
-      ? shelfControls
+      ? (shelfV4 ? null : shelfControls)
       : orderControls;
   const showSide = sideMode && sideContent != null;
 
@@ -1670,7 +1732,9 @@ export function MarketPage({
               <p className="text-[10px] text-slate-500">必须填 1~999；没填价格不会上架。</p>
             ) : null}
             {sheet.kind === 'buy' ? (
-              <p className="text-[10px] text-slate-500">{`下单后结算中 ${sheet.price} 分；卖家 48 小时内未交付会自动退回。`}</p>
+              <p data-testid="market-buy-delivery-note" className="text-[10px] text-slate-500">
+                {`下单后结算中 ${sheet.price} 分；72 小时内卖家未发货会自动取消并全额退款；发货后 48 小时自动确认收货。`}
+              </p>
             ) : null}
             {error ? (
               <p role="alert" className="text-xs text-rose-600">

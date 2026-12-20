@@ -1,0 +1,148 @@
+file:///D:/roco-build/wt-market-buyer-design-1220/scripts/design-assets.mjs:101
+  if(errors.length) throw new Error(errors.join('\n'));
+                          ^
+
+Error: 扫描范围内路径不存在：卡片布局编辑器.html
+扫描范围内路径不存在：紧凑卡-长昵称-布局方案.html
+证据路径或描述无效：demand-four src/ui/MotherGroupResources.tsx
+扫描范围内路径不存在：需求卡-4列-重排版方案.html
+扫描范围内路径不存在：预览-小组页改版.html
+扫描范围内路径不存在：.preview/小组页方案v2-结构对照.html
+扫描范围内路径不存在：收集计划-方案B-卡片布局编辑器.html
+内容指纹变化：docs/preview/组内广场-改版-预览.html
+证据路径或描述无效：mother-detail 母本详情-布局编辑器.html
+扫描范围内路径不存在：母本详情-布局编辑器.html
+扫描范围内路径不存在：手机悬浮窗原型.html
+内容指纹变化：docs/prototypes/overlay-panel-scale.html
+证据路径或描述无效：nearby-136 预览-1.3.6-附近改版.html
+扫描范围内路径不存在：预览-1.3.6-附近改版.html
+内容指纹变化：docs/prototypes/battle-card-scale.html
+内容指纹变化：docs/prototypes/nearby-target-species-filter.html
+证据路径或描述无效：orb-editor 悬浮球-布局编辑器.html
+扫描范围内路径不存在：悬浮球-布局编辑器.html
+证据路径或描述无效：orb-frame 悬浮球外框-预览.html
+扫描范围内路径不存在：悬浮球外框-预览.html
+扫描范围内路径不存在：地图与悬浮窗-预览.html
+扫描范围内路径不存在：检查更新入口-预览.html
+内容指纹变化：docs/prototypes/release-page-prototype.html
+证据路径或描述无效：egg-matching 2026-11-15/换蛋撮合原型/README.md
+扫描范围内路径不存在：2026-11-15/换蛋撮合原型/editor/index.html
+扫描范围内路径不存在：2026-11-15/换蛋撮合原型/outputs/index.html
+扫描范围内路径不存在：截图-2026-10-29/editor.html
+证据路径或描述无效：group-egg-request-review output/playwright/collecting-tab-375-v2.png
+证据路径或描述无效：group-egg-request-review output/playwright/collecting-tab-390-v2.png
+证据路径或描述无效：group-egg-request-review output/playwright/collecting-tab-clean-375.png
+证据路径或描述无效：group-egg-request-review output/playwright/collecting-tab-clean-390.png
+证据路径或描述无效：group-egg-request-review output/playwright/group-egg-mother-375-v2.png
+证据路径或描述无效：group-egg-request-review output/playwright/group-egg-stud-390-v2.png
+证据路径或描述无效：group-egg-request-review output/playwright/group-egg-auto-invite-375.png
+证据路径或描述无效：group-egg-request-review output/playwright/group-egg-auto-invite-390.png
+内容指纹变化：docs/prototypes/group-egg-request/2026-11-21/index.html
+内容指纹变化：docs/preview/集市-并入换蛋-2026-12-06.html
+内容指纹变化：docs/preview/集市-并入换蛋-可标注-2026-12-06.html
+扫描范围内路径不存在：docs/preview/pairing-2026-12-06/集市确认清单.md
+内容指纹变化：docs/preview/待标注-配对-演示-2026-12-06.html
+扫描范围内路径不存在：docs/preview/pairing-tailwind.css
+扫描范围内路径不存在：docs/preview/pairing-2026-12-06/对齐表.md
+内容指纹变化：docs/preview/my-page.html
+扫描范围内路径不存在：docs/preview/my-page.full.css
+扫描范围内路径不存在：docs/preview/pairing-2026-12-06/我的页-对齐表.md
+扫描范围内路径不存在：docs/preview/mobile-annotator.js
+扫描范围内路径不存在：docs/preview/mobile-annotator.css
+缺少证据：parent-picker-v5-2026-12-13
+内容指纹变化：docs/preview/parent-picker-v5.html
+内容指纹变化：docs/preview/parent-picker-v5-frame.html
+内容指纹变化：docs/preview/pending-pairing-v5.html
+内容指纹变化：docs/preview/user-guide-2026-12-20/index.html
+内容指纹变化：docs/prototypes/shelf-warehouse-2026-12-20.html
+内容指纹变化：docs/prototypes/shelf-warehouse-2026-12-20-v2.html
+内容指纹变化：docs/prototypes/shelf-warehouse-2026-12-20-v3.html
+内容指纹变化：docs/prototypes/shelf-warehouse-2026-12-20-v4.html
+内容指纹变化：desktop/overlay/index.html
+内容指纹变化：index.html
+未登记：docs/pr/ui-shell-motion-20261219/原型-全局动效.html
+未登记：docs/pr/ui-shell-motion-20261219/原型-搜索栏平滑展开.html
+未登记：docs/preview/acceptance-2026-12-15.html
+未登记：docs/preview/acceptance-2026-12-16-shots/index.html
+未登记：docs/preview/acceptance-2026-12-16.html
+未登记：docs/preview/AV1-自定义头像-2026-11-28.html
+未登记：docs/preview/B3-三步引导条-方案-2026-11-27.html
+未登记：docs/preview/C1-收集页母本方案-2026-11-22.html
+未登记：docs/preview/canvas/示例-导出-带标注.html
+未登记：docs/preview/canvas/示例-导出.html
+未登记：docs/preview/DESIGN-kit/index.html
+未登记：docs/preview/diff/final-data/side-by-side.html
+未登记：docs/preview/diff/final/side-by-side.html
+未登记：docs/preview/diff/live-v4-data/side-by-side.html
+未登记：docs/preview/diff/live-v4/side-by-side.html
+未登记：docs/preview/diff/live-verify-data/side-by-side.html
+未登记：docs/preview/diff/live-verify/side-by-side.html
+未登记：docs/preview/diff/my-page-4entries-s0/side-by-side.html
+未登记：docs/preview/diff/my-page-4entries-s1/side-by-side.html
+未登记：docs/preview/diff/my-page-points-1207/side-by-side.html
+未登记：docs/preview/diff/phase15-data/side-by-side.html
+未登记：docs/preview/diff/phase15-final/side-by-side.html
+未登记：docs/preview/diff/phase15/side-by-side.html
+未登记：docs/preview/diff/pre-deploy-data/side-by-side.html
+未登记：docs/preview/diff/pre-deploy/side-by-side.html
+未登记：docs/preview/diff/replica-data/side-by-side.html
+未登记：docs/preview/diff/replica/side-by-side.html
+未登记：docs/preview/egg-card-greennest-variants.html
+未登记：docs/preview/F5-同种多颗手动认领-2026-11-25.html
+未登记：docs/preview/F6-待认领-实现预览-2026-11-27.html
+未登记：docs/preview/friend-prs-2026-12-16/index.html
+未登记：docs/preview/green-geometry-2026-12-14/index.html
+未登记：docs/preview/handoff/handoff-market-ui-2026-12-06.zip
+未登记：docs/preview/home-birth-only-2026-12-18/_harness.html
+未登记：docs/preview/market-merge.html
+未登记：docs/preview/mobile-annotate.html
+未登记：docs/preview/mother-group-compare-2026-12-16/index.html
+未登记：docs/preview/my-page-4entries-final-2026-12-06.html
+未登记：docs/preview/my-page-annotatable-2026-12-06.html
+未登记：docs/preview/my-page-entries-2026-12-06.html
+未登记：docs/preview/pair-parent-merge-2026-12-19/_harness.html
+未登记：docs/preview/pair-parent-stats-green-2026-12-19/_harness.html
+未登记：docs/preview/pending-batch-2026-12-17/_harness.html
+未登记：docs/preview/pending-pairing-v3-1to1.html
+未登记：docs/preview/pending-pairing-v3-frame.html
+未登记：docs/preview/pending-pairing-v4.html
+未登记：docs/preview/pending-pairing.html
+未登记：docs/preview/pending-polish-2026-12-19/_harness.html
+未登记：docs/preview/points-icon-2026-12-06.html
+未登记：docs/preview/pr114-2026-12-17/index.html
+未登记：docs/preview/profile-eggcard-fix-2026-12-18/_harness.html
+未登记：docs/preview/profile-v2.html
+未登记：docs/preview/rv104-tabnav-geometry-2026-12-16/index.html
+未登记：docs/preview/rv97-mother-geometry-2026-12-16/index.html
+未登记：docs/preview/s30-hcard-compare/index.html
+未登记：docs/preview/s30-market-2026-12-13/group-card.html
+未登记：docs/preview/stock-account-switch-2026-12-19/_harness.html
+未登记：docs/preview/swap-stock-character-2026-12-18/_harness.html
+未登记：docs/preview/system-label-pending-2026-12-18/_harness.html
+未登记：docs/preview/U3-蛋仓角色对齐-2026-11-25.html
+未登记：docs/preview/U4-附近精灵展示优化-方案-2026-11-25.html
+未登记：docs/preview/U5-同类蛋聚合-2026-11-25.html
+未登记：docs/preview/UX1-我的页卡片与附近入口-2026-11-28.html
+未登记：docs/preview/原型-待标注批量配对-2026-12-12.html
+未登记：docs/preview/原型-待标注批量配对-v2-2026-12-12.html
+未登记：docs/preview/原型-待标注批量配对-v3-2026-12-12.html
+未登记：docs/preview/我的页-仿真v2-可标注-2026-11-29.html
+未登记：docs/preview/我的页-入口排版-2026-12-06.html
+未登记：docs/preview/母本卡列数对比-2026-12-14.html
+未登记：docs/preview/订单与货架图标-2026-12-06.html
+未登记：docs/preview/订单图标-2026-12-06.html
+未登记：docs/preview/集市-2026-12-05.html
+未登记：docs/preview/集市-交易流程-2026-12-06.html
+未登记：docs/prototypes/account-recovery-review.html
+未登记：docs/prototypes/overlay-map-size.html
+未登记：docs/prototypes/voice-medal-96/2026-11-16/preview.html
+未登记：docs/prototypes/卡密鉴权/2026-11-17/卡密鉴权-三屏预览.html
+未登记：docs/prototypes/换蛋任务卡-来源角标-预览.html
+未登记：docs/ui-mockup/pet-card.html
+    at main (file:///D:/roco-build/wt-market-buyer-design-1220/scripts/design-assets.mjs:101:27)
+    at file:///D:/roco-build/wt-market-buyer-design-1220/scripts/design-assets.mjs:110:84
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.22.1

@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AccountSnapshot } from '../domain/parseBackup';
 import type { OwnedPet } from '../domain/types';
 import { EmptyState } from './EmptyState';
-import { HomeDemandPlacements } from './HomeDemandPlacements';
 import { HomePairCards } from './HomePairCards';
 import { sortByAccountName } from './accountOrder';
-import { readHomeView, saveHomeView, subscribeHomeView, type HomeView } from './homeView';
+import {
+  readHomeView,
+  saveHomeView,
+  subscribeHomeView,
+  type ActiveHomeView,
+} from './homeView';
 import { CARD, HINT, PAGE, TITLE } from './primitives/styles';
 import { RailAside, RailLayout } from './primitives/RailLayout';
 import { useSnapshots } from './useSnapshots';
@@ -15,7 +19,6 @@ import { useRemoteHomePairs } from './useRemoteHomePairs';
 import { mergeRemoteHomePairs } from '../domain/homeRemote';
 import { useLandscape } from './useWideLandscape';
 import { EggStockView } from './plan/EggStockView';
-import { isEavonOffline } from '../shared/eavonOffline';
 
 /**
  * 家园页（2026-10-27）。
@@ -64,7 +67,7 @@ function HomeRefreshBar({
   rail = false,
 }: {
   refresh: HomeRefreshController;
-  /** 横屏右侧标题栏里的一列（2026-12-19：接单上窝移出后，刷新家园放在这个位置） */
+  /** 横屏右侧标题栏里的一列（2026-12-19：刷新入口放进右侧栏，主区不重复） */
   rail?: boolean;
 }) {
   const { available, stage, start, finish, cancel } = refresh;
@@ -290,13 +293,19 @@ function AccountHome({
   );
 }
 
-/** 家园现状默认展示首个账号；接单上窝可从页头切换。 */
+/**
+ * 家园现状默认展示首个账号。
+ * 2026-12-20「第7条先隐藏入口」：接单上窝不再有入口、也不可达（HomeDemandPlacements 组件与数据保留）；
+ * 页内分页只剩家园现状（nests）与生蛋记录（stock）。
+ */
 export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
   const { snapshots, loaded } = useSnapshots();
-  // 离线自持包（VITE_EAVON_OFFLINE=1）没有蛋仓 / 接单上窝：家园永远只停在 nests。
-  const offline = isEavonOffline();
+  const remoteHomes = useRemoteHomePairs();
+  const effectiveSnapshots = useMemo(
+    () => mergeRemoteHomePairs(snapshots, remoteHomes),
+    [snapshots, remoteHomes],
+  );
   const homeRefresh = useHomeRefresh();
-  const localLabelOf = useMemo(() => labelerFor(snapshots), [snapshots]);
   const labelOf = useMemo(() => labelerFor(effectiveSnapshots), [effectiveSnapshots]);
   /** 账号切换器按数字排序（2026-11-20 用户口径）：默认第一个也是排最前的号。 */
   const orderedSnapshots = useMemo(
@@ -309,10 +318,7 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
     () => orderedSnapshots.flatMap((snapshot) => snapshot.pets),
     [orderedSnapshots],
   );
-  // 初始 state：离线忽略 localStorage 里残留的 stock / demands，直接落 nests
-  const [rawView, setView] = useState<HomeView>(() => (isEavonOffline() ? 'nests' : readHomeView()));
-  // 渲染口径：即便 state 因异常是 stock / demands，离线也只按 nests 渲染（绝不渲染蛋仓 / 接单上窝）
-  const view: HomeView = offline && rawView !== 'nests' ? 'nests' : rawView;
+  const [view, setView] = useState<ActiveHomeView>(() => readHomeView());
   /** 蛋仓屏把自己的角色筛选 portal 到标题行里（只有它知道这个账号下有哪些游戏角色）。 */
   const [eggStockHeaderSlot, setEggStockHeaderSlot] = useState<HTMLElement | null>(null);
   const [selectedAccount, setSelectedAccount] = useState<string | null>(null);
@@ -326,34 +332,23 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
   }, [activeAccount, selectedAccount]);
   // 新手引导等外部调用 saveHomeView 时，已挂载的家园页要立刻跟着切分页
   useEffect(() => {
-    const unsubscribe = subscribeHomeView((next) => {
-      // 离线自持包忽略外部切到 stock / demands 的请求（旧引导 / 残留偏好），只接受 nests
-      if (isEavonOffline() && next !== 'nests') return;
-      setView(next);
-    });
+    const unsubscribe = subscribeHomeView(setView);
     return unsubscribe;
   }, []);
 
   const changeView = (next: string) => {
-    if (isEavonOffline()) {
-      // 离线只接受 nests；且不把 stock / demands 写进 localStorage
-      setAccountPickerOpen(false);
-      if (next !== 'nests') return;
-      setView('nests');
-      saveHomeView('nests');
-      return;
-    }
     // 2026-11-22：蛋仓也走页内分页（用户不要悬浮窗）
-    const target: HomeView = next === 'demands' || next === 'stock' ? next : 'nests';
+    // 2026-12-20：接单上窝入口已隐藏，页内只允许 nests / stock
+    const target: ActiveHomeView = next === 'stock' ? 'stock' : 'nests';
     setView(target);
     setAccountPickerOpen(false);
     saveHomeView(target);
   };
 
   /**
-   * 横屏家园屏：右侧纵向标题栏只留账号切换 + 「刷新家园」，顶栏整行让给内容。
-   * 2026-12-19 用户标注：移除右栏的「接单上窝」，刷新家园放到这个位置；
-   * 竖屏页头仍保留蛋仓、接单上窝入口（页内一屏，不改成弹层）。
+   * 横屏家园屏：右侧纵向标题栏保留账号切换 + 「刷新家园 + ?」；
+   * 顶栏整行让给内容。生蛋记录仍是页内一屏，不改成弹层。
+   * 2026-12-20「第7条先隐藏入口」：右侧栏不再渲染接单上窝入口。
    */
   const landscape = useLandscape();
   const rail = landscape && view === 'nests';
@@ -407,22 +402,12 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
         </button>
         {accountOptions}
       </div>
-      {/* 2026-12-19 用户标注：移除右侧栏的「接单上窝」，把「刷新家园」放在这个位置 */}
       {loaded && snapshots.length > 0 ? <HomeRefreshBar refresh={homeRefresh} rail /> : null}
     </RailAside>
   );
 
   const content = !loaded ? (
     <p className={`${HINT}`}>正在读取本地数据…</p>
-  ) : view === 'demands' ? (
-    snapshots.length === 0 ? (
-      <div className="home-empty-center">
-        <EmptyState onGoImport={onGoImport} />
-      </div>
-    ) : (
-      // 接单上窝按全部账号计算，不受家园页的当前账号选择影响。
-      <HomeDemandPlacements snapshots={snapshots} labelOf={localLabelOf} />
-    )
   ) : view === 'stock' ? (
     // 蛋仓跟着账号走，和有没有家园数据无关，所以排在家园判空前面。
     <EggStockView
@@ -533,10 +518,6 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
               </div>
             ) : null}
           </section>
-        ) : view === 'demands' ? (
-          <h1 className={`${TITLE} min-w-0 flex-1`} data-testid="home-title">
-            接单上窝
-          </h1>
         ) : view === 'stock' ? (
           // 横屏：标题让给蛋仓右侧栏的标题栏（index.css 的 .home-stock-title 规则），竖屏照旧
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -554,7 +535,7 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
               ‹ 返回
             </button>
             <h1 className={`${TITLE} home-stock-title min-w-0 shrink-0`} data-testid="home-title">
-              我的蛋仓
+              生蛋记录
             </h1>
             {/* 角色筛选挂在标题后面（2026-11-23 用户口径）；选择器本体由蛋仓屏挂进来 */}
             <span
@@ -566,37 +547,18 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
         ) : (
           <div className="min-w-0 flex-1" aria-hidden="true" />
         )}
-        {view === 'nests' && loaded && !offline ? (
+        {view === 'nests' && loaded ? (
           <button
             type="button"
             onClick={() => changeView('stock')}
             className="min-h-[28px] shrink-0 rounded-lg border border-slate-200 px-2 text-xs font-medium text-slate-600"
             data-testid="home-egg-stock"
           >
-            蛋仓
+            生蛋记录
           </button>
         ) : null}
         <div className="flex shrink-0 items-center gap-1">
-          {view === 'nests' && !offline ? (
-            <button
-              type="button"
-              onClick={() => changeView('demands')}
-              className="min-h-[28px] rounded-lg border border-slate-200 px-2 text-xs font-medium text-slate-600"
-              data-testid="home-view-demands"
-            >
-              接单上窝
-            </button>
-          ) : view === 'demands' ? (
-            // 蛋仓屏的返回已挪到标题行最左（与换蛋广场一致，2026-11-25 用户口径），这里只剩接单上窝
-            <button
-              type="button"
-              onClick={() => changeView('nests')}
-              className="min-h-[28px] rounded-lg border border-slate-200 px-2 text-xs font-medium text-slate-600"
-              data-testid="home-view-nests"
-            >
-              返回家园
-            </button>
-          ) : null}
+          {/* 2026-12-20「第7条先隐藏入口」：页头不再渲染接单上窝入口；生蛋记录标题行最左的「‹ 返回」照旧 */}
           {loaded && view === 'nests' && snapshots.length > 0 ? (
             <HomeRefreshBar refresh={homeRefresh} />
           ) : null}

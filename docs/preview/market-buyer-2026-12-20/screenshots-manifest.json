@@ -1,0 +1,230 @@
+{
+  "generatedAt": "2026-12-20T13:58:50.497Z",
+  "count": 32,
+  "screenshots": [
+    {
+      "file": "390-browse.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 74483,
+      "sha256": "458b7c64412fb62896bfe24d2b2bb70accb121308dfebad4bebee1ef6406091d"
+    },
+    {
+      "file": "390-collapsed.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 16074,
+      "sha256": "c98738a2f1075c1394f8002223fbc02bc134f3f925f77ef517d89c13a3093344"
+    },
+    {
+      "file": "390-filter-panel.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 69015,
+      "sha256": "4ef3bdb76db4cfbcf2d647f24beeaa514298571f94dbe2e1e06777e94b8763d8"
+    },
+    {
+      "file": "390-sort-menu.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 66769,
+      "sha256": "fea6a751355ccc7582919e8f552cf004116678ef151219ca9747783981f25f8b"
+    },
+    {
+      "file": "390-search-fire.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 38394,
+      "sha256": "5247eff019f04e55dc347636a31c062497fd3a8c4d75320f18f9c2db014afa77"
+    },
+    {
+      "file": "390-filter-empty.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 28882,
+      "sha256": "2c2243a215ba6bb0e29d4937214f97b288bd747fe6fa0a00999aa7faf1c59f85"
+    },
+    {
+      "file": "390-empty-market.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 26125,
+      "sha256": "e8f35421b1613072edf9ca2f432a7a8a89776a0c6fc31c4330deb814e4915a47"
+    },
+    {
+      "file": "390-detail.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 73484,
+      "sha256": "3c76a1f644a263027d00792e86c4da18237deece90506e3090a2f10378153d1d"
+    },
+    {
+      "file": "390-confirm.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 64503,
+      "sha256": "ab3fca538eb7c2b4fc1276eb4149cec5078907142fbd21ac9c73fb0dfa064606"
+    },
+    {
+      "file": "390-success.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 56304,
+      "sha256": "b75fc28cfdc7e621aedb6d90f02fa20f30cc61a83033f4a7bed5f4ce83ab8e57"
+    },
+    {
+      "file": "390-insufficient.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 73362,
+      "sha256": "9e76414eaef10ec064dabc2ee204fe816c093d5828833be34f64b1fc8c729f76"
+    },
+    {
+      "file": "390-insufficient-after-signin.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 71533,
+      "sha256": "e307dcd9ad2a93dc64e1d3e7cdd48b04caeb22e4a98609aa98b862d29e472960"
+    },
+    {
+      "file": "390-own.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 70254,
+      "sha256": "0b254304de153148adb835915d364cf11e24bdf4ac1ca695d8131f4bba7924ad"
+    },
+    {
+      "file": "390-ordered.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 72395,
+      "sha256": "6c7196516e102b6c7613cc131fa5131c3bf71e910d089c91ec09057fc58aa5d2"
+    },
+    {
+      "file": "390-after-buy.png",
+      "width": 390,
+      "height": 844,
+      "bytes": 74407,
+      "sha256": "1460cdb43cb138057f3508310dfcc164220ac967d01e73dfc5b46b797417e086"
+    },
+    {
+      "file": "375-browse.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 78270,
+      "sha256": "b7b4894f2336d7c0f4e8b1ac305f835e0e7907e475ae87fe39a52bf14364055e"
+    },
+    {
+      "file": "375-collapsed.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 15863,
+      "sha256": "a6c6d53b732bf1c29bcf7a5a740586920e5465743f0618703ec32060c8ec7df3"
+    },
+    {
+      "file": "375-filter-panel.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 68560,
+      "sha256": "d4f1c1957039cca25fc344fd9f294c904385ab70469fc7e0a314f82d1f421660"
+    },
+    {
+      "file": "375-sort-menu.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 67451,
+      "sha256": "ca2bca8b8fceafcbfbfac636e31428043e7f011edd292ccfd830204390c646b8"
+    },
+    {
+      "file": "375-search-fire.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 40793,
+      "sha256": "dd4aa6703b01a37a963cd2f96fd3517d4165e8c4152550b5784ad15381faa9e0"
+    },
+    {
+      "file": "375-filter-empty.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 28714,
+      "sha256": "4930f7a42ba32c860dd52cb1a82048ed9ba83f28524a4e178c6aa4b68f3b0f20"
+    },
+    {
+      "file": "375-empty-market.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 25934,
+      "sha256": "19ddcf0debba91f2fcafa30c4f472398f2133c66aa0a2b29b349e679b5afc401"
+    },
+    {
+      "file": "375-detail.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 70337,
+      "sha256": "7dd349f29e4713036bfdc239eaa6be4da8100b2c9f88c7a1a42290e3b4d7da3f"
+    },
+    {
+      "file": "375-confirm.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 61113,
+      "sha256": "fe893b0e8ef6b09bb0059abf665b1b6ff43c72ba801f7a2c33a0b16a18c0cd56"
+    },
+    {
+      "file": "375-success.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 54251,
+      "sha256": "0feec03d40009a87f4980249c712d8b18f7db0e37ec1ec25b0e6352857713311"
+    },
+    {
+      "file": "375-insufficient.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 70898,
+      "sha256": "09bd6da90d2fb49d5eef94b298530eb924f92c2060b9346fa3922f63c44d1b3f"
+    },
+    {
+      "file": "375-insufficient-after-signin.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 68234,
+      "sha256": "e176b20a9c5fac801b2b233334a44f3aebb71f90e12604a6975189522369b07d"
+    },
+    {
+      "file": "375-own.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 66345,
+      "sha256": "50939354507add0224f06d2b061b1777a94ee6ba30f967856377a951ac3a2b87"
+    },
+    {
+      "file": "375-ordered.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 68149,
+      "sha256": "6a2e80c01ce3fefa9e5ad0848c78bb2b18bc8f378b47b5b63df280aa14f15536"
+    },
+    {
+      "file": "375-after-buy.png",
+      "width": 375,
+      "height": 812,
+      "bytes": 78217,
+      "sha256": "e6412c79ba1132e5903f69bd6bed640bd3fb562d4106c37eb741ff61d4a395f3"
+    },
+    {
+      "file": "old-vs-new-390.png",
+      "width": 860,
+      "height": 1020,
+      "bytes": 213742,
+      "sha256": "dd01062b6d588ead171b0d2306dda5c1fb4186d0b0f8dac7cc701ff78c674ea4"
+    },
+    {
+      "file": "desktop-demo-1180.png",
+      "width": 1180,
+      "height": 900,
+      "bytes": 148859,
+      "sha256": "f2b9df6c8be06016c0ea371a257a496cf317dd88791f4cc03f48b9602602ca95"
+    }
+  ]
+}

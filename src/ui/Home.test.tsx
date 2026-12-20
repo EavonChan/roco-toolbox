@@ -121,7 +121,6 @@ afterEach(() => {
   window.localStorage.removeItem('roco.homeView');
   h.snapshots = [];
   h.loaded = true;
-  vi.unstubAllEnvs();
 });
 
 describe('家园页', () => {
@@ -257,27 +256,34 @@ describe('家园页', () => {
     expect(switcher.className).toContain('max-w-[60%]');
   });
 
-  test('账号和接单上窝中间有蛋仓入口，点开在家园页里看蛋仓（不弹窗）', () => {
+  test('账号和刷新家园中间有生蛋记录入口，接单上窝入口不存在，点开只现生蛋记录（不弹窗）', () => {
     h.snapshots = [snapshotWithHome()];
     render(<HomeLand />);
 
     const entry = screen.getByTestId('home-egg-stock');
-    // 位置：账号胶囊之后、「接单上窝」之前
+    // 位置：账号胶囊之后、「刷新家园」之前；「接单上窝」入口已隐藏
     expect(entry.previousElementSibling).toBe(screen.getByTestId('home-account-switcher'));
-    expect(entry.nextElementSibling?.contains(screen.getByTestId('home-view-demands'))).toBe(true);
+    expect(entry.nextElementSibling?.contains(screen.getByTestId('home-refresh'))).toBe(true);
+    expect(screen.queryByTestId('home-view-demands')).toBeNull();
+    expect(screen.queryByRole('button', { name: /接单上窝/ })).toBeNull();
+    expect(entry).toHaveTextContent('生蛋记录');
 
     fireEvent.click(entry);
-    // 2026-11-22 用户口径：蛋仓是页内一屏，不是悬浮窗
+    // 2026-12-18 用户标注：家园入口的「蛋仓」改为只显示生蛋记录，不再有蛋仓 tab / 蛋卡 / 批量流
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByTestId('home-title')).toHaveTextContent('我的蛋仓');
-    // 角色筛选紧跟在「我的蛋仓」后面：蛋仓屏把选择器挂进这个插槽（2026-11-23 用户口径）
+    expect(screen.getByTestId('home-title')).toHaveTextContent('生蛋记录');
+    // 角色筛选紧跟在「生蛋记录」后面：生蛋记录屏把选择器挂进这个插槽（2026-11-23 用户口径）
     expect(screen.getByTestId('home-title').nextElementSibling)
       .toBe(screen.getByTestId('home-stock-character-slot'));
-    // 横屏把标题让给右侧的蛋仓标题栏（home-stock-title 由 index.css 在横屏隐藏）
+    // 横屏把标题让给右侧的生蛋记录标题栏（home-stock-title 由 index.css 在横屏隐藏）
     expect(screen.getByTestId('home-title').className).toContain('home-stock-title');
     // 横屏「返回家园」跟着靠右，和右侧标题栏同一列（data-view 供 index.css 用）
     expect(screen.getByTestId('home-header')).toHaveAttribute('data-view', 'stock');
     expect(screen.getByTestId('home-egg-stock-view')).toBeTruthy();
+    expect(screen.queryByTestId('egg-store-tabs')).toBeNull();
+    expect(screen.queryByTestId('egg-store-tab-pending')).toBeNull();
+    expect(screen.queryByTestId('egg-stock-card')).toBeNull();
+    expect(screen.queryByTestId('egg-batch-list')).toBeNull();
     // 本机没登录时说明原因，不拿空列表糊弄
     expect(screen.getByTestId('egg-stock-need-account')).toBeTruthy();
 
@@ -351,9 +357,11 @@ describe('家园页', () => {
     expect(screen.queryByRole('note')).toBeNull();
     expect(hint).toHaveAttribute('data-open', 'false');
 
-    expect(screen.getByTestId('home-view-demands').parentElement).toBe(
-      screen.getByTestId('home-refresh').parentElement,
-    );
+    // 2026-12-20「第7条先隐藏入口」：页头不再渲染接单上窝入口，刷新家园仍在页头
+    expect(screen.queryByTestId('home-view-demands')).toBeNull();
+    const header = screen.getByTestId('home-header');
+    expect(header.contains(screen.getByTestId('home-refresh'))).toBe(true);
+    expect(header).not.toHaveTextContent('接单上窝');
   });
 
   test('刷新提示排在页头下面一行，不挤刷新按钮，也能手动关掉复原', async () => {
@@ -382,7 +390,7 @@ describe('家园页', () => {
     }
   });
 
-  test('家园分页：默认家园现状，可切到接单上窝并记住选择', () => {
+  test('家园分页：默认家园现状，只有生蛋记录可切换，接单上窝入口不存在', () => {
     h.snapshots = [snapshotWithHome()];
     render(<HomeLand />);
 
@@ -390,15 +398,32 @@ describe('家园页', () => {
     expect(screen.getByTestId('home-account-summary')).toHaveTextContent('测试甲');
     expect(screen.queryByTestId('home-view-nests')).toBeNull();
     expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
+    expect(screen.queryByTestId('home-view-demands')).toBeNull();
+    expect(screen.queryByTestId('home-rail-demands')).toBeNull();
+    expect(screen.queryByRole('button', { name: /接单上窝/ })).toBeNull();
+    expect(screen.queryByText('接单上窝')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('home-view-demands'));
-    expect(screen.getByTestId('home-demand-placements')).toBeTruthy();
-    expect(screen.queryByTestId('home-pair-card-list')).toBeNull();
-    expect(screen.getByTestId('home-title')).toHaveTextContent('接单上窝');
-    expect(window.localStorage.getItem('roco.homeView')).toBe('demands');
+    fireEvent.click(screen.getByTestId('home-egg-stock'));
+    expect(screen.getByTestId('home-title')).toHaveTextContent('生蛋记录');
+    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'stock');
+    expect(screen.queryByTestId('home-demand-placements')).toBeNull();
 
     fireEvent.click(screen.getByTestId('home-view-nests'));
     expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
+    expect(window.localStorage.getItem('roco.homeView')).toBe('nests');
+  });
+
+  test('旧本地状态 roco.homeView=demands 时进入家园仍落家园现状', () => {
+    h.snapshots = [snapshotWithHome()];
+    window.localStorage.setItem('roco.homeView', 'demands');
+    render(<HomeLand />);
+
+    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
+    expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
+    expect(screen.queryByTestId('home-demand-placements')).toBeNull();
+    expect(screen.queryByTestId('home-view-demands')).toBeNull();
+    expect(screen.queryByRole('button', { name: /接单上窝/ })).toBeNull();
+    expect(screen.queryByText('接单上窝')).toBeNull();
   });
 
   test('禁止访问本地存储时仍显示家园窝', () => {
@@ -415,89 +440,50 @@ describe('家园页', () => {
     }
   });
 
-  test('没导入数据时接单上窝给导入引导，不显示「都排不上」', () => {
+  test('没导入数据时仍显示空态与导入引导，不出现接单上窝入口', () => {
     render(<HomeLand />);
-    fireEvent.click(screen.getByTestId('home-view-demands'));
 
+    expect(screen.queryByTestId('home-view-demands')).toBeNull();
+    expect(screen.queryByRole('button', { name: /接单上窝/ })).toBeNull();
+    expect(screen.queryByText('接单上窝')).toBeNull();
     expect(screen.getByTestId('empty-state')).toBeTruthy();
+    // RV-111：家园默认空态保留 #106 之前的标题与采集/登录引导
+    expect(screen.getByTestId('empty-state')).toHaveTextContent('还没有数据');
+    expect(screen.getByTestId('empty-state')).toHaveTextContent('到电脑版或安卓版采集一次');
+    expect(screen.getByTestId('empty-state')).toHaveTextContent('登录同一账号同步');
     expect(screen.queryByTestId('home-demand-placements')).toBeNull();
   });
 
-  test('全局账号筛选不影响接单上窝，照常按全部账号计算', () => {
+  test('全局账号筛选不影响家园现状显示，接单上窝入口仍不可达', () => {
     h.snapshots = [snapshotWithHome()];
     toggleAccount('测试甲');
     render(<HomeLand />);
-    fireEvent.click(screen.getByTestId('home-view-demands'));
-
-    expect(screen.queryByTestId('home-demand-no-account')).toBeNull();
-    expect(screen.getByTestId('home-demand-placements')).toBeTruthy();
-    expect(screen.getByTestId('home-demand-scope')).toHaveTextContent('按全部 1 个账号计算');
-  });
-
-  test('外部切分页（新手引导）时，已挂载的家园页跟着切，不用重新挂载', () => {
-    h.snapshots = [snapshotWithHome()];
-    render(<HomeLand />);
-
-    expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
-    act(() => saveHomeView('demands'));
-    expect(screen.getByTestId('home-title')).toHaveTextContent('接单上窝');
-    expect(screen.getByTestId('home-view-nests')).toBeTruthy();
-    expect(screen.getByTestId('home-demand-placements')).toBeTruthy();
-    expect(screen.queryByTestId('home-pair-card-list')).toBeNull();
-  });
-});
-
-describe('离线自持包（VITE_EAVON_OFFLINE=1）家园', () => {
-  test('有数据：竖屏页头不渲染「蛋仓」「接单上窝」，仍停在 nests 显示配窝卡与刷新', () => {
-    vi.stubEnv('VITE_EAVON_OFFLINE', '1');
-    h.snapshots = [snapshotWithHome()];
-    render(<HomeLand />);
 
     expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
-    expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
-    expect(screen.queryByTestId('home-egg-stock')).toBeNull();
+    expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
     expect(screen.queryByTestId('home-view-demands')).toBeNull();
-    expect(screen.queryByTestId('home-egg-stock-view')).toBeNull();
     expect(screen.queryByTestId('home-demand-placements')).toBeNull();
-    expect(screen.getByTestId('home-page').textContent ?? '').not.toContain('我的蛋仓');
-    expect(screen.getByTestId('home-page').textContent ?? '').not.toContain('接单上窝');
-    expect(screen.getByTestId('home-refresh-start')).toBeTruthy();
+    expect(screen.queryByTestId('home-demand-no-account')).toBeNull();
+    expect(screen.queryByTestId('home-demand-scope')).toBeNull();
   });
 
-  test.each(['stock', 'demands'] as const)(
-    'localStorage 预置 roco.homeView=%s：仍渲染家园 nests，没有「我的蛋仓 / 接单上窝」标题',
-    (preset) => {
-      window.localStorage.setItem('roco.homeView', preset);
-      vi.stubEnv('VITE_EAVON_OFFLINE', '1');
-      h.snapshots = [snapshotWithHome()];
-      render(<HomeLand />);
-
-      expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
-      expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
-      expect(screen.queryByTestId('home-title')).toBeNull();
-      expect(screen.queryByTestId('home-view-nests')).toBeNull();
-      expect(screen.queryByTestId('home-egg-stock-view')).toBeNull();
-      expect(screen.queryByTestId('home-demand-placements')).toBeNull();
-      expect(document.body.textContent ?? '').not.toContain('我的蛋仓');
-      expect(document.body.textContent ?? '').not.toContain('接单上窝');
-    },
-  );
-
-  test('外部 saveHomeView("demands" / "stock") 离线被忽略：已挂载家园页始终停在 nests', () => {
-    vi.stubEnv('VITE_EAVON_OFFLINE', '1');
+  test('外部切分页（新手引导）时，saveHomeView(demands) 不把已挂载家园切到接单上窝；stock 照旧', () => {
     h.snapshots = [snapshotWithHome()];
     render(<HomeLand />);
 
+    expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
     act(() => saveHomeView('demands'));
     expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
     expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
-    expect(screen.queryByTestId('home-demand-placements')).toBeNull();
     expect(screen.queryByTestId('home-title')).toBeNull();
+    expect(screen.queryByTestId('home-view-nests')).toBeNull();
+    expect(screen.queryByTestId('home-demand-placements')).toBeNull();
+    expect(screen.queryByText('接单上窝')).toBeNull();
+    expect(window.localStorage.getItem('roco.homeView')).toBe('nests');
 
     act(() => saveHomeView('stock'));
-    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
-    expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
-    expect(screen.queryByTestId('home-egg-stock-view')).toBeNull();
+    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'stock');
+    expect(screen.getByTestId('home-title')).toHaveTextContent('生蛋记录');
   });
 });
 
@@ -519,10 +505,9 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     if (original) window.matchMedia = original;
     else delete (window as unknown as { matchMedia?: typeof window.matchMedia }).matchMedia;
     window.localStorage.removeItem('roco.homeView');
-    vi.unstubAllEnvs();
   });
 
-  test('账号 / 刷新家园进右侧标题栏（接单上窝与蛋仓入口已移除），主区标题行不再重复刷新', () => {
+  test('账号 / 刷新家园都在右侧标题栏，接单上窝入口不存在，主区账号卡不重复刷新（蛋仓入口已移除）', () => {
     setOrientation(true);
     h.snapshots = [snapshotWithHome()];
     render(<HomeLand />);
@@ -531,10 +516,16 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     // 顶栏整行让给内容：竖屏那排按钮不再出现
     expect(screen.queryByTestId('home-header')).toBeNull();
     expect(within(rail).getByTestId('home-account-summary')).toHaveTextContent('测试甲');
-    // 2026-12-19 用户标注：移除「接单上窝」，把「刷新家园」放在右侧栏这个位置
     expect(within(rail).queryByTestId('home-rail-demands')).toBeNull();
+    expect(within(rail).queryByTestId('home-view-demands')).toBeNull();
+    expect(within(rail).queryByRole('button', { name: /接单上窝/ })).toBeNull();
     expect(within(rail).queryByText('接单上窝')).toBeNull();
+    expect(screen.queryByTestId('home-rail-demands')).toBeNull();
+    expect(screen.queryByTestId('home-view-demands')).toBeNull();
+    expect(screen.queryByRole('button', { name: /接单上窝/ })).toBeNull();
+    expect(screen.queryByText('接单上窝')).toBeNull();
     expect(within(rail).queryByTestId('home-rail-stock')).toBeNull();
+    // 2026-12-19 用户标注：刷新家园放进右侧栏；2026-12-20「第7条先隐藏入口」移除接单上窝入口（不删功能代码）
     const refresh = within(rail).getByTestId('home-refresh');
     expect(within(refresh).getByTestId('home-refresh-start')).toHaveTextContent('刷新家园');
     expect(within(refresh).getByTestId('home-refresh-help')).toBeTruthy();
@@ -543,6 +534,21 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     const card = screen.getByTestId(`home-account-${snapshotWithHome().gameId}`);
     expect(within(card).queryByTestId('home-refresh')).toBeNull();
     expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
+  });
+
+  test('横屏 + 旧本地状态 demands：仍落家园现状，右栏没有接单上窝入口', () => {
+    setOrientation(true);
+    h.snapshots = [snapshotWithHome()];
+    window.localStorage.setItem('roco.homeView', 'demands');
+    render(<HomeLand />);
+
+    expect(screen.getByTestId('home-page')).toHaveAttribute('data-view', 'nests');
+    expect(screen.getByTestId('home-pair-card-list')).toBeTruthy();
+    expect(screen.queryByTestId('home-demand-placements')).toBeNull();
+    const rail = screen.getByTestId('home-rail');
+    expect(within(rail).queryByTestId('home-rail-demands')).toBeNull();
+    expect(within(rail).queryByRole('button', { name: /接单上窝/ })).toBeNull();
+    expect(screen.queryByText('接单上窝')).toBeNull();
   });
 
   test('横屏 + 这份数据里没有家园记录：右侧标题栏仍留可点的刷新入口，卡里不重复', () => {
@@ -574,20 +580,5 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     render(<HomeLand />);
     const card = screen.getByTestId(`home-account-${snapshotWithHome().gameId}`);
     expect(card).toHaveClass('mx-auto', 'w-full', 'max-w-3xl');
-  });
-
-  test('离线自持包：横屏右侧栏保留账号切换与刷新家园，不渲染「接单上窝」', () => {
-    setOrientation(true);
-    vi.stubEnv('VITE_EAVON_OFFLINE', '1');
-    h.snapshots = [snapshotWithHome()];
-    render(<HomeLand />);
-
-    const rail = screen.getByTestId('home-rail');
-    expect(within(rail).getByTestId('home-account-summary')).toHaveTextContent('测试甲');
-    expect(within(rail).getByTestId('home-refresh-start')).toHaveTextContent('刷新家园');
-    expect(within(rail).queryByTestId('home-rail-demands')).toBeNull();
-    expect(within(rail).queryByText('接单上窝')).toBeNull();
-    expect(screen.queryByTestId('home-header')).toBeNull();
-    expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
   });
 });

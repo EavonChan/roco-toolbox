@@ -1464,6 +1464,96 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "market-buyer-2026-12-20",
+      "title": "集市买方体验 P1 原型 · 买蛋比较卡 + 三段式蛋详情 + 购买确认",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "按评审 B-02/B-03/B-04/B-07/B-10/B-11(摘要)/B-12(不画) 与用户反馈 #1–#4/#8 做的买方体验重设计原型：逛=2 列买蛋比较卡（在售颗数、起价+区间、主流性格、体型/声音奖牌、蛋重区间、放心买/绿窝/卖家数摘要）；搜索/筛选/排序一行 + 结果数/价格区间 + 条件 chips + 一键 ≤ 我的积分 + 收起/展开（默认展开）；筛选无结果与真空集市两个空态分开并给清除筛选；看一只=单个底部弹层三段式（蛋信息 / 母本+全部父本平铺 PairingPetCard 同构卡、缺数据写未记录 / 底部购买为主）；确认购买与下单成功在同一弹层内（不叠第二层），确认屏写全蛋摘要/售价/可用余额/买后余额/卖家/正确规则（settling 72h 未发货自动取消全额退、shipped 后 48h 自动确认）；积分不足可见「还差 N 分」+ 去签到，自己的上架/已被下单可见原因；默认主流程无任何加入购物车/购物车入口。自包含 HTML（CSS/JS/绿窝图/6 张奖牌 data URI，0 外链），宽屏带评审演示面板，?state= 15 态直达。",
+      "remaining": "待 lead 审阅并发布新静态路径（建议 https://xbzs.fun/proto/market-buyer-2026-12-20/index.html），再由用户确认是否按原型实现；确认前不改 src、不构建不部署、不合并 test、不覆盖旧稿。本分支仅 docs 原型：未用真实登录买家下单/交付/退款；待拍板见方案 §6：真购物车、游客只读、卖家口碑/成交数、B-12 订单状态、统计口径 H-01/H-02、弹层形态、放心买文案口径。",
+      "files": [
+        {
+          "path": "docs/prototypes/market-buyer-2026-12-20.html",
+          "sha256": "dfbcfd4fef3c47978c94c4f4475b8179b58d914c6fcc1ec7a2b584a85e76c897"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/方案/集市-买方体验-2026-12-20.md",
+          "detail": "方案：评审/反馈映射、各段规格、这一版不做什么、假设 H-01~H-08、待拍板 D-01~D-08、与 B 编号映射、20 条 S0/S1/反向断言验收用例。"
+        },
+        {
+          "path": "docs/preview/market-buyer-2026-12-20/README.md",
+          "detail": "实测 README：390×844/375×812 两视口几何/交互数字、352/352 PASS、32 张截图清单、复跑命令、假设与边界、设计资产存量失败如实记录。"
+        },
+        {
+          "path": "docs/preview/market-buyer-2026-12-20/390-browse.png",
+          "detail": "390×844 默认逛集市：7 张比较卡双列 179px、首卡 top 259.1；首屏 6/7 完整可见；摘要 共 7 种 · 18 只在售 · 43–118 分。"
+        },
+        {
+          "path": "docs/preview/market-buyer-2026-12-20/390-detail.png",
+          "detail": "390×844 看一只布是石：单个底部弹层（top 213 / h631），三段 egg-info→parents→action 一屏；3 张亲本完整卡；底部 可用 100 分 · 买后 55 分 + 购买 · 45 分；无加购/查看亲本。"
+        },
+        {
+          "path": "docs/preview/market-buyer-2026-12-20/390-confirm.png",
+          "detail": "390×844 购买确认（同一弹层 mode=confirm，仍 1 dialog）：蛋摘要/售价 45/可用 100/买后 55/卖家/72h 未发货规则/发货后 48h 自动确认；按钮 确认购买 · 45 分。"
+        },
+        {
+          "path": "docs/preview/market-buyer-2026-12-20/375-insufficient.png",
+          "detail": "375×812 火豆丁 118 分积分不足：可见「积分不足，还差 18 分」+ 可用 100/售价 118/签到可得 50 + 去签到 +50 分按钮 + 禁用说明；无可用购买按钮。"
+        },
+        {
+          "path": "docs/preview/market-buyer-2026-12-20/390-empty-market.png",
+          "detail": "390×844 真空集市：标题「集市暂时没有在售的蛋」买家口吻，无清除筛选/无卖蛋引导，与筛选无结果分开。"
+        },
+        {
+          "path": "docs/preview/market-buyer-2026-12-20/old-vs-new-390.png",
+          "detail": "旧（s30 测试站实拍 390）→ 新（本原型 390）并排对照 860×1020。"
+        }
+      ],
+      "supersededBy": []
+    },
+    {
+      "id": "user-guide-2026-12-20-v2",
+      "title": "小布助手对外使用指南手册 v2（精简文字 · 聚焦长处，2026-12-20）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "对外分享的响应式图文长页（非应用内页面）的精简版：在旧稿基础上删掉 before/after 对照表、常见图鉴/孵蛋小程序/互动地图能力对比表与红色对比文案，把 #why 改为正向的 6 条小布助手长处（多号互通/跨号补蛋、目标奖牌 + 配窝建议、换蛋全链路、游戏外采集与提醒、QQ 群小阿布、不登录可用 + 云同步）。保留全部章节锚点、18 张真实界面截图（示例数据）、群号 1124313894、三端下载、FAQ、事实边界、打印与复制群号交互。#why 内不出现其他软件/品类对比词；全文 390×844 body.innerText 去空白由 10,682 降至 7,275（-31.9%）。依据用户 2026-12-20 22:47 反馈，验收 docs/验收/用户指南手册v2精简-验收用例-2026-12-20.md。",
+      "remaining": "待 lead 复核并发布到 https://xbzs.fun/proto/user-guide-2026-12-20-v2/ 且让 /proto/guide/ 指向新版；旧 /proto/user-guide-2026-12-20/ 与旧目录保留不改。本会话未上传、未部署、未合并 test。旧稿的未验证项沿用：QQ 群内实际指令/计费未实测、服务端 72h 与购买弹层 48h 文案不一致、附近/战斗 3 张截图为本地 dev 注入示例快照（正式站同源码）。",
+      "files": [
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/index.html",
+          "sha256": "276d62f40c6512271648faff8807ff8eb79df15eb8359cfa2e41f1083cbdb78a"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/README.md",
+          "detail": "v2 说明：基线/新版实测与口径、每节字数变化、删除的对比块清单、6 条长处事实来源、截图清单、复跑方式与边界。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/verify-output.json",
+          "detail": "Playwright 实测：旧版 390×844 去空白 10,682；新版 7,275（375 同值）；四宽度无横向溢出、18 img/0 坏图、0 console error、锚点与交互回归、#why 反向关键词 0。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/verify-summary.txt",
+          "detail": "verify.mjs 控制台摘要：分节字数增减、AC-G3-01..07 / R1..R5 全部 PASS。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/screenshots/v2-390-top.png",
+          "detail": "新版 390×844 首屏截图（2026-12-20 实测）。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/screenshots/v2-390-why.png",
+          "detail": "新版 390×844 #why 长处卡片截图。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/screenshots/v2-1280-top.png",
+          "detail": "新版 1280×900 首屏截图。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],

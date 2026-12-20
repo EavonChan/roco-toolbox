@@ -1,0 +1,10 @@
+{
+  "roco.accountId": "A",
+  "roco.lastTab": "swap",
+  "roco.apiBase": "http://127.0.0.1:9",
+  "roco.groupsCleanupDone.v1": "1",
+  "roco.collectionGroupCache:A": "{\"schemaVersion\":3,\"savedAt\":1797774653607,\"groups\":[{\"id\":\"g1\",\"name\":\"测试组\",\"ownerAccountId\":\"A\",\"memberCount\":1,\"groupType\":\"mother\",\"targetRevision\":0}]}",
+  "roco.collectionGroupDetail:A:g1": "{\"group\":{\"id\":\"g1\",\"name\":\"测试组\",\"ownerAccountId\":\"A\",\"memberCount\":1,\"groupType\":\"mother\",\"targetRevision\":0},\"members\":[{\"accountId\":\"A\",\"displayName\":\"甲\"}]}",
+  "roco.market.v2": "{\"prices\":{},\"orders\":[],\"ledger\":[],\"version\":1,\"syncedAt\":null}",
+  "roco.eggStockCache.g1:A": "{\"at\":1797774653607,\"data\":{\"version\":1,\"state\":{\"demands\":[],\"eggs\":[],\"trades\":[],\"watermarks\":{},\"orders\":{},\"gifts\":[],\"chances\":{}}}}"
+}
