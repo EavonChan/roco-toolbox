@@ -31,12 +31,13 @@ next_check: 2026-12-20
 - `src/ui/Home.test.tsx`
 - `src/ui/homeView.ts`
 - `src/ui/homeView.test.ts`（如不存在可新建；或相应测试文件）
-- `src/ui/tour.ts` / `e2e/tour.spec.ts` 仅当为消除「接单上窝已隐藏」矛盾且先回报 lead 获批（默认不改）
+- `src/ui/tour.ts` / `src/ui/tour.test.ts` / `e2e/tour.spec.ts`：**lead 已批准 B（2026-12-20 21:4x）**——仅家园段第一步文案/title（「家园分三块」→「家园两块」；body 改「家园现状（窝和实际配对）/ 生蛋记录（手上的蛋）。」）与对应断言等价更新；不改步骤顺序/锚点/其它文案
 - `docs/汇报/回执-家园隐藏接单上窝入口-2026-12-20.md`
 
 ## 已定决策
 - 反馈第 7 条原「删除吧」→ 用户 21:26 改为「先隐藏入口」；与 Q-02 早先「保留并存」冲突按最新指示。
 - 解释：隐藏家园页可见入口、不可达（含旧 localStorage 状态），不删除功能代码/数据；独立可见实现会话；先红后绿。
+- 实现会话发现教程家园段第一步仍写「家园分三块 … 接单上窝 …」→ lead 批准 B：同步改 `src/ui/tour.ts` 文案 + `src/ui/tour.test.ts` / `e2e/tour.spec.ts` 对应断言（只改家园段第一步，不弱化；见验收 AC-H9）。
 - Q-02 仍留历史记录；本次不删历史文档。
 
 ## 验收
