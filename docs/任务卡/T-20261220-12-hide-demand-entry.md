@@ -32,6 +32,7 @@ next_check: 2026-12-20
 - `src/ui/homeView.ts`
 - `src/ui/homeView.test.ts`（如不存在可新建；或相应测试文件）
 - `src/ui/tour.ts` / `src/ui/tour.test.ts` / `e2e/tour.spec.ts`：**lead 已批准 B（2026-12-20 21:4x）**——仅家园段第一步文案/title（「家园分三块」→「家园两块」；body 改「家园现状（窝和实际配对）/ 生蛋记录（手上的蛋）。」）与对应断言等价更新；不改步骤顺序/锚点/其它文案
+- `src/ui/TourOverlay.test.tsx`：**lead 于崩溃后复核追认**（仅第 68 行「三块」→「两块」的等价断言更新，属批准 B 的必要同目录测试修复）
 - `docs/汇报/回执-家园隐藏接单上窝入口-2026-12-20.md`
 
 ## 已定决策
