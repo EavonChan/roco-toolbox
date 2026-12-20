@@ -5,9 +5,9 @@ type: S
 state: running
 priority: P1
 owner: lead
-executor: hide-demand-entry（独立可见实现会话，待建）
-worktree: D:\roco-build\wt-hide-demand-entry-1220（待建）
-branch: feat/hide-demand-entry-2026-12-20（待建）
+executor: hide-demand-entry（独立可见实现会话 session-9790d2fe-9b2a-43a5-af4c-ae62bb6bc4d9）
+worktree: D:\roco-build\wt-hide-demand-entry-1220
+branch: feat/hide-demand-entry-2026-12-20
 spec: docs/汇报/用户反馈-2026-12-20-优化清单.md
 prototype: null
 acceptance: docs/验收/家园-隐藏接单上窝入口-验收用例-2026-12-20.md
@@ -44,7 +44,7 @@ next_check: 2026-12-20
 - `npx tsc -b`；相关 `npx vitest run src/ui/Home.test.tsx src/ui/HomeDemandPlacements.test.tsx`；`node tools/lint-copy.mjs`；`node tools/check-receipt.mjs --strict <回执>`。
 
 ## 下一步
-- lead：推送 docs → 建 worktree（基于含本卡的 origin/test）→ 登记实际会话 ID → 启动独立可见实现会话。
+- 已派（2026-12-20 21:3x）：worktree `D:\roco-build\wt-hide-demand-entry-1220`（分支 `feat/hide-demand-entry-2026-12-20`，基线 `origin/test@d62345bb`），独立可见实现会话 `session-9790d2fe-9b2a-43a5-af4c-ae62bb6bc4d9`；UI 闸门（existing 模式）exit 0、code gate exit 0。
 - 实现会话：读 AGENTS + 开工包 + 本卡 + 验收表 + 反馈清单；TDD；交付回执（含 `## 交接`）并 push 分支；不部署。
 
 ## 停止条件
