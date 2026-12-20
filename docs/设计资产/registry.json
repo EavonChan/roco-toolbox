@@ -1513,6 +1513,47 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "user-guide-2026-12-20-v2",
+      "title": "小布助手对外使用指南手册 v2（精简文字 · 聚焦长处，2026-12-20）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "对外分享的响应式图文长页（非应用内页面）的精简版：在旧稿基础上删掉 before/after 对照表、常见图鉴/孵蛋小程序/互动地图能力对比表与红色对比文案，把 #why 改为正向的 6 条小布助手长处（多号互通/跨号补蛋、目标奖牌 + 配窝建议、换蛋全链路、游戏外采集与提醒、QQ 群小阿布、不登录可用 + 云同步）。保留全部章节锚点、18 张真实界面截图（示例数据）、群号 1124313894、三端下载、FAQ、事实边界、打印与复制群号交互。#why 内不出现其他软件/品类对比词；全文 390×844 body.innerText 去空白由 10,682 降至 7,275（-31.9%）。依据用户 2026-12-20 22:47 反馈，验收 docs/验收/用户指南手册v2精简-验收用例-2026-12-20.md。",
+      "remaining": "待 lead 复核并发布到 https://xbzs.fun/proto/user-guide-2026-12-20-v2/ 且让 /proto/guide/ 指向新版；旧 /proto/user-guide-2026-12-20/ 与旧目录保留不改。本会话未上传、未部署、未合并 test。旧稿的未验证项沿用：QQ 群内实际指令/计费未实测、服务端 72h 与购买弹层 48h 文案不一致、附近/战斗 3 张截图为本地 dev 注入示例快照（正式站同源码）。",
+      "files": [
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/index.html",
+          "sha256": "276d62f40c6512271648faff8807ff8eb79df15eb8359cfa2e41f1083cbdb78a"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/README.md",
+          "detail": "v2 说明：基线/新版实测与口径、每节字数变化、删除的对比块清单、6 条长处事实来源、截图清单、复跑方式与边界。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/verify-output.json",
+          "detail": "Playwright 实测：旧版 390×844 去空白 10,682；新版 7,275（375 同值）；四宽度无横向溢出、18 img/0 坏图、0 console error、锚点与交互回归、#why 反向关键词 0。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/verify-summary.txt",
+          "detail": "verify.mjs 控制台摘要：分节字数增减、AC-G3-01..07 / R1..R5 全部 PASS。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/screenshots/v2-390-top.png",
+          "detail": "新版 390×844 首屏截图（2026-12-20 实测）。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/screenshots/v2-390-why.png",
+          "detail": "新版 390×844 #why 长处卡片截图。"
+        },
+        {
+          "path": "docs/preview/user-guide-2026-12-20-v2/screenshots/v2-1280-top.png",
+          "detail": "新版 1280×900 首屏截图。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],
