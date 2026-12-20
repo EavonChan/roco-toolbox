@@ -95,6 +95,44 @@ function s1States(): { data: MarketData; eggs: WorkflowEgg[] } {
   return { data: { ...emptyMarketData(), prices, orders }, eggs };
 }
 
+/** P0 配方：服务端余额 + 多 listing（他人可买 / 积分不足 / 自己的上架）。 */
+function p0States(available: number): { data: MarketData; eggs: WorkflowEgg[] } {
+  const eggs: WorkflowEgg[] = [
+    otherEgg('b1', { eggGameId: 3227, nature: '平和', body: '大块头', voice: '婉转声' }),
+    otherEgg('b2', { eggGameId: 3227, nature: '冷静', body: '小不点', voice: '粗嗓门' }),
+    otherEgg('b3', { eggGameId: 3436, nature: '勇敢', body: '小不点', voice: '婉转声' }),
+    egg('m1', { eggGameId: 3227, nature: '平和' }),
+    egg('m2', { eggGameId: 3436, nature: '冷静', body: '小不点', voice: '粗嗓门' }),
+  ];
+  const prices: MarketData['prices'] = {
+    b1: { price: 30, at: T + 1 },
+    b2: { price: 60, at: T + 2 },
+    b3: { price: 90, at: T + 3 },
+    m1: { price: 45, at: T + 4 },
+    m2: { price: 55, at: T + 5 },
+  };
+  const data: MarketData = {
+    ...emptyMarketData(),
+    prices,
+    orders: [],
+    points: { available, settling: 0 },
+    serverMode: true,
+  };
+  return { data, eggs };
+}
+
+const p0Actions = (overrides: Partial<MarketActions> = {}): MarketActions => ({
+  list: vi.fn().mockResolvedValue(undefined),
+  reprice: vi.fn().mockResolvedValue(undefined),
+  unlist: vi.fn().mockResolvedValue(undefined),
+  buy: vi.fn().mockResolvedValue(undefined),
+  cancel: vi.fn().mockResolvedValue(undefined),
+  ship: vi.fn().mockResolvedValue(undefined),
+  confirm: vi.fn().mockResolvedValue(undefined),
+  signIn: vi.fn().mockResolvedValue(undefined),
+  ...overrides,
+});
+
 function Harness({
   initial,
   eggs,
@@ -1066,17 +1104,15 @@ describe('集市蛋卡片（悬浮窗里的卡面）', () => {
     expect(within(partial).getByTestId('market-egg-parent-father')).toHaveTextContent('—');
   });
 
-  test('加入购物车只给提示：不动积分、不建订单、按钮不变成已加入', () => {
+  test('AC-MP0-01 假购物车入口已隐藏：卡面只有「购买」，没有购物车按钮或占位提示', () => {
     render(demoScene());
     fireEvent.click(groupCard('species:3227'));
-    const balanceBefore = screen.getByTestId('market-balance').textContent;
-    const cart = within(cardOf('demo:1')!).getByTestId('market-add-cart');
-    expect(cart).toHaveTextContent('加入购物车');
-
-    fireEvent.click(cart);
-    expect(screen.getByRole('status')).toHaveTextContent('购物车暂未开放');
-    expect(screen.getByTestId('market-balance').textContent).toBe(balanceBefore);
-    expect(within(cardOf('demo:1')!).getByTestId('market-add-cart')).toHaveTextContent('加入购物车');
+    const card = cardOf('demo:1')!;
+    expect(within(card).queryByTestId('market-add-cart')).toBeNull();
+    expect(within(card).queryByTestId('market-cart')).toBeNull();
+    expect(card).not.toHaveTextContent('加入购物车');
+    expect(card).not.toHaveTextContent('购物车暂未开放');
+    expect(within(card).getByTestId('market-buy')).toHaveTextContent('购买');
   });
 
   test('价格 / 积分 文案用黑色；体型声音选中只留描边、不再叠计数角标（2026-12-08 标注）', () => {
@@ -1106,5 +1142,137 @@ describe('集市蛋卡片（悬浮窗里的卡面）', () => {
     expect(medalChip).toHaveAttribute('aria-pressed', 'true');
     expect((medalChip as HTMLElement).className).not.toContain('bg-emerald-100');
     expect((medalChip as HTMLElement).className).toContain('border-slate-800');
+  });
+});
+
+describe('集市 P0 止血（AC-MP0-01..06）', () => {
+  test('AC-MP0-01 列表/详情/确认弹层不再渲染假购物车，合格他人上架仍有「购买」', () => {
+    const { data, eggs } = p0States(100);
+    render(<Harness initial={data} eggs={eggs} actions={p0Actions()} />);
+    expect(screen.queryByText('加入购物车')).toBeNull();
+    expect(screen.queryByText('购物车暂未开放')).toBeNull();
+    expect(document.querySelector('[data-testid="market-cart"]')).toBeNull();
+    expect(document.querySelector('[data-testid="market-add-cart"]')).toBeNull();
+
+    fireEvent.click(groupCard('species:3227'));
+    const card = cardOf('b1')!;
+    expect(card).not.toHaveTextContent('加入购物车');
+    expect(card.querySelector('[data-testid="market-cart"]')).toBeNull();
+    expect(card.querySelector('[data-testid="market-add-cart"]')).toBeNull();
+    const buy = within(card).getByTestId('market-buy');
+    expect(buy).toHaveTextContent('购买');
+    expect(buy).toBeEnabled();
+
+    fireEvent.click(buy);
+    const dialog = screen.getByRole('dialog', { name: '确认购买' });
+    expect(dialog).not.toHaveTextContent('加入购物车');
+    expect(dialog).not.toHaveTextContent('购物车暂未开放');
+    expect(dialog.querySelector('[data-testid="market-cart"], [data-testid="market-add-cart"]')).toBeNull();
+  });
+
+  test('AC-MP0-02 购买确认交付文案与后端一致：72 小时未发货自动取消退款、发货后 48 小时自动确认收货', () => {
+    const { data, eggs } = p0States(100);
+    render(<Harness initial={data} eggs={eggs} actions={p0Actions()} />);
+    fireEvent.click(groupCard('species:3227'));
+    fireEvent.click(within(cardOf('b1')!).getByTestId('market-buy'));
+    const dialog = screen.getByRole('dialog', { name: '确认购买' });
+    const text = dialog.textContent ?? '';
+    expect(text).toMatch(/72\s*小时/);
+    expect(text).toMatch(/48\s*小时/);
+    expect(text).toContain('自动取消');
+    expect(text).toContain('退款');
+    expect(text).toContain('自动确认收货');
+    expect(text).not.toContain('48 小时内未交付');
+    expect(text).not.toContain('未交付会自动退回');
+  });
+
+  test('AC-MP0-03 积分不足卡内可见「积分不足」「还差 N 分」与签到提示；自己的上架/已被下单也有可见原因，合格可买不显示', () => {
+    const { data, eggs } = p0States(20);
+    render(<Harness initial={data} eggs={eggs} actions={p0Actions()} />);
+    fireEvent.click(groupCard('species:3227'));
+
+    const poorB1 = within(cardOf('b1')!).getByTestId('market-buy-blocked');
+    expect(poorB1).toHaveTextContent('积分不足');
+    expect(poorB1).toHaveTextContent('还差 10 分');
+    expect(poorB1).toHaveTextContent('签到');
+    expect(screen.getByTestId('market-signin')).toHaveTextContent('签到 +50');
+    expect(within(cardOf('b2')!).getByTestId('market-buy-blocked')).toHaveTextContent('还差 40 分');
+
+    // 自己的上架：卡内可见原因，购买按钮仍禁用
+    const ownCard = cardOf('m1')!;
+    expect(within(ownCard).getByTestId('market-buy-blocked')).toHaveTextContent('自己的上架');
+    expect(within(ownCard).getByTestId('market-buy')).toBeDisabled();
+
+    // 积分不足：点购买不会打开确认弹层
+    fireEvent.click(within(cardOf('b1')!).getByTestId('market-buy'));
+    expect(screen.queryByRole('dialog', { name: '确认购买' })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('积分不足');
+
+    // 余额充足：合格他人上架不再显示买不了原因，购买可用
+    cleanup();
+    const rich = p0States(100);
+    render(<Harness initial={rich.data} eggs={rich.eggs} actions={p0Actions()} />);
+    fireEvent.click(groupCard('species:3227'));
+    expect(within(cardOf('b1')!).queryByTestId('market-buy-blocked')).toBeNull();
+    expect(within(cardOf('b1')!).getByTestId('market-buy')).toBeEnabled();
+    expect(within(cardOf('m1')!).getByTestId('market-buy-blocked')).toHaveTextContent('自己的上架');
+  });
+
+  test('AC-MP0-04 搜索/筛选 0 命中显示「没有符合条件的蛋」+ 清除筛选，点击恢复列表；与真空集市区分', () => {
+    const { data, eggs } = p0States(100);
+    render(<Harness initial={data} eggs={eggs} actions={p0Actions()} />);
+    expect(document.querySelector('[data-group-key="species:3227"]')).not.toBeNull();
+    expect(document.querySelector('[data-group-key="species:3436"]')).not.toBeNull();
+
+    // 搜索 0 命中
+    fireEvent.change(screen.getByTestId('market-search'), { target: { value: '不存在的蛋' } });
+    expect(screen.getByTestId('market-empty-filtered')).toHaveTextContent('没有符合条件的蛋');
+    expect(screen.queryByTestId('market-empty-browse')).toBeNull();
+    expect(screen.queryByText('集市还没有上架的蛋')).toBeNull();
+    fireEvent.click(screen.getByTestId('market-empty-clear-filters'));
+    expect(screen.getByTestId('market-search')).toHaveValue('');
+    expect(screen.queryByTestId('market-empty-filtered')).toBeNull();
+    expect(document.querySelector('[data-group-key="species:3227"]')).not.toBeNull();
+    expect(document.querySelector('[data-group-key="species:3436"]')).not.toBeNull();
+
+    // 筛选 0 命中（价格下限）
+    fireEvent.click(screen.getByTestId('market-filters-toggle'));
+    fireEvent.change(screen.getByTestId('market-price-min'), { target: { value: '9999' } });
+    expect(screen.getByTestId('market-empty-filtered')).toHaveTextContent('没有符合条件的蛋');
+    expect(screen.queryByTestId('market-empty-browse')).toBeNull();
+    fireEvent.click(screen.getByTestId('market-empty-clear-filters'));
+    expect(screen.getByTestId('market-search')).toHaveValue('');
+    expect((screen.getByTestId('market-price-min') as HTMLInputElement).value).toBe('');
+    expect(screen.getByTestId('market-filters-toggle')).toHaveTextContent('筛选');
+    expect(document.querySelector('[data-group-key="species:3227"]')).not.toBeNull();
+  });
+
+  test('AC-MP0-04 S0 真空集市保留原文案，不出现筛选空态/清除筛选；搜索后走筛选空态，清除后回到真空集市', () => {
+    render(<Harness initial={s0()} eggs={[]} />);
+    expect(screen.getByTestId('market-empty-browse')).toHaveTextContent('集市还没有上架的蛋');
+    expect(screen.queryByTestId('market-empty-filtered')).toBeNull();
+    expect(screen.queryByTestId('market-empty-clear-filters')).toBeNull();
+
+    fireEvent.change(screen.getByTestId('market-search'), { target: { value: '火' } });
+    expect(screen.getByTestId('market-empty-filtered')).toHaveTextContent('没有符合条件的蛋');
+    expect(screen.queryByTestId('market-empty-browse')).toBeNull();
+    expect(screen.queryByText('集市还没有上架的蛋')).toBeNull();
+    fireEvent.click(screen.getByTestId('market-empty-clear-filters'));
+    expect(screen.getByTestId('market-empty-browse')).toHaveTextContent('集市还没有上架的蛋');
+    expect(screen.getByTestId('market-search')).toHaveValue('');
+  });
+
+  test('AC-MP0-05 合格他人上架：购买 → 确认弹层 → 确认才调用 actions.buy（取消不调用）', async () => {
+    const { data, eggs } = p0States(100);
+    const act = p0Actions();
+    render(<Harness initial={data} eggs={eggs} actions={act} />);
+    fireEvent.click(groupCard('species:3227'));
+    fireEvent.click(within(cardOf('b1')!).getByTestId('market-buy'));
+    expect(screen.getByRole('dialog', { name: '确认购买' })).toBeInTheDocument();
+    expect(act.buy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('market-sheet-ok'));
+    await waitFor(() => expect(act.buy).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1' })));
+    expect(act.buy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '确认购买' })).toBeNull());
   });
 });

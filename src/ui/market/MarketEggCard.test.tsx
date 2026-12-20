@@ -66,7 +66,6 @@ describe('卡面渲染', () => {
         ordered={false}
         own={false}
         onBuy={() => undefined}
-        onAddToCart={() => undefined}
       />,
     );
     const card = screen.getByTestId('market-egg-card');
@@ -84,9 +83,73 @@ describe('卡面渲染', () => {
         ordered={false}
         own={false}
         onBuy={() => undefined}
-        onAddToCart={() => undefined}
       />,
     );
     expect(screen.getByTestId('market-egg-card')).toHaveTextContent('+100dB');
+  });
+
+  test('AC-MP0-01 卡面不再渲染假购物车入口或提示，只保留「购买」', () => {
+    render(
+      <MarketEggCard
+        egg={eggOf()}
+        name="菊花梨"
+        sellerName="甲"
+        price={30}
+        ordered={false}
+        own={false}
+        onBuy={() => undefined}
+      />,
+    );
+    const card = screen.getByTestId('market-egg-card');
+    expect(screen.queryByTestId('market-cart')).toBeNull();
+    expect(screen.queryByTestId('market-add-cart')).toBeNull();
+    expect(card).not.toHaveTextContent('加入购物车');
+    expect(card).not.toHaveTextContent('购物车暂未开放');
+    expect(screen.getByTestId('market-buy')).toHaveTextContent('购买');
+  });
+
+  test('AC-MP0-03 已被下单 / 自己的上架 / 积分不足在卡内有可见原因，购买禁用仍不可点；合格可买不显示', () => {
+    const renderCard = (patch: {
+      ordered?: boolean;
+      own?: boolean;
+      buyTitle?: string;
+      buyBlockedText?: string;
+    }) =>
+      render(
+        <MarketEggCard
+          egg={eggOf()}
+          name="菊花梨"
+          sellerName="甲"
+          price={30}
+          ordered={patch.ordered ?? false}
+          own={patch.own ?? false}
+          buyTitle={patch.buyTitle}
+          buyBlockedText={patch.buyBlockedText}
+          onBuy={() => undefined}
+        />,
+      );
+
+    renderCard({ ordered: true, buyTitle: '已被下单', buyBlockedText: '已被下单' });
+    expect(screen.getByTestId('market-buy-blocked')).toHaveTextContent('已被下单');
+    expect(screen.getByTestId('market-buy')).toBeDisabled();
+    cleanup();
+
+    renderCard({ own: true, buyTitle: '自己的上架', buyBlockedText: '自己的上架' });
+    expect(screen.getByTestId('market-buy-blocked')).toHaveTextContent('自己的上架');
+    expect(screen.getByTestId('market-buy')).toBeDisabled();
+    cleanup();
+
+    renderCard({
+      buyTitle: '积分不足',
+      buyBlockedText: '积分不足，还差 18 分 · 可签到赚积分',
+    });
+    expect(screen.getByTestId('market-buy-blocked')).toHaveTextContent('积分不足');
+    expect(screen.getByTestId('market-buy-blocked')).toHaveTextContent('还差 18 分');
+    expect(screen.getByTestId('market-buy-blocked')).toHaveTextContent('签到');
+    cleanup();
+
+    renderCard({});
+    expect(screen.queryByTestId('market-buy-blocked')).toBeNull();
+    expect(screen.getByTestId('market-buy')).toBeEnabled();
   });
 });
