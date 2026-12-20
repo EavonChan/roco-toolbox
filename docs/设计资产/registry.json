@@ -1270,6 +1270,83 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "shelf-warehouse-2026-12-20-v3",
+      "title": "货架与备货仓库重制 v3 · 全选上架 / 蛋详情 / 放心买",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "v2 高密度原型之上的第二轮用户反馈迭代（20:08 + 20:2x）：在售双列紧凑卡去掉「在售」pill，绿窝/自产移到标题行右端，价格行只留售价；system 标注蛋（labelSource===\"system\"）加蓝色「放心买」——有绿窝/自产时在右上下一位/价格行右端，无则首行右端，manual 不显示；备货搜索框前加主色 36px「全选上架」（当前 filteredWarehouse 为空时 disabled），点击一键选中当前搜索结果/筛选结果并直接开统一定价批量上架浮层，取消保留全选，确认后命中项上架、未命中不受影响；在售整卡可点进整页只读「蛋详情」（左小卡+规格/声音/获取时间/标注来源/亲本信息；无亲本选择/标注/编辑入口，底部仅改价/下架两动作；改价用现有浮层，下架沿用 v2 并关闭详情）；移除改价浮层冗余「查看详情」。仍仅卖家动作，五项主导航/子页签/不可卖不进备货等边界保持，单文件自包含。",
+      "remaining": "待用户审 v3（20:08 + 20:2x 反馈）并确认；确认前不改 src、不构建不部署、不覆盖 v1/v2 链接。未定项见 v3 方案修订 §7。",
+      "files": [
+        {
+          "path": "docs/prototypes/shelf-warehouse-2026-12-20-v3.html",
+          "sha256": "81725c577ff6365bf494bd50148c8617dee59447c247d97f15730f61daa96779"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/方案/货架与备货仓库-2026-12-20-v3-修订.md",
+          "detail": "v3 方案修订：两轮用户原话、在售卡去在售/右上标签、全选上架状态机、蛋详情只读结构与两动作、放心买规则（system/manual、位置）、数据字段、AC-v3-1~10、自定/未定项与回退。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/README.md",
+          "detail": "v3 实测 README：390/375 首屏 8/8 仍成立；在售标签/放心买/工具条/详情实测坐标；搜索全选与筛选全选闭环；39 张截图清单；332/332 断言与复跑命令。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-shelf.png",
+          "detail": "390×844 在售初始：8/8 完整；无在售 pill；绿窝/自产标题行右端；s1/s4/s6 下一行右端放心买、s7 首行放心买、manual 无；卡高 135px。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/375-shelf.png",
+          "detail": "375×812 在售初始：同样 8/8 完整；4 字蛋名+绿窝/自产+放心买不换行不裁切，无横向溢出。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-warehouse.png",
+          "detail": "390×844 备货初始：搜索框前「全选上架」64×36 主色按钮；8/8 行完整；w1/w3/w5/w6 system 行含放心买，行高 59–62px。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/375-warehouse.png",
+          "detail": "375×812 备货初始：搜索 x78..238、按钮 x10..74、筛选 x242..365 不溢出；占位完整；8/8 行；system 行放心买。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-search-batch.png",
+          "detail": "390 搜索「小不点」命中 3 条（w2/w5/w6）后点全选上架：一键开「批量上架 3 颗」，摘要 火豆丁、可立鸡、可爱猿，输入为空；浮层下仅 3 命中行全勾。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-after-search-batch.png",
+          "detail": "390 搜索全选 3 颗统一 45 分确认后：在售 8→11 / 备货 8→5，toast 已上架 3 颗，售价 45 分；w2/w5/w6 同价在售，徽标/来源保留。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-detail-system.png",
+          "detail": "390 蛋详情（s1 系统标注）：标题蛋详情/已标注信息只读；左小卡+身高体重声音+获取时间+标注来源系统标注+放心买及说明+售价+亲本 2 卡；底部动作栏仅改价/下架。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/375-detail-system.png",
+          "detail": "375×812 蛋详情（s1）：同构不裁切；footer 贴底 812；无编辑/标注入口，actionBtns 仅 [改价,下架]。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-detail-after-price.png",
+          "detail": "390 详情内改价：浮层预填 45，保存 50 后详情只读售价更新为 50 分，toast 在底栏上方；浮层无查看详情。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-detail-after-delist.png",
+          "detail": "390 详情内下架 s1：关闭详情回货架备货子页，在售 7 / 备货 9，首行 s1 显示上次定价 45 分，toast 已下架。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-filter-batch.png",
+          "detail": "390 仅筛选绿窝命中 4/8 后点全选上架：批量上架 4 颗，摘要 布是石、白发懒人、可爱猿、柴渣虫；证明筛选结果同样只选命中。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/390-after-search-batch-warehouse.png",
+          "detail": "390 搜索全选上架 3 颗后切回备货：只剩未命中 w1/w3/w4/w7/w8 5 行；搜索/筛选重置全部；无勾选/批量栏；历史价小字保留。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v3/v2-vs-v3-390.png",
+          "detail": "v2→v3 390×844 初始首屏 4 格对照（852×1917）：在售去 pill/标签右移/放心买第二行；备货新增全选上架与行内放心买；密度两侧均 8/8。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],
