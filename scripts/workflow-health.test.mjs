@@ -14,7 +14,12 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeWorkflowHealth, parseWorkflowLedger, renderMarkdown } from './workflow-health.mjs';
+import {
+  computeWorkflowHealth,
+  isClosedStatus,
+  parseWorkflowLedger,
+  renderMarkdown,
+} from './workflow-health.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(here, 'workflow-health.mjs');
@@ -706,4 +711,59 @@ test('复核修正：任务卡 owner/executor/acceptance 占位值（待定/待�
       '真实 executor 带括注说明（子代理，D7，已登记）仍算完整',
     );
   });
+});
+
+test('P3 复核修正：isClosedStatus 只认明确关闭词；未关闭 / not done / not closed / 待关闭等不算 closed', () => {
+  for (const status of [
+    'closed',
+    'CLOSED',
+    'done',
+    'completed',
+    '已关闭',
+    '已解决',
+    '已完成',
+    '已修复',
+    'closed（已验证）',
+    '**已关闭**',
+  ]) {
+    assert.equal(isClosedStatus(status), true, `应判 closed：${status}`);
+  }
+  for (const status of [
+    '未关闭',
+    '未完成',
+    '未解决',
+    'not done',
+    'not closed',
+    'not completed',
+    'unclosed',
+    'pending',
+    'verifying',
+    '待关闭',
+    '进行中',
+    'open',
+    '',
+  ]) {
+    assert.equal(isClosedStatus(status), false, `不应判 closed：${status}`);
+  }
+});
+
+test('P3 复核修正：合成台账状态「未关闭」「not done」不计入 closed/关闭天数；明确 closed 才计', () => {
+  const ledger = [
+    '## 问题单目录',
+    '',
+    '| WF 编号 | 一句话问题 | 级别 | 状态 | 修复产物/验证 | 负责/复核人 | 复查日 |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| WF-2026-31 | 未关闭 | P2 | 未关闭 | docs/经验/踩坑卡-2026-12-20.md | lead / gov-review | 2026-12-21 |',
+    '| WF-2026-32 | not done | P2 | not done | docs/经验/踩坑卡-2026-12-20.md | lead / gov-review | 2026-12-21 |',
+    '| WF-2026-33 | 真关闭 | P2 | closed | docs/经验/踩坑卡-2026-12-20.md | lead / gov-review | 2026-12-21 |',
+    '',
+  ].join('\n');
+  const { issues } = parseWorkflowLedger(ledger);
+  assert.equal(issues.length, 3);
+  const byId = Object.fromEntries(issues.map((issue) => [issue.id, issue]));
+  assert.equal(byId['WF-2026-31'].closed, false);
+  assert.equal(byId['WF-2026-32'].closed, false);
+  assert.equal(byId['WF-2026-33'].closed, true);
+  assert.equal(byId['WF-2026-31'].status, '未关闭');
+  assert.equal(byId['WF-2026-32'].status, 'not done');
 });

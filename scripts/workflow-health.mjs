@@ -503,9 +503,17 @@ function priorityOf(value) {
   return match ? `P${match[1]}` : '';
 }
 
-function isClosedStatus(status) {
-  const text = stripBold(status).toLowerCase();
-  return /closed|已关闭|已解决|关闭|done|completed/.test(text);
+export function isClosedStatus(status) {
+  const normalized = stripBold(status)
+    .replace(/[（(][^）)]*[）)]/g, ' ')
+    .replace(/[。.;；,，、!！?？/|]+$/g, '')
+    .trim()
+    .toLowerCase();
+  if (!normalized) return false;
+  // 明确关闭词整词匹配；未关闭 / not done / not closed / unclosed / 待关闭 等否定或未完成说法不算
+  return /^(?:closed|done|completed|complete|resolved|fixed|已关闭|已解决|已完成|已修复|已修|关闭|完成|解决)$/.test(
+    normalized,
+  );
 }
 
 function normalizeLabel(label) {
@@ -863,7 +871,8 @@ export function parseWorkflowLedger(text) {
       (!isPlaceholderPerson(reviewer) && (fixer === '' || !samePerson(reviewer, fixer)));
     const created = detail?.created || tableIssue?.created || null;
     const closedDate = detail?.closed || tableIssue?.closed || null;
-    const closed = isClosedStatus(status) || (Boolean(closedDate) && !/open|fixing|verifying/i.test(status));
+    const closed =
+      isClosedStatus(status) || (Boolean(closedDate) && stripBold(status).trim() === '');
     const closeDays =
       closed && created && closedDate ? Math.max(0, diffDays(closedDate, created) ?? 0) : null;
     issues.push({
