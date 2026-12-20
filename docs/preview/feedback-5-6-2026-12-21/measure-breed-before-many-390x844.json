@@ -1,0 +1,165 @@
+{
+  "label": "before-many",
+  "width": 390,
+  "height": 844,
+  "url": "http://localhost:4180",
+  "requests": [],
+  "snapshots": {
+    "afterEnter": {
+      "scrollY": 0,
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "list": {
+        "top": 1152.5,
+        "bottom": 1276.5,
+        "height": 124,
+        "count": 1
+      },
+      "cards": [
+        {
+          "testId": "breed-suggestion",
+          "layout": null,
+          "top": 1152.5,
+          "bottom": 1241.8,
+          "left": 75.5,
+          "right": 314.5,
+          "width": 239,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "scale(0.72)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "80%固执 ♂ 100dB 魔力组 巨灵组 ♀ 固执 100dB 高— 重97%",
+          "clippedX": 0
+        }
+      ],
+      "overlaps": [],
+      "lastCardBottomVsLastInnerBottom": 0,
+      "docHeight": 1306,
+      "maxScroll": 462
+    },
+    "listTop": {
+      "scrollY": 462,
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "list": {
+        "top": 690.5,
+        "bottom": 814.5,
+        "height": 124,
+        "count": 1
+      },
+      "cards": [
+        {
+          "testId": "breed-suggestion",
+          "layout": null,
+          "top": 690.5,
+          "bottom": 829.4,
+          "left": 9.1,
+          "right": 380.9,
+          "width": 371.8,
+          "height": 138.9,
+          "offsetHeight": 124,
+          "transform": "scale(1.12)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "80%固执 ♂ 100dB 魔力组 巨灵组 ♀ 固执 100dB 高— 重97%",
+          "clippedX": 0
+        }
+      ],
+      "overlaps": [],
+      "lastCardBottomVsLastInnerBottom": 0,
+      "docHeight": 1306,
+      "maxScroll": 462
+    },
+    "bottom": {
+      "scrollY": 462,
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "list": {
+        "top": 690.5,
+        "bottom": 814.5,
+        "height": 124,
+        "count": 1
+      },
+      "cards": [
+        {
+          "testId": "breed-suggestion",
+          "layout": null,
+          "top": 690.5,
+          "bottom": 829.4,
+          "left": 9.1,
+          "right": 380.9,
+          "width": 371.8,
+          "height": 138.9,
+          "offsetHeight": 124,
+          "transform": "scale(1.12)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "80%固执 ♂ 100dB 魔力组 巨灵组 ♀ 固执 100dB 高— 重97%",
+          "clippedX": 0
+        }
+      ],
+      "overlaps": [],
+      "lastCardBottomVsLastInnerBottom": 0,
+      "docHeight": 1306,
+      "maxScroll": 462
+    },
+    "bottomSettled": {
+      "scrollY": 462,
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "list": {
+        "top": 690.5,
+        "bottom": 814.5,
+        "height": 124,
+        "count": 1
+      },
+      "cards": [
+        {
+          "testId": "breed-suggestion",
+          "layout": null,
+          "top": 690.5,
+          "bottom": 829.4,
+          "left": 9.1,
+          "right": 380.9,
+          "width": 371.8,
+          "height": 138.9,
+          "offsetHeight": 124,
+          "transform": "scale(1.12)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "80%固执 ♂ 100dB 魔力组 巨灵组 ♀ 固执 100dB 高— 重97%",
+          "clippedX": 0
+        }
+      ],
+      "overlaps": [],
+      "lastCardBottomVsLastInnerBottom": 0,
+      "docHeight": 1306,
+      "maxScroll": 462
+    }
+  }
+}

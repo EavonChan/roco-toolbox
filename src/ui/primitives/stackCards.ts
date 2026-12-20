@@ -17,6 +17,9 @@
  * 上下每远一层左右各内缩 focusShrinkPx px。它和身后最近 stackLimit-1 张（默认共 5 张）按槽位
  * top + 槽位×offset 堆叠，更旧的 role=hidden 隐藏；中间卡下方的卡 role=below 留在正常文档流、不 sticky 不堆叠。
  * 只有中间卡带 data-sc-active（CSS 只给它挂阴影，阴影不叠加）。
+ * 焦点模式是「滚动时」的动效：停止滚动 160ms 后全部卡回到平铺（role=below、无行内 top、无 scale），
+ * 保证最后一张也能完整展开、不被上一张的放大区压住（2026-12-21 用户反馈 #5）；
+ * 再滚动会重新接上堆叠 / 放大动效。
  * 性能：每帧只用二分查找读 O(log n) 个矩形定位中间卡；中间卡没变的滚动帧零 DOM 写入。
  *
  * 滚动里只排一次逐帧更新；列表 / 滚动容器变大小、卡增删时重算；update() 手动重算。
@@ -205,6 +208,36 @@ export function stackCards(
   /** 稳定后的 active 下标：切换带滞回，避免停在中线附近时两张卡因 1px 抖动来回换 active，导致堆叠/平铺反复闪。 */
   let stableActive = -1;
   let pendingForce = false;
+  /**
+   * 焦点模式是「滚动时」的动效：停止滚动后 160ms 回到平铺（2026-12-21 用户反馈 #5）。
+   *
+   * 之前放大区（1.12 / 1.09 / 1.06 / 1.03）和「装不下先缩到 0.72」的 scale 会一直留在卡上：
+   * 卡是从上边缩放（transform-origin 50% 0），放大后会盖住下一张；缩小后又永远展不开，
+   * 用户滚到列表底部时最后一张仍缩在 0.72/1.03、被上一张压住（实测 390×844 最后卡 89.3px，
+   * 平铺应是 124px；相邻卡交叠 8.9 / 5.2 / 1.4px）。滚动停止后把全部卡还原成正常文档流
+   * （role=below、无行内 top、无 scale），既保证稳定态平铺，也不影响滚动中的堆叠 / 放大动效。
+   */
+  const FOCUS_SETTLE_MS = 160;
+  let idleTimer = 0;
+
+  const settle = () => {
+    idleTimer = 0;
+    if (dead || reduce || !focus) return;
+    cards.forEach((el) => {
+      el.setAttribute(ROLE_ATTR, BELOW_ROLE);
+      el.removeAttribute(ACTIVE_ATTR);
+      el.removeAttribute(NEXT_ATTR);
+      el.style.removeProperty('top');
+      writeScale(el, '');
+    });
+    // 下次滚动时签名要重新算过，不能命中「没变就不写」的早退（否则会停在平铺态不再播放堆叠）。
+    appliedSignature = '';
+  };
+
+  const armIdle = () => {
+    if (idleTimer) window.clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(settle, FOCUS_SETTLE_MS);
+  };
 
   /** 视口中线位置（滚动容器是自己滚的框时用框的中线） */
   const viewportCenter = () => {
@@ -227,6 +260,7 @@ export function stackCards(
 
     if (focus) {
       if (cards.length === 0) return;
+      armIdle();
       // 「中间卡」= 卡心离视口中线最近的那张（卡心在 DOM 顺序里单调递增 → 二分查找）。
       // 同一帧读过的矩形缓存起来，后面找「最近 4 张放大区」不再重复读。
       const center = viewportCenter();
@@ -432,6 +466,8 @@ export function stackCards(
     destroy() {
       if (dead) return;
       dead = true;
+      if (idleTimer) window.clearTimeout(idleTimer);
+      idleTimer = 0;
       cancelAnimationFrame(frame);
       frame = 0;
       if (freshFrame) cancelAnimationFrame(freshFrame);

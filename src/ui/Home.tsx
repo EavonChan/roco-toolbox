@@ -15,7 +15,7 @@ import { RailAside, RailLayout } from './primitives/RailLayout';
 import { useSnapshots } from './useSnapshots';
 import { labelerFor } from './useOwnedPets';
 import { useHomeRefresh, type HomeRefreshController } from './useHomeRefresh';
-import { useRemoteHomePairs } from './useRemoteHomePairs';
+import { refreshRemoteHomePairs, useRemoteHomePairs } from './useRemoteHomePairs';
 import { mergeRemoteHomePairs } from '../domain/homeRemote';
 import { useLandscape } from './useWideLandscape';
 import { EggStockView } from './plan/EggStockView';
@@ -306,6 +306,11 @@ export function HomeLand({ onGoImport, onGoAccount }: HomeLandProps = {}) {
     [snapshots, remoteHomes],
   );
   const homeRefresh = useHomeRefresh();
+  // 手动「刷新家园」成功后远程家园配对也可能已更新：立刻重拉一次（平时走 30s 缓存，不重复请求）。
+  const homeRefreshStage = homeRefresh.stage;
+  useEffect(() => {
+    if (homeRefreshStage === 'done') refreshRemoteHomePairs();
+  }, [homeRefreshStage]);
   const labelOf = useMemo(() => labelerFor(effectiveSnapshots), [effectiveSnapshots]);
   /** 账号切换器按数字排序（2026-11-20 用户口径）：默认第一个也是排最前的号。 */
   const orderedSnapshots = useMemo(
