@@ -1,0 +1,2 @@
+STRESS 390x844 {"clientH":123,"scrollH":300,"scrolledTo":100,"footerInside":true,"beforeH":416.5,"afterH":240,"sameList":true}
+STRESS 375x812 {"clientH":123,"scrollH":300,"scrolledTo":100,"footerInside":true,"beforeH":416.5,"afterH":240,"sameList":true}

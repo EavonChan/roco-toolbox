@@ -36,6 +36,7 @@ import { formatEggObtainedAt } from '../plan/eggTime';
 import { useFirstScreenStagger } from '../primitives/useStagger';
 import { useLayoutFlip } from '../primitives/useLayoutFlip';
 import { marketErrorText } from './marketServerModel';
+import { ShelfV4 } from './ShelfV4';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
@@ -134,6 +135,12 @@ export interface MarketPageProps {
   server?: MarketServerNotice;
   /** 换蛋页横屏：蛋卡上方控件移进右侧筛选列后，由外层的「收起筛选」统一收起。 */
   sideCollapsed?: boolean;
+  /** 换蛋 → 货架 v4（在售货架 / 备货仓库 / 蛋详情居中弹窗）。 */
+  shelfV4?: boolean;
+  /** v4 货架「去订单」：由换蛋页切到订单子页（不传就本地切 tab）。 */
+  onGoOrders?: () => void;
+  /** v4 备货页尾「去蛋仓」：由换蛋页切到蛋仓屏。 */
+  onGoStock?: () => void;
 }
 
 const TABS: Array<{ id: MarketTab; label: string; testId: string }> = [
@@ -195,6 +202,9 @@ export function MarketPage({
   actions,
   server,
   sideCollapsed = false,
+  shelfV4 = false,
+  onGoOrders,
+  onGoStock,
 }: MarketPageProps) {
   const landscape = useLandscape();
   /** 仅换蛋页内嵌的横屏：主区只放蛋卡，控件收进右侧筛选列。 */
@@ -1430,11 +1440,29 @@ export function MarketPage({
     </div>
   );
 
-  const panelNode = tab === 'browse' ? browsePanel : tab === 'mine' ? minePanel : ordersPanel;
+  const shelfV4Node = (
+    <ShelfV4
+      data={data}
+      eggs={eggs}
+      me={me}
+      now={now}
+      busy={actionBusy}
+      actions={actions}
+      onChange={onChange}
+      onToggleListed={onToggleListed}
+      onGoOrders={onGoOrders ?? (() => setTab('orders'))}
+      onGoStock={onGoStock}
+    />
+  );
+  const panelNode = tab === 'browse'
+    ? browsePanel
+    : tab === 'mine'
+      ? (shelfV4 ? shelfV4Node : minePanel)
+      : ordersPanel;
   const sideContent = tab === 'browse'
     ? <>{balanceRow}{browseFiltersNode}</>
     : tab === 'mine'
-      ? shelfControls
+      ? (shelfV4 ? null : shelfControls)
       : orderControls;
   const showSide = sideMode && sideContent != null;
 

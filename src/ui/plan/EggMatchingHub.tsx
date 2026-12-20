@@ -628,6 +628,9 @@ export function EggMatchingHub({
               busy={api.busy}
               sideCollapsed={swapRail.collapsed}
               initialTab={marketTab}
+              shelfV4={marketTab === 'mine'}
+              onGoOrders={() => openMarket('orders')}
+              onGoStock={() => setPage('stock')}
               onToggleListed={async (eggId, listed) => {
                 await api.mutate({ type: 'list', id: eggId, listed });
               }}
@@ -664,6 +667,9 @@ export function EggMatchingHub({
             busy={api.busy}
             sideCollapsed={swapRail.collapsed}
             initialTab={marketTab}
+            shelfV4={marketTab === 'mine'}
+            onGoOrders={() => openMarket('orders')}
+            onGoStock={() => setPage('stock')}
             onToggleListed={async (eggId, listed) => {
               await api.mutate({ type: 'list', id: eggId, listed });
             }}
