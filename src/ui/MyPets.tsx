@@ -460,7 +460,7 @@ export function MyPets({
     return (
       <main className="mx-auto max-w-md p-4">
         <div className="home-empty-center collection-empty-center" data-testid="collection-empty-center">
-          <EmptyState onGoImport={onGoImport} />
+          <EmptyState onGoImport={onGoImport} actionOnly />
         </div>
       </main>
     );
@@ -714,7 +714,7 @@ export function MyPets({
             {/* 2026-12-09 横屏第一行：百分比/数值 ｜ 身高/体重 ｜ 重置 */}
             <div className="flex flex-wrap items-center gap-1" data-testid="inventory-row-1">
               {cardSizeToggle}
-              {eggGroupsToggle}
+              {metricToggle}
               <button
                 type="button"
                 onClick={clearAllFilters}
@@ -871,11 +871,11 @@ export function MyPets({
         ) : (
           filterRail
         )}
-        <div className="collection-main space-y-1" ref={mainRef}>
+        <div className={`collection-main space-y-1${landscape ? '' : ' mt-1'}`} ref={mainRef}>
       {visiblePets.length === 0 ? (
         libraryPets.length === 0 ? (
           <div className="home-empty-center collection-empty-center" data-testid="collection-empty-center">
-            <EmptyState onGoImport={onGoImport} />
+            <EmptyState onGoImport={onGoImport} actionOnly />
           </div>
         ) : (
           <StateNotice

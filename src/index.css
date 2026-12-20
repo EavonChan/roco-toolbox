@@ -258,45 +258,20 @@ span {
 /* 精灵背包卡片：窄卡（手机四列 / 三列放大）里分贝会被精灵图压住，缩到 5px
    并把奖牌列贴到卡片右缘；宽卡（五六列）保持 6px（2026-11-21 用户口径）。 */
 [data-testid="pet-list-items"] > li > article { container-type: inline-size; }
-
-/* 精灵背包懒加载（2026-12-18）：所有槽位首屏就在网格里占同高位置，卡片接近视口才挂载；
-   挂载时不再新增/重排格子，避免触底同步插卡引起的滚动抽搐。
-   - 竖屏卡 121；标准卡 104（16:10+ 横屏由下方既有规则覆盖为 107.5）；
-   - 占位底色沿用性别色，预留位置不露白；content-visibility 让已挂载但离开视口的卡跳过绘制。 */
-[data-testid="pet-list-items"] > li.pet-list-item {
-  height: 104px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 104px;
-}
-[data-testid="pet-list-items"][data-card-mode="portrait"] > li.pet-list-item {
-  height: 121px;
-  contain-intrinsic-size: auto 121px;
-}
-.pet-list-skeleton {
-  width: 100%;
-  height: 100%;
-  border: 1px solid rgb(var(--p-slate-200));
-  border-radius: 12px;
-  background: rgb(var(--p-slate-50));
-}
-.pet-list-skeleton[data-gender="母"] {
-  border-color: rgb(var(--p-pink-200));
-  background: rgb(var(--p-pink-50));
-}
-.pet-list-skeleton[data-gender="公"] {
-  border-color: rgb(var(--p-sky-200));
-  background: rgb(var(--p-sky-50));
-}
-[data-testid="pet-list-items"][data-card-mode="portrait"] > li.pet-list-item > .pet-list-skeleton {
-  border-radius: 14px;
-}
+/* 2026-12-16 RV-106：母本卡也作为窄卡容器，窄宽度规则才能命中 */
+li[data-testid="mother-chain-row"] { container-type: inline-size; }
 
 @container (max-width: 110px) {
-  [data-testid="pet-card-voice"] { font-size: 5px; line-height: 6px; }
+  [data-testid="pet-card-voice"] { font-size: 10px; line-height: 11px; }
 }
 
 /* 更窄的卡（≤80px）：头像收 6px，把右上角让给分贝，避免精灵图压住文字 */
 @container (max-width: 70px) {
+  /* 2026-12-16 RV-106：44–64px 窄卡放不下左右两列 10px 字，隐藏次要字段避免重叠 */
+  [data-testid="pet-card-egg-groups"],
+  [data-testid="pet-card-natures"],
+  [data-testid="mother-card-egg-groups"],
+  [data-testid="mother-card-natures"] { display: none; }
   [data-testid="pet-card-avatar"] { width: 2.375rem; height: 2.375rem; }
   [data-testid="pet-card-avatar"] img { width: 100%; height: 100%; }
 }
@@ -368,7 +343,7 @@ span {
     flex: 0 0 auto; width: 100%; border-radius: 0;
   }
   div.sticky.top-0 nav[data-tour="tab-nav"] > [role="tablist"] > button {
-    flex: 0 0 auto; width: 100%; min-height: 2.9rem; font-size: 0.88rem;
+    flex: 0 0 auto; width: 100%; min-height: 44px; font-size: 0.88rem;
     border: 0; border-radius: 0;
   }
   div.sticky.top-0 nav[data-tour="tab-nav"] > [role="tablist"] > button + button {
@@ -617,7 +592,7 @@ span {
     nav[aria-label="收集视图"] { padding-top: 1rem; }
     nav[aria-label="收集视图"] > div { gap: 0.25rem; }
     nav[aria-label="收集视图"] > div > button { min-height: 2.4rem; font-size: 0.76rem; }
-    nav[aria-label="收集视图"] .dashboard-rail-account { min-height: 2.2rem; }
+    nav[aria-label="收集视图"] [data-testid="account-filter-summary"] { min-height: 2.2rem; }
   }
   .collection-layout {
     display: grid;
@@ -655,12 +630,12 @@ span {
    竖屏和窄横屏保持四列；1000px 起五列，1250px 起六列。 */
 @media (orientation: landscape) and (min-width: 1000px) {
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, 136px);
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   }
 }
 @media (orientation: landscape) and (min-width: 1250px) {
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, 136px);
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   }
 }
 
@@ -746,14 +721,13 @@ span {
 @media (orientation: landscape) and (min-width: 1000px) {
   [data-testid="mother-chain-list"] {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
     align-items: start;
   }
   [data-testid="mother-chain-list"] > * { margin-top: 0 !important; min-width: 0; }
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, 136px);
-    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
   }
 }
 
@@ -780,7 +754,15 @@ span {
   }
 }
 
-/* 2026-12-17 用户口径：移除母本蛋组的三列规则，收起筛选也不改成三列。 */
+/* 收起筛选且屏幕够宽、两列一屏放不下全部蛋组时，母本蛋组排三列
+   （2026-11-21 用户口径；是否放不下由 MotherView 按真实高度判定）
+   3:2（1200px）也算够宽，实测三列能一屏放下全部蛋组。 */
+@media (orientation: landscape) and (min-width: 1200px) {
+  .collection-scope[data-rail-collapsed="true"]
+    [data-testid="mother-chain-list"][data-three-columns="true"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 
 /* 蛋详情里的实际父母：用配窝精灵卡，但固定卡宽、auto-fill 排几列，不随栏宽拉伸 */
 .egg-parent-grid {
@@ -1004,7 +986,7 @@ span {
   nav[aria-label="收集视图"] > div { gap: 0.2rem; }
   nav[aria-label="收集视图"] > div > button { min-height: 2.15rem; font-size: 0.72rem; }
   nav[aria-label="收集视图"] > div > button.collection-sim-bag-toggle { min-height: 2.15rem; }
-  nav[aria-label="收集视图"] .dashboard-rail-account { min-height: 2rem; }
+  nav[aria-label="收集视图"] [data-testid="account-filter-summary"] { min-height: 2rem; }
 }
 
 /* 仿真背包页（2026-11-23 用户口径：整页视图，不是悬浮窗）
@@ -1447,11 +1429,11 @@ main.mx-auto.max-w-md.collection-sim-page {
   /* 卡头：图鉴号 / 蛋组 9，性格 11，奖牌 18，分贝 8 */
   .pet-card-inventory [data-testid="pet-card-header"] {
     max-height: 53px;
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1.15;
   }
   .pet-card-inventory [data-testid="pet-card-egg-groups"] > span {
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1.25;
     padding: 0 2px;
   }
@@ -1563,23 +1545,19 @@ main.mx-auto.max-w-md.collection-sim-page {
   /* 容器 <88 的窄卡（小屏横屏，仍走基础几何）整体上移 18px，适配 86 高；
      卡片内所有元素都被下面 @container 里的横屏几何覆盖，这两条不会互相干扰。 */
   .pet-card-inventory [data-testid="pet-card-avatar"] { top: 0; }
-  .pet-card-inventory h3 { top: 44px; }
-  .pet-card-inventory [data-testid="pet-card-details-row"] { top: 56px; }
-  /* 2026-12-18 RFIX2 ①：账号名 + 盒位两行各 12px = 24px，18px 会裁字头；横屏 footer 抬到 26px */
-  .pet-card-inventory [data-testid="pet-card-footer"] { height: 26px; }
-
-  /* 蛋组贴顶：图鉴号关闭时的占位 span 在横屏精灵背包卡不占高度（2026-12-18） */
-  .pet-card-inventory [data-testid="pet-card-number-placeholder"] { height: 0; }
+  .pet-card-inventory h3 { top: 48px; }
+  .pet-card-inventory [data-testid="pet-card-details-row"] { top: 60px; }
+  .pet-card-inventory [data-testid="pet-card-footer"] { height: 16px; }
 
   @container (min-width: 88px) {
   /* 卡头：图鉴号 / 蛋组 9，性格 10.5，奖牌 16，分贝 9.5 */
   .pet-card-inventory [data-testid="pet-card-header"] {
     max-height: 56px;
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1.15;
   }
   .pet-card-inventory [data-testid="pet-card-egg-groups"] > span {
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1.25;
     padding: 0 2px;
   }
@@ -1617,15 +1595,15 @@ main.mx-auto.max-w-md.collection-sim-page {
     height: 100%;
   }
 
-  /* 名字 12 / 44；身高体重 10.5 / 51；底注 9.5、16 高、贴底（与体重行间距 0） */
+  /* 名字 12 / 44；身高体重 10.5 / 57；底注 9.5、16 高、贴底（与体重行间距 0） */
   .pet-card-inventory h3 {
-    top: 40px;
+    top: 44px;
     height: 13px;
     font-size: 12px;
     line-height: 13px;
   }
   .pet-card-inventory [data-testid="pet-card-details-row"] {
-    top: 51px;
+    top: 57px;
     height: 13px;
   }
   .pet-card-inventory [data-testid="pet-card-sizes"] {
@@ -1633,7 +1611,7 @@ main.mx-auto.max-w-md.collection-sim-page {
     line-height: 12px;
   }
   .pet-card-inventory [data-testid="pet-card-footer"] {
-    height: 26px;
+    height: 16px;
     font-size: 10px;
     line-height: 11px;
   }
@@ -1654,9 +1632,7 @@ main.mx-auto.max-w-md.collection-sim-page {
     flex: 0 1 auto;
     min-width: 0;
     max-width: 62%;
-    /* 2026-12-18 RFIX2 ①：真机裁字头来自这里的 overflow:hidden + 11px 行高（Android WebView
-       字形高度贴近行盒）；去掉后账号名不再被切头。盒位那行（nth-child(2)）的 overflow 保留。 */
-    overflow: visible;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1677,16 +1653,16 @@ main.mx-auto.max-w-md.collection-sim-page {
   /* 六列 + 16:10 时卡宽只有 115：整体收一档，避免文字压到精灵上 */
   @container (max-width: 128px) {
     .pet-card-inventory [data-testid="pet-card-header"] { font-size: 10px; }
-    .pet-card-inventory [data-testid="pet-card-egg-groups"] > span { font-size: 7.5px; }
-    .pet-card-inventory [data-testid="pet-card-natures"] > span { font-size: 8.5px; }
+    .pet-card-inventory [data-testid="pet-card-egg-groups"] > span { font-size: 10px; }
+    .pet-card-inventory [data-testid="pet-card-natures"] > span { font-size: 10px; }
     .pet-card-inventory [data-testid="pet-card-medals"] img,
     .pet-card-inventory [data-testid="pet-card-rarity"] { width: 13px; height: 13px; }
     .pet-card-inventory [data-testid="pet-card-voice"] { font-size: 10px; line-height: 9px; }
     .pet-card-inventory [data-testid="pet-card-avatar"] { width: 48px; height: 48px; }
-    .pet-card-inventory h3 { top: 40px; height: 13px; font-size: 11px; line-height: 13px; }
-    .pet-card-inventory [data-testid="pet-card-details-row"] { top: 51px; }
+    .pet-card-inventory h3 { top: 44px; height: 13px; font-size: 11px; line-height: 13px; }
+    .pet-card-inventory [data-testid="pet-card-details-row"] { top: 57px; }
     .pet-card-inventory [data-testid="pet-card-sizes"] { font-size: 10px; line-height: 12px; }
-    .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 9px; line-height: 11px; }
+    .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 10px; line-height: 11px; }
   }
   }
 }
@@ -1743,7 +1719,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   align-items: start;
   max-height: 72px;
   overflow: hidden;
-  font-size: 7.5px;
+  font-size: 10px;
   line-height: 1.15;
 }
 .pet-card-portrait .pc-left {
@@ -1780,7 +1756,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   border-radius: 2px;
   background: rgb(var(--p-sky-100));
   color: rgb(var(--p-sky-800));
-  font-size: 7.5px;
+  font-size: 10px;
   line-height: 1.25;
 }
 .pet-card-portrait .pc-voice {
@@ -1807,7 +1783,7 @@ main.mx-auto.max-w-md.collection-sim-page {
 }
 .pet-card-portrait .pc-gender {
   flex: 0 0 auto;
-  font-size: 8.5px;
+  font-size: 10px;
   line-height: 1;
   color: var(--pc-gender-c, rgb(var(--p-slate-500)));
 }
@@ -2490,20 +2466,6 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   }
 }
 
-/* 收集页大横屏：母本卡片整体等比放大 1.5 倍（宽度按放大后的卡宽重新分列，
-   外层槽位定高，卡片只做统一 transform，比例不变）。 */
-@media (orientation: landscape) and (min-width: 1200px) {
-  [data-testid="mother-chain-list"] [data-testid="mother-chain-row"] {
-    height: 156px;
-  }
-  [data-testid="mother-chain-list"] [data-testid="mother-chain-row"] > article {
-    width: calc(100% / 1.5);
-    max-width: none;
-    transform: scale(1.5);
-    transform-origin: top left;
-  }
-}
-
 /* 换蛋页各子页面：卡片顶部与左侧标题栏「小布助手」下缘对齐（约 44px 高），
    不再整体上下居中（2026-12-17 用户标注）；内容超高时正常向下滚动。 */
 @media (orientation: landscape) {
@@ -2728,18 +2690,6 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
     transform: scale(1.25);
     transform-origin: top left;
   }
-}
-
-/* 2026-12-17 用户标注（仅手机横屏）：卡片拉高后不再放大字号，避免体重 / 名字 / 盒位被裁切；
-   外访 transform scale(1.25) 下把字号按比例收回去，视觉字号保持原手机横屏大小。 */
-@media (orientation: landscape) and (max-width: 1199px) {
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-header"] { font-size: 7.2px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-egg-groups"] > span { font-size: 7.2px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-natures"] > span { font-size: 8.8px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-voice"] { font-size: 8px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory h3 { font-size: 11.2px; line-height: 14px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-sizes"] { font-size: 8px; line-height: 10px; }
-  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 8px; line-height: 12px; }
 }
 
 /* 2026-12-17 用户标注：蛋仓账号按钮横竖屏统一为「账号名 (x/y)」同一行样式 */
@@ -3026,6 +2976,17 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   line-height: 1.1;
   opacity: 0.7;
 }
+
+/* 待标注批量配对：父母卡的声音/身高/体重一行完整显示（AC-B0b） */
+.pending-parent-card .pc-detail { overflow: visible; }
+.pending-parent-card [data-testid="pending-stat-line"] {
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* 待标注右列：蛋卡撑满 2 列网格（复用蛋仓卡的 119px 高度） */
+[data-testid="pending-egg"] [data-testid="egg-stock-card"] { width: 100%; }
 
 /* ==========================================================================
    全局动效（2026-12-18 ANIM1，原型 docs/preview/全局动效原型-2026-12-18.html）
