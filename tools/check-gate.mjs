@@ -108,7 +108,35 @@ export function parseArgs(argv) {
 export const TASK_STATES = ['intake', 'ready', 'running', 'review', 'blocked', 'done', 'cancelled'];
 const TASK_ID_RE = /^T-\d{8}-\d{2}$/;
 const TASK_ID_PREFIX_RE = /^(T-\d{8}-\d{2})(?:$|[-_.])/;
-const MISSING_VALUE_RE = /^(?:null|none|n\/a|—|-|无|暂无|待填|待补|<.*>)$/i;
+const PLACEHOLDER_EXACT_RE =
+  /^(?:null|none|nil|n\/?a|na|—+|-+|–+|_+|\/+|\\+|·+|…+|\.+|\?+|？+|空|空缺|待|未)$/i;
+const PLACEHOLDER_PREFIX_RE =
+  /^(?:待|未|pending\b|todo\b|tbd\b|to\s*do\b|to\s*be\b|unassigned\b|placeholder\b)/i;
+const PLACEHOLDER_NO_PREFIX_RE =
+  /^(?:无|暂无|没有)(?:$|[\s,，;；/]|产物|修复|验证|复核|测试|内容|实际|负责人|执行人|执行者)/i;
+
+/**
+ * 任务卡字段占位值：空 / <…> / 纯破折号 / 待… / 未… / pending、todo、TBD / 无、暂无、没有 / null、N/A。
+ * 如「待派（实现子代理…）」「待补」「—」都算缺该字段；「lead（待补全）」去掉括注后是真实值。
+ */
+function isPlaceholderValue(value) {
+  const raw = String(value ?? '').replace(/\*\*/g, '').replace(/`/g, '').trim();
+  if (!raw) return true;
+  if (/^<.*>$/.test(raw)) return true;
+  const normalized = raw
+    .replace(/[（(][^）)]*[）)]/g, ' ')
+    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s:：\-—–_/\\·]+|[\s:：\-—–_/\\·]+$/g, '')
+    .trim()
+    .toLowerCase();
+  if (!normalized) return true;
+  return (
+    PLACEHOLDER_EXACT_RE.test(normalized) ||
+    PLACEHOLDER_PREFIX_RE.test(normalized) ||
+    PLACEHOLDER_NO_PREFIX_RE.test(normalized)
+  );
+}
 
 /** `--task` 的值是任务卡 ID / 路径，还是旧会话代号。 */
 export function isTaskCardArg(value) {
@@ -119,8 +147,7 @@ export function isTaskCardArg(value) {
 }
 
 function isMissingFrontmatterValue(value) {
-  const text = String(value ?? '').trim();
-  return !text || MISSING_VALUE_RE.test(text);
+  return isPlaceholderValue(value);
 }
 
 /** 校验 `YYYY-MM-DD` 是真实存在的日期。 */
@@ -188,14 +215,14 @@ function bodyHasAcceptanceCommand(body) {
     const inline = lines[i].match(/^\s*(?:[-*+]\s*)?(?:验收命令|测试命令)\s*[：:]\s*(.+)$/);
     if (inline) {
       const value = inline[1].trim();
-      if (value && !MISSING_VALUE_RE.test(value)) return true;
+      if (value && !isMissingFrontmatterValue(value)) return true;
     }
     const heading = lines[i].match(/^#{1,6}\s+(.*)$/);
     if (!heading || !/(?:验收命令|测试命令)/.test(heading[1])) continue;
     for (let j = i + 1; j < lines.length; j += 1) {
       if (/^#{1,6}\s+/.test(lines[j])) break;
       const text = lines[j].trim();
-      if (text && !MISSING_VALUE_RE.test(text.replace(/^[-*+]\s+/, '').trim())) return true;
+      if (text && !isMissingFrontmatterValue(text.replace(/^[-*+]\s+/, '').trim())) return true;
     }
   }
   return false;

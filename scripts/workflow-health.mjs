@@ -24,7 +24,40 @@ const TASK_ID_RE = /^T-\d{8}-\d{2}$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATE_IN_TEXT_RE = /\b(20\d{2}-\d{2}-\d{2})\b/;
 const APPROX_DIVISOR = 2.2;
-const MISSING_VALUE_RE = /^(?:null|none|n\/a|—|-|无|暂无|待填|待补|待定|tbd|<.*>)$/i;
+const PLACEHOLDER_EXACT_RE =
+  /^(?:null|none|nil|n\/?a|na|—+|-+|–+|_+|\/+|\\+|·+|…+|\.+|\?+|？+|空|空缺|待|未)$/i;
+const PLACEHOLDER_PREFIX_RE =
+  /^(?:待|未|pending\b|todo\b|tbd\b|to\s*do\b|to\s*be\b|unassigned\b|placeholder\b)/i;
+const PLACEHOLDER_NO_PREFIX_RE =
+  /^(?:无|暂无|没有)(?:$|[\s,，;；/]|产物|修复|验证|复核|测试|内容|实际|负责人|执行人|执行者)/i;
+
+/**
+ * 占位值判别（owner / executor / acceptance / 人名 / 修复产物共用口径）：
+ * - 空串、<> 占位、纯破折号/斜杠/省略号、显式「空/空缺/待/未」；
+ * - 以「待」「未」开头（待派/待补/待定/待复核/待独立复核/待冷启动复核/未复核/未验证/未指派…）；
+ * - 英文占位前缀 pending/todo/tbd/to do/to be/unassigned/placeholder；
+ * - 「无/暂无/没有」本身或后接产物/修复/验证/复核/测试/内容/负责人等（如「无产物」「暂无负责人」）；
+ * - null/none/nil/n/a。
+ * 比较前去掉粗体/反引号、括注说明和行内日期；不把「lead（待补全）」误判为占位。
+ */
+function isPlaceholderText(value) {
+  const raw = String(value ?? '').replace(/\*\*/g, '').replace(/`/g, '').trim();
+  if (!raw) return true;
+  if (/^<.*>$/.test(raw)) return true;
+  const normalized = raw
+    .replace(/[（(][^）)]*[）)]/g, ' ')
+    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s:：\-—–_/\\·]+|[\s:：\-—–_/\\·]+$/g, '')
+    .trim()
+    .toLowerCase();
+  if (!normalized) return true;
+  return (
+    PLACEHOLDER_EXACT_RE.test(normalized) ||
+    PLACEHOLDER_PREFIX_RE.test(normalized) ||
+    PLACEHOLDER_NO_PREFIX_RE.test(normalized)
+  );
+}
 
 const posix = (value) => String(value).split(sep).join('/');
 
@@ -186,8 +219,7 @@ export function parseFrontmatter(text) {
 }
 
 function isMissingValue(value) {
-  const text = String(value ?? '').trim();
-  return !text || MISSING_VALUE_RE.test(text);
+  return isPlaceholderText(value);
 }
 
 function bodyHasAcceptanceCommand(body) {
@@ -487,9 +519,6 @@ function normalizeLabel(label) {
 function isPlaceholderArtifact(value) {
   const text = stripBold(value);
   if (!text) return true;
-  if (/^(?:[-—–/·]+|无|暂无|待补|待填|待定|待验证|待修复|pending|tbd|n\/a|none|…+|\.+)$/i.test(text)) {
-    return true;
-  }
   const normalized = text.replace(/\s+/g, ' ');
   // 模板注释原样照抄，不算实际产物
   if (
@@ -499,8 +528,10 @@ function isPlaceholderArtifact(value) {
   ) {
     return true;
   }
-  if (/^待[^\s]{1,6}$/.test(normalized)) return true;
-  return false;
+  // 「接受风险」不在这里判占位，由 hasArtifactValue 按优先级决定（P1/P2 不算产物，P3 可接受）
+  if (/^接受风险/.test(normalized)) return false;
+  // 其余占位（待补/待独立复核/未验证/无产物/—/TODO/TBD/…）与 owner/executor/reviewer 共用同一口径
+  return isPlaceholderText(text);
 }
 
 function hasArtifactValue(value, priority) {
@@ -524,11 +555,7 @@ function personValue(raw) {
 }
 
 function isPlaceholderPerson(value) {
-  const text = stripBold(value).toLowerCase();
-  return (
-    !text ||
-    /^(?:[-—–/]+|无|暂无|待复核|待验证|待补|待填|待定|pending|tbd|n\/a|none|<.*>)$/i.test(text)
-  );
+  return isPlaceholderText(value);
 }
 
 function samePerson(a, b) {
@@ -875,6 +902,11 @@ export function computeWorkflow(root) {
       p1ArtifactRate: null,
       p1WithIndependentReview: 0,
       p1ReviewRate: null,
+      p2Count: 0,
+      p2WithArtifact: 0,
+      p2ArtifactRate: null,
+      p2WithIndependentReview: 0,
+      p2ReviewRate: null,
       reviewedCount: 0,
       reviewRate: null,
       closedCount: 0,
@@ -886,6 +918,9 @@ export function computeWorkflow(root) {
   const p1 = issues.filter((issue) => issue.priority === 'P1');
   const p1WithArtifact = p1.filter((issue) => issue.hasArtifact).length;
   const p1WithIndependentReview = p1.filter((issue) => issue.independentReview).length;
+  const p2 = issues.filter((issue) => issue.priority === 'P2');
+  const p2WithArtifact = p2.filter((issue) => issue.hasArtifact).length;
+  const p2WithIndependentReview = p2.filter((issue) => issue.independentReview).length;
   const reviewedCount = issues.filter((issue) => issue.independentReview).length;
   const closed = issues.filter((issue) => issue.closed);
   const closeSamples = closed.filter((issue) => issue.closeDays != null);
@@ -904,6 +939,11 @@ export function computeWorkflow(root) {
     p1ArtifactRate: p1.length === 0 ? null : p1WithArtifact / p1.length,
     p1WithIndependentReview,
     p1ReviewRate: p1.length === 0 ? null : p1WithIndependentReview / p1.length,
+    p2Count: p2.length,
+    p2WithArtifact,
+    p2ArtifactRate: p2.length === 0 ? null : p2WithArtifact / p2.length,
+    p2WithIndependentReview,
+    p2ReviewRate: p2.length === 0 ? null : p2WithIndependentReview / p2.length,
     reviewedCount,
     reviewRate: issues.length === 0 ? null : reviewedCount / issues.length,
     closedCount: closed.length,
@@ -954,6 +994,11 @@ function buildSummary(result) {
   if (wf.p1Count > 0 && wf.p1WithIndependentReview < wf.p1Count) {
     problems.push(`P1 无独立复核 ${wf.p1Count - wf.p1WithIndependentReview} 个`);
   }
+  const closedP2Missing = wf.issues.filter(
+    (issue) =>
+      issue.priority === 'P2' && issue.closed && (!issue.hasArtifact || !issue.independentReview),
+  ).length;
+  if (closedP2Missing > 0) problems.push(`已关闭 P2 缺产物或独立复核 ${closedP2Missing} 个`);
   if (wf.openIssueCount > 0) problems.push(`未关闭 WF 问题单 ${wf.openIssueCount} 个`);
   if (wf.eventCount > 0) problems.push(`流程摩擦事件 ${wf.eventCount} 条`);
 
@@ -980,8 +1025,12 @@ function buildSummary(result) {
       parts.push(`待拍板 ${decisions.openCount} 项（最老 ${decisions.oldestDays ?? '—'} 天）`);
     }
     if (wf.ledgerExists) {
+      const p2Part =
+        wf.p2Count > 0
+          ? `、P2 ${wf.p2Count} 个（有产物 ${pct(wf.p2ArtifactRate)}、独立复核 ${pct(wf.p2ReviewRate)}）`
+          : '';
       parts.push(
-        `WF 事件 ${wf.eventCount} 条、P1 ${wf.p1Count} 个（有产物 ${pct(wf.p1ArtifactRate)}、独立复核 ${pct(wf.p1ReviewRate)}）`,
+        `WF 事件 ${wf.eventCount} 条、P1 ${wf.p1Count} 个（有产物 ${pct(wf.p1ArtifactRate)}、独立复核 ${pct(wf.p1ReviewRate)}）${p2Part}、全部独立复核 ${pct(wf.reviewRate)}（${wf.reviewedCount}/${wf.issueCount}）`,
       );
     }
     if (problems.length === 0 && missingSources.length === 0) {
@@ -1010,9 +1059,12 @@ function buildSummary(result) {
         `有 ${decisions.openCount} 项待拍板（最老 ${decisions.oldestDays ?? '—（缺日期）'} 天）：用带选项的问题卡片请用户拍板，不要只写在回执散文里。`,
       );
     }
-    if (wf.p1Count > 0 && (wf.p1WithArtifact < wf.p1Count || wf.p1WithIndependentReview < wf.p1Count)) {
+    if (
+      (wf.p1Count > 0 && (wf.p1WithArtifact < wf.p1Count || wf.p1WithIndependentReview < wf.p1Count)) ||
+      closedP2Missing > 0
+    ) {
       actions.push(
-        `WF 台账：P1 缺修复产物 ${wf.p1Count - wf.p1WithArtifact} 个、缺独立复核 ${wf.p1Count - wf.p1WithIndependentReview} 个；P1/P2 关闭必须有产物且验证者≠修复者，P1 不接受“接受风险”。`,
+        `WF 台账：P1 缺修复产物 ${wf.p1Count - wf.p1WithArtifact} 个、缺独立复核 ${wf.p1Count - wf.p1WithIndependentReview} 个；已关闭 P2 缺产物/独立复核 ${closedP2Missing} 个；P1/P2 关闭必须有产物且验证者≠修复者，P1 不接受“接受风险”。`,
       );
     }
     if (wf.openIssueCount > 0 || wf.eventCount > 0) {
@@ -1195,6 +1247,9 @@ export function renderMarkdown(result, options = {}) {
       `- P1 问题数：${wf.p1Count}；P1 有产物率：${fractionText(wf.p1ArtifactRate)}（${wf.p1WithArtifact}/${wf.p1Count}）；P1 独立复核率：${fractionText(wf.p1ReviewRate)}（${wf.p1WithIndependentReview}/${wf.p1Count}）`,
     );
     lines.push(
+      `- P2 问题数：${wf.p2Count}；P2 有产物率：${fractionText(wf.p2ArtifactRate)}（${wf.p2WithArtifact}/${wf.p2Count}）；P2 独立复核率：${fractionText(wf.p2ReviewRate)}（${wf.p2WithIndependentReview}/${wf.p2Count}）`,
+    );
+    lines.push(
       `- 平均关闭天数：${wf.avgCloseDays == null ? '—（无已关闭且起止日期齐全的问题单）' : `${wf.avgCloseDays.toFixed(1)} 天（${wf.closeDaySamples} 个样本）`}`,
     );
     lines.push(
@@ -1227,7 +1282,7 @@ export function renderMarkdown(result, options = {}) {
   }
   lines.push('');
   lines.push(
-    '- WF 口径：解析问题单目录表（WF 编号/一句话问题/级别/状态/修复产物/验证/负责/复核人/复查日）与 `## WF-…` 详情节；事件数=事件流水表数据行；P1 有产物=产物列/修复产物条目非占位且非“接受风险”（P1 不接受接受风险）；独立复核=有复核人/验证者且与修复人不同（或明确独立复核）；平均关闭天数=已关闭且记录日/关闭日齐全的 (关闭日−记录日) 算术均值。',
+    '- WF 口径：解析问题单目录表（WF 编号/一句话问题/级别/状态/修复产物/验证/负责/复核人/复查日）与 `## WF-…` 详情节；事件数=事件流水表数据行；有产物=产物列/勾选修复产物条目为非占位文本且非 P1/P2 的“接受风险”（P3 才可接受风险）；独立复核=有真实复核人/验证者且与修复人不同（或明确独立复核）；占位值统一按「空/—/-/无/暂无/待…/未…/pending/todo/TBD/null/N/A/<…>」排除（如「待独立复核」「待冷启动复核」不算复核人）；P1/P2/全部独立复核率分母分别为 P1 数/P2 数/全部问题单数；平均关闭天数=已关闭且记录日/关闭日齐全的 (关闭日−记录日) 算术均值。',
   );
   lines.push('- 无数据边界：缺失来源记 0/null/— 并进摘要；0 分母的率一律 null，不写成 100%/0%。');
   lines.push(
