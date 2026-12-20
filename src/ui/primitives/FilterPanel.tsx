@@ -5,6 +5,8 @@ export interface FilterPanelProps {
   title: string;
   /** 常显摘要（未选时写「不限」等单位自己的语义） */
   summary?: string;
+  /** 「已选」摘要位置（2026-12-19）：默认顶部保持其它页面不变；精灵背包显式指定底部。 */
+  summaryPosition?: 'top' | 'bottom';
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onClear?: () => void;
@@ -33,6 +35,7 @@ export interface FilterPanelProps {
 export function FilterPanel({
   title,
   summary,
+  summaryPosition = 'top',
   open = true,
   onOpenChange = () => undefined,
   onClear,
@@ -47,6 +50,16 @@ export function FilterPanel({
   headerOverride,
   children,
 }: FilterPanelProps) {
+  const summaryNode = summary ? (
+    <p
+      className={`text-xs text-slate-500 ${
+        summaryPosition === 'bottom' ? 'mt-1.5 border-t border-slate-100 pt-1.5' : 'mt-0.5'
+      }`}
+      data-testid={summaryTestId}
+    >
+      {summary}
+    </p>
+  ) : null;
   return (
     <section
       className={dense ? 'rounded-xl bg-white px-2 pb-2 pt-0.5 shadow-sm' : TOOL_CARD}
@@ -82,14 +95,11 @@ export function FilterPanel({
         ) : null}
       </div>
       )}
-      {summary ? (
-        <p className="mt-0.5 text-xs text-slate-500" data-testid={summaryTestId}>
-          {summary}
-        </p>
-      ) : null}
+      {summaryPosition === 'top' ? summaryNode : null}
       {open || !collapsible ? (
         <div className={`mt-2 ${dense ? 'space-y-1.5' : 'space-y-2.5'}`}>{children}</div>
       ) : null}
+      {summaryPosition === 'bottom' ? summaryNode : null}
     </section>
   );
 }

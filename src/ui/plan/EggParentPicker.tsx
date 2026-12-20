@@ -312,6 +312,12 @@ export function EggParentPicker({ open, eggGameId, species, pool, targetEggs, on
   }, [fathers, mothers, mother, natureTags]);
 
   const selectMother = (item: ParentPoolPet) => {
+    // 再次点击已选中的母本 = 取消选中（联动清种公，2026-12-19）。
+    if (motherId === item.id) {
+      setMotherId(null);
+      setFatherId(null);
+      return;
+    }
     setMotherId(item.id);
     // 换母本：已选种公与新母本不同组（或就是同一只 / 已不是公）→ 清空种公。
     if (fatherId) {
@@ -354,12 +360,27 @@ export function EggParentPicker({ open, eggGameId, species, pool, targetEggs, on
     clearTestId: string,
     onClear: () => void,
   ) => (
-    <div className="flex min-w-0 flex-col gap-0.5" data-testid={testId}>
+    <div
+      className="flex min-w-0 cursor-pointer flex-col gap-0.5"
+      data-testid={testId}
+      role="button"
+      tabIndex={0}
+      aria-label={`取消${label}`}
+      onClick={onClear}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onClear();
+      }}
+    >
       <span className="sr-only">{label}</span>
       <PickerPetCard item={item} species={species} active={false} selected statsWide />
       <button
         type="button"
-        onClick={onClear}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClear();
+        }}
         data-testid={clearTestId}
         className="w-full rounded bg-slate-100 px-1 py-0.5 text-[9px] font-medium text-slate-500"
       >
@@ -397,14 +418,33 @@ export function EggParentPicker({ open, eggGameId, species, pool, targetEggs, on
       </button>
     );
     const selectedPending = (item: ParentPoolPet, role: '母本' | '种公', testId: string, clearId: string, onClear: () => void) => (
-      <div className="min-w-0" data-testid={testId}>
-        <div className="mb-1 flex items-center justify-between text-[10px] text-slate-500">
-          <span className="font-semibold">{role === '母本' ? '母本 ♀' : '种公 ♂'}</span>
-          <button type="button" className="text-[10px] text-rose-500" data-testid={clearId} onClick={onClear}>清除</button>
-        </div>
+      <div
+        className="flex min-w-0 cursor-pointer flex-col gap-1"
+        data-testid={testId}
+        role="button"
+        tabIndex={0}
+        aria-label={`取消已选${role}`}
+        onClick={onClear}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          onClear();
+        }}
+      >
         <div className="rounded-xl ring-2 ring-emerald-500">
           <PendingParentCard pet={item} role={role} species={species} />
         </div>
+        <button
+          type="button"
+          className="self-start text-[10px] text-rose-500"
+          data-testid={clearId}
+          onClick={(event) => {
+            event.stopPropagation();
+            onClear();
+          }}
+        >
+          清除
+        </button>
       </div>
     );
     return (
@@ -441,11 +481,24 @@ export function EggParentPicker({ open, eggGameId, species, pool, targetEggs, on
             <div className="min-w-0" data-testid="pending-picked-mother">
               <div className="mb-1 text-[10px] font-semibold text-slate-500">母本 ♀</div>
               {mother ? (
-                <div className="flex min-w-0 flex-col gap-1">
+                <div
+                  className="flex min-w-0 cursor-pointer flex-col gap-1"
+                  data-testid="pending-selected-mother-card"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="取消已选母本"
+                  onClick={() => { setMotherId(null); setFatherId(null); }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    setMotherId(null);
+                    setFatherId(null);
+                  }}
+                >
                   <div className="rounded-xl ring-2 ring-emerald-500">
                     <PendingParentCard pet={mother} role="母本" species={species} />
                   </div>
-                  <button type="button" className="text-[10px] text-rose-500" data-testid="pending-clear-mother" onClick={() => { setMotherId(null); setFatherId(null); }}>
+                  <button type="button" className="self-start text-[10px] text-rose-500" data-testid="pending-clear-mother" onClick={(event) => { event.stopPropagation(); setMotherId(null); setFatherId(null); }}>
                     清除
                   </button>
                 </div>
@@ -722,7 +775,7 @@ export function EggParentPicker({ open, eggGameId, species, pool, targetEggs, on
             )
           ) : visibleFathers.length ? (
             <div className="grid grid-cols-3 items-start gap-1">
-              {visibleFathers.map((item) => optionOf(item, item.id === fatherId, 'picker-father-option', (picked) => setFatherId(picked.id)))}
+              {visibleFathers.map((item) => optionOf(item, item.id === fatherId, 'picker-father-option', (picked) => setFatherId((current) => (current === picked.id ? null : picked.id))))}
             </div>
           ) : (
             <>

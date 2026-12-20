@@ -39,6 +39,21 @@ export function heightPercentOf(size, heightCm) {
 }
 
 /**
+ * 体重百分位（与抓包解析器同一口径）：大块头阈值对应 98%，小不点阈值对应 2%。
+ *
+ * 采集器的图鉴没有收录的新物种（例如刚补进来的云梦豚）给不出百分位，
+ * 这里用我们自己的图鉴补算，否则「差一点到 98%」的放宽判定无从判断。
+ */
+export function weightPercentOf(size, weightKg) {
+  if (!size || typeof weightKg !== 'number' || !Number.isFinite(weightKg) || weightKg <= 0) return undefined;
+  const span = (size.big - size.small) / 0.96;
+  if (!(span > 0)) return undefined;
+  const percent = ((weightKg - (size.small - span * 0.02)) / span) * 100;
+  // 两位小数：95% 是「够不够格当亲本」的硬边界，一位小数会把 94.96% 舍成 95%。
+  return Math.round(Math.min(100, Math.max(0, percent)) * 100) / 100;
+}
+
+/**
  * 身高必须**正好到顶 / 到底**才算极端体型（2026-10-28 用户确认）：
  * 100% 身高与 95% 体重是一起满足的条件，不能再有 99.5% 的容差。
  */

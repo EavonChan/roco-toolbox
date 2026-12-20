@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { CATALOG_VERSION, species } from '../../data/catalog';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import { voiceLabelOf } from '../../shared/eggLabels';
+import { labelSyncActions } from '../../shared/eggLabelSync';
+import type { EggWorkflowState, WorkflowEgg } from '../../shared/eggWorkflow';
 import { saveCurrentGroupId } from '../motherGroupStore';
 import { Button } from '../primitives/Button';
 import { CARD } from '../primitives/styles';
@@ -260,6 +262,30 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
     [api.data, snapshots, me],
   );
   const store = useEggStoreOverlay({ groupId, accountId: me, base: derived.state });
+  const [labelSyncError, setLabelSyncError] = useState('');
+  const labelSyncChain = useRef<Promise<void>>(Promise.resolve());
+  const syncLabelChanges = (next: EggWorkflowState) => {
+    store.commit(next);
+    const changes = labelSyncActions(derived.state, next, me);
+    if (!changes.length) return;
+    setLabelSyncError('');
+    labelSyncChain.current = labelSyncChain.current.then(async () => {
+      for (const item of changes) {
+        try {
+          const response = await api.mutate(item.action) as
+            { state?: { eggs?: readonly WorkflowEgg[] } } | undefined;
+          const serverEggs = response?.state?.eggs;
+          if (Array.isArray(serverEggs)) {
+            store.acknowledgeServerEggs(item.eggIds, serverEggs);
+          }
+        } catch (failure) {
+          setLabelSyncError(failure instanceof Error && failure.message ? failure.message : '请稍后重试');
+          return;
+        }
+      }
+      setLabelSyncError('');
+    });
+  };
   const myEggs = useMemo(() => stockEggsOf(store.state, me), [store.state, me]);
   /**
    * 一次只显示一个角色（2026-11-24 用户口径）：默认账号角色列表的第一个（一般是主号），
@@ -317,6 +343,11 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           <Button size="sm" variant="text" onClick={() => void api.refresh()}>重试</Button>
         </div>
       ) : null}
+      {labelSyncError ? (
+        <div role="alert" className="rounded-lg bg-rose-50 p-2 text-xs text-rose-700">
+          标注同步失败：{labelSyncError}（已保留本机修改）
+        </div>
+      ) : null}
       {!api.data ? (
         <p className="py-6 text-center text-xs text-slate-500">{api.loading ? '正在读取蛋仓…' : '蛋仓还没读出来，点上面的重试'}</p>
       ) : (
@@ -331,7 +362,7 @@ export function EggStoreScreen({ api, groupId, me, snapshots, syncError, onRetry
           species={species}
           busy={api.busy}
           stale={derived.stale}
-          onChange={store.commit}
+          onChange={syncLabelChanges}
           railBack={onBack?{ label: backLabel, onClick:onBack }:undefined}
           sidePanel={sidePanel}
           sideCollapsed={sideCollapsed}

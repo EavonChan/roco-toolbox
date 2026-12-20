@@ -35,6 +35,7 @@ test('收集中使用四列母本卡，不按蛋组聚合；小组下线后没�
   renderView();
   const list = screen.getByTestId('mother-collecting-cards');
   expect(list).toHaveClass('grid-cols-4');
+  expect(list).toHaveAttribute('data-stagger-grid');
   expect(screen.queryByTestId('mother-chain-group-2')).toBeNull();
   // 本机计划状态，不再有按小组的需求状态
   expect(screen.getByText('已计划')).toBeTruthy();

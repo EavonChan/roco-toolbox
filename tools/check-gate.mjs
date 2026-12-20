@@ -8,6 +8,7 @@
  *
  * 用法：
  *   node tools/check-gate.mjs code   [--task "<代号>"]
+ *   node tools/check-gate.mjs code   [--task <T-YYYYMMDD-NN|任务卡路径>] [--strict]
  *   # 改已有页面（默认 existing，不要原型）：测试站真页面 + 注入标注
  *   node tools/check-gate.mjs ui --test-url "https://test.roco-toolbox.pages.dev/..." \
  *     --annotator --acceptance <docs/验收/*.md> --approval "<用户原话>"
@@ -25,6 +26,10 @@
  *   - 退出码 0 = 放行，1 = 拒绝；拒绝时一条原因一行；
  *   - 加 `--json` 输出 {action, ok, checks:[{name, ok, detail}], warnings:[...]}；
  *   - 加 `--strict`：清单引用的路径不存在时直接拒绝（日期过期仍只警告）；
+ *   - `--task`（2026-12-20 扩展）：传旧会话代号（如 `S12`）保持原台账校验；
+ *     传任务卡 ID（`T-YYYYMMDD-NN`）或路径时，从 `docs/任务卡/` 解析 frontmatter，
+ *     校验卡存在、id 匹配、state 合法、owner/executor、验收命令、next_check 格式。
+ *     问题默认 warning 不阻断；`--strict` 时变为拒绝（exit 1）。
  *   - **只读**：只跑 `git status` / `git rev-parse` / `git rev-list`、读文件与 dist 目录，
  *     不联网、不写任何文件（需要 fetch / 构建时由人自己做，闸门只报缺什么）。
  *
@@ -74,6 +79,10 @@ export function parseArgs(argv) {
       flags.json = true;
       continue;
     }
+    if (arg === '--strict') {
+      flags.strict = true;
+      continue;
+    }
     if (arg.startsWith('--')) {
       const eq = arg.indexOf('=');
       if (eq > 2) {
@@ -93,6 +102,309 @@ export function parseArgs(argv) {
     flags._.push(arg);
   }
   return flags;
+}
+
+/** 任务卡状态机合法状态（与 docs/流程/新项目启动包/任务卡.template.md 一致）。 */
+export const TASK_STATES = ['intake', 'ready', 'running', 'review', 'blocked', 'done', 'cancelled'];
+const TASK_ID_RE = /^T-\d{8}-\d{2}$/;
+const TASK_ID_PREFIX_RE = /^(T-\d{8}-\d{2})(?:$|[-_.])/;
+const PLACEHOLDER_EXACT_RE =
+  /^(?:null|none|nil|n\/?a|na|—+|-+|–+|_+|\/+|\\+|·+|…+|\.+|\?+|？+|空|空缺|待|未)$/i;
+const PLACEHOLDER_PREFIX_RE =
+  /^(?:待|未|pending\b|todo\b|tbd\b|to\s*do\b|to\s*be\b|unassigned\b|placeholder\b)/i;
+const PLACEHOLDER_NO_PREFIX_RE =
+  /^(?:无|暂无|没有)(?:$|[\s,，;；/]|产物|修复|验证|复核|测试|内容|实际|负责人|执行人|执行者)/i;
+
+/**
+ * 任务卡字段占位值：空 / <…> / 纯破折号 / 待… / 未… / pending、todo、TBD / 无、暂无、没有 / null、N/A。
+ * 如「待派（实现子代理…）」「待补」「—」都算缺该字段；「lead（待补全）」去掉括注后是真实值。
+ */
+function isPlaceholderValue(value) {
+  const raw = String(value ?? '').replace(/\*\*/g, '').replace(/`/g, '').trim();
+  if (!raw) return true;
+  if (/^<.*>$/.test(raw)) return true;
+  const normalized = raw
+    .replace(/[（(][^）)]*[）)]/g, ' ')
+    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s:：\-—–_/\\·]+|[\s:：\-—–_/\\·]+$/g, '')
+    .trim()
+    .toLowerCase();
+  if (!normalized) return true;
+  return (
+    PLACEHOLDER_EXACT_RE.test(normalized) ||
+    PLACEHOLDER_PREFIX_RE.test(normalized) ||
+    PLACEHOLDER_NO_PREFIX_RE.test(normalized)
+  );
+}
+
+/** `--task` 的值是任务卡 ID / 路径，还是旧会话代号。 */
+export function isTaskCardArg(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return false;
+  if (text.includes('/') || text.includes('\\') || /\.md$/i.test(text)) return true;
+  return TASK_ID_PREFIX_RE.test(text) || /^T-\d{8}-\d{2}$/.test(text);
+}
+
+function isMissingFrontmatterValue(value) {
+  return isPlaceholderValue(value);
+}
+
+/** 校验 `YYYY-MM-DD` 是真实存在的日期。 */
+export function isValidDateString(value) {
+  const text = String(value ?? '').trim();
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+/**
+ * 解析简单 YAML frontmatter（只支持 `key: value` 单行；不引第三方依赖）。
+ * @returns {{hasFrontmatter:boolean, data:Record<string,string>, body:string}}
+ */
+export function parseFrontmatter(text) {
+  const normalized = String(text ?? '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n');
+  const lines = normalized.split('\n');
+  let start = 0;
+  while (start < lines.length && lines[start].trim() === '') start += 1;
+  if (lines[start]?.trim() !== '---') {
+    return { hasFrontmatter: false, data: {}, body: normalized };
+  }
+  let end = -1;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const trimmed = lines[i].trim();
+    if (trimmed === '---' || trimmed === '...') {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return { hasFrontmatter: false, data: {}, body: normalized };
+  const data = {};
+  for (let i = start + 1; i < end; i += 1) {
+    const line = lines[i];
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const match = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+    if (!match) continue;
+    let value = match[2].trim();
+    if (
+      value.length >= 2 &&
+      ((value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'")))
+    ) {
+      value = value.slice(1, -1);
+    } else {
+      value = value.replace(/\s+#.*$/, '').trim();
+    }
+    data[match[1]] = value;
+  }
+  return { hasFrontmatter: true, data, body: lines.slice(end + 1).join('\n') };
+}
+
+/** 正文里是否有「验收命令 / 测试命令」段且含非空命令内容。 */
+function bodyHasAcceptanceCommand(body) {
+  const lines = String(body ?? '').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const inline = lines[i].match(/^\s*(?:[-*+]\s*)?(?:验收命令|测试命令)\s*[：:]\s*(.+)$/);
+    if (inline) {
+      const value = inline[1].trim();
+      if (value && !isMissingFrontmatterValue(value)) return true;
+    }
+    const heading = lines[i].match(/^#{1,6}\s+(.*)$/);
+    if (!heading || !/(?:验收命令|测试命令)/.test(heading[1])) continue;
+    for (let j = i + 1; j < lines.length; j += 1) {
+      if (/^#{1,6}\s+/.test(lines[j])) break;
+      const text = lines[j].trim();
+      if (text && !isMissingFrontmatterValue(text.replace(/^[-*+]\s+/, '').trim())) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 校验任务卡文本（frontmatter + 正文验收命令）。
+ * @param {string} text
+ * @param {{ expectedId?: string|null, file?: string }} [options]
+ */
+export function validateTaskCard(text, options = {}) {
+  const parsed = parseFrontmatter(text);
+  const fm = parsed.data;
+  const problems = [];
+  if (!parsed.hasFrontmatter) {
+    problems.push('缺少合法 frontmatter（文件开头需以 --- 包住 key: value）');
+  }
+  const id = String(fm.id ?? '').trim();
+  const expectedId = options.expectedId ? String(options.expectedId).trim() : '';
+  if (!id) {
+    problems.push('缺少 id（应为 T-YYYYMMDD-NN）');
+  } else if (!TASK_ID_RE.test(id)) {
+    problems.push(`id 格式不合法（应为 T-YYYYMMDD-NN）：${id}`);
+  } else if (expectedId && expectedId !== id) {
+    problems.push(`id 不匹配：期望 ${expectedId}，卡内 id=${id}`);
+  }
+  const state = String(fm.state ?? '').trim();
+  if (!state) {
+    problems.push('缺少 state');
+  } else if (!TASK_STATES.includes(state)) {
+    problems.push(`state 非法：${state}（合法：${TASK_STATES.join('/')}）`);
+  }
+  const owner = String(fm.owner ?? '').trim();
+  if (isMissingFrontmatterValue(owner)) problems.push('缺少 owner');
+  const executor = String(fm.executor ?? '').trim();
+  if (isMissingFrontmatterValue(executor)) problems.push('缺少 executor');
+  const acceptance = String(fm.acceptance ?? '').trim();
+  const hasAcceptance = !isMissingFrontmatterValue(acceptance) || bodyHasAcceptanceCommand(parsed.body);
+  if (!hasAcceptance) {
+    problems.push('缺少验收命令：frontmatter.acceptance 为空，且正文没有「验收命令 / 测试命令」段');
+  }
+  const nextCheck = String(fm.next_check ?? '').trim();
+  if (!nextCheck) {
+    problems.push('缺少 next_check');
+  } else if (!isValidDateString(nextCheck)) {
+    problems.push(`next_check 格式不合法（需真实日期 YYYY-MM-DD）：${nextCheck}`);
+  }
+  return {
+    ok: problems.length === 0,
+    problems,
+    hasFrontmatter: parsed.hasFrontmatter,
+    id,
+    title: String(fm.title ?? '').trim(),
+    state,
+    owner,
+    executor,
+    acceptance,
+    nextCheck,
+  };
+}
+
+/** 按 `--task` 参数在仓库里找任务卡并读取（返回文件路径与校验结果）。 */
+export function loadTaskCard(root, value, cwd = root) {
+  const arg = String(value ?? '').trim();
+  const norm = arg.replace(/\\/g, '/');
+  const pathMode = norm.includes('/') || /\.md$/i.test(norm);
+  let cardPath = '';
+  let expectedId = '';
+  if (pathMode) {
+    const candidates = [resolve(root, arg)];
+    if (resolve(cwd, arg) !== candidates[0]) candidates.push(resolve(cwd, arg));
+    cardPath = candidates.find((candidate) => isFile(candidate)) ?? '';
+    if (!cardPath) {
+      return {
+        ok: false,
+        error: `任务卡不存在：${arg}`,
+        problems: [`任务卡不存在：${arg}`],
+        path: candidates[0],
+        relPath: norm,
+        expectedId: null,
+      };
+    }
+    const base = basename(cardPath);
+    expectedId = base.match(TASK_ID_PREFIX_RE)?.[1] ?? '';
+  } else {
+    const idMatch = arg.match(TASK_ID_PREFIX_RE);
+    expectedId = idMatch?.[1] ?? arg;
+    const dir = join(root, 'docs', '任务卡');
+    if (!isDir(dir)) {
+      return {
+        ok: false,
+        error: `任务卡不存在：${expectedId}（找不到 docs/任务卡/ 目录）`,
+        problems: [`任务卡不存在：${expectedId}（找不到 docs/任务卡/ 目录）`],
+        path: dir,
+        relPath: 'docs/任务卡',
+        expectedId,
+      };
+    }
+    const names = readdirSync(dir)
+      .filter((name) => name.toLowerCase().endsWith('.md'))
+      .sort((a, b) => a.localeCompare(b));
+    let hit = names.find((name) => {
+      const base = name.replace(/\.md$/i, '');
+      return base === expectedId || base.startsWith(`${expectedId}-`) || base.startsWith(`${expectedId}_`);
+    });
+    // 文件名没带 ID 时退回扫 frontmatter（小目录，成本可忽略）
+    if (!hit) {
+      hit = names.find((name) => {
+        const text = readFileSafe(join(dir, name));
+        return text != null && String(parseFrontmatter(text).data.id ?? '').trim() === expectedId;
+      });
+    }
+    if (!hit) {
+      return {
+        ok: false,
+        error: `任务卡不存在：${expectedId}（docs/任务卡/ 下没有匹配文件）`,
+        problems: [`任务卡不存在：${expectedId}（docs/任务卡/ 下没有匹配文件）`],
+        path: dir,
+        relPath: 'docs/任务卡',
+        expectedId,
+      };
+    }
+    cardPath = join(dir, hit);
+  }
+  let text = '';
+  try {
+    text = readFileSync(cardPath, 'utf8');
+  } catch (error) {
+    const message = `任务卡读不到：${arg}（${error.message}）`;
+    return {
+      ok: false,
+      error: message,
+      problems: [message],
+      path: cardPath,
+      relPath: relative(root, cardPath).split(sep).join('/'),
+      expectedId: expectedId || null,
+    };
+  }
+  const validation = validateTaskCard(text, { expectedId: expectedId || null, file: cardPath });
+  return {
+    ...validation,
+    error: validation.ok ? null : validation.problems.join('；'),
+    path: cardPath,
+    relPath: relative(root, cardPath).split(sep).join('/'),
+    expectedId: expectedId || null,
+  };
+}
+
+/** 追加任务卡校验结果：默认 warning 不阻断，`--strict` 有问题才拒绝。 */
+export function evaluateTaskCard(cwd, taskArg, strict = false) {
+  const root = repoRoot(cwd);
+  const loaded = loadTaskCard(root, taskArg, cwd);
+  if (loaded.ok) {
+    const short = (value, max = 32) => (value.length > max ? `${value.slice(0, max)}…` : value);
+    return {
+      checks: [
+        check(
+          'task-card',
+          true,
+          `任务卡有效：${loaded.id}（state=${loaded.state}，owner=${loaded.owner}，executor=${short(loaded.executor)}，next_check=${loaded.nextCheck}，${loaded.relPath}）`,
+        ),
+      ],
+      warnings: [],
+      hints: [],
+    };
+  }
+  const problems = loaded.problems ?? [loaded.error ?? '任务卡校验失败'];
+  const prefix = `任务卡 ${taskArg} 有问题：${problems.join('；')}`;
+  if (strict) {
+    return {
+      checks: [check('task-card', false, `${prefix}（--strict 拒绝）`)],
+      warnings: [],
+      hints: [
+        '任务卡需在 docs/任务卡/ 下且 frontmatter 含合法 id/state/owner/executor/acceptance/next_check；补好后再跑 `--strict`。',
+      ],
+    };
+  }
+  return {
+    checks: [check('task-card', true, `${prefix}（默认仅 warning，不阻断；--strict 会拒绝）`)],
+    warnings: problems.map((problem) => `⚠️ 任务卡 ${taskArg}：${problem}`),
+    hints: ['任务卡问题默认只警告；新任务验收请加 `--strict`，或先补齐 docs/任务卡/。'],
+  };
 }
 
 const check = (name, ok, detail) => ({ name, ok, detail });
@@ -129,6 +441,14 @@ function isFile(target) {
     return statSync(target).isFile();
   } catch {
     return false;
+  }
+}
+
+function readFileSafe(target) {
+  try {
+    return readFileSync(target, 'utf8');
+  } catch {
+    return null;
   }
 }
 
@@ -403,6 +723,10 @@ function evaluateCode(cwd, flags) {
   if (!task) {
     checks.push(check('task', false, '缺少 --task "<代号>"：实现工作区改业务代码必须报出会话代号'));
     hints.push('用法：node tools/check-gate.mjs code --task "S12"');
+    return { checks, hints };
+  }
+  if (isTaskCardArg(task)) {
+    // 任务卡 ID / 路径模式：卡校验由 runGate 统一追加；不再把 T-… 当会话代号查台账
     return { checks, hints };
   }
   const ledger = ledgerHasTask(root, task);
@@ -868,12 +1192,22 @@ export function runGate(argv, options = {}) {
       };
   }
 
+  const taskArg = typeof flags.task === 'string' ? flags.task.trim() : '';
+  const extraWarnings = [];
+  const extraHints = [];
+  if (taskArg && isTaskCardArg(taskArg)) {
+    const card = evaluateTaskCard(cwd, taskArg, flags.strict === true);
+    result.checks.push(...card.checks);
+    extraWarnings.push(...card.warnings);
+    extraHints.push(...card.hints);
+  }
+
   return {
     action,
     ok: result.checks.every((item) => item.ok),
     checks: result.checks,
-    warnings: result.warnings ?? [],
-    hints: result.hints ?? [],
+    warnings: [...(result.warnings ?? []), ...extraWarnings],
+    hints: [...(result.hints ?? []), ...extraHints],
   };
 }
 
@@ -905,8 +1239,10 @@ export function main(argv = process.argv.slice(2)) {
   if (flags._[0] === 'deploy' && flags['self-test'] === true) {
     return runDistSelfTest() ? 0 : 1;
   }
+  // 任务卡模式下的 --strict 只用于任务卡校验；不拿受管目录清单的缺失去拦临时工作区/夹具
+  const taskCardMode = typeof flags.task === 'string' && isTaskCardArg(flags.task.trim());
   const freshness = reportChecklists(CHECKLISTS, {
-    strict: flags.strict === true,
+    strict: flags.strict === true && !taskCardMode,
     root: repoRoot(process.cwd()),
   });
   if (freshness.shouldExit) return 1;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from './eggWorkflow';
 import {
-  markDepartedHomeEggs, mutationKindOf, recordIngestedHomeEggs, recordPatrolProducedEgg, type EggLabelIndex,
+  markDepartedHomeEggs, mutationKindOf, parentsInfo, recordIngestedHomeEggs, recordPatrolProducedEgg, type EggLabelIndex,
 } from './eggPatrolStock';
 import type { PatrolEgg, PatrolObservation, PatrolTask } from './eggPatrol';
 import { markBirthDeparted, recordBirthFromHomeEgg } from './birthLog';
@@ -32,6 +32,7 @@ const egg: PatrolEgg = {
     natureId: 2,
     voiceDb: 100,
     weightKg: 55,
+    heightCm: 120,
   },
   fathers: [{
     petId: 'father',
@@ -40,6 +41,7 @@ const egg: PatrolEgg = {
     natureId: 2,
     voiceDb: 100,
     weightKg: 30,
+    heightCm: 85,
   }],
   biologicalParentageConfirmed: true,
 };
@@ -613,6 +615,84 @@ describe('recordIngestedHomeEggs 写生蛋记录并触发自动标注', () => {
     expect(state.eggs[0]).toMatchObject({
       greenNest: false,
       parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+    });
+  });
+
+  test('2026-12-19 parentsInfo 按 heightSize/bodySize 输出父母高重百分位；缺数据不写', () => {
+    const fullIndex: EggLabelIndex = {
+      bodySizeByGameId: new Map([
+        [3062, { small: 41.782, big: 55.318 }],
+        [3744, { small: 17.76, big: 30.24 }],
+      ]),
+      natureNameById: new Map([[2, '固执']]),
+      speciesNameByGameId: new Map([[3062, '小独角兽'], [3744, '火红尾']]),
+      heightSizeByGameId: new Map([
+        [3062, { min: 0.98, max: 1.41 }],
+        [3744, { min: 0.72, max: 0.98 }],
+      ]),
+    };
+    const measured: PatrolEgg = {
+      ...egg,
+      mother: { ...egg.mother!, weightKg: 55.348, heightCm: 120 },
+      fathers: [{ ...egg.fathers[0], weightKg: 30.257, heightCm: 85 }],
+    };
+    const parents = parentsInfo(measured, fullIndex);
+    expect(parents?.mother).toMatchObject({
+      name: '小独角兽', heightPercent: 51.16, weightPercent: 98.21,
+    });
+    expect(parents?.fathers?.[0]).toMatchObject({
+      name: '火红尾', heightPercent: 50, weightPercent: 98.13,
+    });
+
+    const noIndex = parentsInfo(measured);
+    expect(noIndex?.mother?.heightPercent).toBeUndefined();
+    expect(noIndex?.mother?.weightPercent).toBeUndefined();
+
+    const noSize = parentsInfo(measured, {
+      ...fullIndex, heightSizeByGameId: new Map(), bodySizeByGameId: new Map(),
+    });
+    expect(noSize?.mother?.heightPercent).toBeUndefined();
+    expect(noSize?.mother?.weightPercent).toBeUndefined();
+
+    const noMeasure = parentsInfo({
+      ...egg,
+      mother: { ...egg.mother!, weightKg: null, heightCm: null },
+      fathers: [{ ...egg.fathers[0], weightKg: null, heightCm: null }],
+    }, fullIndex);
+    expect(noMeasure?.mother?.heightPercent).toBeUndefined();
+    expect(noMeasure?.mother?.weightPercent).toBeUndefined();
+    expect(noMeasure?.fathers?.[0]?.heightPercent).toBeUndefined();
+    expect(noMeasure?.fathers?.[0]?.weightPercent).toBeUndefined();
+  });
+
+  test('2026-12-19 ingest 生蛋记录与家园蛋行都带父母高重百分位', () => {
+    const fullIndex: EggLabelIndex = {
+      bodySizeByGameId: new Map([
+        [3062, { small: 41.782, big: 55.318 }],
+        [3744, { small: 17.76, big: 30.24 }],
+      ]),
+      natureNameById: new Map([[2, '固执']]),
+      speciesNameByGameId: new Map([[3062, '小独角兽'], [3744, '火红尾']]),
+      heightSizeByGameId: new Map([
+        [3062, { min: 0.98, max: 1.41 }],
+        [3744, { min: 0.72, max: 0.98 }],
+      ]),
+    };
+    const measured: PatrolEgg = {
+      ...egg,
+      mother: { ...egg.mother!, weightKg: 55.348, heightCm: 120 },
+      fathers: [{ ...egg.fathers[0], weightKg: 30.257, heightCm: 85 }],
+    };
+    const result = recordIngestedHomeEggs(
+      emptyEggWorkflow(), 'b', '293143', [{ egg: measured, eggGameId: 3062 }], 1000, fullIndex,
+    );
+    expect(result.state.eggs[0].parents).toMatchObject({
+      mother: { name: '小独角兽', heightPercent: 51.16, weightPercent: 98.21 },
+      fathers: [{ name: '火红尾', heightPercent: 50, weightPercent: 98.13 }],
+    });
+    expect(result.state.birthLog?.[0].parents).toMatchObject({
+      mother: { name: '小独角兽', heightPercent: 51.16, weightPercent: 98.21 },
+      fathers: [{ name: '火红尾', heightPercent: 50, weightPercent: 98.13 }],
     });
   });
 });

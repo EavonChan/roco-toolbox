@@ -1,17 +1,19 @@
 import type { DemandBody, DemandVoice } from './collectionGroups';
 import type { EggParentInfo, EggParentsInfo } from './eggMatching';
-import type { BodySize } from './bodySize.js';
+import { heightPercentOf, weightPercentOf, type BodySize, type HeightSize } from './bodySize.js';
 import type { PatrolEgg, PatrolParent } from './eggPatrol';
 import { ACADEMY_NEST_CONFIG_ID, ORDINARY_NEST_CONFIG_ID } from './eggPatrol';
 import { averageVoice, bodyMedalOfWeight, voiceLabelOf } from './eggLabels';
 import { hasAcademyParent } from './eggWorkflow';
 
-/** 标注推理用的图鉴索引（物种→体型阈值、性格 id→名字、物种→物种名）。 */
+/** 标注推理用的图鉴索引（物种→体型阈值、性格 id→名字、物种→物种名/身高区间）。 */
 export interface EggLabelIndex {
   bodySizeByGameId: ReadonlyMap<number, BodySize>;
   natureNameById: ReadonlyMap<number, string>;
   /** 2026-12-19：生蛋记录父母名称；可选，旧调用/测试未带时 name 留空。 */
   speciesNameByGameId?: ReadonlyMap<number, string>;
+  /** 2026-12-19：亲本身高区间（米）；可选，旧调用/测试未带时不算身高百分位。 */
+  heightSizeByGameId?: ReadonlyMap<number, HeightSize>;
 }
 
 function natureOf(parent: PatrolParent, index?: EggLabelIndex): string {
@@ -29,6 +31,12 @@ function bodyOf(parent: PatrolParent, index?: EggLabelIndex): DemandBody | 'unkn
 function parentInfo(parent: PatrolParent, index?: EggLabelIndex): EggParentInfo {
   const academy = parent.nestConfigId === ACADEMY_NEST_CONFIG_ID;
   const ordinary = parent.nestConfigId === ORDINARY_NEST_CONFIG_ID;
+  const heightPercent = parent.speciesGameId !== null
+    ? heightPercentOf(index?.heightSizeByGameId?.get(parent.speciesGameId), parent.heightCm) ?? undefined
+    : undefined;
+  const weightPercent = parent.speciesGameId !== null
+    ? weightPercentOf(index?.bodySizeByGameId.get(parent.speciesGameId), parent.weightKg) ?? undefined
+    : undefined;
   return {
     id: parent.petId,
     gameId: parent.speciesGameId ?? 0,
@@ -39,6 +47,8 @@ function parentInfo(parent: PatrolParent, index?: EggLabelIndex): EggParentInfo 
     body: bodyOf(parent, index),
     voice: voiceLabelOf(parent.voiceDb),
     ...(parent.voiceDb != null ? { voiceDb: parent.voiceDb } : {}),
+    ...(heightPercent !== undefined ? { heightPercent } : {}),
+    ...(weightPercent !== undefined ? { weightPercent } : {}),
     ...(academy ? { nestName: '学院小窝', academy: true } : ordinary ? { nestName: '普通小窝' } : {}),
   };
 }
@@ -52,6 +62,67 @@ export function parentsInfo(egg: PatrolEgg, index?: EggLabelIndex): EggParentsIn
     ...(mother ? { mother } : {}),
     ...(fathers.length ? { fathers } : {}),
     confirmed: egg.biologicalParentageConfirmed,
+  };
+}
+
+/** 单个亲本的补缺合并：已有非空值不覆盖，只补缺失/unknown。 */
+function mergeParentInfo(existing: EggParentInfo, incoming: EggParentInfo): EggParentInfo {
+  const body = existing.body && existing.body !== 'unknown' ? existing.body : incoming.body;
+  const voice = existing.voice && existing.voice !== 'unknown' ? existing.voice : incoming.voice;
+  const heightPercent = existing.heightPercent != null ? existing.heightPercent : incoming.heightPercent;
+  const weightPercent = existing.weightPercent != null ? existing.weightPercent : incoming.weightPercent;
+  const voiceDb = existing.voiceDb != null ? existing.voiceDb : incoming.voiceDb;
+  const academy = existing.academy !== undefined ? existing.academy : incoming.academy;
+  const nestName = existing.nestName || incoming.nestName;
+  const individualBonuses = existing.individualBonuses?.length
+    ? existing.individualBonuses
+    : incoming.individualBonuses;
+  return {
+    ...existing,
+    id: existing.id || incoming.id,
+    gameId: existing.gameId || incoming.gameId,
+    name: existing.name || incoming.name,
+    nature: existing.nature || incoming.nature,
+    body,
+    voice,
+    ...(voiceDb !== undefined ? { voiceDb } : {}),
+    ...(academy !== undefined ? { academy } : {}),
+    ...(nestName ? { nestName } : {}),
+    ...(heightPercent !== undefined ? { heightPercent } : {}),
+    ...(weightPercent !== undefined ? { weightPercent } : {}),
+    ...(individualBonuses ? { individualBonuses } : {}),
+  };
+}
+
+/**
+ * 父母信息补缺合并（2026-12-19）：mother 按角色对齐，fathers 按 id 对齐；
+ * 已有非空值不覆盖，只补缺。刷新旧生蛋记录/家园蛋行时与最新场景父母合并。
+ */
+export function mergeParentsInfo(
+  existing: EggParentsInfo | undefined,
+  incoming: EggParentsInfo | undefined,
+): EggParentsInfo | undefined {
+  if (!incoming) return existing;
+  if (!existing) return incoming;
+  const mother = existing.mother
+    ? (incoming.mother && incoming.mother.id === existing.mother.id
+      ? mergeParentInfo(existing.mother, incoming.mother)
+      : existing.mother)
+    : incoming.mother;
+  const fathers = [...(existing.fathers ?? [])];
+  for (const incomingFather of incoming.fathers ?? []) {
+    const position = fathers.findIndex(father => father.id === incomingFather.id);
+    if (position >= 0) fathers[position] = mergeParentInfo(fathers[position], incomingFather);
+    else fathers.push(incomingFather);
+  }
+  const confirmed = existing.confirmed !== undefined ? existing.confirmed : incoming.confirmed;
+  const stale = existing.stale !== undefined ? existing.stale : incoming.stale;
+  return {
+    ...existing,
+    ...(mother ? { mother } : {}),
+    ...(fathers.length ? { fathers } : {}),
+    ...(confirmed !== undefined ? { confirmed } : {}),
+    ...(stale !== undefined ? { stale } : {}),
   };
 }
 

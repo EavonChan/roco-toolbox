@@ -1,4 +1,3 @@
-import type { EggParentsInfo } from './eggMatching';
 import type { EggWorkflowState, WorkflowEgg } from './eggWorkflow';
 import { autoListStock } from './eggWorkflow';
 import type { PatrolEgg, PatrolObservation, PatrolTask } from './eggPatrol';
@@ -7,6 +6,7 @@ import { markBirthDeparted, recordBirthFromHomeEgg } from './birthLog';
 import {
   inferEggLabels,
   isGreenNestEgg,
+  mergeParentsInfo,
   parentsInfo,
   type EggLabelIndex,
 } from './eggParentInfo';
@@ -146,6 +146,7 @@ export function recordPatrolProducedEgg(
     return autoListStock({ ...previous, eggs: [...previous.eggs, next] }, accountId, gameAccountKey);
   }
 
+  const mergedParents = mergeParentsInfo(existing.parents, parents);
   const next: WorkflowEgg = {
     ...existing,
     location: existing.location ?? 'home',
@@ -155,7 +156,7 @@ export function recordPatrolProducedEgg(
       : {}),
     lastConfirmedAt: Math.max(existing.lastConfirmedAt ?? 0, now),
     ...(existing.provenance === 'unknown' ? { provenance: 'self-bred' as const } : {}),
-    ...(!existing.parents && parents ? { parents } : {}),
+    ...(mergedParents ? { parents: mergedParents } : {}),
     // 历史行缺绿窝标记（rc 入库早期）→ 按父母补；已有 true / 手动取消的 false 一律不动。
     ...(existing.greenNest === undefined && greenNest ? { greenNest: true } : {}),
     ...(existing.kind === 'ordinary' && mutation.kind !== 'ordinary'
@@ -193,33 +194,6 @@ export function markDepartedHomeEggs(
     return { ...egg, leftHomeAt: now };
   });
   return changed ? { ...previous, eggs } : previous;
-}
-
-function fillParents(existing: EggParentsInfo, incoming: EggParentsInfo): EggParentsInfo {
-  const mother = existing.mother && incoming.mother ? {
-    ...existing.mother,
-    name: existing.mother.name || incoming.mother.name,
-    nature: existing.mother.nature || incoming.mother.nature,
-    body: existing.mother.body || incoming.mother.body,
-    voice: existing.mother.voice || incoming.mother.voice,
-    nestName: existing.mother.nestName || incoming.mother.nestName,
-    academy: existing.mother.academy ?? incoming.mother.academy,
-  } : existing.mother ?? incoming.mother;
-  const fathers = (existing.fathers ?? []).map((father, i) => {
-    const next = incoming.fathers?.[i];
-    if (!next) return father;
-    return {
-      ...father,
-      name: father.name || next.name,
-      nature: father.nature || next.nature,
-      body: father.body || next.body,
-      voice: father.voice || next.voice,
-      nestName: father.nestName || next.nestName,
-      academy: father.academy ?? next.academy,
-    };
-  });
-  if (fathers.length === 0 && incoming.fathers?.length) return { ...existing, ...(mother ? { mother } : {}) };
-  return { ...existing, ...(mother ? { mother } : {}), ...(fathers.length ? { fathers } : {}) };
 }
 
 export interface IngestStockResult {
@@ -336,8 +310,8 @@ export function recordIngestedHomeEggs(
       }
     }
     if (parents) {
-      const merged = next.parents ? fillParents(next.parents, parents) : parents;
-      if (!next.parents || JSON.stringify(merged) !== JSON.stringify(next.parents)) {
+      const merged = mergeParentsInfo(next.parents, parents);
+      if (merged && (!next.parents || JSON.stringify(merged) !== JSON.stringify(next.parents))) {
         next = { ...next, parents: merged };
         changed = true;
       }

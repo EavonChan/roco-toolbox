@@ -121,3 +121,15 @@ test('精灵名跟随档位用 text-slate-900，且不改字号与截断', () =>
   expect(title.className).toContain('truncate');
   expect(title.className).not.toContain('leading-');
 });
+
+/** 2026-12-06 续：卡片上的确认时间统一叫「最近确认」，不再写「最后确认时间」。 */
+test('全在家园的组显示最近确认时间，悬停文案是「最近确认」', () => {
+  const group = groupOf([
+    egg('h1', { location: 'home', lastConfirmedAt: Date.parse('2026-12-05T21:30:00+08:00') }),
+    egg('h2', { location: 'home', lastConfirmedAt: Date.parse('2026-12-06T09:00:00+08:00') }),
+  ]);
+  render(<EggGroupCard group={group} total={2} name={name} expanded={false} onToggle={() => undefined} />);
+  const time = screen.getByTitle('最近确认');
+  expect(time.textContent).toBe('12-06 09:00');
+  expect(screen.queryByTitle('最后确认时间')).toBeNull();
+});

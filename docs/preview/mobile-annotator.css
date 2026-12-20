@@ -462,7 +462,8 @@ body.ma-move-lock { overscroll-behavior: none; }
   border-color: #047857 !important;
   color: #fff !important;
 }
-#ma-copy.ma-failed {
+#ma-copy.ma-failed,
+#ma-send.ma-failed {
   background: #fffbeb !important;
   border-color: #f59e0b !important;
   color: #b45309 !important;

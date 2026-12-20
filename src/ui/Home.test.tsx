@@ -338,11 +338,18 @@ describe('家园页', () => {
     expect(screen.getByTestId('home-account-summary')).toHaveTextContent('测试甲');
     expect(screen.getByTestId('home-refresh-start')).toBeDisabled();
     expect(screen.queryByRole('note')).toBeNull();
+    const hint = document.getElementById('home-refresh-hint');
+    expect(hint).toHaveClass('roco-collapse-body');
+    expect(hint).toHaveAttribute('data-open', 'false');
+    expect(hint).toHaveAttribute('aria-hidden', 'true');
 
     fireEvent.click(screen.getByTestId('home-refresh-help'));
     expect(screen.getByRole('note')).toHaveTextContent('只在安卓版小布助手安装包内可用');
+    expect(hint).toHaveAttribute('data-open', 'true');
+    expect(hint).toHaveAttribute('aria-hidden', 'false');
     fireEvent.click(screen.getByTestId('home-refresh-help'));
     expect(screen.queryByRole('note')).toBeNull();
+    expect(hint).toHaveAttribute('data-open', 'false');
 
     expect(screen.getByTestId('home-view-demands').parentElement).toBe(
       screen.getByTestId('home-refresh').parentElement,

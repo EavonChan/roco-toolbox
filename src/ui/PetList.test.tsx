@@ -797,6 +797,33 @@ describe('横屏卡标签改成身高 / 体重（AC-2/AC-3/AC-4/AC-5/AC-6/R-1/R-
     expect(sizes).toContain('·');
   });
 
+  test('保留 #104：虚拟窗口平移到深处后横屏卡仍按身高/体重偏好显示，切换偏好会更新窗口内卡片', () => {
+    stubLandscape(true);
+    const scroll = stubWindowScrollBody();
+    const manySizedPets: OwnedPet[] = Array.from({ length: 120 }, (_, index) => ({
+      ...withSizes.pets[0],
+      gameId: index + 1,
+      name: `精灵${index + 1}`,
+    }));
+    setMyPetsCardLabelMetric('weight');
+    const { rerender } = render(<PetList {...withSizes} pets={manySizedPets} />);
+    expect(screen.getAllByTestId('pet-card-label-metric')[0]).toHaveTextContent(/^重/);
+
+    scroll.top = 4000;
+    act(() => {
+      fireEvent.scroll(window);
+    });
+    const deepLabels = screen.getAllByTestId('pet-card-label-metric');
+    expect(deepLabels).toHaveLength(20);
+    expect(deepLabels.every((el) => (el.textContent ?? '').startsWith('重'))).toBe(true);
+
+    setMyPetsCardLabelMetric('height');
+    rerender(<PetList {...withSizes} pets={manySizedPets} />);
+    const updatedLabels = screen.getAllByTestId('pet-card-label-metric');
+    expect(updatedLabels).toHaveLength(20);
+    expect(updatedLabels.every((el) => (el.textContent ?? '').startsWith('高'))).toBe(true);
+  });
+
   test('不传 labelMetric 时保持旧的编号写法（老调用路径不变）', () => {
     render(
       <PetCard

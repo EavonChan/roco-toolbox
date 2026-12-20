@@ -50,6 +50,10 @@ const labelIndex: EggLabelIndex = {
   bodySizeByGameId: new Map([[3062, { small: 50, big: 60 }], [3744, { small: 25, big: 35 }]]),
   natureNameById: new Map([[2, '固执']]),
   speciesNameByGameId: new Map([[3062, '小独角兽'], [3744, '火红尾']]),
+  heightSizeByGameId: new Map([
+    [3062, { min: 0.8, max: 1.2 }],
+    [3744, { min: 0.5, max: 0.7 }],
+  ]),
 };
 
 const parentedPatrolEgg: PatrolEgg = {
@@ -57,11 +61,11 @@ const parentedPatrolEgg: PatrolEgg = {
   nestId: 'nest-parented',
   mother: {
     petId: 'mother', nestId: 'nest-parented', speciesGameId: 3062,
-    natureId: 2, voiceDb: 100, weightKg: 55,
+    natureId: 2, voiceDb: 100, weightKg: 55, heightCm: 120,
   },
   fathers: [{
     petId: 'father', nestId: 'nest-other', speciesGameId: 3744,
-    natureId: 2, voiceDb: 100, weightKg: 30,
+    natureId: 2, voiceDb: 100, weightKg: 30, heightCm: 60,
   }],
   biologicalParentageConfirmed: true,
 };
@@ -163,6 +167,7 @@ describe('2026-12-19 生蛋记录父母名称与窝型（S32）', () => {
     expect(eggLabelIndex.speciesNameByGameId).toBeInstanceOf(Map);
     expect(eggLabelIndex.speciesNameByGameId?.get(3062)).toBe('小独角兽');
     expect(eggLabelIndex.speciesNameByGameId?.get(3103)).toBe('布是石');
+    expect(eggLabelIndex.heightSizeByGameId?.get(3062)).toEqual({ min: 0.98, max: 1.41 });
   });
 
   test('ingest wrapper 不丢 index：家园蛋行与 birthLog 都写父母名称，普通蛋 greenNest=false', async () => {
@@ -175,16 +180,22 @@ describe('2026-12-19 生蛋记录父母名称与窝型（S32）', () => {
     const loaded = await loadGroupState(d1, 'g1');
     expect(loaded?.state.eggs.find(egg => egg.location === 'home')).toMatchObject({
       greenNest: false,
-      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+      parents: {
+        mother: { name: '小独角兽', heightPercent: 100, weightPercent: 50 },
+        fathers: [{ name: '火红尾', heightPercent: 50, weightPercent: 50 }],
+      },
     });
     expect(loaded?.state.birthLog?.[0]).toMatchObject({
       greenNest: false,
-      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+      parents: {
+        mother: { name: '小独角兽', heightPercent: 100, weightPercent: 50 },
+        fathers: [{ name: '火红尾', heightPercent: 50, weightPercent: 50 }],
+      },
     });
     db.close();
   });
 
-  test('patrol wrapper 不丢 index：家园蛋行与 birthLog 都写父母名称，普通蛋 greenNest=false', async () => {
+  test('patrol wrapper 不丢 index：家园蛋行与 birthLog 都写父母名称/高重，普通蛋 greenNest=false', async () => {
     const db = openFullDb();
     const d1 = asD1(db);
     await createGroupState(d1, { groupId: 'g1', state: emptyEggWorkflow(), now: NOW });
@@ -208,11 +219,17 @@ describe('2026-12-19 生蛋记录父母名称与窝型（S32）', () => {
     const loaded = await loadGroupState(d1, 'g1');
     expect(loaded?.state.eggs.find(egg => egg.location === 'home')).toMatchObject({
       greenNest: false,
-      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+      parents: {
+        mother: { name: '小独角兽', heightPercent: 100, weightPercent: 50 },
+        fathers: [{ name: '火红尾', heightPercent: 50, weightPercent: 50 }],
+      },
     });
     expect(loaded?.state.birthLog?.[0]).toMatchObject({
       greenNest: false,
-      parents: { mother: { name: '小独角兽' }, fathers: [{ name: '火红尾' }] },
+      parents: {
+        mother: { name: '小独角兽', heightPercent: 100, weightPercent: 50 },
+        fathers: [{ name: '火红尾', heightPercent: 50, weightPercent: 50 }],
+      },
     });
     db.close();
   });

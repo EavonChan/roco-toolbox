@@ -1,25 +1,10 @@
 import type { HomeEgg, HomeNest, HomePair, HomePosition, HomeResident, HomeSnapshot, OwnedPet } from './types';
 import { species } from '../data/catalog';
-import { bodyMedalOf, heightPercentOf } from '../shared/bodySize.js';
+import { bodyMedalOf, heightPercentOf, weightPercentOf } from '../shared/bodySize.js';
 import { individualBonusesOfItem } from './individualBonuses';
 
 const bodySizeByGameId = new Map(species.map((entry) => [entry.gameId, entry.bodySize]));
 const heightSizeByGameId = new Map(species.map((entry) => [entry.gameId, entry.heightSize]));
-
-/**
- * 体重百分位（与抓包解析器同一口径）：大块头阈值对应 98%，小不点阈值对应 2%。
- *
- * 采集器的图鉴没有收录的新物种（例如刚补进来的云梦豚）给不出百分位，
- * 这里用我们自己的图鉴补算，否则「差一点到 98%」的放宽判定无从判断。
- */
-function weightPercentOf(size: { small: number; big: number } | undefined, weightKg: number | undefined): number | undefined {
-  if (!size || typeof weightKg !== 'number' || !Number.isFinite(weightKg) || weightKg <= 0) return undefined;
-  const span = (size.big - size.small) / 0.96;
-  if (!(span > 0)) return undefined;
-  const percent = ((weightKg - (size.small - span * 0.02)) / span) * 100;
-  // 两位小数：95% 是「够不够格当亲本」的硬边界，一位小数会把 94.96% 舍成 95%。
-  return Math.round(Math.min(100, Math.max(0, percent)) * 100) / 100;
-}
 
 export interface BackupEgg {
   petName: string;

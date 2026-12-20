@@ -720,6 +720,7 @@ export function MyPets({
         toggleTestId="pet-filters-toggle"
         clearTestId="pet-filters-reset"
         summary={selectedLabels.length > 0 ? `已选：${selectedLabels.join('、')}` : undefined}
+        summaryPosition="bottom"
         summaryTestId="pet-filters-selected"
         headerOverride={phoneLandscape ? (
           <div className="space-y-1">

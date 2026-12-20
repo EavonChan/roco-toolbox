@@ -1,4 +1,4 @@
-﻿import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import type { HomePair, HomeResident, OwnedPet } from '../domain/types';
 import { HomePairCards } from './HomePairCards';
@@ -43,6 +43,7 @@ describe('家园配窝卡片（一个窝一只精灵）', () => {
     ];
 
     render(<HomePairCards couples={couples} residents={residents} pets={pets} />);
+    expect(screen.getByTestId('home-pair-card-list')).toHaveAttribute('data-stagger-grid');
     const cards = screen.getAllByTestId('home-pair-card');
     expect(cards).toHaveLength(1);
     // 三个窝：两母 + 一公，三只横排一行（2026-11-22 用户口径）

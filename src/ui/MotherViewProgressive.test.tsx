@@ -159,6 +159,7 @@ describe('母本列表窗口虚拟化（宽横屏 300 条）', () => {
     expect(later.querySelectorAll('[data-testid="mother-chain-row"]')).toHaveLength(0);
     expect(parsePx(later.style.paddingTop) + parsePx(later.style.paddingBottom)).toBeGreaterThan(0);
   });
+}
 
   test('静置后行数不爬升；滚到底部窗口平移、旧行卸载，每分区上下占位守恒总高', async () => {
     renderView();

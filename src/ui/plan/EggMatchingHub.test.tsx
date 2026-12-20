@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { EggMatchingHub } from './EggMatchingHub';
+import { EggMatchingHub, STOCK_CHARACTER_CACHE_KEY } from './EggMatchingHub';
 import { EggStorePage } from './EggStorePage';
 import { deriveEggStoreState } from './eggStoreView';
 import { createDemand } from '../../shared/eggMatching';
@@ -239,6 +239,19 @@ test('已完成的需求直接平铺显示（2026-12-12 用户标注：移除折
   // 已完成卡片在「全部」下直接可见
   expect(view.container.querySelector('[data-demand-id="done"]')).toBeTruthy();
   view.unmount();state.demands.pop();
+});
+
+test('计划收集首屏网格与已完成网格都挂 data-stagger-grid 供首屏 stagger 识别', () => {
+  state.demands.push({ ...state.demands[0], id: 'done-stagger', quantity: 1, fulfilled: 1, status: 'fulfilled' });
+  try {
+    const view = render(<EggMatchingHub {...props} />);
+    const grids = view.container.querySelectorAll('.egg-demand-grid');
+    expect(grids).toHaveLength(2);
+    grids.forEach((grid) => expect(grid).toHaveAttribute('data-stagger-grid'));
+    expect(screen.getByTestId('egg-hub-done-grid')).toHaveAttribute('data-stagger-grid');
+  } finally {
+    state.demands.pop();
+  }
 });
 
 test('竖屏：全部/计划中/已完成 三段筛选在搜索框上面（2026-12-12 用户标注）',()=>{

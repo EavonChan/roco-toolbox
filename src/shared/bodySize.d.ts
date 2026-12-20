@@ -8,6 +8,7 @@ export function bodyMedalOf(size: BodySize | null | undefined, weightKg: number 
 export interface HeightSize { min: number; max: number }
 /** 身高百分位（0~100）：`heightCm` 为厘米，区间单位是米；判不了返回 null。 */
 export function heightPercentOf(size: HeightSize | null | undefined, heightCm: number | null | undefined): number | null;
+export function weightPercentOf(size: BodySize | null | undefined, weightKg: number | null | undefined): number | undefined;
 export const HEIGHT_EXTREME_TOLERANCE: number;
 export const BODY_WEIGHT_TOLERANCE: number;
 /** 身高百分位到顶 / 到底 → 「大块头」/「小不点」；只用于合格判定，与奖牌无关。 */

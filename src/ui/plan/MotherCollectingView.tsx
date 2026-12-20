@@ -5,6 +5,7 @@ import { useMotherPlan } from '../motherPlanStore';
 import { PetAvatar } from '../PetAvatar';
 import { PetCardLayout } from '../PetCardLayout';
 import { Button } from '../primitives/Button';
+import { useFirstScreenStagger } from '../primitives/useStagger';
 import {
   collectingFooterClass,
   useMotherCollectionData,
@@ -82,6 +83,10 @@ function CollectingCards({
   filtered: boolean;
   onClearFilter: () => void;
 }) {
+  /** 收集中卡片：首屏 stagger（切换状态筛选时卡片集合变了就重播当前首屏） */
+  const staggerRef = useFirstScreenStagger<HTMLUListElement>(
+    cards.map((card) => card.eggGameId).join('|'),
+  );
   if (cards.length === 0) {
     return (
       <div

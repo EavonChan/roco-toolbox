@@ -1,0 +1,14 @@
+{
+  "allSeen_changelogUnseen": {
+    "tourRoot": 0,
+    "changelogModal": 1
+  },
+  "groupsUnseen_changelogUnseen": {
+    "tourRoot": 0,
+    "changelogModal": 0
+  },
+  "startSeenOnly_changelogUnseen": {
+    "tourRoot": 0,
+    "changelogModal": 0
+  }
+}

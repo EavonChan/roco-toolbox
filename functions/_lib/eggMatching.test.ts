@@ -217,3 +217,60 @@ describe('GET / POST 状态仍从拆表后的层读', () => {
     db.close();
   });
 });
+
+test('POST label 写回完整父母高重/分贝/绿窝/串窝，重新读取仍在，stock-sync 不覆盖', async () => {
+  const db = openFullDb();
+  await createGroupState(asD1(db), { groupId: 'g1', state: stateWith([eggOf('egg-full')]), now: NOW });
+  const parents = {
+    mother: {
+      id: 'm1', gameId: 3062, name: '小独角兽', nature: '固执', body: '大块头', voice: '+100',
+      voiceDb: 100, heightPercent: 51.16, weightPercent: 98.21,
+      academy: true, nestName: '学院小窝', individualBonuses: [{ name: '生命', value: 9 }],
+    },
+    fathers: [{
+      id: 'f1', gameId: 3744, name: '火红尾', nature: '固执', body: '大块头', voice: '+100',
+      voiceDb: 98, heightPercent: 50, weightPercent: 98.13, nestName: '普通小窝',
+    }],
+    confirmed: true,
+    stale: false,
+  };
+  const labelled = await handleEggMatching(
+    request('POST', {
+      baseVersion: 0,
+      action: {
+        type: 'label', id: 'egg-full', nature: '固执', body: '大块头', voice: '+100',
+        greenNest: true, parents, chuanwo: true,
+      },
+    }),
+    envOf(db), null, 'acc-seller', 'g1', NOW + 1000,
+  );
+  expect(labelled.status).toBe(200);
+  const body = await read(labelled);
+  expect(body.version).toBe(1);
+  expect(body.state.eggs[0]).toMatchObject({
+    id: 'egg-full', labelSource: 'manual', confidence: 'manual', greenNest: true, chuanwo: true,
+  });
+  expect(body.state.eggs[0].parents).toEqual(parents);
+
+  const reread = await handleEggMatching(request('GET'), envOf(db), null, 'acc-seller', 'g1', NOW + 1500);
+  const rereadBody = await read(reread);
+  expect(rereadBody.state.eggs[0].parents).toEqual(parents);
+
+  const synced = await handleEggMatching(
+    request('POST', {
+      action: {
+        type: 'stock-sync', gameAccountKey: 'uid:100001', capturedAt: NOW + 2000, complete: true,
+        eggs: [{ id: 'egg-full', eggGameId: 3001, nature: '', body: '', voice: '', location: 'bag',
+          parents: { mother: { id: 'm1', gameId: 3062, name: '', nature: '', body: '', voice: '' }, confirmed: true } }],
+      },
+    }),
+    envOf(db), null, 'acc-seller', 'g1', NOW + 2000,
+  );
+  expect(synced.status).toBe(200);
+  const stored = await loadGroupState(asD1(db), 'g1');
+  expect(stored?.state.eggs[0]).toMatchObject({
+    labelSource: 'manual', chuanwo: true, greenNest: true, nature: '固执', body: '大块头', voice: '+100',
+  });
+  expect(stored?.state.eggs[0].parents).toEqual(parents);
+  db.close();
+});

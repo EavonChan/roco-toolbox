@@ -75,7 +75,7 @@ export function Profile({
   const market = marketStore.use();
   const pricedEggIds = useMemo(() => pricedEggIdsOf(market.prices), [market.prices]);
   // 首屏待办数字（2026-11-28 用户口径：待认领 / 待确认 / 附近目标；收集进度归看板）
-  const todos = useProfileTodos(accountId, pricedEggIds);
+  const todos = useProfileTodos(accountId, pricedEggIds, snapshots);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   useEffect(() => {
     if (!accountId) setAvatarPickerOpen(false);

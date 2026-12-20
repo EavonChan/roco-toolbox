@@ -1307,6 +1307,7 @@
   function buttonFeedback(btn, label, cls) {
     if (!btn) return;
     if (!btn.dataset.maLabel) btn.dataset.maLabel = btn.textContent;
+    btn.classList.remove('ma-copied', 'ma-failed', 'ma-sent');
     btn.textContent = label;
     btn.classList.add(cls);
     clearTimeout(btn._maTimer);

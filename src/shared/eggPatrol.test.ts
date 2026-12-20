@@ -12,7 +12,7 @@ const speciesIndex: PatrolSpeciesIndex = {
   natureNameById: new Map([[2, '固执'], [22, '急躁'], [28, '平和']]),
 };
 
-interface PetSeed { pet_gid: number; pet_cfg_id: number; nature: number; voice: number; weight: number }
+interface PetSeed { pet_gid: number; pet_cfg_id: number; nature: number; voice: number; weight: number; height?: number }
 const motherPet: PetSeed = { pet_gid: 64299, pet_cfg_id: 3810, nature: 2, voice: 100, weight: 1389 };
 const fatherPet: PetSeed = { pet_gid: 64037, pet_cfg_id: 3215, nature: 2, voice: 100, weight: 87344 };
 
@@ -61,6 +61,27 @@ test('nest furniture config id is parsed for egg and parents (academy = 1001072)
   }, 100);
   expect(scene.eggs[0].nestConfigId).toBe(1001071);
   expect(scene.eggs[0].mother?.nestConfigId).toBe(1001072);
+});
+
+test('home_pets 的 height/weight 同时挂到蛋父母和 breeding_pairs 父母', () => {
+  const motherWithSize = { ...motherPet, height: 120 };
+  const fatherWithSize = { ...fatherPet, height: 85 };
+  const scene = parsePatrolScene(raw(
+    [egg('e-height', motherWithSize, fatherWithSize)],
+    [motherWithSize, fatherWithSize],
+    [{ female: parent(motherWithSize, 'n1'), male_partners: [parent(fatherWithSize, 'n2')] }],
+  ), 100);
+  expect(scene.eggs[0].mother).toMatchObject({ weightKg: 1.389, heightCm: 120 });
+  expect(scene.eggs[0].fathers[0]).toMatchObject({ weightKg: 87.344, heightCm: 85 });
+  expect(scene.pairs).toHaveLength(1);
+  expect(scene.pairs[0].mother).toMatchObject({ weightKg: 1.389, heightCm: 120 });
+  expect(scene.pairs[0].fathers[0]).toMatchObject({ weightKg: 87.344, heightCm: 85 });
+});
+
+test('home_pets 缺 height 时父母 heightCm 为 null，不猜', () => {
+  const scene = parsePatrolScene(raw([egg()]), 100);
+  expect(scene.eggs[0].mother?.heightCm).toBeNull();
+  expect(scene.eggs[0].fathers[0].heightCm).toBeNull();
 });
 
 test('every scan observes eggs currently on the ground; no first-scan baseline is needed', () => {

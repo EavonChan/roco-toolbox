@@ -708,3 +708,239 @@ test('未知动作 / 缺动作 → 拒绝（exit 1）并给出用法', () => {
     cleanup(base);
   }
 });
+
+// ---------------------------------------------------------------- 任务卡校验（2026-12-20 --task T-…|路径）
+
+function taskCardText(overrides = {}, options = {}) {
+  const base = {
+    id: 'T-20261220-02',
+    title: '夹具任务卡',
+    type: 'M',
+    state: 'ready',
+    priority: 'P1',
+    owner: 'lead',
+    executor: 'impl-agent',
+    acceptance: 'docs/验收/治理工具-验收用例-2026-12-20.md',
+    next_check: '2026-12-20',
+    updated: '2026-12-20',
+  };
+  const data = { ...base, ...overrides };
+  const frontmatter = Object.entries(data)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join('\n');
+  const body =
+    options.body ??
+    '\n# 夹具卡\n\n## 验收命令 / 证据\n- `node --test tools/check-gate.test.mjs`\n';
+  return `---\n${frontmatter}\n---\n${body}`;
+}
+
+function writeTaskCard(root, name, text) {
+  mkdirSync(path.join(root, 'docs', '任务卡'), { recursive: true });
+  writeFileSync(path.join(root, 'docs', '任务卡', name), text, 'utf8');
+  return `docs/任务卡/${name}`;
+}
+
+function dirtyCode(root) {
+  mkdirSync(path.join(root, 'src'), { recursive: true });
+  writeFileSync(path.join(root, 'src', 'feature.ts'), 'export const z = 3;\n', 'utf8');
+}
+
+test('任务卡：合法卡（空格/等号/路径 + strict）→ 放行并显示卡状态', () => {
+  const { base, root } = makeRepo('wt-task');
+  try {
+    dirtyCode(root);
+    const cardPath = writeTaskCard(root, 'T-20261220-02-demo.md', taskCardText());
+
+    const spaced = gate(['code', '--task', 'T-20261220-02'], root);
+    assert.equal(spaced.status, 0, spaced.stdout + spaced.stderr);
+    assert.match(spaced.stdout, /放行/);
+    assert.match(spaced.stdout, /任务卡有效：T-20261220-02/);
+    assert.match(spaced.stdout, /state=ready/);
+
+    const equalJson = gate(['code', '--task=T-20261220-02', '--json'], root);
+    assert.equal(equalJson.status, 0, equalJson.stdout + equalJson.stderr);
+    const parsed = JSON.parse(equalJson.stdout);
+    assert.equal(parsed.ok, true);
+    const cardCheck = parsed.checks.find((item) => item.name === 'task-card');
+    assert.ok(cardCheck, `缺少 task-card 检查：${JSON.stringify(parsed.checks)}`);
+    assert.equal(cardCheck.ok, true);
+    assert.match(cardCheck.detail, /state=ready/);
+
+    const strict = gate(['code', '--task', 'T-20261220-02', '--strict'], root);
+    assert.equal(strict.status, 0, strict.stdout + strict.stderr);
+    assert.match(strict.stdout, /任务卡有效：T-20261220-02/);
+
+    const byPath = gate(['code', '--task', cardPath, '--strict'], root);
+    assert.equal(byPath.status, 0, byPath.stdout + byPath.stderr);
+    assert.match(byPath.stdout, /放行/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('任务卡：不存在 → 默认 warning 放行；--strict 拒绝（ID 与路径两种）', () => {
+  const { base, root } = makeRepo('wt-task');
+  try {
+    dirtyCode(root);
+    const soft = gate(['code', '--task', 'T-20261220-99', '--json'], root);
+    assert.equal(soft.status, 0, soft.stdout + soft.stderr);
+    const parsed = JSON.parse(soft.stdout);
+    assert.equal(parsed.ok, true);
+    assert.ok(
+      parsed.warnings.some((warning) => warning.includes('任务卡不存在：T-20261220-99')),
+      `实际 warnings：${JSON.stringify(parsed.warnings)}`,
+    );
+    assert.equal(parsed.checks.find((item) => item.name === 'task-card')?.ok, true);
+
+    const strict = gate(['code', '--task', 'T-20261220-99', '--strict'], root);
+    assert.equal(strict.status, 1, strict.stdout + strict.stderr);
+    assert.match(strict.stdout, /任务卡不存在：T-20261220-99/);
+
+    const missingPath = gate(['code', '--task', 'docs/任务卡/missing.md', '--strict'], root);
+    assert.equal(missingPath.status, 1, missingPath.stdout + missingPath.stderr);
+    assert.match(missingPath.stdout, /任务卡不存在：docs\/任务卡\/missing\.md/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('任务卡：缺 owner → 默认 warning 放行；--strict 拒绝并指出 owner', () => {
+  const { base, root } = makeRepo('wt-task');
+  try {
+    dirtyCode(root);
+    writeTaskCard(
+      root,
+      'T-20261220-03-missing-owner.md',
+      taskCardText({ id: 'T-20261220-03', owner: undefined }),
+    );
+    const soft = gate(['code', '--task', 'T-20261220-03'], root);
+    assert.equal(soft.status, 0, soft.stdout + soft.stderr);
+    assert.match(soft.stdout, /放行/);
+    assert.match(soft.stdout, /默认仅 warning/);
+    assert.match(soft.stdout, /缺少 owner/);
+
+    const strict = gate(['code', '--task', 'T-20261220-03', '--strict'], root);
+    assert.equal(strict.status, 1, strict.stdout + strict.stderr);
+    assert.match(strict.stdout, /拒绝/);
+    assert.match(strict.stdout, /缺少 owner/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('任务卡：id 不匹配 / state 非法 / 缺验收命令 / next_check 非法 → strict 全列出', () => {
+  const { base, root } = makeRepo('wt-task');
+  try {
+    dirtyCode(root);
+    writeTaskCard(
+      root,
+      'T-20261220-04-bad.md',
+      taskCardText(
+        {
+          id: 'T-20261220-99',
+          state: 'bogus',
+          acceptance: undefined,
+          next_check: '2026-13-40',
+        },
+        { body: '\n# 坏卡\n\n## 目标\n- 没有验收命令段\n' },
+      ),
+    );
+    const strict = gate(['code', '--task', 'T-20261220-04', '--strict', '--json'], root);
+    assert.equal(strict.status, 1, strict.stdout + strict.stderr);
+    const parsed = JSON.parse(strict.stdout);
+    assert.equal(parsed.ok, false);
+    const cardCheck = parsed.checks.find((item) => item.name === 'task-card');
+    assert.equal(cardCheck?.ok, false);
+    assert.match(cardCheck.detail, /id 不匹配：期望 T-20261220-04，卡内 id=T-20261220-99/);
+    assert.match(cardCheck.detail, /state 非法：bogus/);
+    assert.match(cardCheck.detail, /缺少验收命令/);
+    assert.match(cardCheck.detail, /next_check 格式不合法/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('任务卡：acceptance 为空但正文含「验收命令 / 测试命令」段 → 有效', () => {
+  const { base, root } = makeRepo('wt-task');
+  try {
+    dirtyCode(root);
+    writeTaskCard(
+      root,
+      'T-20261220-05-body-acceptance.md',
+      taskCardText(
+        { id: 'T-20261220-05', acceptance: undefined },
+        {
+          body:
+            '\n# 正文验收\n\n## 测试命令\n\n- 运行 `node --test tools/check-gate.test.mjs`，预期全部通过\n',
+        },
+      ),
+    );
+    const strict = gate(['code', '--task', 'T-20261220-05', '--strict'], root);
+    assert.equal(strict.status, 0, strict.stdout + strict.stderr);
+    assert.match(strict.stdout, /任务卡有效：T-20261220-05/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('任务卡：旧会话代号 --task S12 仍走会话台账，不追加 task-card 检查', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    mkdirSync(path.join(root, 'docs'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'docs', '会话台账.md'),
+      '# 会话台账\n\n| 代号 | 工作区 |\n| --- | --- |\n| **S12** | 动作闸门 |\n',
+      'utf8',
+    );
+    dirtyCode(root);
+    const run = gate(['code', '--task', 'S12', '--json'], root);
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const parsed = JSON.parse(run.stdout);
+    assert.equal(parsed.ok, true);
+    assert.ok(
+      !parsed.checks.some((item) => item.name === 'task-card'),
+      `旧代号不应触发任务卡校验：${JSON.stringify(parsed.checks)}`,
+    );
+    assert.equal(parsed.warnings.length, 0);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('任务卡：owner/executor/acceptance 为占位值（待定/待派（…）/—/待补/待补命令）→ strict 拒绝', () => {
+  const { base, root } = makeRepo('wt-task');
+  try {
+    dirtyCode(root);
+    writeTaskCard(
+      root,
+      'T-20261220-06-placeholder.md',
+      taskCardText(
+        {
+          id: 'T-20261220-06',
+          owner: '待定',
+          executor: '待派（实现子代理，按 D7 临时回退并登记）',
+          acceptance: undefined,
+        },
+        { body: '\n# 占位卡\n\n## 验收命令 / 证据\n- 待补\n' },
+      ),
+    );
+    const soft = gate(['code', '--task', 'T-20261220-06'], root);
+    assert.equal(soft.status, 0, soft.stdout + soft.stderr);
+    assert.match(soft.stdout, /默认仅 warning/);
+    assert.match(soft.stdout, /缺少 owner/);
+    assert.match(soft.stdout, /缺少 executor/);
+    assert.match(soft.stdout, /缺少验收命令/);
+
+    const strict = gate(['code', '--task', 'T-20261220-06', '--strict', '--json'], root);
+    assert.equal(strict.status, 1, strict.stdout + strict.stderr);
+    const parsed = JSON.parse(strict.stdout);
+    const cardCheck = parsed.checks.find((item) => item.name === 'task-card');
+    assert.equal(cardCheck?.ok, false);
+    assert.match(cardCheck.detail, /缺少 owner/);
+    assert.match(cardCheck.detail, /缺少 executor/);
+    assert.match(cardCheck.detail, /缺少验收命令/);
+  } finally {
+    cleanup(base);
+  }
+});

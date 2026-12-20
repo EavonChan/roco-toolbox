@@ -26,6 +26,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 const nestPet = (key: string, name: string): NestPet => ({
   key,
   gameId: 3001,

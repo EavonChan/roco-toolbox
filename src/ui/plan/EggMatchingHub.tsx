@@ -19,7 +19,7 @@ import { countOnShelf, pricedEggIdsOf } from '../market/tradable';
 import { marketStore } from '../market/marketStore';
 import { useServerMarket } from '../market/serverMarketStore';
 import { eggCharactersOf } from './eggCharacter';
-import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay } from './eggStoreOverlay';
+import { applyEggStoreOverlay, eggStoreOverlayKey, readEggStoreOverlay, subscribeEggStoreOverlay } from './eggStoreOverlay';
 import { deriveEggStoreState, eggStockCountOf, stockEggsOf } from './eggStoreView';
 import { RailLayout, RailAside, RailNav, RailNavItem, useRailCollapsed } from '../primitives/RailLayout';
 import { useSlidingHighlight } from '../primitives/useSlidingHighlight';
@@ -28,6 +28,40 @@ import { useFirstScreenStagger } from '../primitives/useStagger';
 
 /** 换蛋页右侧筛选列是否收起（2026-11-22 规范：按设备记，收起后主区变宽）。 */
 const SWAP_RAIL_KEY = 'roco.swapRailCollapsed';
+/** 换蛋蛋仓右侧账号/角色选择缓存（2026-12-19）：JSON map，按登录账号 me 隔离。 */
+export const STOCK_CHARACTER_CACHE_KEY = 'roco.eggStockCharacter';
+
+function readStockCharacterCache(): Record<string, string> {
+  try {
+    if (typeof window === 'undefined') return {};
+    const raw = window.localStorage.getItem(STOCK_CHARACTER_CACHE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const entries = Object.entries(parsed as Record<string, unknown>)
+      .filter((entry): entry is [string, string] => typeof entry[0] === 'string' && typeof entry[1] === 'string' && entry[1] !== '');
+    return Object.fromEntries(entries);
+  } catch {
+    return {};
+  }
+}
+
+function readStockCharacter(me: string): string {
+  return readStockCharacterCache()[me] ?? '';
+}
+
+function writeStockCharacter(me: string, character: string): void {
+  if (!me || !character) return;
+  try {
+    if (typeof window === 'undefined') return;
+    const cache = readStockCharacterCache();
+    if (cache[me] === character) return;
+    cache[me] = character;
+    window.localStorage.setItem(STOCK_CHARACTER_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // 隐私模式 / 配额不足：缓存失败不影响当前页面选择。
+  }
+}
 
 export interface EggMatchingHubProps {
   groupId: string;
@@ -552,7 +586,7 @@ export function EggMatchingHub({
           >
             <MarketPane
               key={`market-${marketTab}`}
-              eggs={state.eggs}
+              eggs={stockState.eggs}
               me={me}
               busy={api.busy}
               sideCollapsed={swapRail.collapsed}
@@ -588,7 +622,7 @@ export function EggMatchingHub({
         <>
           <MarketPane
             key={`market-${marketTab}`}
-            eggs={state.eggs}
+            eggs={stockState.eggs}
             me={me}
             busy={api.busy}
             sideCollapsed={swapRail.collapsed}

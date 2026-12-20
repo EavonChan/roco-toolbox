@@ -2,6 +2,7 @@ import { activePatrolTasks, patrolTaskKey, readPatrolStatus, type ActivePatrolTa
 import { eggGameIdOfSpecies, eggLabelIndex, runEggPatrol } from './eggPatrol';
 import { recordIngestedHomeEggs } from './eggPatrolStock';
 import { EGG_STATE_FULL_ERROR, StockCapacityError } from './eggStateCapacity';
+import { saveIngestedHomePairs } from './homePairs';
 import { parsePatrolScene, type PatrolScene } from '../../src/shared/eggPatrol';
 import type { IngestedHomeEgg } from '../../src/shared/eggPatrolStock';
 import { reminderCurrent, type ReminderPayload } from './eggReminders';
@@ -123,6 +124,8 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
     } catch {
       return json({ ok: false, error: '家园场景还没准备好，请稍后再试' }, 200, null);
     }
+    // 先保存本次有效配窝（至少 1 对、skippedPairs=0）；不完整/无配窝的 scene 不覆盖旧快照。
+    await saveIngestedHomePairs(env.DB, input.uid, scene);
     const eggs: IngestedHomeEgg[] = [];
     for (const egg of scene.eggs) {
       const eggGameId = eggGameIdOfSpecies(egg.mother?.speciesGameId ?? null);

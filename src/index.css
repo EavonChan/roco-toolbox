@@ -2910,6 +2910,9 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   main[data-testid="dashboard-page"][data-left-collapsed="true"] {
     grid-template-columns: minmax(0, 1fr) 0rem 5.6rem;
   }
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] > .dashboard-left {
+    right: calc(0.3rem + 5.6rem + 0.25rem);
+  }
   /* 展开筛选 / 右栏：手机横屏只展示一组配窝卡片（单列居中，保持卡片上限 20rem 宽） */
   .dashboard-main-cards > [data-testid="breed-list"],
   .dashboard-main-cards > [data-testid="mother-high"],

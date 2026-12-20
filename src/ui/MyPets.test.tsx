@@ -143,8 +143,14 @@ describe('MyPets', () => {
       'src',
       '/ui/medals/1026.png',
     );
+    expect(screen.queryByTestId('pet-filters-selected')).toBeNull();
     fireEvent.click(screen.getByTestId('filter-opt-gender-gender:公'));
     expectVisiblePetCount(1);
+    // 「已选」摘要固定在筛选卡片底部行（2026-12-19 用户标注），卡片内容仍在它之前。
+    const selectedSummary = screen.getByTestId('pet-filters-selected');
+    expect(selectedSummary).toHaveTextContent('已选：公');
+    expect(screen.getByTestId('pet-filters').lastElementChild).toBe(selectedSummary);
+    expect(screen.getByTestId('pet-medal-filters').compareDocumentPosition(selectedSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // 「共 N 只」是背包总数，筛选后不跟着变
     expect(onTotalCountChange).toHaveBeenLastCalledWith(2);
   });

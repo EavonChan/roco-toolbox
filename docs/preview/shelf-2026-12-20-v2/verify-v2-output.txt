@@ -1,0 +1,197 @@
+METRIC 390x844 state=shelf docW=390 innerW=390 pageScrollW=390 pageClientW=390 ann=97 dup=[] badImgs=0 cards=8 visibleCards=8 cardH=135 cardTop=227 lastCardBottom=785 viewportH=844 headingClips=[]
+PASS 390x844 在售初始首屏完整可见 8/8 :: visible=8/8
+PASS 390x844 在售无横向溢出 :: docW=390 scrollW=390 clientW=390
+PASS 390x844 在售无重复锚点/坏图 :: ann=97 badImgs=0 imgs=21
+PASS 390x844 在售关键文字无裁切 :: []
+PASS 390x844 在售只列 active 且无 ordered :: s1,s2,s3,s4,s5,s6,s7,s8
+PASS 390x844 全局主导航 5 项 :: 看板/家园/收集/换蛋/我的
+PASS 390x844 主导航选中换蛋
+PASS 390x844 换蛋五项主导航与计数 :: 计划收集 | 集市 | 蛋仓 17 | 货架 8 | 订单 3
+PASS 390x844 子页签合入数量 :: 在售货架 8 / 备货仓库 8
+PASS 390x844 默认选中在售货架
+PASS 390x844 已下单提示单行可见
+PASS 390x844 卡 s1 蛋名/价/在售 :: 布是石 / 45 分
+PASS 390x844 卡 s1 性格/体型/声音 :: 固执 大块头 婉转声
+PASS 390x844 卡 s1 绿窝/自产 :: 绿窝 自产
+PASS 390x844 卡 s1 高/重弱化行 :: 高 0.430m · 重 18.800kg
+PASS 390x844 每卡都有改价/下架且按钮≥36px :: edit=8 delist=8 heights=36 editW=79.5
+PASS 390x844 点卡面正文/蛋图不进详情不弹层
+PASS 390x844 改价浮层标题/当前价 :: 改价 · 布是石 | 正在售卖 45 分
+PASS 390x844 改价输入预填 45 并聚焦
+PASS 390x844 改价浮层摘要与查看详情非主操作 :: detailH=36
+PASS 390x844 查看详情占位提示且不关改价浮层 :: 查看详情沿用蛋仓现有只读页（原型不展开）
+PASS 390x844 改价非法值「0」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 390x844 改价非法值「-3」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 390x844 改价非法值「3.5」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 390x844 改价非法值「空」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 390x844 保存改价 50 分即时更新+toast :: 50 分 | 已改价为 50 分
+PASS 390x844 快捷价 60 写入输入框
+PASS 390x844 快捷价保存生效 :: 60 分
+PASS 390x844 取消改价不落库 :: 30 分
+PASS 390x844 Esc 关闭改价浮层
+PASS 390x844 下架后自动切备货且计数 7/9 :: toast=已下架，可在备货仓库重新上架
+PASS 390x844 下架蛋进备货并保留上次定价 60 分
+PASS 390x844 备货行含下架蛋且换蛋货架计数 7
+PASS 390x844 重新上架预填上次价 60 分 :: 上次定价 60 分，已预填
+PASS 390x844 单颗重新上架 42 分回在售且计数 8/8 :: toast=已上架：1 颗，售价 42 分
+METRIC 390x844 state=warehouse docW=390 innerW=390 pageScrollW=390 pageClientW=390 ann=84 dup=[] badImgs=0 rows=8 visibleRows=8 rowH=62/59 rowTop=233 lastRowBottom=745 viewportH=844 headingClips=[]
+PASS 390x844 备货初始首屏完整可见 8/8 :: visible=8/8
+PASS 390x844 备货无横向溢出 :: docW=390 scrollW=390 clientW=390
+PASS 390x844 备货无重复锚点/坏图/裁切 :: ann=84 badImgs=0 clips=[]
+PASS 390x844 备货只列可卖未上架 w1..w8（无 o1） :: w1,w2,w3,w4,w5,w6,w7,w8
+PASS 390x844 备货子页签选中且计数 8
+PASS 390x844 8 行独立 checkbox（role/aria-checked/38px 触区） :: n=8 size=38x38
+PASS 390x844 8 行上架入口（≥48×36） :: size=48x36
+PASS 390x844 上次定价 4 处小字提示保留 :: 上次定价 55 分 | 上次定价 42 分 | 上次定价 38 分 | 上次定价 60 分
+PASS 390x844 不可卖去向一句+去蛋仓入口 :: 去蛋仓 →
+PASS 390x844 搜索/筛选触区 :: searchH=36 chipH=36/36/36
+PASS 390x844 勾选 w1 出现已选 1 颗+批量上架
+PASS 390x844 批量栏在常规流内不覆盖列表 :: pageBottom=778 barTop=778 barH=56 overlaps=0 rowsVisibleWithBar=8/8
+METRIC 390x844 state=batch selected=1 barTop=778 pageBottom=778 rowsVisibleWithBar=8/8
+PASS 390x844 再点复选框取消选择且批量栏消失
+PASS 390x844 点备货行正文也能选中 w2
+PASS 390x844 再选 w3 已选 2 颗
+PASS 390x844 批量上架浮层标题/确认文案
+PASS 390x844 批量摘要列名去重且输入为空不伪造建议价 :: 2 颗待上架 火豆丁、圣剑侍从 统一售价，确认后一起进入在售货架
+PASS 390x844 批量空价原位报错
+PASS 390x844 批量上架 2 颗统一 45 分 → 在售 10/备货 6 :: toast=已上架 2 颗，售价 45 分
+PASS 390x844 批量上架后 w2/w3 出现在在售并同价 45 分且选择清空
+PASS 390x844 批量后选择状态清空且 w2/w3 移出备货
+PASS 390x844 搜索蛋名即时过滤 2/8 :: w1,w8 | 命中 2 / 8 颗
+PASS 390x844 搜索时子页签仍显示总数 8
+PASS 390x844 搜索无命中空态+清空筛选 :: 没有符合条件的备货 换个关键词或清空筛选再试。 清空筛选
+PASS 390x844 清空筛选恢复 8 行与空搜索框
+PASS 390x844 筛选绿窝命中 4/8 :: w1,w4,w6,w7 | 命中 4 / 8 颗
+PASS 390x844 筛选自产命中 6/8 :: w1,w2,w3,w5,w6,w8 | 命中 6 / 8 颗
+PASS 390x844 搜索+自产叠加命中 2/8 :: w1,w8 | 命中 2 / 8 颗
+PASS 390x844 全部筛选叠加搜索仍为 2/8
+PASS 390x844 清空关键词恢复 8 行且命中行隐藏
+PASS 390x844 无历史价单颗上架输入为空且无预填提示
+PASS 390x844 单颗上架空价原位报错
+PASS 390x844 单颗上架 33 分 → 在售 9/备货 7 :: toast=已上架：1 颗，售价 33 分
+PASS 390x844 Esc 关闭上架浮层
+PASS 390x844 取消关闭上架浮层
+PASS 390x844 去蛋仓 → 蛋仓占位（沿用现有页面）
+PASS 390x844 占位回到货架（仍是备货子页）
+PASS 390x844 订单占位沿用现有页面
+PASS 390x844 已下单提示去订单 → 订单占位
+PASS 390x844 其它全局入口仅提示不伪造 :: 本原型只演示「换蛋 · 货架」；其它主入口沿用现有页面
+PASS 390x844 全局刷新提示
+PASS 390x844 全局教程提示
+PASS 390x844 换蛋全局入口从占位回到货架
+PASS 390x844 换蛋五项仍为占位非新增页
+PASS 390x844 在售空态只说事实+数量 16
+PASS 390x844 在售空态主按钮高 40px
+PASS 390x844 空态一键去备货，16 行可卖且已下单 o1 不进备货
+PASS 390x844 备货空态文案与计数 8/0
+PASS 390x844 备货空态去蛋仓按钮+不可卖说明仍在
+PASS 390x844 备货空态去蛋仓看看 → 蛋仓占位
+PASS 390x844 state=shelf 无横向溢出/无重复锚点/图片全载 :: ann=97 docW=390 pageW=390/390
+PASS 390x844 state=warehouse 无横向溢出/无重复锚点/图片全载 :: ann=84 docW=390 pageW=390/390
+PASS 390x844 state=price 无横向溢出/无重复锚点/图片全载 :: ann=112 docW=390 pageW=390/390
+PASS 390x844 state=list-sheet 无横向溢出/无重复锚点/图片全载 :: ann=99 docW=390 pageW=390/390
+PASS 390x844 state=batch 无横向溢出/无重复锚点/图片全载 :: ann=87 docW=390 pageW=390/390
+PASS 390x844 state=batch-sheet 无横向溢出/无重复锚点/图片全载 :: ann=98 docW=390 pageW=390/390
+PASS 390x844 state=empty-shelf 无横向溢出/无重复锚点/图片全载 :: ann=26 docW=390 pageW=390/390
+PASS 390x844 state=empty-warehouse 无横向溢出/无重复锚点/图片全载 :: ann=33 docW=390 pageW=390/390
+PASS 390x844 自包含无外部网络请求 :: requests=15 external=0
+PASS 390x844 无控制台/页面错误 :: none
+METRIC 375x812 state=shelf docW=375 innerW=375 pageScrollW=375 pageClientW=375 ann=97 dup=[] badImgs=0 cards=8 visibleCards=8 cardH=135 cardTop=227 lastCardBottom=785 viewportH=812 headingClips=[]
+PASS 375x812 在售初始首屏完整可见 8/8 :: visible=8/8
+PASS 375x812 在售无横向溢出 :: docW=375 scrollW=375 clientW=375
+PASS 375x812 在售无重复锚点/坏图 :: ann=97 badImgs=0 imgs=21
+PASS 375x812 在售关键文字无裁切 :: []
+PASS 375x812 在售只列 active 且无 ordered :: s1,s2,s3,s4,s5,s6,s7,s8
+PASS 375x812 全局主导航 5 项 :: 看板/家园/收集/换蛋/我的
+PASS 375x812 主导航选中换蛋
+PASS 375x812 换蛋五项主导航与计数 :: 计划收集 | 集市 | 蛋仓 17 | 货架 8 | 订单 3
+PASS 375x812 子页签合入数量 :: 在售货架 8 / 备货仓库 8
+PASS 375x812 默认选中在售货架
+PASS 375x812 已下单提示单行可见
+PASS 375x812 卡 s1 蛋名/价/在售 :: 布是石 / 45 分
+PASS 375x812 卡 s1 性格/体型/声音 :: 固执 大块头 婉转声
+PASS 375x812 卡 s1 绿窝/自产 :: 绿窝 自产
+PASS 375x812 卡 s1 高/重弱化行 :: 高 0.430m · 重 18.800kg
+PASS 375x812 每卡都有改价/下架且按钮≥36px :: edit=8 delist=8 heights=36 editW=75.8
+PASS 375x812 点卡面正文/蛋图不进详情不弹层
+PASS 375x812 改价浮层标题/当前价 :: 改价 · 布是石 | 正在售卖 45 分
+PASS 375x812 改价输入预填 45 并聚焦
+PASS 375x812 改价浮层摘要与查看详情非主操作 :: detailH=36
+PASS 375x812 查看详情占位提示且不关改价浮层 :: 查看详情沿用蛋仓现有只读页（原型不展开）
+PASS 375x812 改价非法值「0」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 375x812 改价非法值「-3」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 375x812 改价非法值「3.5」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 375x812 改价非法值「空」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 375x812 保存改价 50 分即时更新+toast :: 50 分 | 已改价为 50 分
+PASS 375x812 快捷价 60 写入输入框
+PASS 375x812 快捷价保存生效 :: 60 分
+PASS 375x812 取消改价不落库 :: 30 分
+PASS 375x812 Esc 关闭改价浮层
+PASS 375x812 下架后自动切备货且计数 7/9 :: toast=已下架，可在备货仓库重新上架
+PASS 375x812 下架蛋进备货并保留上次定价 60 分
+PASS 375x812 备货行含下架蛋且换蛋货架计数 7
+PASS 375x812 重新上架预填上次价 60 分 :: 上次定价 60 分，已预填
+PASS 375x812 单颗重新上架 42 分回在售且计数 8/8 :: toast=已上架：1 颗，售价 42 分
+METRIC 375x812 state=warehouse docW=375 innerW=375 pageScrollW=375 pageClientW=375 ann=84 dup=[] badImgs=0 rows=8 visibleRows=8 rowH=62/59 rowTop=233 lastRowBottom=745 viewportH=812 headingClips=[]
+PASS 375x812 备货初始首屏完整可见 8/8 :: visible=8/8
+PASS 375x812 备货无横向溢出 :: docW=375 scrollW=375 clientW=375
+PASS 375x812 备货无重复锚点/坏图/裁切 :: ann=84 badImgs=0 clips=[]
+PASS 375x812 备货只列可卖未上架 w1..w8（无 o1） :: w1,w2,w3,w4,w5,w6,w7,w8
+PASS 375x812 备货子页签选中且计数 8
+PASS 375x812 8 行独立 checkbox（role/aria-checked/38px 触区） :: n=8 size=38x38
+PASS 375x812 8 行上架入口（≥48×36） :: size=48x36
+PASS 375x812 上次定价 4 处小字提示保留 :: 上次定价 55 分 | 上次定价 42 分 | 上次定价 38 分 | 上次定价 60 分
+PASS 375x812 不可卖去向一句+去蛋仓入口 :: 去蛋仓 →
+PASS 375x812 搜索/筛选触区 :: searchH=36 chipH=36/36/36
+PASS 375x812 勾选 w1 出现已选 1 颗+批量上架
+PASS 375x812 批量栏在常规流内不覆盖列表 :: pageBottom=746 barTop=746 barH=56 overlaps=0 rowsVisibleWithBar=8/8
+METRIC 375x812 state=batch selected=1 barTop=746 pageBottom=746 rowsVisibleWithBar=8/8
+PASS 375x812 再点复选框取消选择且批量栏消失
+PASS 375x812 点备货行正文也能选中 w2
+PASS 375x812 再选 w3 已选 2 颗
+PASS 375x812 批量上架浮层标题/确认文案
+PASS 375x812 批量摘要列名去重且输入为空不伪造建议价 :: 2 颗待上架 火豆丁、圣剑侍从 统一售价，确认后一起进入在售货架
+PASS 375x812 批量空价原位报错
+PASS 375x812 批量上架 2 颗统一 45 分 → 在售 10/备货 6 :: toast=已上架 2 颗，售价 45 分
+PASS 375x812 批量上架后 w2/w3 出现在在售并同价 45 分且选择清空
+PASS 375x812 批量后选择状态清空且 w2/w3 移出备货
+PASS 375x812 搜索蛋名即时过滤 2/8 :: w1,w8 | 命中 2 / 8 颗
+PASS 375x812 搜索时子页签仍显示总数 8
+PASS 375x812 搜索无命中空态+清空筛选 :: 没有符合条件的备货 换个关键词或清空筛选再试。 清空筛选
+PASS 375x812 清空筛选恢复 8 行与空搜索框
+PASS 375x812 筛选绿窝命中 4/8 :: w1,w4,w6,w7 | 命中 4 / 8 颗
+PASS 375x812 筛选自产命中 6/8 :: w1,w2,w3,w5,w6,w8 | 命中 6 / 8 颗
+PASS 375x812 搜索+自产叠加命中 2/8 :: w1,w8 | 命中 2 / 8 颗
+PASS 375x812 全部筛选叠加搜索仍为 2/8
+PASS 375x812 清空关键词恢复 8 行且命中行隐藏
+PASS 375x812 无历史价单颗上架输入为空且无预填提示
+PASS 375x812 单颗上架空价原位报错
+PASS 375x812 单颗上架 33 分 → 在售 9/备货 7 :: toast=已上架：1 颗，售价 33 分
+PASS 375x812 Esc 关闭上架浮层
+PASS 375x812 取消关闭上架浮层
+PASS 375x812 去蛋仓 → 蛋仓占位（沿用现有页面）
+PASS 375x812 占位回到货架（仍是备货子页）
+PASS 375x812 订单占位沿用现有页面
+PASS 375x812 已下单提示去订单 → 订单占位
+PASS 375x812 其它全局入口仅提示不伪造 :: 本原型只演示「换蛋 · 货架」；其它主入口沿用现有页面
+PASS 375x812 全局刷新提示
+PASS 375x812 全局教程提示
+PASS 375x812 换蛋全局入口从占位回到货架
+PASS 375x812 换蛋五项仍为占位非新增页
+PASS 375x812 在售空态只说事实+数量 16
+PASS 375x812 在售空态主按钮高 40px
+PASS 375x812 空态一键去备货，16 行可卖且已下单 o1 不进备货
+PASS 375x812 备货空态文案与计数 8/0
+PASS 375x812 备货空态去蛋仓按钮+不可卖说明仍在
+PASS 375x812 备货空态去蛋仓看看 → 蛋仓占位
+PASS 375x812 state=shelf 无横向溢出/无重复锚点/图片全载 :: ann=97 docW=375 pageW=375/375
+PASS 375x812 state=warehouse 无横向溢出/无重复锚点/图片全载 :: ann=84 docW=375 pageW=375/375
+PASS 375x812 state=price 无横向溢出/无重复锚点/图片全载 :: ann=112 docW=375 pageW=375/375
+PASS 375x812 state=list-sheet 无横向溢出/无重复锚点/图片全载 :: ann=99 docW=375 pageW=375/375
+PASS 375x812 state=batch 无横向溢出/无重复锚点/图片全载 :: ann=87 docW=375 pageW=375/375
+PASS 375x812 state=batch-sheet 无横向溢出/无重复锚点/图片全载 :: ann=98 docW=375 pageW=375/375
+PASS 375x812 state=empty-shelf 无横向溢出/无重复锚点/图片全载 :: ann=26 docW=375 pageW=375/375
+PASS 375x812 state=empty-warehouse 无横向溢出/无重复锚点/图片全载 :: ann=33 docW=375 pageW=375/375
+PASS 375x812 自包含无外部网络请求 :: requests=15 external=0
+PASS 375x812 无控制台/页面错误 :: none
+RESULT total=190 pass=190 fail=0
