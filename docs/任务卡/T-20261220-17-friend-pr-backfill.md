@@ -2,7 +2,7 @@
 id: T-20261220-17
 title: 朋友历史 PR 漏项审计 + 横屏精灵背包错位修复 + 盒位行列显示
 type: M
-state: running
+state: done
 priority: P1
 owner: lead
 executor: friend-pr-backfill（独立可见审计/实现会话 session-8ddb72d2-06be-4e2d-bb6d-54efe78a6d8a）
@@ -49,4 +49,13 @@ next_check: 2026-12-21
 需改验收、越白名单、要改后端/数据、口径不清、整支旧 PR 覆盖现行 → 停并回报 lead；不猜着做完。
 
 ## 流程摩擦
-无
+- 首轮 lead 自己尝试本地复现横屏背包被打断；改派独立可见会话后由其完成复现/定位/修复。审计报告指出此前「只重放 #120 窄卡块、却保留现行字号/删 footer 26px」造成半重放回归——后续重放动效/布局类 PR 必须成套保留或成套重算，不能只摘 CSS 片段。
+
+## 结果（lead 复核并合 test，2026-12-21 02:5x）
+- 分支 `feat/friend-pr-backfill-2026-12-21@9c8f01b8`（代码 `4a20e11c` + 报告 `9c8f01b8`；基线 `bd7e998d`）；改动 11 文件均在白名单：`src/index.css`、`PetCard.tsx/.test.tsx`、`PetList.tsx/.test.tsx`、`simBackpackLayout.ts/.test.ts`、`petCardNarrowGeometry.test.ts`、`PR漏项审计-2026-12-21.md`、`回执-朋友PR漏项补合-2026-12-21.md`、`采择记录.md`；无 `functions/`/验收改动。
+- lead 复核：`check-receipt --strict` 通过（证据块 9、交接齐全）；`lint-copy` 存量 8/新增 0；`src/index.css` diff 无 font-size 改动（不缩字号/不隐藏数据）；lead 复跑 `simBackpackLayout/PetCard/PetList/petCardNarrowGeometry/MyPets/SimulatedBackpack` → **6 文件 124/124 通过**（实现会话报告 12 文件 158/158、e2e/pet-card-landscape 3/3、tsc 0、ui/code gate 0；先红后绿 20 failed→87 passed）。
+- 修复内容：横屏精灵背包错位根因 = #120 窄卡块被 `d87869f5` 半重放后 `64624911` 删掉配套 footer/字号回收 → 16px footer 装 20px 两行底注、名字槽压详情槽、4:3 宽横屏 1180×820 退回基础几何相叠；本批按 ≥10px 重算窄卡几何（h3 39/12、details 51/12、footer 20、左右借 1px）、横屏几何放宽到全 landscape、非 16:10 宽横屏单独卡高 96；887×361、844×390、1180×820 的 name/sizes/account/box 均不重叠/不裁切，1280×800、390×844 仅盒位文案变化；不缩字号不隐藏字段。
+- 盒位：`simBackpackLayout.ts` 新增 `boxSlotRowColumn/formatPetBoxLine`（6 列×5 行，1-based）：`盒子01-5` → **`盒子01·1行5列`**；`PetCard.tsx`/`PetList.tsx` 共用；slotOrder 缺失/非法/越界只显示盒名；盒外精灵不换算；新增 17 条断言；全仓同格式仅两处，其它「第 N 位」未动。
+- 审计结论：141 个 PR 全量只读 API + 本地逐 PR diff 核对；`#103–#141` 中仅 #141 GitHub merged=true，其余为关闭后摘取/重放；#103/#104/#114/#115–#120/#122/#123/#125（含 #126 测试）/#127/#128/#129/#136/#137/#138/#140 已有等效；#121/#124/#139/#105–#113 等属口径冲突/回退不取；**#131–#135（离线自持/Android 壳，+3443/−283）待批**；除本批两项外未发现其它白名单内正向低风险可独立重放漏项。「横屏挤」来自 #120 半重放（已合回归），「盒子行列」不在任何 PR/分支、只有用户口头需求。详见 `docs/汇报/PR漏项审计-2026-12-21.md`。
+- 合入：merge commit **`a9d837b9`** 已 push `origin/test`（父 `f477c9fd` + `9c8f01b8`）。
+- 未做/边界：未评论/关闭/重开任何 PR；未改后端/数据；未部署/发版/打包；未跑全量 e2e。下一批待批：#131–#135 离线自持/Android 壳；#120 RFIX2 长账号名 overflow visible 真机验证；#120 缩字号/#136 6–8px 与 RV-103 冲突不建议。T-17 done。
