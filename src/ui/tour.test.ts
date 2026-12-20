@@ -220,10 +220,25 @@ describe('教程大纲（v8）', () => {
     }
   });
 
-  test('家园段讲三块 + 蛋仓，不再说「分两页」', () => {
+  test('家园段讲两块（现状 + 生蛋记录），不再把接单上窝列为家园一块', () => {
+    const [first, ...rest] = TOUR_SEGMENTS.home;
+    expect(first.id).toBe('home-tabs');
+    expect(first.title).toBe('家园两块');
+    expect(first.body).toBe('家园现状（窝和实际配对）/ 生蛋记录（手上的蛋）。');
+    expect(first.title).not.toContain('三块');
+    expect(first.title).not.toContain('接单上窝');
+    expect(first.body).not.toContain('接单上窝');
+    // 其余步骤与顺序不变，蛋仓照旧讲到
+    expect(rest.map((step) => step.id)).toEqual([
+      'home-pairs',
+      'home-stock-character',
+      'home-stock-label',
+    ]);
     const titles = TOUR_SEGMENTS.home.map((step) => step.title).join('|');
     const bodies = TOUR_SEGMENTS.home.map((step) => step.body).join('|');
-    expect(titles).toContain('三块');
+    expect(titles).toContain('两块');
+    expect(titles).not.toContain('三块');
+    expect(titles + bodies).not.toContain('接单上窝');
     expect(titles + bodies).toContain('蛋仓');
     expect(bodies).not.toContain('分两页');
   });

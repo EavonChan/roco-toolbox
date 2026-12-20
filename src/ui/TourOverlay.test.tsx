@@ -65,7 +65,7 @@ describe('新手引导', () => {
     expect(TOUR_SEGMENTS.collection.map((step) => step.title).join('|')).toContain('矩阵');
     expect(TOUR_SEGMENTS.nearby.map((step) => step.title).join('|')).toContain('雷达');
     expect(TOUR_SEGMENTS.groups.map((step) => step.title).join('|')).toContain('集市');
-    expect(TOUR_SEGMENTS.home.map((step) => step.title).join('|')).toContain('三块');
+    expect(TOUR_SEGMENTS.home.map((step) => step.title).join('|')).toContain('两块');
     expect(TOUR_SEGMENTS.profile.map((step) => step.title).join('|')).toContain('身份卡');
 
     const startSteps = TOUR_SEGMENTS.start;

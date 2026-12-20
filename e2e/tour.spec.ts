@@ -150,7 +150,7 @@ test('引导进行中点「教程」：先关闭当前段，关闭后再点可�
   await expect(page.getByTestId('tour-title')).toHaveText('身份卡：先看登录态');
 });
 
-test('家园段讲「三块」并框住家园页头（蛋仓入口在页头右侧）', async ({ page }) => {
+test('家园段讲「两块」并框住家园页头（生蛋记录入口在页头右侧）', async ({ page }) => {
   await loginAs(page);
   await mockMotherGroups(page, { demands: [CLAIMED_DEMAND] });
   await presetSeen(page, ['home']);
@@ -158,12 +158,17 @@ test('家园段讲「三块」并框住家园页头（蛋仓入口在页头右�
   await importFixtures(page, ['src/domain/__fixtures__/backup-breed-pair.json']);
 
   await page.getByRole('button', { name: '家园', exact: true }).click();
-  await expect(page.getByTestId('tour-title')).toHaveText('家园分三块');
+  await expect(page.getByTestId('tour-title')).toHaveText('家园两块');
+  await expect(page.getByTestId('tour-body')).toHaveText(
+    '家园现状（窝和实际配对）/ 生蛋记录（手上的蛋）。',
+  );
+  await expect(page.getByTestId('tour-title')).not.toContainText('三块');
+  await expect(page.getByTestId('tour-body')).not.toContainText('接单上窝');
   await expect(page.getByTestId('home-page')).toBeVisible();
   await expect(page.getByTestId('home-egg-stock')).toBeVisible();
   await expect(page.getByTestId('tour-spotlight')).toBeVisible();
 
   // 下一步是「配窝卡」（数据里没有家园时会被 skipWhenMissing 自动跳过），只验它离开了第一步
   await page.getByTestId('tour-next').click();
-  await expect(page.getByTestId('tour-title')).not.toHaveText('家园分三块');
+  await expect(page.getByTestId('tour-title')).not.toHaveText('家园两块');
 });
