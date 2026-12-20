@@ -51,7 +51,9 @@ describe('RV-112 PR112 标注工具全宽度统一悬浮', () => {
 
 describe('RV-112 PR113 右栏宽度与侧栏账号字号', () => {
   test('PR113 右栏 4 处 clamp，不再有固定 213px；账号字号 11px', () => {
-    expect(indexCss.match(/clamp\(213px, 20vw, 320px\)/g) ?? []).toHaveLength(4);
+    // 原 4 处（收集 / 集市 / 蛋仓 / 其它横屏栏）+ 本次动效新增 3 处（收起态侧栏与仿真页共用同一响应式宽度）；
+    // 仍不允许写死 213px 栅格。
+    expect(indexCss.match(/clamp\(213px, 20vw, 320px\)/g) ?? []).toHaveLength(7);
     expect(indexCss).not.toMatch(/minmax\(0,\s*1fr\)\s+213px/);
     expect(indexCss).toMatch(/\.dashboard-rail-account-more\s*\{\s*font-size:\s*11px/);
     expect(indexCss).toMatch(/\.dashboard-rail-account-count\s*\{\s*font-size:\s*11px/);
