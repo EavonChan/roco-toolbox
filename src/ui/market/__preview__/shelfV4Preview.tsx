@@ -100,6 +100,20 @@ function Preview() {
         delete built.data.prices[id];
       }
     }
+    if (state === 's11') {
+      // 11 卡滚动保持实测（AC-V4-09）：多补 3 颗在售，页面可滚后滚到 80px 再开关弹窗。
+      const baseIds = ['s1', 's2', 's3'];
+      baseIds.forEach((baseId, index) => {
+        const base = built.eggs.find((item) => item.id === baseId);
+        if (!base) return;
+        const id = `s${9 + index}`;
+        built.eggs.push({ ...base, id, nature: '安静' });
+        built.data = {
+          ...built.data,
+          prices: { ...built.data.prices, [id]: { price: 33 + index, at: T - index } },
+        };
+      });
+    }
     return built;
   });
   const [eggs] = useState(initial.eggs);

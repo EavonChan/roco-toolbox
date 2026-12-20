@@ -1,0 +1,2 @@
+SCROLL11 390x844 {"before":{"cards":11,"scrollH":1055,"clientH":844},"at80":80,"open":{"scrollY":80,"dialog":true,"sameList":true,"keep":"yes","cards":11,"active":"egg-detail"},"closed":{"scrollY":80,"dialog":false,"sameList":true,"keep":"yes","cards":11}}
+SCROLL11 375x812 {"before":{"cards":11,"scrollH":1055,"clientH":812},"at80":80,"open":{"scrollY":80,"dialog":true,"sameList":true,"keep":"yes","cards":11,"active":"egg-detail"},"closed":{"scrollY":80,"dialog":false,"sameList":true,"keep":"yes","cards":11}}
