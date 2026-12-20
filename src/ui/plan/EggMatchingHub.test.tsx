@@ -280,6 +280,19 @@ test('已完成的需求直接平铺显示（2026-12-12 用户标注：移除折
   view.unmount();state.demands.pop();
 });
 
+test('计划收集首屏网格与已完成网格都挂 data-stagger-grid 供首屏 stagger 识别', () => {
+  state.demands.push({ ...state.demands[0], id: 'done-stagger', quantity: 1, fulfilled: 1, status: 'fulfilled' });
+  try {
+    const view = render(<EggMatchingHub {...props} />);
+    const grids = view.container.querySelectorAll('.egg-demand-grid');
+    expect(grids).toHaveLength(2);
+    grids.forEach((grid) => expect(grid).toHaveAttribute('data-stagger-grid'));
+    expect(screen.getByTestId('egg-hub-done-grid')).toHaveAttribute('data-stagger-grid');
+  } finally {
+    state.demands.pop();
+  }
+});
+
 test('竖屏：全部/计划中/已完成 三段筛选在搜索框上面（2026-12-12 用户标注）',()=>{
   const view=render(<EggMatchingHub {...props}/>);
   const filter=screen.getByTestId('egg-hub-status-filter');
@@ -778,6 +791,38 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     } finally {
       state.eggs = previous;
     }
+  });
+
+  test('横屏右栏五个入口合并为同一个 RailNav：顺序固定，任意时刻只有一个激活', () => {
+    setOrientation(true);
+    render(<EggMatchingHub {...props} />);
+    const entries = screen.getByTestId('egg-hub-entries');
+    const groups = within(entries).getAllByRole('group');
+    // 旧版「换蛋视图」+「换蛋入口」两个 RailNav 合并为一个，不再有两组选中态/分组线
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toHaveAttribute('aria-label', '换蛋入口');
+    expect(screen.queryByRole('group', { name: '换蛋视图' })).toBeNull();
+    const buttons = within(groups[0]).getAllByRole('button');
+    expect(buttons.map((button) => button.getAttribute('data-testid'))).toEqual([
+      'egg-hub-tab-mine',
+      'egg-hub-tab-market',
+      'egg-hub-entry-stock',
+      'egg-hub-entry-shelf',
+      'egg-hub-entry-orders',
+    ]);
+    const pressed = () =>
+      within(screen.getByTestId('egg-hub-entries'))
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('aria-pressed') === 'true')
+        .map((button) => button.getAttribute('data-testid'));
+    expect(pressed()).toEqual(['egg-hub-tab-mine']);
+
+    fireEvent.click(within(groups[0]).getByTestId('egg-hub-entry-shelf'));
+    expect(pressed()).toEqual(['egg-hub-entry-shelf']);
+    fireEvent.click(within(screen.getByTestId('egg-hub-entries')).getByTestId('egg-hub-tab-market'));
+    expect(pressed()).toEqual(['egg-hub-tab-market']);
+    fireEvent.click(within(screen.getByTestId('egg-hub-entries')).getByTestId('egg-hub-entry-orders'));
+    expect(pressed()).toEqual(['egg-hub-entry-orders']);
   });
 
   test('横屏换蛋蛋仓：右侧账号控件可切换、无左侧重复下拉，返回后保留所选角色（2026-12-19）', () => {

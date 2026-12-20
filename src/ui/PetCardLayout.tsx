@@ -178,7 +178,7 @@ export function PetCardLayout({
           ) : number ? (
             <span className="truncate font-semibold text-slate-500">No.{number}</span>
           ) : (
-            <span className="h-2" aria-hidden />
+            <span className="h-2" aria-hidden data-testid="pet-card-number-placeholder" />
           )}
           {labelText ? null : (
             <span className="flex min-w-0 flex-col items-start gap-px" data-testid={eggGroupsTestId}>
@@ -284,7 +284,6 @@ export function PetCardLayout({
     </article>
   );
 }
-
 
 
 
