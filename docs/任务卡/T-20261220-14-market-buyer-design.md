@@ -5,9 +5,9 @@ type: M
 state: running
 priority: P1
 owner: lead
-executor: market-buyer-design（独立可见设计会话，待建）
-worktree: D:\roco-build\wt-market-buyer-design-1220（待建）
-branch: design/market-buyer-2026-12-20（待建）
+executor: market-buyer-design（独立可见设计会话 session-dc34f48b-db80-491f-9069-870d979392cf）
+worktree: D:\roco-build\wt-market-buyer-design-1220
+branch: design/market-buyer-2026-12-20
 spec: docs/汇报/集市-买蛋用户体验走查-2026-12-20.md
 prototype: docs/prototypes/market-buyer-2026-12-20.html（待产出）
 acceptance: docs/preview/market-buyer-2026-12-20/README.md（待产出）
@@ -47,7 +47,7 @@ next_check: 2026-12-20
 - 只 push 分支 `design/market-buyer-2026-12-20`；不合并 test；不部署；完成后 session_send 给 lead（branch/HEAD、原型路径、README、3 条结论）。
 
 ## 下一步
-- lead：推 docs → 建 worktree `D:\roco-build\wt-market-buyer-design-1220` → 登记实际会话 → 启动独立可见设计会话。
+- 已派（2026-12-20 21:5x）：worktree `D:\roco-build\wt-market-buyer-design-1220`（分支 `design/market-buyer-2026-12-20`，基线 `origin/test@84042589`），独立可见设计会话 `session-dc34f48b-db80-491f-9069-870d979392cf`。
 - 设计会话：读评审+现有集市代码/截图/shelf v4 资产规范 → 新原型 + 截图 + README/方案/回执 → push 分支 → 消息 lead；lead 审后发布公网并交用户审。
 
 ## 停止条件

@@ -5,9 +5,9 @@ type: S
 state: running
 priority: P1
 owner: lead
-executor: market-p0-fixes（独立可见实现会话，待建）
-worktree: D:\roco-build\wt-market-p0-fixes-1220（待建）
-branch: feat/market-p0-fixes-2026-12-20（待建）
+executor: market-p0-fixes（独立可见实现会话 session-5c684ad1-67d3-4225-92bd-a51aef6c3fd3）
+worktree: D:\roco-build\wt-market-p0-fixes-1220
+branch: feat/market-p0-fixes-2026-12-20
 spec: docs/汇报/集市-买蛋用户体验走查-2026-12-20.md
 prototype: null
 acceptance: docs/验收/集市-P0止血-验收用例-2026-12-20.md
@@ -41,7 +41,7 @@ next_check: 2026-12-20
 - 命令：`npx tsc -b`；相关 `npx vitest run`；`node tools/lint-copy.mjs`；`node tools/check-receipt.mjs --strict <回执>`。
 
 ## 下一步
-- lead：推 docs → 建 worktree `D:\roco-build\wt-market-p0-fixes-1220`（分支 `feat/market-p0-fixes-2026-12-20`，基线 `origin/test`）→ 登记实际会话 → 启动独立可见实现会话。
+- 已派（2026-12-20 21:5x）：worktree `D:\roco-build\wt-market-p0-fixes-1220`（分支 `feat/market-p0-fixes-2026-12-20`，基线 `origin/test@84042589`），独立可见实现会话 `session-5c684ad1-67d3-4225-92bd-a51aef6c3fd3`；UI 闸门 existing 模式 exit 0、code gate exit 0。
 - 实现：读 AGENTS/开工包/本卡/验收/评审；先红后绿；回执 + push 分支；不部署。
 
 ## 停止条件
