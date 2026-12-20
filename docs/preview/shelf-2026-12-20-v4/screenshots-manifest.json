@@ -1,0 +1,236 @@
+[
+  {
+    "file": "390-shelf.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 84714
+  },
+  {
+    "file": "390-warehouse.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 86487
+  },
+  {
+    "file": "390-price.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 67995
+  },
+  {
+    "file": "390-list-sheet.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 72539
+  },
+  {
+    "file": "390-batch.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 89798
+  },
+  {
+    "file": "390-batch-sheet.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 74200
+  },
+  {
+    "file": "390-empty-shelf.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 25986
+  },
+  {
+    "file": "390-empty-warehouse.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 32512
+  },
+  {
+    "file": "390-search.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 47182
+  },
+  {
+    "file": "390-search-selected.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 51303
+  },
+  {
+    "file": "390-search-batch.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 62941
+  },
+  {
+    "file": "390-search-no-match.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 32532
+  },
+  {
+    "file": "390-after-search-batch.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 93516
+  },
+  {
+    "file": "390-after-search-batch-warehouse.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 65559
+  },
+  {
+    "file": "390-detail-system.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 77199
+  },
+  {
+    "file": "390-detail-price-sheet.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 64391
+  },
+  {
+    "file": "390-detail-after-price.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 79138
+  },
+  {
+    "file": "390-detail-after-delist.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 97087
+  },
+  {
+    "file": "390-detail-manual.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 75776
+  },
+  {
+    "file": "390-filter-batch.png",
+    "w": 390,
+    "h": 844,
+    "bytes": 72796
+  },
+  {
+    "file": "375-shelf.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 89332
+  },
+  {
+    "file": "375-warehouse.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 86024
+  },
+  {
+    "file": "375-price.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 67561
+  },
+  {
+    "file": "375-list-sheet.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 66118
+  },
+  {
+    "file": "375-batch.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 86249
+  },
+  {
+    "file": "375-batch-sheet.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 67771
+  },
+  {
+    "file": "375-empty-shelf.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 25500
+  },
+  {
+    "file": "375-empty-warehouse.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 32253
+  },
+  {
+    "file": "375-search.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 46788
+  },
+  {
+    "file": "375-search-selected.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 50908
+  },
+  {
+    "file": "375-search-batch.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 63236
+  },
+  {
+    "file": "375-search-no-match.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 32194
+  },
+  {
+    "file": "375-after-search-batch.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 94140
+  },
+  {
+    "file": "375-detail-system.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 76518
+  },
+  {
+    "file": "375-detail-price-sheet.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 58290
+  },
+  {
+    "file": "375-detail-after-price.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 78109
+  },
+  {
+    "file": "375-detail-after-delist.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 93263
+  },
+  {
+    "file": "375-detail-manual.png",
+    "w": 375,
+    "h": 812,
+    "bytes": 77413
+  },
+  {
+    "file": "v3-vs-v4-390.png",
+    "w": 852,
+    "h": 1100,
+    "bytes": 158166
+  }
+]

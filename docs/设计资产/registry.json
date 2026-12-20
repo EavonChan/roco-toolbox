@@ -1347,6 +1347,91 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "shelf-warehouse-2026-12-20-v4",
+      "title": "货架与备货仓库重制 v4 · 蛋详情居中弹窗",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "v3 上的第三轮用户纠正（「不是单独一个页面，是弹窗」）：在售整卡点击后的蛋详情由整页视图改为真正的居中 modal 弹窗（对齐 ModalSurface 默认 dialog：全屏半透明遮罩按钮压暗、role=dialog/aria-modal=true/aria-labelledby→蛋详情、白底圆角面板、max-height:85dvh、正文内部滚动、头部标题+只读胶囊+右上44×44关闭X、底部动作栏在面板内仅改价/下架）。打开/关闭只切 S.detailId 浮层，不重建底层页面/不切路由/不失滚动：onsale-list 保留同一 DOM 节点，在售货架/导航/页签/卡片仍在遮罩下可见；X、遮罩、Esc 关闭回原列表位置。弹窗内只读信息、标注来源/放心买规则、两动作与改价浮层（无查看详情）、下架回备货沿用 v3；v3 全部密度/标签/全选上架/回归内容保持。仍仅 docs 原型，未实现/未部署。",
+      "remaining": "待用户/lead 审 v4 弹窗纠正并发布新静态路径；确认前不改 src、不构建不部署、不覆盖 v1/v2/v3 链接。O-v4 焦点/安全区等未定项见 v4 方案修订 §6；v3 遗留项保持。",
+      "files": [
+        {
+          "path": "docs/prototypes/shelf-warehouse-2026-12-20-v4.html",
+          "sha256": "b4ffa1d24c57d5030dcf9dce0b6e78130c98612bb1fed55ae7b5086c5231693e"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/方案/货架与备货仓库-2026-12-20-v4-弹窗修订.md",
+          "detail": "v4 弹窗修订：用户原话、ModalSurface dialog 参考、dialog 规格/遮罩/同节点/关闭与滚动/内容/动作、AC-v4-1~9、自定与未定、回退交付。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/README.md",
+          "detail": "v4 实测 README：390/375 弹窗 358/343×416.5 居中、遮罩 0.42、底层同节点 8/8、maxH 717.4/690.2、内部滚动压力、底部两按钮、X/遮罩/Esc、滚动保持 80→80→80；v3 内容回归；358 PASS；39 PNG 清单。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-shelf.png",
+          "detail": "390×844 在售初始仍 8/8、卡 135px、名 13.5/价21；无在售 pill；绿窝/自产标题行右端；system 放心买下一行/首行(s7)，manual 无。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/375-shelf.png",
+          "detail": "375×812 在售初始仍 8/8、标签不裁切不换行。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-warehouse.png",
+          "detail": "390×844 备货初始仍 8/8、行高59–62、搜索框前 64×36 全选上架、system 行放心买。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/375-warehouse.png",
+          "detail": "375×812 备货初始仍 8/8、工具条不溢出。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-detail-system.png",
+          "detail": "v4 核心：390 点 s1 在售卡 → 居中弹窗[role=dialog][aria-modal=true]，面板 358×416.5 x16..374 y213.7..630.3，遮罩 rgba(15,23,42,.42) 压暗底层在售/导航仍可见；白底圆角18；标题蛋详情+已标注信息只读+右上关闭X；只读规格/时间/来源系统标注+放心买+说明/亲本2卡；底部仅改价/下架。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/375-detail-system.png",
+          "detail": "375×812 弹窗 343×416.5 x16..359 y197.7..614.3；同结构无裁切、底栏在面板内。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-detail-manual.png",
+          "detail": "390 弹窗查看 s2 手动标注蛋：标注来源手动标注，无放心买标签/说明；底部仅改价/下架；底层列表仍可见。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-detail-price-sheet.png",
+          "detail": "弹窗底部改价 → 现有改价浮层（改价·布是石，正在售卖45分，输入预填45）：浮层在弹窗上，弹窗与底层压暗；无查看详情/无冗余入口。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-detail-after-price.png",
+          "detail": "弹窗内改价保存50 → toast 已改价为50分在底栏外；弹窗保持打开，售价更新50分，背后 s1 卡价同步50分。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/375-detail-after-price.png",
+          "detail": "375×812 弹窗内改价保存后：售价50分与toast；弹窗仍居中，底栏不遮。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-detail-after-delist.png",
+          "detail": "弹窗内下架 s1 → 弹窗关闭回货架备货子页：在售7/备货9，首行 s1 上次定价45分、页面页签计数更新；toast 已下架。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-search-batch.png",
+          "detail": "回归：搜索小不点命中 w2/w5/w6 3/8 → 全选上架弹批量上架3颗浮层（输入空、摘要三名字）。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-after-search-batch.png",
+          "detail": "回归：全选3颗统一45分确认 → 在售11/备货5，toast 已上架3颗45分。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/390-after-search-batch-warehouse.png",
+          "detail": "回归：搜索全选上架后回备货只剩 w1/w3/w4/w7/w8 5行，搜索/筛选已清，历史价保留。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v4/v3-vs-v4-390.png",
+          "detail": "v3→v4 对照（852×1100）：v3 整页蛋详情（被用户指正）vs v4 居中 dialog 弹窗（遮罩压暗底层、同节点、面板内两动作）；说明其余 v3 内容与密度不变。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],
