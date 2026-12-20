@@ -2,7 +2,7 @@
 id: T-20261220-13
 title: 集市 P0 止血（隐藏假购物车、48/72h 文案、不可买原因可见、空结果态）
 type: S
-state: running
+state: done
 priority: P1
 owner: lead
 executor: market-p0-fixes（独立可见实现会话 session-5c684ad1-67d3-4225-92bd-a51aef6c3fd3）
@@ -48,4 +48,11 @@ next_check: 2026-12-20
 需动后端/数据结构/范围外页面/改验收 → 停并回报 lead；不确定文案与后端冲突先回报。
 
 ## 流程摩擦
-无
+lead 复核时用 `--poolOptions.forks.singleFork` 跑整个 `src/ui/market` 目录，3 条 `MarketPage.server.test.tsx` 失败（跨测试文件共享模块状态，单跑该文件 7/7 通过）；改用 `--pool=forks --poolOptions.forks.minForks=1 --poolOptions.forks.maxForks=2` 文件级隔离后 12 文件 106/106 通过。非代码回归；后续复核不用 singleFork 跑多文件（或只单跑）。
+
+## 结果（lead 复核并合 test，2026-12-20 21:5x）
+- 实现分支 `feat/market-p0-fixes-2026-12-20@fec55b4b`（代码 `76bc0ecb` + 回执 `fec55b4b`，基线 `84042589`，已推 origin）；差异 6 文件全在白名单内（`src/ui/market/MarketEggCard.tsx/.test.tsx`、`MarketPage.tsx/.test.tsx`、新增 `MarketP0Guard.test.ts`、回执）。
+- lead 复核：`node tools/check-receipt.mjs --strict "docs/汇报/回执-集市P0止血-2026-12-20.md"` exit 0；旧文案 grep（`加入购物车|购物车暂未开放|market-add-cart|market-cart|48 小时内未交付`，排除测试）0 命中；`node tools/lint-copy.mjs` 存量 8 / 新增 0 exit 0；`npx vitest run src/ui/market --pool=forks --poolOptions.forks.minForks=1 --poolOptions.forks.maxForks=2` → **12 文件 106/106 passed**（含 6 条新增页面级/守卫测试）；实现会话报告 `npx tsc -b` exit 0、先红 10 failed/50 passed → 绿、ui/code gate exit 0。
+- 实现内容：假「加入购物车」占位全部隐藏（`market-add-cart`/`market-cart` 清除，保留购买）；购买确认文案改为「72 小时内卖家未发货自动取消并全额退款；发货后 48 小时自动确认收货」（未改后端）；卡内 `market-buy-blocked` 可见原因：积分不足·还差 N 分·可签到赚积分 / 自己的上架 / 已被下单 / 登录后购买；0 命中且有搜索/筛选 → `market-empty-filtered`「没有符合条件的蛋」+ 真 `market-empty-clear-filters`「清除筛选」，真空集市仍 `market-empty-browse` 原文案。
+- 合入：merge commit **`14aad458`** 已 push `origin/test`；`origin/test=14aad458`。
+- 未做/边界：未做手机视口截图（留待发测试站后真机抽查卡内原因/价格是否重叠）；未跑全量/未部署/未打包；`已被下单` 卡在 browseGroups 被既有逻辑过滤，由 `MarketEggCard` 单测直接渲染覆盖（回执已写明）。T-13 done。
