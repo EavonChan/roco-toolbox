@@ -1,6 +1,6 @@
 {
-  "checkedAt": "2026-12-19T18:57:08.895Z",
-  "baseUrl": "https://xbzs.fun/proto/user-guide-2026-12-20/index.html",
+  "checkedAt": "2026-12-20T01:28:03.650Z",
+  "baseUrl": "https://xbzs.fun/proto/guide/index.html",
   "results": [
     {
       "tag": "375",
@@ -10,7 +10,7 @@
       ],
       "overflow": 0,
       "bodyOverflow": 0,
-      "imgCount": 9,
+      "imgCount": 18,
       "imgBroken": [],
       "brokenAnchors": [],
       "links": [
@@ -18,25 +18,25 @@
         "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
         "https://roco-toolbox.pages.dev/",
         "https://github.com/sasaki-ishiran/roco-toolbox/issues",
-        "https://xbzs.fun/",
-        "https://github.com/sasaki-ishiran/roco-toolbox"
+        "https://github.com/sasaki-ishiran/roco-toolbox",
+        "https://xbzs.fun/"
       ],
-      "title": "小布助手 · 使用指南（2026-12-20）",
+      "title": "小布助手 · 使用指南｜孵蛋全流程：收集 · 补蛋 · 换蛋 · 提醒",
       "sections": [
         "(hero)",
-        "what",
+        "why",
         "start",
-        "features",
-        "dashboard",
-        "home",
-        "collection",
+        "look",
+        "multi",
         "exchange",
+        "capture",
+        "bot",
         "my",
         "faq",
         "download"
       ],
-      "height": 17295,
-      "h1": "小布助手",
+      "height": 33242,
+      "h1": "小布助手使用指南 · 2026-12-20 版",
       "print": {
         "topbar": "none",
         "toTop": "none",
@@ -51,7 +51,7 @@
       ],
       "overflow": 0,
       "bodyOverflow": 0,
-      "imgCount": 9,
+      "imgCount": 18,
       "imgBroken": [],
       "brokenAnchors": [],
       "links": [
@@ -59,25 +59,25 @@
         "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
         "https://roco-toolbox.pages.dev/",
         "https://github.com/sasaki-ishiran/roco-toolbox/issues",
-        "https://xbzs.fun/",
-        "https://github.com/sasaki-ishiran/roco-toolbox"
+        "https://github.com/sasaki-ishiran/roco-toolbox",
+        "https://xbzs.fun/"
       ],
-      "title": "小布助手 · 使用指南（2026-12-20）",
+      "title": "小布助手 · 使用指南｜孵蛋全流程：收集 · 补蛋 · 换蛋 · 提醒",
       "sections": [
         "(hero)",
-        "what",
+        "why",
         "start",
-        "features",
-        "dashboard",
-        "home",
-        "collection",
+        "look",
+        "multi",
         "exchange",
+        "capture",
+        "bot",
         "my",
         "faq",
         "download"
       ],
-      "height": 16798,
-      "h1": "小布助手",
+      "height": 32640,
+      "h1": "小布助手使用指南 · 2026-12-20 版",
       "print": {
         "topbar": "none",
         "toTop": "none",
@@ -92,7 +92,7 @@
       ],
       "overflow": 0,
       "bodyOverflow": 0,
-      "imgCount": 9,
+      "imgCount": 18,
       "imgBroken": [],
       "brokenAnchors": [],
       "links": [
@@ -100,25 +100,25 @@
         "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
         "https://roco-toolbox.pages.dev/",
         "https://github.com/sasaki-ishiran/roco-toolbox/issues",
-        "https://xbzs.fun/",
-        "https://github.com/sasaki-ishiran/roco-toolbox"
+        "https://github.com/sasaki-ishiran/roco-toolbox",
+        "https://xbzs.fun/"
       ],
-      "title": "小布助手 · 使用指南（2026-12-20）",
+      "title": "小布助手 · 使用指南｜孵蛋全流程：收集 · 补蛋 · 换蛋 · 提醒",
       "sections": [
         "(hero)",
-        "what",
+        "why",
         "start",
-        "features",
-        "dashboard",
-        "home",
-        "collection",
+        "look",
+        "multi",
         "exchange",
+        "capture",
+        "bot",
         "my",
         "faq",
         "download"
       ],
-      "height": 11414,
-      "h1": "小布助手",
+      "height": 21252,
+      "h1": "小布助手使用指南 · 2026-12-20 版",
       "print": {
         "topbar": "none",
         "toTop": "none",
@@ -133,7 +133,7 @@
       ],
       "overflow": 0,
       "bodyOverflow": 0,
-      "imgCount": 9,
+      "imgCount": 18,
       "imgBroken": [],
       "brokenAnchors": [],
       "links": [
@@ -141,25 +141,25 @@
         "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
         "https://roco-toolbox.pages.dev/",
         "https://github.com/sasaki-ishiran/roco-toolbox/issues",
-        "https://xbzs.fun/",
-        "https://github.com/sasaki-ishiran/roco-toolbox"
+        "https://github.com/sasaki-ishiran/roco-toolbox",
+        "https://xbzs.fun/"
       ],
-      "title": "小布助手 · 使用指南（2026-12-20）",
+      "title": "小布助手 · 使用指南｜孵蛋全流程：收集 · 补蛋 · 换蛋 · 提醒",
       "sections": [
         "(hero)",
-        "what",
+        "why",
         "start",
-        "features",
-        "dashboard",
-        "home",
-        "collection",
+        "look",
+        "multi",
         "exchange",
+        "capture",
+        "bot",
         "my",
         "faq",
         "download"
       ],
-      "height": 8797,
-      "h1": "小布助手",
+      "height": 15118,
+      "h1": "小布助手使用指南 · 2026-12-20 版",
       "print": {
         "topbar": "none",
         "toTop": "none",
@@ -185,11 +185,11 @@
       "status": 200
     },
     {
-      "url": "https://xbzs.fun/",
+      "url": "https://github.com/sasaki-ishiran/roco-toolbox",
       "status": 200
     },
     {
-      "url": "https://github.com/sasaki-ishiran/roco-toolbox",
+      "url": "https://xbzs.fun/",
       "status": 200
     }
   ]
