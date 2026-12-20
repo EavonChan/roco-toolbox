@@ -32,6 +32,7 @@ export function MarketPane({
   onOpenEggDetail,
   sideCollapsed = false,
   shelfV4 = false,
+  buyerP1 = true,
   onGoOrders,
   onGoStock,
 }: {
@@ -46,6 +47,8 @@ export function MarketPane({
   sideCollapsed?: boolean;
   /** 换蛋 → 货架 v4（在售货架 / 备货仓库 / 蛋详情居中弹窗）。 */
   shelfV4?: boolean;
+  /** 集市买方体验 P1（2026-12-21，T-20261220-18）：真实 App 默认启用。 */
+  buyerP1?: boolean;
   onGoOrders?: () => void;
   onGoStock?: () => void;
 }) {
@@ -123,6 +126,7 @@ export function MarketPane({
       sideCollapsed={sideCollapsed}
       initialTab={initialTab}
       shelfV4={shelfV4}
+      buyerP1={buyerP1}
       onGoOrders={onGoOrders}
       onGoStock={onGoStock}
       onOpenEggDetail={onOpenEggDetail}
