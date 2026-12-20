@@ -30,11 +30,11 @@ import type { MarketEgg } from './marketModel';
  *
  * 所以：**位移不是绝对坐标，是相对流位置的偏移**——想让卡片「整齐」得先改原型，别在这里排齐。
  *
- * 本分支只把「页面契约」接到同一批元素上（属性 / 条件文案 / 弹层），**DOM 与 className 不动**：
+ * 本分支只把「页面契约」接到同一批元素上（属性 / 条件文案 / 弹层），**既有元素不变**：
  * 1. 页面传的是 `egg / name / sellerName / price? / ordered / own / buyTitle? / busy?` 等，
  *    函数开头映射成旧文件用的局部变量，JSX 里的引用与旧文件一致；
  * 2. 卡面 id 与本分支 `MarketPage.test.tsx` 的 `data-part` 约定对齐（属性，不影响布局）；
- * 3. 「加入购物车」仍是占位：产品还没有购物车，点了只给「购物车暂未开放」，不建购物车；
+ * 3. 2026-12-20 P0：占位入口已隐藏，卡面只保留「购买」；买不了的原因用卡内可见文字给出；
  * 4. 声音三级兜底（2026-12-08 标注）：有数值写 `+100dB`；档位写成 `+100` / `-100` 也写成分贝；
  *    只有「婉转声 / 粗嗓门」这种档位文字就原样显示（**不编数字**）；都没有才「—」。
  */
@@ -52,10 +52,10 @@ export interface MarketEggCardProps {
   own: boolean;
   /** 不能买的原因（按钮 title）。 */
   buyTitle?: string;
+  /** 买不了的原因：卡内可见文字（积分不足 / 自己的上架 / 已被下单 / 登录后购买）；可买时不传。 */
+  buyBlockedText?: string;
   busy?: boolean;
   onBuy: () => void;
-  /** 「加入购物车」占位回调：产品还没有购物车，页面只提示「购物车暂未开放」。 */
-  onAddToCart: () => void;
   /** 完整亲本数据（含个体三维）：亲本弹窗复用家园配窝卡 */
   parentDetails?: EggParentsInfo;
 }
@@ -209,9 +209,9 @@ export function MarketEggCard({
   ordered,
   own,
   buyTitle,
+  buyBlockedText,
   busy = false,
   onBuy,
-  onAddToCart,
   parentDetails,
 }: MarketEggCardProps): ReactElement {
   const cardRef = useMeasuredHeight();
@@ -257,7 +257,6 @@ export function MarketEggCard({
       parentCards.push({ key: 'father-name', gender: '公', pet: { key: 'father-name', gameId: null, name: parents.father, gender: '公', nature: '' } });
     }
   }
-  const onCart = onAddToCart;
   const onOpenParents = (): void => setParentsOpen(true);
 
   const rows: Array<[EggCardPart, string, string]> = [
@@ -369,18 +368,8 @@ export function MarketEggCard({
           data-part="acts"
           data-testid="market-egg-acts"
           style={styleOfPart('acts')}
-          className="flex w-full items-center justify-center gap-[6px]"
+          className="flex w-full flex-col items-center justify-center gap-[2px]"
         >
-          <Button
-            size="sm"
-            variant="secondary"
-            data-testid="market-cart"
-            disabled={ordered}
-            onClick={onCart}
-            className="!border-[#a7f3d0] !bg-[#ecfdf5] !px-2 !text-[11px] !font-semibold !text-[#047857] !whitespace-nowrap !min-h-[26px]"
-          >
-            <span data-testid="market-add-cart">加入购物车</span>
-          </Button>
           <Button
             size="sm"
             data-testid="market-buy"
@@ -393,6 +382,14 @@ export function MarketEggCard({
           >
             购买
           </Button>
+          {buyBlockedText ? (
+            <span
+              data-testid="market-buy-blocked"
+              className="max-w-[150px] text-center text-[9.5px] font-medium leading-[13px] text-rose-600"
+            >
+              {buyBlockedText}
+            </span>
+          ) : null}
         </div>
       </div>
 
