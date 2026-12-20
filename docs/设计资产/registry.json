@@ -1213,6 +1213,63 @@
         }
       ],
       "supersededBy": []
+    },
+    {
+      "id": "shelf-warehouse-2026-12-20-v2",
+      "title": "货架与备货仓库重制 v2 · 高密度卖家稿",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "v1（shelf-warehouse-2026-12-20）之上的高密度卖家原型修订：保留换蛋五项主导航/不新增主导航/不做统一蛋详情亲本标注/不新增批量改价/不可卖不进备货/仅卖家动作；在售改双列 135px 紧凑卖家卡（性格·体型·声音一行 chips、价格 21px、绿窝/自产、高重弱化行、卡内 36px 改价/下架），备货改单列 59–62px 行（38px 独立 checkbox、48×36 上架、上次定价小字）；计数合入子页签、提示条压单行、批量栏改常规流底部不遮列表；改价浮层摘要右侧补回非主操作「查看详情 ›」（沿用蛋仓只读，原型 toast 占位）；CSS/JS/绿窝/6 张奖牌全部内嵌，file:// 可开无外链。",
+      "remaining": "待用户审 v1→v2 密度修订并确认；确认前不改 src、不构建不部署、不覆盖 v1 链接。未定项见方案修订 §6（是否继续加密、查看详情落点、批量价是否预填、选择跨筛选保留等）。",
+      "files": [
+        {
+          "path": "docs/prototypes/shelf-warehouse-2026-12-20-v2.html",
+          "sha256": "c7cdd3dd5de658579175bf446587581eb1e2748aa0e43b9ec02c0a03d4dd792b"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/方案/货架与备货仓库-2026-12-20-v2-密度修订.md",
+          "detail": "v2 密度修订说明：用户 19:32 原话、v1 实测更正（备货 5/5 可见但仅 5 条）、v2 布局/触区/查看详情/自包含规则、AC-v2-1~11、自定取舍、回退与未定项。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/README.md",
+          "detail": "v2 实测 README：390/375 在售与备货首屏均 8/8 完整可见、无横向溢出、无坏图；v1→v2 对照；27 张截图清单；交互验证 190/190 与未定项。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/390-shelf.png",
+          "detail": "390×844 在售初始（无浮层）：双列 4 行 8 张紧凑卖家卡全部完整可见；每张 135px 高，首卡 top 227、末卡 bottom 785。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/375-shelf.png",
+          "detail": "375×812 在售初始：同样 8/8 完整可见，无横向溢出；单卡 174.5×135px。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/390-warehouse.png",
+          "detail": "390×844 备货初始：单列 8 行 w1–w8 完整可见，行高 59–62px；独立 checkbox、上次定价小字、48×36 上架按钮；页尾去向说明。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/375-warehouse.png",
+          "detail": "375×812 备货初始：同样 8/8 完整可见，无横向溢出。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/390-price.png",
+          "detail": "390 改价浮层：标题/当前价 45 分、摘要右侧非主操作「查看详情 ›」、输入 45 与快捷价、取消/保存 44px。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/390-batch.png",
+          "detail": "390 备货多选：已选 w1/w2 两颗；底部批量栏在常规流内（barTop=pageBottom=778）不覆盖列表，8/8 行仍完整可见。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/390-after-batch.png",
+          "detail": "390 批量上架 w1/w2 统一 45 分后的在售：在售 10 / 备货 6，toast「已上架 2 颗，售价 45 分」，w2/w3 同价出现在在售。"
+        },
+        {
+          "path": "docs/preview/shelf-2026-12-20-v2/v1-vs-v2-390-shelf.png",
+          "detail": "v1→v2 390×844 首屏密度对比（852×1000）：左 v1 在售 3 条、单列 141px 卡；右 v2 在售 8 条、双列 135px 卡。"
+        }
+      ],
+      "supersededBy": []
     }
   ],
   "attachments": [],
