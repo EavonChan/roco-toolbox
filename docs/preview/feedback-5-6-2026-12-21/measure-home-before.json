@@ -1,0 +1,89 @@
+{
+  "label": "before",
+  "delayMs": 600,
+  "requests": 4,
+  "requestTimelineMs": [
+    1015,
+    2566,
+    4064,
+    5565
+  ],
+  "steps": [
+    {
+      "name": "enter-1",
+      "visibleMs": 105,
+      "newHomePairRequests": 1,
+      "immediate": {
+        "section": true,
+        "capturedAt": "采集时间 2026/12/20 18:00:00",
+        "pairs": 2,
+        "loadingText": false,
+        "eggs": "有 1 枚蛋"
+      },
+      "settled": {
+        "section": true,
+        "capturedAt": "采集时间 2026/12/20 20:00:00 · rc 上报",
+        "pairs": 1,
+        "loadingText": false,
+        "eggs": "没有蛋"
+      }
+    },
+    {
+      "name": "re-enter-2",
+      "visibleMs": 45,
+      "newHomePairRequests": 1,
+      "immediate": {
+        "section": true,
+        "capturedAt": "采集时间 2026/12/20 18:00:00",
+        "pairs": 2,
+        "loadingText": false,
+        "eggs": "有 1 枚蛋"
+      },
+      "settled": {
+        "section": true,
+        "capturedAt": "采集时间 2026/12/20 20:00:00 · rc 上报",
+        "pairs": 1,
+        "loadingText": false,
+        "eggs": "没有蛋"
+      }
+    },
+    {
+      "name": "re-enter-3",
+      "visibleMs": 45,
+      "newHomePairRequests": 1,
+      "immediate": {
+        "section": true,
+        "capturedAt": "采集时间 2026/12/20 18:00:00",
+        "pairs": 2,
+        "loadingText": false,
+        "eggs": "有 1 枚蛋"
+      },
+      "settled": {
+        "section": true,
+        "capturedAt": "采集时间 2026/12/20 20:00:00 · rc 上报",
+        "pairs": 1,
+        "loadingText": false,
+        "eggs": "没有蛋"
+      }
+    },
+    {
+      "name": "re-enter-4",
+      "visibleMs": 42,
+      "newHomePairRequests": 1,
+      "immediate": {
+        "section": true,
+        "capturedAt": "采集时间 2026/12/20 18:00:00",
+        "pairs": 2,
+        "loadingText": false,
+        "eggs": "有 1 枚蛋"
+      },
+      "settled": {
+        "section": true,
+        "capturedAt": "采集时间 2026/12/20 20:00:00 · rc 上报",
+        "pairs": 1,
+        "loadingText": false,
+        "eggs": "没有蛋"
+      }
+    }
+  ]
+}
