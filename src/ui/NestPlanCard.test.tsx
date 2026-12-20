@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   type NestPairing,
   type NestPet,
@@ -14,6 +15,10 @@ import { resetNestPicksForTest } from './nestPicksStore';
 beforeEach(() => {
   localStorage.clear();
   resetNestPicksForTest();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 const nestPet = (key: string, name: string): NestPet => ({
@@ -119,6 +124,241 @@ describe('配对卡片颜色 / 位置', () => {
     const cards = screen.getAllByTestId('breed-suggestion');
     expect(cards[0]).toHaveTextContent('盒子1 第1位');
     expect(cards[0]).not.toHaveTextContent('账号甲');
+  });
+});
+
+/**
+ * 2026-12-19 用户口径：种公建议也补上和「配窝建议」同级的「一公二母」分组，
+ * 并且之前提到的要求（一行三张、竖屏背包竖屏卡、无文案卡头、子代性格/声音贴合母本不换行、
+ * 压缩名字、整组勾选、收起右栏保持页签）都同样适用。
+ */
+describe('种公推荐 · 一公二母同级分组（2026-12-19）', () => {
+  const male = (key: string, name: string, box: string): NestPet => ({
+    ...nestPet(key, name),
+    gender: '公',
+    box,
+  });
+  const female = (key: string, name: string, box: string): NestPet => ({
+    ...nestPet(key, name),
+    gender: '母',
+    box,
+    voiceDb: 100,
+  });
+  const stud = male('s-stud', '蒲公英', '盒子01 第30位');
+  const motherA = female('s-ma', '梦游_穿星星睡衣的样子', '盒子13 第24位');
+  const motherB = female('s-mb', '波波螺_被污染的样子', '盒子10 第9位');
+  const motherC = female('s-mc', '水滴蛇', '盒子03 第2位');
+
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+  const setLandscapeMatch = (landscape: boolean): void => {
+    window.matchMedia = ((query: string) => ({
+      matches: landscape && query === '(orientation: landscape)',
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  };
+  const renderPlan = (pairings: NestPairing[]) =>
+    render(<NestPlanCard plans={[planOf(pairings)]} />);
+
+  test('「一公二母」是配窝建议右侧的同级页签：顺序 / 计数按组算，默认不显示', () => {
+    renderPlan([
+      pairingOf(motherA, stud, { natureName: '聪明', expectedValue: 3 }),
+      pairingOf(motherB, stud, { natureName: '开朗', expectedValue: 2 }),
+    ]);
+    const tabs = within(screen.getByTestId('stud-tabs'));
+    const labels = tabs.getAllByRole('button').map((button) => button.textContent);
+    expect(labels[0]).toMatch(/^配窝建议/);
+    expect(labels[1]).toMatch(/^一公二母/);
+    expect(labels[2]).toMatch(/^低概率/);
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议1');
+    expect(screen.getByTestId('stud-tab-duo')).toHaveTextContent('一公二母1');
+    expect(screen.queryByTestId('stud-duo-card')).toBeNull();
+    expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(1);
+  });
+
+  test('一行三张卡（母-公-母）：种公只画一次；无「一公二母 / 共用种公」文案；卡头贴合母本不换行；横屏名字用压缩名', () => {
+    setLandscapeMatch(true);
+    renderPlan([
+      pairingOf(motherA, stud, { natureName: '聪明', expectedValue: 3 }),
+      pairingOf(motherB, stud, { natureName: '开朗', expectedValue: 2 }),
+    ]);
+    fireEvent.click(screen.getByTestId('stud-tab-duo'));
+    expect(screen.getByTestId('stud-tab-duo')).toHaveAttribute('aria-pressed', 'true');
+    const card = screen.getByTestId('stud-duo-card');
+    expect(card).not.toHaveTextContent('一公二母');
+    expect(card).not.toHaveTextContent('共用种公');
+    expect(card).not.toHaveTextContent('1 只 · 配 2 只母本');
+
+    const grid = within(card).getByTestId('stud-duo-cards');
+    expect(grid.className).toContain('grid-cols-3');
+    const petCards = within(grid).getAllByTestId('breed-pet-card');
+    expect(petCards).toHaveLength(3);
+    for (const petCard of petCards) expect(petCard.parentElement).toBe(grid);
+    const names = petCards.map((petCard) => petCard.querySelector('h4'));
+    expect(names.map((node) => node?.textContent)).toEqual(['梦游', '蒲公英', '波波螺·被污染']);
+    expect(names[0]?.getAttribute('title')).toBe('梦游_穿星星睡衣的样子');
+    expect(names[2]?.getAttribute('title')).toBe('波波螺_被污染的样子');
+    // 种公只画一次：三张里只有中间那张是公
+    expect(petCards.filter((petCard) => petCard.textContent?.includes('蒲公英'))).toHaveLength(1);
+
+    // 子代性格 / 声音卡头：两只母本各一条，同处卡片上方一行，左左 / 右右贴合且不换行
+    const heads = within(card).getAllByTestId('pairing-head');
+    expect(heads).toHaveLength(2);
+    expect(heads[0]).toHaveTextContent('30%聪明♂');
+    expect(heads[1]).toHaveTextContent('30%开朗♂');
+    for (const head of heads) {
+      expect(head).toHaveTextContent('100dB');
+      expect(head.className).toContain('flex-nowrap');
+      expect(head.className).toContain('whitespace-nowrap');
+    }
+    const headA = within(card).getByTestId('stud-duo-mother-a-head');
+    const headB = within(card).getByTestId('stud-duo-mother-b-head');
+    expect(headA.nextElementSibling).toBe(headB);
+    expect(within(headA).getByTestId('pairing-head').className).not.toContain('justify-end');
+    expect(within(headB).getByTestId('pairing-head').className).toContain('justify-end');
+  });
+
+  test('整组一个占窝圆圈：勾一次 3 窝（2 母 + 共用 1 公），与配窝建议里的共用种公卡双向同步', () => {
+    renderPlan([
+      pairingOf(motherA, stud, { natureName: '聪明', expectedValue: 3 }),
+      pairingOf(motherB, stud, { natureName: '开朗', expectedValue: 2 }),
+    ]);
+    fireEvent.click(screen.getByTestId('stud-tab-duo'));
+    const card = screen.getByTestId('stud-duo-card');
+    fireEvent.click(within(card).getByTestId('nest-pick'));
+    expect(within(card).getByTestId('nest-pick')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('breed-account-name')).toHaveTextContent('用 3/11 个窝');
+
+    fireEvent.click(screen.getByTestId('stud-tab-high'));
+    const shared = screen.getByTestId('breed-suggestion');
+    expect(shared).toHaveAttribute('data-layout', 'shared-stud');
+    expect(shared).toHaveAttribute('data-picked', 'true');
+    // 在配窝建议里取消共用种公，再切回一公二母也同步为未勾
+    fireEvent.click(within(shared).getByTestId('nest-pick'));
+    expect(screen.getByTestId('breed-account-name')).toHaveTextContent('用 0/11 个窝');
+    fireEvent.click(screen.getByTestId('stud-tab-duo'));
+    expect(
+      within(screen.getByTestId('stud-duo-card')).getByTestId('nest-pick'),
+    ).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('同一只种公 3 只母本：只并前两只成一组，落单的仍留在配窝建议的共用种公卡里', () => {
+    setLandscapeMatch(true);
+    renderPlan([
+      pairingOf(motherA, stud, { natureName: '聪明', expectedValue: 3 }),
+      pairingOf(motherB, stud, { natureName: '开朗', expectedValue: 2 }),
+      pairingOf(motherC, stud, { natureName: '固执', expectedValue: 1 }),
+    ]);
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议1');
+    expect(screen.getByTestId('stud-tab-duo')).toHaveTextContent('一公二母1');
+    fireEvent.click(screen.getByTestId('stud-tab-duo'));
+    const card = screen.getByTestId('stud-duo-card');
+    expect(
+      within(card)
+        .getAllByTestId('breed-pet-card')
+        .map((petCard) => petCard.querySelector('h4')?.textContent),
+    ).toEqual(['梦游', '蒲公英', '波波螺·被污染']);
+    expect(card).not.toHaveTextContent('水滴蛇');
+    fireEvent.click(screen.getByTestId('stud-tab-high'));
+    expect(screen.getByTestId('breed-suggestion')).toHaveTextContent('水滴蛇');
+  });
+
+  test('竖屏三张改用精灵背包竖屏同款卡（pet-card-portrait），底部个体三维、不写账号名', () => {
+    setLandscapeMatch(false);
+    const motherWithIvs = {
+      ...motherA,
+      individualBonuses: [
+        { name: '物攻', value: 10 },
+        { name: '生命', value: 8 },
+      ],
+    };
+    renderPlan([
+      pairingOf(motherWithIvs, stud, { natureName: '聪明', expectedValue: 3 }),
+      pairingOf(motherB, stud, { natureName: '开朗', expectedValue: 2 }),
+    ]);
+    fireEvent.click(screen.getByTestId('stud-tab-duo'));
+    const card = screen.getByTestId('stud-duo-card');
+    const grid = within(card).getByTestId('stud-duo-cards');
+    expect(grid.className).toContain('grid-cols-3');
+    const portraitCards = within(grid).getAllByTestId('pet-card');
+    expect(portraitCards).toHaveLength(3);
+    for (const petCard of portraitCards) {
+      expect(petCard.className).toContain('pet-card-portrait');
+      expect(petCard.parentElement).toBe(grid);
+    }
+    expect(portraitCards.map((petCard) => petCard.getAttribute('aria-label'))).toEqual([
+      '梦游_穿星星睡衣的样子',
+      '蒲公英',
+      '波波螺_被污染的样子',
+    ]);
+    expect(portraitCards[0]).toHaveTextContent('物攻+10');
+    expect(portraitCards[0]).toHaveTextContent('生命+8');
+    expect(portraitCards[0]).not.toHaveTextContent('账号甲');
+    expect(portraitCards[0]).toHaveTextContent('盒子13 第24位');
+    expect(within(grid).queryAllByTestId('breed-pet-card')).toHaveLength(0);
+    for (const head of within(card).getAllByTestId('pairing-head')) {
+      expect(head.className).toContain('flex-nowrap');
+    }
+  });
+
+  test('学院 1:2 的三只卡不算普通一公二母：一公二母 0 组，仍原样留在配窝建议', () => {
+    const academy = male('s-ac', '鸭吉吉', '学院窝');
+    const academyPairing = (mother: NestPet): NestPairing =>
+      pairingOf(mother, academy, {
+        tier: 'academy',
+        academyParent: academy,
+        partner: mother,
+        natureName: '固执',
+        natureChance: 1,
+      });
+    renderPlan([academyPairing(female('am1', '粉星仔', '盒子02 第1位')), academyPairing(female('am2', '豆丁鱼', '盒子04 第3位'))]);
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议1');
+    expect(screen.getByTestId('stud-tab-duo')).toHaveTextContent('一公二母0');
+    fireEvent.click(screen.getByTestId('stud-tab-duo'));
+    expect(screen.getByTestId('stud-empty')).toHaveTextContent('本号没有「一公二母」的种公配窝建议');
+  });
+
+  test('收起/展开右栏重挂载时，种公侧的一公二母、低概率页签也不回到配窝建议（页签状态由看板持有）', () => {
+    const pairings = [
+      pairingOf(motherA, stud, { natureName: '聪明', expectedValue: 3 }),
+      pairingOf(motherB, stud, { natureName: '开朗', expectedValue: 2 }),
+    ];
+    function StudHost({ collapsed }: { collapsed: boolean }) {
+      const [tab, setTab] = useState<'high' | 'duo' | 'low'>('high');
+      return (
+        <NestPlanCard
+          key={collapsed ? 'collapsed' : 'open'}
+          plans={[planOf(pairings)]}
+          studTab={tab}
+          onStudTabChange={setTab}
+        />
+      );
+    }
+    const { rerender } = render(<StudHost collapsed={false} />);
+    fireEvent.click(screen.getByTestId('stud-tab-duo'));
+    expect(screen.getByTestId('stud-tab-duo')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('stud-duo-card')).toBeTruthy();
+
+    rerender(<StudHost collapsed />);
+    expect(screen.getByTestId('stud-tab-duo')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('stud-duo-card')).toBeTruthy();
+    expect(screen.queryByTestId('breed-suggestion')).toBeNull();
+
+    rerender(<StudHost collapsed={false} />);
+    expect(screen.getByTestId('stud-tab-duo')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('stud-tab-low'));
+    expect(screen.getByTestId('stud-tab-low')).toHaveAttribute('aria-pressed', 'true');
+    rerender(<StudHost collapsed />);
+    expect(screen.getByTestId('stud-tab-low')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('stud-empty')).toHaveTextContent('没有低概率种公配对');
   });
 });
 describe('NestPlanCard（配窝建议的行合并规则）', () => {
@@ -1224,12 +1464,37 @@ describe('宽横屏两栏共用一份窝数（R2-P1-02）', () => {
   });
 });
 
+/** 可手动触发的 IntersectionObserver mock（模拟滚动到底加载下一批） */
+function stubIntersectionObserver() {
+  type Pending = { target: Element; notify: (entry: Partial<IntersectionObserverEntry>) => void };
+  const pending: Pending[] = [];
+  class MockIntersectionObserver {
+    private readonly callback: IntersectionObserverCallback;
+    constructor(callback: IntersectionObserverCallback) { this.callback = callback; }
+    observe(target: Element) {
+      pending.push({
+        target,
+        notify: (entry) =>
+          this.callback(
+            [{ ...entry, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          ),
+      });
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+  return pending;
+}
+
 /**
- * 配窝建议默认 5 条 + 「显示全部」展开（2026-11-24 用户口径）：
- * 两个页签都先放 5 条，点按钮一次多放 20 条，避免一进来就铺几十张卡。
+ * 配窝建议默认 5 条 + 滚动到底懒加载一页（2026-12-18 用户口径：去掉「显示更多 +20 条」按钮）：
+ * 两个页签都先放 5 条，哨兵进入视口就自动多放 20 条，避免一进来就铺几十张卡。
  */
-describe('配窝建议渐进展开（2026-11-24）', () => {
-  test('种公推荐默认 5 条，每次「显示更多 +20 条」，最后「显示全部」', () => {
+describe('配窝建议懒加载（2026-11-24 引入 / 2026-12-18 改为滚动触发）', () => {
+  test('种公推荐默认 5 条，哨兵进入视口自动加载，直到全部', () => {
+    const pending = stubIntersectionObserver();
     const pairings = Array.from({ length: 30 }, (_, index) => ({
       mother: { ...nestPet(`m${index}`, `母${index}`), gender: '母' as const },
       father: { ...nestPet(`f${index}`, `公${index}`), gender: '公' as const },
@@ -1239,19 +1504,21 @@ describe('配窝建议渐进展开（2026-11-24）', () => {
 
     expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(5);
     expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议30');
-    const more = screen.getByTestId('stud-show-more');
-    expect(more).toHaveTextContent('显示更多 +20 条');
-
-    fireEvent.click(more);
-    expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(25);
-    expect(screen.getByTestId('stud-show-more')).toHaveTextContent('显示全部 5 条');
-
-    fireEvent.click(screen.getByTestId('stud-show-more'));
-    expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(30);
     expect(screen.queryByTestId('stud-show-more')).toBeNull();
+    const sentinel = pending.find((p) => (p.target as HTMLElement).dataset?.testid === 'stud-lazy-sentinel');
+    expect(sentinel).toBeDefined();
+    expect(screen.getByTestId('stud-lazy-sentinel')).toBeTruthy();
+
+    act(() => sentinel!.notify({ isIntersecting: true }));
+    expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(25);
+
+    act(() => sentinel!.notify({ isIntersecting: true }));
+    expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(30);
+    expect(screen.queryByTestId('stud-lazy-sentinel')).toBeNull();
   });
 
-  test('母本缺口默认 5 条，点「显示全部 N 条」展开剩余', () => {
+  test('母本缺口默认 5 条，哨兵触发后自动展开剩余', () => {
+    const pending = stubIntersectionObserver();
     const tasks: MotherNestTask[] = Array.from({ length: 6 }, (_, index) => ({
       account: '账号甲',
       grade: '大婉',
@@ -1292,13 +1559,14 @@ describe('配窝建议渐进展开（2026-11-24）', () => {
 
     expect(screen.getAllByTestId('mother-task')).toHaveLength(5);
     expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('配窝建议6');
-    const more = screen.getByTestId('mother-show-more');
-    expect(more).toHaveTextContent('显示全部 1 条');
+    expect(screen.queryByTestId('mother-show-more')).toBeNull();
+    const sentinel = pending.find((p) => (p.target as HTMLElement).dataset?.testid === 'mother-lazy-sentinel');
+    expect(sentinel).toBeDefined();
 
-    fireEvent.click(more);
+    act(() => sentinel!.notify({ isIntersecting: true }));
 
     expect(screen.getAllByTestId('mother-task')).toHaveLength(6);
-    expect(screen.queryByTestId('mother-show-more')).toBeNull();
+    expect(screen.queryByTestId('mother-lazy-sentinel')).toBeNull();
   });
 });
 
@@ -1415,5 +1683,473 @@ describe('家园卡三维渲染兜底', () => {
     expect(screen.getByTestId('breed-pet-stat-1')).toHaveTextContent('速度+10');
     expect(screen.getByTestId('breed-pet-stat-2').textContent).toBe('');
     expect(screen.getByTestId('breed-pet-stats').getAttribute('title')).toBeNull();
+  });
+});
+
+describe('看板横屏母本高概率列表的两列网格（2026-12-19 回归）', () => {
+  test('横屏时配窝卡直接作为 mother-high 的网格项，不被单一包裹层挤成一列', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(orientation: landscape)',
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const mother = { ...nestPet('hm', '喵喵'), gender: '母' as const, nature: '开朗', voiceDb: 97 };
+      const father = { ...nestPet('hf', '喵喵'), gender: '公' as const, nature: '踏实' };
+      const makePairing = (index: number): MotherNestPairing => ({
+        account: '账号甲',
+        grade: '大婉' as const,
+        eggGameId: 3001 + index,
+        eggName: `蛋${index}`,
+        groupIds: [6, 9],
+        recommendedNatures: ['踏实'],
+        mother: { ...mother, key: `hm${index}`, name: `母${index}` },
+        father: { ...father, key: `hf${index}`, name: `公${index}` },
+        natureChance: 0.3,
+        femaleChance: 0.5,
+        motherGain: 0.15,
+        studGain: 0.6,
+        expectedValue: 0.75,
+        sameSpecies: true,
+        nestsNeeded: 2,
+      });
+      const motherSuggestions = new Map([
+        [
+          '账号甲',
+          {
+            gapCount: 3,
+            pairings: [makePairing(0), makePairing(1), makePairing(2)],
+            tasks: [],
+            helps: [],
+            nestsUsed: 6,
+          },
+        ],
+      ]);
+      render(
+        <NestPlanCard
+          plans={[planOf([])]}
+          motherSuggestions={motherSuggestions}
+          section="mothers"
+        />,
+      );
+      const grid = screen.getByTestId('mother-high');
+      const cards = within(grid).getAllByTestId('mother-pairing');
+      expect(cards).toHaveLength(3);
+      // 两列网格靠直接子项分列：卡片若被整个包进一个 div，网格只剩一格 → 收起右栏时两列变一列
+      for (const card of cards) expect(card.parentElement).toBe(grid);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
+
+/**
+ * 2026-12-19 用户口径：母本缺口在「配窝建议」右侧新增同级分组「一公二母」——
+ * 一只种公能补两个母本缺口；一组一行三张卡（母-公-母），种公只画一次。
+ */
+describe('母本缺口 · 一公二母同级分组（2026-12-19）', () => {
+  const duoMother = (key: string, name: string, voiceDb = 97): NestPet => ({
+    ...nestPet(key, name),
+    gender: '母' as const,
+    nature: '开朗',
+    voiceDb,
+  });
+  const duoFather = (key = 'df', name = '公兽'): NestPet => ({
+    ...nestPet(key, name),
+    gender: '公' as const,
+    nature: '踏实',
+    voiceDb: 100,
+  });
+  const duoPairing = (
+    mother: NestPet,
+    father: NestPet,
+    eggGameId: number,
+  ): MotherNestPairing => ({
+    account: '账号甲',
+    grade: '大婉' as const,
+    eggGameId,
+    eggName: mother.name,
+    groupIds: [6, 9],
+    recommendedNatures: ['踏实'],
+    mother,
+    father,
+    natureChance: 0.3,
+    femaleChance: 0.5,
+    motherGain: 0.15,
+    studGain: 0.6,
+    expectedValue: 0.75,
+    sameSpecies: true,
+    nestsNeeded: 2,
+  });
+  const renderWithSuggestions = (
+    suggestions: {
+      pairings: MotherNestPairing[];
+      tasks: MotherNestTask[];
+    },
+  ) =>
+    render(
+      <NestPlanCard
+        plans={[planOf([])]}
+        section="mothers"
+        motherSuggestions={
+          new Map([
+            [
+              '账号甲',
+              {
+                gapCount: suggestions.pairings.length + suggestions.tasks.length,
+                pairings: suggestions.pairings,
+                tasks: suggestions.tasks,
+                helps: [],
+                nestsUsed: 0,
+              },
+            ],
+          ])
+        }
+      />,
+    );
+
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+  /** 控制 useLandscape()：竖屏（默认 jsdom）走精灵背包竖屏卡，横屏走配窝紧凑卡 */
+  const setLandscapeMatch = (landscape: boolean): void => {
+    window.matchMedia = ((query: string) => ({
+      matches: landscape && query === '(orientation: landscape)',
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  };
+
+  test('「一公二母」是配窝建议右侧的同级页签，默认不显示，计数按组算', () => {
+    const father = duoFather();
+    renderWithSuggestions({
+      pairings: [
+        duoPairing(duoMother('m1', '母甲'), father, 3001),
+        duoPairing(duoMother('m2', '母乙'), father, 3002),
+        duoPairing(duoMother('m3', '母丙'), duoFather('df2', '公二'), 3003),
+      ],
+      tasks: [],
+    });
+
+    const tabs = within(screen.getByTestId('mother-tabs'));
+    const labels = tabs.getAllByRole('button').map((button) => button.textContent);
+    expect(labels[0]).toMatch(/^配窝建议/);
+    expect(labels[1]).toMatch(/^一公二母/);
+    expect(labels[2]).toMatch(/^低概率/);
+    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('配窝建议3');
+    // 同一只种公的 2 个母本缺口并成 1 组；单独的父本不算「一公二母」
+    expect(screen.getByTestId('mother-tab-duo')).toHaveTextContent('一公二母1');
+    // 默认仍停在配窝建议：原来的逐条卡片不变，新分组不抢默认视角
+    expect(screen.queryByTestId('mother-duo')).toBeNull();
+    expect(screen.getAllByTestId('mother-pairing')).toHaveLength(3);
+  });
+
+  test('一公二母一组一行三张精灵卡（母-公-母），种公只画一次，两只母本各带自己的概率卡头', () => {
+    setLandscapeMatch(true);
+    const father = duoFather();
+    renderWithSuggestions({
+      pairings: [
+        duoPairing(duoMother('m1', '母甲'), father, 3001),
+        duoPairing(duoMother('m2', '母乙'), father, 3002),
+      ],
+      tasks: [],
+    });
+
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+
+    expect(screen.getByTestId('mother-tab-duo')).toHaveAttribute('aria-pressed', 'true');
+    const duoRoot = screen.getByTestId('mother-duo');
+    const cards = within(duoRoot).getAllByTestId('mother-duo-card');
+    expect(cards).toHaveLength(1);
+    const card = cards[0];
+    // 2026-12-19 用户口径：配窝卡片里不再写「一公二母…」那一行文案（分组名在页签上）
+    expect(within(card).queryByTestId('mother-duo-chip')).toBeNull();
+    expect(within(card).queryByTestId('mother-duo-head')).toBeNull();
+    expect(card).not.toHaveTextContent('一公二母');
+    expect(card).not.toHaveTextContent('1 只种公 · 补 2 个母本缺口');
+    const grid = within(card).getByTestId('mother-duo-cards');
+    // 三张精灵卡是同一个三列网格的直接子项：CSS 上就是一行三张
+    expect(grid.className).toContain('grid-cols-3');
+    const petCards = within(grid).getAllByTestId('breed-pet-card');
+    expect(petCards).toHaveLength(3);
+    for (const petCard of petCards) expect(petCard.parentElement).toBe(grid);
+    // 顺序：母-公-母；公只出现一次
+    expect(petCards.map((petCard) => petCard.querySelector('h4')?.textContent)).toEqual([
+      '母甲',
+      '公兽',
+      '母乙',
+    ]);
+    // 种公只画一次：三张精灵卡里只有中间那张是公
+    expect(petCards.filter((petCard) => petCard.textContent?.includes('公兽'))).toHaveLength(1);
+    // 两只母本各自的卡头都还在：15%踏实♀ / 98dB（97 与 100 的平均）
+    const heads = within(card).getAllByTestId('mother-pairing-head');
+    expect(heads).toHaveLength(2);
+    for (const head of heads) {
+      expect(head).toHaveTextContent('15%踏实♀');
+      expect(head).toHaveTextContent('98dB');
+      // 子代性格 / 声音不得换行
+      expect(head.className).toContain('flex-nowrap');
+      expect(head.className).toContain('whitespace-nowrap');
+    }
+    // 左母本卡头左对齐、右母本卡头右对齐，各自贴着自己的卡片；两行分开，各自整行
+    const headA = within(card).getByTestId('mother-duo-mother-a-head');
+    const headB = within(card).getByTestId('mother-duo-mother-b-head');
+    expect(headA.nextElementSibling).toBe(headB);
+    expect(within(headA).getByTestId('mother-pairing-head').className).not.toContain('justify-end');
+    expect(within(headB).getByTestId('mother-pairing-head').className).toContain('justify-end');
+    expect(within(card).getByTestId('mother-duo-action')).toHaveTextContent('本号自己配');
+    // 原「配窝建议」页签里的两条线还在，不被新分组吞掉
+    fireEvent.click(screen.getByTestId('mother-tab-high'));
+    expect(screen.getAllByTestId('mother-pairing')).toHaveLength(2);
+  });
+
+  test('竖屏三张摆不下：改用精灵背包竖屏同款卡片（pet-card-portrait），仍是一行三张', () => {
+    setLandscapeMatch(false);
+    const father = duoFather();
+    const motherWithIvs = {
+      ...duoMother('m1', '母甲'),
+      individualBonuses: [
+        { name: '物攻', value: 10 },
+        { name: '生命', value: 8 },
+      ],
+    };
+    const secondWithIvs = {
+      ...duoMother('m2', '母乙'),
+      individualBonuses: [{ name: '速度', value: 10 }],
+    };
+    renderWithSuggestions({
+      pairings: [
+        duoPairing(motherWithIvs, father, 3001),
+        duoPairing(secondWithIvs, father, 3002),
+      ],
+      tasks: [],
+    });
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+
+    const card = screen.getByTestId('mother-duo-card');
+    const grid = within(card).getByTestId('mother-duo-cards');
+    expect(grid.className).toContain('grid-cols-3');
+    const portraitCards = within(grid).getAllByTestId('pet-card');
+    expect(portraitCards).toHaveLength(3);
+    for (const petCard of portraitCards) {
+      expect(petCard.className).toContain('pet-card-portrait');
+      expect(petCard.parentElement).toBe(grid);
+    }
+    // 顺序仍是 母-公-母，物种 / 盒位 / 奖牌等数据照常落到背包卡上
+    expect(portraitCards.map((petCard) => petCard.getAttribute('aria-label'))).toEqual([
+      '母甲',
+      '公兽',
+      '母乙',
+    ]);
+    // 2026-12-19 用户口径：背包竖屏卡底部「账号名换成个体」——写个体三维，不写账号名
+    expect(portraitCards[0]).toHaveTextContent('物攻+10');
+    expect(portraitCards[0]).toHaveTextContent('生命+8');
+    expect(portraitCards[0]).not.toHaveTextContent('账号甲');
+    expect(portraitCards[0]).toHaveTextContent('盒子1 第1位');
+    expect(portraitCards[2]).toHaveTextContent('速度+10');
+    expect(portraitCards[2]).not.toHaveTextContent('账号甲');
+    expect(within(portraitCards[0]).getByTestId('pet-card-gender')).toHaveTextContent('♀');
+    expect(within(portraitCards[1]).getByTestId('pet-card-gender')).toHaveTextContent('♂');
+    expect(within(portraitCards[0]).getByTestId('pet-card-voice')).toHaveTextContent('97dB');
+    // 这三个位置不再画横屏配窝紧凑卡
+    expect(within(grid).queryAllByTestId('breed-pet-card')).toHaveLength(0);
+    // 两只母本的卡头还在
+    expect(within(card).getAllByTestId('mother-pairing-head')).toHaveLength(2);
+    for (const head of within(card).getAllByTestId('mother-pairing-head')) {
+      expect(head.className).toContain('flex-nowrap');
+    }
+  });
+
+  test('横屏一公二母三卡的精灵名字复用精灵背包同款压缩名（compactPetName），完整名留在 title', () => {
+    setLandscapeMatch(true);
+    const father = duoFather();
+    renderWithSuggestions({
+      pairings: [
+        duoPairing(duoMother('m1', '梦游_穿星星睡衣的样子'), father, 3001),
+        duoPairing(duoMother('m2', '波波螺_被污染的样子'), father, 3002),
+      ],
+      tasks: [],
+    });
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+    const grid = within(screen.getByTestId('mother-duo-card')).getByTestId('mother-duo-cards');
+    const names = within(grid)
+      .getAllByTestId('breed-pet-card')
+      .map((petCard) => petCard.querySelector('h4'));
+    // 超过 7 字的长形态名退到基础名；7 字以内的保留「基础名·形态」
+    expect(names[0]).toHaveTextContent('梦游');
+    expect(names[0]).not.toHaveTextContent('穿星星');
+    expect(names[0]?.getAttribute('title')).toBe('梦游_穿星星睡衣的样子');
+    expect(names[2]).toHaveTextContent('波波螺·被污染');
+    expect(names[2]?.getAttribute('title')).toBe('波波螺_被污染的样子');
+  });
+
+  test('组上一次勾选整组 3 个窝位，并与配窝建议页签的占窝状态同步', () => {
+    const father = duoFather();
+    renderWithSuggestions({
+      pairings: [
+        duoPairing(duoMother('m1', '母甲'), father, 3001),
+        duoPairing(duoMother('m2', '母乙'), father, 3002),
+      ],
+      tasks: [],
+    });
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+
+    const card = screen.getByTestId('mother-duo-card');
+    const pick = within(card).getByTestId('nest-pick');
+    expect(pick).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(pick);
+    expect(within(card).getByTestId('nest-pick')).toHaveAttribute('aria-checked', 'true');
+    // 2 只母本 + 共用 1 只种公 = 3 个窝位（种公只算一次）
+    expect(screen.getByTestId('breed-account-name')).toHaveTextContent('用 3/11 个窝');
+
+    // 切回配窝建议：同两条线都已勾上
+    fireEvent.click(screen.getByTestId('mother-tab-high'));
+    const pairs = screen.getAllByTestId('mother-pairing');
+    expect(pairs).toHaveLength(2);
+    for (const pair of pairs) expect(pair).toHaveAttribute('data-picked', 'true');
+
+    // 回到一公二母取消整组
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+    fireEvent.click(within(screen.getByTestId('mother-duo-card')).getByTestId('nest-pick'));
+    expect(screen.getByTestId('breed-account-name')).toHaveTextContent('用 0/11 个窝');
+    expect(within(screen.getByTestId('mother-duo-card')).getByTestId('nest-pick')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+
+  test('同一只种公对应 3 个母本缺口：只并前两个，落单的留在配窝建议不丢', () => {
+    setLandscapeMatch(true);
+    const father = duoFather();
+    renderWithSuggestions({
+      pairings: [
+        duoPairing(duoMother('m1', '母甲'), father, 3001),
+        duoPairing(duoMother('m2', '母乙'), father, 3002),
+        duoPairing(duoMother('m3', '母丙'), father, 3003),
+      ],
+      tasks: [],
+    });
+    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('配窝建议3');
+    expect(screen.getByTestId('mother-tab-duo')).toHaveTextContent('一公二母1');
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+    const cards = screen.getAllByTestId('mother-duo-card');
+    expect(cards).toHaveLength(1);
+    expect(
+      within(cards[0])
+        .getAllByTestId('breed-pet-card')
+        .map((petCard) => petCard.querySelector('h4')?.textContent),
+    ).toEqual(['母甲', '公兽', '母乙']);
+    expect(screen.getByTestId('mother-duo')).not.toHaveTextContent('母丙');
+    // 落单的母丙仍只在配窝建议里出现
+    fireEvent.click(screen.getByTestId('mother-tab-high'));
+    expect(screen.getAllByTestId('mother-pairing')).toHaveLength(3);
+    expect(screen.getByTestId('mother-high')).toHaveTextContent('母丙');
+  });
+
+  test('跨号传蛋同一只种公补两个母本缺口：也并成一组三张卡，底部写传给谁', () => {
+    setLandscapeMatch(true);
+    const father = { ...duoFather(), account: '账号乙' };
+    const task = (motherName: string, eggGameId: number, motherKey: string): MotherNestTask => ({
+      account: '账号甲',
+      grade: '大婉' as const,
+      eggGameId,
+      eggName: motherName,
+      groupIds: [6],
+      recommendedNatures: ['踏实'],
+      sourceAccount: '账号乙',
+      mother: { ...duoMother(motherKey, motherName), account: '账号乙' },
+      father,
+      natureChance: 0.6,
+      femaleChance: 0.5,
+      chance: 0.3,
+      sameSpecies: false,
+    });
+    renderWithSuggestions({
+      pairings: [],
+      tasks: [task('母甲', 3001, 'tm1'), task('母乙', 3002, 'tm2')],
+    });
+    // 默认停在出蛋号账号乙
+    expect(screen.getByTestId('breed-account-name')).toHaveTextContent('账号乙');
+    expect(screen.getByTestId('mother-tab-duo')).toHaveTextContent('一公二母1');
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+    const card = screen.getByTestId('mother-duo-card');
+    expect(
+      within(card)
+        .getAllByTestId('breed-pet-card')
+        .map((petCard) => petCard.querySelector('h4')?.textContent),
+    ).toEqual(['母甲', '公兽', '母乙']);
+    expect(within(card).getByTestId('mother-duo-action')).toHaveTextContent('传给 账号甲');
+    // 跨号卡头沿用原来的口径：不写「合计」
+    for (const head of within(card).getAllByTestId('mother-task-head')) {
+      expect(head).toHaveTextContent('15%踏实♀');
+      expect(head).not.toHaveTextContent('合计');
+    }
+    fireEvent.click(within(card).getByTestId('nest-pick'));
+    // 出蛋号（空壳方案，没有 nestsTotal）勾整组 = 2 只母本 + 共用 1 只种公 = 3 个窝位
+    expect(screen.getByTestId('breed-account-name')).toHaveTextContent('用 3 个窝');
+  });
+
+  test('收起/展开右栏重挂载时，一公二母、低概率页签不回到配窝建议（页签状态由看板持有）', () => {
+    const father = duoFather();
+    const suggestions = new Map([
+      [
+        '账号甲',
+        {
+          gapCount: 2,
+          pairings: [
+            duoPairing(duoMother('m1', '母甲'), father, 3001),
+            duoPairing(duoMother('m2', '母乙'), father, 3002),
+          ],
+          tasks: [],
+          helps: [],
+          nestsUsed: 0,
+        },
+      ],
+    ]);
+    function Host({ collapsed }: { collapsed: boolean }) {
+      const [tab, setTab] = useState<'high' | 'duo' | 'low'>('high');
+      return (
+        <NestPlanCard
+          key={collapsed ? 'collapsed' : 'open'}
+          plans={[planOf([])]}
+          section="mothers"
+          motherSuggestions={suggestions}
+          motherTab={tab}
+          onMotherTabChange={setTab}
+        />
+      );
+    }
+    const { rerender } = render(<Host collapsed={false} />);
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+    expect(screen.getByTestId('mother-tab-duo')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('mother-duo')).toBeTruthy();
+
+    // 模拟收起右栏：看板把配窝面板换到主区，NestPlanCard 重挂载
+    rerender(<Host collapsed />);
+    expect(screen.getByTestId('mother-tab-duo')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('mother-tab-duo')).toHaveTextContent('一公二母1');
+    expect(screen.getByTestId('mother-duo')).toBeTruthy();
+    expect(screen.getAllByTestId('mother-duo-card')).toHaveLength(1);
+
+    // 展开右栏回来仍停在一公二母；切低概率再收起也不回配窝建议
+    rerender(<Host collapsed={false} />);
+    expect(screen.getByTestId('mother-tab-duo')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('mother-tab-low'));
+    expect(screen.getByTestId('mother-tab-low')).toHaveAttribute('aria-pressed', 'true');
+    rerender(<Host collapsed />);
+    expect(screen.getByTestId('mother-tab-low')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('mother-low')).toBeTruthy();
   });
 });
