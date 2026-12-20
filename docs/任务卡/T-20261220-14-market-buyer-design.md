@@ -2,7 +2,7 @@
 id: T-20261220-14
 title: 集市买方体验 P1 重设计原型（比较卡 + 三段式详情 + 完整购买确认）
 type: M
-state: running
+state: review
 priority: P1
 owner: lead
 executor: market-buyer-design（独立可见设计会话 session-dc34f48b-db80-491f-9069-870d979392cf）
@@ -54,4 +54,11 @@ next_check: 2026-12-20
 需要改 src/越白名单/口径不清 → 停并回报 lead；不覆盖旧稿、不擅自发布。
 
 ## 流程摩擦
-无
+- 设计会话按 brief 未自行上传公网；lead 复核后发布到新路径 `/proto/market-buyer-2026-12-20/`，不覆盖旧稿。首次用工作区检出 HTML（CRLF，388,404 B）上传后与设计记录的 SHA-256 不符，随即用 git 原始 blob（LF，387,108 B）重传并回读哈希一致（`dfbcfd4f…`）。
+
+## 结果（lead 复核并发布公网，2026-12-20 22:0x）
+- 设计分支 `design/market-buyer-2026-12-20@829e432b`（基线 `84042589`，只 docs 44 文件 +3585；已合 test merge `7222222c`）；回执 `node tools/check-receipt.mjs --strict` 通过；只追加 `registry.json` 的 `market-buyer-2026-12-20` 条目，存量 design-assets 失败 138→137、新增 0（未跑 --write，超设计白名单）。
+- 原型复核：`docs/prototypes/market-buyer-2026-12-20.html` 387,108 bytes、SHA-256 `dfbcfd4fef3c47978c94c4f4475b8179b58d914c6fcc1ec7a2b584a85e76c897`；`verify-output.txt` **352 PASS / 0 FAIL**（390×844 与 375×812 各 176）；0 外链/0 console error；抽看 390-browse/detail/confirm 截图与实测摘要；2 列比较卡、三段式底部弹层（蛋信息/母本+全部父本平铺/底部购买）、确认与成功同弹层不叠层、积分不足可见还差+签到、空结果/真空分离、默认无假购物车/查看亲本/旧 48h 文案。
+- **公网已发布并回读**：https://xbzs.fun/proto/market-buyer-2026-12-20/index.html → **200 / 387,108 B / SHA-256 `dfbcfd4f…` 同设计记录**；截图 `390-browse.png`、`390-detail.png`、`390-confirm.png`、`old-vs-new-390.png` 与 `README.md` 均 200。旧 v1–v4/旧链接未覆盖。
+- 状态 = **review**（原型等用户审）；未改 `src/`、未派实现、不部署应用。方案待拍板 D-01 真购物车 / D-02 游客只读 / D-03 卖家口碑 / D-04 订单状态，H-01/H-02 统计口径与底部弹层形态/放心买文案待确认；Q-20261220-06 open。
+- lead 未独立重跑 `verify.cjs`（采用交付的 verify-output.json 与 verify-summary.json，并抽看关键截图/文件哈希）；用户确认前不进入实现。
