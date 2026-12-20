@@ -314,10 +314,15 @@ export function extractNextStep(body, acceptance) {
   if (unresolvedText && !looksLikeNone(unresolvedText)) {
     return { text: unresolvedText, source: '未决' };
   }
-  if (!isMissingRaw(acceptance)) {
-    return { text: `验收：${scalar(acceptance)}`, source: 'acceptance' };
-  }
+  // 验收兜底：frontmatter 的 acceptance 常只是验收文档指针；正文「## 验收…」往往写着
+  // 可执行的完成标准（命令/复核项）。两者都有时合并（正文已含指针则不重复），避免“只剩指针”。
+  const pointer = isMissingRaw(acceptance) ? '' : scalar(acceptance);
   const bodyAcceptance = firstSectionText(extractSection(body, /^验收/));
+  if (pointer && bodyAcceptance) {
+    const merged = bodyAcceptance.includes(pointer) ? bodyAcceptance : `${pointer}；${bodyAcceptance}`;
+    return { text: `验收：${merged}`, source: 'acceptance' };
+  }
+  if (pointer) return { text: `验收：${pointer}`, source: 'acceptance' };
   if (bodyAcceptance) return { text: `验收：${bodyAcceptance}`, source: '验收段' };
   return { text: '待补：下一步/验收（见任务卡）', source: 'none' };
 }
@@ -714,31 +719,62 @@ function snapshotSectionItems(sectionLines) {
   return items.filter(Boolean);
 }
 
-/** 提取现状快照：标题/最后更新/第一段小节条目/一句话（不整篇照抄）。 */
+/** 只取真正的列表 bullet（- / * / + / 1.）；跳过空行、围栏代码、占位“无”。 */
+function snapshotBulletItems(sectionLines) {
+  const items = [];
+  let inFence = false;
+  for (const raw of sectionLines) {
+    const t = raw.trim();
+    if (!t) continue;
+    if (/^`{3,}|^~{3,}/.test(t)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const m = t.match(/^(?:[-*+]|\d+[.)])\s+(.+)$/);
+    if (!m) continue;
+    const cleaned = cleanInline(m[1]);
+    if (!cleaned || /^(?:无|—|--|暂无|N\/A|none)$/i.test(cleaned)) continue;
+    items.push(cleaned);
+  }
+  return items;
+}
+
+/** 现状.md 基线节标题打分：版本/基线 > 分支 > 环境；同分取文件里靠前的。 */
+function baselineSectionScore(title) {
+  let score = 0;
+  if (/版本/.test(title)) score += 3;
+  if (/基线/.test(title)) score += 3;
+  if (/分支/.test(title)) score += 2;
+  if (/环境/.test(title)) score += 1;
+  return score;
+}
+
+function emptySnapshot(missing, empty) {
+  return {
+    missing,
+    empty,
+    title: '',
+    updated: '',
+    sectionTitle: '',
+    items: [],
+    oneLiner: '',
+    baselineTitle: '',
+    baselineItems: [],
+    recentSummaryTitle: '',
+    recentSummaryItems: [],
+  };
+}
+
+/**
+ * 提取现状快照：标题/最后更新/第一段小节条目/一句话（不整篇照抄）；
+ * 另取「版本/分支/环境/基线」节至多 4 条 bullet、「最近决定/最近决定摘要」节至多 5 条 bullet。
+ * bullet 原文可保留至 220 字（渲染时 clip），不整节复制。
+ */
 export function parseSnapshot(raw) {
-  if (raw === null || raw === undefined) {
-    return {
-      missing: true,
-      empty: false,
-      title: '',
-      updated: '',
-      sectionTitle: '',
-      items: [],
-      oneLiner: '',
-    };
-  }
+  if (raw === null || raw === undefined) return emptySnapshot(true, false);
   const text = normalizeText(raw);
-  if (!text.trim()) {
-    return {
-      missing: false,
-      empty: true,
-      title: '',
-      updated: '',
-      sectionTitle: '',
-      items: [],
-      oneLiner: '',
-    };
-  }
+  if (!text.trim()) return emptySnapshot(false, true);
   const lines = text.split('\n');
   const h1 = lines.find((l) => /^#\s+/.test(l));
   const title = h1 ? cleanInline(h1.replace(/^#\s+/, '')) : '';
@@ -750,10 +786,20 @@ export function parseSnapshot(raw) {
       break;
     }
   }
+  // 新快照把日期写在 H1 括号里（# 小布助手 · 项目现状快照（2026-12-20 13:25））。
+  if (!updated && h1) {
+    const m = h1.match(/[（(]\s*(\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2})?)[^）)]*[）)]/);
+    if (m) updated = m[1].trim();
+  }
   const h2Indexes = [];
   for (let i = 0; i < lines.length; i += 1) {
     if (/^##\s+/.test(lines[i])) h2Indexes.push(i);
   }
+  const sections = h2Indexes.map((start, k) => ({
+    title: cleanInline(lines[start].replace(/^##\s+/, '')),
+    lines: lines.slice(start + 1, h2Indexes[k + 1] ?? lines.length),
+    start,
+  }));
   let sectionTitle = '';
   let sectionLines = [];
   let firstSectionRange = null;
@@ -839,6 +885,40 @@ export function parseSnapshot(raw) {
   }
   if (!oneLiner && items.length > 0) oneLiner = items[0];
 
+  // 当前基线节：标题含 版本/分支/环境/基线，按得分选最相关的一节，至多 4 条有效 bullet。
+  let baselineTitle = '';
+  let baselineItems = [];
+  let bestScore = 0;
+  for (const section of sections) {
+    const score = baselineSectionScore(section.title);
+    if (score <= bestScore) continue;
+    let bullets = snapshotBulletItems(section.lines);
+    if (bullets.length === 0) {
+      bullets = snapshotSectionItems(section.lines).filter(
+        (item) => !/^(?:谁维护|读法|目的)[：:]/.test(item),
+      );
+    }
+    if (bullets.length === 0) continue;
+    bestScore = score;
+    baselineTitle = section.title;
+    baselineItems = bullets.slice(0, 4);
+  }
+
+  // 最近决定摘要节：标题含 最近决定 / 最近决定摘要，至多 5 条有效 bullet。
+  let recentSummaryTitle = '';
+  let recentSummaryItems = [];
+  const recentSection = sections.find((section) => /最近决定|最近决定摘要/.test(section.title));
+  if (recentSection) {
+    let bullets = snapshotBulletItems(recentSection.lines);
+    if (bullets.length === 0) {
+      bullets = snapshotSectionItems(recentSection.lines).filter(
+        (item) => !/^(?:谁维护|读法|目的)[：:]/.test(item),
+      );
+    }
+    recentSummaryTitle = recentSection.title;
+    recentSummaryItems = bullets.slice(0, 5);
+  }
+
   return {
     missing: false,
     empty: false,
@@ -847,6 +927,10 @@ export function parseSnapshot(raw) {
     sectionTitle,
     items,
     oneLiner,
+    baselineTitle,
+    baselineItems,
+    recentSummaryTitle,
+    recentSummaryItems,
   };
 }
 
@@ -1012,12 +1096,12 @@ const TABLE_SEP = '|---|---|---|---|---|---|---|';
 function renderCardRow(card) {
   const row = [
     cell(displayId(card), 44),
-    cell(displayField(card, 'title'), 80),
+    cell(displayField(card, 'title'), 100),
     cell(displayState(card), 36),
-    cell(displayField(card, 'owner'), 32),
-    cell(displayField(card, 'executor'), 44),
+    cell(displayField(card, 'owner'), 60),
+    cell(displayField(card, 'executor'), 120),
     cell(displayField(card, 'next_check'), 24),
-    cell(card.nextStep.text, 88),
+    cell(card.nextStep.text, 140),
   ];
   return `| ${row.join(' | ')} |`;
 }
@@ -1041,13 +1125,13 @@ export function renderTaskBoard(model) {
   } else {
     for (const card of model.cards) {
       lines.push(
-        `| ${cell(displayId(card), 44)} | ${cell(displayField(card, 'title'), 90)} | ${cell(
+        `| ${cell(displayId(card), 44)} | ${cell(displayField(card, 'title'), 100)} | ${cell(
           displayState(card),
           36,
         )} | ${cell(displayField(card, 'priority'), 16)} | ${cell(
           displayField(card, 'owner'),
-          32,
-        )} | ${cell(displayField(card, 'executor'), 48)} | ${cell(
+          60,
+        )} | ${cell(displayField(card, 'executor'), 120)} | ${cell(
           displayField(card, 'next_check'),
           24,
         )} |`,
@@ -1094,7 +1178,7 @@ function nextThreeItems(model) {
       ? `验收 ${card.effectiveAcceptance}`
       : card.nextStep.text;
     items.push(
-      `${displayId(card)} ${clip(title, 42)} → 完成标准：${clip(standard, 76)}；owner：${displayField(
+      `${displayId(card)} ${clip(title, 100)} → 完成标准：${clip(standard, 140)}；owner：${displayField(
         card,
         'owner',
       )}`,
@@ -1186,19 +1270,26 @@ function renderBootPackWithCaps(model, caps) {
   lines.push(`- 最大风险/未知：${risk}`);
   lines.push('');
 
-  // 1. 当前基线 / 快照
-  lines.push('## 1. 当前基线 / 快照（摘自 docs/项目记忆/现状.md）');
+  // 1. 当前基线（版本/分支/环境/基线节）+ 首节快照节选
+  lines.push('## 1. 当前基线（摘自 docs/项目记忆/现状.md）');
   if (snapshot.missing) {
     lines.push('- 无（docs/项目记忆/现状.md 缺失）');
   } else if (snapshot.empty) {
     lines.push('- 无（docs/项目记忆/现状.md 为空）');
   } else {
     lines.push(`- 最后更新：${snapshot.updated ? clip(snapshot.updated, 110) : '源文件未写'}`);
+    const baselineItems = snapshot.baselineItems || [];
+    if (baselineItems.length > 0) {
+      lines.push(
+        `**基线节选（${clip(snapshot.baselineTitle || '版本 / 分支 / 环境', 56)}）：**`,
+      );
+      for (const item of baselineItems.slice(0, 4)) lines.push(`- ${clip(item, 220)}`);
+    }
     const shownItems = snapshot.items.slice(0, caps.snapshot);
     if (shownItems.length > 0) {
       lines.push(`**快照节选：${clip(snapshot.sectionTitle || '正文开头', 56)}**`);
-      for (const item of shownItems) lines.push(`- ${clip(item, 176)}`);
-    } else {
+      for (const item of shownItems) lines.push(`- ${clip(item, 200)}`);
+    } else if (baselineItems.length === 0) {
       lines.push('- 未提取到快照条目，详见 docs/项目记忆/现状.md');
     }
   }
@@ -1234,10 +1325,10 @@ function renderBootPackWithCaps(model, caps) {
     lines.push('|---|---|---|---|---|');
     for (const record of open.slice(0, caps.open)) {
       lines.push(
-        `| ${cell(record.id, 24)} | ${cell(record.question || '—', 50)} | ${cell(
+        `| ${cell(record.id, 24)} | ${cell(record.question || '—', 160)} | ${cell(
           decisionChoice(record),
-          58,
-        )} | ${cell(decisionImpact(record), 42)} | ${cell(record.status || '—', 18)} |`,
+          160,
+        )} | ${cell(decisionImpact(record), 160)} | ${cell(record.status || '—', 24)} |`,
       );
     }
   }
@@ -1259,9 +1350,16 @@ function renderBootPackWithCaps(model, caps) {
           ? `${entry.title}｜${entry.decision}`
           : entry.decision || entry.title;
       lines.push(
-        `| ${entry.date} | ${cell(decisionText, 88)} | ${cell(entry.reason, 72)} | docs/项目记忆/决策.md |`,
+        `| ${entry.date} | ${cell(decisionText, 200)} | ${cell(entry.reason, 160)} | docs/项目记忆/决策.md |`,
       );
     }
+  }
+  // 现状.md 的「最近决定 / 最近决定摘要」短 bullet（最多 5 条，每条最多 220 字）。
+  const recentSummaryItems = snapshot.recentSummaryItems || [];
+  if (recentSummaryItems.length > 0) {
+    lines.push('');
+    lines.push('**最近决定摘要（摘自 docs/项目记忆/现状.md；完整见 docs/项目记忆/决策.md）：**');
+    for (const item of recentSummaryItems.slice(0, 5)) lines.push(`- ${clip(item, 220)}`);
   }
   lines.push('');
 

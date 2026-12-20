@@ -27,6 +27,7 @@ import {
   estimateTokens,
   normalizeText,
   parseDecisionTable,
+  parseSnapshot,
 } from './boot-pack.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./boot-pack.mjs', import.meta.url));
@@ -559,7 +560,29 @@ test('行数上限：220 张任务 + 40 条 open 待决策时开工包截断到 
   writeRel(
     root,
     REL.snapshot,
-    `# 超大现状\n\n> 最后更新：2026-12-20\n\n## 当前快照\n- 首条基线：limit\n${extras}\n`,
+    [
+      '# 超大现状',
+      '',
+      '> 最后更新：2026-12-20',
+      '',
+      '## 当前快照',
+      '- 首条基线：limit',
+      extras,
+      '',
+      '## 1. 版本 / 分支 / 环境',
+      '- 基线一：origin/test@limit-test',
+      '- 基线二：origin/release 未发版',
+      '- 基线三：测试站/正式站未变更',
+      '- 基线四：工具链 limit',
+      '',
+      '## 4. 最近决定（完整见 docs/项目记忆/决策.md）',
+      '- 12-20：决定一：保持单一来源',
+      '- 12-20：决定二：不伪造状态',
+      '- 12-20：决定三：先验证再发布',
+      '- 12-20：决定四：警告不阻断',
+      '- 12-20：决定五：独立复核',
+      '',
+    ].join('\n'),
   );
 
   const gen = runCli(['--root', root]);
@@ -574,6 +597,8 @@ test('行数上限：220 张任务 + 40 条 open 待决策时开工包截断到 
   assert.match(boot, /任务表仅显示前 \d+\/220 张/);
   assert.match(boot, /待拍板仅显示前 \d+\/40 条/);
   assert.match(boot, /现状快照仅节选 \d+\/31 条/);
+  assert.match(boot, /基线节选（版本 \/ 分支 \/ 环境）/);
+  assert.match(boot, /最近决定摘要/);
   // 汇总仍反映全量源文件，而不是截断后的行数。
   assert.match(boot, /合计 220/);
   assert.match(boot, /在跑 74/);
@@ -751,6 +776,205 @@ test('CLI 健壮性：--root=<dir> 等价写法、--help 0、未知参数/冲突
   const missingRoot = runCli(['--root']);
   assert.equal(missingRoot.status, 2);
   assert.match(missingRoot.stderr, /--root 缺少目录参数/);
+});
+
+test('冷启动修正：现状.md 基线节（版本/分支/环境/基线）取至多 4 条 bullet、每条 ≤220 字，保留最后更新', (t) => {
+  const root = makeFixture(t, 'boot-pack-baseline-');
+  const longBaseline = '`origin/test`：' + '甲'.repeat(210) + 'BASE_TAIL';
+  const snapshotText = [
+    '# 冷启动项目现状快照（2026-12-20 13:25）',
+    '',
+    '## 0. 当前最重要',
+    '- 当前事实一：正在落地治理。',
+    '',
+    '## 1. 版本 / 分支 / 环境（2026-12-20 13:25 前后）',
+    `- ${longBaseline}`,
+    '- `origin/release`：`2707bbd0`（未动）；未发测试站/正式站、未打包。',
+    '- 正式站：Cloudflare `roco-toolbox.pages.dev`，上次正式部署 `ddc8fb7e`。',
+    '- 工具链：DSH NEXT `2.0.29-next`；`session_send` 插件因 engines 不兼容被跳过。',
+    '- 第五条基线：BASELINE_5TH 不应出现。',
+    '',
+    '## 4. 最近决定（完整见 docs/项目记忆/决策.md）',
+    '- 12-20：摘要节不应混入基线测试。',
+    '',
+  ].join('\n');
+  writeRel(root, REL.snapshot, snapshotText);
+
+  const snap = parseSnapshot(snapshotText);
+  assert.equal(snap.updated, '2026-12-20 13:25', '无“最后更新”行时从标题括号里的日期兜底');
+  assert.equal(snap.baselineItems.length, 4, '至多取 4 条有效 bullet');
+  assert.match(snap.baselineTitle, /版本 \/ 分支 \/ 环境/);
+  assert.ok(snap.baselineItems[0].includes('BASE_TAIL'), '解析层保留原文，渲染层才 clip');
+
+  // 标题关键词匹配：只有「当前基线」/「分支」也要能选对节。
+  const alt = parseSnapshot(
+    '# 标题\n\n> 最后更新：2026-12-19\n\n## 当前基线\n- A 基线\n- B 基线\n\n## 环境\n- 环境不应优先于基线\n',
+  );
+  assert.equal(alt.updated, '2026-12-19');
+  assert.equal(alt.baselineTitle, '当前基线');
+  assert.deepEqual(alt.baselineItems, ['A 基线', 'B 基线']);
+
+  const gen = runCli(['--root', root]);
+  assert.equal(gen.status, 0, gen.stderr);
+  const boot = readRel(root, BOOT_REL);
+  assert.ok(boot.includes('## 1. 当前基线'));
+  assert.ok(boot.includes('- 最后更新：2026-12-20 13:25'));
+  const baselineBlock = boot.split('**基线节选')[1].split('**快照节选')[0];
+  assert.ok(baselineBlock.includes('版本 / 分支 / 环境'), '应展示匹配到的基线节标题');
+  const baselineBullets = baselineBlock.split('\n').filter((line) => line.startsWith('- '));
+  assert.equal(baselineBullets.length, 4, `基线节应只保留 4 条 bullet：\n${baselineBlock}`);
+  assert.ok(baselineBlock.includes('origin/test'));
+  assert.ok(baselineBlock.includes('origin/release'));
+  assert.ok(baselineBlock.includes('正式站'));
+  assert.ok(baselineBlock.includes('工具链'));
+  assert.ok(!baselineBlock.includes('BASE_TAIL'), '超 220 字的尾部应被 clip 掉');
+  assert.ok(!baselineBlock.includes('BASELINE_5TH'), '第 5 条基线不应进入开工包');
+  assert.ok(baselineBullets[0].endsWith('…'), '超长基线 bullet 应以省略号结束');
+  assert.ok(baselineBullets[0].length <= 2 + 220, '基线 bullet clip 上限约 220 字');
+  assert.ok(countLines(boot) <= 150);
+});
+
+test('冷启动修正：现状.md 最近决定摘要节取至多 5 条 bullet、每条 ≤220 字，追加在决策表后', (t) => {
+  const root = makeFixture(t, 'boot-pack-recent-');
+  const longSummary =
+    '12-20 13:20：用户批准 D1–D7 并要完整推进：' +
+    '任务卡/短入口/规则索引/归档/开工包/回执校验/WF/经验闭环、'.repeat(4) +
+    'SUMMARY1_END';
+  assert.ok(longSummary.length <= 220 && longSummary.includes('SUMMARY1_END'));
+  const longTail = '12-20 11:00：超长摘要' + '长'.repeat(230) + 'SUMMARY4_TAIL';
+  const snapshotText = [
+    '# 项目现状快照（2026-12-20 13:25）',
+    '',
+    '## 0. 当前最重要',
+    '- 当前事实一。',
+    '',
+    '## 4. 最近决定（完整见 docs/项目记忆/决策.md）',
+    `- ${longSummary}`,
+    '- 12-20 12:44：朋友 PR 是提意见，合理就合。',
+    '- 12-20 12:0x：用户批准 #125+动效底座。',
+    `- ${longTail}`,
+    '- 12-20 10:00：第五条摘要。',
+    '- 12-20 09:00：第六条不应出现 RECENT_6TH_SHOULD_NOT_APPEAR',
+    '',
+  ].join('\n');
+  writeRel(root, REL.snapshot, snapshotText);
+  writeRel(
+    root,
+    REL.decisions,
+    '# 决策记录\n\n## 2026-12-20 09:00 · 旧表决定\n- **决定**：旧表决定摘要\n- **为什么**：用于定位摘要应追加在表后\n',
+  );
+
+  const snap = parseSnapshot(snapshotText);
+  assert.match(snap.recentSummaryTitle, /最近决定/);
+  assert.equal(snap.recentSummaryItems.length, 5, '至多取 5 条 bullet');
+
+  const gen = runCli(['--root', root]);
+  assert.equal(gen.status, 0, gen.stderr);
+  const boot = readRel(root, BOOT_REL);
+  assert.ok(boot.includes('旧表决定摘要'), '决策表仍应存在');
+  const tableIdx = boot.indexOf('| 日期 | 决定 | 为什么/否掉什么 | 来源 |');
+  const summaryIdx = boot.indexOf('**最近决定摘要');
+  assert.ok(tableIdx >= 0 && summaryIdx > tableIdx, '最近决定摘要必须追加在决策表之后');
+  const summaryBlock = boot.split('**最近决定摘要')[1].split('## 5.')[0];
+  const summaryBullets = summaryBlock.split('\n').filter((line) => line.startsWith('- '));
+  assert.equal(summaryBullets.length, 5, `摘要节应只保留 5 条 bullet：\n${summaryBlock}`);
+  assert.ok(summaryBlock.includes('D1–D7') && summaryBlock.includes('SUMMARY1_END'), '220 字以内的摘要应完整保留');
+  assert.ok(summaryBlock.includes('朋友 PR 是提意见'));
+  assert.ok(summaryBlock.includes('第五条摘要'));
+  assert.ok(!summaryBlock.includes('RECENT_6TH_SHOULD_NOT_APPEAR'), '第 6 条不应进入开工包');
+  assert.ok(!summaryBlock.includes('SUMMARY4_TAIL'), '超 220 字的尾部应被 clip 掉');
+  for (const line of summaryBullets) {
+    assert.ok(line.length <= 2 + 220, `摘要 bullet 应 ≤220 字，实际 ${line.length}`);
+  }
+  assert.ok(countLines(boot) <= 150);
+});
+
+test('冷启动修正：任务表 title/executor/nextStep 放宽到 100/120/140，待决策问题/选项/影响放宽到 160 且保留正文验收细节', (t) => {
+  const root = makeFixture(t, 'boot-pack-wide-');
+  const longTitle = `长标题${'甲'.repeat(80)}TITLE_END`;
+  const longExecutor = `执行器${'乙'.repeat(100)}EXEC_END`;
+  const longNext = `第一步${'丙'.repeat(120)}NEXT_END`;
+  assert.ok(longTitle.length <= 100 && longExecutor.length <= 120 && longNext.length <= 140);
+  writeRel(
+    root,
+    `${REL.taskDir}/T-20261220-01-wide.md`,
+    taskCard({
+      id: 'T-20261220-01',
+      title: longTitle,
+      state: 'running',
+      priority: 'P1',
+      owner: 'lead',
+      executor: longExecutor,
+      nextCheck: '2026-12-21',
+      acceptance: 'docs/验收/宽字段.md',
+      body: `# ${longTitle}\n\n## 下一步（可直接执行）\n1. ${longNext}\n2. 第二步END_SHOULD_NOT_APPEAR\n`,
+    }),
+  );
+  writeRel(
+    root,
+    `${REL.taskDir}/T-20261220-02-bridge.md`,
+    taskCard({
+      id: 'T-20261220-02',
+      title: '验收细节并入下一步',
+      state: 'ready',
+      priority: 'P2',
+      owner: 'lead',
+      executor: 'agent-bridge',
+      nextCheck: '2026-12-22',
+      acceptance: 'docs/验收/桥接.md#ac-7',
+      body: '# 验收细节并入下一步\n\n## 验收\n- 至少执行 node --test bridge.test.mjs 并核对 bridge 输出完成\n',
+    }),
+  );
+  const longQuestion = `问题${'问'.repeat(140)}Q_END`;
+  const longOptions = `选项A（推荐）${'选'.repeat(130)}OPT_END`;
+  const longImpact = `影响${'影'.repeat(140)}IMPACT_END`;
+  const overQuestion = `超长问题${'超'.repeat(180)}CLIP_Q_TAIL`;
+  assert.ok(longQuestion.length <= 160 && longOptions.length <= 160 && longImpact.length <= 160);
+  writeRel(
+    root,
+    REL.pending,
+    [
+      '# 待决策',
+      '',
+      '| 编号 | 问题 | 选项 | 影响 | 状态 |',
+      '| --- | --- | --- | --- | --- |',
+      `| Q-20261220-01 | ${longQuestion} | ${longOptions} | ${longImpact} | open |`,
+      `| Q-20261220-02 | ${overQuestion} | A（推荐）/ B | 短影响 | open |`,
+      '',
+    ].join('\n'),
+  );
+  writeSimpleSnapshot(root);
+
+  const gen = runCli(['--root', root]);
+  assert.equal(gen.status, 0, gen.stderr);
+  const boot = readRel(root, BOOT_REL);
+  const board = readRel(root, BOARD_REL);
+  assert.ok(countLines(boot) <= 150, '放宽关键字段后开工包仍应 ≤150 行');
+
+  // title 100 / executor 120 / nextStep 140：不截断末尾标记；只取 ## 下一步 首条。
+  for (const text of [boot, board]) {
+    assert.ok(text.includes(longTitle), `title 应完整保留（≤100 字）\n${text}`);
+    assert.ok(text.includes(longExecutor), 'executor 应完整保留（≤120 字）');
+  }
+  assert.ok(boot.includes(longNext), 'nextStep 应完整保留（≤140 字）');
+  assert.ok(!boot.includes('第二步END_SHOULD_NOT_APPEAR'), '下一步仍只取首条');
+  assert.ok(!boot.includes('TITLE_END…') && !boot.includes('EXEC_END…') && !boot.includes('NEXT_END…'));
+
+  // 没有 ## 下一步 / ## 未决 时，验收兜底不只给指针：frontmatter 指针 + 正文验收细节都保留。
+  const bridgeRow = boot.split('\n').find((line) => line.startsWith('| T-20261220-02 '));
+  assert.ok(bridgeRow, '应有 T-20261220-02 任务行');
+  assert.ok(bridgeRow.includes('docs/验收/桥接.md#ac-7'), '应保留 acceptance 指针');
+  assert.ok(bridgeRow.includes('node --test bridge.test.mjs'), '应并入正文 ## 验收 里的可执行细节');
+  assert.ok(bridgeRow.includes('核对 bridge 输出完成'));
+
+  // 待决策：问题/选项/影响均放宽到 160，160 字以内完整；超 160 才截断。
+  const pendingRow = boot.split('\n').find((line) => line.startsWith('| Q-20261220-01 '));
+  assert.ok(pendingRow, '应有 Q-20261220-01 待决策行');
+  assert.ok(pendingRow.includes(longQuestion) && pendingRow.includes('Q_END'));
+  assert.ok(pendingRow.includes(longOptions) && pendingRow.includes('OPT_END'));
+  assert.ok(pendingRow.includes(longImpact) && pendingRow.includes('IMPACT_END'));
+  const clippedRow = boot.split('\n').find((line) => line.startsWith('| Q-20261220-02 '));
+  assert.ok(clippedRow && !clippedRow.includes('CLIP_Q_TAIL'), '超 160 字的问题尾部应被 clip');
 });
 
 test('规范换行工具：CRLF/BOM 归一，估算公式 chars/2.2', () => {
