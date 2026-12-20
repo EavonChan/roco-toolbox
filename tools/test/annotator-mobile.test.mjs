@@ -27,7 +27,7 @@ const HTML = `<!doctype html><html><body>
   <a href="#x">普通链接</a>
 </body></html>`;
 
-async function boot({ mobile = true, withS10 = true, seed = null } = {}) {
+async function boot({ mobile = true, withS10 = true, seed = null, sendUrl = null } = {}) {
   const dom = new JSDOM(HTML, {
     url: 'https://test.example/market',
     pretendToBeVisual: true,
@@ -39,6 +39,7 @@ async function boot({ mobile = true, withS10 = true, seed = null } = {}) {
   if (seed) {
     for (const [key, value] of Object.entries(seed)) window.localStorage.setItem(key, value);
   }
+  if (sendUrl) window.__ANN_SEND_URL = sendUrl;
   window.eval(withS10 ? `${BRIDGE_SOURCE}\n${S10_SOURCE}` : BRIDGE_SOURCE);
   await new Promise((resolve) => setTimeout(resolve, 80));
   return {
@@ -222,6 +223,105 @@ test('导出：只有复制（文本 + JSON），没有下载文件', async () =
   }
 });
 
+function addAnnotationAndOpenExport(window, page) {
+  page.querySelector('#ma-mode').click();
+  page.querySelector('[data-testid="hero-card"]').dispatchEvent(
+    new window.MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }),
+  );
+  page.querySelector('#ma-note').value = '标题太大';
+  page.querySelector('#ma-save').click();
+  page.querySelector('#ma-list').click();
+  page.querySelector('#ma-export-open').click();
+}
+
+test('发送到本机：POST 页面上下文与标注 JSON，成功反馈且本地不变', async () => {
+  const { window, page, close } = await boot();
+  try {
+    addAnnotationAndOpenExport(window, page);
+    const send = page.querySelector('#ma-send');
+    assert.ok(send, '导出抽屉应有「发送到本机」按钮');
+    assert.equal(send.textContent, '发送到本机');
+
+    const calls = [];
+    window.fetch = (url, init) => {
+      calls.push({ url, init });
+      return Promise.resolve({ ok: true, status: 200 });
+    };
+    const before = window.localStorage.getItem(STORAGE_KEY);
+    send.click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'http://192.168.31.190:8788/annot');
+    assert.equal(calls[0].init.method, 'POST');
+    assert.equal(calls[0].init.headers['Content-Type'], 'application/json');
+    const payload = JSON.parse(calls[0].init.body);
+    assert.equal(payload.url, 'https://test.example/market');
+    assert.equal(payload.path, '/market');
+    assert.equal(payload.width, 390);
+    assert.equal(payload.height, 844);
+    assert.equal(payload.orient, 'p');
+    assert.equal(typeof payload.page, 'string');
+    assert.equal(typeof payload.ua, 'string');
+    assert.equal(typeof payload.nav, 'object');
+    assert.equal(typeof payload.screen.pixelRatio, 'number');
+    assert.ok(Array.isArray(payload.anns), '标注列表按 JSON 数组发送');
+    assert.equal(payload.anns.length, 1);
+    assert.equal(payload.anns[0].note, '标题太大');
+    assert.equal(send.textContent, '已发送 ✓');
+    assert.equal(send.classList.contains('ma-sent'), true);
+    assert.equal(page.querySelector('#ma-toast').textContent, '已发送到本机');
+    assert.equal(window.localStorage.getItem(STORAGE_KEY), before, '发送不应改写本地标注');
+  } finally {
+    close();
+  }
+});
+
+test('发送失败：网络拒绝与 HTTP 错误都有失败反馈，本地标注仍在', async () => {
+  const { window, page, close } = await boot();
+  try {
+    addAnnotationAndOpenExport(window, page);
+    const before = window.localStorage.getItem(STORAGE_KEY);
+    const send = page.querySelector('#ma-send');
+
+    window.fetch = () => Promise.reject(new Error('offline'));
+    send.click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(send.textContent, '失败');
+    assert.equal(send.classList.contains('ma-failed'), true);
+    assert.equal(page.querySelector('#ma-toast').textContent, '发送失败，请重试');
+    assert.equal(window.localStorage.getItem(STORAGE_KEY), before, '断网不应丢失本地标注');
+
+    window.fetch = () => Promise.resolve({ ok: false, status: 500 });
+    send.click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(send.textContent, '失败');
+    assert.equal(send.classList.contains('ma-sent'), false, '重试失败不应残留成功态');
+    assert.equal(page.querySelector('#ma-toast').textContent, '发送失败，请重试');
+    assert.equal(window.localStorage.getItem(STORAGE_KEY), before, 'HTTP 错误不应丢失本地标注');
+  } finally {
+    close();
+  }
+});
+
+test('window.__ANN_SEND_URL 可覆盖默认发送地址', async () => {
+  const { window, page, close } = await boot({ sendUrl: 'http://127.0.0.1:9999/custom-annot' });
+  try {
+    addAnnotationAndOpenExport(window, page);
+    const calls = [];
+    window.fetch = (url, init) => {
+      calls.push({ url, init });
+      return Promise.resolve({ ok: true, status: 204 });
+    };
+    page.querySelector('#ma-send').click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'http://127.0.0.1:9999/custom-annot');
+  } finally {
+    close();
+  }
+});
+
 test('横竖屏：不支持的环境提示「请手动旋转手机」', async () => {
   const { page, close } = await boot();
   try {
@@ -236,11 +336,13 @@ test('横竖屏：不支持的环境提示「请手动旋转手机」', async ()
   }
 });
 
-test('桌面端：S10 完全不介入（不建悬浮按钮）', async () => {
-  const { page, close } = await boot({ mobile: false });
+test('桌面端：与手机端统一使用悬浮标注工具（不预改写 DOM）', async () => {
+  const { page, bridge, close } = await boot({ mobile: false });
   try {
-    assert.equal(page.querySelector('#ma-root'), null);
-    assert.equal(page.body.classList.contains('mobile-ann'), false);
+    assert.ok(page.querySelector('#ma-root'), '桌面宽度也应建悬浮根（PR112 全宽统一）');
+    assert.ok(page.querySelector('#ma-fabs'), '桌面宽度也显示悬浮按钮');
+    assert.equal(page.body.classList.contains('mobile-ann'), true);
+    assert.ok(bridge, '按需锚点桥仍可用');
     assert.equal(page.querySelector('[data-testid="hero-card"]').hasAttribute('data-ann'), false);
   } finally {
     close();
