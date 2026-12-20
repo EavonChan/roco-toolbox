@@ -5,9 +5,9 @@ type: M
 state: running
 priority: P1
 owner: lead
-executor: friend-pr-backfill（独立可见审计/实现会话，待建）
-worktree: D:\roco-build\wt-friend-backfill-1221（待建）
-branch: feat/friend-pr-backfill-2026-12-21（待建）
+executor: friend-pr-backfill（独立可见审计/实现会话 session-8ddb72d2-06be-4e2d-bb6d-54efe78a6d8a）
+worktree: D:\roco-build\wt-friend-backfill-1221
+branch: feat/friend-pr-backfill-2026-12-21
 spec: docs/汇报/PR梳理-2026-12-20.md
 prototype: null
 acceptance: docs/验收/朋友PR漏项补合-验收用例-2026-12-21.md
@@ -41,7 +41,7 @@ next_check: 2026-12-21
 - 命令：`npx tsc -b`；相关 `npx vitest run`；`node tools/lint-copy.mjs`；回执 `node tools/check-receipt.mjs --strict` 过；只 push 分支 `feat/friend-pr-backfill-2026-12-21`。
 
 ## 下一步
-- lead：推 docs → 建 worktree `D:\roco-build\wt-friend-backfill-1221`（分支 `feat/friend-pr-backfill-2026-12-21`，基线含本卡 origin/test）→ 登记实际 session → 启动独立可见审计/实现会话。
+- 已派（2026-12-21 02:27 后）：worktree `D:\roco-build\wt-friend-backfill-1221`（分支 `feat/friend-pr-backfill-2026-12-21`，基线 `origin/test@bd7e998d`），独立可见审计/实现会话 `session-8ddb72d2-06be-4e2d-bb6d-54efe78a6d8a`；UI gate existing 模式 exit 0、code gate exit 0。
 - 会话：读用户原话/验收/历史 PR 台账 → GitHub 只读 API + 本地 `git` 对比审计 → 复现两项问题（before）→ 红→绿修复 → 相关测试/tsc/lint → 审计报告/回执 → push 分支 → session_send lead。
 - lead：复核 diff/证据/审计报告，合入 test；按审计清单再决定是否第二批补合；**全部优化提交后才打 PC 最新包**。
 
