@@ -30,7 +30,7 @@ function renderBag(
   hasAnyPets = true,
   standardCards = false,
 ) {
-  render(
+  return render(
     <SimulatedBackpackView
       pets={pets}
       accounts={accounts}
@@ -344,5 +344,42 @@ describe('SimulatedBackpackView（仿真背包）', () => {
     expect(noMedal?.className).toContain('sim-std-no-medal');
     expect(withMedal?.className).not.toContain('sim-std-no-medal');
     expect(within(emptySlot as HTMLElement).getByText('10dB')).toBeInTheDocument();
+  });
+
+  test('首屏入场接入 #118 useFirstScreenStagger：格子与标准卡网格都挂 data-stagger-grid 并播动画', () => {
+    const originalAnimate = Element.prototype.animate;
+    const calls: Element[] = [];
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: function animate(this: Element) {
+        calls.push(this);
+        return { cancel: () => {}, finished: Promise.resolve() };
+      },
+    });
+    try {
+      const first = renderBag([pet({ name: '动效精灵', account: '账号甲', slotOrder: 1 })], ['账号甲']);
+      const grid = screen.getByTestId('sim-backpack-grid');
+      expect(grid).toHaveAttribute('data-stagger-grid');
+      // 首屏只播可见容量（30 格按 4 列 × 5 行估算上限 20），不一次播满 30 格
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls.length).toBeLessThanOrEqual(20);
+      expect(calls.every((el) => grid.contains(el))).toBe(true);
+      first.unmount();
+
+      calls.length = 0;
+      renderBag([pet({ name: '标准卡动效', account: '账号甲', slotOrder: 1 })], ['账号甲'], new Set(), true, true);
+      const standard = screen.getByTestId('sim-standard-cards');
+      expect(standard).toHaveAttribute('data-stagger-grid');
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls.length).toBeLessThanOrEqual(20);
+      expect(calls.every((el) => standard.contains(el))).toBe(true);
+    } finally {
+      Object.defineProperty(Element.prototype, 'animate', {
+        configurable: true,
+        writable: true,
+        value: originalAnimate,
+      });
+    }
   });
 });
