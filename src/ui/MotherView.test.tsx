@@ -297,7 +297,7 @@ describe('MotherView', () => {
     expect(screen.queryByTestId('mother-chain-list')).toBeNull();
   });
 
-  test('大列表首屏只渲染部分蛋组，其余空闲时间补齐（无显示更多按钮）', async () => {
+  test('大列表只挂窗口行：静置不爬升，无骨架、无「显示更多」，12 个分区标题齐全', async () => {
     const manyGroups: MotherGroup[] = Array.from({ length: 120 }, (_, index) => ({
       ...groups[0],
       chainKey: `egg:${index + 1}`,
@@ -318,10 +318,16 @@ describe('MotherView', () => {
     );
 
     // 首屏不全挂，但也没有「显示更多蛋组」可点
-    expect(screen.getAllByTestId('mother-chain-row').length).toBeLessThan(120);
+    const initial = screen.getAllByTestId('mother-chain-row').length;
+    expect(initial).toBeGreaterThan(0);
+    expect(initial).toBeLessThan(120);
     expect(screen.queryByTestId('mother-chain-show-more')).toBeNull();
-    // 空闲补齐后全部链都在
-    await waitFor(() => expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(120));
+    expect(screen.queryAllByTestId('mother-chain-skeleton')).toHaveLength(0);
+    expect(screen.getAllByTestId('mother-chain-group-title')).toHaveLength(12);
+    // 静置后不沿旧渐进路径爬升到全量；标题/摘要仍是全量口径
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(initial);
+    expect(screen.getByTestId('mother-chain-summary')).toHaveTextContent('共 120 条链');
   });
 
   test('「计划收集」折叠区已下线，计划中的链只留在未收集清单里', () => {
