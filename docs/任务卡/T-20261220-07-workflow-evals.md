@@ -2,10 +2,10 @@
 id: T-20261220-07
 title: 工作流 eval 三项（开工包复述、交接完整性、摩擦分诊）
 type: M
-state: ready
+state: review
 priority: P2
 owner: lead
-executor: 待派（eval-impl 子代理，D7 已登记）
+executor: eval-impl（子代理，D7，已登记）
 worktree: D:\roco-build\wt-gov-evals-1220
 branch: feat/gov-workflow-evals-2026-12-20
 spec: docs/方案/协作与治理升级-2026-12-20.md

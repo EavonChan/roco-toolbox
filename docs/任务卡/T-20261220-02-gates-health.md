@@ -2,11 +2,11 @@
 id: T-20261220-02
 title: 回执交接/任务卡校验与工作流健康报告
 type: M
-state: running
+state: review
 priority: P1
 owner: lead
 executor: gates-health-impl（子代理，D7，已登记）
-worktree: D:\roco-build\wt-gov-tools-1220
+worktree: D:\roco-build\wt-gov-gates-1220
 branch: feat/gov-gates-health-2026-12-20
 spec: docs/方案/协作与治理升级-2026-12-20.md
 prototype: null
