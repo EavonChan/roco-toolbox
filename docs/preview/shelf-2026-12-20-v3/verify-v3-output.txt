@@ -1,0 +1,353 @@
+METRIC 390x844 state=shelf docW=390 innerW=390 pageScrollW=390 pageClientW=390 ann=93 dup=[] badImgs=0 cards=8 visibleCards=8 cardH=135 cardTop=227 lastCardBottom=785 viewportH=844 headingClips=[]
+PASS 390x844 在售初始首屏完整可见 8/8 :: visible=8/8
+PASS 390x844 在售无横向溢出 :: docW=390 scrollW=390 clientW=390
+PASS 390x844 在售无重复锚点/坏图 :: ann=93 badImgs=0 imgs=21
+PASS 390x844 在售关键文字无裁切 :: []
+PASS 390x844 在售只列 active 且无 ordered :: s1,s2,s3,s4,s5,s6,s7,s8
+PASS 390x844 全局主导航 5 项 :: 看板/家园/收集/换蛋/我的
+PASS 390x844 主导航选中换蛋
+PASS 390x844 换蛋五项主导航与计数 :: 计划收集 | 集市 | 蛋仓 17 | 货架 8 | 订单 3
+PASS 390x844 子页签合入数量 :: 在售货架 8 / 备货仓库 8
+PASS 390x844 默认选中在售货架
+PASS 390x844 已下单提示单行可见
+PASS 390x844 卡 s1 蛋名/价 :: 布是石 / 45 分
+PASS 390x844 卡 s1 性格/体型/声音 :: 固执 大块头 婉转声
+PASS 390x844 卡 s1 绿窝/自产 :: 绿窝 自产
+PASS 390x844 卡 s1 高/重弱化行 :: 高 0.430m · 重 18.800kg
+PASS 390x844 在售卡已去掉「在售」pill 与 onsale-status-* 锚点 :: pill-on=0 statusAnns=0
+PASS 390x844 8 张在售卡内均无「在售」字样 :: cards=8
+BADGE 390x844 s1=绿窝自产 x[133..183] y[236.5..252.5] cardX[10..192] midX=101.0 priceRowTop=255 priceRight=96.6 | s4 nameRight=303.4 badgesLeft=321 gap=17.6 | s7 top='放心买' | font name=13.5 price=21
+TRUST 390x844 s1 绿窝自产 y[236.5..252.5] -> 放心买 x[145.7..183] y[258.5..274.5] | s4 放心买 x[333.7..371] y[399.5..415.5] | s6 放心买 x[333.7..371] y[540.5..556.5] | s7 无绿窝/自产 放心买在首行 x[145.7..183] y[659.5..675.5] | manual s2 trust=0
+PASS 390x844 8 卡右上第一行绿窝/自产集合正确 :: s1:绿窝+自产 | s2:绿窝+自产 | s3:自产 | s4:绿窝+自产 | s5:绿窝 | s6:自产 | s7:∅ | s8:绿窝+自产
+PASS 390x844 在售 system=s1/s4/s6/s7，manual=s2/s3/s5/s8
+PASS 390x844 放心买：仅 system 蛋显示且每卡至多 1 个 :: s1:1 s2:0 s3:0 s4:1 s5:0 s6:1 s7:1 s8:0
+PASS 390x844 有绿窝/自产的 system 蛋：放心买严格在下一行、靠右、不挤占价格/名称 :: s1 绿窝自产 bottom=252.5 < 放心买 top=258.5; 放心买 right=183=titleRight=183; priceRight=96.6 < trustLeft=145.7
+PASS 390x844 无绿窝/自产的 system 蛋（s7）：放心买在右上第一行，价格行只留售价 :: s7 x[145.7..183] y[659.5..675.5]; titleRight=183; priceRow y[678..701]
+PASS 390x844 标签不换行不裁切；价格行无旧绿窝/自产槽位，只保留售价(+ system 第二行放心买) :: tags=15
+PASS 390x844 右上角标签位于卡右半、与蛋名不重叠、整体在价格行之上且右对齐 :: s1 badges x[133..183] midX=101.0; s4 nameRight=303.4 < badgesLeft=321
+PASS 390x844 名字 13.5px / 价格 21px 字号保持 :: name=13.5px price=21px
+PASS 390x844 卡高仍为 135px :: 135
+PASS 390x844 每卡都有改价/下架且按钮≥36px :: edit=8 delist=8 heights=36 editW=79.5
+DETAIL 390x844 s1 open=true title='蛋详情' readonly='已标注，信息只读' source='系统标注' trust='放心买' actionBtns=["改价","下架"] footerBottom=844 viewportH=844
+PASS 390x844 点在售卡 s1 正文 → 蛋详情只读页（系统标注） :: 蛋详情 / 已标注，信息只读 / 系统标注
+PASS 390x844 详情 s1：标注来源 系统标注 + 放心买标签/说明（按用户口径，不是保证承诺） :: 系统标注 / 放心买 / 放心买：系统全程追踪记录，性格资质不会出错。
+PASS 390x844 详情 s1 展示规格/声音/获取时间/当前售价 :: 2026-12-19 21:08 | 45 分
+PASS 390x844 详情 s1 有只读亲本信息（2 张样例卡，无操作按钮） :: 亲本信息 母 布是石 固执 大块头 婉转声 高 0.440m · 重 18.900kg 公 火豆丁 胆小 小不点 粗嗓门 高 0
+PASS 390x844 详情无选择/更换亲本、无标注/保存/批量标注/编辑入口，无输入控件；底部动作栏仅 改价、下架（另有返回） :: allBtns=["返回货架","改价","下架"] editables=0
+PASS 390x844 详情页只读正文无裁切/坏图/横向溢出，底部动作栏贴底 :: footerBottom=844/844 footerH=65 clipped=0 badImgs=0
+PASS 390x844 Esc 关闭蛋详情回到在售货架（无浮层残留）
+PASS 390x844 点蛋图进详情；manual 蛋 s2：手动标注、无放心买标签/说明，底部仍仅改价/下架 :: 手动标注 trust=''
+PASS 390x844 详情左上返回按钮关闭详情回货架
+PASS 390x844 详情底部「改价」→ 打开现有改价浮层（预填 45，详情保留在浮层下）
+PASS 390x844 改价浮层已移除冗余「查看详情」假入口（无 price-view-detail/.view-detail/文案）
+PASS 390x844 详情内改价保存 48 分 → toast 且回详情只读售价更新为 48 分 :: 48 分
+PASS 390x844 返回在售货架后 s1 卡售价同步 48 分
+PASS 390x844 点卡面特征行（非按钮）→ 打开 s3 蛋详情
+PASS 390x844 详情底部「下架」s3 → 关闭详情回货架（备货子页 9，在售 7），该蛋离开在售并保留上次定价 30 分
+PASS 390x844 点卡内「改价」直接开改价浮层，不误触发蛋详情
+PASS 390x844 改价浮层标题/当前价 :: 改价 · 布是石 | 正在售卖 45 分
+PASS 390x844 改价输入预填 45 并聚焦
+PASS 390x844 改价浮层摘要只读信息；冗余「查看详情」入口已移除（无假 toast/按钮）
+PASS 390x844 改价非法值「0」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 390x844 改价非法值「-3」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 390x844 改价非法值「3.5」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 390x844 改价非法值「空」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 390x844 保存改价 50 分即时更新+toast :: 50 分 | 已改价为 50 分
+PASS 390x844 快捷价 60 写入输入框
+PASS 390x844 快捷价保存生效 :: 60 分
+PASS 390x844 取消改价不落库 :: 30 分
+PASS 390x844 Esc 关闭改价浮层
+PASS 390x844 点卡内「下架」直接下架不误触发详情；自动切备货且计数 7/9 :: toast=已下架，可在备货仓库重新上架
+PASS 390x844 下架蛋进备货并保留上次定价 60 分
+PASS 390x844 备货行含下架蛋且换蛋货架计数 7
+PASS 390x844 重新上架预填上次价 60 分 :: 上次定价 60 分，已预填
+PASS 390x844 单颗重新上架 42 分回在售且计数 8/8 :: toast=已上架：1 颗，售价 42 分
+METRIC 390x844 state=warehouse docW=390 innerW=390 pageScrollW=390 pageClientW=390 ann=89 dup=[] badImgs=0 rows=8 visibleRows=8 rowH=62/59 rowTop=233 lastRowBottom=745 viewportH=844 headingClips=[]
+PASS 390x844 备货初始首屏完整可见 8/8 :: visible=8/8
+PASS 390x844 备货无横向溢出 :: docW=390 scrollW=390 clientW=390
+PASS 390x844 备货无重复锚点/坏图/裁切 :: ann=89 badImgs=0 clips=[]
+PASS 390x844 备货只列可卖未上架 w1..w8（无 o1） :: w1,w2,w3,w4,w5,w6,w7,w8
+PASS 390x844 备货子页签选中且计数 8
+PASS 390x844 8 行独立 checkbox（role/aria-checked/38px 触区） :: n=8 size=38x38
+PASS 390x844 8 行上架入口（≥48×36） :: size=48x36
+PASS 390x844 上次定价 4 处小字提示保留 :: 上次定价 55 分 | 上次定价 42 分 | 上次定价 38 分 | 上次定价 60 分
+PASS 390x844 不可卖去向一句+去蛋仓入口 :: 去蛋仓 →
+PASS 390x844 搜索/筛选触区 :: searchH=36 chipH=36/36/36
+TOOLBAR 390x844 allBtn="全选上架" x[10..74] y[192..228] 64x36 bg=rgb(5, 150, 105) | search x[78..253] w=175 | filters x[257..380] chips=全部/绿窝/自产 | placeholderTextW=108.6 avail=138 fits=true
+PASS 390x844 备货初始有可见「全选上架」36px 按钮且文字完整 :: "全选上架" 64x36 disabled=false clip=false
+PASS 390x844 全选上架 为主操作绿色 :: bg=rgb(5, 150, 105) color=rgb(255, 255, 255) weight=700
+PASS 390x844 工具条顺序 全选上架→搜索框→筛选 chips，互不重叠 :: btnRight=74 < inputLeft=78; inputRight=253 < filterLeft=257; filterRight=380 = toolsRight=380
+PASS 390x844 搜索占位/筛选 chips 文字不裁切，工具条不溢出 :: placeholder 108.6<=138px; chips=全部 39x36, 绿窝 39x36, 自产 39x36; toolsScroll=370/370
+TRUSTROW 390x844 w1:system h=62 [绿窝(127.5..151.5) 自产(154.5..178.5) 放心买(181.5..218.8)] | w2:manual h=59 [自产(127.5..151.5)] | w3:system h=62 [自产(140..164) 放心买(167..204.3)] | w4:manual h=59 [绿窝(140..164)] | w5:system h=62 [自产(127.5..151.5) 放心买(154.5..191.8)] | w6:system h=59 [绿窝(127.5..151.5) 自产(154.5..178.5) 放心买(181.5..218.8)] | w7:manual h=59 [绿窝(127.5..151.5)] | w8:manual h=62 [自产(127.5..151.5)]
+PASS 390x844 备货 labelSource：system=w1/w3/w5/w6，manual=w2/w4/w7/w8（全部已标注）
+PASS 390x844 备货行：system 蛋在名称/绿窝自产同行右侧显示放心买（不换行不裁切），manual 无放心买 :: system trust=1/1/1/1; manual trust=0
+PASS 390x844 放心买加入后备货行高仍 59–62px 且标题行不裁切 :: rowH=62/59; titleClips=0
+PASS 390x844 勾选 w1 出现已选 1 颗+批量上架
+PASS 390x844 批量栏在常规流内不覆盖列表 :: pageBottom=778 barTop=778 barH=56 overlaps=0 rowsVisibleWithBar=8/8
+METRIC 390x844 state=batch selected=1 barTop=778 pageBottom=778 rowsVisibleWithBar=8/8
+PASS 390x844 再点复选框取消选择且批量栏消失
+PASS 390x844 点备货行正文也能选中 w2
+PASS 390x844 再选 w3 已选 2 颗
+PASS 390x844 批量上架浮层标题/确认文案
+PASS 390x844 批量摘要列名去重且输入为空不伪造建议价 :: 2 颗待上架 火豆丁、圣剑侍从 统一售价，确认后一起进入在售货架
+PASS 390x844 批量空价原位报错
+PASS 390x844 批量上架 2 颗统一 45 分 → 在售 10/备货 6 :: toast=已上架 2 颗，售价 45 分
+PASS 390x844 批量上架后 w2/w3 出现在在售并同价 45 分且选择清空
+PASS 390x844 批量后选择状态清空且 w2/w3 移出备货
+PASS 390x844 搜索蛋名即时过滤 2/8 :: w1,w8 | 命中 2 / 8 颗
+PASS 390x844 搜索时子页签仍显示总数 8
+PASS 390x844 搜索有结果（2 条）时「全选上架」可点
+PASS 390x844 搜索无命中空态+清空筛选 :: 没有符合条件的备货 换个关键词或清空筛选再试。 清空筛选
+PASS 390x844 搜索无结果（命中 0）时「全选上架」disabled 且文字完整
+PASS 390x844 清空筛选恢复 8 行与空搜索框
+PASS 390x844 清空筛选后「全选上架」恢复可点
+PASS 390x844 筛选绿窝命中 4/8 :: w1,w4,w6,w7 | 命中 4 / 8 颗
+PASS 390x844 筛选自产命中 6/8 :: w1,w2,w3,w5,w6,w8 | 命中 6 / 8 颗
+PASS 390x844 搜索+自产叠加命中 2/8 :: w1,w8 | 命中 2 / 8 颗
+PASS 390x844 全部筛选叠加搜索仍为 2/8
+PASS 390x844 清空关键词恢复 8 行且命中行隐藏
+PASS 390x844 全选上架前置：手动勾选 w1 已选 1 颗
+PASS 390x844 搜索体型「小不点」命中 3 条：w2/w5/w6 :: w2,w5,w6 | 命中 3 / 8 颗
+PASS 390x844 搜索有结果（3 条）时「全选上架」可点、文字完整
+TOOLBAR-SEARCH 390x844 query=小不点 hits=3/8 allBtn x[10..74] w=64 < search x[78..253] w=175 < filters x[257..380] clip=false
+PASS 390x844 搜索态：全选上架仍在搜索框左侧、不裁切且可点 :: btnRight=74 < searchLeft=78; searchRight=253 < filtersLeft=257
+PASS 390x844 点「全选上架」一步打开统一售价批量浮层：标题=批量上架 3 颗（=命中数） :: 批量上架 3 颗 / 上架 3 颗
+PASS 390x844 浮层摘要=命中的 3 颗名称，统一售价输入为空不伪造建议价 :: 3 颗待上架 火豆丁、可立鸡、可爱猿 统一售价，确认后一起进入在售货架
+PASS 390x844 全选后浮层下仅命中 3 行全部勾选（S.selected 仅命中 ids；此前手动 w1 已被替换） :: selected=w2,w5,w6 visible=w2,w5,w6
+SELECT-ALL 390x844 query=小不点 hitIds=w2,w5,w6 selected=w2,w5,w6 previousManualW1=replaced
+PASS 390x844 取消批量浮层保留已全选状态：搜索词还在、3 行全勾、批量栏「已选 3 颗」+「批量上架」 :: w2,w5,w6
+PASS 390x844 清空搜索：8 行中仅命中 w2/w5/w6 被勾，未命中 w1/w3/w4/w7/w8 均未勾（只选当前结果） :: checked=w2,w5,w6
+PASS 390x844 再次点全选上架重新打开统一售价浮层（3 颗）
+PASS 390x844 全选后批量浮层空价原位报错不关
+PASS 390x844 全选 3 颗填统一 45 分确认 → toast「已上架 3 颗，售价 45 分」、关浮层、回在售 :: 已上架 3 颗，售价 45 分
+PASS 390x844 全选上架 3 颗后：在售 8→11、备货 8→5、换蛋货架计数 11
+PASS 390x844 命中 w2/w5/w6 全部出现在在售且同价 45 分，批量栏消失；其余在售仍在
+PASS 390x844 上架后徽标/来源保留：w2 manual 自产无放心买；w5 system 自产+放心买；w6 system 绿窝+自产+放心买
+PASS 390x844 确认后清空搜索/筛选：备货只剩未命中的 5 颗 w1/w3/w4/w7/w8，列表正确更新 :: w1,w3,w4,w7,w8
+PASS 390x844 确认后备货勾选清空、无批量栏残留
+PASS 390x844 未命中 w1/w3/w4/w7/w8 留在备货且历史价小字保留（3 处）；已上架 w2/w5/w6 移出
+PASS 390x844 仅筛选绿窝（无关键词）命中 4 颗：w1/w4/w6/w7，全选上架可点 :: w1,w4,w6,w7
+PASS 390x844 筛选态点全选上架 → 仅 4 颗绿窝进入浮层（w1/w4/w6/w7），不带上非绿窝 w2/w3/w5/w8 :: 4 颗待上架 布是石、白发懒人、可爱猿、柴渣虫 统一售价，确认后一起进入在售货架
+PASS 390x844 筛选绿窝全选后浮层下 4 行全勾（S.selected 仅 4 颗命中） :: w1,w4,w6,w7
+PASS 390x844 筛选绿窝全选上架 4 颗统一 66 分 → 在售 12/备货 4，w1/w4/w6/w7 同样 66 分 :: 已上架 4 颗，售价 66 分
+PASS 390x844 筛选上架后筛选重置为全部：备货剩非绿窝 4 颗 w2/w3/w5/w8 :: w2,w3,w5,w8
+PASS 390x844 无历史价单颗上架输入为空且无预填提示
+PASS 390x844 单颗上架空价原位报错
+PASS 390x844 单颗上架 33 分 → 在售 9/备货 7 :: toast=已上架：1 颗，售价 33 分
+PASS 390x844 Esc 关闭上架浮层
+PASS 390x844 取消关闭上架浮层
+PASS 390x844 去蛋仓 → 蛋仓占位（沿用现有页面）
+PASS 390x844 占位回到货架（仍是备货子页）
+PASS 390x844 订单占位沿用现有页面
+PASS 390x844 已下单提示去订单 → 订单占位
+PASS 390x844 其它全局入口仅提示不伪造 :: 本原型只演示「换蛋 · 货架」；其它主入口沿用现有页面
+PASS 390x844 全局刷新提示
+PASS 390x844 全局教程提示
+PASS 390x844 换蛋全局入口从占位回到货架
+PASS 390x844 换蛋五项仍为占位非新增页
+PASS 390x844 在售空态只说事实+数量 16
+PASS 390x844 在售空态主按钮高 40px
+PASS 390x844 空态一键去备货，16 行可卖且已下单 o1 不进备货
+PASS 390x844 在售空态去备货后 16 行可卖，「全选上架」可点
+PASS 390x844 备货空态文案与计数 8/0
+PASS 390x844 备货空态 filteredWarehouse().length=0 →「全选上架」disabled 且文字完整
+PASS 390x844 备货空态去蛋仓按钮+不可卖说明仍在
+PASS 390x844 备货空态去蛋仓看看 → 蛋仓占位
+PASS 390x844 ?state=search：搜索小不点命中 3 条、未勾选、全选上架可点
+PASS 390x844 ?state=search-selected：搜索 3 条全勾 + 批量栏已选 3 颗（取消全选浮层后的状态）
+PASS 390x844 ?state=search-batch：搜索命中 3 颗全选后的统一定价批量上架浮层（输入为空）
+PASS 390x844 ?state=detail：s1 系统标注蛋详情（含放心买来源/说明；底部仅改价/下架）
+PASS 390x844 ?state=detail：详情贴底动作栏、无裁切/坏图/横向溢出 :: footerBottom=844/844
+PASS 390x844 ?state=detail-manual：s2 手动标注蛋详情（无放心买标签/说明）
+PASS 390x844 state=shelf 无横向溢出/无重复锚点/图片全载 :: ann=93 docW=390 pageW=390/390
+PASS 390x844 state=warehouse 无横向溢出/无重复锚点/图片全载 :: ann=89 docW=390 pageW=390/390
+PASS 390x844 state=price 无横向溢出/无重复锚点/图片全载 :: ann=107 docW=390 pageW=390/390
+PASS 390x844 state=list-sheet 无横向溢出/无重复锚点/图片全载 :: ann=104 docW=390 pageW=390/390
+PASS 390x844 state=batch 无横向溢出/无重复锚点/图片全载 :: ann=92 docW=390 pageW=390/390
+PASS 390x844 state=batch-sheet 无横向溢出/无重复锚点/图片全载 :: ann=103 docW=390 pageW=390/390
+PASS 390x844 state=empty-shelf 无横向溢出/无重复锚点/图片全载 :: ann=26 docW=390 pageW=390/390
+PASS 390x844 state=empty-warehouse 无横向溢出/无重复锚点/图片全载 :: ann=34 docW=390 pageW=390/390
+PASS 390x844 state=search 无横向溢出/无重复锚点/图片全载 :: ann=55 docW=390 pageW=390/390
+PASS 390x844 state=search-selected 无横向溢出/无重复锚点/图片全载 :: ann=58 docW=390 pageW=390/390
+PASS 390x844 state=search-batch 无横向溢出/无重复锚点/图片全载 :: ann=69 docW=390 pageW=390/390
+PASS 390x844 state=detail 无横向溢出/无重复锚点/图片全载 :: ann=111 docW=390 pageW=390/390
+PASS 390x844 state=detail-manual 无横向溢出/无重复锚点/图片全载 :: ann=109 docW=390 pageW=390/390
+PASS 390x844 自包含无外部网络请求 :: requests=30 external=0
+PASS 390x844 无控制台/页面错误 :: none
+METRIC 375x812 state=shelf docW=375 innerW=375 pageScrollW=375 pageClientW=375 ann=93 dup=[] badImgs=0 cards=8 visibleCards=8 cardH=135 cardTop=227 lastCardBottom=785 viewportH=812 headingClips=[]
+PASS 375x812 在售初始首屏完整可见 8/8 :: visible=8/8
+PASS 375x812 在售无横向溢出 :: docW=375 scrollW=375 clientW=375
+PASS 375x812 在售无重复锚点/坏图 :: ann=93 badImgs=0 imgs=21
+PASS 375x812 在售关键文字无裁切 :: []
+PASS 375x812 在售只列 active 且无 ordered :: s1,s2,s3,s4,s5,s6,s7,s8
+PASS 375x812 全局主导航 5 项 :: 看板/家园/收集/换蛋/我的
+PASS 375x812 主导航选中换蛋
+PASS 375x812 换蛋五项主导航与计数 :: 计划收集 | 集市 | 蛋仓 17 | 货架 8 | 订单 3
+PASS 375x812 子页签合入数量 :: 在售货架 8 / 备货仓库 8
+PASS 375x812 默认选中在售货架
+PASS 375x812 已下单提示单行可见
+PASS 375x812 卡 s1 蛋名/价 :: 布是石 / 45 分
+PASS 375x812 卡 s1 性格/体型/声音 :: 固执 大块头 婉转声
+PASS 375x812 卡 s1 绿窝/自产 :: 绿窝 自产
+PASS 375x812 卡 s1 高/重弱化行 :: 高 0.430m · 重 18.800kg
+PASS 375x812 在售卡已去掉「在售」pill 与 onsale-status-* 锚点 :: pill-on=0 statusAnns=0
+PASS 375x812 8 张在售卡内均无「在售」字样 :: cards=8
+BADGE 375x812 s1=绿窝自产 x[125.5..175.5] y[236.5..252.5] cardX[10..184.5] midX=97.3 priceRowTop=255 priceRight=96.6 | s4 nameRight=295.9 badgesLeft=306 gap=10.1 | s7 top='放心买' | font name=13.5 price=21
+TRUST 375x812 s1 绿窝自产 y[236.5..252.5] -> 放心买 x[138.2..175.5] y[258.5..274.5] | s4 放心买 x[318.7..356] y[399.5..415.5] | s6 放心买 x[318.7..356] y[540.5..556.5] | s7 无绿窝/自产 放心买在首行 x[138.2..175.5] y[659.5..675.5] | manual s2 trust=0
+PASS 375x812 8 卡右上第一行绿窝/自产集合正确 :: s1:绿窝+自产 | s2:绿窝+自产 | s3:自产 | s4:绿窝+自产 | s5:绿窝 | s6:自产 | s7:∅ | s8:绿窝+自产
+PASS 375x812 在售 system=s1/s4/s6/s7，manual=s2/s3/s5/s8
+PASS 375x812 放心买：仅 system 蛋显示且每卡至多 1 个 :: s1:1 s2:0 s3:0 s4:1 s5:0 s6:1 s7:1 s8:0
+PASS 375x812 有绿窝/自产的 system 蛋：放心买严格在下一行、靠右、不挤占价格/名称 :: s1 绿窝自产 bottom=252.5 < 放心买 top=258.5; 放心买 right=175.5=titleRight=175.5; priceRight=96.6 < trustLeft=138.2
+PASS 375x812 无绿窝/自产的 system 蛋（s7）：放心买在右上第一行，价格行只留售价 :: s7 x[138.2..175.5] y[659.5..675.5]; titleRight=175.5; priceRow y[678..701]
+PASS 375x812 标签不换行不裁切；价格行无旧绿窝/自产槽位，只保留售价(+ system 第二行放心买) :: tags=15
+PASS 375x812 右上角标签位于卡右半、与蛋名不重叠、整体在价格行之上且右对齐 :: s1 badges x[125.5..175.5] midX=97.3; s4 nameRight=295.9 < badgesLeft=306
+PASS 375x812 名字 13.5px / 价格 21px 字号保持 :: name=13.5px price=21px
+PASS 375x812 卡高仍为 135px :: 135
+PASS 375x812 每卡都有改价/下架且按钮≥36px :: edit=8 delist=8 heights=36 editW=75.8
+DETAIL 375x812 s1 open=true title='蛋详情' readonly='已标注，信息只读' source='系统标注' trust='放心买' actionBtns=["改价","下架"] footerBottom=812 viewportH=812
+PASS 375x812 点在售卡 s1 正文 → 蛋详情只读页（系统标注） :: 蛋详情 / 已标注，信息只读 / 系统标注
+PASS 375x812 详情 s1：标注来源 系统标注 + 放心买标签/说明（按用户口径，不是保证承诺） :: 系统标注 / 放心买 / 放心买：系统全程追踪记录，性格资质不会出错。
+PASS 375x812 详情 s1 展示规格/声音/获取时间/当前售价 :: 2026-12-19 21:08 | 45 分
+PASS 375x812 详情 s1 有只读亲本信息（2 张样例卡，无操作按钮） :: 亲本信息 母 布是石 固执 大块头 婉转声 高 0.440m · 重 18.900kg 公 火豆丁 胆小 小不点 粗嗓门 高 0
+PASS 375x812 详情无选择/更换亲本、无标注/保存/批量标注/编辑入口，无输入控件；底部动作栏仅 改价、下架（另有返回） :: allBtns=["返回货架","改价","下架"] editables=0
+PASS 375x812 详情页只读正文无裁切/坏图/横向溢出，底部动作栏贴底 :: footerBottom=812/812 footerH=65 clipped=0 badImgs=0
+PASS 375x812 Esc 关闭蛋详情回到在售货架（无浮层残留）
+PASS 375x812 点蛋图进详情；manual 蛋 s2：手动标注、无放心买标签/说明，底部仍仅改价/下架 :: 手动标注 trust=''
+PASS 375x812 详情左上返回按钮关闭详情回货架
+PASS 375x812 详情底部「改价」→ 打开现有改价浮层（预填 45，详情保留在浮层下）
+PASS 375x812 改价浮层已移除冗余「查看详情」假入口（无 price-view-detail/.view-detail/文案）
+PASS 375x812 详情内改价保存 48 分 → toast 且回详情只读售价更新为 48 分 :: 48 分
+PASS 375x812 返回在售货架后 s1 卡售价同步 48 分
+PASS 375x812 点卡面特征行（非按钮）→ 打开 s3 蛋详情
+PASS 375x812 详情底部「下架」s3 → 关闭详情回货架（备货子页 9，在售 7），该蛋离开在售并保留上次定价 30 分
+PASS 375x812 点卡内「改价」直接开改价浮层，不误触发蛋详情
+PASS 375x812 改价浮层标题/当前价 :: 改价 · 布是石 | 正在售卖 45 分
+PASS 375x812 改价输入预填 45 并聚焦
+PASS 375x812 改价浮层摘要只读信息；冗余「查看详情」入口已移除（无假 toast/按钮）
+PASS 375x812 改价非法值「0」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 375x812 改价非法值「-3」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 375x812 改价非法值「3.5」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 375x812 改价非法值「空」原位报错且不关 :: 请输入大于 0 的整数售价
+PASS 375x812 保存改价 50 分即时更新+toast :: 50 分 | 已改价为 50 分
+PASS 375x812 快捷价 60 写入输入框
+PASS 375x812 快捷价保存生效 :: 60 分
+PASS 375x812 取消改价不落库 :: 30 分
+PASS 375x812 Esc 关闭改价浮层
+PASS 375x812 点卡内「下架」直接下架不误触发详情；自动切备货且计数 7/9 :: toast=已下架，可在备货仓库重新上架
+PASS 375x812 下架蛋进备货并保留上次定价 60 分
+PASS 375x812 备货行含下架蛋且换蛋货架计数 7
+PASS 375x812 重新上架预填上次价 60 分 :: 上次定价 60 分，已预填
+PASS 375x812 单颗重新上架 42 分回在售且计数 8/8 :: toast=已上架：1 颗，售价 42 分
+METRIC 375x812 state=warehouse docW=375 innerW=375 pageScrollW=375 pageClientW=375 ann=89 dup=[] badImgs=0 rows=8 visibleRows=8 rowH=62/59 rowTop=233 lastRowBottom=745 viewportH=812 headingClips=[]
+PASS 375x812 备货初始首屏完整可见 8/8 :: visible=8/8
+PASS 375x812 备货无横向溢出 :: docW=375 scrollW=375 clientW=375
+PASS 375x812 备货无重复锚点/坏图/裁切 :: ann=89 badImgs=0 clips=[]
+PASS 375x812 备货只列可卖未上架 w1..w8（无 o1） :: w1,w2,w3,w4,w5,w6,w7,w8
+PASS 375x812 备货子页签选中且计数 8
+PASS 375x812 8 行独立 checkbox（role/aria-checked/38px 触区） :: n=8 size=38x38
+PASS 375x812 8 行上架入口（≥48×36） :: size=48x36
+PASS 375x812 上次定价 4 处小字提示保留 :: 上次定价 55 分 | 上次定价 42 分 | 上次定价 38 分 | 上次定价 60 分
+PASS 375x812 不可卖去向一句+去蛋仓入口 :: 去蛋仓 →
+PASS 375x812 搜索/筛选触区 :: searchH=36 chipH=36/36/36
+TOOLBAR 375x812 allBtn="全选上架" x[10..74] y[192..228] 64x36 bg=rgb(5, 150, 105) | search x[78..238] w=160 | filters x[242..365] chips=全部/绿窝/自产 | placeholderTextW=108.6 avail=123 fits=true
+PASS 375x812 备货初始有可见「全选上架」36px 按钮且文字完整 :: "全选上架" 64x36 disabled=false clip=false
+PASS 375x812 全选上架 为主操作绿色 :: bg=rgb(5, 150, 105) color=rgb(255, 255, 255) weight=700
+PASS 375x812 工具条顺序 全选上架→搜索框→筛选 chips，互不重叠 :: btnRight=74 < inputLeft=78; inputRight=238 < filterLeft=242; filterRight=365 = toolsRight=365
+PASS 375x812 搜索占位/筛选 chips 文字不裁切，工具条不溢出 :: placeholder 108.6<=123px; chips=全部 39x36, 绿窝 39x36, 自产 39x36; toolsScroll=355/355
+TRUSTROW 375x812 w1:system h=62 [绿窝(127.5..151.5) 自产(154.5..178.5) 放心买(181.5..218.8)] | w2:manual h=59 [自产(127.5..151.5)] | w3:system h=62 [自产(140..164) 放心买(167..204.3)] | w4:manual h=59 [绿窝(140..164)] | w5:system h=62 [自产(127.5..151.5) 放心买(154.5..191.8)] | w6:system h=59 [绿窝(127.5..151.5) 自产(154.5..178.5) 放心买(181.5..218.8)] | w7:manual h=59 [绿窝(127.5..151.5)] | w8:manual h=62 [自产(127.5..151.5)]
+PASS 375x812 备货 labelSource：system=w1/w3/w5/w6，manual=w2/w4/w7/w8（全部已标注）
+PASS 375x812 备货行：system 蛋在名称/绿窝自产同行右侧显示放心买（不换行不裁切），manual 无放心买 :: system trust=1/1/1/1; manual trust=0
+PASS 375x812 放心买加入后备货行高仍 59–62px 且标题行不裁切 :: rowH=62/59; titleClips=0
+PASS 375x812 勾选 w1 出现已选 1 颗+批量上架
+PASS 375x812 批量栏在常规流内不覆盖列表 :: pageBottom=746 barTop=746 barH=56 overlaps=0 rowsVisibleWithBar=8/8
+METRIC 375x812 state=batch selected=1 barTop=746 pageBottom=746 rowsVisibleWithBar=8/8
+PASS 375x812 再点复选框取消选择且批量栏消失
+PASS 375x812 点备货行正文也能选中 w2
+PASS 375x812 再选 w3 已选 2 颗
+PASS 375x812 批量上架浮层标题/确认文案
+PASS 375x812 批量摘要列名去重且输入为空不伪造建议价 :: 2 颗待上架 火豆丁、圣剑侍从 统一售价，确认后一起进入在售货架
+PASS 375x812 批量空价原位报错
+PASS 375x812 批量上架 2 颗统一 45 分 → 在售 10/备货 6 :: toast=已上架 2 颗，售价 45 分
+PASS 375x812 批量上架后 w2/w3 出现在在售并同价 45 分且选择清空
+PASS 375x812 批量后选择状态清空且 w2/w3 移出备货
+PASS 375x812 搜索蛋名即时过滤 2/8 :: w1,w8 | 命中 2 / 8 颗
+PASS 375x812 搜索时子页签仍显示总数 8
+PASS 375x812 搜索有结果（2 条）时「全选上架」可点
+PASS 375x812 搜索无命中空态+清空筛选 :: 没有符合条件的备货 换个关键词或清空筛选再试。 清空筛选
+PASS 375x812 搜索无结果（命中 0）时「全选上架」disabled 且文字完整
+PASS 375x812 清空筛选恢复 8 行与空搜索框
+PASS 375x812 清空筛选后「全选上架」恢复可点
+PASS 375x812 筛选绿窝命中 4/8 :: w1,w4,w6,w7 | 命中 4 / 8 颗
+PASS 375x812 筛选自产命中 6/8 :: w1,w2,w3,w5,w6,w8 | 命中 6 / 8 颗
+PASS 375x812 搜索+自产叠加命中 2/8 :: w1,w8 | 命中 2 / 8 颗
+PASS 375x812 全部筛选叠加搜索仍为 2/8
+PASS 375x812 清空关键词恢复 8 行且命中行隐藏
+PASS 375x812 全选上架前置：手动勾选 w1 已选 1 颗
+PASS 375x812 搜索体型「小不点」命中 3 条：w2/w5/w6 :: w2,w5,w6 | 命中 3 / 8 颗
+PASS 375x812 搜索有结果（3 条）时「全选上架」可点、文字完整
+TOOLBAR-SEARCH 375x812 query=小不点 hits=3/8 allBtn x[10..74] w=64 < search x[78..238] w=160 < filters x[242..365] clip=false
+PASS 375x812 搜索态：全选上架仍在搜索框左侧、不裁切且可点 :: btnRight=74 < searchLeft=78; searchRight=238 < filtersLeft=242
+PASS 375x812 点「全选上架」一步打开统一售价批量浮层：标题=批量上架 3 颗（=命中数） :: 批量上架 3 颗 / 上架 3 颗
+PASS 375x812 浮层摘要=命中的 3 颗名称，统一售价输入为空不伪造建议价 :: 3 颗待上架 火豆丁、可立鸡、可爱猿 统一售价，确认后一起进入在售货架
+PASS 375x812 全选后浮层下仅命中 3 行全部勾选（S.selected 仅命中 ids；此前手动 w1 已被替换） :: selected=w2,w5,w6 visible=w2,w5,w6
+SELECT-ALL 375x812 query=小不点 hitIds=w2,w5,w6 selected=w2,w5,w6 previousManualW1=replaced
+PASS 375x812 取消批量浮层保留已全选状态：搜索词还在、3 行全勾、批量栏「已选 3 颗」+「批量上架」 :: w2,w5,w6
+PASS 375x812 清空搜索：8 行中仅命中 w2/w5/w6 被勾，未命中 w1/w3/w4/w7/w8 均未勾（只选当前结果） :: checked=w2,w5,w6
+PASS 375x812 再次点全选上架重新打开统一售价浮层（3 颗）
+PASS 375x812 全选后批量浮层空价原位报错不关
+PASS 375x812 全选 3 颗填统一 45 分确认 → toast「已上架 3 颗，售价 45 分」、关浮层、回在售 :: 已上架 3 颗，售价 45 分
+PASS 375x812 全选上架 3 颗后：在售 8→11、备货 8→5、换蛋货架计数 11
+PASS 375x812 命中 w2/w5/w6 全部出现在在售且同价 45 分，批量栏消失；其余在售仍在
+PASS 375x812 上架后徽标/来源保留：w2 manual 自产无放心买；w5 system 自产+放心买；w6 system 绿窝+自产+放心买
+PASS 375x812 确认后清空搜索/筛选：备货只剩未命中的 5 颗 w1/w3/w4/w7/w8，列表正确更新 :: w1,w3,w4,w7,w8
+PASS 375x812 确认后备货勾选清空、无批量栏残留
+PASS 375x812 未命中 w1/w3/w4/w7/w8 留在备货且历史价小字保留（3 处）；已上架 w2/w5/w6 移出
+PASS 375x812 仅筛选绿窝（无关键词）命中 4 颗：w1/w4/w6/w7，全选上架可点 :: w1,w4,w6,w7
+PASS 375x812 筛选态点全选上架 → 仅 4 颗绿窝进入浮层（w1/w4/w6/w7），不带上非绿窝 w2/w3/w5/w8 :: 4 颗待上架 布是石、白发懒人、可爱猿、柴渣虫 统一售价，确认后一起进入在售货架
+PASS 375x812 筛选绿窝全选后浮层下 4 行全勾（S.selected 仅 4 颗命中） :: w1,w4,w6,w7
+PASS 375x812 筛选绿窝全选上架 4 颗统一 66 分 → 在售 12/备货 4，w1/w4/w6/w7 同样 66 分 :: 已上架 4 颗，售价 66 分
+PASS 375x812 筛选上架后筛选重置为全部：备货剩非绿窝 4 颗 w2/w3/w5/w8 :: w2,w3,w5,w8
+PASS 375x812 无历史价单颗上架输入为空且无预填提示
+PASS 375x812 单颗上架空价原位报错
+PASS 375x812 单颗上架 33 分 → 在售 9/备货 7 :: toast=已上架：1 颗，售价 33 分
+PASS 375x812 Esc 关闭上架浮层
+PASS 375x812 取消关闭上架浮层
+PASS 375x812 去蛋仓 → 蛋仓占位（沿用现有页面）
+PASS 375x812 占位回到货架（仍是备货子页）
+PASS 375x812 订单占位沿用现有页面
+PASS 375x812 已下单提示去订单 → 订单占位
+PASS 375x812 其它全局入口仅提示不伪造 :: 本原型只演示「换蛋 · 货架」；其它主入口沿用现有页面
+PASS 375x812 全局刷新提示
+PASS 375x812 全局教程提示
+PASS 375x812 换蛋全局入口从占位回到货架
+PASS 375x812 换蛋五项仍为占位非新增页
+PASS 375x812 在售空态只说事实+数量 16
+PASS 375x812 在售空态主按钮高 40px
+PASS 375x812 空态一键去备货，16 行可卖且已下单 o1 不进备货
+PASS 375x812 在售空态去备货后 16 行可卖，「全选上架」可点
+PASS 375x812 备货空态文案与计数 8/0
+PASS 375x812 备货空态 filteredWarehouse().length=0 →「全选上架」disabled 且文字完整
+PASS 375x812 备货空态去蛋仓按钮+不可卖说明仍在
+PASS 375x812 备货空态去蛋仓看看 → 蛋仓占位
+PASS 375x812 ?state=search：搜索小不点命中 3 条、未勾选、全选上架可点
+PASS 375x812 ?state=search-selected：搜索 3 条全勾 + 批量栏已选 3 颗（取消全选浮层后的状态）
+PASS 375x812 ?state=search-batch：搜索命中 3 颗全选后的统一定价批量上架浮层（输入为空）
+PASS 375x812 ?state=detail：s1 系统标注蛋详情（含放心买来源/说明；底部仅改价/下架）
+PASS 375x812 ?state=detail：详情贴底动作栏、无裁切/坏图/横向溢出 :: footerBottom=812/812
+PASS 375x812 ?state=detail-manual：s2 手动标注蛋详情（无放心买标签/说明）
+PASS 375x812 state=shelf 无横向溢出/无重复锚点/图片全载 :: ann=93 docW=375 pageW=375/375
+PASS 375x812 state=warehouse 无横向溢出/无重复锚点/图片全载 :: ann=89 docW=375 pageW=375/375
+PASS 375x812 state=price 无横向溢出/无重复锚点/图片全载 :: ann=107 docW=375 pageW=375/375
+PASS 375x812 state=list-sheet 无横向溢出/无重复锚点/图片全载 :: ann=104 docW=375 pageW=375/375
+PASS 375x812 state=batch 无横向溢出/无重复锚点/图片全载 :: ann=92 docW=375 pageW=375/375
+PASS 375x812 state=batch-sheet 无横向溢出/无重复锚点/图片全载 :: ann=103 docW=375 pageW=375/375
+PASS 375x812 state=empty-shelf 无横向溢出/无重复锚点/图片全载 :: ann=26 docW=375 pageW=375/375
+PASS 375x812 state=empty-warehouse 无横向溢出/无重复锚点/图片全载 :: ann=34 docW=375 pageW=375/375
+PASS 375x812 state=search 无横向溢出/无重复锚点/图片全载 :: ann=55 docW=375 pageW=375/375
+PASS 375x812 state=search-selected 无横向溢出/无重复锚点/图片全载 :: ann=58 docW=375 pageW=375/375
+PASS 375x812 state=search-batch 无横向溢出/无重复锚点/图片全载 :: ann=69 docW=375 pageW=375/375
+PASS 375x812 state=detail 无横向溢出/无重复锚点/图片全载 :: ann=111 docW=375 pageW=375/375
+PASS 375x812 state=detail-manual 无横向溢出/无重复锚点/图片全载 :: ann=109 docW=375 pageW=375/375
+PASS 375x812 自包含无外部网络请求 :: requests=30 external=0
+PASS 375x812 无控制台/页面错误 :: none
+RESULT total=332 pass=332 fail=0
