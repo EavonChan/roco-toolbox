@@ -7,7 +7,7 @@
  * 这个脚本把最低门槛变成机械检查。
  *
  * 用法：
- *   node tools/check-receipt.mjs <文件.md>
+ *   node tools/check-receipt.mjs <文件.md> [--strict]
  *
  * 合格 = 同时满足四条：
  *   R1 有一个「命令 + 输出」代码块：围栏块内有命令行（node / npx / npm / git …），
@@ -17,6 +17,13 @@
  *      （文件路径 / 行内代码 / 数字），只写「修好了字体」不算；
  *   R4 结论条目不许只有形容词（「已完成」「一切正常」「稳定性良好」这类）——
  *      命中即不合格（词表在 ADJECTIVE_TOKENS，可扩充）。
+ *
+ * 交接段（2026-12-20 新协议，默认 warning，旧回执不破坏）：
+ *   识别二级标题 `## 交接`（允许标题前缀/后缀，如 `## 交接（必填）`），
+ *   字段行形如 `- 字段：值` / `- 字段: 值`，键允许中英文别名（见 HANDOFF_FIELDS）。
+ *   最小字段：task_id、已完成、未做或边界、已定决策、未决或需拍板、下一步、
+ *   停止条件、流程摩擦、证据路径。缺失时默认只在报告里打印 warning（不影响 exit 0）；
+ *   加 `--strict` 才把缺失项列为不合格（exit 1）。
  *
  * 退出码：0 合格；1 不合格；2 用法错误 / 文件读不到。
  *
@@ -124,6 +131,183 @@ const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const ADJECTIVE_RE = new RegExp(
   `^(?:${[...ADJECTIVE_TOKENS].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})+$`,
 );
+
+/** `## 交接` 段的最小字段；键允许中英文别名（归一化时忽略大小写、空格、下划线和括号注释）。 */
+export const HANDOFF_FIELDS = [
+  {
+    key: 'task_id',
+    label: 'task_id',
+    aliases: ['task_id', 'task-id', 'task id', '任务卡', '任务卡ID', '任务ID', '任务编号', '任务'],
+  },
+  {
+    key: 'done',
+    label: '已完成',
+    aliases: ['已完成', '完成', '完成了什么', '完成内容', 'done', 'completed', 'completed_items', 'what_done'],
+  },
+  {
+    key: 'boundary',
+    label: '未做或边界',
+    aliases: [
+      '未做或边界',
+      '未做/边界',
+      '未做',
+      '没做什么',
+      '边界',
+      '没做什么/边界',
+      '边界/未做',
+      'boundary',
+      'not_done',
+      'not_done_or_boundary',
+      'out_of_scope',
+    ],
+  },
+  {
+    key: 'decisions',
+    label: '已定决策',
+    aliases: [
+      '已定决策',
+      '已定决策（含被否方案）',
+      '已定决策(含被否方案)',
+      '已定决策/被否方案',
+      '决策',
+      '已定方案',
+      'decisions',
+      'decision',
+      'decisions_made',
+    ],
+  },
+  {
+    key: 'pending',
+    label: '未决或需拍板',
+    aliases: [
+      '未决或需拍板',
+      '未决/需拍板',
+      '未决 / 需拍板',
+      '未决/需要拍板',
+      '未决 / 需要拍板',
+      '未决或需要拍板',
+      '未决',
+      '需拍板',
+      '待拍板',
+      '待用户拍板',
+      '需要拍板',
+      'pending',
+      'pending_decisions',
+      'open_questions',
+      'open',
+    ],
+  },
+  {
+    key: 'next_step',
+    label: '下一步',
+    aliases: [
+      '下一步',
+      '下一步（可执行）',
+      '下一步(可执行)',
+      '下一步动作',
+      'next_step',
+      'next_steps',
+      'next step',
+      'next',
+    ],
+  },
+  {
+    key: 'stop_condition',
+    label: '停止条件',
+    aliases: [
+      '停止条件',
+      '停止/暂停条件',
+      'stop_condition',
+      'stop_conditions',
+      'stop condition',
+      'stop conditions',
+      'stop',
+    ],
+  },
+  {
+    key: 'friction',
+    label: '流程摩擦',
+    aliases: ['流程摩擦', '摩擦', 'friction', 'frictions', 'workflow_friction'],
+  },
+  {
+    key: 'evidence',
+    label: '证据路径',
+    aliases: [
+      '证据路径',
+      '证据',
+      '证据/命令输出',
+      '证据路径/命令',
+      'evidence',
+      'evidence_path',
+      'evidence_paths',
+    ],
+  },
+];
+
+/** 字段键归一化：去掉括注、空格、下划线、连字符和粗体，统一小写。 */
+function normalizeFieldKey(raw) {
+  return String(raw)
+    .replace(/\*\*/g, '')
+    .replace(/[（(][^）)]*[）)]/g, '')
+    .replace(/[\s_\-]+/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+const HANDOFF_ALIAS_INDEX = (() => {
+  const index = new Map();
+  for (const field of HANDOFF_FIELDS) {
+    for (const alias of [field.key, field.label, ...field.aliases]) {
+      const normalized = normalizeFieldKey(alias);
+      if (normalized && !index.has(normalized)) index.set(normalized, field);
+    }
+  }
+  return index;
+})();
+
+/** 找出 `## 交接` 段：二级标题且标题含「交接」（允许编号/前后缀）。 */
+export function findHandoffSection(doc) {
+  return doc.sections.find((section) => section.level === 2 && /交接/.test(section.title));
+}
+
+/**
+ * 解析回执的 `## 交接` 段。
+ * @returns {{present:boolean,startLine:number|null,fields:Record<string,string>,missing:string[],missingLabels:string[]}}
+ */
+export function extractHandoff(text) {
+  const doc = parseDoc(text);
+  const section = findHandoffSection(doc);
+  if (!section) {
+    return {
+      present: false,
+      startLine: null,
+      fields: {},
+      missing: HANDOFF_FIELDS.map((field) => field.key),
+      missingLabels: HANDOFF_FIELDS.map((field) => field.label),
+    };
+  }
+  const fields = {};
+  for (const line of section.lines) {
+    if (line.inCode || !line.text) continue;
+    if (!/^[-*+]\s+/.test(line.text)) continue;
+    const match = line.text.match(/^[-*+]\s+(.*)$/);
+    if (!match) continue;
+    const fieldMatch = match[1].match(/^(?:\*\*)?([^：:\n]+?)(?:\*\*)?\s*[：:]\s*(.*)$/);
+    if (!fieldMatch) continue;
+    const field = HANDOFF_ALIAS_INDEX.get(normalizeFieldKey(fieldMatch[1]));
+    if (!field) continue;
+    const value = fieldMatch[2].replace(/\*\*/g, '').trim();
+    if (value && !fields[field.key]) fields[field.key] = value;
+  }
+  const missingFields = HANDOFF_FIELDS.filter((field) => !fields[field.key]);
+  return {
+    present: true,
+    startLine: section.startLine,
+    fields,
+    missing: missingFields.map((field) => field.key),
+    missingLabels: missingFields.map((field) => field.label),
+  };
+}
 
 /** 只保留汉字与拉丁字母，用来判断「整句是不是只有形容词」。 */
 function normalizeForAdjective(text) {
@@ -302,13 +486,14 @@ function firstCommandOf(block) {
 /**
  * 校验回执正文。
  * @param {string} text Markdown 正文
- * @param {{ name?: string }} [options]
- * @returns {{ ok: boolean, issues: Array<{code: string, message: string, line?: number}>, notes: string[] }}
+ * @param {{ name?: string, strict?: boolean }} [options]
+ * @returns {{ ok: boolean, issues: Array<{code: string, message: string, line?: number}>, warnings: string[], notes: string[], handoff: ReturnType<typeof extractHandoff> }}
  */
 export function checkReceipt(text, options = {}) {
   const doc = parseDoc(text);
   const issues = [];
   const notes = [];
+  const warnings = [];
 
   // R1 命令 + 输出证据块
   const evidenceBlocks = doc.codeBlocks.filter(isEvidenceBlock);
@@ -404,6 +589,37 @@ export function checkReceipt(text, options = {}) {
   }
   notes.push(`结论条目 ${claims.length} 条`);
 
+  // 交接段：新协议先 warning；只有 --strict 才作为不合格项（不改变旧 R1–R4）
+  const handoff = extractHandoff(text);
+  const handoffProblems = [];
+  if (!handoff.present) {
+    handoffProblems.push({
+      code: 'handoff-missing',
+      message:
+        '缺少「## 交接」段：新协议要求二级标题 `## 交接`，并写清 task_id、已完成、未做或边界、已定决策、未决或需拍板、下一步、停止条件、流程摩擦、证据路径',
+      line: null,
+    });
+  } else if (handoff.missing.length > 0) {
+    handoffProblems.push({
+      code: 'handoff-incomplete',
+      message: `「## 交接」缺少必填字段：${handoff.missingLabels.join('、')}（缺失字段键：${handoff.missing.join(', ')}）`,
+      line: handoff.startLine,
+    });
+  }
+  if (handoffProblems.length > 0) {
+    if (options.strict === true) {
+      for (const problem of handoffProblems) issues.push(problem);
+    } else {
+      for (const problem of handoffProblems) {
+        warnings.push(`${problem.message}（默认 warning，不阻断；--strict 会失败）`);
+      }
+    }
+  } else {
+    notes.push(
+      `「## 交接」齐全：${HANDOFF_FIELDS.length} 个最小字段（L${handoff.startLine} 起，strict 也通过）`,
+    );
+  }
+
   // 同一行可能同时命中「形容词」和「没有具体对象」，只报一次
   const seen = new Set();
   const deduped = issues.filter((issue) => {
@@ -413,7 +629,14 @@ export function checkReceipt(text, options = {}) {
     return true;
   });
 
-  return { ok: deduped.length === 0, issues: deduped, notes, name: options.name ?? '' };
+  return {
+    ok: deduped.length === 0,
+    issues: deduped,
+    warnings,
+    notes,
+    handoff,
+    name: options.name ?? '',
+  };
 }
 
 function excerpt(text, max = 60) {
@@ -424,12 +647,22 @@ function excerpt(text, max = 60) {
 /** 渲染给人看的报告。 */
 export function formatReport(result) {
   const title = result.name ? `：${result.name}` : '';
+  const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+  const warningLines = warnings.length
+    ? ['', '⚠️ 警告（默认不阻断；--strict 会失败）：', ...warnings.map((warning) => `  - ${warning}`)]
+    : [];
   if (result.ok) {
     const lines = [`✅ 回执合格${title}`];
     for (const note of result.notes) lines.push(`   · ${note}`);
+    lines.push(...warningLines);
     return lines.join('\n');
   }
   const lines = [`❌ 回执不合格${title}`, ''];
+  if (warnings.length) {
+    lines.push('警告：');
+    for (const warning of warnings) lines.push(`  ⚠️ ${warning}`);
+    lines.push('');
+  }
   lines.push('缺失 / 不合格项：');
   for (const issue of result.issues) {
     const at = issue.line ? `L${issue.line} ` : '';
@@ -438,14 +671,33 @@ export function formatReport(result) {
   lines.push('');
   lines.push('修法：补一个「命令 + 输出」围栏块；补「改了什么」「没做什么 / 边界」两段；');
   lines.push('      每条结论写清文件 / 代码 / 数字，不要只写「已完成」「一切正常」。');
+  lines.push('      新协议另需回执末尾有二级标题「## 交接」，逐行写 `- 字段：值`：');
+  lines.push('      task_id、已完成、未做或边界、已定决策、未决或需拍板、下一步、停止条件、流程摩擦、证据路径；');
+  lines.push('      旧回执默认只 warning；新任务/验收请加 `--strict`。');
   return lines.join('\n');
 }
 
 /** CLI 入口。 */
 export function main(argv = process.argv.slice(2)) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    process.stdout.write(
+      [
+        '用法：node tools/check-receipt.mjs <文件.md> [--strict]',
+        '',
+        '  R1–R4（原有，始终生效）：命令+输出证据块 / 改了什么 / 没做什么或边界 / 结论不许只有形容词',
+        '  ## 交接（2026-12-20 新协议）：默认 warning，不影响旧回执 exit 0',
+        '  最小字段：task_id、已完成、未做或边界、已定决策、未决或需拍板、下一步、停止条件、流程摩擦、证据路径',
+        '  --strict   交接段缺失或缺任一必填字段 → exit 1，并列出缺失项；齐全则正常通过',
+        '  --help     显示本说明',
+        '',
+      ].join('\n'),
+    );
+    return 0;
+  }
+  const strict = argv.includes('--strict');
   const target = argv.find((arg) => !arg.startsWith('-'));
   if (!target) {
-    process.stderr.write('用法：node tools/check-receipt.mjs <文件.md>\n');
+    process.stderr.write('用法：node tools/check-receipt.mjs <文件.md> [--strict]\n');
     return 2;
   }
   let text;
@@ -455,7 +707,7 @@ export function main(argv = process.argv.slice(2)) {
     process.stderr.write(`读不到文件：${resolve(target)}（${error.message}）\n`);
     return 2;
   }
-  const result = checkReceipt(text, { name: target });
+  const result = checkReceipt(text, { name: target, strict });
   process.stdout.write(`${formatReport(result)}\n`);
   return result.ok ? 0 : 1;
 }
