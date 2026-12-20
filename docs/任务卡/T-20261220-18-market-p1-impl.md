@@ -2,7 +2,7 @@
 id: T-20261220-18
 title: 实现集市买方体验 P1（2列比较卡 + 三段式详情 + 同弹层购买确认）
 type: M
-state: running
+state: done
 priority: P1
 owner: lead
 executor: market-p1-impl（独立可见实现会话 session-a6aecea5-40df-43e8-9bda-707999493db5）
@@ -51,4 +51,12 @@ D-01 真购物车 / D-02 游客只读 / D-03 卖家口碑 / D-04 订单状态本
 需改 `src/index.css`、后端、验收、白名单外；或口径不清 → 停并回报 lead。
 
 ## 流程摩擦
-无
+- 预览夹具把原型中图鉴不存在的「小不点 / 毛毛虫」替换为「圣剑侍从 / 可爱猿」，proto-diff 对这两个卡锚点写了说明性跳过（仅预览夹具，不是实现缺数据）；截图/几何来自渲染真实 `MarketBuyerP1` 的本地 preview 夹具，不是测试站实拍。
+- 为保既有 `MarketPage.test.tsx` 50 条断言不被改写，`MarketPage` 在未传 `buyerP1` 时保留旧 browse 回归分支；真实 App 的 `MarketPane` 默认 `buyerP1=true` 恒走 P1。旧 browse 代码是否清理留后续 refactor，不在本批。
+
+## 结果（lead 复核并合 test，2026-12-21 02:xx）
+- 分支 `feat/market-p1-impl-2026-12-21@f0304dab`（代码 `d1a48b99` + 证据/回执 `f0304dab`；基线 `8bdff572`）；改动均在白名单：`src/ui/market/**` 新 `MarketBuyerP1.tsx/.css`、`marketBuyerModel.ts`、`marketP1Fixture.ts`、`MarketP1.page.test.tsx`、`__preview__/marketP1*`、`MarketPage.tsx`/`MarketPane.tsx` 接线、`tools/proto-diff.mjs` 仅追加、回执与 `docs/preview/market-p1-*` 证据；未改 `src/index.css`/`functions/`/验收/`ShelfV4`/`EggMatchingHub`。
+- lead 复核：`check-receipt --strict` 通过；`lint-copy` 存量 8/新增 0；lead 复跑 `MarketP1.page.test.tsx`(17) + `MarketPage.test.tsx`(50) + `MarketEggCard.test.tsx`(8) + `MarketP0Guard.test.ts`(2) + `ShelfV4.page.test.tsx`(7) + `MarketPane.test.tsx`(1) → **6 文件 85/85 通过**；合并后主工作区复跑 `src/ui/market` → **14 文件 130/130 通过**；抽看 `390-browse.png`/`390-detail.png`/`390-confirm.png` 与原型一致。实现会话报告 17 文件 163 条全过、tsc 0、先红 16 failed/1 passed→绿、10 状态 proto-diff 缺失 0（127 可比/27 跳过）。
+- 已实现：browse 换 2 列比较卡（在售数/起价/价格区间/性格/奖牌/蛋重/放心买/绿窝/卖家数、摘要、搜索/筛选/排序、默认展开可收起、筛选空态/真空分离）；单个底部弹层三段式（蛋信息→母本+全部父本平铺完整卡→底部购买，同种可切换，缺项逐项未记录，无查看亲本/假购物车）；确认购买与成功同弹层不叠层（蛋摘要/售价/可用/买后余额/卖家/72h未发货自动取消全额退+发货后48h自动确认）；积分不足可见还差+去签到+50 后变可买；自己的上架/已被下单可见原因；真实 `MarketPane` 默认 `buyerP1=true` 走既有 `actions.buy/signIn`，本地演示/服务端模式均测。
+- 合入：merge commit **`dbd62cc6`** 已 push `origin/test`（父 `6005cd14` + `f0304dab`）。
+- 未做/边界：未部署/未发测试站/未打包；D-01 真购物车 / D-02 游客只读 / D-03 卖家口碑 / D-04 订单状态本版不做；截图/几何来自本地预览夹具非测试站实拍；旧 browse 回归分支保留未清理；未跑全量 e2e。T-18 done。
