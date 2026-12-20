@@ -18,6 +18,7 @@ import { PetCard } from './PetCard';
 import { PetCardPortrait } from './PetCardPortrait';
 import { useLandscape } from './useWideLandscape';
 import { useLayoutFlip } from './primitives/useLayoutFlip';
+import { formatPetBoxLine } from './simBackpackLayout';
 
 export interface PetListProps {
   pets: OwnedPet[];
@@ -557,9 +558,7 @@ function PortraitPetCard({
   /** 原型：详情行只显示一个成长数据，默认体重，顶部可切身高。 */
   const detailText = detailMetric === 'height' ? `高${heightText}` : `重${weightText}`;
   const accountLine = pet.account ?? '—';
-  const boxLine = pet.boxGroup
-    ? `${pet.boxGroup}${pet.slotOrder != null ? `-${pet.slotOrder}` : ''}`
-    : '';
+  const boxLine = formatPetBoxLine(pet.boxGroup, pet.slotOrder);
   const position = boxLine ? `${accountLine}·${boxLine}` : accountLine;
 
   return (

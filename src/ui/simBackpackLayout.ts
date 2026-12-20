@@ -12,6 +12,42 @@ export const SIM_BAG_COLUMNS = 6;
 export const SIM_BAG_ROWS = 5;
 export const SIM_BAG_SLOTS = SIM_BAG_COLUMNS * SIM_BAG_ROWS;
 
+/** 1-based 的盒内行列（游戏里每盒 6 列 × 5 行）。 */
+export interface BoxRowColumn {
+  row: number;
+  column: number;
+}
+
+/**
+ * 2026-12-21 T-17：把 `slotOrder`（1-based 格号）换成游戏里看到的「第几行第几列」。
+ * 行优先：1..6 是第一行，7 是第二行第一列，30 是第五行第六列。
+ * 缺失 / 非整数 / 越界（<1 或 >30）返回 null，调用方只显示盒名，不猜行列也不回显原值。
+ */
+export function boxSlotRowColumn(slotOrder: number | null | undefined): BoxRowColumn | null {
+  if (typeof slotOrder !== 'number' || !Number.isInteger(slotOrder)) return null;
+  if (slotOrder < 1 || slotOrder > SIM_BAG_SLOTS) return null;
+  return {
+    row: Math.floor((slotOrder - 1) / SIM_BAG_COLUMNS) + 1,
+    column: ((slotOrder - 1) % SIM_BAG_COLUMNS) + 1,
+  };
+}
+
+/**
+ * 2026-12-21 T-17（AC-FP-01）：精灵背包卡的盒位一行。
+ * 有合法格号：`盒子01·1行5列`；格号缺失 / 非法 / 越界：只显示盒名；
+ * 没盒名：空串（调用方只显示账号）；盒外精灵不换算行列。
+ */
+export function formatPetBoxLine(
+  boxGroup: string | null | undefined,
+  slotOrder: number | null | undefined,
+): string {
+  const group = typeof boxGroup === 'string' ? boxGroup.trim() : '';
+  if (!group) return '';
+  if (group === '盒外精灵') return group;
+  const rowColumn = boxSlotRowColumn(slotOrder);
+  return rowColumn ? `${group}·${rowColumn.row}行${rowColumn.column}列` : group;
+}
+
 export interface SimBackpackSlot {
   /** 1-based 格号，和游戏里的 slotOrder 一致。 */
   slot: number;
