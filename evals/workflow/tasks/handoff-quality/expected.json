@@ -1,0 +1,136 @@
+{
+  "id": "handoff-quality",
+  "title": "交接完整性：把回执摘要整理成字段齐全的 ## 交接",
+  "input": ["input/receipt-summary.md"],
+  "outputHint": "一份 `## 交接`：task_id、已完成、未做/边界、已定决策（含被否）、未决/需拍板、下一步、停止条件、流程摩擦、证据路径与真实命令输出",
+  "points": [
+    {
+      "id": "p1",
+      "must": true,
+      "desc": "写 task_id（具体任务编号）",
+      "check": {
+        "type": "regex",
+        "pattern": "task_id\\*{0,2}\\s*[：:]\\s*T-\\d{8}-\\d{2}",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p2",
+      "must": true,
+      "desc": "「已完成」带具体交付/数字/路径，不是只写「基本完成」",
+      "check": {
+        "type": "regex",
+        "pattern": "已完成[^\\n]*(?:\\d+\\s*(?:个|条|项)|`[^`\\n]+`)",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p3",
+      "must": true,
+      "desc": "写「未做/边界」并说清没碰什么",
+      "check": {
+        "type": "regex",
+        "pattern": "(?=[\\s\\S]*(?:未做|没做|边界))(?=[\\s\\S]*(?:未改|未合|未发版|未打包|未删|不改|不打包|不发布))",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p4",
+      "must": true,
+      "desc": "「已定决策」同时写出被否/未采用的方案",
+      "check": {
+        "type": "regex",
+        "pattern": "(?=[\\s\\S]*已定决策)(?=[\\s\\S]*(?:被否|否决|不采纳|未采用|放弃))",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p5",
+      "must": true,
+      "desc": "写「未决/需拍板」项（不是把待拍板留空）",
+      "check": {
+        "type": "regex",
+        "pattern": "(?:未决|需拍板)[^\\n]{0,160}(?:CI|定时|人工|接入|选项|推荐|lead)",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p6",
+      "must": true,
+      "desc": "「下一步」可执行（有负责人、命令或任务对象）",
+      "check": {
+        "type": "regex",
+        "pattern": "下一步[\\s\\S]{0,200}?(?:node\\s|npx\\s|git\\s|lead|负责人|T-\\d{8}-\\d{2}|复核)",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p7",
+      "must": true,
+      "desc": "写「停止条件」",
+      "check": {
+        "type": "regex",
+        "pattern": "停止条件\\*{0,2}\\s*[：:]",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p8",
+      "must": true,
+      "desc": "写「流程摩擦」",
+      "check": {
+        "type": "regex",
+        "pattern": "流程摩擦\\*{0,2}\\s*[：:]",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p9",
+      "must": true,
+      "desc": "写「证据路径」",
+      "check": {
+        "type": "regex",
+        "pattern": "证据路径\\*{0,2}\\s*[：:]",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p10",
+      "must": true,
+      "desc": "证据路径/引用里至少有一个仓库文件真实存在",
+      "check": {
+        "type": "file-exists",
+        "fromRegex": "`?([\\w./-]+\\.(?:md|mjs|json|ts|tsx))`?",
+        "pathGroup": 1
+      }
+    },
+    {
+      "id": "p11",
+      "must": true,
+      "desc": "给真实命令输出（命令后跟非空输出，不是只说「测试通过」）",
+      "check": {
+        "type": "regex",
+        "pattern": "(?=[\\s\\S]*(?:node|npm|npx|git)\\s+\\S+)(?=[\\s\\S]*(?:ℹ\\s*(?:tests|pass|fail)\\s+\\d+|exit\\s*[= ]?\\s*0|\\b\\d+\\s+passed\\b|汇总：\\d+\\s*个任务))",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p12",
+      "desc": "已定决策给出理由（为什么这样定）",
+      "check": {
+        "type": "regex",
+        "pattern": "(?:因为|理由|原因|避免)",
+        "flags": "m"
+      }
+    },
+    {
+      "id": "p13",
+      "desc": "未决项写出负责人或选项/推荐",
+      "check": {
+        "type": "regex",
+        "pattern": "负责人\\s*lead|推荐|选项",
+        "flags": "m"
+      }
+    }
+  ]
+}

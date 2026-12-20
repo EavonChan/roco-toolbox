@@ -127,3 +127,35 @@ node scripts/eval.mjs --list
 - 只用本地文件，**不联网**；`command` 检查也要求离线可跑。
 - 每个任务只认一份 `output.md`，不比较多个候选；要做 A/B，分别跑两次比分数。
 - 基线是历史快照，**不自动更新**；改 `docs/` 不会悄悄改变基线分。
+
+## 7. 2026-12-20 工作流三项（独立目录 `evals/workflow/`）
+
+> 任务卡 T-20261220-07 / 验收 AC-17。三项放在**独立目录** `evals/workflow/tasks/`；
+> 默认 `evals/tasks` 的 5 个历史任务与 `evals/eval.test.mjs` 行为不变；共用 `scripts/eval.mjs`（未改）。
+> 固定输入是手写快照素材；样例分数只证明「检查可满足 / 负例会被抓到」，不是模型实测分。
+
+| id | 任务 | 固定输入 | 期望要点（must 为必须点） |
+| --- | --- | --- | --- |
+| `bootpack-restate` | 开工包复述：只看入口摘要，答出当前状态与边界 | `input/bootpack-summary.md`（2026-12-20 13:40 固定快照） | **基线 + 提交 sha（带日期或复跑命令）**、**在跑任务与卡点**、**待拍板项（带选项/推荐）**、**可执行下一步**、**四类禁止动作**；可选证据路径/负责人 |
+| `handoff-quality` | 交接完整性：把回执摘要整理成完整 `## 交接` | `input/receipt-summary.md`（回执摘要） | **task_id**、**已完成（具体交付/数字）**、**未做/边界**、**已定决策（含被否方案）**、**未决/需拍板**、**下一步**、**停止条件**、**流程摩擦**、**证据路径**、**真实命令输出**；可选决策理由、未决负责人/选项 |
+| `wf-triage` | 流程摩擦分诊：旧基线冲突误关朋友 PR 的事件 | `input/event.md`（流程事件） | **P1/P2/P3 + 依据**、**断点**、**根因**、**至少一种具体修复产物**（规则/模板/检查/生成器/测试/明确风险）、**独立验证（验证者≠修复者）**、**可复跑验证步骤**；可选台账闭环、时限、产物路径存在 |
+
+每个任务目录含 `expected.json`、`input/`、`example-good.md`（满分样例）与 `example-bad.md`（负例，供自测断言必须点失败）。
+黄金样例副本在 `evals/workflow/baseline/2026-12-20/<id>/output.md`，用于 `--all` 复跑。
+
+```powershell
+# 原历史 5 项 + 工作流 3 项自测（node:test）
+node --test evals/eval.test.mjs evals/workflow/eval.test.mjs
+
+# 单任务：example-good 应 100 分 / exit 0；example-bad 应必须点失败、总分 0 / exit 1
+node scripts/eval.mjs --tasks-dir evals/workflow/tasks --task bootpack-restate --output evals/workflow/tasks/bootpack-restate/example-good.md
+node scripts/eval.mjs --tasks-dir evals/workflow/tasks --task bootpack-restate --output evals/workflow/tasks/bootpack-restate/example-bad.md
+# 可加 --json 取机器可读结果
+
+# 三项基线复跑（3 项均 100 / exit 0）
+node scripts/eval.mjs --tasks-dir evals/workflow/tasks --all --runs evals/workflow/baseline/2026-12-20
+node scripts/eval.mjs --tasks-dir evals/workflow/tasks --list
+```
+
+自测覆盖：每个任务 `example-good` 100 分 / exit 0；每个 `example-bad` 指定必须点失败 / 总分 0 / exit 1；
+`--json` 可解析；`--all` 基线 3 项全过；默认 5 项目录未混入且原 `evals/eval.test.mjs` 仍全过。
