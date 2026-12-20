@@ -301,6 +301,8 @@ export function stackCards(
         const fit = Math.min(1, roomBelow / h, maxWidth / w);
         return Math.max(focusMinScale, fit);
       });
+      const bandScaleByIndex = new Map<number, number>();
+      band.forEach((idx, rank) => bandScaleByIndex.set(idx, bandScales[rank] ?? 1));
 
       // 中间卡 / 放大区 / 容纳状态都没变：这一帧不做任何 DOM 写入（多数滚动帧都命中这里）
       const signature = `${activeIndex}|${band.join(',')}|${bandScales.map((s) => s.toFixed(4)).join(',')}`;
@@ -338,9 +340,11 @@ export function stackCards(
           el.removeAttribute(ACTIVE_ATTR);
           el.style.removeProperty('top');
         }
-        // ① 非堆叠区卡片（当前中间卡及下方未入堆卡）：全部保持同一尺寸（原尺寸 1 倍），不再按位置放大或缩小
+        // ① 中间放大区（当前中间卡及下方离中线最近的几张）：按离中线名次放大（1.12 / 1.09 / 1.06 / 1.03）；
+        //    放大区之外的更下方卡片保持原尺寸。
         if (i >= activeIndex) {
-          writeScale(el, '');
+          const enlarged = bandScaleByIndex.get(i);
+          writeScale(el, enlarged != null ? enlarged.toFixed(4) : '');
           return;
         }
         // ② 堆叠区旧卡（index < activeIndex）：按堆叠层级缩小，越旧越小（下限 focusMinScale）

@@ -698,7 +698,10 @@ describe('EggMatchingHub 横屏（2026-11-22 三栏）', () => {
     expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();
 
     fireEvent.click(within(rail).getByTestId('egg-hub-rail-toggle'));
-    expect(screen.queryByTestId('egg-hub-filters')).toBeNull();
+    // 收起后筛选列常驻 DOM 做滑出动画并加 inert，不再卸载（与收集 / 集市横屏一致）
+    const collapsedFilters = screen.getByTestId('egg-hub-filters');
+    expect(collapsedFilters).toHaveAttribute('data-open', 'false');
+    expect(collapsedFilters).toHaveAttribute('inert');
     expect(screen.getByTestId('egg-hub-scope')).toHaveAttribute('data-collapsed', 'true');
     expect(window.localStorage.getItem('roco.swapRailCollapsed')).toBe('1');
 

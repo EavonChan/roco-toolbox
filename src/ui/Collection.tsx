@@ -269,6 +269,7 @@ export function Collection({
       enabled: landscape,
       onOpenChange: setRailOpen,
       requestToggle: requestRailToggle,
+      canToggle: true,
       getReturnTo: () => lastRailTriggerRef.current,
     }),
     [railOpen, landscape, setRailOpen, requestRailToggle],

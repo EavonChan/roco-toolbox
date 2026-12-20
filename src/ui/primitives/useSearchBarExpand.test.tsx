@@ -1,5 +1,6 @@
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchField } from './SearchField';
 import { useSearchBarExpand } from './useSearchBarExpand';
@@ -191,7 +192,7 @@ describe('SearchField 接线（AC-6 / AC-R3）', () => {
 
     fireEvent.focus(input);
     expect(animateSpy).toHaveBeenCalledTimes(1);
-    expect(animateSpy.mock.calls[0][0]).toBe(bar);
+    expect(animateSpy.mock.instances[0]).toBe(bar);
   });
 
   it('AC-R3 空值时清除按钮不渲染，原控件语义不变', () => {
@@ -203,7 +204,7 @@ describe('SearchField 接线（AC-6 / AC-R3）', () => {
 
 /** jsdom 不加载 index.css，AC-2 的计算样式与样式基线只能从源码静态核对。 */
 describe('样式基线（AC-2 / AC-4 / AC-R1，源码断言）', () => {
-  const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
+  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
   it('AC-2 .sbe-bar 锚点为 left center；AC-R1 没有「初始隐藏、脚本再显示」', () => {
     expect(css).toMatch(/\.sbe-bar\s*\{[^}]*transform-origin:\s*left center/);
