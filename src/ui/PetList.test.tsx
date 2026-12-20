@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { OwnedPet, SpeciesEntry } from '../domain/types';
@@ -34,9 +36,9 @@ afterEach(() => {
 });
 
 /** 让 useLandscape 读到指定横竖屏；jsdom 默认没有 matchMedia（= 竖屏）。 */
-function stubLandscape(matches: boolean) {
+function stubLandscape(matches: boolean, narrow = false) {
   window.matchMedia = ((query: string) => ({
-    matches,
+    matches: query.includes('max-width: 359px') ? narrow : matches,
     media: query,
     onchange: null,
     addEventListener: () => {},
@@ -562,23 +564,105 @@ describe('PetList（全部展示，不分页）', () => {
     const { container } = render(<PetList {...props} />);
     expect(container.querySelectorAll('.pet-card-portrait')).toHaveLength(21);
     expect(container.querySelector('.pet-card-inventory')).toBeNull();
+    expect(container.querySelector('.pet-card-std')).toBeNull();
     const list = screen.getByTestId('pet-list-items');
     expect(list).toHaveAttribute('data-card-mode', 'portrait');
     expect(list.className).toContain('gap-1');
   });
 
-  test('横屏保持原来的精灵背包标准卡', () => {
+  test('竖屏卡盒位显示 N盒N行N列，不再显示旧「盒子01-8」', () => {
+    stubLandscape(false);
+    const boxedPets: OwnedPet[] = [
+      { ...pets[0], name: '八号精灵', account: '测试甲', boxGroup: '盒子01', boxNumber: 1, slotOrder: 8 },
+      { ...pets[1], name: '无格号', account: '测试甲', boxGroup: '盒子01', boxNumber: 1 },
+      { ...pets[2], name: '盒外', account: '测试甲', boxGroup: '盒外精灵' },
+    ];
+    render(<PetList {...props} pets={boxedPets} />);
+    const positions = screen.getAllByTestId('pet-card-position');
+    expect(positions.map((node) => node.textContent)).toEqual([
+      '测试甲1盒2行2列',
+      '测试甲1盒',
+      '测试甲盒外精灵',
+    ]);
+    expect(positions[0]).toHaveAttribute('title', '测试甲·1盒2行2列');
+    expect(positions[0].querySelector('.pc-box')).toHaveTextContent('1盒2行2列');
+    expect(positions[0]).not.toHaveTextContent('盒子01');
+  });
+
+  test('竖屏四列卡宽随网格铺满，卡高和卡内位置/字号按 86.5:121 等比缩放', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src', 'ui', 'theme', 'portrait-card.css'), 'utf8');
+    const listRule = css.match(/\[data-testid="pet-list-items"\]\[data-card-mode="portrait"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(listRule).toMatch(/grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+    expect(listRule).not.toMatch(/86\.5px/);
+    expect(css).not.toMatch(/safe center|overflow-x:\s*auto/);
+    const itemRule = css.match(/ul\[data-testid="pet-list-items"\]\[data-card-mode="portrait"\] > li\.pet-list-item\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(itemRule).toMatch(/height:\s*auto;/);
+    expect(itemRule).toMatch(/container-type:\s*inline-size;/);
+    expect(itemRule).toMatch(/content-visibility:\s*visible;/);
+    const scope = '\\[data-testid="pet-list-items"\\]\\[data-card-mode="portrait"\\] > li > article\\.pet-card-portrait';
+    const cardRule = css.match(new RegExp(scope + '\\s*\\{([^}]*)\\}'))?.[1] ?? '';
+    expect(cardRule).toMatch(/width:\s*100%;/);
+    expect(cardRule).toMatch(/aspect-ratio:\s*86\.5\s*\/\s*121;/);
+    expect(cardRule).toMatch(/height:\s*auto;/);
+    expect(cardRule).toMatch(/font-size:\s*calc\(100cqw \/ 8\.65\);/);
+    expect(cardRule).not.toMatch(/(?:^|;)\s*(?:width:\s*86\.5px|height:\s*121px|font-size:\s*10px)/);
+    expect(css).toMatch(new RegExp(scope + ' \\.pc-avatar\\s*\\{[^}]*top:\\s*8\\.403361%;[^}]*width:\\s*68\\.639053%;[^}]*height:\\s*48\\.739496%;'));
+    expect(css).toMatch(new RegExp(scope + ' \\.pc-name\\s*\\{[^}]*top:\\s*52\\.941176%;[^}]*height:\\s*12\\.605042%;[^}]*font-size:\\s*120%;'));
+    expect(css).toMatch(new RegExp(scope + ' \\.pc-detail\\s*\\{[^}]*top:\\s*68\\.067227%;[^}]*height:\\s*10\\.084034%;'));
+    expect(css).toMatch(new RegExp(scope + ' \\.pc-footer\\s*\\{[^}]*height:\\s*23\\.529412%;'));
+    expect(css).not.toMatch(new RegExp(scope + ' \\.pc-(head|avatar|name|detail|footer)\\s*\\{[^}]*(?:left|top|width|height):\\s*\\d+(?:\\.\\d+)?px'));
+  });
+
+  test('窄视口（放大或小屏）自动改三列，仍用竖屏卡且实际列数进入虚拟滚动', () => {
+    stubLandscape(false, true);
+    const { container } = render(<PetList {...props} />);
+    const list = screen.getByTestId('pet-list-items');
+    expect(list).toHaveAttribute('data-columns', '3');
+    expect(list).toHaveAttribute('data-card-mode', 'portrait');
+    expect(list.className).toContain('grid-cols-3');
+    expect(container.querySelectorAll('.pet-card-portrait')).toHaveLength(21);
+    const css = readFileSync(resolve(process.cwd(), 'src', 'ui', 'theme', 'portrait-card.css'), 'utf8');
+    const narrowBlock = css.match(/@media\s*\(max-width:\s*359px\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(narrowBlock).toMatch(/grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  });
+
+  test('横屏使用仿真背包展开态标准卡，不再渲染竖屏卡或旧横屏卡', () => {
     stubLandscape(true);
     const { container } = render(<PetList {...props} />);
     expect(container.querySelector('.pet-card-portrait')).toBeNull();
-    expect(container.querySelectorAll('.pet-card-inventory')).toHaveLength(21);
+    expect(container.querySelector('.pet-card-inventory')).toBeNull();
+    expect(container.querySelectorAll('.sim-std-card.pet-card-std')).toHaveLength(21);
     expect(screen.getByTestId('pet-list-items')).toHaveAttribute('data-card-mode', 'standard');
   });
 
-  test('竖屏三列（手动放大档）不切竖屏卡', () => {
+  test('横屏卡底部显示账号名和盒位，字号走 cqw', () => {
+    stubLandscape(true);
+    const pet: OwnedPet = {
+      ...pets[0],
+      account: '洛鸟（6号）',
+      boxGroup: '盒子01',
+      boxNumber: 1,
+      slotOrder: 8,
+    };
+    const { container } = render(<PetList {...props} pets={[pet]} />);
+    const card = container.querySelector('.pet-card-std');
+    expect(card).not.toBeNull();
+    expect(card!.querySelector('.sim-std-avatar')).not.toBeNull();
+    expect(card!.querySelector('.sim-std-name')).not.toBeNull();
+    expect(card!.querySelector('.sim-std-details')).not.toBeNull();
+    const owner = screen.getByTestId('pet-card-position');
+    expect(owner).toHaveTextContent('洛鸟（6号）');
+    expect(owner).toHaveTextContent('1盒2行2列');
+    const css = readFileSync(resolve(process.cwd(), 'src', 'index.css'), 'utf8');
+    expect(css).toMatch(/\.pet-card-std \.sim-std-name\s*\{[^}]*cqw/);
+    expect(css).toMatch(/\.pet-card-std \.sim-std-owner\s*\{[^}]*cqw/);
+  });
+
+  test('竖屏三列（手动放大档）不切竖屏卡，也不使用横屏新卡', () => {
     stubLandscape(false);
     const { container } = render(<PetList {...props} columns={3} />);
     expect(container.querySelector('.pet-card-portrait')).toBeNull();
+    expect(container.querySelector('.pet-card-std')).toBeNull();
     expect(container.querySelectorAll('.pet-card-inventory')).toHaveLength(21);
   });
 

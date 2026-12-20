@@ -13,9 +13,11 @@ import { heightMetersOf, weightKgOf } from '../domain/petFilters';
 import { petBodyMedalIcon, petVoiceMedalIcon, rarityIcon, voiceMedalName } from '../domain/petIcons';
 import { speciesDisplayName } from '../domain/speciesName';
 import { formatPercent } from './formatPercent';
+import { boxNumberFromPet, formatBoxPosition } from './boxPosition';
 import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsCardLabel, getMyPetsSizeUnit } from './myPetsFilterStore';
 import { PetCard } from './PetCard';
 import { PetCardPortrait } from './PetCardPortrait';
+import { PetCardStd } from './PetCardStd';
 import { useLandscape } from './useWideLandscape';
 import { useLayoutFlip } from './primitives/useLayoutFlip';
 
@@ -37,6 +39,26 @@ export interface PetListProps {
  * 用 CSS zoom 让字号、头像、奖牌、圆角一起等比放大（不用改卡片里的每一处尺寸）。
  */
 const THREE_COLUMN_ZOOM = 1.35;
+
+/** 放大浏览器或小屏手机：可用宽度不足时，竖屏卡从四列退为三列，避免缩小到难以辨读。 */
+const NARROW_PORTRAIT_QUERY = '(max-width: 359px)';
+
+function useNarrowPortraitViewport(): boolean {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(NARROW_PORTRAIT_QUERY).matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const media = window.matchMedia(NARROW_PORTRAIT_QUERY);
+    const onChange = () => setNarrow(media.matches);
+    onChange();
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return narrow;
+}
 
 /** 虚拟滚动：可见行上下各多渲染 4 行 overscan（5 列横屏约 60 张，4 列竖屏约 60 张） */
 export const VIRTUAL_OVERSCAN_ROWS = 4;
@@ -212,6 +234,8 @@ export function PetList({
    */
   const landscape = useLandscape();
   const portraitMode = !landscape && columns === 4;
+  const narrowPortraitViewport = useNarrowPortraitViewport();
+  const activeColumns = portraitMode && narrowPortraitViewport ? 3 : columns;
   /**
    * 三列放大版只给竖屏用；手机横屏也用三列，但那边要的是横屏大字卡（卡宽 ~139），
    * 再叠 1.35 倍 zoom 会把卡撑大、还会把容器查询的宽度算成 103 而误走窄档（2026-11-30）。
@@ -230,13 +254,13 @@ export function PetList({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLElement | null>(null);
 
-  const modeKey = `${columns}|${portraitMode ? 'portrait' : 'standard'}`;
+  const modeKey = `${activeColumns}|${portraitMode ? 'portrait' : 'standard'}`;
   const fallbackStride = fallbackRowStride(portraitMode);
   const [measuredStride, setMeasuredStride] = useState<{ key: string; stride: number } | null>(null);
   const stride =
     measuredStride && measuredStride.key === modeKey ? measuredStride.stride : fallbackStride;
 
-  const totalRows = columns > 0 ? Math.ceil(pets.length / columns) : 0;
+  const totalRows = activeColumns > 0 ? Math.ceil(pets.length / activeColumns) : 0;
   const [windowRange, setWindowRange] = useState<VirtualWindow>(() => {
     if (totalRows <= 0) return { startRow: 0, endRow: 0 };
     const viewportHeight =
@@ -258,8 +282,8 @@ export function PetList({
    */
   const itemKeys = useMemo(() => pets.map(petItemKey), [pets]);
   const layoutKey = useMemo(
-    () => `${columns}|${portraitMode ? 'portrait' : 'standard'}|${itemKeys.join('\u0001')}`,
-    [columns, portraitMode, itemKeys],
+    () => `${activeColumns}|${portraitMode ? 'portrait' : 'standard'}|${itemKeys.join('\u0001')}`,
+    [activeColumns, portraitMode, itemKeys],
   );
   const accountSignature = useMemo(
     () => Array.from(new Set(pets.map((pet) => pet.account ?? ''))).sort().join('\u0002'),
@@ -316,15 +340,14 @@ export function PetList({
     setWindowRange(next);
   }, []);
 
-  // 实测卡片行高 + computed rowGap 更新 stride（jsdom 高度为 0 时保留回退常量）
+  // 实测卡片行高 + computed rowGap 更新 stride（jsdom 高度为 0 时保留回退常量）。
+  // 竖屏卡随网格等比缩放，窗口宽度/缩放变化时行高也会变，需要持续重测。
   useLayoutEffect(() => {
     const ul = listRef.current;
-    const first = ul?.firstElementChild as HTMLElement | null;
-    const height = first?.getBoundingClientRect().height ?? 0;
-    if (!(height > 0)) return;
+    if (!ul) return undefined;
     let gap = 0;
     try {
-      const style = window.getComputedStyle(ul as HTMLElement);
+      const style = window.getComputedStyle(ul);
       const rowGap = parseFloat(style.rowGap || '');
       const gapValue = parseFloat(style.gap || '');
       if (Number.isFinite(rowGap) && rowGap > 0) gap = rowGap;
@@ -332,18 +355,31 @@ export function PetList({
     } catch {
       gap = 0;
     }
-    const nextStride = height + gap;
-    setMeasuredStride((prev) =>
-      prev && prev.key === modeKey && Math.abs(prev.stride - nextStride) < 0.5
-        ? prev
-        : { key: modeKey, stride: nextStride },
-    );
-  }, [modeKey, portraitMode, columns, pets.length > 0]);
+    const measure = () => {
+      const first = ul.firstElementChild as HTMLElement | null;
+      const height = first?.getBoundingClientRect().height ?? 0;
+      if (!(height > 0)) return;
+      const nextStride = height + gap;
+      setMeasuredStride((prev) =>
+        prev && prev.key === modeKey && Math.abs(prev.stride - nextStride) < 0.5
+          ? prev
+          : { key: modeKey, stride: nextStride },
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      measure();
+      syncWindow(true);
+    });
+    observer.observe(ul);
+    return () => observer.disconnect();
+  }, [modeKey, portraitMode, activeColumns, pets.length > 0, syncWindow]);
 
   // 布局变化（切号 / 筛选 / 列数 / 模式 / stride 实测）后按当前滚动位置重新定位窗口
   useLayoutEffect(() => {
     syncWindow(true);
-  }, [pets, columns, portraitMode, stride, layoutKey, syncWindow]);
+  }, [pets, activeColumns, portraitMode, stride, layoutKey, syncWindow]);
 
   // 用 document 捕获阶段统一监听 scroll：scroll 不冒泡但捕获会到达 document，
   // 容器内部滚动（横屏 .collection-main）和 window 滚动都走这里；
@@ -374,11 +410,11 @@ export function PetList({
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleResize);
     };
-  }, [columns, portraitMode, syncWindow]);
+  }, [activeColumns, portraitMode, syncWindow]);
 
   const activeWindow = clampWindowRange(windowRange, totalRows);
-  const startIndex = activeWindow.startRow * columns;
-  const endIndex = Math.min(pets.length, activeWindow.endRow * columns);
+  const startIndex = activeWindow.startRow * activeColumns;
+  const endIndex = Math.min(pets.length, activeWindow.endRow * activeColumns);
   const topPad = activeWindow.startRow * stride;
   const bottomPad = Math.max(0, totalRows - activeWindow.endRow) * stride;
 
@@ -400,14 +436,14 @@ export function PetList({
         {/* 一行四张 / 三张：移动端保持紧凑卡片网格；竖屏四列按原型用 4px 间距 */}
         <ul
           ref={setListRef}
-          className={`pet-list grid ${portraitMode ? 'gap-1' : 'gap-1.5'} ${columns === 3 ? 'grid-cols-3' : columns === 4 ? 'grid-cols-4' : ''}`}
+          className={`pet-list grid ${portraitMode ? 'gap-1' : 'gap-1.5'} ${activeColumns === 3 ? 'grid-cols-3' : activeColumns === 4 ? 'grid-cols-4' : ''}`}
           style={
-            columns === 3 || columns === 4
+            activeColumns === 3 || activeColumns === 4
               ? undefined
-              : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }
+              : { gridTemplateColumns: `repeat(${activeColumns}, minmax(0, 1fr))` }
           }
           data-testid="pet-list-items"
-          data-columns={columns}
+          data-columns={activeColumns}
           data-card-mode={portraitMode ? 'portrait' : 'standard'}
         >
           {Array.from({ length: endIndex - startIndex }, (_, offset) => {
@@ -421,6 +457,7 @@ export function PetList({
                 species={speciesByGameId.get(pet.gameId)}
                 eggGroupNames={eggGroupNames}
                 portraitMode={portraitMode}
+                landscape={landscape}
                 showEggGroups={showEggGroups}
                 cardLabel={cardLabel}
                 zoom={zoom}
@@ -445,6 +482,7 @@ interface PetListItemProps {
   species: SpeciesEntry | undefined;
   eggGroupNames: Record<number, string>;
   portraitMode: boolean;
+  landscape: boolean;
   showEggGroups: boolean;
   cardLabel: 'number' | 'eggGroup';
   zoom: number | undefined;
@@ -463,6 +501,7 @@ const PetListItem = memo(function PetListItem({
   species,
   eggGroupNames,
   portraitMode,
+  landscape,
   showEggGroups,
   cardLabel,
   zoom,
@@ -476,7 +515,15 @@ const PetListItem = memo(function PetListItem({
       data-pet-index={index}
       data-loaded="true"
     >
-      {portraitMode ? (
+      {landscape ? (
+        <PetCardStd
+          pet={pet}
+          species={species}
+          eggGroupNames={eggGroupNames}
+          showEggGroups={showEggGroups}
+          labelUnit={cardLabel}
+        />
+      ) : portraitMode ? (
         <PortraitPetCard
           pet={pet}
           species={species}
@@ -550,8 +597,9 @@ function PortraitPetCard({
   /** 原型：详情行只显示一个成长数据，默认体重，顶部可切身高。 */
   const detailText = detailMetric === 'height' ? `高${heightText}` : `重${weightText}`;
   const accountLine = pet.account ?? '—';
-  const boxLine = pet.boxGroup
-    ? `${pet.boxGroup}${pet.slotOrder != null ? `-${pet.slotOrder}` : ''}`
+  const hasBoxInfo = Boolean(pet.boxGroup) || pet.boxNumber != null;
+  const boxLine = hasBoxInfo
+    ? formatBoxPosition(boxNumberFromPet(pet), pet.slotOrder)
     : '';
   const position = boxLine ? `${accountLine}·${boxLine}` : accountLine;
 

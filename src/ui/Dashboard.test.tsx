@@ -88,6 +88,7 @@ const demoPlan: NestPlan = {
 };
 
 beforeEach(() => {
+  window.localStorage.clear();
   resetStudTransferTasksForTest();
   resetNestPicksForTest();
   h.landscape = false;
@@ -685,6 +686,34 @@ describe('Dashboard（看板）', () => {
       mothers.compareDocumentPosition(collapseToggle) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByTestId('dashboard-account-selector')).toBeVisible();
+  });
+
+  test('横屏右栏默认展开：旧版留下的收起记录不再生效，新版的主动收起仍会记住', () => {
+    h.landscape = true;
+    window.localStorage.setItem('roco.dashboardLeftCollapsed', '1');
+    const view = render(<Dashboard onNavigate={vi.fn()} />);
+
+    const page = screen.getByTestId('dashboard-page');
+    expect(page).toHaveAttribute('data-account-open', 'true');
+    expect(page).toHaveAttribute('data-left-collapsed', 'false');
+    expect(screen.getByTestId('dashboard-rail-toggle')).toHaveTextContent('收起右栏');
+
+    fireEvent.click(screen.getByTestId('dashboard-rail-toggle'));
+    expect(window.localStorage.getItem('roco.dashboardLeftCollapsed.v2')).toBe('1');
+    view.unmount();
+
+    render(<Dashboard onNavigate={vi.fn()} />);
+    expect(screen.getByTestId('dashboard-page')).toHaveAttribute('data-left-collapsed', 'true');
+    expect(screen.getByTestId('dashboard-rail-toggle')).toHaveTextContent('展开右栏');
+  });
+
+  test('横屏右栏开合保留滑入滑出，滑动内容裁在自己的列槽里', () => {
+    h.landscape = true;
+    render(<Dashboard onNavigate={vi.fn()} />);
+
+    const panel = document.querySelector<HTMLElement>('.dashboard-left');
+    expect(panel?.parentElement).toHaveClass('dashboard-left-slot');
+    expect(panel?.style.getPropertyValue('--sp-duration')).toBe('320ms');
   });
 
   test('横屏标注：配窝卡移到右侧信息栏，隐藏顶部账号摘要，右栏不显示「等 N 个」', () => {

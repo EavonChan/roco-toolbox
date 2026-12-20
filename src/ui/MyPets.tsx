@@ -42,7 +42,6 @@ import {
   setMyPetsSizeUnit,
   setMyPetsCardDetail,
   setMyPetsCardLabel,
-  setMyPetsCardLabelMetric,
   useMyPetsFilters,
 } from './myPetsFilterStore';
 import { useLandscape, usePhoneLandscape, useSixteenTenLandscape } from './useWideLandscape';
@@ -241,7 +240,6 @@ export function MyPets({
     eggGroupMatchMode,
     detailMetric,
     cardLabel,
-    cardLabelMetric,
   } = useMyPetsFilters();
   const [showAllNatures, setShowAllNatures] = useState(false);
   /** 身高筛选默认收起（2026-12-09 标注：改成折叠按钮），展开后才渲染输入框 */
@@ -619,35 +617,50 @@ export function MyPets({
     </span>
   );
 
-  /**
-   * 2026-12-14 用户口径：横屏卡左列改显示成长数据——身高 / 体重，与上方的百分比/数值开关配合。
-   * 蛋组不再画到横屏卡上，但左侧筛选栏的蛋组选项保留。
-   */
-  const metricToggle = (
-    <span
-      className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md bg-slate-100 p-0.5"
-      data-testid="card-label-toggle"
-    >
-      {([['height', '身高'], ['weight', '体重']] as const).map(([value, text]) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={cardLabelMetric === value}
-          onClick={() => setMyPetsCardLabelMetric(value)}
-          className={`min-h-[23px] whitespace-nowrap rounded px-1.5 text-[10px] font-medium transition ${cardLabelMetric === value ? 'bg-emerald-500 text-on-accent shadow' : 'text-slate-500'}`}
-          data-testid={`card-label-${value}`}
-        >
-          {text}
-        </button>
-      ))}
-    </span>
-  );
-
   /** 2026-12-09：清除/重置逻辑抽出来，横屏三行头部里重置按钮复用。 */
   const clearAllFilters = () => {
     clearInventoryFilters();
     setNameQuery('');
   };
+
+  const resetFiltersButton = (
+    <button
+      type="button"
+      onClick={clearAllFilters}
+      data-testid="pet-filters-reset"
+      className="ml-auto min-h-[23px] shrink-0 whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-1.5 text-[10px] font-medium text-red-600"
+    >
+      重置
+    </button>
+  );
+
+  /** 竖屏四列卡：详情行只显示一个成长数据（原型默认体重，2026-11-30 用户口径）。 */
+  const detailToggle = (
+    <div
+      className="flex shrink-0 flex-nowrap items-center gap-0.5 whitespace-nowrap rounded-md bg-slate-100 p-0.5"
+      data-testid="card-detail-toggle"
+    >
+      {(
+        [
+          ['height', '身高'],
+          ['weight', '体重'],
+        ] as const
+      ).map(([value, text]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={detailMetric === value}
+          onClick={() => setMyPetsCardDetail(value)}
+          className={`min-h-[23px] whitespace-nowrap rounded px-1.5 text-[10px] font-medium transition ${
+            detailMetric === value ? 'bg-emerald-500 text-on-accent shadow' : 'text-slate-500'
+          }`}
+          data-testid={`card-detail-${value}`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
 
   const heightToggle = (
     <button
@@ -702,7 +715,7 @@ export function MyPets({
         dense
         collapsible={false}
         onClear={clearAllFilters}
-        clearLabel={`重置${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
+        clearLabel="重置"
         testId="pet-filters"
         toggleTestId="pet-filters-toggle"
         clearTestId="pet-filters-reset"
@@ -711,17 +724,10 @@ export function MyPets({
         headerOverride={phoneLandscape ? (
           <div className="space-y-1">
             {/* 2026-12-09 横屏第一行：百分比/数值 ｜ 身高/体重 ｜ 重置 */}
-            <div className="flex flex-wrap items-center gap-1" data-testid="inventory-row-1">
+            <div className="flex flex-nowrap items-center gap-1 whitespace-nowrap" data-testid="inventory-row-1">
               {cardSizeToggle}
               {eggGroupsToggle}
-              <button
-                type="button"
-                onClick={clearAllFilters}
-                data-testid="pet-filters-reset"
-                className="ml-auto min-h-[23px] shrink-0 whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-1.5 text-[10px] font-medium text-red-600"
-              >
-                {`重置${selectedFilterCount > 0 ? `（${selectedFilterCount}）` : ''}`}
-              </button>
+              {resetFiltersButton}
             </div>
             {/* 2026-12-09 横屏第二行：公 ｜ 母 ｜ 特殊奖牌 */}
             <div className="flex flex-wrap items-center gap-1" data-testid="inventory-row-2">
@@ -729,77 +735,58 @@ export function MyPets({
               {rarityFilter}
             </div>
           </div>
-        ) : undefined}
-        headerExtra={
-          <>
-            {!phoneLandscape ? genderFilter : null}
-            {cardSizeToggle}
-
-            {/* 卡片显示方式：身高和体重共用一个「百分比 / 数值」开关（只改卡片写法，不参与筛选） */}
-
-            {/* 竖屏四列卡：详情行只显示一个成长数据（原型默认体重，2026-11-30 用户口径） */}
+        ) : (
+          <div className="space-y-1" data-testid="inventory-portrait-header">
+            {/* 2026-12-20 用户口径：竖屏第一行只放三组显示开关。 */}
             <div
-              className="flex shrink-0 flex-nowrap items-center gap-0.5 whitespace-nowrap rounded-md bg-slate-100 p-0.5"
-              data-testid="card-detail-toggle"
+              className="grid grid-cols-3 items-center gap-1"
+              data-testid="inventory-portrait-row-1"
             >
-              {(
-                [
-                  ['height', '身高'],
-                  ['weight', '体重'],
-                ] as const
-              ).map(([value, text]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={detailMetric === value}
-                  onClick={() => setMyPetsCardDetail(value)}
-                  className={`min-h-[23px] whitespace-nowrap rounded px-1.5 text-[10px] font-medium transition ${
-                    detailMetric === value ? 'bg-emerald-500 text-on-accent shadow' : 'text-slate-500'
-                  }`}
-                  data-testid={`card-detail-${value}`}
-                >
-                  {text}
-                </button>
-              ))}
+              {cardSizeToggle}
+              {detailToggle}
+              {eggGroupsToggle}
             </div>
-            {/* 2026-12-15：横屏卡面画身高/体重，滑块必须同步；手机横屏已由 headerOverride 接管 */}
-            {landscape ? (phoneLandscape ? null : metricToggle) : eggGroupsToggle}
-
-          </>
-        }
+            {/* 2026-12-20 用户口径：竖屏第二行放公母与特殊奖牌，重置靠右。 */}
+            <div
+              className="flex min-w-0 flex-nowrap items-center gap-1"
+              data-testid="inventory-portrait-row-2"
+            >
+              {genderFilter}
+              {rarityFilter}
+              {resetFiltersButton}
+            </div>
+            {/* 2026-12-20 用户口径：竖屏第三行放身高、性格、蛋组。 */}
+            <div
+              className="relative flex min-w-0 flex-nowrap items-center gap-1"
+              data-testid="inventory-primary-filters"
+            >
+              {heightToggle}
+              <FilterAccordion
+                inline
+                popover={!filtersOnly}
+                align="center"
+                centered
+                dimensions={filterDimensions}
+              />
+            </div>
+          </div>
+        )}
       >
-        {
-          /* 稀有在前；身高折叠按钮紧贴性格瓦片左侧（2026-12-09 标注） */}
-        <div
-          className="relative flex min-w-0 flex-nowrap items-center gap-1"
-          data-testid="inventory-primary-filters"
-        >
-          {!phoneLandscape ? rarityFilter : null}
-
-          {phoneLandscape ? (
-            <>
-              <div className="min-w-0 flex-1">{heightToggle}</div>
-              <div className="min-w-0 flex-1">
-                <FilterAccordion inline compact popover align="end" panelToRail dimensions={filterDimensions.filter((d) => d.id === 'nature')} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <FilterAccordion inline compact popover align="end" panelToRail dimensions={filterDimensions.filter((d) => d.id === 'eggGroup')} />
-              </div>
-            </>
-          ) : (
-            <>
-          {heightToggle}
-          <FilterAccordion
-            inline
-            // 2026-12-09：横屏也走悬浮，挂靠在自己那一组的瓦片上，不占文档流、不挤走下面的奖牌
-            popover={!filtersOnly}
-            align={phoneLandscape ? 'end' : 'center'}
-            centered
-            dimensions={filterDimensions}
-          />
-            </>
-          )}
-        </div>
+        {phoneLandscape ? (
+          /* 横屏三行筛选头仍在正文上方；竖屏的第三行已在 headerOverride 里。 */
+          <div
+            className="relative flex min-w-0 flex-nowrap items-center gap-1"
+            data-testid="inventory-primary-filters"
+          >
+            <div className="min-w-0 flex-1">{heightToggle}</div>
+            <div className="min-w-0 flex-1">
+              <FilterAccordion inline compact popover align="end" panelToRail dimensions={filterDimensions.filter((d) => d.id === 'nature')} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <FilterAccordion inline compact popover align="end" panelToRail dimensions={filterDimensions.filter((d) => d.id === 'eggGroup')} />
+            </div>
+          </div>
+        ) : null}
         {heightOpen && phoneLandscape && heightPanel ? (
           <div
             className="fixed z-[70] rounded-2xl border border-slate-100 bg-white p-2 shadow-xl"

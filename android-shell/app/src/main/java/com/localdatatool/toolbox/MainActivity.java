@@ -3,9 +3,11 @@ package com.localdatatool.toolbox;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.content.pm.ApplicationInfo;
 import android.database.Cursor;
 import android.net.Uri;
@@ -16,6 +18,7 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Window;
 import android.view.WindowManager;
@@ -115,6 +118,14 @@ public class MainActivity extends Activity {
     private static final int PAGE_BACKGROUND = 0xFFF8FAFC;
     /** 单次分享的数据上限，超过就提示；正常采集数据只有几 MB */
     private static final int MAX_SHARE_BYTES = 32 * 1024 * 1024;
+
+    /**
+     * 壳侧全局锁缩放（SHELLSCALE 2026-12-19）：首次启动记录的 density/fontScale 基准。
+     * 不写死 160——不同 dpi 机型写死会导致整体偏小或偏大。
+     */
+    private static final String SHELLSCALE_PREFS = "roco.shellscale.v1";
+    private static final String SHELLSCALE_KEY_DPI = "densityDpi";
+    private static final String SHELLSCALE_KEY_FONT = "fontScale";
 
     /** 网页点「导入抓包数据 / 导入备份」时起的文件选择器 */
     private static final int REQUEST_FILE_CHOOSER = 1001;
@@ -269,6 +280,60 @@ public class MainActivity extends Activity {
      */
     private boolean shareInjected;
 
+    /**
+     * 壳侧全局锁缩放（SHELLSCALE 2026-12-19）：把 densityDpi / fontScale 锁到首次启动的基准，
+     * 让 APK 内 WebView 不跟随系统「显示大小 / 字体大小」变化。
+     *
+     * <p>基准取首次启动时的设备值（不写死 160），记到本机偏好；此后每次启动、以及系统设置
+     * 变化都锁回它。Manifest 的 configChanges 已含 density（不含 fontScale）：改显示大小
+     * 不会重建 Activity，只回调 {@link #onConfigurationChanged}，所以那里也重锁一次；改字体
+     * 大小会重建 Activity，{@link #attachBaseContext} 会再锁一次。</p>
+     *
+     * <p>选 {@code Resources.updateConfiguration} 而不是 {@code createConfigurationContext}：
+     * 前者直接改 Resources 的 DisplayMetrics，WebView 的 CSS 视口取的就是这份 Resources，
+     * 且能在「density 不重建」的路径上重锁；后者只在 attach 时生效，无法应对不重建的场景。
+     * 该方法已废弃但在 minSdk 23 上仍可用；若某机型 WebView 实际取 WindowManager 默认 display
+     * 而不读 Activity Resources，则密度锁定对该机型无效——如实记录，不强改网页。</p>
+     */
+    @SuppressWarnings("deprecation")
+    private static void lockShellScale(Context context) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(
+                SHELLSCALE_PREFS, Context.MODE_PRIVATE);
+            int dpi = prefs.getInt(SHELLSCALE_KEY_DPI, 0);
+            float font = prefs.getFloat(SHELLSCALE_KEY_FONT, 0f);
+            if (dpi <= 0 || font <= 0f) {
+                Configuration current = context.getResources().getConfiguration();
+                dpi = current.densityDpi;
+                font = current.fontScale;
+                prefs.edit()
+                    .putInt(SHELLSCALE_KEY_DPI, dpi)
+                    .putFloat(SHELLSCALE_KEY_FONT, font)
+                    .apply();
+            }
+            Resources res = context.getResources();
+            Configuration now = res.getConfiguration();
+            if (now.densityDpi == dpi && now.fontScale == font) return;
+            Configuration locked = new Configuration(now);
+            locked.densityDpi = dpi;
+            locked.fontScale = font;
+            DisplayMetrics metrics = new DisplayMetrics();
+            metrics.setTo(res.getDisplayMetrics());
+            metrics.densityDpi = dpi;
+            metrics.density = dpi / 160f;
+            metrics.scaledDensity = metrics.density * font;
+            res.updateConfiguration(locked, metrics);
+        } catch (Throwable ignored) {
+            // 固定失败不影响网页加载：退化为跟随系统，回执如实记录
+        }
+    }
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        lockShellScale(newBase);
+        super.attachBaseContext(newBase);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -386,6 +451,8 @@ public class MainActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        // density 在 configChanges 里不会重建 Activity：系统改显示大小后把 Resources 锁回基准
+        lockShellScale(this);
         // Manifest 已声明 orientation|screenSize，这里不会重建 Activity（WebView 保留），
         // 但窗口 insets 要随横竖屏切换重新应用，并让 WebView 按新视口重排。
         applySystemBarsForOrientation();
@@ -419,6 +486,8 @@ public class MainActivity extends Activity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        // SHELLSCALE：文字不跟随系统字体大小（密度在 attachBaseContext / onConfigurationChanged 锁）
+        settings.setTextZoom(100);
         webView.setBackgroundColor(PAGE_BACKGROUND);
         // 网页「导出全部数据」改为分享：壳从这里把备份文本拿出去调起系统分享面板
         webView.addJavascriptInterface(shareBridge, "RocoShare");

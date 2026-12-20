@@ -78,7 +78,7 @@ describe('MyPets', () => {
     resetMyPetsFiltersForTest();
   });
 
-  test('公母、性格和蛋组在同一行，身高范围使用百分比文本框和按钮', () => {
+  test('竖屏筛选控件与身高范围输入工作正常', () => {
     if (speciesWithEggGroup) {
       pets.forEach((pet) => {
         pet.gameId = speciesWithEggGroup.gameId;
@@ -98,8 +98,8 @@ describe('MyPets', () => {
     // 2026-12-09 标注：公母上移到开关行（百分比 / 数值左侧），身高折叠按钮进主行、在性格左侧
     expect(screen.getByTestId('pet-filters')).toContainElement(screen.getByTestId('filter-row-gender'));
     expect(primaryFilters).not.toContainElement(screen.getByTestId('filter-row-gender'));
-    expect(primaryFilters.children[0]).toBe(screen.getByTestId('pet-rarity-filter'));
-    expect(primaryFilters.children[1]).toBe(screen.getByTestId('height-filter-toggle'));
+    expect(primaryFilters.children[0]).toBe(screen.getByTestId('height-filter-toggle'));
+    expect(primaryFilters.children[1]).toContainElement(screen.getByTestId('filter-tile-nature'));
     expect(primaryFilters).toContainElement(screen.getByTestId('filter-tile-nature'));
     expect(primaryFilters).toContainElement(screen.getByTestId('filter-tile-eggGroup'));
     expect(screen.getByTestId('filter-tile-nature')).toHaveClass('justify-center');
@@ -248,10 +248,11 @@ describe('MyPets', () => {
     expect(screen.queryByTestId('filter-tile-shiny')).toBeNull();
     const medalFilters = screen.getByTestId('pet-medal-filters');
     expect(medalFilters).not.toHaveClass('border-slate-100');
-    // 稀有挪到公母 / 性格 / 蛋组那一行，且不再写「稀有:」与「不限」（2026-11-18 用户口径）
-    const primaryRow = screen.getByTestId('inventory-primary-filters');
+    // 特殊奖牌在竖屏第二行，与公母同排；性格、蛋组与身高在第三行（2026-12-20 用户口径）。
+    const portraitRow2 = screen.getByTestId('inventory-portrait-row-2');
     const rarityFilter = screen.getByTestId('pet-rarity-filter');
-    expect(primaryRow).toContainElement(rarityFilter);
+    expect(portraitRow2).toContainElement(screen.getByTestId('filter-row-gender'));
+    expect(portraitRow2).toContainElement(rarityFilter);
     expect(rarityFilter).toContainElement(screen.getByTestId('filter-row-shiny'));
     expect(medalFilters).not.toHaveTextContent('稀有');
     expect(medalFilters).not.toHaveTextContent('稀有度');
@@ -501,6 +502,40 @@ describe('MyPets', () => {
       expect(screen.queryByTestId('empty-state')).toBeNull();
     });
 });
+
+  test('竖屏筛选头三行：显示开关在第一行，公母与特殊奖牌在第二行，身高性格蛋组在第三行', () => {
+    render(<MyPets />);
+    const header = screen.getByTestId('inventory-portrait-header');
+    const row1 = screen.getByTestId('inventory-portrait-row-1');
+    const row2 = screen.getByTestId('inventory-portrait-row-2');
+    const row3 = screen.getByTestId('inventory-primary-filters');
+
+    expect(header.children).toHaveLength(3);
+    expect(header.children[0]).toBe(row1);
+    expect(header.children[1]).toBe(row2);
+    expect(header.children[2]).toBe(row3);
+    expect([...row1.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      '百分比',
+      '数值',
+      '身高',
+      '体重',
+      '编号',
+      '蛋组',
+    ]);
+    expect(row1).not.toContainElement(screen.getByTestId('filter-row-gender'));
+    expect(row1).not.toContainElement(screen.getByTestId('pet-rarity-filter'));
+
+    expect(row2).toContainElement(screen.getByTestId('filter-row-gender'));
+    expect(row2).toContainElement(screen.getByTestId('pet-rarity-filter'));
+    expect(row2).not.toContainElement(screen.getByTestId('card-detail-toggle'));
+    expect(row2.querySelector('[data-testid="filter-row-shiny"] button')).not.toBeNull();
+
+    expect(row3.children[0]).toBe(screen.getByTestId('height-filter-toggle'));
+    expect(row3).toContainElement(screen.getByTestId('filter-tile-nature'));
+    expect(row3).toContainElement(screen.getByTestId('filter-tile-eggGroup'));
+    expect(row3).not.toContainElement(screen.getByTestId('filter-row-gender'));
+    expect(row3).not.toContainElement(screen.getByTestId('pet-rarity-filter'));
+  });
 
   test('账号从空变有数据时不报 hooks 数量错误（2026-12-05 回归）', () => {
     view.accounts = [];

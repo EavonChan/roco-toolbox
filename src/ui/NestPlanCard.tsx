@@ -21,6 +21,7 @@ import { PetAvatar } from './PetAvatar';
 import { pairingColor, pairingDashed } from './pairingColors';
 import { formatPercent } from './formatPercent';
 import { getMyPetsCardDetail, getMyPetsSizeUnit } from './myPetsFilterStore';
+import { setNestCardLayout, useNestCardLayout } from './nestCardLayoutStore';
 import { setNestPicked, useNestPicks } from './nestPicksStore';
 import { PetCardPortrait } from './PetCardPortrait';
 import { compactPetName } from './petNameLabel';
@@ -892,7 +893,7 @@ function NestPetPortraitCard({ pet }: { pet: NestPet }) {
   const detailText = detailMetric === 'height' ? `高${heightText}` : `重${weightText}`;
   const bonuses = sortIndividualBonuses([...(pet.individualBonuses ?? [])]).slice(0, 3);
   const individualText =
-    bonuses.length > 0 ? bonuses.map((bonus) => `${bonus.name}+${bonus.value}`).join(' ') : '—';
+    bonuses.length > 0 ? bonuses.map((bonus) => `${bonus.name}${bonus.value}`).join(' ') : '—';
   const boxLine = pet.box ?? '';
   const individualTitle = bonuses.length > 0 ? individualText : '该快照未采集个体三维';
   const position = boxLine ? `${individualTitle}·${boxLine}` : individualTitle;
@@ -1772,6 +1773,44 @@ export type MotherTab = 'high' | 'duo' | 'low';
 /** 种公推荐的内层页签：配窝建议 / 一公二母 / 低概率 */
 export type StudTab = 'high' | 'duo' | 'low';
 
+/** 配窝建议页签条最右侧的「平铺 / 堆叠」开关；两处面板共用一份持久化偏好。 */
+function NestCardLayoutToggle({ testId }: { testId: string }) {
+  const layout = useNestCardLayout();
+  return (
+    <div
+      role="group"
+      aria-label="配窝卡片布局"
+      data-testid={`${testId}-toggle`}
+      className="inline-flex shrink-0 items-center rounded-full bg-slate-200/80 p-0.5"
+    >
+      {(
+        [
+          { key: 'flat', label: '平铺' },
+          { key: 'stack', label: '堆叠' },
+        ] as const
+      ).map((item) => {
+        const selected = layout === item.key;
+        return (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setNestCardLayout(item.key)}
+            aria-pressed={selected}
+            data-testid={`${testId}-${item.key}`}
+            className={`inline-flex min-h-[22px] items-center justify-center rounded-full px-2 text-[11px] leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500 ${
+              selected
+                ? 'bg-white font-semibold text-slate-800 shadow-sm'
+                : 'text-slate-600 active:text-slate-800'
+            }`}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 
 /**
  * 「一键配窝」卡片：按账号给出**哪只进哪个窝、和谁配、小窝怎么摆**。
@@ -1894,15 +1933,24 @@ export function NestPlanCard({
    * 加 sticky 一张盖一张；焦点缩放 focus：离屏幕中线最近的中间卡最大(1)，上下每远一层左右各内缩 3px。
    * sc-glass 液态玻璃覆盖整张配窝卡及里面的精灵卡。横屏有自己的滚动布局，不参与堆叠。
    * 控制器带 MutationObserver：懒加载追加 / 切页签换卡时自动重新收集。
-   */
+  */
   const landscape = useLandscape();
+  /** 用户可切「平铺」关闭竖屏堆叠；横屏本来不跑堆叠，偏好保留待转回竖屏继续生效。 */
+  const cardLayout = useNestCardLayout();
+  const stackEnabled = !landscape && cardLayout === 'stack';
+  const studListClass = `mt-1.5 space-y-1.5${
+    landscape ? '' : stackEnabled ? ' sc-list sc-focus sc-glass' : ' sc-glass'
+  }`;
+  const motherHighListClass = `space-y-1.5${
+    stackEnabled ? ' sc-list sc-focus sc-glass' : ' sc-glass'
+  }`;
   const studListRef = useStackingCards<HTMLUListElement>({
-    enabled: !landscape,
+    enabled: stackEnabled,
     focus: true,
     listKey: `${activeAccount ?? ''}|${studTab}`,
   });
   const motherListRef = useStackingCards<HTMLDivElement>({
-    enabled: !landscape,
+    enabled: stackEnabled,
     focus: true,
     listKey: `${activeAccount ?? ''}|${motherTab}`,
   });
@@ -2372,9 +2420,13 @@ export function NestPlanCard({
           {showStuds && (active.views.length > 0 || activeGapCount > 0) ? (
             <>
               <div
-                className="mt-1.5 flex w-fit items-center gap-1"
-                data-testid="stud-tabs"
+                className="mt-1.5 flex items-center justify-between gap-1.5"
+                data-testid="stud-tabs-row"
               >
+                <div
+                  className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+                  data-testid="stud-tabs"
+                >
                 {(
                   [
                     { key: 'high', label: '配窝建议', count: activeHighLayouts.length },
@@ -2390,7 +2442,7 @@ export function NestPlanCard({
                       onClick={() => selectStudTab(item.key)}
                       aria-pressed={selected}
                       data-testid={`stud-tab-${item.key}`}
-                      className={`flex min-h-[26px] items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[11px] transition-colors ${
+                      className={`flex min-h-[26px] shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2.5 text-[11px] transition-colors ${
                         selected
                           ? 'bg-emerald-600 font-semibold text-white'
                           : 'bg-slate-100 text-slate-600 active:bg-slate-200'
@@ -2409,6 +2461,8 @@ export function NestPlanCard({
                     </button>
                   );
                 })}
+                </div>
+                {!landscape ? <NestCardLayoutToggle testId="stud-layout" /> : null}
               </div>
 
               {studTab === 'duo' ? (
@@ -2417,7 +2471,7 @@ export function NestPlanCard({
                     {(() => {
                       const list = (
                         <ul
-                          className={`mt-1.5 space-y-1.5${landscape ? '' : ' sc-list sc-focus sc-glass'}`}
+                          className={studListClass}
                           data-stagger-grid
                           data-testid="breed-list"
                           ref={breedListRef}
@@ -2473,7 +2527,7 @@ export function NestPlanCard({
                   {(() => {
                     const list = (
                   <ul
-                    className={`mt-1.5 space-y-1.5${landscape ? '' : ' sc-list sc-focus sc-glass'}`}
+                    className={studListClass}
                     data-stagger-grid
                     data-testid="breed-list"
                     ref={breedListRef}
@@ -2539,7 +2593,14 @@ export function NestPlanCard({
 
           {showMothers && hasMotherContent ? (
             <div className="mt-2 border-t border-dashed border-slate-200 pt-2" data-testid="mother-nest">
-              <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" data-testid="mother-tabs">
+              <div
+                className="flex items-center justify-between gap-1.5 pb-1"
+                data-testid="mother-tabs-row"
+              >
+                <div
+                  className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
+                  data-testid="mother-tabs"
+                >
                 {(
                   [
                     {
@@ -2586,6 +2647,10 @@ export function NestPlanCard({
                     </button>
                   );
                 })}
+                </div>
+                {!landscape && motherTab === 'high' ? (
+                  <NestCardLayoutToggle testId="mother-layout" />
+                ) : null}
               </div>
 
               {motherTab === 'high' ? (() => {
@@ -2657,7 +2722,8 @@ export function NestPlanCard({
                     cards
                   ) : (
                     <div
-                      className="space-y-1.5 sc-list sc-focus sc-glass"
+                      className={motherHighListClass}
+                      data-testid="mother-high-list"
                       data-stagger-grid
                       ref={motherHighListRef}
                     >

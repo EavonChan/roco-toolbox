@@ -166,6 +166,47 @@ describe('PetCard 头像', () => {
   });
 });
 
+describe('PetCard 盒位', () => {
+  test('盒位显示 N盒N行N列；缺格号和盒外精灵安全兜底', () => {
+    const { rerender } = render(
+      <PetCard
+        pet={{ ...pet, account: '账号甲', boxGroup: '盒子02', boxNumber: 2, slotOrder: 7 }}
+        species={species}
+        eggGroupNames={{}}
+      />,
+    );
+    let position = screen.getByTestId('pet-card-position');
+    expect(position).toHaveTextContent('账号甲2盒2行1列');
+    expect(position).toHaveAttribute('title', '账号甲·2盒2行1列');
+    expect(position).not.toHaveTextContent('盒子02');
+
+    rerender(
+      <PetCard
+        pet={{ ...pet, account: '账号甲', boxGroup: '盒子02', boxNumber: 2 }}
+        species={species}
+        eggGroupNames={{}}
+      />,
+    );
+    position = screen.getByTestId('pet-card-position');
+    expect(position).toHaveTextContent('账号甲2盒');
+
+    rerender(
+      <PetCard
+        pet={{ ...pet, account: '账号甲', boxGroup: '盒外精灵' }}
+        species={species}
+        eggGroupNames={{}}
+      />,
+    );
+    position = screen.getByTestId('pet-card-position');
+    expect(position).toHaveTextContent('账号甲盒外精灵');
+
+    rerender(<PetCard pet={{ ...pet, account: '账号甲' }} species={species} eggGroupNames={{}} />);
+    position = screen.getByTestId('pet-card-position');
+    expect(position).toHaveTextContent('账号甲');
+    expect(position).not.toHaveTextContent('盒外精灵');
+  });
+});
+
 describe('PetCard 横屏卡：蛋组 / 编号开关与声音贴合', () => {
   test('蛋组与图鉴号默认不显示，打开开关后一起显示', () => {
     const { container, rerender } = render(

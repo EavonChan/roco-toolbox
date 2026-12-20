@@ -1186,11 +1186,14 @@ export function MotherView({
                     {/* 2026-12-14 设计检查：组名与计数叠字，显式给两者留 gap 并禁止计数换行 */}
                     {fallback ? (
                       <p
-                        className="flex min-w-0 items-center justify-between gap-2 overflow-hidden"
+                        className="flex min-w-0 flex-nowrap items-center justify-between gap-1 overflow-hidden"
                         style={{ gridColumn: `1 / span ${columns}` }}
                         data-testid="mother-group-title-all"
                       >
-                        <span className="min-w-0 flex-1 truncate">{fallback.name}</span>
+                        {/* REGRESS 2026-12-19：去掉 truncate，组名完整显示（不再出省略号）；N/N 仍靠右不换行 */}
+                        <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap" title={fallback.name}>
+                          {fallback.name}
+                        </span>
                         <span className="shrink-0 whitespace-nowrap text-ink-muted">
                           {fallback.collected}/{fallback.total}
                         </span>
@@ -1199,13 +1202,16 @@ export function MotherView({
                       blocks.map(({ part, info }) => (
                         <p
                           key={part.groupId}
-                          className="flex min-w-0 items-center justify-between gap-2 overflow-hidden"
+                          className="flex min-w-0 flex-nowrap items-center justify-between gap-1 overflow-hidden"
                           style={{
                             gridColumn: `${Math.min(info.start + 1, columns)} / span ${Math.max(1, Math.min(info.count, columns - info.start))}`,
                           }}
                           data-testid={`mother-group-title-${part.groupId}`}
                         >
-                          <span className="min-w-0 flex-1 truncate">{part.name}</span>
+                          {/* REGRESS 2026-12-19：去掉 truncate，组名完整显示（不再出省略号）；N/N 仍靠右不换行 */}
+                          <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap" title={part.name}>
+                            {part.name}
+                          </span>
                           <span className="shrink-0 whitespace-nowrap text-ink-muted">
                             {part.collected}/{part.total}
                             {part.total === 0 ? (

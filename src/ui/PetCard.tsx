@@ -6,6 +6,7 @@ import { GenderMark } from './GenderMark';
 import { PetAvatar } from './PetAvatar';
 import { PetCardLayout } from './PetCardLayout';
 import { formatPercent } from './formatPercent';
+import { boxNumberFromPet, formatBoxPosition } from './boxPosition';
 import { getMyPetsSizeUnit } from './myPetsFilterStore';
 
 /** 稀有度名字：图标的 title / alt 用。 */
@@ -56,10 +57,11 @@ export function PetCard({
   const eggGroups = (species?.eggGroups ?? [])
     .filter((group) => group >= 2 && group <= 15)
     .map((group) => eggGroupNames[group] ?? `蛋组${group}`);
-  /** 账号与背包位置分两行（2026-11-21 用户口径），放不下时各自截断。 */
+  /** 账号与背包盒位（N盒N行N列）分两行，放不下时各自截断。 */
   const accountLine = pet.account ?? '—';
-  const boxLine = pet.boxGroup
-    ? `${pet.boxGroup}${pet.slotOrder != null ? `-${pet.slotOrder}` : ''}`
+  const hasBoxInfo = Boolean(pet.boxGroup) || pet.boxNumber != null;
+  const boxLine = hasBoxInfo
+    ? formatBoxPosition(boxNumberFromPet(pet), pet.slotOrder)
     : '';
   const position = boxLine ? `${accountLine}·${boxLine}` : accountLine;
   const bodyIcon = petBodyMedalIcon(pet.medalBody, pet.weightPercent);

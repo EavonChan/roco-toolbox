@@ -57,7 +57,7 @@ export interface DashboardProps {
  * 顺序：账号范围 → 目标与进度 → 近期新增 → 推荐与缺口清单。
  * 奖牌目标直接在看板调整；蛋组 / 性格设置保留在目标弹层。
  */
-const LEFT_COLLAPSED_KEY = 'roco.dashboardLeftCollapsed';
+const LEFT_COLLAPSED_KEY = 'roco.dashboardLeftCollapsed.v2';
 
 function readLeftCollapsed(): boolean {
   if (typeof window === 'undefined') return false;
@@ -82,7 +82,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   const landscape = useLandscape();
   /** 竖屏看板：滚轮 / 触控板限速 + 惯性自动减速（触屏仍用浏览器原生惯性）。 */
   useInertialScroll(!landscape);
-  /** 右栏（账号 / 目标 / 进度）是否展开；旧键记的是「收起」，这里取反兼容老用户 */
+  /** 右栏（账号 / 目标 / 进度）默认展开；只有新版键里明确收起过才收起 */
   const [accountRailOpen, setAccountRailOpen] = useState(() => !readLeftCollapsed());
   const leftCollapsed = landscape && !accountRailOpen;
   const setLeftCollapsed = (collapsed: boolean) => {
@@ -467,6 +467,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       data-account-open={accountRailOpen ? 'true' : 'false'}
     >
       {/* 右侧信息栏：账号 / 目标奖牌 / 进度 / 本次新增。横屏时这一栏自己滚（2026-11-21 用户口径） */}
+      <div className="dashboard-left-slot">
       <div
         className="dashboard-left sp-panel space-y-2"
         ref={accountColumnRef}
@@ -622,6 +623,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
 
       {landscape && !leftCollapsed ? nestPanel : null}
 
+      </div>
       </div>
 
       {/*

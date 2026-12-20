@@ -10,11 +10,16 @@ import {
 import type { MotherNestPairing, MotherNestTask } from '../domain/motherNest';
 import { NestPlanCard, PairingPetCard, type PairCardPet } from './NestPlanCard';
 import { resetNestPicksForTest } from './nestPicksStore';
+import {
+  NEST_CARD_LAYOUT_STORAGE_KEY,
+  resetNestCardLayoutForTest,
+} from './nestCardLayoutStore';
 
 /** 勾选占窝是模块级 store + localStorage：每个用例从 0 开始，避免串味 */
 beforeEach(() => {
   localStorage.clear();
   resetNestPicksForTest();
+  resetNestCardLayoutForTest();
 });
 
 afterEach(() => {
@@ -124,6 +129,179 @@ describe('配对卡片颜色 / 位置', () => {
     const cards = screen.getAllByTestId('breed-suggestion');
     expect(cards[0]).toHaveTextContent('盒子1 第1位');
     expect(cards[0]).not.toHaveTextContent('账号甲');
+  });
+});
+
+/**
+ * 2026-12-20 用户口径：配窝建议页签条最右侧加「平铺 / 堆叠」开关，可关闭滚动堆叠动画。
+ * 默认仍为堆叠；平铺只撤掉滚动堆叠（sc-list / sc-focus）与控制器，保留液态玻璃主题。
+ */
+describe('配窝建议 · 平铺/堆叠开关（2026-12-20）', () => {
+  const male = { ...nestPet('layout-male', '公甲'), gender: '公' as const };
+  const motherA = { ...nestPet('layout-ma', '母甲'), gender: '母' as const };
+  const motherB = { ...nestPet('layout-mb', '母乙'), gender: '母' as const };
+  const motherPairing = (mother: NestPet, eggGameId: number): MotherNestPairing => ({
+    account: '账号甲',
+    grade: '大婉',
+    eggGameId,
+    eggName: mother.name,
+    groupIds: [6, 9],
+    recommendedNatures: ['固执'],
+    mother,
+    father: male,
+    natureChance: 0.6,
+    femaleChance: 0.5,
+    motherGain: 0.15,
+    studGain: 0.3,
+    expectedValue: 0.9,
+    sameSpecies: true,
+    nestsNeeded: 1,
+  });
+  const renderBoth = () =>
+    render(
+      <NestPlanCard
+        plans={[planOf([
+          pairingOf(motherA, male, { natureName: '固执', expectedValue: 3 }),
+          pairingOf(motherB, male, { natureName: '固执', expectedValue: 2 }),
+        ])]}
+        motherSuggestions={
+          new Map([
+            [
+              '账号甲',
+              {
+                gapCount: 2,
+                pairings: [motherPairing(motherA, 3001), motherPairing(motherB, 3002)],
+                tasks: [],
+                helps: [],
+                nestsUsed: 2,
+              },
+            ],
+          ])
+        }
+      />,
+    );
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+  const setLandscapeMatch = (landscape: boolean): void => {
+    window.matchMedia = ((query: string) => ({
+      matches: landscape && query === '(orientation: landscape)',
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  };
+
+  test('默认堆叠，开关位于种公 / 母本页签条最右侧；点平铺后两处联动关闭堆叠并保留玻璃底色', () => {
+    renderBoth();
+    const studRow = screen.getByTestId('stud-tabs-row');
+    const motherRow = screen.getByTestId('mother-tabs-row');
+    const studToggle = screen.getByTestId('stud-layout-toggle');
+    const motherToggle = screen.getByTestId('mother-layout-toggle');
+    expect(within(studRow).getByTestId('stud-tabs')).toBeTruthy();
+    expect(within(motherRow).getByTestId('mother-tabs')).toBeTruthy();
+    // 开关是页签条同一行的最后一个元素（flex 布局里即最右侧）
+    expect(studRow.lastElementChild).toBe(studToggle);
+    expect(motherRow.lastElementChild).toBe(motherToggle);
+    for (const toggle of [studToggle, motherToggle]) {
+      expect(within(toggle).getByRole('button', { name: '平铺' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      expect(within(toggle).getByRole('button', { name: '堆叠' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    }
+    const breedList = screen.getByTestId('breed-list');
+    const motherHighList = screen.getByTestId('mother-high-list');
+    for (const list of [breedList, motherHighList]) {
+      expect(list.className).toContain('sc-list');
+      expect(list.className).toContain('sc-focus');
+      expect(list.className).toContain('sc-glass');
+    }
+
+    fireEvent.click(within(studToggle).getByRole('button', { name: '平铺' }));
+
+    for (const toggle of [studToggle, motherToggle]) {
+      expect(within(toggle).getByRole('button', { name: '平铺' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(within(toggle).getByRole('button', { name: '堆叠' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+    }
+    for (const list of [screen.getByTestId('breed-list'), screen.getByTestId('mother-high-list')]) {
+      expect(list.className).not.toContain('sc-list');
+      expect(list.className).not.toContain('sc-focus');
+      expect(list.className).toContain('sc-glass');
+      // 堆叠控制器已销毁并还原它写入的行内标记
+      expect(list.querySelectorAll('[data-sc-role]')).toHaveLength(0);
+    }
+    expect(localStorage.getItem(NEST_CARD_LAYOUT_STORAGE_KEY)).toBe('"flat"');
+
+    // 从另一处的开关切回堆叠：两处同步恢复，列表重新挂上堆叠 class
+    fireEvent.click(within(motherToggle).getByRole('button', { name: '堆叠' }));
+    expect(within(studToggle).getByRole('button', { name: '堆叠' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    for (const list of [screen.getByTestId('breed-list'), screen.getByTestId('mother-high-list')]) {
+      expect(list.className).toContain('sc-list');
+      expect(list.className).toContain('sc-focus');
+      expect(list.className).toContain('sc-glass');
+    }
+  });
+
+  test('选择平铺后重挂载（收起/展开看板）仍保持平铺', () => {
+    const first = renderBoth();
+    fireEvent.click(within(screen.getByTestId('stud-layout-toggle')).getByRole('button', { name: '平铺' }));
+    first.unmount();
+
+    renderBoth();
+    expect(
+      within(screen.getByTestId('stud-layout-toggle')).getByRole('button', { name: '平铺' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('breed-list').className).not.toContain('sc-list');
+    expect(screen.getByTestId('breed-list').className).toContain('sc-glass');
+    expect(screen.getByTestId('mother-high-list').className).not.toContain('sc-list');
+  });
+
+  test('母本切到一公二母（不参与堆叠）时该处开关隐藏，回配窝建议后恢复并保持所选版式', () => {
+    renderBoth();
+    fireEvent.click(
+      within(screen.getByTestId('mother-layout-toggle')).getByRole('button', { name: '平铺' }),
+    );
+    fireEvent.click(screen.getByTestId('mother-tab-duo'));
+    expect(screen.getByTestId('mother-duo')).toBeTruthy();
+    expect(screen.queryByTestId('mother-layout-toggle')).toBeNull();
+    // 种公页签参与堆叠，开关仍在
+    expect(screen.getByTestId('stud-layout-toggle')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('mother-tab-high'));
+    const motherToggle = screen.getByTestId('mother-layout-toggle');
+    expect(within(motherToggle).getByRole('button', { name: '平铺' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('mother-high-list').className).not.toContain('sc-list');
+  });
+
+  test('横屏本来就不跑堆叠：不展示无作用的开关，列表不带堆叠 class', () => {
+    setLandscapeMatch(true);
+    renderBoth();
+    expect(screen.queryByTestId('stud-layout-toggle')).toBeNull();
+    expect(screen.queryByTestId('mother-layout-toggle')).toBeNull();
+    const breedList = screen.getByTestId('breed-list');
+    expect(breedList.className).not.toContain('sc-list');
+    expect(breedList.className).not.toContain('sc-focus');
   });
 });
 
@@ -299,8 +477,8 @@ describe('种公推荐 · 一公二母同级分组（2026-12-19）', () => {
       '蒲公英',
       '波波螺_被污染的样子',
     ]);
-    expect(portraitCards[0]).toHaveTextContent('物攻+10');
-    expect(portraitCards[0]).toHaveTextContent('生命+8');
+    expect(portraitCards[0]).toHaveTextContent('物攻10');
+    expect(portraitCards[0]).toHaveTextContent('生命8');
     expect(portraitCards[0]).not.toHaveTextContent('账号甲');
     expect(portraitCards[0]).toHaveTextContent('盒子13 第24位');
     expect(within(grid).queryAllByTestId('breed-pet-card')).toHaveLength(0);
@@ -1954,11 +2132,11 @@ describe('母本缺口 · 一公二母同级分组（2026-12-19）', () => {
       '母乙',
     ]);
     // 2026-12-19 用户口径：背包竖屏卡底部「账号名换成个体」——写个体三维，不写账号名
-    expect(portraitCards[0]).toHaveTextContent('物攻+10');
-    expect(portraitCards[0]).toHaveTextContent('生命+8');
+    expect(portraitCards[0]).toHaveTextContent('物攻10');
+    expect(portraitCards[0]).toHaveTextContent('生命8');
     expect(portraitCards[0]).not.toHaveTextContent('账号甲');
     expect(portraitCards[0]).toHaveTextContent('盒子1 第1位');
-    expect(portraitCards[2]).toHaveTextContent('速度+10');
+    expect(portraitCards[2]).toHaveTextContent('速度10');
     expect(portraitCards[2]).not.toHaveTextContent('账号甲');
     expect(within(portraitCards[0]).getByTestId('pet-card-gender')).toHaveTextContent('♀');
     expect(within(portraitCards[1]).getByTestId('pet-card-gender')).toHaveTextContent('♂');
