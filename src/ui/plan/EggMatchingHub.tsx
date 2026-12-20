@@ -24,6 +24,7 @@ import { deriveEggStoreState, eggStockCountOf, stockEggsOf } from './eggStoreVie
 import { RailLayout, RailAside, RailNav, RailNavItem, useRailCollapsed } from '../primitives/RailLayout';
 import { useSlidingHighlight } from '../primitives/useSlidingHighlight';
 import { setMarketIntent } from '../market/marketIntent';
+import { useFirstScreenStagger } from '../primitives/useStagger';
 
 /** 换蛋页右侧筛选列是否收起（2026-11-22 规范：按设备记，收起后主区变宽）。 */
 const SWAP_RAIL_KEY = 'roco.swapRailCollapsed';
@@ -118,6 +119,13 @@ export function EggMatchingHub({
   const [page, setPage] = useState<'stock' | null>(null);
   /** 2026-12-09 恢复计划收集三段筛选：全部 / 计划中 / 已完成 */
   const [planStatus, setPlanStatus] = useState<'all' | 'progress' | 'done'>('all');
+  /** 换蛋页计划收集：只给首屏卡片 stagger；切三段筛选时重播当前首屏，滚动加载 / 搜索不重播 */
+  const planStaggerRef = useFirstScreenStagger<HTMLDivElement>(
+    `${page ?? 'plan'}|${tab}|${marketTab}|${planStatus}`,
+  );
+  const doneStaggerRef = useFirstScreenStagger<HTMLDivElement>(
+    `done|${page ?? 'plan'}|${tab}|${marketTab}|${planStatus}`,
+  );
   /**
    * 2026-12-10 用户口径「保持外观，只加动画」：选中底色由滑块滑过去，按钮外观一字不改。
    * 用 state 存元素（不是 ref）：state 变化会再提交一次，`useLayoutEffect` 才能量到真实尺寸；
@@ -294,10 +302,32 @@ export function EggMatchingHub({
       <b className="font-semibold tabular-nums text-emerald-700">{count}</b>
     </button>
   );
-  // 蛋仓 / 货架 / 订单（2026-12-08 用户标注）：横屏时跟着进右侧标题栏，不再占主区一行。
-  const railEntries = (
+  // 2026-12-18 SWAP2：五个入口合并进同一个 RailNav（用户确认「五个同级」）。
+  // 原先「换蛋视图」（计划收集/集市）与「换蛋入口」（蛋仓/货架/订单）是两个 RailNav，
+  // 各自渲染选中态，中间还多一条分组线 → 用户看到「五个不是同级」的跳。
+  // 顺序与 activeIndex（0~4）/竖屏 navRow 一致：计划收集 ｜ 集市 ｜ 蛋仓 ｜ 货架 ｜ 订单。
+  // 每项的 active / onClick / title / testId / count 角标原样保留，行为不变。
+  const railContent = (
     <div data-testid="egg-hub-entries">
       <RailNav label="换蛋入口">
+        {(['mine', 'market'] as const).map((t) => (
+          <RailNavItem
+            key={t}
+            active={t === 'market' ? !page && tab === 'market' && marketTab === 'browse' : !page && tab === t}
+            title={t === 'mine' ? '计划收集' : '集市'}
+            testId={`egg-hub-tab-${t}`}
+            onClick={() => {
+              setPage(null);
+              if (t === 'market') openMarket('browse');
+              else {
+                setTab('mine');
+                setQuery('');
+              }
+            }}
+          >
+            {t === 'mine' ? '计划收集' : '集市'}
+          </RailNavItem>
+        ))}
         <RailNavItem
           active={page === 'stock'}
           title={`蛋仓 ${eggStockCount}`}
@@ -418,7 +448,11 @@ export function EggMatchingHub({
   const cardList = api.loading ? (
     <div className={empty}>正在读取…</div>
   ) : visible.length ? (
-    <div className={`egg-demand-grid grid grid-cols-4 gap-1${visible.length <= 4 ? ' is-sparse-cards' : ''}`}>
+    <div
+      className={`egg-demand-grid grid grid-cols-4 gap-1${visible.length <= 4 ? ' is-sparse-cards' : ''}`}
+      data-stagger-grid
+      ref={planStaggerRef}
+    >
       {visible.map((d) => (
         <div key={d.id} className="egg-demand-slot">
         <EggDemandCard
@@ -439,6 +473,8 @@ export function EggMatchingHub({
   const doneCards = completed.length ? (
     <div
       className={`egg-demand-grid grid grid-cols-4 gap-1${completed.length <= 4 ? ' is-sparse-cards' : ''}`}
+      data-stagger-grid
+      ref={doneStaggerRef}
       data-testid="egg-hub-done-grid"
     >
       {completed.map((d) => (
@@ -496,36 +532,8 @@ export function EggMatchingHub({
       {planStatus === 'all' ? completedList : planStatus === 'done' ? doneCards : null}
     </>
   );
-  // 计划收集 / 集市是换蛋页的两个视角，横屏进纵向标题栏（2026-11-22 规范）
-  const railTabs = (
-    <RailNav label="换蛋视图">
-      {(['mine', 'market'] as const).map((t) => (
-        <RailNavItem
-          key={t}
-          active={!page && tab === t}
-          title={t === 'mine' ? '计划收集' : '集市'}
-          testId={`egg-hub-tab-${t}`}
-          onClick={() => {
-            setPage(null);
-            if (t === 'market') openMarket('browse');
-            else {
-              setTab('mine');
-              setQuery('');
-            }
-          }}
-        >
-          {t === 'mine' ? '计划收集' : '集市'}
-        </RailNavItem>
-      ))}
-    </RailNav>
-  );
-  // 竖屏走一行五入口（navRow）；横屏的蛋仓 / 货架 / 订单进右侧标题栏（railEntries，2026-12-08 标注）。
-  const railContent = (
-    <>
-      {railTabs}
-      {railEntries}
-    </>
-  );
+  // 竖屏仍走 navRow（一行五入口，未改动）；横屏 railContent 已是合并后的单个 RailNav，
+  // 两个 RailAside（普通 / 蛋仓）共用同一份，切换时不再出现两组各自渲染的跳变。
   const rail = (
     <RailAside
       title="换蛋"
@@ -608,6 +616,7 @@ export function EggMatchingHub({
         tab === 'market' ? (
           <RailLayout
             collapsed={swapRail.collapsed}
+            onCollapsedChange={swapRail.toggle}
             className="egg-hub-market-layout"
             aside={rail}
             testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
@@ -631,6 +640,7 @@ export function EggMatchingHub({
         ) : (
           <RailLayout
             collapsed={swapRail.collapsed}
+            onCollapsedChange={swapRail.toggle}
             className="egg-hub-plan-layout"
             filters={
               <>
@@ -677,7 +687,8 @@ export function EggMatchingHub({
       {page === 'stock' ? (
         landscape && !onStockBack ? (
           <RailLayout
-            collapsed={false}
+            collapsed={swapRail.collapsed}
+            onCollapsedChange={swapRail.toggle}
             className="egg-hub-stock-layout"
             aside={stockRail}
             testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}

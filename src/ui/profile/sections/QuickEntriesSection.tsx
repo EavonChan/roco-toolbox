@@ -211,7 +211,7 @@ export function QuickEntriesSection({ ctx }: SectionProps) {
                 event.stopPropagation();
                 points.signIn();
               }}
-              className={`inline-flex min-h-6 shrink-0 items-center justify-center rounded-md px-2 text-[10.5px] font-semibold transition-colors max-[340px]:px-1.5 max-[340px]:text-[9.5px] ${
+              className={`inline-flex min-h-6 shrink-0 items-center justify-center rounded-md px-2 text-meta font-semibold transition-colors max-[340px]:px-1.5 ${
                 points.available == null || points.signedToday
                   ? 'border border-line bg-surface text-ink-muted'
                   : 'border border-accent bg-accent text-on-accent active:opacity-80'

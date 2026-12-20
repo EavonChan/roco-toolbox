@@ -342,11 +342,18 @@ describe('家园页', () => {
     expect(screen.getByTestId('home-account-summary')).toHaveTextContent('测试甲');
     expect(screen.getByTestId('home-refresh-start')).toBeDisabled();
     expect(screen.queryByRole('note')).toBeNull();
+    const hint = document.getElementById('home-refresh-hint');
+    expect(hint).toHaveClass('roco-collapse-body');
+    expect(hint).toHaveAttribute('data-open', 'false');
+    expect(hint).toHaveAttribute('aria-hidden', 'true');
 
     fireEvent.click(screen.getByTestId('home-refresh-help'));
     expect(screen.getByRole('note')).toHaveTextContent('只在安卓版小布助手安装包内可用');
+    expect(hint).toHaveAttribute('data-open', 'true');
+    expect(hint).toHaveAttribute('aria-hidden', 'false');
     fireEvent.click(screen.getByTestId('home-refresh-help'));
     expect(screen.queryByRole('note')).toBeNull();
+    expect(hint).toHaveAttribute('data-open', 'false');
 
     expect(screen.getByTestId('home-view-demands').parentElement).toBe(
       screen.getByTestId('home-refresh').parentElement,
@@ -468,7 +475,7 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     window.localStorage.removeItem('roco.homeView');
   });
 
-  test('账号 / 接单上窝进右侧标题栏（蛋仓入口已移除），刷新家园留在主区标题行', () => {
+  test('账号 / 接单上窝 / 刷新家园都在右侧标题栏，主区账号卡不重复刷新（蛋仓入口已移除）', () => {
     setOrientation(true);
     h.snapshots = [snapshotWithHome()];
     render(<HomeLand />);
@@ -479,13 +486,18 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     expect(within(rail).getByTestId('home-account-summary')).toHaveTextContent('测试甲');
     expect(within(rail).getByTestId('home-rail-demands')).toHaveTextContent('接单上窝');
     expect(within(rail).queryByTestId('home-rail-stock')).toBeNull();
-    // 2026-11-24 用户口径：刷新家园留在家园页，不进右侧栏
-    expect(within(rail).queryByTestId('home-refresh')).toBeNull();
-    expect(screen.getByTestId('home-refresh')).toBeTruthy();
+    // 2026-12-19 用户标注：刷新家园放进右侧栏；保留 12-18 已确认的接单上窝入口，不删现有入口
+    const refresh = within(rail).getByTestId('home-refresh');
+    expect(within(refresh).getByTestId('home-refresh-start')).toHaveTextContent('刷新家园');
+    expect(within(refresh).getByTestId('home-refresh-help')).toBeTruthy();
+    // 刷新入口只在右侧栏出现一次；主区账号卡的标题行不再重复一份
+    expect(screen.getAllByTestId('home-refresh')).toHaveLength(1);
+    const card = screen.getByTestId(`home-account-${snapshotWithHome().gameId}`);
+    expect(within(card).queryByTestId('home-refresh')).toBeNull();
     expect(screen.getByTestId('home-pair-cards')).toBeTruthy();
   });
 
-  test('横屏 + 这份数据里没有家园记录：卡里仍留可点的刷新入口', () => {
+  test('横屏 + 这份数据里没有家园记录：右侧标题栏仍留可点的刷新入口，卡里不重复', () => {
     setOrientation(true);
     const snapshot = snapshotWithHome();
     snapshot.home = undefined;
@@ -495,12 +507,14 @@ describe('家园横屏（2026-11-24 右侧纵向标题栏）', () => {
     try {
       render(<HomeLand />);
 
-      // 横屏不渲染顶栏，所以刷新入口只能在空态卡里
+      // 横屏不渲染顶栏，刷新入口固定在右侧标题栏
       expect(screen.queryByTestId('home-header')).toBeNull();
-      const card = screen.getByTestId('home-no-capture');
-      const refresh = within(card).getByTestId('home-refresh-start');
+      const rail = screen.getByTestId('home-rail');
+      const refresh = within(rail).getByTestId('home-refresh-start');
       expect(refresh).toBeEnabled();
       expect(refresh).toHaveTextContent('刷新家园');
+      const card = screen.getByTestId('home-no-capture');
+      expect(within(card).queryByTestId('home-refresh')).toBeNull();
     } finally {
       delete (window as unknown as { RocoCapture?: unknown }).RocoCapture;
     }

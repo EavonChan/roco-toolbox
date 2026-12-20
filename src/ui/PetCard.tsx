@@ -176,11 +176,10 @@ export function PetCard({
           title={position}
           data-testid="pet-card-position"
         >
-          <span className="block truncate">{accountLine}</span>
+          <span className="block">{accountLine}</span>
           {boxLine ? <span className="block truncate">{boxLine}</span> : null}
         </span>
       }
     />
   );
 }
-
