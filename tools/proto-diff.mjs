@@ -213,6 +213,72 @@ const ANCHOR_RULES = {
   'nest-summary': { testid: ['nest-summary'] },
 };
 
+// 货架与备货仓库 v4（2026-12-20，T-20261220-11）——只追加本批锚点规则，不改既有规则。
+Object.assign(ANCHOR_RULES, {
+  'app-topbar': { testid: ['app-refresh'], text: /小布助手[\s\S]*刷新[\s\S]*教程/ },
+  'app-tutorial': { testid: ['guide-open'], text: /教程/ },
+  'app-nav': { testid: ['tab-nav-segments'], text: /看板[\s\S]*家园[\s\S]*收集[\s\S]*换蛋[\s\S]*我的/ },
+  'app-tab-dashboard': { testid: ['tab-nav-segments'], text: /看板/ },
+  'app-tab-home': { testid: ['tab-nav-segments'], text: /家园/ },
+  'app-tab-collection': { testid: ['tab-nav-segments'], text: /收集/ },
+  'app-tab-groups': { testid: ['tab-nav-segments'], text: /换蛋/ },
+  'app-tab-profile': { testid: ['tab-nav-segments'], text: /我的/ },
+  'hub-nav': { testid: ['egg-hub-nav'], text: /计划收集[\s\S]*集市[\s\S]*蛋仓[\s\S]*货架[\s\S]*订单/ },
+  'egg-hub-entry-mine': { testid: ['egg-hub-tab-mine'], text: /计划收集/ },
+  'egg-hub-entry-market': { testid: ['egg-hub-tab-market'], text: /集市/ },
+  'egg-hub-entry-stock': { testid: ['egg-hub-entry-stock'], text: /蛋仓/ },
+  'egg-hub-entry-shelf': { testid: ['egg-hub-entry-shelf'], text: /货架/ },
+  'egg-hub-entry-orders': { testid: ['egg-hub-entry-orders'], text: /订单/ },
+  'shelf-sub-tabs': { testid: ['shelf-sub-tabs'], text: /在售货架[\s\S]*备货仓库/ },
+  'shelf-tab-onsale': { testid: ['shelf-tab-onsale'], text: /在售货架/ },
+  'shelf-tab-onsale-count': { testid: ['shelf-tab-onsale-count'] },
+  'shelf-tab-warehouse': { testid: ['shelf-tab-warehouse'], text: /备货仓库/ },
+  'shelf-tab-warehouse-count': { testid: ['shelf-tab-warehouse-count'] },
+  'shelf-ordered-notice': { testid: ['shelf-ordered-notice'], text: /颗已被下单，不在在售货架；去订单页处理/ },
+  'shelf-ordered-go': { testid: ['shelf-ordered-go'], text: /去订单/ },
+  'shelf-empty': { testid: ['shelf-empty'], text: /在售货架是空的/ },
+  'shelf-empty-go-warehouse': { testid: ['shelf-empty-go-warehouse'], text: /去备货仓库上架/ },
+  'onsale-list': { testid: ['onsale-list'] },
+  'warehouse-tools': { testid: ['warehouse-tools'] },
+  'warehouse-all-list': { testid: ['warehouse-all-list'], text: /全选上架/ },
+  'warehouse-search-box': { testid: ['warehouse-search-box', 'warehouse-search'] },
+  'warehouse-search': { testid: ['warehouse-search'] },
+  'warehouse-filters': { testid: ['warehouse-filters'] },
+  'warehouse-filter-all': { testid: ['warehouse-filter-all'], text: /全部/ },
+  'warehouse-filter-green': { testid: ['warehouse-filter-green'], text: /绿窝/ },
+  'warehouse-filter-self': { testid: ['warehouse-filter-self'], text: /自产/ },
+  'warehouse-hit-count': { testid: ['warehouse-hit-count'], text: /命中/ },
+  'warehouse-list': { testid: ['warehouse-list'] },
+  'warehouse-unsellable-note': { testid: ['warehouse-unsellable-note'], text: /待标注、父母不全或缺奖牌的蛋不在这里，统一在蛋仓处理。/ },
+  'warehouse-go-stock': { testid: ['warehouse-go-stock'], text: /去蛋仓/ },
+  'warehouse-empty': { testid: ['warehouse-empty'], text: /备货仓库是空的/ },
+  'warehouse-empty-go-stock': { testid: ['warehouse-empty-go-stock'], text: /去蛋仓看看/ },
+  'warehouse-no-match': { testid: ['warehouse-no-match'], text: /没有符合条件的备货/ },
+  'warehouse-clear-filters': { testid: ['warehouse-clear-filters'], text: /清空筛选/ },
+  'warehouse-batch-bar': { testid: ['warehouse-batch-bar'] },
+  'warehouse-batch-count': { testid: ['warehouse-batch-count'], text: /已选/ },
+  'warehouse-batch-button': { testid: ['warehouse-batch-button'], text: /批量上架/ },
+});
+for (const id of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8']) {
+  for (const part of ['card', 'name', 'badges', 'price', 'traits', 'measure', 'edit', 'delist']) {
+    ANCHOR_RULES[`onsale-${part}-${id}`] = { testid: [`onsale-${part}-${id}`] };
+  }
+}
+for (const id of ['s1', 's4', 's6', 's7']) {
+  ANCHOR_RULES[`onsale-trust-${id}`] = { testid: [`onsale-trust-${id}`] };
+}
+for (const id of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8']) {
+  for (const part of ['row', 'check', 'name', 'traits', 'measure', 'list']) {
+    ANCHOR_RULES[`warehouse-${part}-${id}`] = { testid: [`warehouse-${part}-${id}`] };
+  }
+}
+for (const id of ['w1', 'w3', 'w5', 'w6']) {
+  ANCHOR_RULES[`warehouse-trust-${id}`] = { testid: [`warehouse-trust-${id}`] };
+}
+for (const id of ['w1', 'w3', 'w5', 'w8']) {
+  ANCHOR_RULES[`warehouse-lastprice-${id}`] = { testid: [`warehouse-lastprice-${id}`], text: /上次定价/ };
+}
+
 /** 原型当前状态里 text 为空的锚点：没有可比的文字，单列原因、不计缺失。 */
 const SKIPPED_ANCHORS = {
   'identity-notice': '原型默认隐藏（notice 为空）',
@@ -224,6 +290,8 @@ const SKIPPED_ANCHORS = {
   'phone-brand': '原型手机状态栏',
   'phone-battery': '原型手机状态栏',
   'phone-time': '原型手机状态栏',
+  // 货架 v4：原型左下角的评审状态切换面板，不是应用页面内容
+  'demo-panel': '原型演示面板（仅评审）',
 };
 
 /** 首启 / 教程 / 更新日志都是「盖一层」的浮层：截实现前先按 e2e 的预置口径标已读。 */

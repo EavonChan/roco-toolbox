@@ -31,6 +31,9 @@ export function MarketPane({
   onToggleListed,
   onOpenEggDetail,
   sideCollapsed = false,
+  shelfV4 = false,
+  onGoOrders,
+  onGoStock,
 }: {
   eggs: readonly WorkflowEgg[];
   me: string;
@@ -41,6 +44,10 @@ export function MarketPane({
   onOpenEggDetail?: (egg: WorkflowEgg) => void;
   /** 换蛋页横屏：蛋卡上方控件已移进右侧筛选列，由外层的「收起筛选」统一收起。 */
   sideCollapsed?: boolean;
+  /** 换蛋 → 货架 v4（在售货架 / 备货仓库 / 蛋详情居中弹窗）。 */
+  shelfV4?: boolean;
+  onGoOrders?: () => void;
+  onGoStock?: () => void;
 }) {
   const local = marketStore.use();
   const server = useServerMarket(me || null);
@@ -115,6 +122,9 @@ export function MarketPane({
       embedded
       sideCollapsed={sideCollapsed}
       initialTab={initialTab}
+      shelfV4={shelfV4}
+      onGoOrders={onGoOrders}
+      onGoStock={onGoStock}
       onOpenEggDetail={onOpenEggDetail}
       onChange={(next) => {
         // 服务端模式不把快照（尤其 points / serverMode）写回本地；本地只留演示价格。
