@@ -5,9 +5,9 @@ type: M
 state: running
 priority: P1
 owner: lead
-executor: market-p1-impl（独立可见实现会话，待建）
-worktree: D:\roco-build\wt-market-p1-impl-1221（待建）
-branch: feat/market-p1-impl-2026-12-21（待建）
+executor: market-p1-impl（独立可见实现会话 session-a6aecea5-40df-43e8-9bda-707999493db5）
+worktree: D:\roco-build\wt-market-p1-impl-1221
+branch: feat/market-p1-impl-2026-12-21
 spec: docs/方案/集市-买方体验-2026-12-20.md
 prototype: docs/prototypes/market-buyer-2026-12-20.html
 acceptance: docs/验收/集市买方体验P1实现-验收用例-2026-12-21.md
@@ -43,7 +43,7 @@ D-01 真购物车 / D-02 游客只读 / D-03 卖家口碑 / D-04 订单状态本
 - 命令：`npx tsc -b`；相关 `npx vitest run src/ui/market src/ui/plan/EggMatchingHub*.test.tsx`；`node tools/lint-copy.mjs`；`node tools/proto-diff.mjs docs/prototypes/market-buyer-2026-12-20.html <实现URL> …`（如可用）；`node tools/check-receipt.mjs --strict <回执>`。
 
 ## 下一步
-- lead：推 docs → 建 worktree `D:\roco-build\wt-market-p1-impl-1221`（分支 `feat/market-p1-impl-2026-12-21`，基线 `origin/test@` 含本卡）→ 登记实际 session → 启动独立可见实现会话。
+- 已派（2026-12-21 02:xx）：worktree `D:\roco-build\wt-market-p1-impl-1221`（分支 `feat/market-p1-impl-2026-12-21`，基线 `origin/test@8bdff572`），独立可见实现会话 `session-a6aecea5-40df-43e8-9bda-707999493db5`；UI gate existing exit 0、code gate exit 0。
 - 会话：读验收/方案/原型/README/当前 market 代码 → UI+code gate → 红测 → 实现 → 相关验证/截图 → 回执/推送 → session_send lead。
 - lead：复核合 test；T-17/T-19 合入后打 PC 包。
 
