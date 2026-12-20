@@ -2,7 +2,7 @@
 id: T-20261220-02
 title: 回执交接/任务卡校验与工作流健康报告
 type: M
-state: review
+state: done
 priority: P1
 owner: lead
 executor: gates-health-impl（子代理，D7，已登记）

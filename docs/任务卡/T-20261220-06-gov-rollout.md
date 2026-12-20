@@ -2,7 +2,7 @@
 id: T-20261220-06
 title: 协作治理 Phase 1–3 落地与验证
 type: L
-state: running
+state: done
 priority: P1
 owner: lead
 executor: lead + bootpack/gates 实现子代理 + 复核子代理

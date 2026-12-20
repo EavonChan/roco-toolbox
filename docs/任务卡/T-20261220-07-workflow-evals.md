@@ -2,7 +2,7 @@
 id: T-20261220-07
 title: 工作流 eval 三项（开工包复述、交接完整性、摩擦分诊）
 type: M
-state: review
+state: done
 priority: P2
 owner: lead
 executor: eval-impl（子代理，D7，已登记）
