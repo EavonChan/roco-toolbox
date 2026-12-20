@@ -2,7 +2,7 @@
 id: T-20261220-03
 title: 性能三条朋友 PR（#127/#128/#129）重放复核
 type: M
-state: running
+state: done
 priority: P2
 owner: lead
 executor: perf-replay（子代理，D7 临时回退）
@@ -40,3 +40,7 @@ next_check: 2026-12-20
 
 ## 流程摩擦
 子代理开始前漏登记，已补记（见 12-20 下午治理）。
+
+## 结果（2026-12-20 14:1x lead 复核）
+- `merge/pr-perf-2026-12-20@917b3ff0` 已重放合入 `origin/test`，merge commit `3c659b67`；不改旧口径、不取回退项。
+- lead 在集成树复跑：`tsc -b` exit 0；合并相关 41 文件 / **636 条 Vitest** 全过（含本组 16 文件）；`lint-copy` 存量 8/新增 0；见 `docs/汇报/回执-集成-重放三路与141-2026-12-20.md`。

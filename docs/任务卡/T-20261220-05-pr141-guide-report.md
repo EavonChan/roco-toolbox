@@ -2,7 +2,7 @@
 id: T-20261220-05
 title: 复核并合入 PR #141 竞品体验报告与指南优化
 type: S
-state: ready
+state: done
 priority: P2
 owner: lead
 executor: lead
@@ -28,3 +28,7 @@ PR #141 为 docs-only（指南优化 + `docs/汇报/玩家真实体验与指南�
 
 ## 验收
 merge 到 test 前 `git merge-tree`/干净基线核对；检查无源码文件；合并后评论/关闭 PR（如尚未）；若采纳，文档改动仅 docs。
+
+## 结果（2026-12-20 14:1x）
+- PR #141 head `99d6d7a1` 已合入 `origin/test`（merge commit `f7080db8`），**8 文件全为 docs/**（报告 + 指南页/原型）；无 src/functions/scripts/tools/version 改动，未部署。
+- 已在集成树跑 41 文件 / 636 条 Vitest、tsc 0、lint-copy 0 新增；#141 为文档，不改变应用代码；公网指南同步与测试站发布仍待 lead 发版指令后同批执行（Q-01）。
