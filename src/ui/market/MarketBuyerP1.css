@@ -16,7 +16,7 @@
 .mp1-root *,
 .mp1-root *::before,
 .mp1-root *::after { box-sizing: border-box; }
-.mp1-root button {
+:where(.mp1-root) button {
   font: inherit;
   color: inherit;
   border: 0;
@@ -25,8 +25,8 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.mp1-root button:disabled { cursor: default; }
-.mp1-root button:focus-visible,
+:where(.mp1-root) button:disabled { cursor: default; }
+:where(.mp1-root) button:focus-visible,
 .mp1-root .mp1-compare-card:focus-visible,
 .mp1-root .mp1-sheet:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
 .mp1-root [hidden] { display: none !important; }

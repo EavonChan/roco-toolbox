@@ -541,7 +541,7 @@ export function MarketBuyerP1({
     const purchase: PurchaseSnapshot = {
       species: row.species,
       price: row.price,
-      deadlineAt: Date.now() + BUYER_DEADLINE_72H_MS,
+      deadlineAt: now + BUYER_DEADLINE_72H_MS,
     };
     setActionError('');
     setPending('buy');
@@ -1131,13 +1131,12 @@ export function MarketBuyerP1({
                   清除筛选
                 </button>
               </div>
-            ) : (
-              <div className="mp1-grid" data-ann="compare-grid" aria-label="买蛋比较卡" data-testid="market-grid">
-                {groups.map((group) => (
-                  <CompareCard key={group.species} group={group} onOpen={() => openGroup(group.species)} />
-                ))}
-              </div>
-            )}
+            ) : null}
+            <div className="mp1-grid" data-ann="compare-grid" aria-label="买蛋比较卡" data-testid="market-grid">
+              {groups.map((group) => (
+                <CompareCard key={group.species} group={group} onOpen={() => openGroup(group.species)} />
+              ))}
+            </div>
           </div>
         )}
 

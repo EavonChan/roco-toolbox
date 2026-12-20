@@ -279,6 +279,36 @@ for (const id of ['w1', 'w3', 'w5', 'w8']) {
   ANCHOR_RULES[`warehouse-lastprice-${id}`] = { testid: [`warehouse-lastprice-${id}`], text: /上次定价/ };
 }
 
+// 集市买方体验 P1（2026-12-21，T-20261220-18）——只追加本批锚点规则，不改既有规则。
+Object.assign(ANCHOR_RULES, {
+  'wallet': { testid: ['market-balance'], text: /可用\s*\d+\s*分\s*·\s*结算中\s*\d+\s*分/ },
+  'result-summary': { testid: ['market-result-summary'], text: /共\s*\d+\s*种\s*·\s*\d+\s*只在售|集市暂无在售/ },
+  'market-toolbar': { testid: ['market-toolbar'], text: /筛选[\s\S]*排序/ },
+  'active-chips': { testid: ['market-active-chips'], text: /只看 ≤ \d+ 分/ },
+  'compare-grid': { testid: ['market-grid'] },
+  'empty-market': { testid: ['market-empty-market'], text: /集市暂时没有在售的蛋/ },
+  'filter-empty': { testid: ['market-empty-filtered'], text: /没有符合条件的蛋/ },
+  'parents': { testid: ['parents-section'], text: /亲本/ },
+  'egg-info': { testid: ['egg-info'], text: /身高[\s\S]*体重[\s\S]*获取时间[\s\S]*标注来源/ },
+  'sibling-strip': { testid: ['sibling-strip'] },
+  'confirm-egg-summary': { testid: ['confirm-egg-summary'], text: /布是石/ },
+  'confirm-money': { testid: ['confirm-money'], text: /售价[\s\S]*可用余额[\s\S]*买后余额/ },
+  'confirm-seller': { testid: ['confirm-seller'], text: /卖家[\s\S]*阿布的蛋铺/ },
+  'confirm-rules': { testid: ['delivery-rules'], text: /72 小时[\s\S]*48 小时/ },
+  'success-view': { testid: ['success-view'], text: /下单成功/ },
+  'success-rules': { testid: ['success-rules'], text: /等待卖家发货 · 72 小时[\s\S]*48 小时/ },
+  'detail-sheet': { testid: ['detail-dialog'] },
+  'sheet-body': { testid: ['sheet-body'] },
+  'sheet-foot': { testid: ['sheet-foot'] },
+});
+for (const species of ['布是石', '火豆丁', '可立鸡', '喵喵', '水蓝蓝']) {
+  ANCHOR_RULES[`compare-card-${species}`] = { testid: ['compare-card'], text: new RegExp(species) };
+}
+for (const index of [0, 1, 2]) {
+  ANCHOR_RULES[`parent-card-${index}`] = { testid: ['pairing-pet-card'] };
+  ANCHOR_RULES[`parent-missing-${index}`] = { testid: ['pairing-pet-card-missing'] };
+}
+
 /** 原型当前状态里 text 为空的锚点：没有可比的文字，单列原因、不计缺失。 */
 const SKIPPED_ANCHORS = {
   'identity-notice': '原型默认隐藏（notice 为空）',
@@ -292,6 +322,10 @@ const SKIPPED_ANCHORS = {
   'phone-time': '原型手机状态栏',
   // 货架 v4：原型左下角的评审状态切换面板，不是应用页面内容
   'demo-panel': '原型演示面板（仅评审）',
+  // 集市 P1：原型演示数据里的「小不点 / 毛毛虫」不在当前图鉴（无 gameId / 蛋图），
+  // 预览夹具用同结构真实物种「圣剑侍从 / 可爱猿」替换；compare-card 结构锚点另覆盖。
+  'compare-card-小不点': '预览夹具物种替换为圣剑侍从（图鉴无小不点）',
+  'compare-card-毛毛虫': '预览夹具物种替换为可爱猿（图鉴无毛毛虫）',
 };
 
 /** 首启 / 教程 / 更新日志都是「盖一层」的浮层：截实现前先按 e2e 的预置口径标已读。 */
