@@ -1419,12 +1419,15 @@ main.mx-auto.max-w-md.collection-sim-page {
 }
 
 /* ==========================================================================
-   精灵背包 · 16:9 / 16:10 横屏大字版（2026-11-27 用户 JSON）
+   精灵背包 · 横屏大字版（2026-11-27 用户 JSON）
    - 只作用于精灵背包卡（PetCard 带 pet-card-inventory）
-   - 竖屏 / 4:3 横屏不变
-   - 卡高仍 104、圆角 12、内边距 4、描边 1、性别底色不变
+   - 2026-12-21 T-17：门槛从「横屏 ≥16:10」放宽到全部横屏——4:3 宽横屏（1180×820）
+     不命中 16:10 时会退回到 104 基础几何，10px 字 / 12px 行高和 8px 详情槽、18px
+     两行底注互相重叠（用户反馈「都挤到一起了」）。竖屏不受影响；16:10 的 1.25 倍
+     放大仍只在 ≥16:10 生效（见下方与文件末尾的窄卡块）。
+   - 圆角 12、内边距 4、描边 1、性别底色不变
    ========================================================================== */
-@media (orientation: landscape) and (min-aspect-ratio: 16/10) {
+@media (orientation: landscape) {
   @container (min-width: 96px) {
   /* 卡头：图鉴号 / 蛋组 9，性格 11，奖牌 18，分贝 8 */
   .pet-card-inventory [data-testid="pet-card-header"] {
@@ -1530,15 +1533,15 @@ main.mx-auto.max-w-md.collection-sim-page {
 }
 
 /* ==========================================================================
-   精灵背包 · 16:9 / 16:10 横屏卡（2026-11-28 friend PR #26，2026-11-29 摘取）
+   精灵背包 · 横屏卡（2026-11-28 friend PR #26，2026-11-29 摘取；2026-12-21 T-17 放宽到全部横屏）
    - 版式和仿真背包标准卡一致：编号/蛋组左上、头像居中、性格/奖牌/分贝在右、
      名字和成长数据全宽居中
    - 保持 104 高（不再加高）；底部一行放「账号名·背包位置」
    - 账号名可截断（省略号），背包位置不截断；两段始终同一行
-   - 只作用于精灵背包卡（PetCard 带 pet-card-inventory）；竖屏 / 4:3 横屏不变
+   - 只作用于精灵背包卡（PetCard 带 pet-card-inventory）；竖屏不变，4:3 宽横屏同样使用
    ========================================================================== */
-@media (orientation: landscape) and (min-aspect-ratio: 16/10) {
-  /* 卡高从 104 压到 92、再压到 86（2026-12-02 用户口径）；竖屏与 4:3 横屏不受影响。
+@media (orientation: landscape) {
+  /* 卡高从 104 压到 92、再压到 86（2026-12-02 用户口径）；竖屏不受影响。
      注意：卡片自身是查询容器（li > article 带 container-type），高度不能写在 @container 里。 */
   .pet-card-inventory { height: 86px; }
 
@@ -1595,7 +1598,7 @@ main.mx-auto.max-w-md.collection-sim-page {
     height: 100%;
   }
 
-  /* 名字 12 / 44；身高体重 10.5 / 57；底注 9.5、16 高、贴底（与体重行间距 0） */
+  /* 名字 12 / 44；身高体重 10.5 / 57；底注 16 高、贴底（字号/几何保持现行口径，T-17 未改） */
   .pet-card-inventory h3 {
     top: 44px;
     height: 13px;
@@ -1664,6 +1667,26 @@ main.mx-auto.max-w-md.collection-sim-page {
     .pet-card-inventory [data-testid="pet-card-sizes"] { font-size: 10px; line-height: 12px; }
     .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 10px; line-height: 11px; }
   }
+  }
+}
+
+/* 2026-12-21 T-17：4:3 宽横屏（如 1180×820）的精灵背包卡。
+   它不命中 16:10，但 2026-12-21 起也走上面的横屏几何：88px 档的右侧性格/奖牌列更高
+   （header 约 49px 高），86 高的卡装不下「名字 13 + 详情 13 + 16px 两行底注」。
+   只在非 16:10 的横屏把卡加高 10px（86→96），名字/详情槽顺着头底往下挪到 49 / 62，
+   字号、卡宽、底注 16 高都不变。16:10 的 1.25 倍放大卡（1280×800 等）不受影响。 */
+@media (orientation: landscape) and (max-aspect-ratio: 1599/1000) {
+  main[data-testid="collection-inventory"] .pet-card-inventory {
+    height: 96px;
+  }
+  main[data-testid="collection-inventory"] .pet-card-inventory h3 {
+    top: 49px;
+    height: 13px;
+    line-height: 13px;
+  }
+  main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-details-row"] {
+    top: 62px;
+    height: 13px;
   }
 }
 
@@ -3078,18 +3101,21 @@ button:not(:disabled):not([aria-disabled="true"]):active,
 /* 2026-12-19 用户标注（收集页 · 精灵背包手机横屏窄卡，容器内容宽 < 88px）：
    「高1…」被裁、账号名裁字头，且账号名与身高行挤在一起。
    为什么窄卡要单独补几何：横屏的卡内几何写在 @container (min-width: 88px) 里，窄卡吃不到，
-   只落到基础定位——名字 top 44px；详情行 top 56px 但高度沿用 Tailwind h-2（7.5px），
-   包不住 8px/10px 的「高… · 重…」；footer 高 26px 里两行各 12px 行高垂直居中，账号名行盒上移压到身高行。
-   窄卡几何：名字 top 40px；详情行 top 51px + height 11px；footer 底部对齐、两行行高压到 10px
-   （账号名行盒下移约 4px、与上方拉开间距，身高行拿到 11px 行盒并上移），三者不再重叠。
-   只在横屏且 ≥16:10 生效；max-width: 87.999px 与既有 @container (min-width: 88px) 互补，
-   不改竖屏、4:3 横屏与宽卡（容器 ≥88px）。必须写在横屏 max-width: 1199px 的 footer 规则之后
-   （那条规则在文件更靠前的位置）：footer > span 的行高与它同特异性，后写才生效。 */
-@media (orientation: landscape) and (min-aspect-ratio: 16/10) {
+   只落到基础定位。2026-12-21 T-17 复核：朋友 #120 的窄卡块在 12-20 重放（d87869f5）里被
+   保留，但它配套的 footer 26px / 手机横屏字号回收在 64624911「保留现行口径与字号」时被去掉，
+   于是 16px 的 footer 装不下两行 10px（20px）底注（账号名裁字头），12px 的名字行盒
+   （leading-3）又压到 51px 的详情槽，11px 高的槽也装不下 10px/12px 的「重…」。
+   本轮按现行口径（不缩字号、不隐藏数据）重算：名字槽 top 39 / height 12 / line-height 12；
+   详情行 top 51 / height 12；footer 20px、仍底部对齐，两行各 10px 正好放下。
+   16:10 的 1.25 倍放大后才落到这个容器宽，所以 max-width: 87.999px 仍与
+   @container (min-width: 88px) 互补；不改竖屏、不改宽卡（容器 ≥88px）。后写才生效。 */
+@media (orientation: landscape) {
   @container (max-width: 87.999px) {
-    .pet-card-inventory h3 { top: 40px; }
-    .pet-card-inventory [data-testid="pet-card-details-row"] { top: 51px; height: 11px; }
-    .pet-card-inventory [data-testid="pet-card-footer"] { align-items: flex-end; }
+    .pet-card-inventory h3 { top: 39px; height: 12px; line-height: 12px; }
+    .pet-card-inventory [data-testid="pet-card-details-row"] { top: 51px; height: 12px; }
+    /* footer 左右各借 1px 边框带（卡 padding 4px，不溢出卡）：844×390 卡内宽 65px，
+       「盒子01·1行5列」10px 字宽 65.9px，不借这 2px 就会在末尾截成省略号。 */
+    .pet-card-inventory [data-testid="pet-card-footer"] { align-items: flex-end; height: 20px; left: -1px; right: -1px; }
     main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-footer"] > span {
       line-height: 10px;
     }

@@ -210,6 +210,63 @@ describe('PetCard 横屏卡：蛋组 / 编号开关与声音贴合', () => {
 });
 
 /**
+ * AC-FP-01：盒位不再显示「盒子01-5」格号，改成 6 列 × 5 行的「几行几列」。
+ */
+describe('PetCard 盒位显示：几行几列（AC-FP-01）', () => {
+  const cases: Array<[number, string]> = [
+    [1, '盒子01·1行1列'],
+    [5, '盒子01·1行5列'],
+    [6, '盒子01·1行6列'],
+    [7, '盒子01·2行1列'],
+    [30, '盒子01·5行6列'],
+  ];
+
+  for (const [slotOrder, expected] of cases) {
+    test(`slotOrder=${slotOrder} → ${expected}`, () => {
+      render(
+        <PetCard
+          pet={{ ...pet, boxGroup: '盒子01', boxNumber: 1, slotOrder }}
+          species={species}
+          eggGroupNames={{}}
+        />,
+      );
+      const position = screen.getByTestId('pet-card-position');
+      expect(position).toHaveTextContent('账号甲');
+      expect(position).toHaveTextContent(expected);
+      expect(position).not.toHaveTextContent(`盒子01-${slotOrder}`);
+      expect(position).toHaveAttribute('title', `账号甲·${expected}`);
+    });
+  }
+
+  test('slotOrder 缺失只显示盒名', () => {
+    render(<PetCard pet={{ ...pet, boxGroup: '盒子01', boxNumber: 1 }} species={species} eggGroupNames={{}} />);
+    expect(screen.getByTestId('pet-card-position')).toHaveTextContent('盒子01');
+    expect(screen.getByTestId('pet-card-position')).not.toHaveTextContent('行');
+  });
+
+  test.each([0, 31, -1, 1.5, Number.NaN])('非法 / 越界 slotOrder=%s 安全降级为只显示盒名', (slotOrder) => {
+    render(
+      <PetCard
+        pet={{ ...pet, boxGroup: '盒子01', boxNumber: 1, slotOrder }}
+        species={species}
+        eggGroupNames={{}}
+      />,
+    );
+    const position = screen.getByTestId('pet-card-position');
+    expect(position).toHaveTextContent('盒子01');
+    expect(position).not.toHaveTextContent('行');
+    // 只显示盒名：不追加格号 / 负数 / 小数 / NaN
+    expect(position.textContent).toBe('账号甲盒子01');
+  });
+
+  test('没有 boxGroup 时只显示账号', () => {
+    render(<PetCard pet={{ ...pet, account: '账号甲' }} species={species} eggGroupNames={{}} />);
+    expect(screen.getByTestId('pet-card-position')).toHaveTextContent('账号甲');
+    expect(screen.getByTestId('pet-card-position')).not.toHaveTextContent('盒子');
+  });
+});
+
+/**
  * 2026-12-14 用户口径：横屏卡左列改显示身高 / 体重。组件级锁住三件事：
  * 左列文字、详情行只留另一项、蛋组与图鉴号不再上卡。
  */
@@ -296,4 +353,3 @@ describe('横屏卡标签：身高 / 体重（AC-2/AC-4/AC-5/R-1/R-2）', () => 
     }
   });
 });
-
