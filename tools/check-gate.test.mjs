@@ -907,3 +907,40 @@ test('任务卡：旧会话代号 --task S12 仍走会话台账，不追加 task
     cleanup(base);
   }
 });
+
+test('任务卡：owner/executor/acceptance 为占位值（待定/待派（…）/—/待补/待补命令）→ strict 拒绝', () => {
+  const { base, root } = makeRepo('wt-task');
+  try {
+    dirtyCode(root);
+    writeTaskCard(
+      root,
+      'T-20261220-06-placeholder.md',
+      taskCardText(
+        {
+          id: 'T-20261220-06',
+          owner: '待定',
+          executor: '待派（实现子代理，按 D7 临时回退并登记）',
+          acceptance: undefined,
+        },
+        { body: '\n# 占位卡\n\n## 验收命令 / 证据\n- 待补\n' },
+      ),
+    );
+    const soft = gate(['code', '--task', 'T-20261220-06'], root);
+    assert.equal(soft.status, 0, soft.stdout + soft.stderr);
+    assert.match(soft.stdout, /默认仅 warning/);
+    assert.match(soft.stdout, /缺少 owner/);
+    assert.match(soft.stdout, /缺少 executor/);
+    assert.match(soft.stdout, /缺少验收命令/);
+
+    const strict = gate(['code', '--task', 'T-20261220-06', '--strict', '--json'], root);
+    assert.equal(strict.status, 1, strict.stdout + strict.stderr);
+    const parsed = JSON.parse(strict.stdout);
+    const cardCheck = parsed.checks.find((item) => item.name === 'task-card');
+    assert.equal(cardCheck?.ok, false);
+    assert.match(cardCheck.detail, /缺少 owner/);
+    assert.match(cardCheck.detail, /缺少 executor/);
+    assert.match(cardCheck.detail, /缺少验收命令/);
+  } finally {
+    cleanup(base);
+  }
+});

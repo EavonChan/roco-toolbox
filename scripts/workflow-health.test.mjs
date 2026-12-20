@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { computeWorkflowHealth, parseWorkflowLedger } from './workflow-health.mjs';
+import { computeWorkflowHealth, parseWorkflowLedger, renderMarkdown } from './workflow-health.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(here, 'workflow-health.mjs');
@@ -510,4 +510,200 @@ test('CLI 参数：未知参数 / 非法日期 exit 2；--help exit 0', () => {
   assert.equal(help.status, 0);
   assert.match(help.stdout, /--write/);
   assert.match(help.stdout, /--json/);
+});
+
+// ---------------------------------------------------------------- 复核修正（2026-12-20 独立复核）
+
+test('复核修正：占位复核人（待/待定/待复核/待独立复核/待冷启动复核/未复核/待补/无/—/-/空/TODO/TBD/pending/<…>）一律不算独立复核；真实复核人才算', () => {
+  const placeholders = [
+    '',
+    '待',
+    '待定',
+    '待复核',
+    '待独立复核',
+    '待冷启动复核',
+    '未复核',
+    '未验证',
+    '待补',
+    '无',
+    '—',
+    '-',
+    '空',
+    'TODO',
+    'TBD',
+    'pending',
+    '<待定>',
+    '待独立复核（等 lead）',
+  ];
+  for (const placeholder of placeholders) {
+    const ledger = [
+      '## 问题单目录',
+      '',
+      '| WF 编号 | 一句话问题 | 级别 | 状态 | 修复产物/验证 | 负责/复核人 | 复查日 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      `| WF-2026-20 | 占位复核人 | P2 | verifying | docs/经验/踩坑卡-2026-12-20.md | lead / ${placeholder} | 2026-12-21 |`,
+      '',
+    ].join('\n');
+    const { issues } = parseWorkflowLedger(ledger);
+    assert.equal(issues.length, 1, `占位用例解析失败：${JSON.stringify(placeholder)}`);
+    assert.equal(
+      issues[0].independentReview,
+      false,
+      `占位 reviewer 不应算独立复核：${JSON.stringify(placeholder)}（实际 reviewer=${JSON.stringify(issues[0].reviewer)}）`,
+    );
+  }
+  for (const reviewer of ['gov-review', '复核子代理', 'review-bot', '自测日志（安装器日志+exe 版本实测）']) {
+    const ledger = [
+      '## 问题单目录',
+      '',
+      '| WF 编号 | 一句话问题 | 级别 | 状态 | 修复产物/验证 | 负责/复核人 | 复查日 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      `| WF-2026-21 | 真实复核人 | P2 | closed | docs/经验/踩坑卡-2026-12-20.md | lead / ${reviewer} | 2026-12-21 |`,
+      '',
+    ].join('\n');
+    const { issues } = parseWorkflowLedger(ledger);
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].independentReview, true, `真实复核人应算独立复核：${reviewer}`);
+  }
+  // 修复人=复核人（同名）仍不算独立复核；占位复核人写在详情节也一样
+  const samePerson = parseWorkflowLedger(
+    [
+      '## WF-2026-22 · 同名与详情占位',
+      '- **状态**：closed',
+      '- **优先级**：P2',
+      '- **记录日 / 发现人**：2026-12-19 / lead',
+      '- 修复产物：docs/经验/踩坑卡-2026-12-20.md',
+      '- 修复人 / 日期：impl / 2026-12-19',
+      '- 复核人 / 日期：impl / 2026-12-20',
+      '- 关闭日 / 证据：2026-12-20 / docs/汇报/回执-x.md',
+      '',
+    ].join('\n'),
+  ).issues[0];
+  assert.equal(samePerson.independentReview, false);
+  const detailPlaceholder = parseWorkflowLedger(
+    [
+      '## WF-2026-23 · 详情占位',
+      '- **状态**：closed',
+      '- **优先级**：P2',
+      '- **记录日 / 发现人**：2026-12-19 / lead',
+      '- 修复产物：docs/经验/踩坑卡-2026-12-20.md',
+      '- 修复人 / 日期：impl / 2026-12-19',
+      '- 复核人 / 日期：待独立复核 / 2026-12-20',
+      '- 关闭日 / 证据：2026-12-20 / docs/汇报/回执-x.md',
+      '',
+    ].join('\n'),
+  ).issues[0];
+  assert.equal(detailPlaceholder.independentReview, false);
+});
+
+test('复核修正：混合占位/真实复核人与产物 → P1/P2/全部独立复核率与 P1/P2 产物率分子分母准确，不出现假绿', () => {
+  withTemp((root) => {
+    const ledger = [
+      '# 工作流问题台账',
+      '',
+      '## 问题单目录',
+      '',
+      '| WF 编号 | 一句话问题 | 级别 | 状态 | 修复产物/验证 | 负责/复核人 | 复查日 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      '| WF-2026-01 | P1 真实复核+真实产物 | P1 | closed | docs/经验/踩坑卡-2026-12-20.md | lead / gov-review | 2026-12-21 |',
+      '| WF-2026-02 | P1 占位复核+占位产物 | P1 | closed | 待补 | lead / 待独立复核 | 2026-12-21 |',
+      '| WF-2026-03 | P2 占位复核+占位产物 | P2 | closed | 待补产物 | lead / 待冷启动复核 | 2026-12-21 |',
+      '| WF-2026-04 | P2 占位复核+破折号产物 | P2 | closed | — | lead / TODO | 2026-12-21 |',
+      '| WF-2026-05 | P2 真实复核+真实产物 | P2 | closed | 检查脚本 | lead / 复核子代理 | 2026-12-21 |',
+      '| WF-2026-06 | P2 无复核+模板占位产物 | P2 | closed | 规则 / 模板 / 检查/测试 / 生成器/自动化 / 接受风险（仅 P3） | lead / 无 | 2026-12-21 |',
+      '',
+    ].join('\n');
+    write(root, 'docs/流程/工作流问题台账.md', ledger);
+    const result = computeWorkflowHealth({ root, date: DATE });
+    const wf = result.workflow;
+    assert.equal(wf.issueCount, 6);
+    assert.equal(wf.p1Count, 2);
+    assert.equal(wf.p1WithArtifact, 1);
+    assert.equal(wf.p1ArtifactRate, 0.5);
+    assert.equal(wf.p1WithIndependentReview, 1);
+    assert.equal(wf.p1ReviewRate, 0.5);
+    assert.equal(wf.p2Count, 4);
+    assert.equal(wf.p2WithArtifact, 1);
+    assert.equal(wf.p2ArtifactRate, 0.25);
+    assert.equal(wf.p2WithIndependentReview, 1);
+    assert.equal(wf.p2ReviewRate, 0.25);
+    assert.equal(wf.reviewedCount, 2);
+    assert.equal(wf.issueCount, 6);
+    assert.ok(Math.abs(wf.reviewRate - 2 / 6) < 1e-9);
+
+    const byId = Object.fromEntries(wf.issues.map((issue) => [issue.id, issue]));
+    assert.equal(byId['WF-2026-02'].hasArtifact, false, '「待补」产物不算产物');
+    assert.equal(byId['WF-2026-03'].hasArtifact, false, '「待补产物」不算产物');
+    assert.equal(byId['WF-2026-04'].hasArtifact, false, '「—」产物不算产物');
+    assert.equal(byId['WF-2026-06'].hasArtifact, false, '模板产物清单照抄不算产物');
+    assert.equal(byId['WF-2026-02'].independentReview, false);
+    assert.equal(byId['WF-2026-03'].independentReview, false);
+    assert.equal(byId['WF-2026-04'].independentReview, false);
+    assert.equal(byId['WF-2026-06'].independentReview, false);
+    assert.equal(byId['WF-2026-01'].independentReview, true);
+    assert.equal(byId['WF-2026-05'].independentReview, true);
+
+    assert.equal(result.summary.status, 'attention');
+    assert.match(result.summary.headline, /P1 无修复产物 1 个/);
+    assert.match(result.summary.headline, /P1 无独立复核 1 个/);
+    assert.match(result.summary.headline, /已关闭 P2 缺产物或独立复核 3 个/);
+    assert.match(result.summary.headline, /P2 4 个（有产物 25\.0%、独立复核 25\.0%）/);
+    assert.match(result.summary.headline, /全部独立复核 33\.3%（2\/6）/);
+
+    const md = renderMarkdown(result);
+    assert.match(md, /P1 有产物率：50\.0%（1\/2）；P1 独立复核率：50\.0%（1\/2）/);
+    assert.match(md, /P2 问题数：4；P2 有产物率：25\.0%（1\/4）；P2 独立复核率：25\.0%（1\/4）/);
+    assert.match(md, /独立复核（全部问题单）：33\.3%（2\/6）/);
+    assert.doesNotMatch(md, /独立复核（全部问题单）：100\.0%/);
+
+    const jsonRun = runCli(root, ['--date', DATE, '--json']);
+    assert.equal(jsonRun.status, 0, jsonRun.stdout + jsonRun.stderr);
+    const parsed = JSON.parse(jsonRun.stdout);
+    assert.equal(parsed.workflow.p1ReviewRate, 0.5);
+    assert.equal(parsed.workflow.p2ArtifactRate, 0.25);
+    assert.equal(parsed.workflow.p2ReviewRate, 0.25);
+    assert.equal(parsed.workflow.reviewedCount, 2);
+    assert.equal(parsed.workflow.reviewRate, 2 / 6);
+  });
+});
+
+test('复核修正：任务卡 owner/executor/acceptance 占位值（待定/待派（…）/—/待补）不算完整', () => {
+  withTemp((root) => {
+    write(
+      root,
+      'docs/任务卡/T-20261220-01-ok.md',
+      taskCard({ id: 'T-20261220-01', executor: 'impl-agent（子代理，D7，已登记）' }),
+    );
+    write(root, 'docs/任务卡/T-20261220-02-owner.md', taskCard({ id: 'T-20261220-02', owner: '待定' }));
+    write(
+      root,
+      'docs/任务卡/T-20261220-03-executor.md',
+      taskCard({
+        id: 'T-20261220-03',
+        executor: '待派（实现子代理，按 D7 临时回退并登记）',
+      }),
+    );
+    write(root, 'docs/任务卡/T-20261220-04-dash.md', taskCard({ id: 'T-20261220-04', executor: '—' }));
+    write(root, 'docs/任务卡/T-20261220-05-acceptance.md', taskCard({ id: 'T-20261220-05', acceptance: '待补' }));
+    write(root, 'docs/任务卡/T-20261220-06-todo.md', taskCard({ id: 'T-20261220-06', owner: 'TODO' }));
+
+    const result = computeWorkflowHealth({ root, date: DATE });
+    assert.equal(result.taskCards.total, 6);
+    assert.equal(result.taskCards.complete, 1, '只有带真实 owner/executor/acceptance 的卡算完整');
+    assert.equal(result.taskCards.completeRate, 1 / 6);
+    assert.equal(result.taskCards.incompleteCount, 5);
+    const missingByFile = Object.fromEntries(
+      result.taskCards.incomplete.map((item) => [item.file.split('/').pop(), item.missing]),
+    );
+    assert.deepEqual(missingByFile['T-20261220-02-owner.md'], ['owner']);
+    assert.deepEqual(missingByFile['T-20261220-03-executor.md'], ['executor']);
+    assert.deepEqual(missingByFile['T-20261220-04-dash.md'], ['executor']);
+    assert.deepEqual(missingByFile['T-20261220-05-acceptance.md'], ['acceptance']);
+    assert.deepEqual(missingByFile['T-20261220-06-todo.md'], ['owner']);
+    assert.equal(
+      result.taskCards.items.find((item) => item.id === 'T-20261220-01').complete,
+      true,
+      '真实 executor 带括注说明（子代理，D7，已登记）仍算完整',
+    );
+  });
 });
