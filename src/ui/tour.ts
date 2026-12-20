@@ -315,8 +315,8 @@ export const TOUR_SEGMENTS: Record<TourSegment, TourStep[]> = {
   home: [
     {
       id: 'home-tabs',
-      title: '家园分三块',
-      body: '家园现状（窝和实际配对）/ 接单上窝（接的单上哪个窝）/ 我的蛋仓（手上的蛋）。',
+      title: '家园两块',
+      body: '家园现状（窝和实际配对）/ 生蛋记录（手上的蛋）。',
       page: 'home',
       homeView: 'nests',
       anchor: 'home-tabs',
