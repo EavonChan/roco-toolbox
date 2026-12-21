@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import '../../kit/tokens.css';
+import '../../theme/themes.css';
 import '../../../index.css';
 import type { MarketOrderView } from '../../../api/market';
 import { hasSignedInToday } from '../../../domain/market';

@@ -5,6 +5,7 @@ import { CHANGELOG } from '../../data/changelog';
 import { emptyEggWorkflow, type WorkflowEgg } from '../../shared/eggWorkflow';
 import { TOUR_SEGMENT_ORDER, TOUR_VERSION } from '../tour';
 import { MarketPage } from './MarketPage';
+import { DetailMedal } from './MarketBuyerP1';
 import { emptyMarketData } from './marketModel';
 import { marketStore } from './marketStore';
 import { marketP1Fixture, P1_ME, type MarketP1Fixture } from './marketP1Fixture';
@@ -193,24 +194,42 @@ describe('集市买方体验 P1 · 逛（AC-MP1-01 / 05 / R4）', () => {
     const stone = card('布是石');
     for (const text of [
       '布是石', '在售 4 颗', '45 分起', '区间 45–55 分', '固执', '大胆',
-      '大块头', '婉转声', '蛋重 17.10–18.80 kg', '放心买 2', '绿窝 1', '卖家 1',
+      '放心买 2', '绿窝 1', '卖家 1',
     ]) {
       expect(stone).toHaveTextContent(text);
     }
+    // AC-MP1R-02：奖牌只留图标（alt/aria 保留可读名），不再重复奖牌文字，也不在外层卡显示蛋重
+    expect(stone.textContent ?? '').not.toContain('蛋重');
+    expect(stone.textContent ?? '').not.toContain('大块头');
+    expect(stone.textContent ?? '').not.toContain('婉转声');
+    const stoneBody = within(stone).getByTestId('compare-card-medal-body');
+    const stoneVoice = within(stone).getByTestId('compare-card-medal-voice');
+    expect(stoneBody.textContent ?? '').toBe('');
+    expect(stoneVoice.textContent ?? '').toBe('');
+    expect(stoneBody.querySelector('img')).toHaveAttribute('src', '/ui/medals/1001.png');
+    expect(stoneBody.querySelector('img')).toHaveAttribute('alt', '大块头');
+    expect(stoneVoice.querySelector('img')).toHaveAttribute('src', '/ui/medals/1026.png');
+    expect(stoneVoice.querySelector('img')).toHaveAttribute('alt', '婉转声');
     const fire = card('火豆丁');
-    for (const text of ['火豆丁', '在售 3 颗', '66 分起', '区间 66–118 分', '大胆', '固执', '+1', '蛋重 12.90–21.50 kg', '放心买 2', '绿窝 1', '卖家 2']) {
+    for (const text of ['火豆丁', '在售 3 颗', '66 分起', '区间 66–118 分', '大胆', '固执', '+1', '放心买 2', '绿窝 1', '卖家 2']) {
       expect(fire).toHaveTextContent(text);
     }
+    expect(within(fire).getByTestId('compare-card-medal-body').querySelector('img')).toHaveAttribute('src', '/ui/medals/1002.png');
+    expect(within(fire).getByTestId('compare-card-medal-voice').querySelector('img')).toHaveAttribute('src', '/ui/medals/1026.png');
     expect(card('喵喵')).toHaveTextContent('保守');
-    expect(card('喵喵')).toHaveTextContent('蛋重 19.60–20.10 kg');
+    for (const node of screen.getAllByTestId('compare-card')) {
+      expect(node.textContent ?? '').not.toMatch(/蛋重|大块头|小不点|婉转声|粗嗓门/);
+    }
 
-    // 工具条：搜索 / 筛选 / 排序 一行，默认展开
+    // 工具条：搜索 / 排序 + 精灵背包同款共享 FilterPanel（默认收起，点「筛选」展开）
     const search = screen.getByTestId('market-search');
     expect(search).toHaveAttribute('placeholder', '搜物种 / 性格 / 卖家');
     expect(screen.getByTestId('market-filter-toggle')).toHaveTextContent('筛选');
+    expect(screen.getByTestId('market-filter-toggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('market-filter-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('filter-row-body')).toBeNull();
     expect(screen.getByTestId('market-sort-toggle')).toHaveTextContent('排序');
-    expect(screen.getByTestId('market-budget-chip')).toHaveTextContent('只看 ≤ 100 分');
-    expect(screen.getByTestId('market-budget-chip')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('market-budget-chip')).toBeNull();
 
     // 默认流程不出现假购物车/旧亲本入口
     const text = screen.getByTestId('market-p1').textContent ?? '';
@@ -226,7 +245,7 @@ describe('集市买方体验 P1 · 逛（AC-MP1-01 / 05 / R4）', () => {
     expect(screen.getByTestId('market-result-summary')).toHaveTextContent('共 7 种 · 18 只在售 · 43–118 分');
     expect(screen.queryByTestId('market-grid')).toBeNull();
     expect(screen.queryByTestId('market-search')).toBeNull();
-    expect(screen.queryByTestId('market-budget-chip')).toBeNull();
+    expect(screen.queryByTestId('market-filter-panel')).toBeNull();
 
     fireEvent.click(screen.getByTestId('market-collapse'));
     expect(screen.getByTestId('market-collapse')).toHaveTextContent('收起');
@@ -234,16 +253,16 @@ describe('集市买方体验 P1 · 逛（AC-MP1-01 / 05 / R4）', () => {
     expect(document.querySelectorAll('[data-testid="compare-card"]')).toHaveLength(7);
   });
 
-  test('搜索“火”命中 2 种 4 只，chip 可清；清空恢复 7 种', async () => {
+  test('搜索“火”命中 2 种 4 只，清空按钮可清；清空恢复 7 种', async () => {
     await openMarket();
     const search = screen.getByTestId('market-search');
     fireEvent.change(search, { target: { value: '火' } });
     expect(cardSpecies()).toEqual(['火豆丁', '圣剑侍从']);
     expect(screen.getByTestId('market-result-summary')).toHaveTextContent('共 2 种 · 4 只在售 · 63–118 分');
-    expect(screen.getByTestId('market-chip-search')).toHaveTextContent('搜索 “火”');
-    expect(screen.getByTestId('market-chips-clear')).toBeInTheDocument();
+    expect(screen.queryByTestId('market-chip-search')).toBeNull();
+    expect(screen.queryByTestId('market-filters-selected')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('market-chip-search'));
+    fireEvent.click(screen.getByTestId('market-search-clear'));
     expect(screen.getByTestId('market-search')).toHaveValue('');
     expect(cardSpecies()).toHaveLength(7);
 
@@ -253,49 +272,103 @@ describe('集市买方体验 P1 · 逛（AC-MP1-01 / 05 / R4）', () => {
     expect(cardSpecies()).toHaveLength(7);
   });
 
-  test('筛选：性格保守 1 种；体型大块头 4 种；声音粗嗓门；放心买/绿窝；预算只看 ≤ 积分 15 只', async () => {
+  test('筛选复用精灵背包共享组件：FilterPanel/FilterAccordion/NatureFilterPanel/FilterOptionRow 与摘要/重置/预算', async () => {
     await openMarket();
     fireEvent.click(screen.getByTestId('market-filter-toggle'));
-    expect(screen.getByTestId('market-filter-panel')).toBeInTheDocument();
-    for (const nature of ['固执', '平和', '大胆', '开朗', '胆小', '保守']) {
-      expect(screen.getByTestId(`market-filter-opt-nature-${nature}`)).toBeInTheDocument();
-    }
+    expect(screen.getByTestId('market-filter-toggle')).toHaveAttribute('aria-expanded', 'true');
+    const panel = screen.getByTestId('market-filter-panel');
+    expect(panel).toHaveClass('rounded-xl');
+    expect(within(panel).getByTestId('filter-tile-nature')).toHaveTextContent('性格');
+    expect(within(panel).getByTestId('filter-tile-extra')).toHaveTextContent('资质/价格');
+    // 共享 FilterOptionRow：体型 / 声音行（背包同款图标 chip + 不限）
+    expect(within(panel).getByTestId('filter-row-body')).toHaveTextContent('体型:');
+    expect(within(panel).getByTestId('filter-row-voice')).toHaveTextContent('声音:');
+    expect(within(panel).getByTestId('filter-unlimited-body')).toHaveTextContent('不限');
+    expect(within(panel).getByTestId('filter-unlimited-voice')).toHaveTextContent('不限');
+    expect(within(panel).getByTestId('filter-opt-body-body:大块头').querySelector('img')).toHaveAttribute('src', '/ui/medals/1001.png');
+    expect(within(panel).getByTestId('filter-opt-voice-voice:婉转声').querySelector('img')).toHaveAttribute('src', '/ui/medals/1026.png');
+    expect(within(panel).getByTestId('filter-opt-body-body:满体重')).toBeEnabled();
 
-    fireEvent.click(screen.getByTestId('market-filter-opt-nature-保守'));
+    // 共享 NatureFilterPanel：展开性格手风琴后面板/四项控件/选项与背包同一套
+    fireEvent.click(screen.getByTestId('filter-tile-nature'));
+    expect(screen.getByTestId('filter-panel-nature')).toBeInTheDocument();
+    expect(screen.getByTestId('nature-filter-groups')).toBeInTheDocument();
+    for (const id of ['filter-nature-target-toggle', 'nature-show-all-toggle', 'filter-nature-select-all', 'filter-clear-nature']) {
+      expect(screen.getByTestId(id)).toBeInTheDocument();
+    }
+    for (const nature of ['固执', '平和', '开朗', '胆小']) {
+      expect(screen.getByTestId(`filter-opt-nature-nature:${nature}`)).toBeInTheDocument();
+    }
+    expect(screen.queryByTestId('filter-opt-nature-nature:保守')).toBeNull();
+    // 全部性格：按属性分组展开，非八大目标性格（保守/大胆）出现
+    fireEvent.click(screen.getByTestId('nature-show-all-toggle'));
+    expect(screen.getByTestId('filter-nature-group-物攻')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-opt-nature-nature:保守')).toHaveAttribute('aria-label', '保守，2只');
+
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:保守'));
     expect(cardSpecies()).toEqual(['喵喵']);
     expect(screen.getByTestId('market-result-summary')).toHaveTextContent('共 1 种 · 2 只在售 · 79–88 分');
-    expect(screen.getByTestId('market-chip-nature-保守')).toHaveTextContent('性格 保守');
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('已选：保守');
+    expect(screen.getByTestId('market-filter-reset')).toHaveTextContent('重置（1）');
+    expect(screen.getByTestId('market-filter-toggle')).toHaveTextContent('筛选（1）');
+    // 性格多选（同背包：可同时选多个）
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:大胆'));
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('已选：保守、大胆');
+    expect(screen.getByTestId('market-filter-toggle')).toHaveTextContent('筛选（2）');
 
     fireEvent.click(screen.getByTestId('market-filter-reset'));
     expect(cardSpecies()).toHaveLength(7);
+    expect(screen.queryByTestId('market-filters-selected')).toBeNull();
+    expect(screen.getByTestId('market-filter-reset')).toHaveTextContent('重置');
 
-    fireEvent.click(screen.getByTestId('market-filter-opt-body-大块头'));
+    // 体型单选：点另一项替换，再点已选项取消
+    fireEvent.click(screen.getByTestId('filter-opt-body-body:大块头'));
     expect(cardSpecies()).toEqual(['布是石', '火豆丁', '可立鸡', '喵喵']);
-    fireEvent.click(screen.getByTestId('market-filter-opt-body-大块头'));
+    expect(screen.getByTestId('filter-opt-body-body:大块头')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('filter-opt-body-body:小不点'));
+    expect(screen.getByTestId('filter-opt-body-body:大块头')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('filter-opt-body-body:小不点')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('已选：小不点');
+    fireEvent.click(screen.getByTestId('filter-unlimited-body'));
+    expect(screen.queryByTestId('market-filters-selected')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('market-filter-opt-voice-粗嗓门'));
+    fireEvent.click(screen.getByTestId('filter-opt-voice-voice:粗嗓门'));
     expect(cardSpecies()).toEqual(['可立鸡', '圣剑侍从', '可爱猿', '布是石']);
-    fireEvent.click(screen.getByTestId('market-filter-opt-voice-粗嗓门'));
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('已选：粗嗓门');
+    fireEvent.click(screen.getByTestId('filter-unlimited-voice'));
+    expect(screen.queryByTestId('market-filters-selected')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('market-filter-opt-system'));
+    // 集市特有维度（放心买 / 绿窝 / ≤ 我的可用积分）保留在共享 FilterAccordion 的第二瓦片
+    fireEvent.click(screen.getByTestId('filter-tile-extra'));
+    expect(screen.getByTestId('filter-panel-extra')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-opt-extra-budget')).toHaveTextContent('≤ 我的可用积分（100 分）');
+    fireEvent.click(screen.getByTestId('filter-opt-extra-system'));
     expect(cardSpecies()).toEqual(['布是石', '火豆丁', '可立鸡', '圣剑侍从', '喵喵', '水蓝蓝', '可爱猿']);
     expect(screen.getByTestId('market-result-summary')).toHaveTextContent('共 7 种 · 12 只在售 · 43–118 分');
-    fireEvent.click(screen.getByTestId('market-filter-opt-system'));
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('放心买');
+    fireEvent.click(screen.getByTestId('filter-opt-extra-system'));
 
-    fireEvent.click(screen.getByTestId('market-filter-opt-green'));
+    fireEvent.click(screen.getByTestId('filter-opt-extra-green'));
     expect(cardSpecies()).toEqual(['布是石', '火豆丁', '可立鸡', '圣剑侍从', '喵喵', '水蓝蓝', '可爱猿']);
     expect(screen.getByTestId('market-result-summary')).toHaveTextContent('共 7 种 · 8 只在售 · 43–118 分');
-    fireEvent.click(screen.getByTestId('market-filter-opt-green'));
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('绿窝');
+    fireEvent.click(screen.getByTestId('filter-opt-extra-green'));
 
-    fireEvent.click(screen.getByTestId('market-filter-done'));
-    expect(screen.queryByTestId('market-filter-panel')).toBeNull();
-
-    fireEvent.click(screen.getByTestId('market-budget-chip'));
-    expect(screen.getByTestId('market-budget-chip')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('filter-opt-extra-budget'));
     expect(screen.getByTestId('market-result-summary')).toHaveTextContent('共 7 种 · 15 只在售 · 43–88 分');
     expect(card('火豆丁')).toHaveTextContent('区间 66–68 分');
-    fireEvent.click(screen.getByTestId('market-budget-chip'));
+    expect(screen.getByTestId('market-filters-selected')).toHaveTextContent('只看 ≤ 100 分');
+    expect(screen.getByTestId('market-filter-toggle')).toHaveTextContent('筛选（1）');
+    fireEvent.click(screen.getByTestId('filter-opt-extra-budget'));
     expect(screen.getByTestId('market-result-summary')).toHaveTextContent('共 7 种 · 18 只在售 · 43–118 分');
+    expect(screen.queryByTestId('market-filters-selected')).toBeNull();
+
+    // 手风琴再点收起；FilterPanel 再点折叠（保留摘要/重置头）
+    fireEvent.click(screen.getByTestId('filter-tile-extra'));
+    expect(screen.queryByTestId('filter-panel-extra')).toBeNull();
+    fireEvent.click(screen.getByTestId('market-filter-toggle'));
+    expect(screen.getByTestId('market-filter-toggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('filter-row-body')).toBeNull();
   });
 
   test('排序 4 项真实生效：价格升序 / 蛋重降序 / 最新上架 / 推荐恢复', async () => {
@@ -384,6 +457,23 @@ describe('集市买方体验 P1 · 看一只（AC-MP1-02 / R2）', () => {
     ]) {
       expect(info).toHaveTextContent(text);
     }
+    // AC-MP1R-03：奖牌跟在性格后面、同一行/同一 flex 容器，不再另起一行 mp1-hero-medals
+    expect(info.querySelector('.mp1-hero-medals')).toBeNull();
+    const heroChips = info.querySelector('.mp1-hero-chips') as HTMLElement;
+    expect(heroChips).not.toBeNull();
+    const natureChip = within(heroChips).getByTestId('egg-info-nature');
+    const bodyMedal = within(heroChips).getByTestId('egg-info-medal-body');
+    const voiceMedal = within(heroChips).getByTestId('egg-info-medal-voice');
+    expect(natureChip).toHaveTextContent('固执');
+    expect(bodyMedal).toHaveTextContent('大块头');
+    expect(bodyMedal.querySelector('img')).toHaveAttribute('src', '/ui/medals/1001.png');
+    expect(voiceMedal).toHaveTextContent('婉转声');
+    expect(voiceMedal.querySelector('img')).toHaveAttribute('src', '/ui/medals/1026.png');
+    expect(within(heroChips).getByTestId('egg-info-green')).toHaveTextContent('绿窝');
+    expect(within(heroChips).getByTestId('egg-info-system')).toHaveTextContent('放心买');
+    const chipChildren = [...heroChips.children];
+    expect(chipChildren.indexOf(bodyMedal)).toBeGreaterThan(chipChildren.indexOf(natureChip));
+    expect(chipChildren.indexOf(voiceMedal)).toBe(chipChildren.indexOf(bodyMedal) + 1);
 
     // ② 亲本：平铺 3 张完整卡（母本 1 + 父本 2），全部可见
     const parents = within(dlg).getByTestId('parents-section');
@@ -404,6 +494,19 @@ describe('集市买方体验 P1 · 看一只（AC-MP1-02 / R2）', () => {
     const father2 = cards[2];
     for (const text of ['声音 未记录', 'dB 未记录', '高 未记录', '重 未记录', '可立鸡', '♂', '开朗']) {
       expect(father2).toHaveTextContent(text);
+    }
+    // AC-MP1R-04：母本 + 全部父本都用真实精灵头像（官方 CDN gameId 路径），不是首字占位 div
+    const avatarExpect: Array<[HTMLElement, string]> = [
+      [mother, '3103'],
+      [father1, '3754'],
+      [father2, '3086'],
+    ];
+    for (const [cardNode, gameId] of avatarExpect) {
+      expect(cardNode.querySelector('.mp1-pc-avatar')).toBeNull();
+      const avatar = within(cardNode).getByTestId('pet-avatar');
+      expect(avatar.tagName).toBe('IMG');
+      expect(avatar).toHaveAttribute('src', `https://game.gtimg.cn/images/rocom/rocodata/jingling/${gameId}/icon.png`);
+      expect(avatar).toHaveAttribute('alt', '');
     }
 
     // 不再有「查看亲本」按钮 / 二级弹层
@@ -516,6 +619,40 @@ describe('集市买方体验 P1 · 看一只（AC-MP1-02 / R2）', () => {
     expect(screen.getByTestId('egg-info')).toHaveTextContent('手动标注');
     expect(within(screen.getByTestId('detail-dialog')).queryByText('放心买：系统全程追踪记录，性格资质不会出错。')).toBeNull();
   });
+
+  test('亲本头像：加载失败回退首字占位；缺 gameId 安全降级不崩；其余亲本仍真图', async () => {
+    const fixture = marketP1Fixture(100);
+    for (const listing of fixture.listings) {
+      if (listing.eggKey === 'b1') {
+        const parents = (listing.eggSnapshot as WorkflowEgg).parents;
+        if (parents?.fathers?.[0]) parents.fathers[0].gameId = 0;
+      }
+    }
+    setFixture(fixture);
+    await openMarket();
+    openCard('布是石');
+    const cards = within(screen.getByTestId('parents-section')).getAllByTestId('pairing-pet-card');
+    const motherAvatar = within(cards[0]).getByTestId('pet-avatar');
+    fireEvent.error(motherAvatar);
+    expect(within(cards[0]).queryByTestId('pet-avatar')).toBeNull();
+    expect(within(cards[0]).getByTestId('pet-avatar-fallback')).toHaveTextContent('布');
+    // 父本 1 gameId=0：无头像 URL → 直接首字占位，不抛错
+    expect(within(cards[1]).queryByTestId('pet-avatar')).toBeNull();
+    expect(within(cards[1]).getByTestId('pet-avatar-fallback')).toHaveTextContent('火');
+    // 父本 2 仍是真实头像
+    expect(within(cards[2]).getByTestId('pet-avatar')).toHaveAttribute(
+      'src',
+      'https://game.gtimg.cn/images/rocom/rocodata/jingling/3086/icon.png',
+    );
+  });
+
+  test('详情奖牌缺项仍显示「未记录」并保留可读性（不因并入性格行而丢缺省）', () => {
+    render(<DetailMedal label={null} testId="detail-medal-missing" />);
+    const missing = screen.getByTestId('detail-medal-missing');
+    expect(missing).toHaveTextContent('未记录');
+    expect(missing).toHaveClass('mp1-info-medal', 'mp1-missing');
+    expect(missing.querySelector('img')).toBeNull();
+  });
 });
 
 describe('集市买方体验 P1 · 确认购买与下单成功（AC-MP1-03 / R1 / R3）', () => {
@@ -620,12 +757,14 @@ describe('集市买方体验 P1 · 确认购买与下单成功（AC-MP1-03 / R1 
     expect(sheet()).toHaveTextContent('32 分');
   });
 
-  test('顶部签到入口同样 +50：只加一次，余额与预算 chip 联动', async () => {
+  test('顶部签到入口同样 +50：只加一次，余额与预算选项文案联动', async () => {
     await openMarket();
-    expect(screen.getByTestId('market-budget-chip')).toHaveTextContent('只看 ≤ 100 分');
+    fireEvent.click(screen.getByTestId('market-filter-toggle'));
+    fireEvent.click(screen.getByTestId('filter-tile-extra'));
+    expect(screen.getByTestId('filter-opt-extra-budget')).toHaveTextContent('≤ 我的可用积分（100 分）');
     fireEvent.click(screen.getByTestId('market-signin'));
     await waitFor(() => expect(screen.getByTestId('market-balance')).toHaveTextContent('可用 150 分'));
-    expect(screen.getByTestId('market-budget-chip')).toHaveTextContent('只看 ≤ 150 分');
+    expect(screen.getByTestId('filter-opt-extra-budget')).toHaveTextContent('≤ 我的可用积分（150 分）');
     expect(screen.getByTestId('market-signin')).toBeDisabled();
   });
 });
