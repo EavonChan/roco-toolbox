@@ -1,0 +1,224 @@
+{
+  "meta": {
+    "type": "hatch-backup",
+    "version": 9,
+    "exportedAt": "2026-09-26T00:00:00.000Z",
+    "gameId": 5550001,
+    "playerName": "配对测试",
+    "counts": {
+      "petBackpackItems": 13,
+      "matched": 13,
+      "male": 6,
+      "female": 7
+    }
+  },
+  "collections": {
+    "petBackpack": {
+      "items": [
+        {
+          "id": "capture_5550001_1",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "母",
+          "nature": "胆小",
+          "natureId": 7,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 97,
+          "isShiny": false,
+          "boxNumber": 1,
+          "group": "盒子01",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_2",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "公",
+          "nature": "认真",
+          "natureId": 5,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 96.4,
+          "isShiny": false,
+          "boxNumber": 1,
+          "group": "盒子01",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_f2",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "母",
+          "nature": "固执",
+          "natureId": 7,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 97,
+          "isShiny": false,
+          "boxNumber": 2,
+          "group": "盒子02",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_f3",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "母",
+          "nature": "平和",
+          "natureId": 7,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 97,
+          "isShiny": false,
+          "boxNumber": 3,
+          "group": "盒子03",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_f4",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "母",
+          "nature": "开朗",
+          "natureId": 7,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 97,
+          "isShiny": false,
+          "boxNumber": 4,
+          "group": "盒子04",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_f5",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "母",
+          "nature": "聪明",
+          "natureId": 7,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 97,
+          "isShiny": false,
+          "boxNumber": 5,
+          "group": "盒子05",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_f6",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "母",
+          "nature": "沉默",
+          "natureId": 7,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 97,
+          "isShiny": false,
+          "boxNumber": 6,
+          "group": "盒子06",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_f7",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "母",
+          "nature": "踏实",
+          "natureId": 7,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 97,
+          "isShiny": false,
+          "boxNumber": 7,
+          "group": "盒子07",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_m0",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "公",
+          "nature": "认真",
+          "natureId": 5,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 96.4,
+          "isShiny": false,
+          "boxNumber": 10,
+          "group": "盒子10",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_m1",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "公",
+          "nature": "认真",
+          "natureId": 5,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 96.4,
+          "isShiny": false,
+          "boxNumber": 11,
+          "group": "盒子11",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_m2",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "公",
+          "nature": "认真",
+          "natureId": 5,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 96.4,
+          "isShiny": false,
+          "boxNumber": 12,
+          "group": "盒子12",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_m3",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "公",
+          "nature": "认真",
+          "natureId": 5,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 96.4,
+          "isShiny": false,
+          "boxNumber": 13,
+          "group": "盒子13",
+          "rawFields": {}
+        },
+        {
+          "id": "capture_5550001_m4",
+          "speciesPetId": 3003,
+          "name": "火花",
+          "gender": "公",
+          "nature": "认真",
+          "natureId": 5,
+          "voiceDb": 100,
+          "medalBody": "大块头",
+          "weightPercent": 96.4,
+          "isShiny": false,
+          "boxNumber": 14,
+          "group": "盒子14",
+          "rawFields": {}
+        }
+      ]
+    },
+    "eggInventory": {
+      "eggs": []
+    }
+  },
+  "rawProtocol": {
+    "messages": [
+      "should-be-dropped"
+    ]
+  }
+}

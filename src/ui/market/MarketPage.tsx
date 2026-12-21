@@ -37,6 +37,7 @@ import { useFirstScreenStagger } from '../primitives/useStagger';
 import { useLayoutFlip } from '../primitives/useLayoutFlip';
 import { marketErrorText } from './marketServerModel';
 import { ShelfV4 } from './ShelfV4';
+import { MarketBuyerP1 } from './MarketBuyerP1';
 import {
   BODY_OPTIONS,
   VOICE_OPTIONS,
@@ -137,6 +138,12 @@ export interface MarketPageProps {
   sideCollapsed?: boolean;
   /** 换蛋 → 货架 v4（在售货架 / 备货仓库 / 蛋详情居中弹窗）。 */
   shelfV4?: boolean;
+  /**
+   * 集市买方体验 P1（2026-12-21，T-20261220-18）：browse 走 2 列比较卡 + 单弹层三段式
+   * + 同弹层确认/成功。真实 App 的 `MarketPane` 恒为 true；不传时保留旧 browse（既有页面级回归）。
+   * 货架 / 订单两个子视图不受影响。
+   */
+  buyerP1?: boolean;
   /** v4 货架「去订单」：由换蛋页切到订单子页（不传就本地切 tab）。 */
   onGoOrders?: () => void;
   /** v4 备货页尾「去蛋仓」：由换蛋页切到蛋仓屏。 */
@@ -203,6 +210,7 @@ export function MarketPage({
   server,
   sideCollapsed = false,
   shelfV4 = false,
+  buyerP1 = false,
   onGoOrders,
   onGoStock,
 }: MarketPageProps) {
@@ -1465,6 +1473,78 @@ export function MarketPage({
       ? (shelfV4 ? null : shelfControls)
       : orderControls;
   const showSide = sideMode && sideContent != null;
+
+  if (buyerP1 && tab === 'browse') {
+    return (
+      <section
+        className={embedded ? 'flex min-w-0 flex-col' : CARD}
+        data-testid="market-page"
+        data-embedded={embedded ? 'true' : undefined}
+      >
+        {embedded ? null : (
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[17px] font-semibold leading-6 text-slate-900">集市</h2>
+              <p className="text-[11px] leading-4 text-slate-500">全服 · 不分组 · 只做上架与购买</p>
+            </div>
+          </div>
+        )}
+        {server?.unauthorized ? (
+          <p data-testid="market-login-hint" className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
+            登录后才能同步集市与积分；下面是本机演示数据。
+          </p>
+        ) : null}
+        {server?.loading ? (
+          <p data-testid="market-loading" className="mt-2 text-[11px] text-slate-500">正在读取集市…</p>
+        ) : null}
+        {server?.error ? (
+          <div role="alert" data-testid="market-server-error" className="mt-2 flex items-center justify-between rounded-lg bg-rose-50 px-2 py-1 text-[11px] text-rose-700">
+            <span>集市读取失败：{server.error}</span>
+            {server.onRetry ? (
+              <Button size="sm" variant="text" onClick={server.onRetry}>重试</Button>
+            ) : null}
+          </div>
+        ) : null}
+        {embedded ? null : (
+          <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                data-testid={item.testId}
+                onClick={() => {
+                  setTab(item.id);
+                  setError('');
+                  setNotice('');
+                }}
+                className={`min-h-[30px] flex-1 rounded-lg border px-1 text-[12px] ${
+                  tab === item.id
+                    ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
+                    : 'border-transparent bg-slate-100 text-slate-500'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <MarketBuyerP1
+          data={data}
+          eggs={eggs}
+          me={me}
+          now={now}
+          available={available}
+          settling={settling}
+          signed={signed}
+          loggedIn={loggedIn}
+          busy={actionBusy}
+          actions={actions ? { buy: actions.buy, signIn: actions.signIn } : undefined}
+        />
+      </section>
+    );
+  }
 
   return (
     <section

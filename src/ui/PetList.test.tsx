@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { OwnedPet, SpeciesEntry } from '../domain/types';
 import { PetCard } from './PetCard';
@@ -1087,6 +1087,42 @@ describe('PetList 滑动重排（FLIP）', () => {
     expect(calls).toHaveLength(0);
     for (const child of Array.from(list.children)) {
       expect((child as HTMLElement).dataset.loaded).toBe('true');
+    }
+  });
+});
+
+/**
+ * AC-FP-01：PetList 竖屏卡自己也拼了一份盒位（boxLine）——也要用「几行几列」，
+ * 不能横屏卡改了、竖屏卡还显示「盒子01-5」。
+ */
+describe('PetList 盒位显示：横竖屏都用几行几列（AC-FP-01）', () => {
+  const placed: OwnedPet = { ...pets[0], boxGroup: '盒子01', boxNumber: 1, slotOrder: 7 };
+
+  test('竖屏四列卡（PortraitPetCard）：盒子01·2行1列，不再显示盒子01-7', () => {
+    const { container } = render(<PetList {...props} pets={[placed]} />);
+    expect(container.querySelector('.pet-card-portrait')).not.toBeNull();
+    const position = screen.getByTestId('pet-card-position');
+    expect(position).toHaveTextContent('盒子01·2行1列');
+    expect(position).not.toHaveTextContent('盒子01-7');
+    expect(position).toHaveAttribute('title', expect.stringContaining('盒子01·2行1列'));
+  });
+
+  test('横屏标准卡（PetCard）：同样是盒子01·2行1列', () => {
+    stubLandscape(true);
+    render(<PetList {...props} pets={[placed]} />);
+    const position = screen.getByTestId('pet-card-position');
+    expect(position).toHaveTextContent('盒子01·2行1列');
+    expect(position).not.toHaveTextContent('盒子01-7');
+  });
+
+  test('slotOrder 越界（0 / 31）只显示盒名，不显示行列', () => {
+    stubLandscape(true);
+    for (const slotOrder of [0, 31]) {
+      cleanup();
+      render(<PetList {...props} pets={[{ ...placed, slotOrder }]} />);
+      const position = screen.getByTestId('pet-card-position');
+      expect(position).toHaveTextContent('盒子01');
+      expect(position).not.toHaveTextContent('行');
     }
   });
 });

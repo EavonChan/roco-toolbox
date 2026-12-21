@@ -34,6 +34,22 @@ function setReducedMotion(matches: boolean) {
   }));
 }
 
+/**
+ * 模拟页面滚动状态（root=window 时 isAtScrollEnd 读 window.scrollY / innerHeight /
+ * document.scrollingElement.scrollHeight）。afterEach 里清掉这些 own property 还原。
+ */
+function setScrollState(scrollY: number, innerHeight: number, scrollHeight: number) {
+  vi.stubGlobal('innerHeight', innerHeight);
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: scrollY });
+  Object.defineProperty(document.documentElement, 'scrollHeight', {
+    configurable: true,
+    value: scrollHeight,
+  });
+  if (document.body) {
+    Object.defineProperty(document.body, 'scrollHeight', { configurable: true, value: scrollHeight });
+  }
+}
+
 const originalRequestFrame = globalThis.requestAnimationFrame;
 const originalCancelFrame = globalThis.cancelAnimationFrame;
 let frameCbs: FrameRequestCallback[];
@@ -57,6 +73,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete (window as unknown as { scrollY?: number }).scrollY;
+  delete (document.documentElement as unknown as { scrollHeight?: number }).scrollHeight;
+  if (document.body) delete (document.body as unknown as { scrollHeight?: number }).scrollHeight;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   globalThis.requestAnimationFrame = originalRequestFrame;
@@ -220,6 +239,193 @@ describe('stackCards', () => {
 
     ctl.update();
     expect(scaleOf(a)).toBe('');
+  });
+
+  it('焦点模式：初进非底部保持堆叠/放大，停 1s 也不铺开（不再有「停滚 160ms 全平」）', () => {
+    vi.useFakeTimers();
+    setScrollState(0, 1000, 3000); // midline 500；还没到底
+    const list = makeList(4);
+    const [a, b, c, d] = [...list.children] as HTMLElement[];
+    // 卡高 100；4 张里 c=1.12 / d=1.09 在放大区，b=0.9412 / a=0.8824 在堆叠区
+    setCard(a, { top: 60, height: 100 });
+    setCard(b, { top: 250, height: 100 });
+    setCard(c, { top: 440, height: 100 });
+    setCard(d, { top: 630, height: 100 });
+    const ctl = stackCards(list, { focus: true });
+
+    expect(c.getAttribute('data-sc-active')).toBe('true');
+    expect(scaleOf(c)).toBe('1.1200');
+    expect(scaleOf(d)).toBe('1.0900');
+    expect(scaleOf(b)).toBe('0.9412');
+
+    // 旧 T-19 行为：停滚 160ms 就全平。现在停 1s 仍保留堆叠 / 放大（用户 08:15 口径）
+    vi.advanceTimersByTime(1000);
+    expect(c.getAttribute('data-sc-active')).toBe('true');
+    expect(c.getAttribute('data-sc-role')).toBe('stack');
+    expect(d.getAttribute('data-sc-role')).toBe('below');
+    expect(scaleOf(c)).toBe('1.1200');
+    expect(scaleOf(d)).toBe('1.0900');
+    expect(scaleOf(b)).toBe('0.9412');
+    ctl.destroy();
+    vi.useRealTimers();
+  });
+
+  it('焦点模式：中途停滚 1s 仍保留堆叠；只有拉到底才铺平；向上离开底部重新接上动效', () => {
+    vi.useFakeTimers();
+    setScrollState(0, 1000, 3000);
+    const list = makeList(4);
+    const [a, b, c, d] = [...list.children] as HTMLElement[];
+    setCard(a, { top: 60, height: 100 });
+    setCard(b, { top: 250, height: 100 });
+    setCard(c, { top: 440, height: 100 });
+    setCard(d, { top: 630, height: 100 });
+    const ctl = stackCards(list, { focus: true });
+
+    // 中途停滚（900 + 1000 < 3000，还没到底）：停 1s 也不铺开
+    setScrollState(900, 1000, 3000);
+    window.dispatchEvent(new Event('scroll'));
+    expect(c.getAttribute('data-sc-active')).toBe('true');
+    expect(scaleOf(c)).toBe('1.1200');
+    expect(scaleOf(d)).toBe('1.0900');
+    expect(b.getAttribute('data-sc-role')).toBe('stack');
+    vi.advanceTimersByTime(1000);
+    expect(scaleOf(c)).toBe('1.1200');
+    expect(scaleOf(d)).toBe('1.0900');
+
+    // 拉到底（2000 + 1000 >= 3000）：全部铺平
+    setScrollState(2000, 1000, 3000);
+    window.dispatchEvent(new Event('scroll'));
+    for (const el of [a, b, c, d]) {
+      expect(el.getAttribute('data-sc-role')).toBe('below');
+      expect(el.getAttribute('data-sc-active')).toBeNull();
+      expect(el.getAttribute('data-sc-next')).toBeNull();
+      expect(el.style.top).toBe('');
+      expect(scaleOf(el)).toBe('');
+    }
+
+    // 向上离开底部（1800 + 1000 < 3000）：堆叠 / 放大重新接上
+    setScrollState(1800, 1000, 3000);
+    window.dispatchEvent(new Event('scroll'));
+    expect(c.getAttribute('data-sc-active')).toBe('true');
+    expect(scaleOf(c)).toBe('1.1200');
+    expect(scaleOf(d)).toBe('1.0900');
+    expect(b.getAttribute('data-sc-role')).toBe('stack');
+
+    // 再拉到底：再次铺平
+    setScrollState(2000, 1000, 3000);
+    window.dispatchEvent(new Event('scroll'));
+    expect(c.getAttribute('data-sc-active')).toBeNull();
+    expect(c.getAttribute('data-sc-role')).toBe('below');
+    expect(scaleOf(c)).toBe('');
+    expect(scaleOf(d)).toBe('');
+    ctl.destroy();
+    vi.useRealTimers();
+  });
+
+  it('焦点模式：内容本来就滚不动（scrollHeight <= innerHeight）时直接平铺，不需要滚动', () => {
+    setScrollState(0, 1000, 900);
+    const list = makeList(4);
+    const [a, b, c, d] = [...list.children] as HTMLElement[];
+    setCard(a, { top: 60, height: 100 });
+    setCard(b, { top: 250, height: 100 });
+    setCard(c, { top: 440, height: 100 });
+    setCard(d, { top: 630, height: 100 });
+    const ctl = stackCards(list, { focus: true });
+    for (const el of [a, b, c, d]) {
+      expect(el.getAttribute('data-sc-role')).toBe('below');
+      expect(el.getAttribute('data-sc-active')).toBeNull();
+      expect(el.getAttribute('data-sc-next')).toBeNull();
+      expect(el.style.top).toBe('');
+      expect(scaleOf(el)).toBe('');
+    }
+    // 没有可滚内容时原地触发 scroll 也还是平铺
+    window.dispatchEvent(new Event('scroll'));
+    expect(c.getAttribute('data-sc-active')).toBeNull();
+    expect(scaleOf(c)).toBe('');
+    ctl.destroy();
+  });
+
+  it('焦点模式：只有 1 张卡时即使页面还能滚也直接平铺（没有可堆叠的对象）', () => {
+    setScrollState(0, 1000, 3000); // 页面可滚，但列表里只有 1 张卡
+    const list = makeList(1);
+    const [only] = [...list.children] as HTMLElement[];
+    setCard(only, { top: 900, height: 124 });
+    const ctl = stackCards(list, { focus: true });
+    expect(only.getAttribute('data-sc-role')).toBe('below');
+    expect(only.getAttribute('data-sc-active')).toBeNull();
+    expect(only.getAttribute('data-sc-next')).toBeNull();
+    expect(only.style.top).toBe('');
+    expect(scaleOf(only)).toBe('');
+
+    // 滚到中途也保持平铺，不会因为滚动又缩起来
+    setScrollState(1200, 1000, 3000);
+    window.dispatchEvent(new Event('scroll'));
+    expect(only.getAttribute('data-sc-role')).toBe('below');
+    expect(scaleOf(only)).toBe('');
+    ctl.destroy();
+  });
+
+  it('焦点模式：贴底卡（装不下缩到 0.72）中途保持缩放动效，拉到底才恢复平铺原高', () => {
+    vi.useFakeTimers();
+    setScrollState(0, 1000, 3000);
+    const list = makeList(2);
+    const [a, b] = [...list.children] as HTMLElement[];
+    // b 的顶边在 960：视口底部只剩 40px → 装不下按 focusMinScale 缩到 0.72
+    setCard(a, { top: 930, height: 124 });
+    setCard(b, { top: 960, height: 124 });
+    const ctl = stackCards(list, { focus: true });
+    expect(scaleOf(b)).toBe('0.7200');
+    vi.advanceTimersByTime(1000);
+    expect(scaleOf(b)).toBe('0.7200'); // 中途停滚不铺开（保留动效）
+
+    setScrollState(2000, 1000, 3000);
+    window.dispatchEvent(new Event('scroll'));
+    expect(scaleOf(a)).toBe('');
+    expect(scaleOf(b)).toBe('');
+    expect(a.getAttribute('data-sc-role')).toBe('below');
+    expect(b.getAttribute('data-sc-role')).toBe('below');
+    ctl.destroy();
+    vi.useRealTimers();
+  });
+
+  it('焦点模式：滚动容器是元素（root）时用它的 scrollTop/clientHeight/scrollHeight 判到底', () => {
+    const list = makeList(2);
+    const [a, b] = [...list.children] as HTMLElement[];
+    setCard(a, { top: 100, height: 100, width: 340 });
+    setCard(b, { top: 500, height: 100, width: 340 });
+    const box = document.createElement('div');
+    Object.defineProperty(box, 'clientHeight', { configurable: true, value: 1000 });
+    Object.defineProperty(box, 'clientWidth', { configurable: true, value: 500 });
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, value: 3000 });
+    Object.defineProperty(box, 'scrollTop', { configurable: true, writable: true, value: 0 });
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      bottom: 1000,
+      left: 0,
+      right: 500,
+      width: 500,
+      height: 1000,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    const ctl = stackCards(list, { focus: true, root: box });
+    // 不是底部：照常堆叠/放大（b 卡心 550 离 500 中线最近 → active）
+    expect(b.getAttribute('data-sc-active')).toBe('true');
+    expect(scaleOf(b)).toBe('1.1200');
+    expect(scaleOf(a)).not.toBe('');
+
+    box.scrollTop = 2000; // 2000 + 1000 >= 3000 → 到底
+    window.dispatchEvent(new Event('scroll'));
+    expect(b.getAttribute('data-sc-active')).toBeNull();
+    expect(b.getAttribute('data-sc-role')).toBe('below');
+    expect(scaleOf(b)).toBe('');
+    expect(scaleOf(a)).toBe('');
+
+    box.scrollTop = 1500;
+    window.dispatchEvent(new Event('scroll'));
+    expect(scaleOf(b)).toBe('1.1200');
+    ctl.destroy();
   });
 
   it('同一列表重复调用先拆旧的', () => {

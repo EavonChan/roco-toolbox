@@ -2,7 +2,7 @@
 id: T-20261220-14
 title: 集市买方体验 P1 重设计原型（比较卡 + 三段式详情 + 完整购买确认）
 type: M
-state: review
+state: done
 priority: P1
 owner: lead
 executor: market-buyer-design（独立可见设计会话 session-dc34f48b-db80-491f-9069-870d979392cf）

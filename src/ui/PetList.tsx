@@ -13,13 +13,13 @@ import { heightMetersOf, weightKgOf } from '../domain/petFilters';
 import { petBodyMedalIcon, petVoiceMedalIcon, rarityIcon, voiceMedalName } from '../domain/petIcons';
 import { speciesDisplayName } from '../domain/speciesName';
 import { formatPercent } from './formatPercent';
-import { boxNumberFromPet, formatBoxPosition } from './boxPosition';
 import { getMyPetsCardDetail, getMyPetsShowEggGroups, getMyPetsCardLabel, getMyPetsSizeUnit } from './myPetsFilterStore';
 import { PetCard } from './PetCard';
 import { PetCardPortrait } from './PetCardPortrait';
 import { PetCardStd } from './PetCardStd';
 import { useLandscape } from './useWideLandscape';
 import { useLayoutFlip } from './primitives/useLayoutFlip';
+import { formatPetBoxLine } from './simBackpackLayout';
 
 export interface PetListProps {
   pets: OwnedPet[];
@@ -597,10 +597,7 @@ function PortraitPetCard({
   /** 原型：详情行只显示一个成长数据，默认体重，顶部可切身高。 */
   const detailText = detailMetric === 'height' ? `高${heightText}` : `重${weightText}`;
   const accountLine = pet.account ?? '—';
-  const hasBoxInfo = Boolean(pet.boxGroup) || pet.boxNumber != null;
-  const boxLine = hasBoxInfo
-    ? formatBoxPosition(boxNumberFromPet(pet), pet.slotOrder)
-    : '';
+  const boxLine = formatPetBoxLine(pet.boxGroup, pet.slotOrder);
   const position = boxLine ? `${accountLine}·${boxLine}` : accountLine;
 
   return (

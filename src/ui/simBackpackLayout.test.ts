@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { OwnedPet } from '../domain/types';
-import { buildSimBackpack, SIM_BAG_SLOTS } from './simBackpackLayout';
+import {
+  boxSlotRowColumn,
+  buildSimBackpack,
+  formatPetBoxLine,
+  SIM_BAG_SLOTS,
+} from './simBackpackLayout';
 
 function pet(overrides: Partial<OwnedPet> & { name: string }): OwnedPet {
   return {
@@ -97,5 +102,49 @@ describe('buildSimBackpack（仿真背包分页 / 落位）', () => {
 
   test('没有精灵的账号返回空页列表', () => {
     expect(buildSimBackpack([], ['账号甲'])[0].pages).toEqual([]);
+  });
+});
+
+/**
+ * AC-FP-01：盒位从「盒子01-5」格号改成游戏里的「几行几列」（6 列 × 5 行，1-based）。
+ * 这里锁死换算表与安全降级：缺失只显示盒名，非法/越界不猜行列。
+ */
+describe('盒位行列换算（AC-FP-01）', () => {
+  test('1→1行1列、5→1行5列、6→1行6列、7→2行1列、30→5行6列', () => {
+    expect(boxSlotRowColumn(1)).toEqual({ row: 1, column: 1 });
+    expect(boxSlotRowColumn(5)).toEqual({ row: 1, column: 5 });
+    expect(boxSlotRowColumn(6)).toEqual({ row: 1, column: 6 });
+    expect(boxSlotRowColumn(7)).toEqual({ row: 2, column: 1 });
+    expect(boxSlotRowColumn(30)).toEqual({ row: 5, column: 6 });
+  });
+
+  test('formatPetBoxLine：盒子01·1行5列；都不显示旧的「盒子01-5」', () => {
+    expect(formatPetBoxLine('盒子01', 1)).toBe('盒子01·1行1列');
+    expect(formatPetBoxLine('盒子01', 5)).toBe('盒子01·1行5列');
+    expect(formatPetBoxLine('盒子01', 6)).toBe('盒子01·1行6列');
+    expect(formatPetBoxLine('盒子01', 7)).toBe('盒子01·2行1列');
+    expect(formatPetBoxLine('盒子01', 30)).toBe('盒子01·5行6列');
+    expect(formatPetBoxLine('盒子01', 5)).not.toContain('盒子01-5');
+  });
+
+  test('slotOrder 缺失只显示盒名', () => {
+    expect(boxSlotRowColumn(undefined)).toBeNull();
+    expect(boxSlotRowColumn(null)).toBeNull();
+    expect(formatPetBoxLine('盒子01', undefined)).toBe('盒子01');
+    expect(formatPetBoxLine('盒子01', null)).toBe('盒子01');
+  });
+
+  test('非法 / 越界（0、31、负数、小数、NaN）安全降级为只显示盒名，不算行列、不显示原值', () => {
+    for (const bad of [0, 31, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(boxSlotRowColumn(bad)).toBeNull();
+      expect(formatPetBoxLine('盒子01', bad)).toBe('盒子01');
+    }
+  });
+
+  test('没有盒名返回空串；盒外精灵不换算行列', () => {
+    expect(formatPetBoxLine(undefined, 5)).toBe('');
+    expect(formatPetBoxLine('', 5)).toBe('');
+    expect(formatPetBoxLine('   ', 5)).toBe('');
+    expect(formatPetBoxLine('盒外精灵', 5)).toBe('盒外精灵');
   });
 });
