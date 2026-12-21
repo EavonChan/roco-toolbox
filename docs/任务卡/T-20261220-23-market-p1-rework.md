@@ -2,7 +2,7 @@
 id: T-20261220-23
 title: 集市 P1 返工：筛选复用精灵背包 + 比较卡去重去蛋重 + 详情奖牌同行 + 亲本头像真图
 type: S
-state: running
+state: done
 priority: P1
 owner: lead
 executor: market-p1-impl（同可见会话续做；session-a6aecea5-40df-43e8-9bda-707999493db5）
@@ -52,3 +52,13 @@ next_check: 2026-12-21
 
 ## 流程摩擦
 - T-18 自造了一套 `mp1-panel`/`mp1-opt` 筛选，没有复用精灵背包筛选组件；比较卡奖牌图标+文字重复、蛋重外显、详情奖牌另起一行、亲本头像用首字占位而非真图——用户实看后逐条指出，需返工。
+
+## 结果（lead 复核并合 test，2026-12-21 09:2x）
+- 分支 `feat/market-p1-rework-2026-12-21@a0e8653a`（代码/测试/证据 `8c1b71f8` + 回执/README `a0e8653a`；基线 `cdbfafac`）；改动均在白名单：`src/ui/market/MarketBuyerP1.tsx/.css`、`MarketP1.page.test.tsx`、新 `MarketP1ReworkGuard.test.ts`、`marketBuyerModel.ts`、`__preview__/marketP1Preview.tsx`、`__preview__/marketP1ReworkShots.mjs`、`tools/proto-diff.mjs`（仅 market-buyer 2 条锚点）、`docs/preview/diff/market-p1-rework-*`、`docs/preview/market-p1-rework-2026-12-21/**`、回执；未改 `src/index.css`/`MyPets`/共享组件/`functions/`/验收。
+- lead 复核：`check-receipt --strict` 通过；`lint-copy` 存量 8/新增 0；lead 复跑 `MarketP1.page.test.tsx`(19) + `MarketP1ReworkGuard.test.ts`(4) + `MarketPage.test.tsx`(50) + `MarketP0Guard.test.ts`(2) + `ShelfV4.page.test.tsx`(7) + `MarketEggCard.test.tsx`(8) + `MyPets.test.tsx`(19) → **7 文件 109/109 通过**；抽看 `390-browse.png`/`390-detail.png`/`390-filter-open.png` 确认。实现会话报告相关 18 文件 169 条全过、tsc 0、先红 10 failed/12 passed、proto-diff 10 状态缺失 0（127 可比/27 跳过）、截图 390/375 各 browse/filter-open/filter-nature/detail。
+- ① 筛选复用：`MarketBuyerP1.tsx` 改用 `FilterPanel` + `FilterAccordion` + `NatureFilterPanel` + `FilterOptionRow`（同 `MyPets` 的共享组件）；展开/收起、性格多选、体型/声音、不限、已选摘要、重置计数与精灵背包一致；放心买/绿窝/≤可用积分保留为 FilterAccordion 第二瓦片；已删自造 `mp1-panel`/`mp1-opt`；未改共享组件/MyPets/index.css（MyPets 19/19）。
+- ② 比较卡：奖牌只留 14px 图标（`img alt` 保留可读名，卡面无奖牌文字名重复）；移除 `.mp1-cc-weight`/蛋重行；其余在售/起价区间/性格/放心买/绿窝/卖家保留；详情仍保留奖牌文字与体重。
+- ③ 详情：删除 `.mp1-hero-medals`；`.mp1-hero-chips` 同 flex 顺序 性格→体型奖牌→声音奖牌→绿窝→放心买；390/375 五项 top 差 ≤0.3px、无溢出；缺项仍「未记录」。
+- ④ 亲本头像：`ParentSlot` 改 `PetAvatar gameId={pet.gameId} size={32}`；390/375 实测 3 张亲本卡（母本 3103、父本 3754/3086）均加载官方 CDN `…/jingling/<id>/icon.png` naturalWidth=256；加载失败回退 `pet-avatar-fallback` 首字、缺 gameId 安全降级。
+- 合入：merge commit **`b00cf05f`** 已 push `origin/test`（父 `ee314629` + `a0e8653a`）。
+- 未做/边界：排序/搜索仍为 P1 原控件（本次只按用户标注复用筛选）；预览夹具补了 `ui/kit/tokens.css`+`ui/theme/themes.css` 导入（仅预览文件）；截图为本地预览夹具非测试站实拍；未部署/未发测试站/未重打 PC。T-23 done。
