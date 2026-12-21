@@ -1,0 +1,790 @@
+{
+  "label": "after-many",
+  "width": 394,
+  "height": 790,
+  "url": "http://localhost:4181",
+  "fixture": "docs/preview/feedback-5-rework-2026-12-21/fixture-many-pairings.json",
+  "tab": "low",
+  "snapshots": {
+    "top0": {
+      "scrollY": 0,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "stack,below,below,below",
+      "transforms": "matrix(0.851663, 0, 0, 0.851663, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0)",
+      "heights": "105.6,89.3,89.3,89.3",
+      "activeCount": 1,
+      "stackCount": 1,
+      "overlaps": [],
+      "lastCard": {
+        "top": 1542.5,
+        "bottom": 1631.8,
+        "height": 89.3,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 1152.5,
+          "bottom": 1258.1,
+          "width": 286.2,
+          "height": 105.6,
+          "offsetHeight": 124,
+          "transform": "matrix(0.851663, 0, 0, 0.851663, 0, 0)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 1282.5,
+          "bottom": 1371.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": "true",
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 1412.5,
+          "bottom": 1501.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 1542.5,
+          "bottom": 1631.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "top0After1s": {
+      "scrollY": 0,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "stack,below,below,below",
+      "transforms": "matrix(0.72, 0, 0, 0.72, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0)",
+      "heights": "89.3,89.3,89.3,89.3",
+      "activeCount": 1,
+      "stackCount": 1,
+      "overlaps": [],
+      "lastCard": {
+        "top": 1542.5,
+        "bottom": 1631.8,
+        "height": 89.3,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 1152.5,
+          "bottom": 1241.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 1282.5,
+          "bottom": 1371.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": "true",
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 1412.5,
+          "bottom": 1501.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 1542.5,
+          "bottom": 1631.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "mid": {
+      "scrollY": 666,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "stack,below,below,below",
+      "transforms": "matrix(0.988305, 0, 0, 0.988305, 0, 0) | matrix(0.968182, 0, 0, 0.968182, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0)",
+      "heights": "122.5,120.1,89.3,89.3",
+      "activeCount": 1,
+      "stackCount": 1,
+      "overlaps": [],
+      "lastCard": {
+        "top": 876.5,
+        "bottom": 965.8,
+        "height": 89.3,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 486.5,
+          "bottom": 609,
+          "width": 332.1,
+          "height": 122.5,
+          "offsetHeight": 124,
+          "transform": "matrix(0.988305, 0, 0, 0.988305, 0, 0)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 616.5,
+          "bottom": 736.6,
+          "width": 325.3,
+          "height": 120.1,
+          "offsetHeight": 124,
+          "transform": "matrix(0.968182, 0, 0, 0.968182, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": "true",
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 746.5,
+          "bottom": 835.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 876.5,
+          "bottom": 965.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "midAfter1s": {
+      "scrollY": 666,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "stack,below,below,below",
+      "transforms": "matrix(1.12, 0, 0, 1.12, 0, 0) | matrix(1.09, 0, 0, 1.09, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0)",
+      "heights": "138.9,135.2,89.3,89.3",
+      "activeCount": 1,
+      "stackCount": 1,
+      "overlaps": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "overlapY": 8.9,
+          "gap": -8.9
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "overlapY": 5.2,
+          "gap": -5.2
+        }
+      ],
+      "lastCard": {
+        "top": 876.5,
+        "bottom": 965.8,
+        "height": 89.3,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 486.5,
+          "bottom": 625.4,
+          "width": 376.3,
+          "height": 138.9,
+          "offsetHeight": 124,
+          "transform": "matrix(1.12, 0, 0, 1.12, 0, 0)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 616.5,
+          "bottom": 751.7,
+          "width": 366.2,
+          "height": 135.2,
+          "offsetHeight": 124,
+          "transform": "matrix(1.09, 0, 0, 1.09, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": "true",
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 746.5,
+          "bottom": 835.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 876.5,
+          "bottom": 965.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottom": {
+      "scrollY": 906,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "below,below,below,below",
+      "transforms": "matrix(1.00035, 0, 0, 1.00035, 0, 0) | matrix(1.00026, 0, 0, 1.00026, 0, 0) | matrix(0.999176, 0, 0, 0.999176, 0, 0) | matrix(0.999176, 0, 0, 0.999176, 0, 0)",
+      "heights": "124,124,123.9,123.9",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 636.5,
+        "bottom": 760.4,
+        "height": 123.9,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 246.5,
+          "bottom": 370.5,
+          "width": 336.1,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "matrix(1.00035, 0, 0, 1.00035, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 376.5,
+          "bottom": 500.5,
+          "width": 336.1,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "matrix(1.00026, 0, 0, 1.00026, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 506.5,
+          "bottom": 630.4,
+          "width": 335.7,
+          "height": 123.9,
+          "offsetHeight": 124,
+          "transform": "matrix(0.999176, 0, 0, 0.999176, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 636.5,
+          "bottom": 760.4,
+          "width": 335.7,
+          "height": 123.9,
+          "offsetHeight": 124,
+          "transform": "matrix(0.999176, 0, 0, 0.999176, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottomSettled": {
+      "scrollY": 906,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "below,below,below,below",
+      "transforms": "none | none | none | none",
+      "heights": "124,124,124,124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 636.5,
+        "bottom": 760.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 246.5,
+          "bottom": 370.5,
+          "width": 336,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 376.5,
+          "bottom": 500.5,
+          "width": 336,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 506.5,
+          "bottom": 630.5,
+          "width": 336,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 636.5,
+          "bottom": 760.5,
+          "width": 336,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "afterUp": {
+      "scrollY": 706,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "stack,below,below,below",
+      "transforms": "matrix(1.08052, 0, 0, 1.08052, 0, 0) | matrix(1.06039, 0, 0, 1.06039, 0, 0) | matrix(0.812127, 0, 0, 0.812127, 0, 0) | matrix(0.812127, 0, 0, 0.812127, 0, 0)",
+      "heights": "134,131.5,100.7,100.7",
+      "activeCount": 1,
+      "stackCount": 1,
+      "overlaps": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "overlapY": 4,
+          "gap": -4
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "overlapY": 1.5,
+          "gap": -1.5
+        }
+      ],
+      "lastCard": {
+        "top": 836.5,
+        "bottom": 937.2,
+        "height": 100.7,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 446.5,
+          "bottom": 580.5,
+          "width": 363.1,
+          "height": 134,
+          "offsetHeight": 124,
+          "transform": "matrix(1.08052, 0, 0, 1.08052, 0, 0)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 576.5,
+          "bottom": 708,
+          "width": 356.3,
+          "height": 131.5,
+          "offsetHeight": 124,
+          "transform": "matrix(1.06039, 0, 0, 1.06039, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": "true",
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 706.5,
+          "bottom": 807.2,
+          "width": 272.9,
+          "height": 100.7,
+          "offsetHeight": 124,
+          "transform": "matrix(0.812127, 0, 0, 0.812127, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 836.5,
+          "bottom": 937.2,
+          "width": 272.9,
+          "height": 100.7,
+          "offsetHeight": 124,
+          "transform": "matrix(0.812127, 0, 0, 0.812127, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "afterUp1s": {
+      "scrollY": 706,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "stack,below,below,below",
+      "transforms": "matrix(1.12, 0, 0, 1.12, 0, 0) | matrix(1.09, 0, 0, 1.09, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0) | matrix(0.72, 0, 0, 0.72, 0, 0)",
+      "heights": "138.9,135.2,89.3,89.3",
+      "activeCount": 1,
+      "stackCount": 1,
+      "overlaps": [
+        {
+          "pair": [
+            0,
+            1
+          ],
+          "overlapY": 8.9,
+          "gap": -8.9
+        },
+        {
+          "pair": [
+            1,
+            2
+          ],
+          "overlapY": 5.2,
+          "gap": -5.2
+        }
+      ],
+      "lastCard": {
+        "top": 836.5,
+        "bottom": 925.8,
+        "height": 89.3,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 446.5,
+          "bottom": 585.4,
+          "width": 376.3,
+          "height": 138.9,
+          "offsetHeight": 124,
+          "transform": "matrix(1.12, 0, 0, 1.12, 0, 0)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 576.5,
+          "bottom": 711.7,
+          "width": 366.2,
+          "height": 135.2,
+          "offsetHeight": 124,
+          "transform": "matrix(1.09, 0, 0, 1.09, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": "true",
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 706.5,
+          "bottom": 795.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 836.5,
+          "bottom": 925.8,
+          "width": 241.9,
+          "height": 89.3,
+          "offsetHeight": 124,
+          "transform": "matrix(0.72, 0, 0, 0.72, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottomAgain": {
+      "scrollY": 906,
+      "innerHeight": 790,
+      "docHeight": 1696,
+      "maxScroll": 906,
+      "listCount": 4,
+      "roles": "below,below,below,below",
+      "transforms": "matrix(1.00059, 0, 0, 1.00059, 0, 0) | matrix(1.00044, 0, 0, 1.00044, 0, 0) | matrix(0.998629, 0, 0, 0.998629, 0, 0) | matrix(0.998629, 0, 0, 0.998629, 0, 0)",
+      "heights": "124.1,124.1,123.8,123.8",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 636.5,
+        "bottom": 760.3,
+        "height": 123.8,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 246.5,
+          "bottom": 370.6,
+          "width": 336.2,
+          "height": 124.1,
+          "offsetHeight": 124,
+          "transform": "matrix(1.00059, 0, 0, 1.00059, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%开朗♂100dB魔力组巨灵组♀开朗100d"
+        },
+        {
+          "top": 376.5,
+          "bottom": 500.6,
+          "width": 336.1,
+          "height": 124.1,
+          "offsetHeight": 124,
+          "transform": "matrix(1.00044, 0, 0, 1.00044, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%平和♂100dB魔力组巨灵组♀平和100d"
+        },
+        {
+          "top": 506.5,
+          "bottom": 630.3,
+          "width": 335.5,
+          "height": 123.8,
+          "offsetHeight": 124,
+          "transform": "matrix(0.998629, 0, 0, 0.998629, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%聪明♂100dB魔力组巨灵组♀聪明100d"
+        },
+        {
+          "top": 636.5,
+          "bottom": 760.3,
+          "width": 335.5,
+          "height": 123.8,
+          "offsetHeight": 124,
+          "transform": "matrix(0.998629, 0, 0, 0.998629, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "24%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    }
+  }
+}
