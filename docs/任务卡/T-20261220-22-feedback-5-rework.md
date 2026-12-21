@@ -2,7 +2,7 @@
 id: T-20261220-22
 title: 反馈#5 返工：看板配窝卡浏览时保留堆叠动效，拉到底无卡可拉才铺开
 type: S
-state: running
+state: done
 priority: P1
 owner: lead
 executor: feedback-tail（同可见会话续做；session-84f69fa7-e7ee-485c-8ef9-5822125c5f20）
@@ -51,3 +51,10 @@ T-19 的 `stackCards.ts`「停滚 160ms 一律 settle 平铺」不符合用户�
 
 ## 流程摩擦
 - T-19 对「停滚即平铺」验收理解错，测试虽绿但用户实机不接受；教训：以用户动效语义为准，不能用「一段静默就全平」替代「到底才铺开」。
+
+## 结果（lead 复核并合 test，2026-12-21 08:5x）
+- 分支 `feat/feedback-5-rework-2026-12-21@126f14b0`（代码 `123458f7` + e2e/证据/回执 `126f14b0`；基线 `94c48c22`）；改动均在白名单：`src/ui/primitives/stackCards.ts/.test.ts`、`e2e/feedback-tail.spec.ts`、`docs/preview/feedback-5-rework-2026-12-21/**`、回执；未改 `index.css`/market/Pet*/验收/后端。
+- 返工实现：删除 T-19 的 `FOCUS_SETTLE_MS/idleTimer/armIdle`；新增 `isAtScrollEnd()`（容差 2px：window/document 用 `scrollingElement.scrollHeight`+`scrollY/innerHeight`，元素 root 用 `scrollTop/clientHeight/scrollHeight`；`scrollHeight<=0` 视为未排版/可滚；`scrollHeight<=clientHeight+2` 视为到底）；焦点分支仅 `cards.length<=1 || isAtScrollEnd()` 时 `settle()`，否则保留原堆叠/放大动效；settle 清 `appliedSignature`，离开底部后重新写入。全仓 `stackCards` 仅 `NestPlanCard.tsx` 两处 focus 调用，原语内通用处理、调用方零改动。
+- lead 复核：`check-receipt --strict` 通过；`lint-copy` 存量 8/新增 0；lead 复跑 `stackCards.test.ts`(16) + `NestPlanCard.test.tsx`(67) + `Dashboard.test.tsx`(23) + `useRemoteHomePairs.test.tsx`(7) → **4 文件 113/113 通过**；量测确认 390×844 多卡：top0 停 1s 仍 `stack+active`、mid(612/852) 停 1s 仍堆叠（1.12/1.09/0.72/0.72）、bottom(852/852) 才 below×4 全 124px 无交叠、afterUp(652) 恢复堆叠、bottomAgain 再平；394×790、375×812 同；390×1700 不可滚与单卡直接 below/124/无交叠。实现会话报告 10 文件 178 条、页面级 Playwright 6 passed（专用端口 4198）、先红后绿（单测 6 failed/16、e2e 基线红）、tsc 0。
+- 合入：merge commit **`edd711da`** 已 push `origin/test`（父 `a5616f47` + `126f14b0`）。
+- 未做/边界：未部署/未发测试站/未重打 PC；未真机 Android 壳复测；T-23（集市 P1 返工）仍在跑。T-22 done。
