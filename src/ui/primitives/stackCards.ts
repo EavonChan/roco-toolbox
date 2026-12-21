@@ -17,9 +17,9 @@
  * 上下每远一层左右各内缩 focusShrinkPx px。它和身后最近 stackLimit-1 张（默认共 5 张）按槽位
  * top + 槽位×offset 堆叠，更旧的 role=hidden 隐藏；中间卡下方的卡 role=below 留在正常文档流、不 sticky 不堆叠。
  * 只有中间卡带 data-sc-active（CSS 只给它挂阴影，阴影不叠加）。
- * 焦点模式是「滚动时」的动效：停止滚动 160ms 后全部卡回到平铺（role=below、无行内 top、无 scale），
- * 保证最后一张也能完整展开、不被上一张的放大区压住（2026-12-21 用户反馈 #5）；
- * 再滚动会重新接上堆叠 / 放大动效。
+ * 焦点模式浏览中一直保留堆叠 / 放大动效（初进、中途停滚都不铺开）；只有真正拉到滚动容器最底部
+ * （后面没有更多可滚内容）才把全部卡铺平（role=below、无行内 top、无 scale），保证最后一张完整展开、
+ * 不被上一张的放大区压住；向上离开底部重新接上动效，内容本来就滚不动时直接平铺（2026-12-21 返工口径）。
  * 性能：每帧只用二分查找读 O(log n) 个矩形定位中间卡；中间卡没变的滚动帧零 DOM 写入。
  *
  * 滚动里只排一次逐帧更新；列表 / 滚动容器变大小、卡增删时重算；update() 手动重算。
@@ -209,19 +209,38 @@ export function stackCards(
   let stableActive = -1;
   let pendingForce = false;
   /**
-   * 焦点模式是「滚动时」的动效：停止滚动后 160ms 回到平铺（2026-12-21 用户反馈 #5）。
+   * 2026-12-21 08:15 用户返工：T-19 的「停滚 160ms 一律铺开」被否——一进页面 / 中途停滚就全平开了。
+   * 正确口径：浏览过程中保留堆叠 / 焦点动效；只有真正滚到滚动容器最底部（后面确实没有更多可滚内容）
+   * 才铺开最后一张（role=below、无行内 top、无 scale），向上离开底部重新接上；
+   * 内容本来就滚不动（scrollHeight <= clientHeight）直接平铺，不用用户做无意义滚动。
    *
-   * 之前放大区（1.12 / 1.09 / 1.06 / 1.03）和「装不下先缩到 0.72」的 scale 会一直留在卡上：
-   * 卡是从上边缩放（transform-origin 50% 0），放大后会盖住下一张；缩小后又永远展不开，
-   * 用户滚到列表底部时最后一张仍缩在 0.72/1.03、被上一张压住（实测 390×844 最后卡 89.3px，
-   * 平铺应是 124px；相邻卡交叠 8.9 / 5.2 / 1.4px）。滚动停止后把全部卡还原成正常文档流
-   * （role=below、无行内 top、无 scale），既保证稳定态平铺，也不影响滚动中的堆叠 / 放大动效。
+   * 「到底」= 实际滚动容器（默认 window/document）的 scrollTop + clientHeight >= scrollHeight - 2；
+   * 没有可滚内容时（scrollHeight <= clientHeight + 2）也算到底。
    */
-  const FOCUS_SETTLE_MS = 160;
-  let idleTimer = 0;
+  const SCROLL_END_TOLERANCE = 2;
+  const isAtScrollEnd = (): boolean => {
+    let scrollTop = 0;
+    let clientHeight = 0;
+    let scrollHeight = 0;
+    if (root === window) {
+      const scroller = document.scrollingElement ?? document.documentElement;
+      scrollTop = window.scrollY ?? scroller?.scrollTop ?? 0;
+      clientHeight = window.innerHeight || scroller?.clientHeight || 0;
+      scrollHeight = scroller?.scrollHeight ?? 0;
+    } else {
+      const el = root as HTMLElement;
+      scrollTop = el.scrollTop;
+      clientHeight = el.clientHeight;
+      scrollHeight = el.scrollHeight;
+    }
+    // 没有真实布局（jsdom / 首帧未排版）时 scrollHeight = 0：当作「未知、还能滚」，
+    // 不然单测里没排版的卡会被一律铺平，焦点/堆叠动效的既有断言会假失败。
+    if (scrollHeight <= 0) return false;
+    if (scrollHeight <= clientHeight + SCROLL_END_TOLERANCE) return true;
+    return scrollTop + clientHeight >= scrollHeight - SCROLL_END_TOLERANCE;
+  };
 
   const settle = () => {
-    idleTimer = 0;
     if (dead || reduce || !focus) return;
     cards.forEach((el) => {
       el.setAttribute(ROLE_ATTR, BELOW_ROLE);
@@ -232,11 +251,6 @@ export function stackCards(
     });
     // 下次滚动时签名要重新算过，不能命中「没变就不写」的早退（否则会停在平铺态不再播放堆叠）。
     appliedSignature = '';
-  };
-
-  const armIdle = () => {
-    if (idleTimer) window.clearTimeout(idleTimer);
-    idleTimer = window.setTimeout(settle, FOCUS_SETTLE_MS);
   };
 
   /** 视口中线位置（滚动容器是自己滚的框时用框的中线） */
@@ -260,7 +274,12 @@ export function stackCards(
 
     if (focus) {
       if (cards.length === 0) return;
-      armIdle();
+      // 真正的「拉到底、后面没有更多可滚内容」才铺开；浏览中（初进 / 中途停滚）保持堆叠 / 焦点动效。
+      // 只有 1 张卡时没有堆叠/放大的意义（也没有「下一张」可露），直接平铺，不要求用户做无意义滚动。
+      if (cards.length <= 1 || isAtScrollEnd()) {
+        settle();
+        return;
+      }
       // 「中间卡」= 卡心离视口中线最近的那张（卡心在 DOM 顺序里单调递增 → 二分查找）。
       // 同一帧读过的矩形缓存起来，后面找「最近 4 张放大区」不再重复读。
       const center = viewportCenter();
@@ -466,8 +485,6 @@ export function stackCards(
     destroy() {
       if (dead) return;
       dead = true;
-      if (idleTimer) window.clearTimeout(idleTimer);
-      idleTimer = 0;
       cancelAnimationFrame(frame);
       frame = 0;
       if (freshFrame) cancelAnimationFrame(freshFrame);
