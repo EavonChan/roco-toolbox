@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import { importFixtures } from './helpers/importFixture';
 
 /**
- * T-20261220-19 · 用户反馈 #5 / #6 的页面级回归。
- * - #5：看板配窝建议（data-testid="breed-suggestion"）动效结束稳定态必须平铺：
- *   相邻卡 rect 不交叠、最后一张恢复平铺高度（= offsetHeight）、文字可见；
- *   动效本身还在（滚动中仍会写 scale/role，由 stackCards.test.ts 断言）。
+ * T-20261220-19 / T-20261220-22 · 用户反馈 #5（含 2026-12-21 08:15 返工）/ #6 的页面级回归。
+ * - #5 返工口径（用户 08:15）：「这块没修好，现在一点进来就展开了，并不是我拉到底部，确实没有能拉的卡片时才铺开」。
+ *   看板配窝建议列表（data-testid="breed-suggestion"）浏览中保留堆叠/焦点动效：
+ *   初进 scrollY=0 不是平铺；中途停滚 1s 也不铺开；只有真正拉到页面最底部（scrollY+innerHeight >= scrollHeight-2）
+ *   才铺平（相邻卡不交叠、最后一张高度=平铺高度、文字可见）；向上离开底部重新接上；不可滚/单卡直接平铺。
  * - #6：已登录、有本地家园快照时，反复从别的页签点进家园只发一次 /api/home-pairs；
  *   再次进入首帧就是远程合并后的内容（不再先本机再被远程覆盖 = 不再"刷新加载"）；
  *   手动「刷新家园」入口仍在。
@@ -66,11 +67,42 @@ const cardGeometry = (page: Page) =>
         offsetHeight: parseFloat(cs.height),
         transform: cs.transform,
         role: el.getAttribute('data-sc-role'),
+        active: el.getAttribute('data-sc-active'),
+        next: el.getAttribute('data-sc-next'),
         headVisible: head ? head.getBoundingClientRect().height > 0 : false,
         text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
       };
     });
   });
+
+const scrollGeometry = (page: Page) =>
+  page.evaluate(() => ({
+    scrollY: window.scrollY,
+    innerHeight: window.innerHeight,
+    scrollHeight: document.documentElement.scrollHeight,
+    maxScroll: document.documentElement.scrollHeight - window.innerHeight,
+  }));
+
+/** 滚动中/停滚后的堆叠态：恰好一张 active、至少一张 stack、至少一组非 none 的 scale。 */
+const expectStacked = async (page: Page) => {
+  await expect
+    .poll(
+      async () => {
+        const cards = await cardGeometry(page);
+        return {
+          active: cards.filter((c) => c.active === 'true').length,
+          stack: cards.filter((c) => c.role === 'stack').length,
+          scaled: cards.filter((c) => c.transform && c.transform !== 'none').length,
+        };
+      },
+      { timeout: 5000 },
+    )
+    .toMatchObject({ active: 1, stack: 1 });
+  const cards = await cardGeometry(page);
+  expect(cards.filter((c) => c.transform && c.transform !== 'none').length).toBeGreaterThanOrEqual(1);
+  expect(cards.filter((c) => c.role === 'below').length).toBeLessThan(cards.length);
+  return cards;
+};
 
 const expectFlatList = async (page: Page, requireInViewport = true) => {
   await expect
@@ -79,9 +111,18 @@ const expectFlatList = async (page: Page, requireInViewport = true) => {
         const cards = await cardGeometry(page);
         if (cards.length === 0) return { ok: false, reason: 'no cards' };
         const scaled = cards.filter((c) => c.transform && c.transform !== 'none').length;
+        const notBelow = cards.filter((c) => c.role !== 'below').length;
+        const active = cards.filter((c) => c.active === 'true').length;
         const overlap = cards.slice(1).filter((c, i) => c.top < cards[i].bottom - 0.5).length;
         const notFlat = cards.filter((c) => Math.abs(c.height - c.offsetHeight) > 0.5).length;
-        return { ok: scaled === 0 && overlap === 0 && notFlat === 0, scaled, overlap, notFlat };
+        return {
+          ok: scaled === 0 && overlap === 0 && notFlat === 0 && notBelow === 0 && active === 0,
+          scaled,
+          overlap,
+          notFlat,
+          notBelow,
+          active,
+        };
       },
       { timeout: 5000 },
     )
@@ -101,47 +142,141 @@ const expectFlatList = async (page: Page, requireInViewport = true) => {
   return cards;
 };
 
-test.describe('#5 看板配窝建议最后一张卡', () => {
-  test('多张卡（低概率页 4 张）+ 滚到列表底部：稳定态平铺不交叠，375×812 也不回归', async ({ page }) => {
+const openMultiCardLowTab = async (page: Page, viewport: { width: number; height: number }) => {
+  await suppressOverlays(page);
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await importFixtures(page, [MANY]);
+  await openTab(page, '看板');
+  await page.getByTestId('breed-list').waitFor();
+  await page.getByTestId('stud-tab-low').click();
+  await expect(page.locator('[data-testid="breed-suggestion"]')).toHaveCount(4);
+  // 切到低概率页后回到顶部（正常就是 scrollY=0）
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(1000);
+};
+
+test.describe('#5 返工：浏览保留堆叠动效，拉到底（无卡可拉）才铺开', () => {
+  test('390×844 多卡（低概率 4 张）：初进/中途停滚保持堆叠，拉到底才铺平不交叠，向上离开底部重新接上', async ({
+    page,
+  }) => {
+    await openMultiCardLowTab(page, { width: 390, height: 844 });
+
+    // 1) 初进 scrollY=0：不是全平铺（旧 T-19 停滚 160ms 会在这里全 below）
+    const top = await scrollGeometry(page);
+    expect(top.scrollY).toBe(0);
+    expect(top.maxScroll).toBeGreaterThan(100);
+    await expectStacked(page);
+
+    // 2) 中途停滚 1s：仍保留堆叠 / 放大（不是「停滚即平铺」）
+    await page.evaluate((y) => window.scrollTo(0, y), top.maxScroll - 200);
+    await page.waitForTimeout(1000);
+    const mid = await scrollGeometry(page);
+    expect(mid.scrollY).toBeGreaterThan(0);
+    expect(mid.scrollY + mid.innerHeight).toBeLessThan(mid.scrollHeight - 2);
+    await expectStacked(page);
+
+    // 3) 真正拉到底（后面没有更多可滚内容）→ 全部铺平、最后一张完整可见、无交叠
+    await page.evaluate((y) => window.scrollTo(0, y), mid.maxScroll);
+    await page.waitForTimeout(700);
+    const bottom = await scrollGeometry(page);
+    expect(bottom.scrollY + bottom.innerHeight).toBeGreaterThanOrEqual(bottom.scrollHeight - 2);
+    let cards = await expectFlatList(page);
+    expect(cards).toHaveLength(4);
+    expect(cards[cards.length - 1].height).toBeCloseTo(124, 0);
+    expect(cards[cards.length - 1].text.length).toBeGreaterThan(0);
+
+    // 4) 向上离开底部 → 重新接上堆叠 / 放大动效
+    await page.evaluate((y) => window.scrollTo(0, y), bottom.maxScroll - 200);
+    await page.waitForTimeout(1000);
+    const up = await scrollGeometry(page);
+    expect(up.scrollY + up.innerHeight).toBeLessThan(up.scrollHeight - 2);
+    await expectStacked(page);
+
+    // 5) 再拉到底 → 再次铺平
+    await page.evaluate((y) => window.scrollTo(0, y), up.maxScroll);
+    await page.waitForTimeout(700);
+    cards = await expectFlatList(page);
+    expect(cards).toHaveLength(4);
+  });
+
+  test('394×790 多卡：初进与中途停滚 1s 保持堆叠，拉到底才铺平', async ({ page }) => {
+    await openMultiCardLowTab(page, { width: 394, height: 790 });
+    const top = await scrollGeometry(page);
+    expect(top.scrollY).toBe(0);
+    expect(top.maxScroll).toBeGreaterThan(100);
+    await expectStacked(page);
+
+    await page.evaluate((y) => window.scrollTo(0, y), top.maxScroll - 200);
+    await page.waitForTimeout(1000);
+    const mid = await scrollGeometry(page);
+    expect(mid.scrollY + mid.innerHeight).toBeLessThan(mid.scrollHeight - 2);
+    await expectStacked(page);
+
+    await page.evaluate((y) => window.scrollTo(0, y), mid.maxScroll);
+    await page.waitForTimeout(700);
+    const cards = await expectFlatList(page);
+    expect(cards).toHaveLength(4);
+    expect(cards[cards.length - 1].bottom).toBeLessThanOrEqual(790 + 0.5);
+  });
+
+  test('375×812 多卡：初进/中途停滚保持堆叠，拉到底才铺开，最后卡无交叠', async ({ page }) => {
+    await openMultiCardLowTab(page, { width: 375, height: 812 });
+    const top = await scrollGeometry(page);
+    expect(top.scrollY).toBe(0);
+    expect(top.maxScroll).toBeGreaterThan(100);
+    await expectStacked(page);
+
+    await page.evaluate((y) => window.scrollTo(0, y), top.maxScroll - 200);
+    await page.waitForTimeout(1000);
+    await expectStacked(page);
+
+    await page.evaluate((y) => window.scrollTo(0, y), top.maxScroll);
+    await page.waitForTimeout(700);
+    const cards = await expectFlatList(page);
+    expect(cards).toHaveLength(4);
+    for (const card of cards) expect(card.height).toBeCloseTo(124, 0);
+  });
+
+  test('页面本来就滚不动（高视口，多卡全部可见）时直接平铺，不需要滚动', async ({ page }) => {
     await suppressOverlays(page);
+    await page.setViewportSize({ width: 390, height: 1700 });
     await page.goto('/');
     await importFixtures(page, [MANY]);
     await openTab(page, '看板');
     await page.getByTestId('breed-list').waitFor();
     await page.getByTestId('stud-tab-low').click();
-    // 等列表重挂 + 稳定态
-    await page.waitForTimeout(900);
-
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForTimeout(900);
-    let cards = await expectFlatList(page);
+    await expect(page.locator('[data-testid="breed-suggestion"]')).toHaveCount(4);
+    await page.waitForTimeout(300);
+    const geo = await scrollGeometry(page);
+    expect(geo.maxScroll).toBeLessThanOrEqual(0);
+    const cards = await expectFlatList(page);
     expect(cards.length).toBe(4);
-    // 最后一张就是最后一张配窝建议，高度 = 平铺原高
-    const last = cards[cards.length - 1];
-    expect(last.text.length).toBeGreaterThan(0);
-
-    // 375×812
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForTimeout(900);
-    cards = await expectFlatList(page);
-    expect(cards.length).toBe(4);
+    for (const card of cards) expect(card.height).toBeCloseTo(124, 0);
   });
 
-  test('数据少（只有 1 张配窝建议）：落地稳定态也是平铺原高（不再停在 0.72 缩放）', async ({ page }) => {
-    await suppressOverlays(page);
-    await page.goto('/');
-    await importFixtures(page, [SINGLE]);
-    await openTab(page, '看板');
-    await page.getByTestId('breed-list').waitFor();
-    await page.waitForTimeout(900);
-    // 落地时（还没滚到底）也已经是平铺原高，不再停在 0.72 缩放
-    let cards = await expectFlatList(page, false);
-    expect(cards.length).toBe(1);
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForTimeout(900);
-    cards = await expectFlatList(page);
-    expect(cards.length).toBe(1);
+  test('只有 1 张配窝建议（390×844 / 375×812）：没有可堆叠对象，落地即平铺原高', async ({ page }) => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 375, height: 812 },
+    ]) {
+      await suppressOverlays(page);
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await importFixtures(page, [SINGLE]);
+      await openTab(page, '看板');
+      await page.getByTestId('breed-list').waitFor();
+      await page.waitForTimeout(700);
+      // 落地就是平铺原高（不被 focus 放大/缩小）
+      let cards = await expectFlatList(page, false);
+      expect(cards).toHaveLength(1);
+      expect(cards[0].height).toBeCloseTo(cards[0].offsetHeight, 1);
+      // 滚到底也保持平铺
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(700);
+      cards = await expectFlatList(page);
+      expect(cards).toHaveLength(1);
+    }
   });
 });
 

@@ -1,0 +1,334 @@
+{
+  "label": "before-single",
+  "width": 375,
+  "height": 812,
+  "url": "http://localhost:4181",
+  "fixture": "src/domain/__fixtures__/backup-breed-pair.json",
+  "tab": "",
+  "snapshots": {
+    "top0": {
+      "scrollY": 0,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 317,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "top0After1s": {
+      "scrollY": 0,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 317,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "mid": {
+      "scrollY": 0,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 317,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "midAfter1s": {
+      "scrollY": 0,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 317,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottom": {
+      "scrollY": 98,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "matrix(1.0133, 0, 0, 1.0133, 0, 0)",
+      "heights": "125.6",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 658.5,
+        "bottom": 784.1,
+        "height": 125.6,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 658.5,
+          "bottom": 784.1,
+          "width": 321.2,
+          "height": 125.6,
+          "offsetHeight": 124,
+          "transform": "matrix(1.0133, 0, 0, 1.0133, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottomSettled": {
+      "scrollY": 98,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 658.5,
+        "bottom": 782.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 658.5,
+          "bottom": 782.5,
+          "width": 317,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "afterUp": {
+      "scrollY": 0,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "stack",
+      "transforms": "matrix(0.838221, 0, 0, 0.838221, 0, 0)",
+      "heights": "103.9",
+      "activeCount": 1,
+      "stackCount": 1,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 860.4,
+        "height": 103.9,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 860.4,
+          "width": 265.7,
+          "height": 103.9,
+          "offsetHeight": 124,
+          "transform": "matrix(0.838221, 0, 0, 0.838221, 0, 0)",
+          "position": "sticky",
+          "topStyle": "24px",
+          "zIndex": "2",
+          "role": "stack",
+          "active": "true",
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "afterUp1s": {
+      "scrollY": 0,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 317,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottomAgain": {
+      "scrollY": 98,
+      "innerHeight": 812,
+      "docHeight": 910,
+      "maxScroll": 98,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "matrix(1.01932, 0, 0, 1.01932, 0, 0)",
+      "heights": "126.4",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 658.5,
+        "bottom": 784.9,
+        "height": 126.4,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 658.5,
+          "bottom": 784.9,
+          "width": 323.1,
+          "height": 126.4,
+          "offsetHeight": 124,
+          "transform": "matrix(1.01932, 0, 0, 1.01932, 0, 0)",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    }
+  }
+}

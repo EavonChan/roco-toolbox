@@ -1,0 +1,334 @@
+{
+  "label": "after-single",
+  "width": 390,
+  "height": 844,
+  "url": "http://localhost:4181",
+  "fixture": "src/domain/__fixtures__/backup-breed-pair.json",
+  "tab": "",
+  "snapshots": {
+    "top0": {
+      "scrollY": 0,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "top0After1s": {
+      "scrollY": 0,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "mid": {
+      "scrollY": 0,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "midAfter1s": {
+      "scrollY": 0,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottom": {
+      "scrollY": 66,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 690.5,
+        "bottom": 814.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 690.5,
+          "bottom": 814.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottomSettled": {
+      "scrollY": 66,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 690.5,
+        "bottom": 814.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 690.5,
+          "bottom": 814.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "afterUp": {
+      "scrollY": 0,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "afterUp1s": {
+      "scrollY": 0,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 756.5,
+        "bottom": 880.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 756.5,
+          "bottom": 880.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    },
+    "bottomAgain": {
+      "scrollY": 66,
+      "innerHeight": 844,
+      "docHeight": 910,
+      "maxScroll": 66,
+      "listCount": 1,
+      "roles": "below",
+      "transforms": "none",
+      "heights": "124",
+      "activeCount": 0,
+      "stackCount": 0,
+      "overlaps": [],
+      "lastCard": {
+        "top": 690.5,
+        "bottom": 814.5,
+        "height": 124,
+        "offsetHeight": 124
+      },
+      "cards": [
+        {
+          "top": 690.5,
+          "bottom": 814.5,
+          "width": 332,
+          "height": 124,
+          "offsetHeight": 124,
+          "transform": "none",
+          "position": "relative",
+          "topStyle": "0px",
+          "zIndex": "0",
+          "role": "below",
+          "active": null,
+          "next": null,
+          "text": "80%胆小♂100dB魔力组巨灵组♀胆小100d"
+        }
+      ]
+    }
+  }
+}
