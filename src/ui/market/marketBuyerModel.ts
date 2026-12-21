@@ -32,8 +32,9 @@ export const BUYER_SORTS: ReadonlyArray<{ id: BuyerSort; label: string }> = [
   { id: 'weight', label: '蛋重从重到轻' },
 ];
 
-export const BUYER_BODY_OPTIONS = ['大块头', '小不点'] as const;
-export const BUYER_VOICE_OPTIONS = ['婉转声', '粗嗓门'] as const;
+/** 与精灵背包 `FilterOptionRow` 相同的固定档位标签（2026-12-21 返工，T-20261220-23）。 */
+export const BUYER_BODY_OPTIONS = ['大块头', '小不点', '满体重', '零体重'] as const;
+export const BUYER_VOICE_OPTIONS = ['婉转声', '粗嗓门', '+100', '-100'] as const;
 
 export interface BuyerFilters {
   natures: string[];
@@ -124,7 +125,9 @@ export function matchesBuyerFilters(
 ): boolean {
   if (filters.natures.length > 0 && !filters.natures.includes(row.nature)) return false;
   if (filters.bodies.length > 0 && !filters.bodies.includes(row.body)) return false;
-  if (filters.voices.length > 0 && !filters.voices.includes(row.voice)) return false;
+  // 声音筛选按蛋的原始档位（+100 / -100 / 婉转声 / 粗嗓门）匹配，与背包同口径；
+  // 展示用 `row.voice` 仍归一成「婉转声 / 粗嗓门」。
+  if (filters.voices.length > 0 && !filters.voices.includes(row.egg.voice)) return false;
   if (filters.system && !row.system) return false;
   if (filters.green && !row.green) return false;
   if (filters.budget && !(row.status === 'active' && available != null && row.price <= available)) return false;
@@ -157,18 +160,6 @@ export function buyerFilterCount(filters: BuyerFilters): number {
     (filters.green ? 1 : 0) +
     (filters.budget ? 1 : 0)
   );
-}
-
-/** 筛选面板里的性格选项：按数据出现顺序去重（原型口径）。 */
-export function buyerNatureOptions(rows: readonly BuyerRow[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const row of rows) {
-    if (!row.nature || seen.has(row.nature)) continue;
-    seen.add(row.nature);
-    out.push(row.nature);
-  }
-  return out;
 }
 
 function dominant(values: readonly string[]): string | null {

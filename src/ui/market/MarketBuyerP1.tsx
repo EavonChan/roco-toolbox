@@ -10,14 +10,20 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { SIGN_IN_POINTS } from '../../domain/market';
+import type { PetTag } from '../../domain/petFilters';
 import {
   GREEN_NEST_ICON,
   bodyMedalIconByLabel,
   voiceMedalIconByLabel,
 } from '../../domain/petIcons';
-import { eggGroupNames, species } from '../../data/catalog';
+import { allNatureNames, eggGroupNames, species, targetNaturePool } from '../../data/catalog';
 import type { EggParentInfo } from '../../shared/eggMatching';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
+import { FilterAccordion } from '../FilterAccordion';
+import { FilterPanel } from '../primitives/FilterPanel';
+import { FilterOptionRow } from '../primitives/FilterOptionRow';
+import { NatureFilterPanel } from '../primitives/NatureFilterPanel';
+import { PetAvatar } from '../PetAvatar';
 import { formatEggObtainedAtFull } from '../plan/eggTime';
 import { EggArt } from '../plan/EggStockPanel';
 import { useLockBodyScroll } from '../primitives/useLockBodyScroll';
@@ -29,15 +35,12 @@ import {
   BUYER_VOICE_OPTIONS,
   buyerDeadlineText,
   buyerFilterCount,
-  buyerNatureOptions,
   buyerSummaryText,
   buildBuyerGroups,
   buildBuyerRows,
   defaultPickOf,
   emptyBuyerFilters,
   groupPriceRangeText,
-  groupWeightText,
-  hasActiveBuyerFilters,
   matchesBuyerFilters,
   otherActiveOf,
   sellerActiveCount,
@@ -124,12 +127,34 @@ function EggWrap({
   );
 }
 
-/** 奖牌名 + 内嵌奖牌图；空值写「未记录」。 */
-function MedalLabel({ label, className }: { label: string | null; className?: string }) {
-  if (!label) return <span className={`mp1-missing${className ? ` ${className}` : ''}`}>未记录</span>;
+/**
+ * 比较卡上的奖牌：只画图标，不再把奖牌名重复写一遍（T-20261220-23）。
+ * 可读名称保留在 `alt` / `title`；缺失时只留短横占位，不输出奖牌名。
+ */
+function CompareMedalIcon({ label, testId }: { label: string | null; testId: string }) {
+  if (!label) {
+    return <span className="mp1-cc-medal mp1-missing" data-testid={testId} aria-label="未记录" title="未记录">—</span>;
+  }
   const src = bodyMedalIconByLabel(label) ?? voiceMedalIconByLabel(label);
   return (
-    <span className={className}>
+    <span className="mp1-cc-medal" data-testid={testId} title={label}>
+      {src ? <img src={src} alt={label} /> : <span className="mp1-missing" aria-hidden="true">·</span>}
+    </span>
+  );
+}
+
+/** 详情里的奖牌：图标 + 名称；空值写「未记录」（信息完整保留，供不丢详情信息）。 */
+export function DetailMedal({ label, testId }: { label: string | null; testId: string }) {
+  if (!label) {
+    return (
+      <span className={`mp1-info-medal mp1-missing`} data-testid={testId}>
+        未记录
+      </span>
+    );
+  }
+  const src = bodyMedalIconByLabel(label) ?? voiceMedalIconByLabel(label);
+  return (
+    <span className="mp1-info-medal" data-testid={testId}>
       {src ? <img src={src} alt="" /> : null}
       {label}
     </span>
@@ -171,11 +196,10 @@ function CompareCard({ group, onOpen }: { group: BuyerGroup; onOpen: () => void 
       </div>
       <div className="mp1-cc-quals">
         <div className="mp1-cc-medals">
-          <MedalLabel label={group.body} />
+          <CompareMedalIcon label={group.body} testId="compare-card-medal-body" />
           {group.body && group.voice ? <span className="mp1-gap" /> : null}
-          <MedalLabel label={group.voice} />
+          <CompareMedalIcon label={group.voice} testId="compare-card-medal-voice" />
         </div>
-        <div className="mp1-cc-weight">{groupWeightText(group)}</div>
       </div>
       <div className="mp1-cc-trust">
         <span className="mp1-trust mp1-sys">放心买 <b>{group.systemCount}</b></span>
@@ -260,7 +284,9 @@ function ParentSlot({
             )}
           </div>
         </div>
-        <div className="mp1-pc-avatar" aria-hidden="true">{(pet.name || '?').slice(0, 1)}</div>
+        <div className="mp1-pc-avatar-slot">
+          <PetAvatar gameId={pet.gameId} name={pet.name} size={32} />
+        </div>
         <div className="mp1-pc-right">
           <div className="mp1-pc-gn">
             <span className="mp1-g">{female ? '♀' : '♂'}</span>
@@ -344,13 +370,15 @@ function EggInfoSection({ row, rows }: { row: BuyerRow; rows: readonly BuyerRow[
             <span className="mp1-hero-price"><b>{row.price}</b> 分</span>
           </div>
           <div className="mp1-hero-chips">
-            <span className="mp1-chip mp1-nature">{row.nature || '未记录'}</span>
-            {green ? <span className="mp1-chip mp1-green"><img src={GREEN_NEST_ICON} alt="" />绿窝</span> : null}
-            {sys ? <span className="mp1-chip mp1-sys">放心买</span> : null}
-          </div>
-          <div className="mp1-hero-medals">
-            <MedalLabel label={row.body || null} />
-            <MedalLabel label={row.voice || null} />
+            <span className="mp1-chip mp1-nature" data-testid="egg-info-nature">{row.nature || '未记录'}</span>
+            <DetailMedal label={row.body || null} testId="egg-info-medal-body" />
+            <DetailMedal label={row.voice || null} testId="egg-info-medal-voice" />
+            {green ? (
+              <span className="mp1-chip mp1-green" data-testid="egg-info-green">
+                <img src={GREEN_NEST_ICON} alt="" />绿窝
+              </span>
+            ) : null}
+            {sys ? <span className="mp1-chip mp1-sys" data-testid="egg-info-system">放心买</span> : null}
           </div>
         </div>
       </div>
@@ -397,7 +425,9 @@ export function MarketBuyerP1({
   const [query, setQuery] = useState(initialState?.query ?? '');
   const [filters, setFilters] = useState<BuyerFilters>(emptyBuyerFilters);
   const [sort, setSort] = useState<BuyerSort>('recommend');
-  const [panel, setPanel] = useState<'filter' | 'sort' | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [showAllNatures, setShowAllNatures] = useState(false);
   const [collapsed, setCollapsed] = useState(initialState?.collapsed === true);
   const [sheet, setSheet] = useState<SheetState | null>(() => {
     const eggId = initialState?.sheetEggId;
@@ -430,11 +460,82 @@ export function MarketBuyerP1({
     [rows, filters, query, available],
   );
   const groups = useMemo(() => buildBuyerGroups(filteredRows, sort), [filteredRows, sort]);
-  const natureOptions = useMemo(() => buyerNatureOptions(rows), [rows]);
   const rawEmpty = rows.length === 0;
   const summaryText = rawEmpty ? '集市暂无在售' : buyerSummaryText(groups, filteredRows);
   const filterCount = buyerFilterCount(filters);
-  const focusedFacet = hasActiveBuyerFilters(filters, query);
+
+  // 共享筛选组件的标签/已选集合：性格与体型/声音沿用精灵背包（MyPets）同一套 PetTag 口径。
+  const natureTags = useMemo<PetTag[]>(() => {
+    const names = [
+      ...new Set([
+        ...targetNaturePool.map((entry) => entry.name),
+        ...allNatureNames,
+        ...rows.map((row) => row.nature).filter(Boolean),
+      ]),
+    ];
+    return names.map((name) => ({ id: `nature:${name}`, kind: 'nature', label: name }));
+  }, [rows]);
+  const bodyTags = useMemo<PetTag[]>(
+    () => BUYER_BODY_OPTIONS.map((label) => ({ id: `body:${label}`, kind: 'body', label })),
+    [],
+  );
+  const voiceTags = useMemo<PetTag[]>(
+    () => BUYER_VOICE_OPTIONS.map((label) => ({ id: `voice:${label}`, kind: 'voice', label })),
+    [],
+  );
+  const selectedTagIds = useMemo(
+    () =>
+      new Set<string>([
+        ...filters.natures.map((value) => `nature:${value}`),
+        ...filters.bodies.map((value) => `body:${value}`),
+        ...filters.voices.map((value) => `voice:${value}`),
+      ]),
+    [filters.natures, filters.bodies, filters.voices],
+  );
+  const extraSelected = useMemo(() => {
+    const values: string[] = [];
+    if (filters.system) values.push('system');
+    if (filters.green) values.push('green');
+    if (filters.budget) values.push('budget');
+    return values;
+  }, [filters.system, filters.green, filters.budget]);
+  const selectedLabels = useMemo(
+    () => [
+      ...filters.natures,
+      ...filters.bodies,
+      ...filters.voices,
+      ...(filters.system ? ['放心买'] : []),
+      ...(filters.green ? ['绿窝'] : []),
+      ...(filters.budget ? [available == null ? '只看 ≤ 我的积分' : `只看 ≤ ${available} 分`] : []),
+    ],
+    [filters, available],
+  );
+  const facetCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const q = query.trim().toLowerCase();
+    const matchesTagValue = (row: BuyerRow, tagId: string): boolean => {
+      if (tagId.startsWith('nature:')) return row.nature === tagId.slice(7);
+      if (tagId.startsWith('body:')) return row.body === tagId.slice(5);
+      if (tagId.startsWith('voice:')) return row.egg.voice === tagId.slice(6);
+      return false;
+    };
+    for (const tag of [...natureTags, ...bodyTags, ...voiceTags]) {
+      const kind = tag.kind;
+      let count = 0;
+      for (const row of rows) {
+        if (q && !`${row.species} ${row.nature} ${row.seller}`.toLowerCase().includes(q)) continue;
+        if (filters.system && !row.system) continue;
+        if (filters.green && !row.green) continue;
+        if (filters.budget && !(row.status === 'active' && available != null && row.price <= available)) continue;
+        if (kind !== 'nature' && filters.natures.length > 0 && !filters.natures.includes(row.nature)) continue;
+        if (kind !== 'body' && filters.bodies.length > 0 && !filters.bodies.includes(row.body)) continue;
+        if (kind !== 'voice' && filters.voices.length > 0 && !filters.voices.includes(row.egg.voice)) continue;
+        if (matchesTagValue(row, tag.id)) count += 1;
+      }
+      counts[tag.id] = count;
+    }
+    return counts;
+  }, [rows, query, filters, available, natureTags, bodyTags, voiceTags]);
 
   const closeSheet = useCallback(() => {
     setSheet(null);
@@ -450,21 +551,24 @@ export function MarketBuyerP1({
   );
   useLockBodyScroll(sheetOpen);
 
-  // Esc：弹层打开先关弹层；没有弹层则关面板。只留一个全局监听。
+  // Esc：弹层打开先关弹层；没有弹层则关排序/筛选面板。只留一个全局监听。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (sheet) {
         event.preventDefault();
         closeSheet();
-      } else if (panel) {
+      } else if (sortOpen) {
         event.preventDefault();
-        setPanel(null);
+        setSortOpen(false);
+      } else if (filtersOpen) {
+        event.preventDefault();
+        setFiltersOpen(false);
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [sheet, panel, closeSheet]);
+  }, [sheet, sortOpen, filtersOpen, closeSheet]);
 
   // 打开聚焦弹层（不滚页面），关闭后焦点还给触发元素。
   useEffect(() => {
@@ -480,19 +584,65 @@ export function MarketBuyerP1({
   const clearFilters = useCallback(() => {
     setQuery('');
     setFilters(emptyBuyerFilters());
-    setPanel(null);
   }, []);
 
-  const removeFacet = (facet: 'natures' | 'bodies' | 'voices', value: string) => {
-    setFilters((current) => ({ ...current, [facet]: current[facet].filter((item) => item !== value) }));
+  /** 共享 FilterOptionRow / NatureFilterPanel 的 onToggle（tag id 形如 `nature:保守` / `body:大块头` / `voice:粗嗓门`）。 */
+  const toggleTag = (tagId: string) => {
+    const sep = tagId.indexOf(':');
+    if (sep < 0) return;
+    const kind = tagId.slice(0, sep);
+    const value = tagId.slice(sep + 1);
+    setFilters((current) => {
+      if (kind === 'nature') {
+        return {
+          ...current,
+          natures: current.natures.includes(value)
+            ? current.natures.filter((item) => item !== value)
+            : [...current.natures, value],
+        };
+      }
+      // 体型 / 声音与精灵背包一致：单选维度，点已选项取消，点另一项替换。
+      if (kind === 'body') {
+        return { ...current, bodies: current.bodies.includes(value) ? [] : [value] };
+      }
+      if (kind === 'voice') {
+        return { ...current, voices: current.voices.includes(value) ? [] : [value] };
+      }
+      return current;
+    });
   };
-  const toggleFacet = (facet: 'natures' | 'bodies' | 'voices', value: string) => {
-    setFilters((current) => ({
-      ...current,
-      [facet]: current[facet].includes(value)
-        ? current[facet].filter((item) => item !== value)
-        : [...current[facet], value],
-    }));
+  const toggleNatureTags = (tags: readonly PetTag[]) => {
+    if (tags.length === 0) return;
+    const names = tags.map((tag) => tag.id.replace(/^nature:/, ''));
+    setFilters((current) => {
+      const allSelected = names.every((name) => current.natures.includes(name));
+      return {
+        ...current,
+        natures: allSelected
+          ? current.natures.filter((name) => !names.includes(name))
+          : [...new Set([...current.natures, ...names])],
+      };
+    });
+  };
+  const clearTagKind = (kind: 'nature' | 'body' | 'voice') => {
+    setFilters((current) =>
+      kind === 'nature'
+        ? { ...current, natures: [] }
+        : kind === 'body'
+          ? { ...current, bodies: [] }
+          : { ...current, voices: [] },
+    );
+  };
+  const toggleExtra = (value: string) => {
+    setFilters((current) => {
+      if (value === 'system') return { ...current, system: !current.system };
+      if (value === 'green') return { ...current, green: !current.green };
+      if (value === 'budget') return { ...current, budget: !current.budget };
+      return current;
+    });
+  };
+  const clearExtras = () => {
+    setFilters((current) => ({ ...current, system: false, green: false, budget: false }));
   };
 
   const handleSignIn = () => {
@@ -509,7 +659,7 @@ export function MarketBuyerP1({
   const openGroup = (speciesName: string) => {
     const pick = defaultPickOf(filteredRows, speciesName);
     if (!pick) return;
-    setPanel(null);
+    setSortOpen(false);
     setActionError('');
     setSheet({ eggId: pick.id, mode: 'detail' });
   };
@@ -798,6 +948,51 @@ export function MarketBuyerP1({
     }
   }
 
+  // 共享筛选器配置（与精灵背包 MyPets 同一套组件/交互）：
+  // 性格维度 = FilterAccordion + NatureFilterPanel；体型/声音 = FilterOptionRow；
+  // 集市特有的放心买/绿窝/≤可用积分作为附加第二个瓦片保留在同一个 FilterAccordion 里。
+  const natureContent = (
+    <NatureFilterPanel
+      tags={natureTags}
+      counts={facetCounts}
+      selected={selectedTagIds}
+      onToggle={toggleTag}
+      onToggleMany={toggleNatureTags}
+      onClear={() => clearTagKind('nature')}
+      showAll={showAllNatures}
+      onShowAllChange={setShowAllNatures}
+    />
+  );
+  const filterDimensions = [
+    {
+      id: 'nature',
+      label: '性格',
+      options: natureTags.map((tag) => ({ value: tag.id, label: tag.label })),
+      selected: filters.natures.map((value) => `nature:${value}`),
+      onToggle: toggleTag,
+      onClear: () => clearTagKind('nature'),
+      content: natureContent,
+      hideClear: true,
+    },
+    {
+      id: 'extra',
+      label: '资质/价格',
+      options: [
+        { value: 'system', label: '放心买' },
+        { value: 'green', label: '绿窝' },
+        {
+          value: 'budget',
+          label: available == null ? '≤ 我的积分' : `≤ 我的可用积分（${available} 分）`,
+          disabled: available == null,
+        },
+      ],
+      selected: extraSelected,
+      onToggle: toggleExtra,
+      onClear: clearExtras,
+      hideClear: true,
+    },
+  ];
+
   return (
     <>
       <div className="mp1-root" data-testid="market-p1" data-now={now}>
@@ -826,7 +1021,8 @@ export function MarketBuyerP1({
               aria-controls="mp1-browse-body"
               aria-expanded={!collapsed}
               onClick={() => {
-                setPanel(null);
+                setSortOpen(false);
+                setFiltersOpen(false);
                 setCollapsed((current) => !current);
               }}
             >
@@ -878,136 +1074,18 @@ export function MarketBuyerP1({
               </div>
               <button
                 type="button"
-                className="mp1-tool-btn"
-                data-testid="market-filter-toggle"
-                aria-controls="mp1-filter-panel"
-                aria-expanded={panel === 'filter'}
-                onClick={() => setPanel((current) => (current === 'filter' ? null : 'filter'))}
-              >
-                筛选
-                {filterCount > 0 ? <span className="mp1-badge-num">{filterCount}</span> : null}
-                <span className="mp1-caret">▾</span>
-              </button>
-              <button
-                type="button"
                 className={`mp1-tool-btn${sort !== 'recommend' ? ' mp1-on' : ''}`}
                 data-testid="market-sort-toggle"
                 aria-controls="mp1-sort-panel"
-                aria-expanded={panel === 'sort'}
-                onClick={() => setPanel((current) => (current === 'sort' ? null : 'sort'))}
+                aria-expanded={sortOpen}
+                onClick={() => setSortOpen((open) => !open)}
               >
                 排序<span className="mp1-caret">▾</span>
               </button>
             </div>
 
-            {panel === 'filter' ? (
-              <div className="mp1-panel" id="mp1-filter-panel" data-testid="market-filter-panel">
-                <div className="mp1-panel-group">
-                  <span className="mp1-panel-label">性格</span>
-                  <div className="mp1-panel-opts">
-                    {natureOptions.map((nature) => (
-                      <button
-                        key={nature}
-                        type="button"
-                        className="mp1-opt"
-                        data-testid={`market-filter-opt-nature-${nature}`}
-                        aria-pressed={filters.natures.includes(nature)}
-                        onClick={() => toggleFacet('natures', nature)}
-                      >
-                        {nature}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mp1-panel-group">
-                  <span className="mp1-panel-label">体型</span>
-                  <div className="mp1-panel-opts">
-                    {BUYER_BODY_OPTIONS.map((body) => (
-                      <button
-                        key={body}
-                        type="button"
-                        className="mp1-opt"
-                        data-testid={`market-filter-opt-body-${body}`}
-                        aria-pressed={filters.bodies.includes(body)}
-                        onClick={() => toggleFacet('bodies', body)}
-                      >
-                        {body}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mp1-panel-group">
-                  <span className="mp1-panel-label">声音</span>
-                  <div className="mp1-panel-opts">
-                    {BUYER_VOICE_OPTIONS.map((voice) => (
-                      <button
-                        key={voice}
-                        type="button"
-                        className="mp1-opt"
-                        data-testid={`market-filter-opt-voice-${voice}`}
-                        aria-pressed={filters.voices.includes(voice)}
-                        onClick={() => toggleFacet('voices', voice)}
-                      >
-                        {voice}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mp1-panel-group">
-                  <span className="mp1-panel-label">资质</span>
-                  <div className="mp1-panel-opts">
-                    <button
-                      type="button"
-                      className="mp1-opt"
-                      data-testid="market-filter-opt-system"
-                      aria-pressed={filters.system}
-                      onClick={() => setFilters((current) => ({ ...current, system: !current.system }))}
-                    >
-                      放心买
-                    </button>
-                    <button
-                      type="button"
-                      className="mp1-opt"
-                      data-testid="market-filter-opt-green"
-                      aria-pressed={filters.green}
-                      onClick={() => setFilters((current) => ({ ...current, green: !current.green }))}
-                    >
-                      绿窝
-                    </button>
-                  </div>
-                </div>
-                <div className="mp1-panel-group">
-                  <span className="mp1-panel-label">价格</span>
-                  <div className="mp1-panel-opts">
-                    <button
-                      type="button"
-                      className="mp1-opt"
-                      data-testid="market-filter-opt-budget"
-                      aria-pressed={filters.budget}
-                      disabled={available == null}
-                      onClick={() => setFilters((current) => ({ ...current, budget: !current.budget }))}
-                    >
-                      {available == null ? '≤ 我的可用积分' : `≤ 我的可用积分（${available} 分）`}
-                    </button>
-                  </div>
-                </div>
-                <div className="mp1-panel-foot">
-                  <button
-                    type="button"
-                    data-testid="market-filter-reset"
-                    onClick={() => setFilters(emptyBuyerFilters())}
-                  >
-                    重置
-                  </button>
-                  <button type="button" className="mp1-done" data-testid="market-filter-done" onClick={() => setPanel(null)}>
-                    完成
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {panel === 'sort' ? (
-              <div className="mp1-panel" id="mp1-sort-panel" data-testid="market-sort-panel">
+            {sortOpen ? (
+              <div className="mp1-sort-panel" id="mp1-sort-panel" data-testid="market-sort-panel">
                 <div className="mp1-sort-list" role="menuitemradio" aria-label="排序方式">
                   {BUYER_SORTS.map((item) => (
                     <button
@@ -1019,7 +1097,7 @@ export function MarketBuyerP1({
                       data-testid={`market-sort-opt-${item.id}`}
                       onClick={() => {
                         setSort(item.id);
-                        setPanel(null);
+                        setSortOpen(false);
                       }}
                     >
                       <span>{item.label}</span>
@@ -1030,86 +1108,55 @@ export function MarketBuyerP1({
               </div>
             ) : null}
 
-            <div className="mp1-chips-row" data-ann="active-chips" data-testid="market-active-chips">
-              <button
-                type="button"
-                className={`mp1-chip-btn mp1-quick${filters.budget ? ' mp1-active' : ''}`}
-                data-testid="market-budget-chip"
-                aria-pressed={filters.budget}
-                disabled={available == null}
-                onClick={() => setFilters((current) => ({ ...current, budget: !current.budget }))}
+            {/* 2026-12-21 返工（T-20261220-23）：筛选整块复用精灵背包的共享组件
+                （FilterPanel / FilterAccordion / NatureFilterPanel / FilterOptionRow），
+                不再自造旧筛选选项组；已选摘要与重置计数同 MyPets。 */}
+            <div className="mp1-filter-wrap" data-ann="active-chips">
+              <FilterPanel
+                title={`筛选${filterCount > 0 ? `（${filterCount}）` : ''}`}
+                dense
+                open={filtersOpen}
+                onOpenChange={setFiltersOpen}
+                onClear={clearFilters}
+                clearLabel={`重置${filterCount > 0 ? `（${filterCount}）` : ''}`}
+                testId="market-filter-panel"
+                toggleTestId="market-filter-toggle"
+                clearTestId="market-filter-reset"
+                summary={selectedLabels.length > 0 ? `已选：${selectedLabels.join('、')}` : undefined}
+                summaryPosition="bottom"
+                summaryTestId="market-filters-selected"
               >
-                {available == null ? '只看 ≤ 我的积分' : `只看 ≤ ${available} 分`}
-                {filters.budget ? <span className="mp1-x">×</span> : null}
-              </button>
-              {filters.natures.map((value) => (
-                <button
-                  key={`nature-${value}`}
-                  type="button"
-                  className="mp1-chip-btn mp1-active"
-                  data-testid={`market-chip-nature-${value}`}
-                  onClick={() => removeFacet('natures', value)}
+                <div
+                  className="relative flex min-w-0 flex-nowrap items-center gap-1"
+                  data-testid="market-primary-filters"
                 >
-                  性格 {value} <span className="mp1-x">×</span>
-                </button>
-              ))}
-              {filters.bodies.map((value) => (
-                <button
-                  key={`body-${value}`}
-                  type="button"
-                  className="mp1-chip-btn mp1-active"
-                  data-testid={`market-chip-body-${value}`}
-                  onClick={() => removeFacet('bodies', value)}
-                >
-                  体型 {value} <span className="mp1-x">×</span>
-                </button>
-              ))}
-              {filters.voices.map((value) => (
-                <button
-                  key={`voice-${value}`}
-                  type="button"
-                  className="mp1-chip-btn mp1-active"
-                  data-testid={`market-chip-voice-${value}`}
-                  onClick={() => removeFacet('voices', value)}
-                >
-                  声音 {value} <span className="mp1-x">×</span>
-                </button>
-              ))}
-              {filters.system ? (
-                <button
-                  type="button"
-                  className="mp1-chip-btn mp1-active"
-                  data-testid="market-chip-system"
-                  onClick={() => setFilters((current) => ({ ...current, system: false }))}
-                >
-                  放心买 <span className="mp1-x">×</span>
-                </button>
-              ) : null}
-              {filters.green ? (
-                <button
-                  type="button"
-                  className="mp1-chip-btn mp1-active"
-                  data-testid="market-chip-green"
-                  onClick={() => setFilters((current) => ({ ...current, green: false }))}
-                >
-                  绿窝 <span className="mp1-x">×</span>
-                </button>
-              ) : null}
-              {query.trim() ? (
-                <button
-                  type="button"
-                  className="mp1-chip-btn mp1-active"
-                  data-testid="market-chip-search"
-                  onClick={() => setQuery('')}
-                >
-                  搜索 “{query.trim()}” <span className="mp1-x">×</span>
-                </button>
-              ) : null}
-              {focusedFacet ? (
-                <button type="button" className="mp1-clear-all" data-testid="market-chips-clear" onClick={clearFilters}>
-                  清除筛选
-                </button>
-              ) : null}
+                  <FilterAccordion inline centered dimensions={filterDimensions} />
+                </div>
+                <div className="space-y-0.5 px-1.5 pb-0.5 pt-0.5" data-testid="market-medal-filters">
+                  <FilterOptionRow
+                    kind="body"
+                    label="体型:"
+                    tags={bodyTags}
+                    selected={selectedTagIds}
+                    counts={facetCounts}
+                    onToggle={toggleTag}
+                    onClear={() => clearTagKind('body')}
+                    compact
+                    disableZeroCount={false}
+                  />
+                  <FilterOptionRow
+                    kind="voice"
+                    label="声音:"
+                    tags={voiceTags}
+                    selected={selectedTagIds}
+                    counts={facetCounts}
+                    onToggle={toggleTag}
+                    onClear={() => clearTagKind('voice')}
+                    compact
+                    disableZeroCount={false}
+                  />
+                </div>
+              </FilterPanel>
             </div>
 
             {groups.length === 0 ? (

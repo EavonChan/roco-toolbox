@@ -283,8 +283,10 @@ for (const id of ['w1', 'w3', 'w5', 'w8']) {
 Object.assign(ANCHOR_RULES, {
   'wallet': { testid: ['market-balance'], text: /可用\s*\d+\s*分\s*·\s*结算中\s*\d+\s*分/ },
   'result-summary': { testid: ['market-result-summary'], text: /共\s*\d+\s*种\s*·\s*\d+\s*只在售|集市暂无在售/ },
-  'market-toolbar': { testid: ['market-toolbar'], text: /筛选[\s\S]*排序/ },
-  'active-chips': { testid: ['market-active-chips'], text: /只看 ≤ \d+ 分/ },
+  // 2026-12-21 返工（T-20261220-23）：筛选改为复用精灵背包共享 FilterPanel（toggle 在卡片头、
+  // 已选摘要/重置计数同 MyPets），旧自造 chips 行 / toolbar 内筛选按钮不再存在。
+  'market-toolbar': { testid: ['market-toolbar'], text: /排序/ },
+  'active-chips': { testid: ['market-filter-panel', 'market-filter-toggle'], text: /筛选/ },
   'compare-grid': { testid: ['market-grid'] },
   'empty-market': { testid: ['market-empty-market'], text: /集市暂时没有在售的蛋/ },
   'filter-empty': { testid: ['market-empty-filtered'], text: /没有符合条件的蛋/ },
