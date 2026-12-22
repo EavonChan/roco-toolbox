@@ -6,7 +6,7 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid rgb(var(--p-slate-200));
-  border-radius: 14px;
+  border-radius: 1rem;
   background: rgb(var(--p-white));
   padding: 4px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -90,7 +90,7 @@
   align-items: center;
   max-width: 100%;
   padding: 0 1px;
-  border-radius: 3px;
+  border-radius: 0.25rem;
   background: var(--pc-chip-bg, rgb(var(--p-slate-50)));
   color: rgb(var(--p-slate-900));
   font-size: 10px;
@@ -119,7 +119,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 2px 0;
-  border-radius: 3px;
+  border-radius: 0.25rem;
   background: rgb(var(--p-amber-100));
   color: rgb(var(--p-amber-800));
   font-size: 10px;

@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+/* REGRESS 2026-12-19：移除 #root 的 container-type:inline-size。
+   cqw 在无祖先查询容器时回退视口宽度（1cqw = 1% 视口宽），与 #root 同宽，字号恒定成果不变；
+   但根容器化会改变 @container 判定基准 / fixed 浮层包含块，使一公二母三卡行折成单列。 */
+
 /* 全局动效 token（2026-12-18 ANIM1；原型 docs/preview/全局动效原型-2026-12-18.html）
    只供 transform / opacity（二级卡 collapse 破例 clip-path）引用，不改任何布局数值。 */
 :root {
@@ -9,6 +13,9 @@
   --dur: 260ms;
   --stagger-step: 35ms;
   --stagger-dur: 220ms;
+  /* 全站字体栈（2026-12-22 de-ai-ui Step 4）：现代无衬线优先 + 中文黑体回退；不引外链字体，离线包可用 */
+  --font-sans: "Inter", "Plus Jakarta Sans", "Geist", "MiSans", "PingFang SC", "HarmonyOS Sans SC",
+    "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 /* 动效档 token（2026-12-22 材质与动效方案）：完整 / 轻柔 / 关闭。
@@ -107,147 +114,15 @@ html[data-motion='off'] .sc-list.sc-focus > * { transition: none; }
 /* 液态玻璃主题变量：浅色档用白色半透明；暗色档（暗黑刊物 / 光门夜演）换成深色玻璃 + 主题墨色高光，
    避免暗色画风里白光板过亮、文字发灰看不清。 */
 :root {
-  --sc-glass-top: rgb(255 255 255 / 0.56);
-  --sc-glass-mid: rgb(255 255 255 / 0.10);
-  --sc-glass-bottom: rgb(255 255 255 / 0.22);
-  --sc-glass-base: rgb(255 255 255 / 0.30);
-  --sc-glass-edge-strong: rgb(255 255 255 / 0.90);
-  --sc-glass-edge-soft: rgb(255 255 255 / 0.50);
-  --sc-glass-shadow: 0 10px 26px rgb(15 23 42 / 0.20);
-  --sc-glass-fallback: rgb(255 255 255 / 0.94);
-  --sc-glass-blur: 14px;
-  --sc-glass-sat: 1.5;
 
-  --sc-pet-top: rgb(255 255 255 / 0.62);
-  --sc-pet-mid: rgb(255 255 255 / 0.12);
-  --sc-pet-bottom: rgb(255 255 255 / 0.22);
-  --sc-pet-base: rgb(255 255 255 / 0.24);
-  --sc-pet-edge-strong: rgb(255 255 255 / 0.95);
-  --sc-pet-edge-soft: rgb(255 255 255 / 0.40);
-  --sc-pet-shadow: 0 2px 10px rgb(15 23 42 / 0.10);
-  --sc-pet-tint-pink: rgb(244 114 182 / 0.16);
-  --sc-pet-tint-sky: rgb(56 189 248 / 0.16);
-  --sc-pet-tint-slate: rgb(148 163 184 / 0.16);
-  --sc-help-bg: rgb(255 255 255 / 0.42);
 }
 /* 暗黑刊物：暖黑纸面 + 象牙白墨色 + 香槟金强调 → 烟熏茶色玻璃 */
 :root[data-theme='editorial'] {
-  --sc-glass-top: rgb(239 232 220 / 0.16);
-  --sc-glass-mid: rgb(239 232 220 / 0.03);
-  --sc-glass-bottom: rgb(239 232 220 / 0.08);
-  --sc-glass-base: rgb(29 26 22 / 0.62);
-  --sc-glass-edge-strong: rgb(239 232 220 / 0.38);
-  --sc-glass-edge-soft: rgb(239 232 220 / 0.16);
-  --sc-glass-shadow: 0 12px 30px rgb(0 0 0 / 0.55);
-  --sc-glass-fallback: rgb(29 26 22 / 0.96);
-  --sc-glass-blur: 16px;
-  --sc-glass-sat: 1.25;
 
-  --sc-pet-top: rgb(239 232 220 / 0.12);
-  --sc-pet-mid: rgb(239 232 220 / 0.02);
-  --sc-pet-bottom: rgb(239 232 220 / 0.06);
-  --sc-pet-base: rgb(29 26 22 / 0.38);
-  --sc-pet-edge-strong: rgb(239 232 220 / 0.34);
-  --sc-pet-edge-soft: rgb(239 232 220 / 0.12);
-  --sc-pet-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
-  --sc-pet-tint-pink: rgb(240 168 190 / 0.10);
-  --sc-pet-tint-sky: rgb(169 198 216 / 0.10);
-  --sc-pet-tint-slate: rgb(189 178 162 / 0.08);
-  --sc-help-bg: rgb(239 232 220 / 0.06);
 }
 /* 光门夜演：深海军蓝 + 门缝青光 + 白胶囊 → 深海蓝玻璃 */
 :root[data-theme='doorline'] {
-  --sc-glass-top: rgb(238 244 255 / 0.18);
-  --sc-glass-mid: rgb(238 244 255 / 0.03);
-  --sc-glass-bottom: rgb(238 244 255 / 0.08);
-  --sc-glass-base: rgb(13 23 48 / 0.60);
-  --sc-glass-edge-strong: rgb(238 244 255 / 0.46);
-  --sc-glass-edge-soft: rgb(238 244 255 / 0.20);
-  --sc-glass-shadow: 0 12px 30px rgb(0 0 0 / 0.55);
-  --sc-glass-fallback: rgb(13 23 48 / 0.96);
-  --sc-glass-blur: 16px;
-  --sc-glass-sat: 1.3;
 
-  --sc-pet-top: rgb(238 244 255 / 0.14);
-  --sc-pet-mid: rgb(238 244 255 / 0.03);
-  --sc-pet-bottom: rgb(238 244 255 / 0.07);
-  --sc-pet-base: rgb(13 23 48 / 0.40);
-  --sc-pet-edge-strong: rgb(238 244 255 / 0.38);
-  --sc-pet-edge-soft: rgb(238 244 255 / 0.14);
-  --sc-pet-shadow: 0 2px 8px rgb(0 0 0 / 0.40);
-  --sc-pet-tint-pink: rgb(243 150 200 / 0.12);
-  --sc-pet-tint-sky: rgb(120 200 234 / 0.12);
-  --sc-pet-tint-slate: rgb(141 160 197 / 0.10);
-  --sc-help-bg: rgb(238 244 255 / 0.07);
-}
-
-/* 液态玻璃（配窝卡 sc-glass）：整张卡 + 里面的精灵卡都做成玻璃，颜色全部走主题变量。
-   外层：半透明渐变底 + 1px 亮边 + 顶部高光；只有真正在堆叠里的卡（≤5 张）才加背景模糊；
-   内层精灵卡用渐变 + 高光边模拟玻璃，不再嵌套第二层 backdrop-filter。
-   阴影只挂在「最上面一层」——只有当前中间卡（data-sc-active）带柔和投影，其他卡不投、不叠加。 */
-html[data-material="glass"] .sc-glass > li {
-  background:
-    linear-gradient(
-      180deg,
-      var(--sc-glass-top) 0%,
-      var(--sc-glass-mid) 42%,
-      var(--sc-glass-bottom) 100%
-    ),
-    var(--sc-glass-base) !important;
-  box-shadow:
-    inset 0 1px 0 var(--sc-glass-edge-strong),
-    inset 0 0 0 1px var(--sc-glass-edge-soft);
-  isolation: isolate;
-}
-/* 背景模糊只留给堆叠区里的卡（最多 5 张）+ 下一张预热点（data-sc-next）；下方卡 / 隐藏卡不创建模糊层 */
-html[data-material="glass"] .sc-glass > li:not([data-sc-role="below"]):not([data-sc-role="hidden"]),
-html[data-material="glass"] .sc-glass > li[data-sc-next="true"] {
-  -webkit-backdrop-filter: blur(var(--sc-glass-blur)) saturate(var(--sc-glass-sat));
-  backdrop-filter: blur(var(--sc-glass-blur)) saturate(var(--sc-glass-sat));
-}
-/* 只有最上面一层（中间卡）有阴影：单独一层柔和投影，不往其他堆叠卡上叠 */
-html[data-material="glass"] .sc-glass > li[data-sc-active="true"] {
-  box-shadow:
-    inset 0 1px 0 var(--sc-glass-edge-strong),
-    inset 0 0 0 1px var(--sc-glass-edge-soft),
-    var(--sc-glass-shadow);
-}
-html[data-material="glass"] .sc-glass > li [data-testid="breed-pet-card"] {
-  background:
-    linear-gradient(
-      180deg,
-      var(--sc-pet-top) 0%,
-      var(--sc-pet-mid) 46%,
-      var(--sc-pet-bottom) 100%
-    ),
-    var(--sc-pet-base) !important;
-  box-shadow:
-    inset 0 1px 0 var(--sc-pet-edge-strong),
-    inset 0 0 0 1px var(--sc-pet-edge-soft),
-    var(--sc-pet-shadow);
-}
-/* 精灵卡的性别底色改成淡色彩玻璃：粉（母）/ 天蓝（公）/ 灰蓝（未知），色调也走主题变量 */
-html[data-material="glass"] .sc-glass > li [data-testid="breed-pet-card"].bg-pink-50 {
-  background:
-    linear-gradient(180deg, var(--sc-pet-top) 0%, var(--sc-pet-mid) 46%, var(--sc-pet-bottom) 100%),
-    var(--sc-pet-tint-pink) !important;
-}
-html[data-material="glass"] .sc-glass > li [data-testid="breed-pet-card"].bg-sky-50 {
-  background:
-    linear-gradient(180deg, var(--sc-pet-top) 0%, var(--sc-pet-mid) 46%, var(--sc-pet-bottom) 100%),
-    var(--sc-pet-tint-sky) !important;
-}
-html[data-material="glass"] .sc-glass > li [data-testid="breed-pet-card"].bg-slate-50 {
-  background:
-    linear-gradient(180deg, var(--sc-pet-top) 0%, var(--sc-pet-mid) 46%, var(--sc-pet-bottom) 100%),
-    var(--sc-pet-tint-slate) !important;
-}
-/* 缺口卡右半的「本号还没有这只母本」空位卡也做成淡玻璃（同样不嵌套模糊） */
-html[data-material="glass"] .sc-glass > li [data-testid="mother-help-action-card"] {
-  background: var(--sc-help-bg) !important;
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html[data-material="glass"] .sc-glass > li { background: var(--sc-glass-fallback) !important; }
 }
 
 /*
@@ -264,6 +139,12 @@ html {
 body {
   padding-bottom: env(safe-area-inset-bottom);
   overflow-wrap: break-word;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* de-ai-ui Step 4 铁律：全站数字默认等宽，KPI / 金额 / 时间 / 列表数值纵向对齐 */
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
   /* 全站画风（2026-12-02）：未自设底色的页面跟随当前档位 */
   background: var(--color-page);
 }
@@ -298,6 +179,38 @@ span {
 [data-testid="pet-list-items"] > li > article { container-type: inline-size; }
 /* 2026-12-16 RV-106：母本卡也作为窄卡容器，窄宽度规则才能命中 */
 li[data-testid="mother-chain-row"] { container-type: inline-size; }
+
+/* 精灵背包懒加载（2026-12-18）：所有槽位首屏就在网格里占同高位置，卡片接近视口才挂载；
+   挂载时不再新增/重排格子，避免触底同步插卡引起的滚动抽搐。
+   - 竖屏卡 121；标准卡 104（16:10+ 横屏由下方既有规则覆盖为 107.5）；
+   - 占位底色沿用性别色，预留位置不露白；content-visibility 让已挂载但离开视口的卡跳过绘制。 */
+[data-testid="pet-list-items"] > li.pet-list-item {
+  height: 104px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 104px;
+}
+[data-testid="pet-list-items"][data-card-mode="portrait"] > li.pet-list-item {
+  height: 121px;
+  contain-intrinsic-size: auto 121px;
+}
+.pet-list-skeleton {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgb(var(--p-slate-200));
+  border-radius: 12px;
+  background: rgb(var(--p-slate-50));
+}
+.pet-list-skeleton[data-gender="母"] {
+  border-color: rgb(var(--p-pink-200));
+  background: rgb(var(--p-pink-50));
+}
+.pet-list-skeleton[data-gender="公"] {
+  border-color: rgb(var(--p-sky-200));
+  background: rgb(var(--p-sky-50));
+}
+[data-testid="pet-list-items"][data-card-mode="portrait"] > li.pet-list-item > .pet-list-skeleton {
+  border-radius: 1rem;
+}
 
 @container (max-width: 110px) {
   [data-testid="pet-card-voice"] { font-size: 10px; line-height: 11px; }
@@ -346,12 +259,51 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
 }
 
 /* ==========================================================================
+   TWOEQ 2026-12-19：家园配窝卡「一行两个」统一宽度口径
+   - 两列组（普通 / 共用种公上下排）、三只组（2+1）、竖排两只共用同一组轨道变量；
+   - 竖屏两列等分（跟随容器），横屏每卡 10rem（HOMEPAIRREV 回退后的基线）；
+   - 只改列宽来源，不改动列数、卡高、卡头字号与 cqw 字号成果。
+   ========================================================================== */
+[data-testid="home-pair-card-list"] {
+  --home-pair-cols: repeat(2, minmax(0, 1fr));
+  --home-pair-card-w: calc((100% - 0.25rem) / 2); /* gap-1 = 0.25rem */
+}
+@media (orientation: landscape) {
+  [data-testid="home-pair-card-list"] {
+    --home-pair-cols: repeat(2, 10rem);
+    --home-pair-card-w: 10rem;
+  }
+}
+/* 所有两列组统一走同一轨道定义：1fr 等分 + minmax(0,…) 不允许 min-content 顶宽某列。
+   共用种公上排多嵌一层 home-pair-shared，用后代选择器覆盖到。 */
+[data-testid="home-pair-card"] .grid.grid-cols-2 {
+  grid-template-columns: var(--home-pair-cols);
+  align-items: start;
+}
+/* 竖排两只只占一张卡的宽度，与两列组内单卡同宽。 */
+[data-testid="home-pair-vertical"] { width: var(--home-pair-card-w); }
+/* 网格项 / 卡片 / 长文本都允许收缩，避免内部 min-content（名字、性格 chip、奖牌行）
+   把某一列顶宽，造成同行两卡一宽一窄。 */
+[data-testid="home-pair-card"] .grid.grid-cols-2 > *,
+[data-testid="home-pair-vertical"] > *,
+[data-testid="home-pair-card"] .grid.grid-cols-2 article,
+[data-testid="home-pair-vertical"] article {
+  min-width: 0;
+}
+[data-testid="home-pair-card"] .grid.grid-cols-2 .truncate,
+[data-testid="home-pair-vertical"] .truncate {
+  max-width: 100%;
+}
+
+/* ==========================================================================
    横屏 / 平板适配（2026-11-21）
    竖屏完全不受影响：所有规则都包在 (orientation: landscape) 里。
    目标：底部页签改成左侧竖栏；看板左栏固定 448px = 竖屏同宽，右栏放双面板。
    ========================================================================== */
 @media (orientation: landscape) {
-  /* 随屏宽放大字号与控件：Tailwind 全是 rem，改根字号即整体缩放 */
+  /* 随屏宽放大字号与控件：Tailwind 全是 rem，改根字号即整体缩放。
+     2026-12-19 AUTOFIT：竖屏卡各文字槽位由 fitCardName 按需缩字号（只改 font-size、
+      不改整体布局与位置）；viewport 保持设备默认，本条 clamp 规则本体原样，横屏三档不回退。 */
   html { font-size: clamp(15px, calc(9px + 0.55vw), 21px); }
 
   /* ---- 左侧竖栏：小布助手 / 页签 / 刷新·教程·版本 ---- */
@@ -406,40 +358,38 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
      横屏主区一次只显示一块配窝面板；标题栏切换种公推荐 / 母本缺口，
      账号行在栏顶，下面紧跟收起 / 展开右栏。页面本身不滚，各栏自己滚。 */
   main[data-testid="dashboard-page"] {
+    --dashboard-rail-gap: 0.75rem;
     display: grid;
     /* 配窝卡在左、账号 / 进度信息栏在中、标题栏贴右缘 */
-    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem) 5.6rem;
-    column-gap: 0.75rem; row-gap: 0;
+    grid-template-columns: minmax(0, 1fr) 22rem 5.6rem;
+    column-gap: var(--dashboard-rail-gap); row-gap: 0;
     align-items: stretch;
     height: 100vh; height: 100dvh;
     overflow: hidden;
     position: relative;
     padding-right: 0;
     padding-bottom: 0.4rem;
+    transition:
+      grid-template-columns 320ms cubic-bezier(0.32, 0.72, 0, 1),
+      column-gap 320ms cubic-bezier(0.32, 0.72, 0, 1);
   }
   main[data-testid="dashboard-page"] > * { margin-top: 0; }
-  main[data-testid="dashboard-page"] > .dashboard-left {
+  main[data-testid="dashboard-page"] > .dashboard-left-slot {
     grid-column: 2; grid-row: 1;
-    min-width: 0; min-height: 0; height: 100%;
+    position: relative; min-width: 0; min-height: 0; height: 100%;
+    overflow: hidden;
+  }
+  main[data-testid="dashboard-page"] > .dashboard-left-slot > .dashboard-left.sp-panel[data-sp-ready] {
+    position: absolute; inset: 0 auto 0 0;
+    width: 22rem; max-width: none; height: auto; min-height: 0;
     overflow-y: auto; overscroll-behavior: contain;
     padding-left: 0.35rem;
+    translate: none; transition: none;
   }
-  /* 右栏收起：主区独占，标题栏贴到右缘 */
+  /* 右栏收起：主区独占，标题栏贴到右缘；右栏被自己的列槽裁住，不盖到标题栏上 */
   main[data-testid="dashboard-page"][data-left-collapsed="true"] {
-    grid-template-columns: minmax(0, 1fr) 5.6rem;
-  }
-  main[data-testid="dashboard-page"][data-left-collapsed="true"] > .dashboard-left {
-    /* 收起后脱离网格、保持原右缘位置，由 translate 推到右侧屏外；不再用 display:none 截断动画 */
-    display: block;
-    position: absolute;
-    top: 0;
-    right: calc(5.6rem + 0.75rem);
-    bottom: 0.4rem;
-    width: 22rem;
-    height: auto;
-    z-index: 1;
-    --sp-exit-offset: 9rem;
-    pointer-events: none;
+    grid-template-columns: minmax(0, 1fr) 0rem 5.6rem;
+    column-gap: calc(var(--dashboard-rail-gap) / 2);
   }
   main[data-testid="dashboard-page"][data-left-collapsed="true"] > .dashboard-narrow-body {
     grid-column: 1;
@@ -474,9 +424,6 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
     border-left: 1px solid rgb(var(--p-slate-200));
     /* 账号下拉从右栏向左弹出，不能被标题栏裁掉 */
     overflow: visible;
-  }
-  main[data-testid="dashboard-page"][data-left-collapsed="true"] > .dashboard-rail {
-    grid-column: 2;
   }
   .dashboard-rail-account {
     flex: 0 0 auto;
@@ -567,9 +514,10 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
   /* ---- 家园：标题上方不留白；「按游戏实际配对」对齐第一张配窝卡右缘 ---- */
   div.mx-auto.max-w-md { padding-top: 0; }
   header[data-testid="home-header"] { margin-bottom: 0.4rem; }
-  /* 精灵卡：宽度固定、比例不变；三只一组横排一行（2026-11-22 用户口径） */
+  /* 精灵卡：横屏单卡 10rem、比例不变；三只一组改一行两个（2+1，TWOEQ 2026-12-19）。
+     轨道值走上方统一变量，避免此处与两列组 / 三只组 / 竖排两只各写一份宽度。 */
   [data-testid="home-pair-card"] > div.grid.grid-cols-2 {
-    grid-template-columns: repeat(2, 10rem); align-items: start;
+    grid-template-columns: var(--home-pair-cols); align-items: start;
   }
   /* 卡头标签换行时自动缩字号，避免把卡顶撑高（2026-11-21 用户口径） */
   [data-testid="home-pair-head"],
@@ -625,7 +573,7 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
     nav[aria-label="收集视图"] { padding-top: 1rem; }
     nav[aria-label="收集视图"] > div { gap: 0.25rem; }
     nav[aria-label="收集视图"] > div > button { min-height: 2.4rem; font-size: 0.76rem; }
-    nav[aria-label="收集视图"] [data-testid="account-filter-summary"] { min-height: 2.2rem; }
+    nav[aria-label="收集视图"] .dashboard-rail-account { min-height: 2.2rem; }
   }
   .collection-layout {
     display: grid;
@@ -663,12 +611,12 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
    竖屏和窄横屏保持四列；1000px 起五列，1250px 起六列。 */
 @media (orientation: landscape) and (min-width: 1000px) {
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    grid-template-columns: repeat(auto-fill, 136px);
   }
 }
 @media (orientation: landscape) and (min-width: 1250px) {
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    grid-template-columns: repeat(auto-fill, 136px);
   }
 }
 
@@ -754,13 +702,14 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
 @media (orientation: landscape) and (min-width: 1000px) {
   [data-testid="mother-chain-list"] {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     align-items: start;
   }
   [data-testid="mother-chain-list"] > * { margin-top: 0 !important; min-width: 0; }
   [data-testid="mother-chain-list"] [data-testid^="mother-chain-group-list-"] {
-    grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, 136px);
+    grid-auto-flow: row;
   }
 }
 
@@ -787,15 +736,7 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
   }
 }
 
-/* 收起筛选且屏幕够宽、两列一屏放不下全部蛋组时，母本蛋组排三列
-   （2026-11-21 用户口径；是否放不下由 MotherView 按真实高度判定）
-   3:2（1200px）也算够宽，实测三列能一屏放下全部蛋组。 */
-@media (orientation: landscape) and (min-width: 1200px) {
-  .collection-scope[data-rail-collapsed="true"]
-    [data-testid="mother-chain-list"][data-three-columns="true"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
+/* 2026-12-17 用户口径：移除母本蛋组的三列规则，收起筛选也不改成三列。 */
 
 /* 蛋详情里的实际父母：用配窝精灵卡，但固定卡宽、auto-fill 排几列，不随栏宽拉伸 */
 .egg-parent-grid {
@@ -842,7 +783,7 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
   /* 标题也一行两个字（2026-11-22 用户口径）：我的 / 蛋仓 */
   .egg-stock-rail-title {
     width: 2.6em; margin: 0.15rem 0; text-align: center;
-    font-size: 12px; font-weight: 600; color: rgb(var(--p-slate-800));
+    font-size: clamp(6.6px, 3.077cqw, 13.2px); font-weight: 600; color: rgb(var(--p-slate-800));
     line-height: 1.3; word-break: break-all; white-space: normal;
   }
   /* 按钮一行两个字：返回家园 / 收起筛选 折成 2×2（2026-11-22 用户口径） */
@@ -852,7 +793,7 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
     width: 2.6em; padding: 0.4rem 0; text-align: center;
     line-height: 1.35; word-break: break-all; white-space: normal;
     border: 1px solid rgb(var(--p-slate-200)); border-radius: 0.5rem;
-    background: rgb(var(--p-slate-50)); font-size: 11px; color: rgb(var(--p-slate-600));
+    background: rgb(var(--p-slate-50)); font-size: clamp(6.05px, 2.821cqw, 12.1px); color: rgb(var(--p-slate-600));
   }
   .egg-stock-rail-back { background: rgb(var(--p-white)); }
   .egg-stock-rail-toggle[aria-expanded="false"] {
@@ -871,7 +812,7 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
      顶栏整行让出来；刷新家园留在主区标题行。 */
   [data-testid="home-page"][data-view="nests"] { padding-top: 0.35rem; }
   [data-testid="home-page"][data-view="nests"] .rail-aside { min-height: auto; }
-  .home-rail-account { font-size: 11px; }
+  .home-rail-account { font-size: clamp(6.05px, 2.821cqw, 12.1px); }
   /* 横屏空态：未登录 / 没数据的卡片放在屏幕正中间（2026-11-24 用户口径） */
   .home-empty-center,
   .stock-empty-center {
@@ -1001,7 +942,7 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
   nav[aria-label="收集视图"] > div > button.collection-sim-bag-toggle {
     display: flex; align-items: center; justify-content: center;
     min-height: 2.6rem; padding: 0.2rem;
-    border: 1px solid rgb(var(--p-emerald-700)); border-radius: 0.6rem;
+    border: 1px solid rgb(var(--p-emerald-700)); border-radius: 0.5rem;
     background: rgb(var(--p-emerald-700)); color: rgb(var(--p-emerald-50));
     font-size: 0.8rem; font-weight: 600; line-height: 1.2;
   }
@@ -1019,7 +960,7 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
   nav[aria-label="收集视图"] > div { gap: 0.2rem; }
   nav[aria-label="收集视图"] > div > button { min-height: 2.15rem; font-size: 0.72rem; }
   nav[aria-label="收集视图"] > div > button.collection-sim-bag-toggle { min-height: 2.15rem; }
-  nav[aria-label="收集视图"] [data-testid="account-filter-summary"] { min-height: 2rem; }
+  nav[aria-label="收集视图"] .dashboard-rail-account { min-height: 2rem; }
 }
 
 /* 仿真背包页（2026-11-23 用户口径：整页视图，不是悬浮窗）
@@ -1141,10 +1082,9 @@ main.mx-auto.max-w-md.collection-sim-page {
 }
 .inventory-filter-only [data-testid="height-filter-controls"] label { width: 62px; }
 @container (max-width: 160px) {
-  .inventory-filter-only [data-testid="height-filter-controls"] label { width: 30px; }
+  .inventory-filter-only [data-testid="height-filter-controls"] label { width: 46px; }
   .inventory-filter-only [data-testid="height-inputs-group"] { gap: 0.5px; }
-  .inventory-filter-only [data-testid="height-inputs-group"] > span { font-size: 8px; }
-  .inventory-filter-only [data-testid="height-filter-controls"] button { font-size: 8px; padding: 0 2px; }
+  .inventory-filter-only [data-testid="height-filter-controls"] button { padding: 0 2px; }
 }
 
 /* 仿真页顶部不再有整栏（2026-12-06 用户口径：账号栏整栏移除，改到收集页右侧标题栏切换），
@@ -1439,7 +1379,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   min-height: 36px; padding: 0 0.75rem;
   border: 1px solid rgb(var(--p-slate-200)); border-radius: 0.5rem;
   background: rgb(var(--p-slate-100)); color: rgb(var(--p-slate-500));
-  font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
+  font-size: clamp(6.6px, 3.077cqw, 13.2px); font-weight: 500; line-height: 1; white-space: nowrap;
 }
 
 /* 竖屏点入口时的提示：仿真背包要横屏（2026-12-06） */
@@ -1665,7 +1605,9 @@ main.mx-auto.max-w-md.collection-sim-page {
     flex: 0 1 auto;
     min-width: 0;
     max-width: 62%;
-    overflow: hidden;
+    /* 2026-12-18 RFIX2 ①：真机裁字头来自这里的 overflow:hidden + 11px 行高（Android WebView
+       字形高度贴近行盒）；去掉后账号名不再被切头。盒位那行（nth-child(2)）的 overflow 保留。 */
+    overflow: visible;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1733,7 +1675,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   min-width: 0;
   overflow: hidden;
   border: 1px solid rgb(var(--p-slate-200));
-  border-radius: 14px;
+  border-radius: 1rem;
   background: rgb(var(--p-white));
   padding: 4px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -1772,7 +1714,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   align-items: start;
   max-height: 72px;
   overflow: hidden;
-  font-size: 10px;
+  font-size: 7.5px;
   line-height: 1.15;
 }
 .pet-card-portrait .pc-left {
@@ -1809,7 +1751,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   border-radius: 2px;
   background: rgb(var(--p-sky-100));
   color: rgb(var(--p-sky-800));
-  font-size: 10px;
+  font-size: 7.5px;
   line-height: 1.25;
 }
 .pet-card-portrait .pc-voice {
@@ -1817,7 +1759,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   align-items: center;
   max-width: 100%;
   padding: 0 1px;
-  border-radius: 3px;
+  border-radius: 0.25rem;
   background: var(--pc-chip-bg, rgb(var(--p-slate-50)));
   color: rgb(var(--p-slate-900));
   font-size: 10px;
@@ -1836,7 +1778,7 @@ main.mx-auto.max-w-md.collection-sim-page {
 }
 .pet-card-portrait .pc-gender {
   flex: 0 0 auto;
-  font-size: 10px;
+  font-size: 8.5px;
   line-height: 1;
   color: var(--pc-gender-c, rgb(var(--p-slate-500)));
 }
@@ -1846,7 +1788,7 @@ main.mx-auto.max-w-md.collection-sim-page {
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 2px 0;
-  border-radius: 3px;
+  border-radius: 0.25rem;
   background: rgb(var(--p-amber-100));
   color: rgb(var(--p-amber-800));
   font-size: 10px;
@@ -2072,14 +2014,14 @@ body:has(main[data-testid='dashboard-page']) {
     width: 100%;
     min-width: 0;
     justify-content: center;
-    font-size: 9px;
+    font-size: clamp(12px, 2.821cqw, 12.1px);
     padding-left: 0.25rem;
     padding-right: 0.25rem;
     gap: 0.15rem;
   }
   .collection-rail [data-testid="inventory-primary-filters"] button span,
   .inventory-filter-only [data-testid="inventory-primary-filters"] button span {
-    font-size: 9px;
+    font-size: clamp(12px, 2.821cqw, 12.1px);
     min-width: 0;
   }
 }
@@ -2104,7 +2046,7 @@ body:has(main[data-testid='dashboard-page']) {
     flex-wrap: nowrap;
   }
   .collection-rail [data-testid="inventory-row-1"] button {
-    font-size: 9px;
+    font-size: clamp(11px, 2.564cqw, 11px);
     padding-left: 0.2rem;
     padding-right: 0.2rem;
   }
@@ -2123,7 +2065,7 @@ body:has(main[data-testid='dashboard-page']) {
     min-height: 18px;
     padding-left: 0.2rem;
     padding-right: 0.2rem;
-    font-size: 9px;
+    font-size: clamp(12px, 2.821cqw, 12.1px);
   }
   .collection-rail [data-testid^="filter-panel-"] .grid {
     gap: 0.1rem;
@@ -2146,7 +2088,7 @@ body:has(main[data-testid='dashboard-page']) {
   .collection-rail [data-testid="egg-group-match-mode"] > * {
     flex: 1 1 0;
     min-width: 0;
-    font-size: 9px;
+    font-size: clamp(11.5px, 2.692cqw, 11.55px);
     padding-left: 0.15rem;
     padding-right: 0.15rem;
     min-height: 20px;
@@ -2181,7 +2123,7 @@ body:has(main[data-testid='dashboard-page']) {
     min-width: 0;
     padding-left: 0.05rem;
     padding-right: 0.05rem;
-    font-size: 9px;
+    font-size: clamp(11.5px, 2.692cqw, 11.55px);
     white-space: nowrap;
     overflow: visible;
     text-overflow: clip;
@@ -2241,7 +2183,7 @@ body:has(main[data-testid='dashboard-page']) {
     min-width: 0;
     padding-left: 0.05rem;
     padding-right: 0.05rem;
-    font-size: 9px;
+    font-size: clamp(11.5px, 2.692cqw, 11.55px);
     white-space: nowrap;
     overflow: visible;
     text-overflow: clip;
@@ -2324,16 +2266,25 @@ html[data-motion='off'] .roco-page-in { animation: none; }
 /* 收集页精灵背包：筛选区全部按钮放大（2026-12-17 用户标注）。
    覆盖前面为窄栏写的 9px / 18~23px 压缩规则：按钮至少 32px 高、字号 11px。 */
 @media (orientation: landscape) {
+  /* HEIGHTFONT1 2026-12-20 用户反馈：身高弹窗的标签、输入框、百分号与按钮
+     统一 12px，压过 GLOBALCQW 的单类 text-[10px]；窄容器不再缩字。 */
+  .inventory-filter-only [data-testid="height-filter-controls"],
+  .inventory-filter-only [data-testid="height-controls-line"],
+  .inventory-filter-only [data-testid="height-filter-controls"] span,
+  .inventory-filter-only [data-testid="height-filter-controls"] input,
+  .inventory-filter-only [data-testid="height-filter-controls"] button {
+    font-size: 12px;
+  }
   .collection-rail [data-testid="pet-filters"] button,
   .collection-rail [data-testid^="filter-panel-"] button {
     min-height: 32px;
-    font-size: 11px;
+    font-size: clamp(12px, 2.821cqw, 12.1px);
     padding-left: 0.45rem;
     padding-right: 0.45rem;
   }
   .collection-rail [data-testid="pet-filters"] button span,
   .collection-rail [data-testid^="filter-panel-"] button span {
-    font-size: 11px;
+    font-size: clamp(12px, 2.821cqw, 12.1px);
   }
   .collection-rail [data-testid="inventory-row-1"],
   .collection-rail [data-testid="inventory-row-2"] {
@@ -2344,12 +2295,12 @@ html[data-motion='off'] .roco-page-in { animation: none; }
     flex-wrap: nowrap;
   }
   .collection-rail [data-testid="inventory-row-1"] button {
-    font-size: 10px;
+    font-size: clamp(11px, 2.564cqw, 11px);
     padding-left: 0.2rem;
     padding-right: 0.2rem;
   }
   .collection-rail [data-testid="inventory-row-1"] button span {
-    font-size: 10px;
+    font-size: clamp(11px, 2.564cqw, 11px);
   }
   .collection-rail [data-testid="inventory-primary-filters"] {
     gap: 0.25rem;
@@ -2358,17 +2309,17 @@ html[data-motion='off'] .roco-page-in { animation: none; }
   }
   .collection-rail [data-testid="inventory-primary-filters"] button {
     min-height: 34px;
-    font-size: 11px;
+    font-size: clamp(12px, 2.821cqw, 12.1px);
     padding-left: 0.25rem;
     padding-right: 0.25rem;
     gap: 0.15rem;
   }
   .collection-rail [data-testid="inventory-primary-filters"] button span {
-    font-size: 11px;
+    font-size: clamp(12px, 2.821cqw, 12.1px);
   }
   .collection-rail [data-testid^="filter-panel-"] [data-testid^="filter-opt-"] {
     min-height: 30px;
-    font-size: 11px;
+    font-size: clamp(12px, 2.821cqw, 12.1px);
     padding-left: 0.3rem;
     padding-right: 0.3rem;
   }
@@ -2384,13 +2335,13 @@ html[data-motion='off'] .roco-page-in { animation: none; }
   .collection-rail [data-testid="egg-group-match-mode"] button,
   .collection-rail [data-testid="egg-group-match-mode"] > * {
     min-height: 30px;
-    font-size: 10.5px;
+    font-size: clamp(11.5px, 2.692cqw, 11.55px);
     padding-left: 0.25rem;
     padding-right: 0.25rem;
   }
   .collection-rail [data-testid^="filter-nature-group-"] > div > div > button {
     min-height: 30px;
-    font-size: 10.5px;
+    font-size: clamp(11.5px, 2.692cqw, 11.55px);
     padding-left: 0.1rem;
     padding-right: 0.1rem;
   }
@@ -2401,7 +2352,7 @@ html[data-motion='off'] .roco-page-in { animation: none; }
     min-height: 30px;
     padding-left: 0.12rem;
     padding-right: 0.12rem;
-    font-size: 10px;
+    font-size: clamp(11px, 2.564cqw, 11px);
     text-align: center;
     white-space: nowrap;
   }
@@ -2453,7 +2404,7 @@ html[data-motion='off'] .roco-page-in { animation: none; }
   border-radius: 0.5rem;
   background: var(--color-surface);
   color: var(--color-ink-soft);
-  font-size: 12px;
+  font-size: clamp(6.6px, 3.077cqw, 13.2px);
   line-height: 1.4;
   text-align: left;
   text-overflow: ellipsis;
@@ -2480,9 +2431,9 @@ html[data-motion='off'] .roco-page-in { animation: none; }
   justify-content: center;
   min-height: 26px;
   padding: 0 0.4rem;
-  border-radius: 0.4rem;
+  border-radius: 0.375rem;
   color: var(--color-accent-strong);
-  font-size: 11px;
+  font-size: clamp(6.05px, 2.821cqw, 12.1px);
   font-weight: 600;
 }
 
@@ -2532,6 +2483,20 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   .dashboard-main-cards > [data-testid="mother-duo"] > p,
   .dashboard-main-cards > [data-testid="mother-low"] > p {
     grid-column: 1 / -1;
+  }
+}
+
+/* 收集页大横屏：母本卡片整体等比放大 1.5 倍（宽度按放大后的卡宽重新分列，
+   外层槽位定高，卡片只做统一 transform，比例不变）。 */
+@media (orientation: landscape) and (min-width: 1200px) {
+  [data-testid="mother-chain-list"] [data-testid="mother-chain-row"] {
+    height: 156px;
+  }
+  [data-testid="mother-chain-list"] [data-testid="mother-chain-row"] > article {
+    width: calc(100% / 1.5);
+    max-width: none;
+    transform: scale(1.5);
+    transform-origin: top left;
   }
 }
 
@@ -2589,7 +2554,7 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   min-width: 1.9rem;
   height: 1.9rem;
   padding: 0 0.3rem;
-  border-radius: 0.4rem;
+  border-radius: 0.375rem;
   font-size: 0.75rem;
 }
 @media (orientation: landscape) and (max-height: 380px) {
@@ -2637,12 +2602,12 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
     min-width: 0;
     padding-left: 0.2rem;
     padding-right: 0.2rem;
-    font-size: 10px;
+    font-size: clamp(5.5px, 2.564cqw, 11px);
     white-space: nowrap;
   }
   .egg-store-side-filters [data-testid="egg-store-tabs"] > button span {
     margin-left: 1px;
-    font-size: 9px;
+    font-size: clamp(4.95px, 2.308cqw, 9.9px);
   }
   .egg-store-side-filters .egg-store-account-slot {
     flex: 1 1 auto;
@@ -2738,11 +2703,9 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
        短内容页面会被 sticky 的包含块夹回 0，导致同一条标题栏仍差 7px。统一改成 top:0，
        顶部留白全部由下面的 44px 承担。 */
     top: 0;
-    /* 2026-12-19 用户标注：统一五个视图（计划收集 / 集市 / 蛋仓 / 货架 / 订单）
-       右侧标题栏的上边距。以前只有计划收集 / 蛋仓补了 44px，集市 / 货架 / 订单
-       仍是 rail.css 的 0.2rem，切页时右标题会上下跳；现在三个布局统一 44px，
-       五个视图的右标题都落在与主区卡片顶对齐的同一高度。 */
-    padding-top: 44px;
+    /* 2026-12-22 用户口径：移除换蛋页右侧标题栏上方的空白（原统一补的 44px 上边距），
+       五个视图（计划收集 / 集市 / 蛋仓 / 货架 / 订单）标题栏一律贴顶。 */
+    padding-top: 0;
   }
   /* 身份卡回到列顶，与右侧设置列表顶端对齐（2026-12-17 用户标注：设置下移对齐左侧） */
 }
@@ -2760,6 +2723,17 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
     transform-origin: top left;
   }
 }
+
+/* 待标注批量配对：父母卡的声音/身高/体重一行完整显示（AC-B0b） */
+.pending-parent-card .pc-detail { overflow: visible; }
+.pending-parent-card [data-testid="pending-stat-line"] {
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* 待标注右列：蛋卡撑满 2 列网格（复用蛋仓卡的 119px 高度） */
+[data-testid="pending-egg"] [data-testid="egg-stock-card"] { width: 100%; }
 
 /* 2026-12-17 用户标注：蛋仓账号按钮横竖屏统一为「账号名 (x/y)」同一行样式 */
 .egg-store-account {
@@ -2784,12 +2758,12 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: clamp(6.05px, 2.821cqw, 12.1px);
   font-weight: 600;
 }
 .egg-store-account .dashboard-rail-account-count {
   margin-left: 0;
-  font-size: 10px;
+  font-size: clamp(5.5px, 2.564cqw, 11px);
   color: rgb(var(--p-slate-500));
 }
 
@@ -2852,6 +2826,24 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   }
 }
 
+/* 2026-12-22 用户标注（看板 · 母本缺口）：
+   1) 收起右栏时配窝卡区块 nest-summary 去掉外侧边框与阴影（展开态右栏信息卡保留）；
+   2) 宽屏（横屏 ≥1200px 且高度 >600px，与家园页同一口径）收起态配窝卡列表整体放大 1.5 倍；
+      展开态主区较窄、不放大；手机横屏（高度 ≤600px）仍按下方规则维持原尺寸。 */
+main[data-testid="dashboard-page"][data-left-collapsed="true"] [data-testid="nest-summary"] {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+@media (orientation: landscape) and (min-width: 1200px) and (min-height: 601px) {
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="breed-list"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-high"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-duo"],
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll [data-testid="mother-low"] {
+    zoom: 1.5 !important;
+    width: 100% !important;
+  }
+}
+
 /* 2026-12-17 用户口径：手机横屏（<1200px）展开右栏时主区较窄，
    两列按主区实际宽度等分（minmax(0,1fr)），保证一行始终能放下 2+2；
    收起右栏时两列总宽按展开态主区宽度封顶并居中，卡片宽度与展开态一致。 */
@@ -2878,13 +2870,14 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
       空间不足时两列等量轻微收缩，不拉伸卡片、不再行成单列。 */
 @media (orientation: landscape) and (max-height: 600px) {
   main[data-testid="dashboard-page"] {
+    --dashboard-rail-gap: 0.25rem;
     grid-template-columns: minmax(0, 1fr) 22rem 5.6rem;
-    column-gap: 0.25rem;
+    column-gap: var(--dashboard-rail-gap);
     padding-left: 6.8rem;
     padding-right: 0.3rem;
   }
   main[data-testid="dashboard-page"][data-left-collapsed="true"] {
-    grid-template-columns: minmax(0, 1fr) 5.6rem;
+    grid-template-columns: minmax(0, 1fr) 0rem 5.6rem;
   }
   main[data-testid="dashboard-page"][data-left-collapsed="true"] > .dashboard-left {
     right: calc(0.3rem + 5.6rem + 0.25rem);
@@ -2975,12 +2968,12 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
     min-height: 28px;
     padding-left: 0.2rem;
     padding-right: 0.2rem;
-    font-size: 10px;
+    font-size: clamp(5.5px, 2.564cqw, 11px);
     white-space: nowrap;
   }
   .collection-rail [data-testid="inventory-primary-filters"] button span {
     min-width: 0;
-    font-size: 10px;
+    font-size: clamp(5.5px, 2.564cqw, 11px);
     white-space: nowrap;
   }
   .collection-rail [data-testid="inventory-primary-filters"] [data-testid="pet-rarity-filter"] {
@@ -3046,17 +3039,6 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
   opacity: 0.7;
 }
 
-/* 待标注批量配对：父母卡的声音/身高/体重一行完整显示（AC-B0b） */
-.pending-parent-card .pc-detail { overflow: visible; }
-.pending-parent-card [data-testid="pending-stat-line"] {
-  white-space: nowrap;
-  overflow: visible;
-  text-overflow: clip;
-}
-
-/* 待标注右列：蛋卡撑满 2 列网格（复用蛋仓卡的 119px 高度） */
-[data-testid="pending-egg"] [data-testid="egg-stock-card"] { width: 100%; }
-
 /* ==========================================================================
    全局动效（2026-12-18 ANIM1，原型 docs/preview/全局动效原型-2026-12-18.html）
    只动 transform / opacity；二级卡 collapse 破例动 clip-path。
@@ -3120,30 +3102,52 @@ button:not(:disabled):not([aria-disabled="true"]):active,
   scale: 1;
   transform: translateY(2px);
 }
-/* 液态玻璃表面：按下 scale .98 + 高光显形（其余材质保持普通按压） */
+/* 液态玻璃表面：按下 scale .98（其余材质保持普通按压；高光由 --surface-shadow 内高光承担） */
 html[data-material='glass'] :is(button, [role="button"], .roco-press, .press):is(.surface, [data-surface]):active {
   scale: .98;
   transform: none;
-}
-html[data-material='glass'] :is(button, [role="button"], .roco-press, .press):is(.surface, [data-surface])::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--surface-sheen);
-  opacity: 0;
-  transition: opacity var(--mo-press) var(--ease);
-  pointer-events: none;
-  z-index: 1;
-}
-html[data-material='glass'] :is(button, [role="button"], .roco-press, .press):is(.surface, [data-surface]):active::before {
-  opacity: 1;
 }
 /* 关闭动效：按下不位移（scale / transform 归零），::after 遮罩仍在、即时显形 */
 html[data-motion='off'] :is(button, [role="button"], .roco-press, .press, .press-text, .press-thick):active {
   scale: 1 !important;
   transform: none !important;
 }
+
+/* 组件级动效开关（2026-12-22 用户口径「可选可关」）：<html data-motion-off="button modal …">
+   关掉哪个组件就只停哪一类的动效，其余照常；总档关闭仍由 html[data-motion='off'] 兜底。 */
+/* ① 按钮：按下不缩放不下沉，遮罩即时显形，颜色过渡一并去掉。 */
+html[data-motion-off~='button'] :is(button, [role="button"], .roco-press, .press) {
+  transition-duration: 1ms;
+}
+html[data-motion-off~='button'] :is(button, [role="button"], .roco-press, .press)::after,
+html[data-motion-off~='button'] :is(button, [role="button"], .roco-press, .press)::before {
+  transition-duration: 1ms;
+}
+html[data-motion-off~='button'] :is(button, [role="button"], .roco-press, .press, .press-text, .press-thick):active {
+  scale: 1 !important;
+  transform: none !important;
+}
+html[data-motion-off~='button'] [role="switch"] span {
+  transition-duration: 1ms;
+}
+/* ② 导航栏：切页方向转场不播动画（页面直接切换）。 */
+html[data-motion-off~='navbar'] .roco-page-in {
+  animation: none;
+}
+/* ③ 下拉框：选项面板展开时的淡入上浮；关掉即无动画。 */
+@keyframes roco-dropdown-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.98); }
+  to   { opacity: 1; transform: none; }
+}
+.roco-dropdown-panel {
+  animation: roco-dropdown-in var(--mo-base) var(--mo-ease) backwards;
+  transform-origin: top center;
+}
+html[data-motion-off~='dropdown'] .roco-dropdown-panel {
+  animation: none;
+}
+/* 弹窗（modal）、搜索框（search）、滑块（slider）、页面页签（pageTab）在各自组件内消费
+   componentMotionMs / data-motion-off：ModalSurface、useSearchBarExpand、useSlidingHighlight。 */
 
 /* ③ 展开组卡时新追加的子卡 stagger（如蛋仓点开组卡后的子卡 / 覆盖度展开明细）；
    只给「新增」节点挂 .roco-stagger-enter，已有卡片不重播。
@@ -3193,6 +3197,18 @@ html[data-motion='soft'] .roco-collapse-body {
 html[data-motion='off'] .roco-collapse-body {
   transition: none;
   transform: none;
+}
+
+/* 2026-12-22 参考动廊新增的组件级开关（data-motion-off）：卡片错峰 / 展开收起 / 滚动堆叠。 */
+html[data-motion-off~='stagger'] .roco-stagger-enter {
+  animation: none;
+}
+html[data-motion-off~='collapse'] .roco-collapse-body {
+  transition: none;
+  transform: none;
+}
+html[data-motion-off~='stack'] .sc-list.sc-focus > * {
+  transition: none;
 }
 
 /* ==========================================================================
@@ -3285,32 +3301,32 @@ html[data-motion='off'] .roco-collapse-body {
 }
 @container (max-width: 380px) {
   .duo-cards [data-testid="breed-pet-card"] {
-    padding: 3px;
+    padding: 1cqw;
   }
   .duo-cards [data-testid="pair-card-header"] {
-    left: 3px;
-    right: 3px;
-    top: 3px;
+    left: 1cqw;
+    right: 1cqw;
+    top: 1cqw;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0;
   }
   .duo-cards [data-testid="pair-card-header"] > div:first-child > span:not([data-testid="breed-pet-medals"]) {
-    padding: 0 2px;
-    font-size: 8.5px;
-    line-height: 11px;
+    padding: 0 0.67cqw;
+    font-size: 2.83cqw;
+    line-height: 3.67cqw;
   }
   .duo-cards [data-testid="pair-card-header"] > div:last-child {
-    font-size: 9px;
-    line-height: 11px;
+    font-size: 3cqw;
+    line-height: 3.67cqw;
   }
   .duo-cards [data-testid="pair-card-header"] > div:last-child > span {
-    font-size: 9px;
-    line-height: 11px;
+    font-size: 3cqw;
+    line-height: 3.67cqw;
   }
   .duo-cards [data-testid="pair-card-header"] > div:last-child > span:first-child > span:last-child {
-    padding: 0 2px;
-    font-size: 9px;
-    line-height: 10px;
+    padding: 0 0.67cqw;
+    font-size: 3cqw;
+    line-height: 3.33cqw;
   }
   .duo-cards [data-testid="breed-pet-card"] > div {
     top: 7px;
@@ -3323,13 +3339,13 @@ html[data-motion='off'] .roco-collapse-body {
   }
   .duo-cards [data-testid="breed-pet-card"] > h4 {
     top: 53px;
-    font-size: 10px;
-    line-height: 13px;
+    font-size: 3.33cqw;
+    line-height: 4.33cqw;
   }
   .duo-cards [data-testid="breed-pet-card"] > p {
     top: 70px;
-    font-size: 9px;
-    line-height: 12px;
+    font-size: 3cqw;
+    line-height: 4cqw;
   }
 }
 
@@ -3337,19 +3353,19 @@ html[data-motion='off'] .roco-collapse-body {
    个体三维（最多三项，如「生命+9 魔防+9 速度+10」）比账号名长，只在这一处把底注第一行收小一号，
    让三项在 ~90~101px 的竖屏三卡行里能一行放下；下方盒位保持原字号。 */
 .duo-cards .pet-card-portrait .pc-acc {
-  font-size: 7.5px;
+  font-size: clamp(4px, 9.8cqw, 10px);
   line-height: 1.3;
   letter-spacing: -0.2px;
 }
 @container (max-width: 300px) {
   .duo-cards .pet-card-portrait .pc-acc {
-    font-size: 6.8px;
+    font-size: clamp(4px, 8.89cqw, 9px);
     letter-spacing: -0.25px;
   }
 }
 @container (max-width: 260px) {
   .duo-cards .pet-card-portrait .pc-acc {
-    font-size: 5.8px;
+    font-size: clamp(4px, 7.58cqw, 8px);
     letter-spacing: -0.3px;
   }
 }
@@ -3364,32 +3380,393 @@ html[data-motion='off'] .roco-collapse-body {
   .duo-heads [data-testid="mother-pairing-head"],
   .duo-heads [data-testid="mother-task-head"],
   .duo-heads [data-testid="pairing-head"] {
-    gap: 2px;
+    gap: 0.67cqw;
   }
   .duo-heads .md-nature-chip {
-    padding-left: 2px;
-    padding-right: 2px;
-    font-size: 8.5px;
+    padding-left: 0.67cqw;
+    padding-right: 0.67cqw;
+    font-size: 2.83cqw;
   }
   .duo-heads .md-voice-db,
   .duo-heads .md-total {
-    font-size: 8.5px;
+    font-size: 2.83cqw;
   }
 }
 @container (max-width: 300px) {
   .duo-heads [data-testid="mother-pairing-head"],
   .duo-heads [data-testid="mother-task-head"],
   .duo-heads [data-testid="pairing-head"] {
-    gap: 1px;
+    gap: 0.33cqw;
   }
   .duo-heads .md-nature-chip {
-    padding-left: 1px;
-    padding-right: 1px;
-    font-size: 7px;
+    padding-left: 0.33cqw;
+    padding-right: 0.33cqw;
+    font-size: 2.33cqw;
   }
   .duo-heads .md-voice-db,
   .duo-heads .md-total {
-    font-size: 7px;
+    font-size: 2.33cqw;
+  }
+}
+
+/* ==========================================================================
+   GLOBALCQW 2026-12-19：Tailwind 任意字号统一 cqw clamp（卡片之外全站）
+   口径：N px → clamp(N*0.55px, N/390*100 cqw, N*1.1px)，基准宽 390。
+   本层放在 utilities 之后，覆盖 src/ 下 620 处（558 text + 62 leading）text-[Npx] / leading-[Npx] 的生效值；
+   不改 tsx 类名（测试断言保持），卡片自身的 .pet-card-portrait / .pet-card-inventory /
+   .sim-card / .duo-* 选择器特异性 (0,2,0)+ 更高，仍由 portcqw 的 cqw 规则接管。
+    CQWRED 2026-12-19：每条 clamp 外包 var(--cardfont-*，原 clamp) 保留（卡外成果不变）。
+    卡内卡族把同名变量重定义为卡宽 cqw（下方三块），裸 text-[Npx] 由卡族 cqw 接管，
+    不再用固定 px 兜底；卡族自身 cqw 规则特异性更高，照旧生效，不被本层覆盖。
+   ========================================================================== */
+.text-\[6px\] { font-size: var(--cardfont-fs-6, clamp(3.3px, 1.538cqw, 6.6px)); }
+.text-\[7px\] { font-size: var(--cardfont-fs-7, clamp(3.85px, 1.795cqw, 7.7px)); }
+.text-\[8px\] { font-size: var(--cardfont-fs-8, clamp(4.4px, 2.051cqw, 8.8px)); }
+.text-\[8\.5px\] { font-size: var(--cardfont-fs-8-5, clamp(4.675px, 2.179cqw, 9.35px)); }
+.text-\[9px\] { font-size: var(--cardfont-fs-9, clamp(4.95px, 2.308cqw, 9.9px)); }
+.text-\[9\.5px\] { font-size: var(--cardfont-fs-9-5, clamp(5.225px, 2.436cqw, 10.45px)); }
+.text-\[10px\] { font-size: var(--cardfont-fs-10, clamp(5.5px, 2.564cqw, 11px)); }
+.text-\[10\.5px\] { font-size: var(--cardfont-fs-10-5, clamp(5.775px, 2.692cqw, 11.55px)); }
+.text-\[11px\] { font-size: var(--cardfont-fs-11, clamp(6.05px, 2.821cqw, 12.1px)); }
+.text-\[11\.5px\] { font-size: var(--cardfont-fs-11-5, clamp(6.325px, 2.949cqw, 12.65px)); }
+.text-\[12px\] { font-size: var(--cardfont-fs-12, clamp(6.6px, 3.077cqw, 13.2px)); }
+.text-\[12\.5px\] { font-size: var(--cardfont-fs-12-5, clamp(6.875px, 3.205cqw, 13.75px)); }
+.text-\[13px\] { font-size: var(--cardfont-fs-13, clamp(7.15px, 3.333cqw, 14.3px)); }
+.text-\[14px\] { font-size: var(--cardfont-fs-14, clamp(7.7px, 3.59cqw, 15.4px)); }
+.text-\[15px\] { font-size: var(--cardfont-fs-15, clamp(8.25px, 3.846cqw, 16.5px)); }
+.text-\[16px\] { font-size: var(--cardfont-fs-16, clamp(8.8px, 4.103cqw, 17.6px)); }
+.text-\[17px\] { font-size: var(--cardfont-fs-17, clamp(9.35px, 4.359cqw, 18.7px)); }
+.text-\[22px\] { font-size: var(--cardfont-fs-22, clamp(12.1px, 5.641cqw, 24.2px)); }
+.text-\[24px\] { font-size: var(--cardfont-fs-24, clamp(13.2px, 6.154cqw, 26.4px)); }
+.text-\[30px\] { font-size: var(--cardfont-fs-30, clamp(16.5px, 7.692cqw, 33px)); }
+.leading-\[7px\] { line-height: var(--cardfont-lh-7, clamp(3.85px, 1.795cqw, 7.7px)); }
+.leading-\[8px\] { line-height: var(--cardfont-lh-8, clamp(4.4px, 2.051cqw, 8.8px)); }
+.leading-\[10px\] { line-height: var(--cardfont-lh-10, clamp(5.5px, 2.564cqw, 11px)); }
+.leading-\[11px\] { line-height: var(--cardfont-lh-11, clamp(6.05px, 2.821cqw, 12.1px)); }
+.leading-\[12px\] { line-height: var(--cardfont-lh-12, clamp(6.6px, 3.077cqw, 13.2px)); }
+.leading-\[13px\] { line-height: var(--cardfont-lh-13, clamp(7.15px, 3.333cqw, 14.3px)); }
+.leading-\[14px\] { line-height: var(--cardfont-lh-14, clamp(7.7px, 3.59cqw, 15.4px)); }
+.leading-\[15px\] { line-height: var(--cardfont-lh-15, clamp(8.25px, 3.846cqw, 16.5px)); }
+.leading-\[16px\] { line-height: var(--cardfont-lh-16, clamp(8.8px, 4.103cqw, 17.6px)); }
+.leading-\[18px\] { line-height: var(--cardfont-lh-18, clamp(9.9px, 4.615cqw, 19.8px)); }
+
+/* CQWRED 2026-12-19：卡内裸 text-[Npx] 由卡族 cqw 变量接管（CARDFONT 固定 px 兜底已移除）。
+   30 条全局覆盖层仍用 var() 回退到卡外原 clamp，卡外成果不变；卡族把同名变量重定义为 cqw。
+   竖屏 content 76.5px / 横屏 71.6px / 一公二母容器 300px；较小档算回 HEAD 原 px。 */
+/* 其它卡（仿真背包 / 通用 article）保持 CARDFONT 已确认的固定 px 口径，不改布局。 */
+/* 母本卡行也是 inline-size 查询容器：不在这里兜底的话，裸 text-[Npx] 的 cqw 会按 85px 卡宽
+   算出 5px 左右的小字并发虚。母本卡沿用改前固定 px 口径。 */
+.sim-card, .sim-std-card, [data-testid="pet-list-items"] > li > article,
+[data-testid="mother-chain-row"] {
+  --cardfont-fs-6: 6px;
+  --cardfont-fs-7: 7px;
+  --cardfont-fs-8: 8px;
+  --cardfont-fs-8-5: 8.5px;
+  --cardfont-fs-9: 9px;
+  --cardfont-fs-9-5: 9.5px;
+  --cardfont-fs-10: 10px;
+  --cardfont-fs-10-5: 10.5px;
+  --cardfont-fs-11: 11px;
+  --cardfont-fs-11-5: 11.5px;
+  --cardfont-fs-12: 12px;
+  --cardfont-fs-12-5: 12.5px;
+  --cardfont-fs-13: 13px;
+  --cardfont-fs-14: 14px;
+  --cardfont-fs-15: 15px;
+  --cardfont-fs-16: 16px;
+  --cardfont-fs-17: 17px;
+  --cardfont-fs-22: 22px;
+  --cardfont-fs-24: 24px;
+  --cardfont-fs-30: 30px;
+  --cardfont-lh-7: 7px;
+  --cardfont-lh-8: 8px;
+  --cardfont-lh-10: 10px;
+  --cardfont-lh-11: 11px;
+  --cardfont-lh-12: 12px;
+  --cardfont-lh-13: 13px;
+  --cardfont-lh-14: 14px;
+  --cardfont-lh-15: 15px;
+  --cardfont-lh-16: 16px;
+  --cardfont-lh-18: 18px;
+}
+
+.pet-card-portrait {
+  --cardfont-fs-6: 6px;
+  --cardfont-fs-7: 7px;
+  --cardfont-fs-8: 8px;
+  --cardfont-fs-8-5: 8.5px;
+  --cardfont-fs-9: 9px;
+  --cardfont-fs-9-5: 9.5px;
+  --cardfont-fs-10: 10px;
+  --cardfont-fs-10-5: 10.5px;
+  --cardfont-fs-11: 11px;
+  --cardfont-fs-11-5: 11.5px;
+  --cardfont-fs-12: 12px;
+  --cardfont-fs-12-5: 12.5px;
+  --cardfont-fs-13: 13px;
+  --cardfont-fs-14: 14px;
+  --cardfont-fs-15: 15px;
+  --cardfont-fs-16: 16px;
+  --cardfont-fs-17: 17px;
+  --cardfont-fs-22: 22px;
+  --cardfont-fs-24: 24px;
+  --cardfont-fs-30: 30px;
+  --cardfont-lh-7: 7px;
+  --cardfont-lh-8: 8px;
+  --cardfont-lh-10: 10px;
+  --cardfont-lh-11: 11px;
+  --cardfont-lh-12: 12px;
+  --cardfont-lh-13: 13px;
+  --cardfont-lh-14: 14px;
+  --cardfont-lh-15: 15px;
+  --cardfont-lh-16: 16px;
+  --cardfont-lh-18: 18px;
+}
+
+.pet-card-inventory {
+  --cardfont-fs-6: 6px;
+  --cardfont-fs-7: 7px;
+  --cardfont-fs-8: 8px;
+  --cardfont-fs-8-5: 8.5px;
+  --cardfont-fs-9: 9px;
+  --cardfont-fs-9-5: 9.5px;
+  --cardfont-fs-10: 10px;
+  --cardfont-fs-10-5: 10.5px;
+  --cardfont-fs-11: 11px;
+  --cardfont-fs-11-5: 11.5px;
+  --cardfont-fs-12: 12px;
+  --cardfont-fs-12-5: 12.5px;
+  --cardfont-fs-13: 13px;
+  --cardfont-fs-14: 14px;
+  --cardfont-fs-15: 15px;
+  --cardfont-fs-16: 16px;
+  --cardfont-fs-17: 17px;
+  --cardfont-fs-22: 22px;
+  --cardfont-fs-24: 24px;
+  --cardfont-fs-30: 30px;
+  --cardfont-lh-7: 7px;
+  --cardfont-lh-8: 8px;
+  --cardfont-lh-10: 10px;
+  --cardfont-lh-11: 11px;
+  --cardfont-lh-12: 12px;
+  --cardfont-lh-13: 13px;
+  --cardfont-lh-14: 14px;
+  --cardfont-lh-15: 15px;
+  --cardfont-lh-16: 16px;
+  --cardfont-lh-18: 18px;
+}
+
+.duo-cards, .duo-card {
+  --cardfont-fs-6: 2cqw;
+  --cardfont-fs-7: 2.33cqw;
+  --cardfont-fs-8: 2.67cqw;
+  --cardfont-fs-8-5: 2.83cqw;
+  --cardfont-fs-9: 3cqw;
+  --cardfont-fs-9-5: 3.17cqw;
+  --cardfont-fs-10: 3.33cqw;
+  --cardfont-fs-10-5: 3.5cqw;
+  --cardfont-fs-11: 3.67cqw;
+  --cardfont-fs-11-5: 3.83cqw;
+  --cardfont-fs-12: 4cqw;
+  --cardfont-fs-12-5: 4.17cqw;
+  --cardfont-fs-13: 4.33cqw;
+  --cardfont-fs-14: 4.67cqw;
+  --cardfont-fs-15: 5cqw;
+  --cardfont-fs-16: 5.33cqw;
+  --cardfont-fs-17: 5.67cqw;
+  --cardfont-fs-22: 7.33cqw;
+  --cardfont-fs-24: 8cqw;
+  --cardfont-fs-30: 10cqw;
+  --cardfont-lh-7: 2.33cqw;
+  --cardfont-lh-8: 2.67cqw;
+  --cardfont-lh-10: 3.33cqw;
+  --cardfont-lh-11: 3.67cqw;
+  --cardfont-lh-12: 4cqw;
+  --cardfont-lh-13: 4.33cqw;
+  --cardfont-lh-14: 4.67cqw;
+  --cardfont-lh-15: 5cqw;
+  --cardfont-lh-16: 5.33cqw;
+  --cardfont-lh-18: 6cqw;
+}
+
+/* REGRESS 2026-12-19：筛选行「重置」字号固定 10px（改前值），不随全局 cqw clamp 放大到 11px。
+   配合 FilterPanel / MyPets 筛选行的 flex-nowrap，保证重置仍在第一行；其余 cqw 字号成果不变。 */
+[data-testid="pet-filters-reset"] { font-size: 10px; }
+
+/* REGRESS 2026-12-19（第 5 条）：母本页蛋组标题组名不省略——去掉 truncate，
+   组名字号仍走 cqw clamp，但 max 收回改前 12px（原 meta 档），避免放大到 13.2px 挤掉组名。
+   N/N 与「本组暂无推荐性格数据」保持原样靠右不换行。 */
+[data-testid^="mother-group-title-"] > span:first-child {
+  font-size: clamp(6.6px, 3.077cqw, 12px);
+}
+
+/* ==========================================================================
+   精灵背包横屏卡（2026-12-20）：复用仿真背包展开态标准信息卡（.sim-std-card）
+   - 结构 / 配色 / 圆角 / 上下位置沿用 sim-std-* 同一套类与百分比；
+   - 字号、图标改成 cqw（跟卡宽等比；clamp 上下限比照仿真背包卡）；
+   - 卡片底部新增账号名 + 盒位（N盒N行N列）一行。
+   - 仅横屏使用；竖屏四列与竖屏三列继续走原来的 PetCardPortrait / PetCard。
+   ========================================================================== */
+/* 列表项 article 的旧规则是 inline-size；这里必须以更高优先级恢复 size，cqh 才按卡高计算。 */
+[data-testid="pet-list-items"] > li > article.pet-card-std {
+  container-type: size;
+  text-align: center;
+}
+.pet-card-std .sim-std-avatar {
+  width: min(60cqw, 55cqh);
+  height: min(60cqw, 55cqh);
+  top: 1%;
+}
+.pet-card-std .sim-std-avatar img,
+.pet-card-std .sim-std-avatar > span {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+/* FIXRAIL1 2026-12-20：下限抬到接近上限的可用尺寸（原 4.8~6.5px 在 844 展开 5 列窄卡只剩 7~10px）；
+   cqw 首选值与上限不变，卡再宽仍按卡宽等比放大到上限。 */
+.pet-card-std .sim-std-no {
+  font-size: clamp(8.5px, 9.5cqw, 10px);
+}
+.pet-card-std .sim-std-eggs {
+  font-size: clamp(8.5px, 9.5cqw, 10px);
+}
+.pet-card-std .sim-std-nature {
+  font-size: clamp(9.5px, 10.5cqw, 11px);
+}
+.pet-card-std .sim-std-medals {
+  font-size: clamp(9.5px, 10.5cqw, 11px);
+}
+.pet-card-std .sim-std-medals img {
+  width: 1.5em;
+  height: 1.5em;
+}
+.pet-card-std .sim-std-db {
+  font-size: clamp(9.5px, 10.5cqw, 11px);
+}
+.pet-card-std .sim-std-name {
+  top: 62%;
+  font-size: clamp(12px, 13cqw, 13px);
+}
+.pet-card-std .sim-std-details {
+  top: 78.5%;
+  font-size: clamp(9.5px, 11cqw, 10px);
+}
+.pet-card-std .sim-std-owner {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  top: 90.4%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
+  max-width: 96%;
+  overflow: hidden;
+  white-space: nowrap;
+  color: rgb(var(--p-slate-500));
+  font-size: clamp(8px, 8.5cqw, 8.5px);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.pet-card-std .sim-std-account {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pet-card-std .sim-std-box {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+/* 窄横屏卡的蛋组标签不能照搬仿真卡左侧竖排：83px 宽的卡里会盖住居中的精灵头像。
+   窄卡与图鉴号共用左上角的位置，编号隐藏时改为单行横排蛋组。
+   FIXRAIL1 2026-12-20：两枚三字蛋组在 83.9px 卡里只有约 46px 可用（46.2px 为基线排版宽度）。
+   字号下限只能到 7.5px 并去掉徽章左右内边距：3 字 ×7.5px=22.5px，两枚 +1.5px 间距 = 46.5px，
+   刚好落在预算内；下限再高（如 8px）两枚都会被省略成「机…」。单枚徽章随卡宽放大到 8.5px 上限。 */
+@container (max-width: 150px) {
+  .pet-card-std .sim-std-eggs {
+    top: 2%;
+    left: 3%;
+    max-width: 58%;
+    flex-direction: row;
+    align-items: center;
+    gap: 1.5px;
+    overflow: hidden;
+    font-size: clamp(7.5px, 8cqw, 8.5px);
+  }
+  .pet-card-std .sim-std-eggs > span {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+  }
+}
+/* 手机横屏被侧栏 / 筛选区挤到不足 36px 的极窄卡：账号与盒位上下排，避免盒位把账号压没。 */
+@container (max-width: 36px) {
+  .pet-card-std .sim-std-owner {
+    top: 87.8%;
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.05;
+  }
+}
+
+/* 2026-12-20 竖屏筛选头三行：第一行三组显示开关三等分，窄屏仍保持同一行。 */
+[data-testid="inventory-portrait-header"] {
+  width: 100%;
+  min-width: 0;
+}
+[data-testid="inventory-portrait-row-1"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0.25rem;
+}
+[data-testid="inventory-portrait-row-1"] > * {
+  width: 100%;
+  min-width: 0;
+}
+[data-testid="inventory-portrait-row-1"] > div > span {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}
+[data-testid="inventory-portrait-row-1"] button {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+}
+[data-testid="inventory-portrait-row-2"] > [data-testid="pet-filters-reset"] {
+  margin-left: auto;
+}
+[data-testid="inventory-portrait-header"] [data-testid="inventory-primary-filters"] {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+[data-testid="inventory-portrait-header"] [data-testid="inventory-primary-filters"] > div:last-child {
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+}
+@media (max-width: 295px) {
+  [data-testid="inventory-portrait-row-1"] button {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  [data-testid="inventory-portrait-header"] [data-testid="inventory-primary-filters"] > button,
+  [data-testid="inventory-portrait-header"] [data-testid^="filter-tile-"] {
+    gap: 2px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  [data-testid="inventory-portrait-header"] [data-testid^="filter-tile-"] > span:last-child {
+    gap: 2px;
   }
 }
 
@@ -3423,14 +3800,14 @@ html[data-motion='off'] .roco-collapse-body {
   grid-template-columns: 1fr 1fr;
   gap: 3px;
   padding: 2px;
-  border-radius: 11px;
+  border-radius: 0.75rem;
   background: #e9eef4;
   flex: 0 0 auto;
 }
 .sv4-sub-tabs button {
   min-height: 38px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 0.5rem;
   background: transparent;
   color: #64748b;
   font-size: 12px;
@@ -3471,7 +3848,7 @@ html[data-motion='off'] .roco-collapse-body {
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid #e2e8f0;
-  border-radius: 9px;
+  border-radius: 0.5rem;
   background: #fff;
   color: #475569;
   font-size: 11.5px;
@@ -3567,7 +3944,7 @@ html[data-motion='off'] .roco-collapse-body {
   min-height: 28px;
   padding: 0 8px;
   border: 1px solid #fde68a;
-  border-radius: 9px;
+  border-radius: 0.5rem;
   background: #fffbeb;
   color: #92400e;
   font-size: 10.5px;
@@ -3783,7 +4160,7 @@ html[data-motion='off'] .roco-collapse-body {
   min-height: 36px;
   padding: 0 4px;
   font-size: 11.5px;
-  border-radius: 9px;
+  border-radius: 0.5rem;
 }
 .sv4-wh-tools {
   display: flex;
@@ -3798,7 +4175,7 @@ html[data-motion='off'] .roco-collapse-body {
   min-height: 36px;
   padding: 0;
   font-size: 11.5px;
-  border-radius: 9px;
+  border-radius: 0.5rem;
   letter-spacing: 0;
 }
 .sv4-search-box {
@@ -3810,7 +4187,7 @@ html[data-motion='off'] .roco-collapse-body {
   width: 100%;
   height: 36px;
   border: 1px solid #e2e8f0;
-  border-radius: 9px;
+  border-radius: 0.5rem;
   background: #fff;
   padding: 0 26px 0 9px;
   color: #334155;
@@ -3889,7 +4266,7 @@ html[data-motion='off'] .roco-collapse-body {
   align-items: center;
   min-width: 0;
   border: 1px solid #e2e8f0;
-  border-radius: 11px;
+  border-radius: 0.75rem;
   background: #fff;
   padding: 5px 6px 5px 1px;
   cursor: pointer;
@@ -3909,13 +4286,13 @@ html[data-motion='off'] .roco-collapse-body {
   padding: 0;
   display: grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 0.5rem;
 }
 .sv4-check-btn .sv4-box {
   width: 22px;
   height: 22px;
   border: 1.5px solid #cbd5e1;
-  border-radius: 7px;
+  border-radius: 0.5rem;
   background: #fff;
   display: grid;
   place-items: center;
@@ -4008,7 +4385,7 @@ html[data-motion='off'] .roco-collapse-body {
   min-width: 48px;
   padding: 0 11px;
   font-size: 11.5px;
-  border-radius: 9px;
+  border-radius: 0.5rem;
   flex: 0 0 auto;
 }
 .sv4-stock-footnote {
@@ -4018,7 +4395,7 @@ html[data-motion='off'] .roco-collapse-body {
   gap: 4px;
   padding: 1px 4px 1px 8px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 0.75rem;
   background: #fff;
   font-size: 10px;
   line-height: 1.4;
@@ -4040,7 +4417,7 @@ html[data-motion='off'] .roco-collapse-body {
   gap: 6px;
   padding: 24px 16px 22px;
   border: 1px dashed #cbd5e1;
-  border-radius: 14px;
+  border-radius: 1rem;
   background: #fff;
 }
 .sv4-empty-ico {
@@ -4087,7 +4464,7 @@ html[data-motion='off'] .roco-collapse-body {
   margin: 0 10px 10px;
   padding: 6px 7px 6px 12px;
   border: 1px solid #a7f3d0;
-  border-radius: 13px;
+  border-radius: 0.75rem;
   background: #fff;
   box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.08);
 }
@@ -4142,7 +4519,7 @@ html[data-motion='off'] .roco-collapse-body {
   overflow: hidden;
   background: #fff;
   border: 1px solid #e2e8f0;
-  border-radius: 18px;
+  border-radius: 1rem;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
   outline: none;
 }
@@ -4316,7 +4693,7 @@ html[data-motion='off'] .roco-collapse-body {
 .sv4-dt-trust-note {
   margin: 3px 0 0;
   padding: 5px 7px;
-  border-radius: 7px;
+  border-radius: 0.5rem;
   background: #eff6ff;
   border: 1px solid #dbeafe;
   color: #1e40af;
@@ -4345,7 +4722,7 @@ html[data-motion='off'] .roco-collapse-body {
 .sv4-dt-parent {
   min-width: 0;
   border: 1px solid #f1f5f9;
-  border-radius: 9px;
+  border-radius: 0.5rem;
   background: #f8fafc;
   padding: 6px 7px;
   display: flex;
@@ -4365,7 +4742,7 @@ html[data-motion='off'] .roco-collapse-body {
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: 0.375rem;
   font-size: 9.5px;
   font-weight: 700;
   line-height: 1;
@@ -4440,7 +4817,7 @@ html[data-motion='off'] .roco-collapse-body {
   flex: 1;
   min-height: 44px;
   font-size: 12.5px;
-  border-radius: 10px;
+  border-radius: 0.75rem;
 }
 .sv4-sheet-mask {
   position: fixed;
@@ -4461,7 +4838,7 @@ html[data-motion='off'] .roco-collapse-body {
   max-width: 448px;
   max-height: 86dvh;
   overflow-y: auto;
-  border-radius: 18px 18px 0 0;
+  border-radius: 1rem 1rem 0 0;
   background: #fff;
   padding: 10px 14px 14px;
   box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.2);
@@ -4513,7 +4890,7 @@ html[data-motion='off'] .roco-collapse-body {
   margin-top: 8px;
   padding: 7px 8px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 0.75rem;
   background: #f8fafc;
 }
 .sv4-sheet-mini {
@@ -4576,7 +4953,7 @@ html[data-motion='off'] .roco-collapse-body {
   align-items: center;
   height: 44px;
   border: 1.5px solid #cbd5e1;
-  border-radius: 10px;
+  border-radius: 0.75rem;
   padding: 0 11px;
   background: #fff;
   gap: 6px;
@@ -4633,7 +5010,7 @@ html[data-motion='off'] .roco-collapse-body {
 .sv4-price-error {
   margin: 7px 1px 0;
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: 0.5rem;
   background: #fff1f2;
   color: #be123c;
   font-size: 10.5px;
@@ -4703,6 +5080,11 @@ html[data-motion='soft'] .roco-skeleton-label,
 html[data-motion='off'] .roco-skeleton-label {
   display: inline;
 }
+/* 组件级开关「加载流光」关掉：占位条静止为纯色，不显示加载中文案（只停扫光）。 */
+html[data-motion-off~='skeleton'] .roco-skeleton-bar {
+  animation: none;
+  background-image: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .roco-skeleton-bar { animation: none; background-image: none; }
   .roco-skeleton-label { display: inline; }
@@ -4722,6 +5104,42 @@ html[data-motion='off'] *::after {
   transition-duration: 1ms !important;
   transition-delay: 0ms !important;
   scroll-behavior: auto !important;
+}
+
+/* 2026-12-22 用户口径：桌面/横屏筛选栏（非手机紧凑三行）第一行改为「百分比/数值 ｜ 编号/蛋组」，
+   并修复第三行身高按钮被 width:100% 撑满、把性格/蛋组挤成 10px 的问题。 */
+@media (orientation: landscape) {
+  .inventory-filter-only [data-testid="inventory-portrait-row-1"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inventory-filter-only [data-testid="inventory-portrait-row-1"] [data-testid="card-size-display"] {
+    display: flex !important;
+  }
+  /* 2026-12-22 用户口径：身高 / 性格 / 蛋组 三个入口等分一行。
+     桌面横屏的筛选头里，性格+蛋组包在同一个手风琴容器内；这里把容器和内部网格
+     设为 display:contents，让三个瓦片直接成为三列等宽网格的子项。 */
+  [data-testid="inventory-portrait-header"] [data-testid="inventory-primary-filters"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  [data-testid="inventory-portrait-header"] [data-testid="inventory-primary-filters"] > button {
+    width: 100%;
+    min-width: 0;
+  }
+  [data-testid="inventory-portrait-header"] [data-testid="inventory-primary-filters"] > div:last-child,
+  [data-testid="inventory-portrait-header"] [data-testid="inventory-primary-filters"] > div:last-child > div:first-child {
+    display: contents;
+  }
+}
+
+/* 2026-12-22：桌面/横屏筛选栏的浮窗沿用「left:0;right:0」贴满筛选栏，
+   但组件仍带竖屏的 -translate-x-1/2，导致整体左移半个栏宽、左侧被 overflow:hidden 裁掉；
+   横屏下取消该位移，浮窗与筛选栏左缘对齐。 */
+@media (orientation: landscape) {
+  .collection-rail [data-testid^="filter-panel-"] {
+    transform: none;
+  }
 }
 
 /* 滚动翻页（Scroll page turn）：仿真背包多页横向滚动区（左右滑动/左右方向键翻页）。
@@ -4865,4 +5283,146 @@ html[data-motion='off'] *::after {
 .blinds-content [data-blinds-flipping="true"] {
   visibility: hidden;
   opacity: 0;
+}
+
+/* ==========================================================================
+   动效分类扩充（2026-12-22，参考动廊 donglang.linter.top 的效果分类）
+   每类动效各自受 html[data-motion-off~='<id>'] 开关控制（设置 → 动效 → 组件动效），
+   总档「关闭」时全局兜底规则已把时长压到 1ms；这里另外在关闭态直接隐藏装饰性动效。
+   ========================================================================== */
+
+/* —— 点击与反馈 · 点击涟漪（脚本见 src/ui/primitives/useGlobalMotionEffects.ts） —— */
+.roco-ripple {
+  position: fixed;
+  z-index: 9999;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-accent-strong) 34%, transparent) 0%,
+    transparent 70%
+  );
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0.5;
+  animation: roco-ripple-out 560ms var(--mo-ease) forwards;
+}
+@keyframes roco-ripple-out {
+  from {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.5;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+html[data-motion-off~='ripple'] .roco-ripple,
+html[data-motion='off'] .roco-ripple {
+  display: none;
+  animation: none;
+}
+
+/* —— 点击与反馈 · 抖动提示：错误 / 警示条出现时左右抖几下 —— */
+@keyframes roco-shake-x {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-5px); }
+  30% { transform: translateX(5px); }
+  45% { transform: translateX(-4px); }
+  60% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+  90% { transform: translateX(2px); }
+}
+html:not([data-motion-off~='shake']):not([data-motion='off']) [role='alert'] {
+  animation: roco-shake-x 360ms ease-in-out 1;
+}
+html[data-motion='soft']:not([data-motion-off~='shake']) [role='alert'] {
+  animation-duration: 240ms;
+}
+
+/* —— 悬停与指针 · 悬停上浮：细指针设备上，卡片悬停时轻轻上浮、阴影加深 —— */
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-motion-off~='hoverLift']):not([data-motion='off']) .shadow-card,
+  html:not([data-motion-off~='hoverLift']):not([data-motion='off']) .rounded-tile.shadow-sm {
+    transition:
+      transform var(--mo-base) var(--mo-ease),
+      box-shadow var(--mo-base) var(--mo-ease);
+  }
+  html:not([data-motion-off~='hoverLift']):not([data-motion='off']) .shadow-card:hover,
+  html:not([data-motion-off~='hoverLift']):not([data-motion='off']) .rounded-tile.shadow-sm:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 12px 24px -12px rgb(15 23 42 / 0.2),
+      0 4px 10px -6px rgb(15 23 42 / 0.1);
+  }
+}
+
+/* —— 悬停与指针 · 下划线展开：主导航页签悬停 / 选中时，下划线从左画到右 —— */
+html:not([data-motion-off~='underline']):not([data-motion='off']) [data-testid='tab-nav-segments'] > button::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 1.25rem;
+  height: 2px;
+  margin-left: -0.625rem;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--mo-base) var(--mo-ease);
+  pointer-events: none;
+}
+html:not([data-motion-off~='underline']):not([data-motion='off']) [data-testid='tab-nav-segments'] > button:hover::after,
+html:not([data-motion-off~='underline']):not([data-motion='off']) [data-testid='tab-nav-segments'] > button:focus-visible::after,
+html:not([data-motion-off~='underline']):not([data-motion='off']) [data-testid='tab-nav-segments'] > button[data-active='true']::after {
+  transform: scaleX(1);
+}
+
+/* —— 文字 · 文字扫光：标题上一道高光循环扫过（.roco-text-shimmer） —— */
+.roco-text-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    currentColor 0%,
+    currentColor 38%,
+    color-mix(in srgb, currentColor 30%, white) 50%,
+    currentColor 62%,
+    currentColor 100%
+  );
+  background-size: 220% 100%;
+  background-position: 120% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: roco-text-shimmer 3.2s linear infinite;
+}
+@keyframes roco-text-shimmer {
+  0% { background-position: 120% 0; }
+  60%, 100% { background-position: -120% 0; }
+}
+html[data-motion-off~='textShimmer'] .roco-text-shimmer,
+html[data-motion='off'] .roco-text-shimmer {
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+  animation: none;
+}
+html[data-motion='soft'] .roco-text-shimmer {
+  animation-duration: 4.6s;
+}
+
+/* —— 加载与状态 · 平滑进度条：进度条数值变化时带回弹的平滑推进 + 末端柔光 —— */
+html:not([data-motion-off~='progressSmooth']):not([data-motion='off']) [role='progressbar'] > i {
+  transition-timing-function: cubic-bezier(0.34, 1.25, 0.64, 1);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent-strong) 50%, transparent);
+}
+
+/* —— 入场与退场 · 模糊到清晰：切换页面时内容从模糊慢慢变清楚 —— */
+@keyframes roco-blur-in {
+  from { filter: blur(8px); opacity: 0.35; }
+  to { filter: blur(0); opacity: 1; }
+}
+html:not([data-motion-off~='blurIn']):not([data-motion='off']) .roco-page-in > * {
+  animation: roco-blur-in var(--mo-expand) var(--mo-ease) backwards;
+}
+html[data-motion='soft']:not([data-motion-off~='blurIn']) .roco-page-in > * {
+  animation-duration: var(--mo-base);
 }

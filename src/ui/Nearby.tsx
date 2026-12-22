@@ -1136,7 +1136,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                 >
                   <span
                     aria-hidden="true"
-                    className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border text-[11px] leading-none ${
+                    className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-md border text-[11px] leading-none ${
                       on ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 text-transparent'
                     }`}
                   >
