@@ -2,7 +2,7 @@
 id: T-20261222-03
 title: 正式服 P0：免费 Workers 10ms CPU 内优化 egg-matching 读取与 stock-sync/backfill 写入
 type: M
-state: running
+state: review
 priority: P0
 owner: lead
 executor: egg-cpu-opt（独立可见实现会话 session-c14e6cc5-b467-4697-bea2-d82538c2d115）
@@ -14,8 +14,8 @@ acceptance: docs/验收/正式服换蛋CPU优化-验收用例-2026-12-22.md
 gate: [code]
 approval: "用户 2026-12-22 22:2x 报正式服故障；22:3x 面对升级选项回复「不付费该怎么优化呢，是什么导致了CPU限额呢？」= 不升级付费，走免费计划内优化"
 created: 2026-12-22
-updated: 2026-12-22
-next_check: 2026-12-22
+updated: 2026-12-23
+next_check: 2026-12-23
 ---
 
 # T-20261222-03 · 正式服换蛋/蛋仓 503：免费 10ms CPU 限额下优化
@@ -75,4 +75,10 @@ next_check: 2026-12-22
 必须改 DB schema/migration、必须改客户端契约/UI、需付费、需删除/覆盖线上数据、发现是平台账号策略问题无法用代码解决、或改动超出白名单 → 停并回报 lead。
 
 ## 流程摩擦
-待回填
+实现回填见 `docs/汇报/回执-正式服换蛋CPU优化-2026-12-22.md`（基线内存 SQLite 对照、D1/JS 粗拆分、原 stock 路由未 await 修复）。lead 复核：见下。
+
+## lead 复核与测试站（2026-12-23 01:5x）
+- 实现分支 `hotfix/egg-cpu-free-tier-2026-12-22@7431b450` 已重放到当时最新 `origin/test@7c53810c` 得 `4e254c52`（源码无冲突，仅 docs 追加）；独立复核改动在 `eggGroupState.ts`/`eggMatching.ts`/`eggReminders.ts`/`eggPatrolStore.ts`/`eggWorkflow.ts`，对外契约保持，legacy/异常回退旧全量路径。
+- lead 独立复跑（集成树 `wt-egg-cpu-merge-1223`）：`tsc -b` exit 0；`functions` 全套 19 files / 153 passed；`src/shared/egg*.test.ts` 12 files / 179 passed；全量前端 `--minWorkers=1 --maxWorkers=2` 320 files / 3226 tests passed / 2 skipped；`lint-copy` 新增 0；`git diff --check` 通过；`check-receipt --strict` 通过。
+- 已按用户 2026-12-23 01:14「连同之前我发现 bug 一起发到 test」授权把本修复合入 test 并发布测试站（仅 test；不碰正式站/生产/APK）。**正式站尚未发布、CPU 未线上验证**；需用户清醒后明确授权正式发版，再用 tail 验证 `cpuTime/outcome` 与 503。
+- 未做：`/api/egg-bot/tick`/巡查写链路仍为全量，回执列热点，另立 T-04；未改 DB schema/客户端契约。
