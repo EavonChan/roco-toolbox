@@ -169,4 +169,45 @@ describe('eggMatching 需求 → 集市到货提醒（端到端）', () => {
     expect(Number((db.prepare('SELECT COUNT(*) AS n FROM market_demand_alerts').get() as { n: number }).n)).toBe(0);
     db.close();
   });
+
+  test('二期 ?view=patch：轻量补丁响应不影响 M3 订阅同步（发布落订阅、撤回失效）', async () => {
+    const db = openFullDb();
+    const env = envOf(db);
+    const { emptyEggWorkflow } = await import('../../src/shared/eggWorkflow');
+    await createGroupState(asD1(db), { groupId: 'g1', state: emptyEggWorkflow(), now: NOW });
+    const patchPost = (body: unknown): Request =>
+      new Request('https://example.com/api/collection-groups/g1/egg-matching?view=patch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const published = await handleEggMatching(patchPost({
+      baseVersion: 0,
+      action: {
+        type: 'publish',
+        demand: {
+          id: 'demand-patch-watch', eggGameId: 3001, natures: ['平和'], body: '大块头', voice: '婉转声',
+          quantity: 1, budgetPoints: 100, notifyEnabled: true,
+        },
+      },
+    }), env, null, 'acc-buyer', 'g1', NOW);
+    expect(published.status).toBe(200);
+    const publishedBody = (await published.json()) as Record<string, any>;
+    expect(publishedBody.version).toBe(1);
+    expect(publishedBody.state.eggs).toEqual([]);
+    expect(publishedBody.eggChanges).toEqual({ upserted: [], patched: [], deleted: [], appended: [] });
+    expect(db.prepare("SELECT * FROM market_demand_watches WHERE demand_id='demand-patch-watch'").get())
+      .toMatchObject({ demander_account_id: 'acc-buyer', budget_points: 100, active: 1, notify_enabled: 1 });
+
+    const withdrawn = await handleEggMatching(patchPost({
+      baseVersion: 1, action: { type: 'withdraw', id: 'demand-patch-watch' },
+    }), env, null, 'acc-buyer', 'g1', NOW + 1000);
+    expect(withdrawn.status).toBe(200);
+    const withdrawnBody = (await withdrawn.json()) as Record<string, any>;
+    expect(withdrawnBody.version).toBe(2);
+    expect(withdrawnBody.state.eggs).toEqual([]);
+    expect(db.prepare("SELECT active, notify_enabled FROM market_demand_watches WHERE demand_id='demand-patch-watch'").get())
+      .toMatchObject({ active: 0, notify_enabled: 0 });
+    db.close();
+  });
 });
