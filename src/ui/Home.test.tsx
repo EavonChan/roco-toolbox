@@ -348,11 +348,18 @@ describe('家园页', () => {
     expect(hint).toHaveClass('roco-collapse-body');
     expect(hint).toHaveAttribute('data-open', 'false');
     expect(hint).toHaveAttribute('aria-hidden', 'true');
+    // 2026-12-22 AC-EXP：外层只做 grid 过渡与定位，内层 roco-collapse-inner 承担气泡视觉
+    const hintInner = hint?.querySelector('.roco-collapse-inner');
+    expect(hintInner).toBeTruthy();
+    expect(hintInner).toHaveTextContent('只在安卓版小布助手安装包内可用');
+    expect(hintInner).toHaveClass('rounded-lg');
+    expect(hintInner).not.toHaveClass('absolute');
 
     fireEvent.click(screen.getByTestId('home-refresh-help'));
     expect(screen.getByRole('note')).toHaveTextContent('只在安卓版小布助手安装包内可用');
     expect(hint).toHaveAttribute('data-open', 'true');
     expect(hint).toHaveAttribute('aria-hidden', 'false');
+    expect(hintInner).toHaveTextContent('只在安卓版小布助手安装包内可用');
     fireEvent.click(screen.getByTestId('home-refresh-help'));
     expect(screen.queryByRole('note')).toBeNull();
     expect(hint).toHaveAttribute('data-open', 'false');

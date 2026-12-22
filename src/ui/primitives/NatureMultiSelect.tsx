@@ -114,7 +114,6 @@ export function NatureMultiSelect({
       <ModalSurface
         open={open}
         title={label}
-        placement="sheet"
         onClose={close}
         testId={menuTestId}
         closeTestId="nature-multi-select-close"

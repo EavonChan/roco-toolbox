@@ -443,8 +443,8 @@ describe('Profile（我的）', () => {
 
     fireEvent.click(screen.getByTestId('avatar-option-3007'));
 
-    // 选完立刻生效、弹层收起
-    expect(screen.queryByTestId('avatar-picker')).toBeNull();
+    // 选完立刻生效、弹层收起（2026-12-22：弹层补了 140ms 对称退场，退场结束后才卸载）
+    await waitFor(() => expect(screen.queryByTestId('avatar-picker')).toBeNull());
     const headerAvatar = screen.getByTestId('profile-header-avatar');
     const image = within(headerAvatar).getByRole('img');
     expect(image).toHaveAttribute('alt', '训练家小明');

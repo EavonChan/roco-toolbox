@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedOn": "2026-12-20",
+  "reviewedOn": "2026-12-22",
   "productionBaseline": "release/prod-1.5.0 @ 88bce8dfbe5f9e5f7bcd6151a21417bdbf2d47b2",
   "verification": "朋友改页面分支只保留可直接修改的当前稿、共用外壳和必要参考；明确已被替代的页面已删除，重复分享包与个人数据不带入。",
   "assets": [
@@ -1551,6 +1551,119 @@
         {
           "path": "docs/preview/user-guide-2026-12-20-v2/screenshots/v2-1280-top.png",
           "detail": "新版 1280×900 首屏截图。"
+        }
+      ],
+      "supersededBy": []
+    },
+    {
+      "id": "material-motion-2026-12-22",
+      "title": "材质与动效对照稿（5 材质 × 3 动效档 + 弹窗一律居中）",
+      "status": "评审中",
+      "releaseScope": "仅原型",
+      "scope": "同一手机内对照 5 档材质（无 / 高斯模糊 / 液态玻璃 / 亚克力 / 哑光纸感）× 3 档动效（完整 / 轻柔 / 关闭）× 浅/深底色 × 按压替代/现状。演示：按材质分级按压、配窝卡高度展开/收起、堆叠卡换一批、底部页签 ±12px 方向转场与首屏错峰、收集页分段滑块与筛选、居中弹窗入场/退场与成功勾线、刷新骨架（完整流光 / 关闭静态骨架+加载中）、玻璃指针高光点、系统减少动态效果自动降轻柔。自包含单文件，无外链 CSS/JS。",
+      "remaining": "待用户肉眼确认原型；确认前不改 src。公网地址 https://xbzs.fun/proto/material-motion-2026-12-22.html 尚未上传（本会话无服务器凭据）。",
+      "files": [
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22.html",
+          "sha256": "c8f0cc522f6a462cf27f7f02dec09931d8f586fc21b1c6fb97e7f3cabc1758d1"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/README.md",
+          "detail": "原型说明：怎么看、5 材质/3 动效/按压分级口径、自检结果与截图清单、边界。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/verify.mjs",
+          "detail": "Playwright 自动化验收脚本：材质滤镜、动效 token、展开/堆叠/页签/分段/弹窗/按压/骨架/错峰/布局，共 49 项断言。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/verify-output.json",
+          "detail": "2026-12-22 实测结果：49/49 PASS，0 console/page error。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/desktop-1280-glass-full.png",
+          "detail": "桌面评审台整体：手机 390×844 + 控制台（材质/动效/底色/按压对照/模拟减少动态效果）。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/material-none-390.png",
+          "detail": "材质「无」390×844：不透明纯色 + 发丝描边，无 blur/渐变/高光。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/material-blur-390.png",
+          "detail": "材质「高斯模糊」390×844：半透明底 + 16px 背景模糊，透出氛围色。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/material-glass-390.png",
+          "detail": "材质「液态玻璃」390×844：斜向高光渐变 + 14px 模糊提亮 + inset 亮边。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/material-acrylic-390.png",
+          "detail": "材质「亚克力」390×844：20px 模糊 + 细噪点 + 顶部内高光。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/material-matte-390.png",
+          "detail": "材质「哑光纸感」390×844：无模糊，暖白渐变 + 纸纹噪点。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/material-glass-dark-390.png",
+          "detail": "深色底色 + 液态玻璃 390×844：验证材质与主题正交。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/modal-publish-glass-390.png",
+          "detail": "居中弹窗（发布需求）：面板中心与手机中心误差 <1.5px，遮罩叠 4px blur。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/modal-success-glass-390.png",
+          "detail": "发布成功态：200ms 勾线描边完成，文案带输入蛋种与数量。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/board-expanded-glass-390.png",
+          "detail": "配窝卡高度展开态（看配窝详情）：高度 0→72px 展开，非 clip-path。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/collect-egg-glass-390.png",
+          "detail": "收集页分段控件「蛋」选中：滑块 translateX 跟随，筛选后显示 2 张蛋卡。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/press-new-glass-390.png",
+          "detail": "按压「替代」按下瞬间：玻璃卡 scale(.98) + 遮罩变暗。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/press-legacy-glass-390.png",
+          "detail": "按压「现状」按下瞬间：旧的全站 scale(.93) + opacity .85。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/skeleton-off-glass-390.png",
+          "detail": "关闭动效刷新：静态骨架 + 「加载中…」，无 shimmer。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/skeleton-full-glass-390.png",
+          "detail": "完整动效刷新：骨架流光 shimmer 1.4s 循环。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/mobile-375-full.png",
+          "detail": "移动端 375 宽整页：控制台 + 手机，无横向溢出。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/mobile-390-full.png",
+          "detail": "移动端 390 宽整页：控制台 + 手机，无横向溢出。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/mobile-390-modal.png",
+          "detail": "移动端 390 宽弹窗视口截图。"
+        },
+        {
+          "path": "docs/prototypes/material-motion-2026-12-22/screenshots/mobile-320-full.png",
+          "detail": "移动端 320 宽整页：无横向溢出、无按钮越界。"
+        },
+        {
+          "path": "docs/方案/材质与动效-方案-2026-12-22.md",
+          "detail": "方案：5 材质 token、3 动效档、按压分级、替代动画清单、6 处 sheet 改居中、落地边界与风险。"
+        },
+        {
+          "path": "docs/验收/材质与动效-验收用例-2026-12-22.md",
+          "detail": "验收用例表：S0/S1/反向断言，覆盖材质、动效、按压、展开、堆叠、骨架、页签、分段、弹窗与页面级回归。"
         }
       ],
       "supersededBy": []

@@ -1,5 +1,8 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { ChoiceOption } from './InlineSelect';
 import { STUDIO } from '../studioSkin';
+import { useSlidingHighlight, useSlidingHighlightDuration } from './useSlidingHighlight';
 
 export interface SegmentedControlProps {
   label: string;
@@ -52,11 +55,39 @@ export function SegmentedControl({
   const studio = tone === 'studio' || tone === 'studio-dark';
   const dark = tone === 'studio-dark';
   const inset = SEGMENT_INSET[tone];
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [activeEl, setActiveEl] = useState<HTMLButtonElement | null>(null);
+  const box = useSlidingHighlight(activeEl);
+  const durationMs = useSlidingHighlightDuration();
 
   // 滑块位置只由「当前值在选项里的下标」决定；找不到（值不在选项里）按 0 处理。
   // disabled 只影响能否点击，不参与位置计算，所以这里不看 option.disabled。
   const found = options.findIndex((option) => option.value === value);
   const activeIndex = found < 0 ? 0 : found;
+
+  // 选中按钮节点：量到真实布局时滑块用 left/width 像素跟随；无布局环境（jsdom / 首帧）回退百分比 transform。
+  useLayoutEffect(() => {
+    const root = trackRef.current;
+    setActiveEl(root ? root.querySelector<HTMLButtonElement>('button[data-active="true"]') : null);
+  }, [value, options.length]);
+  const measured = box.width > 0;
+  const thumbStyle: CSSProperties = measured
+    ? {
+        left: `${box.left}px`,
+        top: `${box.top ?? inset}px`,
+        width: `${box.width}px`,
+        height: box.height ? `${box.height}px` : `calc(100% - ${inset * 2}px)`,
+        transform: 'none',
+        transitionProperty: 'left, top, width, height',
+      }
+    : {
+        left: `${inset}px`,
+        top: `${inset}px`,
+        width: options.length > 0 ? `calc((100% - ${inset * 2}px) / ${options.length})` : '0px',
+        height: `calc(100% - ${inset * 2}px)`,
+        transform: `translateX(${activeIndex * 100}%)`,
+        transitionProperty: 'transform',
+      };
 
   const trackClass = dark
     ? 'rounded-full bg-[color:var(--color-hero-ink)]'
@@ -67,6 +98,7 @@ export function SegmentedControl({
   // 2026-12-14 设计检查：未选中态原 slate-500 在浅底仅 4.34:1，改语义 ink-soft。
   return (
     <div
+      ref={trackRef}
       role="group"
       aria-label={label}
       className={`relative flex gap-0.5 ${dark
@@ -78,13 +110,11 @@ export function SegmentedControl({
       <span
         aria-hidden="true"
         data-testid={sliderTestId}
-        className={`pointer-events-none absolute transition-transform duration-200 ease-out motion-reduce:transition-none ${trackClass}`}
+        className={`pointer-events-none absolute ease-out ${trackClass}`}
         style={{
-          left: `${inset}px`,
-          top: `${inset}px`,
-          width: options.length > 0 ? `calc((100% - ${inset * 2}px) / ${options.length})` : '0px',
-          height: `calc(100% - ${inset * 2}px)`,
-          transform: `translateX(${activeIndex * 100}%)`,
+          ...thumbStyle,
+          transitionDuration: `${durationMs}ms`,
+          transitionTimingFunction: 'ease-out',
         }}
       />
       {options.map((option) => {
@@ -97,6 +127,7 @@ export function SegmentedControl({
             disabled={option.disabled}
             onClick={() => onValueChange(option.value)}
             data-testid={optionTestId?.(option.value)}
+            data-active={on ? 'true' : undefined}
             className={`relative z-10 min-h-[30px] flex-1 whitespace-nowrap px-2 text-xs disabled:cursor-not-allowed disabled:text-slate-300 ${
               studio
                 ? dark

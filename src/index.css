@@ -11,6 +11,44 @@
   --stagger-dur: 220ms;
 }
 
+/* 动效档 token（2026-12-22 材质与动效方案）：完整 / 轻柔 / 关闭。
+   旧 --dur / --ease / --stagger-* 保持不动（旧规则继续引用）；
+   新动画与按压分级用 --mo-*：轻柔约 0.8 倍且取消错峰，关闭一律 1ms。
+   store 写进 <html data-motion> 的是有效档（系统 reduce 时「完整」自动按「轻柔」）。 */
+:root {
+  --mo-press: 110ms;
+  --mo-base: 200ms;
+  --mo-expand: 230ms;
+  --mo-tab: 200ms;
+  --mo-seg: 180ms;
+  --mo-stack: 220ms;
+  --mo-stagger-step: 24ms;
+  --mo-stagger-dur: 180ms;
+  --mo-ease: cubic-bezier(.2, .7, .3, 1);
+  /* 按压遮罩：普通控件用深色薄纱；玻璃表面另见文末 */
+  --press-veil: rgba(15, 25, 35, .055);
+}
+html[data-motion='soft'] {
+  --mo-press: 90ms;
+  --mo-base: 160ms;
+  --mo-expand: 184ms;
+  --mo-tab: 160ms;
+  --mo-seg: 144ms;
+  --mo-stack: 176ms;
+  --mo-stagger-step: 0ms;
+  --mo-stagger-dur: 120ms;
+}
+html[data-motion='off'] {
+  --mo-press: 1ms;
+  --mo-base: 1ms;
+  --mo-expand: 1ms;
+  --mo-tab: 1ms;
+  --mo-seg: 1ms;
+  --mo-stack: 1ms;
+  --mo-stagger-step: 0ms;
+  --mo-stagger-dur: 1ms;
+}
+
 /* ==========================================================================
    卡片滚动堆叠（Stacking cards，2026-12-18）
    配合 src/ui/primitives/stackCards.ts：给纵向卡片列表加 class="sc-list"，
@@ -47,9 +85,11 @@
 }
 /* 焦点模式换层时平滑过渡：只过渡 transform（控制器写的是标准 transform: scale()）。
    top 槽位不做过渡：超出上限的卡立即隐藏、其余卡立即落位，快速上滑时不会残留「让位卡」慢慢消失；
-   新卡 data-sc-fresh 首帧无过渡；减少动态全部关闭。 */
+   新卡 data-sc-fresh 首帧无过渡；吸附时长吃 stackCards.ts 写入的 --sc-snap-ms（随动效档 220/176/1ms），
+   没写时回退 220ms。系统「减少动态效果」下有效档是 soft（data-motion=soft），仍保留 176ms 吸附；
+   只有关闭档（data-motion=off，含系统 reduce + 用户选关闭）才 transition: none。 */
 .sc-list.sc-focus > * {
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--sc-snap-ms, 220ms) cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* 当前中间卡也按自己的槽位 sticky 吸住：绝不忽略槽位导致滚到堆叠区底部还从下面穿过去。
    （之前为防钉顶闪一下写的 top:auto 已去掉；换帧一致性由 scroll 同步更新 + z-index 层级保证。） */
@@ -62,9 +102,7 @@
 .sc-list.sc-focus > [data-sc-role="stack"][data-sc-active="true"] { z-index: 2; }
 /* 新追加 / 重新露出的卡先禁用一帧过渡，直接落在目标尺寸，避免从原尺寸闪一下 */
 .sc-list.sc-focus > [data-sc-fresh="true"] { transition: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .sc-list.sc-focus > * { transition: none; }
-}
+html[data-motion='off'] .sc-list.sc-focus > * { transition: none; }
 
 /* 液态玻璃主题变量：浅色档用白色半透明；暗色档（暗黑刊物 / 光门夜演）换成深色玻璃 + 主题墨色高光，
    避免暗色画风里白光板过亮、文字发灰看不清。 */
@@ -147,7 +185,7 @@
    外层：半透明渐变底 + 1px 亮边 + 顶部高光；只有真正在堆叠里的卡（≤5 张）才加背景模糊；
    内层精灵卡用渐变 + 高光边模拟玻璃，不再嵌套第二层 backdrop-filter。
    阴影只挂在「最上面一层」——只有当前中间卡（data-sc-active）带柔和投影，其他卡不投、不叠加。 */
-.sc-glass > li {
+html[data-material="glass"] .sc-glass > li {
   background:
     linear-gradient(
       180deg,
@@ -162,19 +200,19 @@
   isolation: isolate;
 }
 /* 背景模糊只留给堆叠区里的卡（最多 5 张）+ 下一张预热点（data-sc-next）；下方卡 / 隐藏卡不创建模糊层 */
-.sc-glass > li:not([data-sc-role="below"]):not([data-sc-role="hidden"]),
-.sc-glass > li[data-sc-next="true"] {
+html[data-material="glass"] .sc-glass > li:not([data-sc-role="below"]):not([data-sc-role="hidden"]),
+html[data-material="glass"] .sc-glass > li[data-sc-next="true"] {
   -webkit-backdrop-filter: blur(var(--sc-glass-blur)) saturate(var(--sc-glass-sat));
   backdrop-filter: blur(var(--sc-glass-blur)) saturate(var(--sc-glass-sat));
 }
 /* 只有最上面一层（中间卡）有阴影：单独一层柔和投影，不往其他堆叠卡上叠 */
-.sc-glass > li[data-sc-active="true"] {
+html[data-material="glass"] .sc-glass > li[data-sc-active="true"] {
   box-shadow:
     inset 0 1px 0 var(--sc-glass-edge-strong),
     inset 0 0 0 1px var(--sc-glass-edge-soft),
     var(--sc-glass-shadow);
 }
-.sc-glass > li [data-testid="breed-pet-card"] {
+html[data-material="glass"] .sc-glass > li [data-testid="breed-pet-card"] {
   background:
     linear-gradient(
       180deg,
@@ -189,27 +227,27 @@
     var(--sc-pet-shadow);
 }
 /* 精灵卡的性别底色改成淡色彩玻璃：粉（母）/ 天蓝（公）/ 灰蓝（未知），色调也走主题变量 */
-.sc-glass > li [data-testid="breed-pet-card"].bg-pink-50 {
+html[data-material="glass"] .sc-glass > li [data-testid="breed-pet-card"].bg-pink-50 {
   background:
     linear-gradient(180deg, var(--sc-pet-top) 0%, var(--sc-pet-mid) 46%, var(--sc-pet-bottom) 100%),
     var(--sc-pet-tint-pink) !important;
 }
-.sc-glass > li [data-testid="breed-pet-card"].bg-sky-50 {
+html[data-material="glass"] .sc-glass > li [data-testid="breed-pet-card"].bg-sky-50 {
   background:
     linear-gradient(180deg, var(--sc-pet-top) 0%, var(--sc-pet-mid) 46%, var(--sc-pet-bottom) 100%),
     var(--sc-pet-tint-sky) !important;
 }
-.sc-glass > li [data-testid="breed-pet-card"].bg-slate-50 {
+html[data-material="glass"] .sc-glass > li [data-testid="breed-pet-card"].bg-slate-50 {
   background:
     linear-gradient(180deg, var(--sc-pet-top) 0%, var(--sc-pet-mid) 46%, var(--sc-pet-bottom) 100%),
     var(--sc-pet-tint-slate) !important;
 }
 /* 缺口卡右半的「本号还没有这只母本」空位卡也做成淡玻璃（同样不嵌套模糊） */
-.sc-glass > li [data-testid="mother-help-action-card"] {
+html[data-material="glass"] .sc-glass > li [data-testid="mother-help-action-card"] {
   background: var(--sc-help-bg) !important;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .sc-glass > li { background: var(--sc-glass-fallback) !important; }
+  html[data-material="glass"] .sc-glass > li { background: var(--sc-glass-fallback) !important; }
 }
 
 /*
@@ -305,11 +343,6 @@ li[data-testid="mother-chain-row"] { container-type: inline-size; }
   .autohide.is-away:not(:focus-within) {
     translate: 0 calc(-100% - 2px);
   }
-}
-
-/* 减少动态：不做滑动过渡，直接切到最终状态（键盘 focus-within 仍会立即拉回） */
-@media (orientation: portrait) and (prefers-reduced-motion: reduce) {
-  .autohide { transition: none; }
 }
 
 /* ==========================================================================
@@ -1528,9 +1561,6 @@ main.mx-auto.max-w-md.collection-sim-page {
 .profile-section-fade {
   animation: profile-section-fade 120ms ease-out;
 }
-@media (prefers-reduced-motion: reduce) {
-  .profile-section-fade { animation: none; }
-}
 
 /* ==========================================================================
    精灵背包 · 横屏卡（2026-11-28 friend PR #26，2026-11-29 摘取；2026-12-21 T-17 放宽到全部横屏）
@@ -2236,10 +2266,26 @@ body:has(main[data-testid='dashboard-page']) {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.roco-page-in { animation: roco-page-in 180ms ease-out backwards; }
-@media (prefers-reduced-motion: reduce) {
-  .roco-page-in { animation: none; }
+/* 2026-12-22 页面方向转场（AC-NAV）：App 在容器上输出 data-nav-dir="forward|backward"。
+   forward 从右 +12px 滑入，backward 从左 -12px 滑入；未带方向（或其它值）保持原上浮。
+   轻柔档只做纯淡入（roco-page-in-soft），关闭档无动画。时长走 --mo-tab。 */
+@keyframes roco-page-in-forward {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
+@keyframes roco-page-in-backward {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes roco-page-in-soft {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.roco-page-in { animation: roco-page-in var(--mo-tab) ease-out backwards; }
+.roco-page-in[data-nav-dir='forward'] { animation-name: roco-page-in-forward; }
+.roco-page-in[data-nav-dir='backward'] { animation-name: roco-page-in-backward; }
+html[data-motion='soft'] .roco-page-in { animation-name: roco-page-in-soft; }
+html[data-motion='off'] .roco-page-in { animation: none; }
 
 /* ==========================================================================
    2026-12-17 用户标注：我的页设置列表移到右侧；收集页筛选按钮整体放大
@@ -3018,74 +3064,135 @@ main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow
    ① 右栏滑入滑出在 src/ui/primitives/rail.css（只在横屏 @media 里生效）。
    ========================================================================== */
 
-/* ④ 按钮点按回弹（ANIM2 全局铺开）：作用于所有可点 button 与 role=button。
-   ANIM1 只对 Button 原语的 .roco-press 生效，真机看不到；这里铺到全站。
-   用独立 scale 属性（不是 transform），与元素自身 transform 定位相乘而非覆盖：
+/* ④ 按压分级（2026-12-22 材质与动效方案 AC-PRE）：取消统一 scale(.93)+opacity(.85)，
+   作用于所有可点 button / role=button / .roco-press / .press：
+   - 普通按压：scale .97 + ::after 按压遮罩（背景 var(--press-veil)，不再整体变淡）
+   - 文字按钮 .press-text：不缩放，只出遮罩
+   - 厚底按钮 .press-thick：下沉 2px，不缩放
+   - 液态玻璃表面 .surface / [data-surface]：scale .98 + 高光显形（见本块末尾）
+   - 关闭动效 html[data-motion='off']：不缩放不下沉，遮罩保留（即时出现，无过渡）
+   缩放仍用独立 scale 属性（不是 transform），与元素自身 transform 定位相乘而非覆盖：
    translateX(-50%) 头像、egg-card-slot 的 transform:scale(var(--card-scale)) 比例尺卡都不被破坏。
-   transition 同时列出 color/bg/border，保留既有 hover/focus 配色过渡（不回退前批 UI 细节）。 */
+   遮罩定位所需的 position: relative 用 :where() 零优先级补，不抢 .absolute / .fixed 工具类。
+   transition 同时列出 color/bg/border/box-shadow，保留既有 hover/focus 配色过渡。 */
+:where(.roco-press, .press, button, [role="button"]) {
+  position: relative;
+}
 .roco-press,
+.press,
 button:not(:disabled):not([aria-disabled="true"]),
 [role="button"]:not([aria-disabled="true"]) {
-  transition: scale 100ms var(--ease), opacity 100ms var(--ease),
-    transform 100ms var(--ease), color 100ms var(--ease),
-    background-color 100ms var(--ease), border-color 100ms var(--ease);
+  transition: scale var(--mo-press) var(--ease), opacity var(--mo-press) var(--ease),
+    transform var(--mo-press) var(--ease), color var(--mo-press) var(--ease),
+    background-color var(--mo-press) var(--ease), border-color var(--mo-press) var(--ease),
+    box-shadow var(--mo-press) var(--ease);
+}
+:where(.roco-press, .press, button, [role="button"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--press-veil);
+  opacity: 0;
+  transition: opacity var(--mo-press) var(--ease);
+  pointer-events: none;
+  z-index: 3;
+}
+.roco-press:active:not(:disabled)::after,
+.press:active::after,
+button:not(:disabled):not([aria-disabled="true"]):active::after,
+[role="button"]:not([aria-disabled="true"]):active::after {
+  opacity: 1;
 }
 .roco-press:active:not(:disabled),
+.press:active:not([aria-disabled="true"]),
 button:not(:disabled):not([aria-disabled="true"]):active,
 [role="button"]:not([aria-disabled="true"]):active {
-  scale: .93;
-  opacity: .85;
+  scale: .97;
+}
+/* 文字按钮：只变暗，不缩放 */
+:is(button, [role="button"], .roco-press, .press).press-text:active {
+  scale: 1;
+  transform: none;
+}
+/* 厚底按钮：整体下沉 2px，不缩放 */
+:is(button, [role="button"], .roco-press, .press).press-thick:active {
+  scale: 1;
+  transform: translateY(2px);
+}
+/* 液态玻璃表面：按下 scale .98 + 高光显形（其余材质保持普通按压） */
+html[data-material='glass'] :is(button, [role="button"], .roco-press, .press):is(.surface, [data-surface]):active {
+  scale: .98;
+  transform: none;
+}
+html[data-material='glass'] :is(button, [role="button"], .roco-press, .press):is(.surface, [data-surface])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--surface-sheen);
+  opacity: 0;
+  transition: opacity var(--mo-press) var(--ease);
+  pointer-events: none;
+  z-index: 1;
+}
+html[data-material='glass'] :is(button, [role="button"], .roco-press, .press):is(.surface, [data-surface]):active::before {
+  opacity: 1;
+}
+/* 关闭动效：按下不位移（scale / transform 归零），::after 遮罩仍在、即时显形 */
+html[data-motion='off'] :is(button, [role="button"], .roco-press, .press, .press-text, .press-thick):active {
+  scale: 1 !important;
+  transform: none !important;
 }
 
 /* ③ 展开组卡时新追加的子卡 stagger（如蛋仓点开组卡后的子卡 / 覆盖度展开明细）；
    只给「新增」节点挂 .roco-stagger-enter，已有卡片不重播。
    首屏网格由 useFirstScreenStagger 按可见范围用 WAAPI 播放，滚动后续卡片不参与。 */
 .roco-stagger-enter {
-  animation: roco-card-in var(--stagger-dur) var(--ease) backwards;
-  animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  animation: roco-card-in var(--mo-stagger-dur) var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * var(--mo-stagger-step));
 }
 @keyframes roco-card-in {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ② 二级卡片 collapse：clip-path 裁切 + translateY + opacity，
-   max-height 在动画起止瞬间切换（0ms linear + delay），不做逐帧高度动画。 */
+/* ② 二级卡片展开/收起（2026-12-22 材质与动效方案 2.4 第 2 条）：
+   外层 grid 行 0fr → 1fr 自然过渡到内容高度，叠加 opacity 与 4px 位移，
+   时长吃 --mo-expand（完整 230ms / 轻柔 184ms / 关闭 1ms）ease-in-out。
+   收起态的裁切由内层 .roco-collapse-inner 的 overflow:hidden 负责；
+   clip-path 只保留给堆叠卡（.sc-*），普通卡片展开不再使用。 */
 .roco-collapse-body {
-  clip-path: inset(0 0 100% 0);
-  transform: translateY(-6px);
+  display: grid;
+  grid-template-rows: 0fr;
   opacity: 0;
-  max-height: 0;
-  overflow: hidden;
+  transform: translateY(-4px);
   visibility: hidden;
   pointer-events: none;
-  transition: clip-path var(--dur) var(--ease), transform var(--dur) var(--ease),
-    opacity var(--dur) var(--ease), visibility var(--dur) var(--ease),
-    max-height 0ms linear var(--dur);
+  transition: grid-template-rows var(--mo-expand) ease-in-out, opacity var(--mo-expand) ease-in-out,
+    transform var(--mo-expand) ease-in-out, visibility var(--mo-expand) ease-in-out;
 }
 .roco-collapse-body[data-open="true"] {
-  clip-path: inset(0 0 0 0);
-  transform: translateY(0);
+  grid-template-rows: 1fr;
   opacity: 1;
-  max-height: none;
+  transform: translateY(0);
   visibility: visible;
   pointer-events: auto;
-  transition: clip-path var(--dur) var(--ease), transform var(--dur) var(--ease),
-    opacity var(--dur) var(--ease), visibility var(--dur) var(--ease),
-    max-height 0ms linear 0ms;
 }
-
-/* 新动效统一降级：用户要求减少动态效果时只保留静态状态 */
-@media (prefers-reduced-motion: reduce) {
-  .roco-press,
-  button:not(:disabled):not([aria-disabled="true"]),
-  [role="button"]:not([aria-disabled="true"]),
-  .roco-stagger-enter,
-  .roco-collapse-body,
-  .roco-collapse-body[data-open="true"] {
-    animation: none !important;
-    transition: none !important;
-  }
+.roco-collapse-inner {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+/* 轻柔档：去位移，只留高度 + 淡入（--mo-expand 在 soft 即 184ms） */
+html[data-motion='soft'] .roco-collapse-body {
+  transform: none;
+  transition-duration: var(--mo-expand);
+}
+/* 关闭档：瞬时完成（全局 1ms 兜底之外显式关掉过渡） */
+html[data-motion='off'] .roco-collapse-body {
+  transition: none;
+  transform: none;
 }
 
 /* ==========================================================================
@@ -4564,12 +4671,55 @@ button:not(:disabled):not([aria-disabled="true"]):active,
   line-height: 1.35;
   text-align: center;
 }
+/* ==========================================================================
+   骨架屏流光（2026-12-22 材质与动效方案 AC-SKL）
+   - Skeleton.tsx 的占位条挂 .roco-skeleton-bar（底色仍来自 bg-surface-raised）；
+     完整档跑 1.4s 线性扫光；轻柔 / 关闭 / 系统 reduce 静止为纯色条。
+   - 轻柔 / 关闭档显示静态文案「加载中…」（.roco-skeleton-label，仅视觉，
+     读屏仍只由外层 role=status aria-label 念一次）。
+   ========================================================================== */
+@keyframes roco-skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+.roco-skeleton-bar {
+  background-image: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, .55) 45%, transparent 70%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: roco-skeleton-shimmer 1.4s linear infinite;
+}
+.roco-skeleton-label {
+  display: none;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: .65;
+}
+html[data-motion='soft'] .roco-skeleton-bar,
+html[data-motion='off'] .roco-skeleton-bar {
+  animation: none;
+  background-image: none;
+}
+html[data-motion='soft'] .roco-skeleton-label,
+html[data-motion='off'] .roco-skeleton-label {
+  display: inline;
+}
 @media (prefers-reduced-motion: reduce) {
-  .sv4-sheet-mask,
-  .sv4-detail-mask {
-    animation: none;
-  }
-  .sv4-check-btn .sv4-box {
-    transition: none;
-  }
+  .roco-skeleton-bar { animation: none; background-image: none; }
+  .roco-skeleton-label { display: inline; }
+}
+
+/* ==========================================================================
+   关闭动效档（html[data-motion='off']）全站兜底：所有动画 / 过渡压到 1ms、
+   循环动画只跑一次即停在终态、滚动即时到位。放在文件末尾，靠 !important
+   压过各处的具体时长；组件自身更细的 none 规则（页面转场、骨架、弹层）照常生效。
+   ========================================================================== */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
 }

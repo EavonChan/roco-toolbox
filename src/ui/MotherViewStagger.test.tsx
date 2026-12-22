@@ -17,9 +17,9 @@ import {
 /**
  * 母本整屏 stagger（2026-12-19 PERF3，适配最新 test 的 #118 `useFirstScreenStagger`）。
  *
- * 契约：
- * - 换新屏（筛选 / 排序 / 数据）后，实际在视口内可见的整屏母本卡按 DOM 顺序一个连续队列各播一次，
- *   delay = 0,35,70,…（母本页不封顶 12 步）；
+ * 契约（2026-12-22 材质与动效方案 2.2 / 2.4、AC-MOT-10/11）：
+ * - 换新屏（筛选 / 排序 / 数据）后，实际在视口内可见的母本卡按 DOM 顺序只取前 8 张各播一次，
+ *   delay = 0,24,48,…（step 24ms）、单张 180ms、位移 6px；超过 8 张的可见卡不播；
  * - overscan / 屏外行不播；普通滚动平移窗口新挂出来的行不重播；
  * - 同一屏内只点计划（无关重渲染）不重播已经播过的节点。
  *
@@ -29,6 +29,7 @@ import {
 
 interface AnimCall {
   el: Element;
+  frames: Keyframe[];
   options: KeyframeAnimationOptions;
 }
 let animCalls: AnimCall[] = [];
@@ -183,8 +184,8 @@ beforeEach(() => {
   Object.defineProperty(Element.prototype, 'animate', {
     configurable: true,
     writable: true,
-    value: function animate(this: Element, _frames: Keyframe[], options?: KeyframeAnimationOptions) {
-      animCalls.push({ el: this, options: options ?? {} });
+    value: function animate(this: Element, frames: Keyframe[], options?: KeyframeAnimationOptions) {
+      animCalls.push({ el: this, frames, options: options ?? {} });
       return { cancel: () => {}, finished: Promise.resolve() };
     },
   });
@@ -212,7 +213,7 @@ afterEach(() => {
 });
 
 describe('MotherView 整屏 stagger（虚拟化窗口 + #118 动效底座）', () => {
-  test('整屏可见卡（跨分区含底部半行）按 DOM 顺序各播一次，delay 连续 35ms；屏外 overscan 行不播', async () => {
+  test('整屏可见卡按 DOM 顺序只取前 8 张错峰（step 24ms / 180ms）；屏外 overscan 行不播', async () => {
     expect(COLUMNS).toBe(7);
     const data = makeDataset();
     renderView(data, 'missing');
@@ -233,17 +234,22 @@ describe('MotherView 整屏 stagger（虚拟化窗口 + #118 动效底座）', (
     // 可见屏跨多个分区（第 1 组整组 + 第 2 组部分行），且包含底部只露出一部分的半行
     expect(new Set(visible.map((row) => row.closest('ul'))).size).toBeGreaterThanOrEqual(2);
     expect(visible.some((row) => mockRowRect.call(row).bottom > HEIGHT)).toBe(true);
-    expect(calls).toHaveLength(visible.length);
-    expect(Array.from(new Set(calls.map((call) => call.el)))).toHaveLength(visible.length);
-    // 调用顺序 = 可见卡的 DOM 顺序；每个可见节点只播一次，delay 连续不封顶
-    expect(calls.map((call) => call.el)).toEqual(visible);
+    expect(visible.length).toBeGreaterThan(8);
+    // 只给前 8 张可见卡错峰；调用顺序 = 可见卡的 DOM 顺序；delay 0,24,48,…；时长 180ms
+    const expected = visible.slice(0, 8);
+    expect(calls).toHaveLength(8);
+    expect(Array.from(new Set(calls.map((call) => call.el)))).toHaveLength(8);
+    expect(calls.map((call) => call.el)).toEqual(expected);
     expect(calls.map((call) => Number(call.options.delay))).toEqual(
-      visible.map((_, index) => index * 35),
+      expected.map((_, index) => index * 24),
     );
-    expect(calls.every((call) => Number(call.options.duration) === 220)).toBe(true);
-    // 已挂载的屏外 overscan 卡没有动画
+    expect(calls.every((call) => Number(call.options.duration) === 180)).toBe(true);
+    // 位移仅 6px（AC-MOT-11），无过冲
+    expect(calls.every((call) => call.frames[0]?.translate === '0 6px')).toBe(true);
+    expect(calls.every((call) => call.frames[1]?.translate === '0 0')).toBe(true);
+    // 第 9 张及以后的可见卡、已挂载的屏外 overscan 卡都不播
     for (const row of allRendered) {
-      if (!visible.includes(row)) {
+      if (!expected.includes(row)) {
         expect(calls.some((call) => call.el === row)).toBe(false);
       }
     }

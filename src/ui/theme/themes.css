@@ -939,3 +939,172 @@ html[data-theme='limeclub'] body {
     transition: none !important;
   }
 }
+
+/* ============================================================================
+ * 材质（2026-12-22 材质与动效方案）
+ * ----------------------------------------------------------------------------
+ * <html data-material="none|blur|glass|acrylic|matte">，默认 glass（液态玻璃）。
+ * 面板 / 弹层 / 卡片只消费这组 token：
+ *   --surface-bg        底色或叠层渐变
+ *   --surface-filter    backdrop-filter 的滤镜串（none = 不做背景模糊）
+ *   --surface-border    描边色
+ *   --surface-highlight 内高光片段（可单独拼进其它阴影）
+ *   --surface-shadow    完整阴影（已含内高光，可直接赋给 box-shadow）
+ *   --surface-sheen     仅液态玻璃有的指针高光层，其余档 none
+ * 只定义变量，不写组件选择器；backdrop-filter 不进主题切换过渡（themes.css 末尾的
+ * data-theme-motion 过渡列表不含它，材质切换也不会挂 data-theme-motion）。
+ * ========================================================================== */
+
+/* 五档共用的纸纹 / 磨砂颗粒层（内联 SVG 噪点，无外链请求） */
+:root {
+  --surface-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.14'/%3E%3C/svg%3E") 0 0 / 140px 140px repeat;
+}
+
+/* ---- 液态玻璃（默认档） ---- */
+:root,
+html[data-material='glass'] {
+  --surface-bg: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(255, 255, 255, 0.12) 36%,
+    rgba(255, 255, 255, 0.42) 56%,
+    rgba(255, 255, 255, 0.1) 78%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+  --surface-filter: blur(14px) saturate(180%) brightness(1.04);
+  --surface-border: rgba(255, 255, 255, 0.85);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+  --surface-shadow: 0 14px 32px rgba(27, 39, 51, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+  --surface-sheen: radial-gradient(180px circle at var(--mx, 28%) var(--my, 8%), rgba(255, 255, 255, 0.55), transparent 66%);
+}
+
+/* ---- 无：纯色实底，不透明、无模糊、无渐变、无高光 ---- */
+html[data-material='none'] {
+  --surface-bg: #ffffff;
+  --surface-filter: none;
+  --surface-border: rgba(27, 39, 51, 0.1);
+  --surface-highlight: none;
+  --surface-shadow: 0 1px 2px rgba(27, 39, 51, 0.06);
+  --surface-sheen: none;
+}
+
+/* ---- 高斯模糊：背景透出并柔化 ---- */
+html[data-material='blur'] {
+  --surface-bg: rgba(255, 255, 255, 0.4);
+  --surface-filter: blur(16px) saturate(140%);
+  --surface-border: rgba(255, 255, 255, 0.6);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --surface-shadow: 0 0 0 1px rgba(27, 39, 51, 0.06), 0 10px 24px rgba(27, 39, 51, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --surface-sheen: none;
+}
+
+/* ---- 亚克力：磨砂颗粒 + 冷灰底 ---- */
+html[data-material='acrylic'] {
+  --surface-bg: var(--surface-noise), linear-gradient(180deg, rgba(240, 246, 250, 0.7), rgba(228, 237, 243, 0.54));
+  --surface-filter: blur(20px) saturate(125%);
+  --surface-border: rgba(255, 255, 255, 0.55);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px rgba(27, 39, 51, 0.12);
+  --surface-sheen: none;
+}
+
+/* ---- 哑光纸感：暖纸底 + 细纸纹，不透明、不模糊 ---- */
+html[data-material='matte'] {
+  --surface-bg: var(--surface-noise), linear-gradient(180deg, #fffdf7, #efe6d4);
+  --surface-filter: none;
+  --surface-border: rgba(110, 88, 52, 0.16);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --surface-shadow: 0 1px 2px rgba(90, 74, 50, 0.1), 0 6px 16px rgba(90, 74, 50, 0.08);
+  --surface-sheen: none;
+}
+
+/* ---- 深色主题（editorial / doorline）对应五档 ---- */
+html[data-material='glass'][data-theme='editorial'],
+html[data-material='glass'][data-theme='doorline'],
+html[data-theme='editorial']:not([data-material]),
+html[data-theme='doorline']:not([data-material]) {
+  --surface-bg: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.03) 36%,
+    rgba(255, 255, 255, 0.14) 56%,
+    rgba(255, 255, 255, 0.02) 78%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  --surface-filter: blur(14px) saturate(180%) brightness(1.06);
+  --surface-border: rgba(255, 255, 255, 0.2);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --surface-shadow: 0 14px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --surface-sheen: radial-gradient(180px circle at var(--mx, 28%) var(--my, 8%), rgba(255, 255, 255, 0.16), transparent 66%);
+}
+
+html[data-material='none'][data-theme='editorial'],
+html[data-material='none'][data-theme='doorline'] {
+  --surface-bg: #1c232b;
+  --surface-filter: none;
+  --surface-border: rgba(255, 255, 255, 0.1);
+  --surface-highlight: none;
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --surface-sheen: none;
+}
+
+html[data-material='blur'][data-theme='editorial'],
+html[data-material='blur'][data-theme='doorline'] {
+  --surface-bg: rgba(26, 33, 41, 0.48);
+  --surface-filter: blur(16px) saturate(140%);
+  --surface-border: rgba(255, 255, 255, 0.12);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --surface-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28), 0 10px 24px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --surface-sheen: none;
+}
+
+html[data-material='acrylic'][data-theme='editorial'],
+html[data-material='acrylic'][data-theme='doorline'] {
+  --surface-bg: var(--surface-noise), linear-gradient(180deg, rgba(30, 38, 47, 0.72), rgba(24, 30, 37, 0.58));
+  --surface-filter: blur(20px) saturate(125%);
+  --surface-border: rgba(255, 255, 255, 0.12);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 20px rgba(0, 0, 0, 0.32);
+  --surface-sheen: none;
+}
+
+html[data-material='matte'][data-theme='editorial'],
+html[data-material='matte'][data-theme='doorline'] {
+  --surface-bg: var(--surface-noise), linear-gradient(180deg, #2a2620, #1a1714);
+  --surface-filter: none;
+  --surface-border: rgba(255, 236, 205, 0.12);
+  --surface-highlight: inset 0 1px 0 rgba(255, 236, 205, 0.08);
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 18px rgba(0, 0, 0, 0.28);
+  --surface-sheen: none;
+}
+
+/* ---- 不支持 backdrop-filter 的浏览器：半透明档退回高不透明度实底，不做模糊 ---- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-material='blur'] {
+    --surface-bg: rgba(255, 255, 255, 0.92);
+    --surface-filter: none;
+  }
+  html[data-material='glass'] {
+    --surface-bg: linear-gradient(135deg, #ffffff, #eef7f4);
+    --surface-filter: none;
+  }
+  html[data-material='acrylic'] {
+    --surface-bg: var(--surface-noise), rgba(250, 252, 253, 0.94);
+    --surface-filter: none;
+  }
+  html[data-material='blur'][data-theme='editorial'],
+  html[data-material='blur'][data-theme='doorline'] {
+    --surface-bg: rgba(26, 33, 41, 0.94);
+  }
+  html[data-material='glass'][data-theme='editorial'],
+  html[data-material='glass'][data-theme='doorline'] {
+    --surface-bg: linear-gradient(135deg, #232d36, #1a2329);
+  }
+  html[data-material='acrylic'][data-theme='editorial'],
+  html[data-material='acrylic'][data-theme='doorline'] {
+    --surface-bg: var(--surface-noise), rgba(28, 35, 43, 0.94);
+  }
+}

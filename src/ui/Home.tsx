@@ -134,16 +134,19 @@ function HomeRefreshBar({
       >
         ?
       </button>
-      {/* ANIM2 ③：常驻 DOM + data-open 切换 clip-path collapse；收起态 aria-hidden 退出可聚焦树 / 读屏 */}
-      <p
+      {/* ANIM2 ③：常驻 DOM + data-open 切换 grid 行 0fr↔1fr 展开；收起态 aria-hidden 退出可聚焦树 / 读屏。
+          外层只承担过渡与绝对定位，气泡视觉类放内层，避免 grid 容器吃掉圆角/边框/内边距。 */}
+      <div
         id="home-refresh-hint"
         role="note"
-        className="roco-collapse-body absolute right-0 top-full z-30 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-2 text-[11px] text-slate-600 shadow-lg"
+        className="roco-collapse-body absolute right-0 top-full z-30 mt-1 w-56 max-w-[calc(100vw-2rem)]"
         data-open={helpOpen ? 'true' : 'false'}
         aria-hidden={!helpOpen}
       >
-        {hint}
-      </p>
+        <div className="roco-collapse-inner rounded-lg border border-slate-200 bg-white p-2 text-[11px] text-slate-600 shadow-lg">
+          {hint}
+        </div>
+      </div>
     </div>
   );
 }
