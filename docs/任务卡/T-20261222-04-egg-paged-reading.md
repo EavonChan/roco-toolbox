@@ -2,21 +2,21 @@
 id: T-20261222-04
 title: 蛋仓/换蛋二期：meta + 分批/分页读取蛋、轻量写响应与客户端聚合（推广前扩展性）
 type: L
-state: blocked
+state: running
 priority: P1
 owner: lead
-executor: lead（复核前置任务；实现会话待分派）
-worktree: 待建 D:\roco-build\wt-egg-pages-1222
-branch: 待建 feat/egg-paged-reading-2026-12-22
-depends_on: T-20261222-03（egg-cpu-opt 首轮稀疏读/轻写，需先复核合入 test 作为基线）
+executor: egg-pages-impl（独立可见实现会话 session-9f9010b7-316e-4641-9018-46eb329d218c；opencode-go/deepseek-v4.1-flash @ max；2026-12-23 02:1x delivered/accepted）
+worktree: D:\roco-build\wt-egg-pages-1222
+branch: feat/egg-paged-reading-2026-12-22
+depends_on: T-20261222-03（已完成 lead 复核并合入 test@4cb79a8d；2026-12-23 02:1x 解除阻塞并派发）
 spec: docs/汇报/故障-正式服换蛋CPU超限-2026-12-22.md
 prototype: null
 acceptance: docs/验收/蛋仓分页分批读取二期-验收用例-2026-12-22.md
 gate: [code]
 approval: "用户 2026-12-22 22:4x 问「后续产品推广…另外能分批去读吗？」→ lead 提出推广前二期分页/分批读取 → 用户 22:4x「可以做二期」"
 created: 2026-12-22
-updated: 2026-12-22
-next_check: 2026-12-22
+updated: 2026-12-23
+next_check: 2026-12-23
 ---
 
 # T-20261222-04 · 蛋仓分页/分批读取与轻量写响应（二期）

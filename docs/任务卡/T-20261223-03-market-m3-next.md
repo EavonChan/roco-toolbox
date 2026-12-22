@@ -2,10 +2,10 @@
 id: T-20261223-03
 title: 换蛋集市 M3 下一环节：需求到货/降价小阿布提醒（含预算）+ 缺口一键分流 + 批量定价参考
 type: L
-state: ready
+state: running
 priority: P1
 owner: lead
-executor: market-m3-night（独立可见实现会话，待回填 sessionId）
+executor: market-m3-night（独立可见实现会话 session-25a54fa9-7569-4d54-9770-128a497da316；opencode-go/deepseek-v4.1-flash @ max；2026-12-23 02:1x delivered/accepted）
 worktree: D:\roco-build\wt-market-m3-1223
 branch: feat/market-m3-2026-12-23
 spec: docs/方案/换蛋集市升级方案-对标多多-2026-12-23.md
@@ -49,4 +49,3 @@ next_check: 2026-12-23
 
 ## 停止条件
 必须部署/打包/改生产 D1/删除数据/改验收断言/需要用户拍板（如 D1 真机协议、商业规则）→ 停并写清；其余按方案默认做，不因小问题停。
-
