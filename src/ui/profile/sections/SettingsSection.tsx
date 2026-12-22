@@ -5,6 +5,7 @@ import { clearLocalData } from '../../clearLocalData';
 import { ImportPanel } from '../../ImportPanel';
 import { Button } from '../../primitives/Button';
 import { ModalSurface } from '../../primitives/ModalSurface';
+import { readPageTurnMode, setPageTurnMode, type PageTurnMode } from '../../scrollPageTurnPreference';
 import {
   MATERIALS,
   MOTIONS,
@@ -27,6 +28,13 @@ import {
 import { useLandscape } from '../../useWideLandscape';
 import type { SectionProps } from '../types';
 import { ServerAddressEditor } from './ServerAddressEditor';
+
+/** 翻页效果三选一（2026-12-22）：放进「动效」弹窗，位于完整/轻柔/关闭三档下方。 */
+const PAGE_TURN_OPTIONS: ReadonlyArray<{ id: PageTurnMode; name: string; desc: string }> = [
+  { id: 'scroll', name: '滚动翻页', desc: '左右滑动翻页，卡片逐张翻转' },
+  { id: 'blinds', name: '百叶切换', desc: '整页卡片像百叶一样逐条翻面' },
+  { id: 'off', name: '关闭', desc: '用底部按钮直接翻页，不播翻页效果' },
+];
 
 /**
  * 更多与设置（2026-11-28 重排；2026-11-29 Phase 1.5 按原型对齐）。
@@ -85,6 +93,7 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
   const reduceOn = effectiveMotion('full') === 'soft';
   const [clearing, setClearing] = useState(false);
   const [analyticsOn, setAnalyticsOn] = useState(() => analyticsEnabled());
+  const [pageTurnMode, setPageTurnModeState] = useState<PageTurnMode>(() => readPageTurnMode());
   const [exportingCapture, setExportingCapture] = useState(false);
   const [exportMessage, setExportMessage] = useState('');
 
@@ -431,6 +440,44 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
                 </button>
               );
             })}
+          </div>
+
+          {/* 翻页效果三选一（2026-12-22 用户确认）：滚动翻页 / 百叶切换 / 关闭。 */}
+          <div className="mt-s4 border-t border-line-soft pt-s3" data-testid="page-turn-options">
+            <p className="mb-s2 text-meta font-semibold text-ink">翻页效果</p>
+            <div className="flex flex-col gap-2">
+              {PAGE_TURN_OPTIONS.map((option) => {
+                const selected = option.id === pageTurnMode;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    data-testid={`page-turn-option-${option.id}`}
+                    data-selected={selected ? 'true' : 'false'}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setPageTurnMode(option.id);
+                      setPageTurnModeState(option.id);
+                    }}
+                    className={`flex min-h-[44px] w-full items-center gap-s2 rounded-tile border px-s3 py-2 text-left transition-colors ${
+                      selected
+                        ? 'border-accent-line bg-accent-soft text-accent-strong'
+                        : 'border-line bg-surface text-ink active:bg-surface-sunken'
+                    }`}
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-body font-semibold leading-tight">{option.name}</span>
+                      <span className="text-meta text-ink-muted">{option.desc}</span>
+                    </span>
+                    {selected ? (
+                      <span aria-hidden className="shrink-0 text-meta font-semibold">
+                        已选
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </ModalSurface>
