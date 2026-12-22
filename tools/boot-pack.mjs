@@ -1066,8 +1066,9 @@ export function loadProject(root = DEFAULT_ROOT) {
   if (projectWarnings.length > 0) warnings.push(...projectWarnings.filter((w) => !warnings.includes(w)));
 
   const summary = summarize(cards, warnings);
+  // 复查日可能在未来，生成视图日期只追踪已有记录。
   const date = latestDate(
-    ...cards.flatMap((card) => [card.updated, card.next_check]),
+    ...cards.map((card) => card.updated),
     ...decisionEntries.map((entry) => entry.date),
     snapshot.updated,
   );
@@ -1203,14 +1204,14 @@ function nextThreeItems(model) {
   return items.slice(0, 3);
 }
 
-function truncationNotes(model, caps) {
+function truncationNotes(model, caps, activeTotal) {
   const notes = [];
   const snapshotTotal = model.snapshot.items.length;
   if (caps.snapshot < snapshotTotal) {
     notes.push(`现状快照仅节选 ${caps.snapshot}/${snapshotTotal} 条（全文见 docs/项目记忆/现状.md）`);
   }
-  if (caps.active < model.cards.length) {
-    notes.push(`任务表仅显示前 ${caps.active}/${model.cards.length} 张（完整见 docs/项目记忆/任务看板.md）`);
+  if (caps.active < activeTotal) {
+    notes.push(`任务表仅显示前 ${caps.active}/${model.cards.length} 张（在办及状态异常共 ${activeTotal} 张；完整见 docs/项目记忆/任务看板.md）`);
   }
   if (caps.open < model.openDecisions.length) {
     notes.push(`待拍板仅显示前 ${caps.open}/${model.openDecisions.length} 条（其余见 docs/待决策.md）`);
@@ -1225,10 +1226,9 @@ function truncationNotes(model, caps) {
   return notes;
 }
 
-function renderBootPackWithCaps(model, caps) {
+function renderBootPackWithCaps(model, caps, activeCards) {
   const lines = [];
-  const notes = truncationNotes(model, caps);
-  const activeCards = model.cards.filter(isActiveCard);
+  const notes = truncationNotes(model, caps, activeCards.length);
   const snapshot = model.snapshot;
   const open = model.openDecisions;
   const decisions = model.decisions;
@@ -1248,7 +1248,7 @@ function renderBootPackWithCaps(model, caps) {
   // 0. 一页现状（≤3 条）
   lines.push('## 0. 一页现状');
   lines.push(`- 项目一句话：${clip(snapshot.oneLiner || '无（现状.md 未提供）', 180)}`);
-  const focus = model.cards.find(isActiveCard);
+  const focus = activeCards[0];
   lines.push(
     `- 当前最重要目标：${
       focus
@@ -1298,12 +1298,15 @@ function renderBootPackWithCaps(model, caps) {
   // 2. 在跑 / 待处理任务
   lines.push('## 2. 在跑 / 待处理任务（状态以任务卡为准）');
   lines.push(summaryLine(model.summary));
+  lines.push('已完成和已取消的任务见 `docs/项目记忆/任务看板.md`。');
   lines.push(TABLE_HEAD);
   lines.push(TABLE_SEP);
   if (model.cards.length === 0) {
     lines.push('| — | 无（docs/任务卡/ 缺失或为空） | — | — | — | — | — |');
+  } else if (activeCards.length === 0) {
+    lines.push('| — | 无在办或状态异常任务 | — | — | — | — | — |');
   } else {
-    for (const card of model.cards.slice(0, caps.active)) lines.push(renderCardRow(card));
+    for (const card of activeCards.slice(0, caps.active)) lines.push(renderCardRow(card));
   }
   lines.push('');
   if (model.warnings.length > 0) {
@@ -1396,7 +1399,8 @@ function renderBootPackWithCaps(model, caps) {
  * 逐条收缩列表/摘要（优先级：警告/任务表/待拍板/决策/快照），并写明截断。
  */
 export function buildBootPack(model) {
-  const activeTotal = model.cards.length;
+  const activeCards = model.cards.filter(isActiveCard);
+  const activeTotal = activeCards.length;
   const openTotal = model.openDecisions.length;
   const recentTotal = model.decisions.entries.length;
   const snapshotTotal = model.snapshot.items.length;
@@ -1417,7 +1421,7 @@ export function buildBootPack(model) {
   };
   let content = '';
   for (let guard = 0; guard < 1000; guard += 1) {
-    content = renderBootPackWithCaps(model, caps);
+    content = renderBootPackWithCaps(model, caps, activeCards);
     const lines = countLines(content);
     const tokens = estimateTokens(content);
     if (lines <= MAX_BOOT_PACK_LINES && tokens <= TARGET_TOKENS) break;
@@ -1433,14 +1437,15 @@ export function buildBootPack(model) {
     if (!chosen) break; // 已到最小可用集合：不再裁（正常情况下此时远低于上限）
     caps[chosen] -= 1;
   }
+  const notes = truncationNotes(model, caps, activeTotal);
   return {
     content,
     lines: countLines(content),
     chars: content.length,
     tokensEstimated: estimateTokens(content),
     caps,
-    notes: truncationNotes(model, caps),
-    truncated: truncationNotes(model, caps).length > 0,
+    notes,
+    truncated: notes.length > 0,
   };
 }
 

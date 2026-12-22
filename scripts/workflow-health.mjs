@@ -337,6 +337,9 @@ export function computeTaskCards(root, date) {
 // ---------------------------------------------------------------------------
 
 const RECEIPT_PATTERN = /^回执-.*\.md$/;
+const RECEIPT_FILENAME_DATE = /-(\d{4}-\d{2}-\d{2})\.md$/;
+const RECEIPT_PROTOCOL_START = '2026-12-21';
+const RECEIPT_WINDOW_DAYS = 7;
 const HANDOFF_HEADING_RE = /^##\s+[^\n]*交接[^\n]*$/m;
 
 /** 回执里是否真的写了 `task_id` 字段（行首 `- task_id：T-…` / 表格 `| task_id | T-… |`），不是只提到这个词。 */
@@ -358,34 +361,47 @@ function hasTaskIdField(text) {
   return false;
 }
 
-export function computeReceipts(root) {
-  const dir = join(root, 'docs', '汇报');
-  const names = listFiles(dir).filter((name) => RECEIPT_PATTERN.test(name));
-  const files = [];
-  let withTaskId = 0;
-  let withHandoff = 0;
-  for (const name of names) {
-    const text = readText(join(dir, name));
-    const hasTaskId = text != null && hasTaskIdField(text);
-    const hasHandoff = text != null && HANDOFF_HEADING_RE.test(text);
-    if (hasTaskId) withTaskId += 1;
-    if (hasHandoff) withHandoff += 1;
-    files.push({
-      file: `docs/汇报/${name}`,
-      readable: text != null,
-      hasTaskId,
-      hasHandoff,
-    });
-  }
-  const total = names.length;
+function receiptCoverage(files) {
+  const total = files.length;
+  const withTaskId = files.filter((file) => file.hasTaskId).length;
+  const withHandoff = files.filter((file) => file.hasHandoff).length;
   return {
-    sourceExists: total > 0,
     total,
     withTaskId,
     withHandoff,
     taskIdCoverage: total === 0 ? null : withTaskId / total,
     handoffCoverage: total === 0 ? null : withHandoff / total,
     files,
+  };
+}
+
+export function computeReceipts(root, reportDate = todayLocal()) {
+  const dir = join(root, 'docs', '汇报');
+  const names = listFiles(dir).filter((name) => RECEIPT_PATTERN.test(name));
+  const files = names.map((name) => {
+    const text = readText(join(dir, name));
+    return {
+      file: `docs/汇报/${name}`,
+      readable: text != null,
+      hasTaskId: text != null && hasTaskIdField(text),
+      hasHandoff: text != null && HANDOFF_HEADING_RE.test(text),
+    };
+  });
+  const protocolFiles = files.filter(({ file }) => {
+    const fileDate = file.match(RECEIPT_FILENAME_DATE)?.[1];
+    if (!fileDate || fileDate < RECEIPT_PROTOCOL_START) return false;
+    const age = diffDays(reportDate, fileDate);
+    return age != null && age >= 0 && age < RECEIPT_WINDOW_DAYS;
+  });
+  return {
+    sourceExists: files.length > 0,
+    ...receiptCoverage(files),
+    protocolWindow: {
+      cutoverDate: RECEIPT_PROTOCOL_START,
+      days: RECEIPT_WINDOW_DAYS,
+      reportDate,
+      ...receiptCoverage(protocolFiles),
+    },
   };
 }
 
@@ -983,7 +999,7 @@ function buildSummary(result) {
     result.workflow.ledgerExists;
 
   const cards = result.taskCards;
-  const receipts = result.receipts;
+  const receipts = result.receipts.protocolWindow;
   const decisions = result.decisions;
   const wf = result.workflow;
 
@@ -991,10 +1007,10 @@ function buildSummary(result) {
   if (cards.incompleteCount > 0) problems.push(`任务卡缺字段 ${cards.incompleteCount} 张`);
   if (cards.overdueCount > 0) problems.push(`超期任务卡 ${cards.overdueCount} 张`);
   if (receipts.total > 0 && receipts.withTaskId < receipts.total) {
-    problems.push(`回执缺 task_id ${receipts.total - receipts.withTaskId} 份`);
+    problems.push(`近七日适用回执缺 task_id ${receipts.total - receipts.withTaskId} 份`);
   }
   if (receipts.total > 0 && receipts.withHandoff < receipts.total) {
-    problems.push(`回执缺 ## 交接 ${receipts.total - receipts.withHandoff} 份`);
+    problems.push(`近七日适用回执缺 ## 交接 ${receipts.total - receipts.withHandoff} 份`);
   }
   if (decisions.openCount > 0) problems.push(`待拍板 ${decisions.openCount} 项`);
   if (wf.p1Count > 0 && wf.p1WithArtifact < wf.p1Count) {
@@ -1027,8 +1043,10 @@ function buildSummary(result) {
     if (cards.total > 0) parts.push(`任务卡完整 ${cards.complete}/${cards.total}、超期 ${cards.overdueCount}`);
     if (receipts.total > 0) {
       parts.push(
-        `回执 ${receipts.total} 份（task_id ${pct(receipts.taskIdCoverage)}、交接 ${pct(receipts.handoffCoverage)}）`,
+        `近七日适用回执 ${receipts.total} 份（task_id ${pct(receipts.taskIdCoverage)}、交接 ${pct(receipts.handoffCoverage)}）`,
       );
+    } else {
+      parts.push('近七日适用回执无样本');
     }
     if (decisions.openCount > 0) {
       parts.push(`待拍板 ${decisions.openCount} 项（最老 ${decisions.oldestDays ?? '—'} 天）`);
@@ -1058,10 +1076,10 @@ function buildSummary(result) {
       actions.push(`优先处理任务卡：补全 ${cards.incompleteCount} 张缺字段卡、跟进 ${cards.overdueCount} 张超期卡。`);
     }
     if (receipts.total > 0 && receipts.withTaskId < receipts.total) {
-      actions.push(`回执补 task_id：缺 ${receipts.total - receipts.withTaskId}/${receipts.total} 份。`);
+      actions.push(`补齐近七日适用回执的 task_id（缺 ${receipts.total - receipts.withTaskId}/${receipts.total} 份）。`);
     }
     if (receipts.total > 0 && receipts.withHandoff < receipts.total) {
-      actions.push(`回执补二级标题「## 交接」及 9 个最小字段：缺 ${receipts.total - receipts.withHandoff}/${receipts.total} 份。`);
+      actions.push(`补齐近七日适用回执的「## 交接」段（缺 ${receipts.total - receipts.withHandoff}/${receipts.total} 份），并按严格回执校验复核必填字段。`);
     }
     if (decisions.openCount > 0) {
       actions.push(
@@ -1096,7 +1114,7 @@ export function computeWorkflowHealth(options = {}) {
     date,
     entry: computeEntry(root),
     taskCards: computeTaskCards(root, date),
-    receipts: computeReceipts(root),
+    receipts: computeReceipts(root, date),
     decisions: computeDecisions(root, date),
     workflow: computeWorkflow(root),
   };
@@ -1107,6 +1125,16 @@ export function computeWorkflowHealth(options = {}) {
 const pctText = (value) => (value == null ? '—（无样本）' : `${(value * 100).toFixed(1)}%`);
 const fractionText = (value) => (value == null ? '—（分母 0 / 无数据）' : `${(value * 100).toFixed(1)}%`);
 const dash = (value) => (value == null ? '—' : String(value));
+
+function renderReceiptTable(lines, files) {
+  if (!files.length) return;
+  lines.push('', '| 回执 | 可读 | 含 task_id | 含 ## 交接 |', '| --- | --- | --- | --- |');
+  for (const file of files) {
+    lines.push(
+      `| \`${file.file}\` | ${file.readable ? '是' : '否'} | ${file.hasTaskId ? '✓' : '✗'} | ${file.hasHandoff ? '✓' : '✗'} |`,
+    );
+  }
+}
 
 /** 渲染 Markdown 报告（不含时间戳，重复运行输出一致）。 */
 export function renderMarkdown(result, options = {}) {
@@ -1196,7 +1224,18 @@ export function renderMarkdown(result, options = {}) {
 
   // 回执
   const receipts = result.receipts;
+  const current = receipts.protocolWindow;
   lines.push('## 3. 回执', '');
+  lines.push(
+    `- 近七日适用回执共 ${current.total} 份。按文件名末尾真实日期计算，取报告日及前六天，且不早于 ${current.cutoverDate}。`,
+    `- 近七日适用回执 task_id 覆盖率为 ${fractionText(current.taskIdCoverage)}（${current.withTaskId}/${current.total}）。`,
+    `- 近七日适用回执 \`## 交接\` 覆盖率为 ${fractionText(current.handoffCoverage)}（${current.withHandoff}/${current.total}）。`,
+  );
+  renderReceiptTable(lines, current.files);
+  lines.push('');
+  lines.push('- 周报只检查 task_id 字段和二级交接标题是否存在。检查完整交接和回执内容时，运行 `node tools/check-receipt.mjs --strict <回执.md>`。');
+  lines.push('');
+  lines.push('<details>', '<summary>全库历史审计（不触发补缺）</summary>', '');
   lines.push(`- 总数：${receipts.total} 份（\`docs/汇报/回执-*.md\`）`);
   lines.push(
     `- 回执 task_id 覆盖率：${fractionText(receipts.taskIdCoverage)}（${receipts.withTaskId}/${receipts.total}${receipts.total === 0 ? '，无回执' : ''}）`,
@@ -1204,18 +1243,8 @@ export function renderMarkdown(result, options = {}) {
   lines.push(
     `- 回执 \`## 交接\` 覆盖率：${fractionText(receipts.handoffCoverage)}（${receipts.withHandoff}/${receipts.total}${receipts.total === 0 ? '，无回执' : ''}）`,
   );
-  if (receipts.files.length) {
-    lines.push('');
-    lines.push('| 回执 | 可读 | 含 task_id | 含 ## 交接 |');
-    lines.push('| --- | --- | --- | --- |');
-    for (const file of receipts.files) {
-      lines.push(
-        `| \`${file.file}\` | ${file.readable ? '是' : '否'} | ${file.hasTaskId ? '✓' : '✗'} | ${file.hasHandoff ? '✓' : '✗'} |`,
-      );
-    }
-  }
-  lines.push('');
-  lines.push('- 口径：`task_id` 认行首字段 `- task_id：值`（或表格 `| task_id | 值 |` / `task_id=值`，值非空且非占位；只在散文中提到该词不算）；交接段认行首 `## ...交接...` 段头（只数段头，不在此处重复校验 9 字段，字段级用 `node tools/check-receipt.mjs --strict`）。');
+  renderReceiptTable(lines, receipts.files);
+  lines.push('', '</details>');
   lines.push('');
 
   // 待决策

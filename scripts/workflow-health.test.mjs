@@ -517,6 +517,54 @@ test('CLI 参数：未知参数 / 非法日期 exit 2；--help exit 0', () => {
   assert.match(help.stdout, /--json/);
 });
 
+test('周报只用报告日及前六天的新协议回执提示补缺，历史汇总保留', () => {
+  withTemp((root) => {
+    const empty = '# 回执\n\n旧内容或缺字段。\n';
+    const present = '# 回执\n\n## 交接\n\n- task_id：T-20261222-01\n';
+    for (const [name, contents] of [
+      ['上线前-2026-12-20', empty],
+      ['首日-2026-12-21', empty],
+      ['下界-2026-12-22', present],
+      ['报告日-2026-12-28', empty],
+      ['未来-2026-12-29', empty],
+      ['非法日期-2026-12-00', empty],
+      ['名称日期非末尾-2026-12-23-补充', empty],
+      ['无日期', empty],
+    ]) {
+      write(root, `docs/汇报/回执-${name}.md`, contents);
+    }
+
+    const run = runCli(root, ['--date', '2026-12-28', '--json']);
+    assert.equal(run.status, 0, run.stderr);
+    const current = JSON.parse(run.stdout);
+    assert.equal(current.receipts.total, 8);
+    assert.equal(current.receipts.taskIdCoverage, 1 / 8);
+    assert.equal(current.receipts.handoffCoverage, 1 / 8);
+    assert.equal(current.receipts.protocolWindow.total, 2);
+    assert.equal(current.receipts.protocolWindow.taskIdCoverage, 0.5);
+    assert.equal(current.receipts.protocolWindow.handoffCoverage, 0.5);
+    assert.match(current.summary.headline, /近七日适用回执缺 task_id 1 份/);
+    assert.ok(current.summary.actions.includes('补齐近七日适用回执的 task_id（缺 1/2 份）。'));
+
+    const markdown = runCli(root, ['--date', '2026-12-28']);
+    assert.equal(markdown.status, 0, markdown.stderr);
+    assert.match(markdown.stdout, /近七日适用回执 task_id 覆盖率为 50\.0%（1\/2）/);
+    assert.match(markdown.stdout, /历史审计/);
+    assert.match(markdown.stdout, /node tools\/check-receipt\.mjs --strict/);
+
+    const cutover = computeWorkflowHealth({ root, date: '2026-12-22' });
+    assert.equal(cutover.receipts.protocolWindow.total, 2, '纳入首个执行日，排除上线前');
+    assert.equal(cutover.receipts.protocolWindow.withTaskId, 1);
+
+    const before = computeWorkflowHealth({ root, date: '2026-12-20' });
+    assert.equal(before.receipts.protocolWindow.total, 0);
+    assert.equal(before.receipts.protocolWindow.taskIdCoverage, null);
+    assert.equal(before.receipts.protocolWindow.handoffCoverage, null);
+    assert.doesNotMatch(before.summary.actions.join('\n'), /补齐近七日适用回执/);
+    assert.match(renderMarkdown(before), /近七日适用回执 task_id 覆盖率为 —（分母 0 \/ 无数据）/);
+  });
+});
+
 // ---------------------------------------------------------------- 复核修正（2026-12-20 独立复核）
 
 test('复核修正：占位复核人（待/待定/待复核/待独立复核/待冷启动复核/未复核/待补/无/—/-/空/TODO/TBD/pending/<…>）一律不算独立复核；真实复核人才算', () => {

@@ -977,6 +977,58 @@ test('冷启动修正：任务表 title/executor/nextStep 放宽到 100/120/140�
   assert.ok(clippedRow && !clippedRow.includes('CLIP_Q_TAIL'), '超 160 字的问题尾部应被 clip');
 });
 
+test('开工任务表包含在办任务和状态异常，终态只留计数与完整看板', (t) => {
+  const root = makeFixture(t);
+  for (const [id, title, state, priority] of [
+    ['T-20261222-01', '当前事故', 'running', 'P0'],
+    ['T-20261222-02', '等待验收', 'review', 'P1'],
+    ['T-20261222-03', '错误状态', 'typo', 'P1'],
+    ['T-20261222-04', '历史完成', 'done', 'P1'],
+    ['T-20261222-05', '历史取消', 'cancelled', 'P2'],
+  ]) {
+    writeRel(root, `${REL.taskDir}/${id}-example.md`, taskCard({
+      id, title, state, priority,
+      body: '## 下一步\n- 用真实样本复核。\n',
+    }));
+  }
+  writePending(root, ['| Q-20261222-01 | 待确认排期 | 推荐本周 | 本周 / 下周 | open |']);
+
+  const generated = runCli(['--root', root]);
+  assert.equal(generated.status, 0, generated.stderr);
+  const boot = readRel(root, BOOT_REL);
+  const board = readRel(root, BOARD_REL);
+  assert.match(boot, /^- 当前最重要目标：T-20261222-01 当前事故$/m);
+  assert.match(boot, /^\| Q-20261222-01 \| 待确认排期 /m);
+  assert.match(boot, /完成 1 · 取消 1 · 状态非法 1 · 合计 5/);
+  for (const id of ['T-20261222-01', 'T-20261222-02', 'T-20261222-03']) {
+    assert.match(boot, new RegExp(`^\\| ${id} \\|`, 'm'));
+  }
+  assert.match(boot, /^\| T-20261222-01 \|.*用真实样本复核/m);
+  for (const id of ['T-20261222-04', 'T-20261222-05']) {
+    assert.doesNotMatch(boot, new RegExp(`^\\| ${id} \\|`, 'm'));
+    assert.match(board, new RegExp(`^\\| ${id} \\|`, 'm'));
+  }
+  assert.doesNotMatch(boot, /任务表仅显示前/);
+});
+
+test('排到将来的复查日保留在任务行，开工包和看板日期取源文件更新时间', (t) => {
+  const root = makeFixture(t);
+  const id = 'T-20261222-01';
+  writeRel(root, `${REL.taskDir}/${id}-example.md`, taskCard({
+    id, title: '周观察', state: 'running', updated: '2026-12-21', nextCheck: '2026-12-27',
+  }));
+  writeSimpleSnapshot(root, { updated: '2026-12-22' });
+  writeRel(root, REL.decisions, '# 决策记录\n\n## 2026-12-23 · 观察计划\n- **决定**：按原计划复查\n');
+
+  const generated = runCli(['--root', root]);
+  assert.equal(generated.status, 0, generated.stderr);
+  for (const rel of [BOOT_REL, BOARD_REL]) {
+    const view = readRel(root, rel);
+    assert.match(view, /^# [^\n]+ · 2026-12-23$/m);
+    assert.match(view, /^\| T-20261222-01 \|.*\| 2026-12-27 \|/m);
+  }
+});
+
 test('规范换行工具：CRLF/BOM 归一，估算公式 chars/2.2', () => {
   assert.equal(normalizeText('\uFEFFa\r\nb\rc\n'), 'a\nb\nc\n');
   assert.equal(countLines('a\nb\n'), 2);
