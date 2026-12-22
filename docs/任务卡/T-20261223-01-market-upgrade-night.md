@@ -2,10 +2,10 @@
 id: T-20261223-01
 title: 换蛋集市升级夜间批：M1+M2 核心 + 0积分免费赠送 + 交付信息/申诉/卖家信任
 type: L
-state: ready
+state: running
 priority: P0
 owner: lead
-executor: market-night-1223（独立可见实现会话，sessionId 待回填）
+executor: market-night-1223（独立可见实现会话 session-7c6c607c-e9f9-46d5-bc28-b56cbe9c8f27；2026-12-23 00:5x session_create delivered/accepted）
 worktree: D:\roco-build\wt-market-night-1223
 branch: feat/market-upgrade-night-2026-12-23
 spec: docs/方案/换蛋集市升级方案-对标多多-2026-12-23.md
