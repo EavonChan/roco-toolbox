@@ -2,7 +2,7 @@
 id: T-20261222-01
 title: 修复家园刷新/开始采集被 10 个采集原包上限卡死（中断/裁剪包不再永留）
 type: S
-state: running
+state: done
 priority: P0
 owner: lead
 executor: capture-prune-fix（独立可见实现会话 session-a279fab0-b085-4f20-877b-15ed0f086e13）
@@ -52,4 +52,10 @@ next_check: 2026-12-22
 需改验收、越白名单、需改 APK 打包/发版/清单、Android 工具链不可用需外部操作、或要改 `CaptureStartGuard`/`PcapWriter` 语义 → 停并回报 lead。
 
 ## 流程摩擦
-待回填
+`--task` 需用会话台账已登记代号 `capture-prune-fix`（用任务卡 slug `capture-prune-refresh` 会被 code gate 拒）；lead 复核已按 `capture-prune-fix` 通过。
+
+## 结果（2026-12-22 22:3x lead 复核合入）
+- 提交：实现 `960cc968`（分支 `fix/capture-prune-refresh-2026-12-22`）→ test merge `469ca21f`（再随 T-02 merge 后 test 头 `c061aecf`）；未打包 APK、未发版（壳侧改动需新 APK 才生效，等用户指令）。
+- 复核：gate `--task "capture-prune-fix" --strict` exit 0；回执 `--strict` 通过；Web `NativeCollectorPanel*.test.tsx` 2 文件 26/26；`npx tsc -b` exit 0；Android JDK `D:\roco-build\tools\jdk21` `.\\gradlew.bat :app:testDebugUnitTest --tests "com.localdatatool.toolbox.capture.*"` BUILD SUCCESSFUL；测试 XML 12 文件 **103 tests / 0 failures / 0 errors**（CaptureFilesTest 23、CapturePruneTest 20、CaptureStartGuardTest 3）。
+- 口径澄清：第①层最旧已导入干净包照旧最先删（含最新 3 个里的已导入包）；最新 3 个在第②③④层严格不删。已更新验收 AC-CAP-02 消除歧义。
+- 改动：`CapturePrune.java` 四层清理（imported→普通→trimmed→incomplete，同时带 trimmed+incomplete 归 trimmed 层，删到 9 停）；`CaptureFiles.java` 文案去误导成因 + `delete()` 三类标记统一清理且失败抛错；`NativeCollectorPanel.tsx` 两处上限说明同步；对应 JUnit/Vitest 断言更新并新增。

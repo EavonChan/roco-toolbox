@@ -2,7 +2,7 @@
 id: T-20261222-02
 title: 修复待标注：满重/零重蛋不能标注合法父母 + 标注不覆盖极端体型标签
 type: S
-state: running
+state: done
 priority: P1
 owner: lead
 executor: extreme-body-label-fix（独立可见实现会话 session-0c6db9ae-d046-42b2-8f15-300f9430cf6f）
@@ -50,4 +50,10 @@ next_check: 2026-12-22
 需改验收/后端/接口/越白名单、或发现是更上层的标注数据有问题 → 停并回报 lead。
 
 ## 流程摩擦
-待回填
+`--task` 需用会话台账已登记代号 `extreme-body-label-fix`（任务卡 slug `pending-extreme-body` 会被 code gate 拒）；lead 复核已按 `extreme-body-label-fix` 通过。
+
+## 结果（2026-12-22 22:3x lead 复核合入）
+- 提交：实现 `79001903` + 回执/日志 `91664f5e`（分支 `fix/pending-extreme-body-2026-12-22`）→ test merge `c061aecf`；未打包/未发版，等用户指令。
+- 复核：gate `--task "extreme-body-label-fix" --strict` exit 0；回执 `--strict` 通过；必跑 4 文件 **160/160**（eggStoreView 34、EggStorePage 96、EggStockView 23、EggParentPicker.history 7）；相关 6 文件 **104/104**（EggMatchingHub*.test 3 文件 + eggLabeling/eggMatching/demandCriteria）；无冲突。
+- 改动：`eggStoreView.ts` 新增局部 `parentGradeBodyOf`（满体重→大块头、零体重→小不点）用于 `pairCanProduce` 两侧体型比较；`labelInputOfPair` 优先保留蛋自身已知体型（含极端档），仅未知/空回退配对推断；反向小不点配满重蛋仍不匹配；`EggParentPicker` 经 `pairCanProduce` 自动生效未改；测试补满重/零重对称全链路、标注后保留极端档、parents 写入。
+- 未做：未改 `demandCriteria.ts`/其它口径、未改 `functions/`/UI 布局、未发测试/正式（待用户指令）。
