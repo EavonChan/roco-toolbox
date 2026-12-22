@@ -2,7 +2,7 @@
 
 ## 改了什么
 
-在 `feat/material-motion-2026-12-22`（T-01 材质与动效基础）之上，给仿真背包补齐「翻页效果」这一档，并按动效档位联动：
+在上游 PR #142 `feat/material-motion-2026-12-22`（T-01 材质与动效基础）之上，给仿真背包补齐「翻页效果」这一档，并按动效档位联动：
 
 1. **翻页偏好**（`src/ui/scrollPageTurnPreference.ts` + 测试）：`滚动翻页 / 百叶切换 / 关闭` 三选一，默认 `滚动翻页`，本地持久化；与材质/动效设置同源，选完立刻生效。
 2. **滚动翻页原语**（`src/ui/primitives/ScrollPageTurn.tsx` 659 行 + 1205 行测试）：左右滑动翻页，卡片逐张翻转；支持惯性、边界回弹、一次只翻一页与滚轮/触摸两种输入；`data-motion` 关闭档退化为直接切页。
@@ -25,7 +25,7 @@
 
 ## 前置依赖
 
-- 依赖 PR #1 `feat/material-motion-2026-12-22`（材质三档与全局动效，`themeStore` / `data-motion` token / `ModalSurface` 动效）。本 PR 的 base 即该分支，需先合 PR #1。
+- 依赖上游 PR #142 `feat/material-motion-2026-12-22`（材质三档与全局动效，`themeStore` / `data-motion` token / `ModalSurface` 动效）。本 PR 的 base 即该分支（fork 内），需先合 PR #142。
 
 ## 验证
 
@@ -52,7 +52,7 @@ $ node node_modules/vitest/vitest.mjs run src/ui/SimulatedBackpack.blinds.test.t
 
 实机 390×844（DPR 2，Playwright Chromium，Vite dev）：
 
-| 位置 | 改前（PR #1 分支 `357df5c96`） | 改后（本分支 `9cb0a0c95`） |
+| 位置 | 改前（上游 PR #142 分支 `357df5c96`） | 改后（本分支 `9cb0a0c95`） |
 | --- | --- | --- |
 | 我的 → 设置列表（新增入口行） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/before-profile-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/after-profile-390.png) |
 | 动效弹窗（新增「翻页效果」分组） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/before-motion-dialog-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/after-motion-dialog-390.png) |
@@ -62,12 +62,12 @@ $ node node_modules/vitest/vitest.mjs run src/ui/SimulatedBackpack.blinds.test.t
 ## 越界声明
 
 - 用户当轮口径「按功能拆分，不受上限控制」：本 PR 是三个功能拆分中的第 2 个（翻页效果）。代码 12 个 `src` 文件 / +6416 / -74 行（其中 6 个为测试文件 4709 行），超出仓库软上限 8 文件 / 400 行，**已按用户明确豁免执行**。
-- 不包含材质范围修订与界面精修（见 PR #3）。
+- 不包含材质范围修订与界面精修（见 [fork PR #3](https://github.com/EavonChan/roco-toolbox/pull/3)）。
 - 未发版、未改线上。
 
 ## 归属工作区
 
 - 工作区：S4 精灵库与导入（仿真背包翻页）
-- 分支：`EavonChan:feat/page-turn-2026-12-22` → `sasaki-ishiran:feat/material-motion-2026-12-22`（链式 PR，最终合入 `test`）
+- 分支：`EavonChan:feat/page-turn-2026-12-22` → `EavonChan:feat/material-motion-2026-12-22`（fork 内链式 PR；上游 PR #142 合入 `test` 后由维护者按序合入）
 - 规模：29 个文件（12 个 `src` + 17 个 `docs`），`src` 部分 `+6416 / -74` 行
 - 基线：`feat/material-motion-2026-12-22` @ `357df5c96`
