@@ -2174,3 +2174,106 @@ test('2026-12-19 真实 id 匹配：同后缀且同 gameId 多候选不乱补；
   expect(saved.parents?.fathers?.[0]?.heightPercent).toBe(81);
   expect(saved.parents?.fathers?.[0]?.individualBonuses).toEqual([{ name: '速度', value: 12 }]);
 });
+
+/* ─────────── 2026-12-22 T-20261222-02：待标注满重/零重蛋父母配对 + 保留极端体型 ─────────── */
+
+const extremeState = (
+  eggBody: '满体重' | '零体重',
+  parentBody: '大块头' | '小不点',
+  withHomeRecord = true,
+): EggWorkflowState => ({
+  ...emptyEggWorkflow(),
+  eggs: [egg('extreme-egg', { eggGameId: 3002, body: eggBody })],
+  birthLog: withHomeRecord
+    ? [record('extreme-r', parentsOf(
+        parent('extreme-m', 3002, { body: parentBody }),
+        [parent('extreme-f', 3004, { body: parentBody })],
+      ))]
+    : [],
+});
+
+const finishExtremeLabel = () => {
+  const pair = screen.getAllByTestId('pending-pair').find((item) => item.getAttribute('data-pair-source') === 'home')!;
+  expect(pair).toBeTruthy();
+  expect(pair).toHaveTextContent('extreme-m');
+  expect(pair).toHaveTextContent('extreme-f');
+  fireEvent.click(pair);
+  const card = screen.getAllByTestId('pending-egg').find((item) => item.getAttribute('data-egg-id') === 'extreme-egg')!;
+  fireEvent.click(within(card).getByTestId('egg-stock-card'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  expect(screen.queryByTestId('pending-mismatch-confirm')).toBeNull();
+  expect(screen.getByTestId('pending-notice')).toHaveTextContent('已标注 1 颗');
+};
+
+test('AC-EXT-02/03：待标注满重蛋出现双大块头家园配对→完成→写入父母且仍为满体重', () => {
+  let latest: EggWorkflowState = extremeState('满体重', '大块头');
+  render(<Harness initial={latest} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  finishExtremeLabel();
+  const result = latest.eggs.find((item) => item.id === 'extreme-egg')!;
+  expect(result.parents?.mother?.id).toBe('extreme-m');
+  expect(result.parents?.fathers?.map((item) => item.id)).toEqual(['extreme-f']);
+  expect(result.body).toBe('满体重');
+  expect(result.labelSource).toBe('manual');
+  expect(screen.queryByTestId('pending-egg')).toBeNull();
+});
+
+test('AC-EXT-02/03：待标注零重蛋出现双小不点家园配对→完成→写入父母且仍为零体重', () => {
+  let latest: EggWorkflowState = extremeState('零体重', '小不点');
+  render(<Harness initial={latest} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  finishExtremeLabel();
+  const result = latest.eggs.find((item) => item.id === 'extreme-egg')!;
+  expect(result.parents?.mother?.id).toBe('extreme-m');
+  expect(result.parents?.fathers?.map((item) => item.id)).toEqual(['extreme-f']);
+  expect(result.body).toBe('零体重');
+  expect(result.labelSource).toBe('manual');
+});
+
+test('AC-EXT-02 反向：小不点父母不配满重蛋、大块头父母不配零重蛋（候选为空）', () => {
+  render(<Harness initial={extremeState('满体重', '小不点')} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  expect(screen.queryAllByTestId('pending-pair')).toHaveLength(0);
+  expect(screen.getByTestId('pending-pair-empty-home')).toBeInTheDocument();
+  cleanup();
+  render(<Harness initial={extremeState('零体重', '大块头')} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  expect(screen.queryAllByTestId('pending-pair')).toHaveLength(0);
+  expect(screen.getByTestId('pending-pair-empty-home')).toBeInTheDocument();
+});
+
+test('AC-EXT-02/03：满重蛋手动指定父母时只列双大块头候选，完成手动配对再标注仍保留满体重', async () => {
+  const extremePool: ParentPoolPet[] = [
+    { id: 'ext-m-big', gameId: 3002, name: '大块头母', gender: '母', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
+    { id: 'ext-f-big', gameId: 3004, name: '大块头父', gender: '公', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
+    { id: 'ext-m-small', gameId: 3002, name: '小不点母', gender: '母', nature: '平和', body: '小不点', voice: '婉转声' },
+    { id: 'ext-f-small', gameId: 3004, name: '小不点父', gender: '公', nature: '平和', body: '小不点', voice: '婉转声' },
+  ];
+  let latest: EggWorkflowState = extremeState('满体重', '大块头', false);
+  render(<Harness initial={latest} parentPool={extremePool} onChange={(next) => { latest = next; }} />);
+  fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
+  expect(screen.queryAllByTestId('pending-pair')).toHaveLength(0);
+
+  fireEvent.click(screen.getByTestId('pending-manual-pair'));
+  const optionIds = () => screen.getAllByTestId('pending-parent-option').map((item) => item.getAttribute('data-parent-id'));
+  expect(optionIds()).toEqual(['ext-m-big']);
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  expect(optionIds()).toEqual(['ext-f-big']);
+  fireEvent.click(screen.getAllByTestId('pending-parent-option')[0]);
+  fireEvent.click(screen.getByTestId('pending-confirm-pair'));
+  await waitFor(() => expect(screen.getByTestId('pending-notice')).toHaveTextContent('已添加手动配对'));
+
+  const manual = screen.getAllByTestId('pending-pair').find((item) => item.getAttribute('data-pair-source') === 'manual')!;
+  expect(manual).toBeTruthy();
+  // 保存手动配对后页面已自动选中该配对卡，直接勾蛋完成即可。
+  expect(manual).toHaveAttribute('aria-pressed', 'true');
+  const card = screen.getAllByTestId('pending-egg').find((item) => item.getAttribute('data-egg-id') === 'extreme-egg')!;
+  fireEvent.click(within(card).getByTestId('egg-stock-card'));
+  fireEvent.click(screen.getByTestId('pending-finish'));
+  expect(screen.queryByTestId('pending-mismatch-confirm')).toBeNull();
+  const result = latest.eggs.find((item) => item.id === 'extreme-egg')!;
+  expect(result.parents?.mother?.id).toBe('ext-m-big');
+  expect(result.parents?.fathers?.map((item) => item.id)).toEqual(['ext-f-big']);
+  expect(result.body).toBe('满体重');
+  expect(result.labelSource).toBe('manual');
+});
