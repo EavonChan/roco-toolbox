@@ -24,10 +24,10 @@ public final class CaptureFiles {
         return files;
     }
     public synchronized File create() throws IOException {
-        // 满了先清旧文件（软上限），清完仍满说明都是中断 / 裁剪包，保留可操作报错
+        // 满了先按 CapturePrune 的分层策略清旧文件（软上限）：删到 MAX_FILES - 1 后再创建新文件
         prune();
         if (list().size() >= MAX_FILES)
-            throw new IOException("已有 10 个采集文件，自动清理后仍满（旧文件是中断或裁剪包，或只剩最新 3 个可删）；请到「本机采集」的文件列表里手动删除旧文件后再试");
+            throw new IOException("已有 10 个采集文件，自动清理后仍满（旧文件可能被占用或无法删除）；请到「本机采集」的文件列表里手动删除旧文件后再试");
         long stamp = System.currentTimeMillis();
         File file;
         do { file = new File(directory, "capture-" + stamp++ + ".pcap"); } while (!file.createNewFile());
@@ -64,12 +64,13 @@ public final class CaptureFiles {
     public synchronized void delete(String id) throws IOException {
         File file = require(id);
         if (!file.delete()) throw new IOException("删除文件失败");
-        File marker = marker(file);
-        if (marker.exists() && !marker.delete()) throw new IOException("文件已删除，但中断标记未能清理");
-        File trimmed = trimmedMarker(file);
-        if (trimmed.exists()) trimmed.delete();
-        File imported = importedMarker(file);
-        if (imported.exists()) imported.delete();
+        deleteMarker(marker(file), "中断标记");
+        deleteMarker(trimmedMarker(file), "裁剪标记");
+        deleteMarker(importedMarker(file), "已导入标记");
+    }
+    /** 原包已删时对应标记一并清掉；标记清理失败要报错，不能静默留下残标记。 */
+    private static void deleteMarker(File marker, String label) throws IOException {
+        if (marker.exists() && !marker.delete()) throw new IOException("文件已删除，但" + label + "未能清理");
     }
     /** 网页导入成功后回写「已导入」标记：自动清理时这类原包最先删。 */
     public synchronized void markImported(String id) throws IOException {
