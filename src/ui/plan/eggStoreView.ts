@@ -300,8 +300,15 @@ function shareEggGroup(motherGameId: number, fatherGameId: number, species: read
 }
 
 /**
+ * 待标注「父母—蛋」体型比较的归一档（2026-12-22 T-20261222-02，口径同 `demandCriteria.ts:78-92`）：
+ * 满体重 → 大块头、零体重 → 小不点，其余原样。只用于这一处匹配比较，不改蛋自身标签。
+ */
+const parentGradeBodyOf = (body: string): string =>
+  body === '满体重' ? '大块头' : body === '零体重' ? '小不点' : body;
+
+/**
  * 一对父母能不能产出这颗蛋（v4 §4 四条筛选）：
- * 母物种 = 蛋物种；父与母共蛋组；父母体型一致且 = 蛋体型（蛋体型已知时必须）；
+ * 母物种 = 蛋物种；父与母共蛋组；父母体型一致且（极端档归一后）= 蛋体型（蛋体型已知时必须）；
  * 声音**不**参与筛选。
  */
 export function pairCanProduce(
@@ -316,7 +323,8 @@ export function pairCanProduce(
   if (!fathers.every((father) => shareEggGroup(mother.gameId, father.gameId, species))) return false;
   const inferred = inferLabelsFromParents(parents);
   if (egg.body && egg.body !== 'unknown' &&
-    (inferred.body === 'unknown' || inferred.body !== egg.body)) return false;
+    (inferred.body === 'unknown' ||
+      parentGradeBodyOf(inferred.body) !== parentGradeBodyOf(egg.body))) return false;
   return true;
 }
 
@@ -425,7 +433,10 @@ export function manualCandidatePairsOf(
 export function labelInputOfPair(pair: CandidatePair, egg: WorkflowEgg): ManualLabelInput {
   return {
     nature: pair.nature,
-    body: pair.body !== 'unknown' ? pair.body : (isDemandBody(egg.body) ? egg.body : ''),
+    // 蛋自身已知体型（含满体重 / 零体重）优先保留；只有蛋未知 / 空才用配对推断值。
+    body: isDemandBody(egg.body) && egg.body !== ''
+      ? egg.body
+      : (pair.body !== 'unknown' ? pair.body : ''),
     voice: pair.voice !== 'unknown' ? pair.voice : (isDemandVoice(egg.voice) ? egg.voice : ''),
     parents: pair.parents,
     ...(pair.greenNest === undefined ? {} : { greenNest: pair.greenNest }),

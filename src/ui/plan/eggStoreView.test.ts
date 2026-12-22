@@ -5,7 +5,9 @@ import type { BirthRecord } from '../../shared/birthLog';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
 import { labelEggManually, pendingLabelEggIds } from '../../shared/eggLabeling';
 import { eggTradability } from '../market/tradable';
+import type { ManualPairRecord } from '../../api/manualPairs';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
+import type { ParentPoolPet } from './EggParentPicker';
 import {
   batchLabelConfirmOf,
   batchListConfirmOf,
@@ -18,6 +20,8 @@ import {
   formatWeight,
   isAnnotated,
   labelInputOfPair,
+  manualCandidatePairsOf,
+  pairCanProduce,
   pendingEggsOf,
   sameAccount,
   sortStockEggs,
@@ -439,6 +443,177 @@ test('AC-E8：串窝蛋可以手动标注，标注值来自候选配对', () => 
   const input = labelInputOfPair(pair, egg('pending-1'));
   expect(input.parents?.mother?.id).toBe('m1');
   expect(input.body).toBe('大块头');
+});
+
+/* ---------------- 2026-12-22 T-20261222-02：极端体型父母配对 / 标注保留 ---------------- */
+
+test('AC-EXT-01：父母—蛋体型归一矩阵（满体重↔大块头、零体重↔小不点，其余原样）', () => {
+  const parentsWith = (motherBody: string, fatherBodies: string[]): EggParentsInfo => parentsOf(
+    parent('ext-m', 3001, { body: motherBody }),
+    fatherBodies.map((body, index) => parent(`ext-f-${index}`, 3002, { body })),
+  );
+  const eggOfBody = (body: WorkflowEgg['body']): WorkflowEgg => egg(`ext-egg-${body || 'empty'}`, { body });
+
+  // 合法：极端蛋 + 父母同档；普通蛋原有行为不变。
+  expect(pairCanProduce(parentsWith('大块头', ['大块头']), eggOfBody('满体重'), species)).toBe(true);
+  expect(pairCanProduce(parentsWith('小不点', ['小不点']), eggOfBody('零体重'), species)).toBe(true);
+  expect(pairCanProduce(parentsWith('大块头', ['大块头']), eggOfBody('大块头'), species)).toBe(true);
+  expect(pairCanProduce(parentsWith('小不点', ['小不点']), eggOfBody('小不点'), species)).toBe(true);
+
+  // 父母本身是极端档：同样先归一再比，不要求父母是普通档。
+  expect(pairCanProduce(parentsWith('满体重', ['满体重']), eggOfBody('满体重'), species)).toBe(true);
+  expect(pairCanProduce(parentsWith('满体重', ['满体重']), eggOfBody('大块头'), species)).toBe(true);
+  expect(pairCanProduce(parentsWith('零体重', ['零体重']), eggOfBody('零体重'), species)).toBe(true);
+  expect(pairCanProduce(parentsWith('零体重', ['零体重']), eggOfBody('小不点'), species)).toBe(true);
+
+  // 反向：不越档（满体重 ≠ 小不点、零体重 ≠ 大块头），大小不点错配仍拒绝。
+  expect(pairCanProduce(parentsWith('小不点', ['小不点']), eggOfBody('满体重'), species)).toBe(false);
+  expect(pairCanProduce(parentsWith('大块头', ['大块头']), eggOfBody('零体重'), species)).toBe(false);
+  expect(pairCanProduce(parentsWith('小不点', ['小不点']), eggOfBody('大块头'), species)).toBe(false);
+  expect(pairCanProduce(parentsWith('大块头', ['大块头']), eggOfBody('小不点'), species)).toBe(false);
+
+  // 一公一母 / 多父本中有一方差错 → 父母推断 unknown → 拒绝。
+  expect(pairCanProduce(parentsWith('大块头', ['小不点']), eggOfBody('满体重'), species)).toBe(false);
+  expect(pairCanProduce(parentsWith('大块头', ['大块头', '小不点']), eggOfBody('满体重'), species)).toBe(false);
+  expect(pairCanProduce(parentsWith('大块头', ['小不点']), eggOfBody('大块头'), species)).toBe(false);
+
+  // 蛋体型为空 / unknown：仍按原有规则跳过体型比较。
+  expect(pairCanProduce(parentsWith('大块头', ['大块头']), eggOfBody('unknown'), species)).toBe(true);
+  expect(pairCanProduce(parentsWith('大块头', ['大块头']), eggOfBody(''), species)).toBe(true);
+  expect(pairCanProduce(parentsWith('小不点', ['小不点']), eggOfBody('unknown'), species)).toBe(true);
+
+  // 原有硬条件不变：母物种不符 / 不共蛋组 / 无父母 → false。
+  expect(pairCanProduce(parentsOf(parent('ext-m2', 3003), [parent('ext-f2', 3002)]), eggOfBody('满体重'), species)).toBe(false);
+  expect(pairCanProduce(parentsOf(parent('ext-en-m', 3001), [parent('ext-en-f', 3003)]), eggOfBody('满体重'), species)).toBe(false);
+  expect(pairCanProduce(parentsOf(parent('ext-no-f', 3001)), eggOfBody('满体重'), species)).toBe(false);
+  expect(pairCanProduce({}, eggOfBody('满体重'), species)).toBe(false);
+});
+
+test('AC-EXT-02：candidatePairsOf 满重蛋+双大块头 / 零重蛋+双小不点进入候选，错档不进', () => {
+  const homeState = (eggBody: '满体重' | '零体重', parentBody: '大块头' | '小不点') => stateOf({
+    eggs: [egg(`pending-${eggBody}`, { body: eggBody })],
+    birthLog: [record(`r-${eggBody}-${parentBody}`, parentsOf(
+      parent(`m-${eggBody}`, 3001, { body: parentBody }),
+      [parent(`f-${eggBody}`, 3002, { body: parentBody })],
+    ))],
+  });
+
+  const fullPairs = candidatePairsOf(homeState('满体重', '大块头'), 'A', 'uid:1', species);
+  expect(fullPairs.map((pair) => pair.mother.id)).toEqual(['m-满体重']);
+  // 配对卡自身推断结果不变（仍是父母档），保留满重蛋的写回由 labelInputOfPair 负责。
+  expect(fullPairs[0].body).toBe('大块头');
+
+  const zeroPairs = candidatePairsOf(homeState('零体重', '小不点'), 'A', 'uid:1', species);
+  expect(zeroPairs.map((pair) => pair.mother.id)).toEqual(['m-零体重']);
+  expect(zeroPairs[0].body).toBe('小不点');
+
+  // 反向：小不点父母不能配满重蛋，大块头父母不能配零重蛋。
+  expect(candidatePairsOf(homeState('满体重', '小不点'), 'A', 'uid:1', species)).toEqual([]);
+  expect(candidatePairsOf(homeState('零体重', '大块头'), 'A', 'uid:1', species)).toEqual([]);
+});
+
+test('AC-EXT-02：manualCandidatePairsOf 满重/零重蛋合法手动配对出现，错档不出现', () => {
+  const pool: ParentPoolPet[] = [
+    { id: 'pool-m-big', gameId: 3001, name: '大母', gender: '母', nature: '平和', body: '大块头', voice: '婉转声' },
+    { id: 'pool-f-big', gameId: 3002, name: '大父', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
+    { id: 'pool-m-small', gameId: 3001, name: '小母', gender: '母', nature: '平和', body: '小不点', voice: '婉转声' },
+    { id: 'pool-f-small', gameId: 3002, name: '小父', gender: '公', nature: '平和', body: '小不点', voice: '婉转声' },
+  ];
+  const manual = (id: string, motherPetId: string, fatherPetId: string): ManualPairRecord => ({
+    id,
+    gameAccountKey: 'uid:1',
+    eggGameId: 3001,
+    motherPetId,
+    fatherPetId,
+    createdAt: 1000,
+    updatedAt: 1000,
+    deletedAt: null,
+  });
+
+  const fullPending = [egg('pending-full', { body: '满体重' })];
+  const fullPairs = manualCandidatePairsOf(
+    [manual('mf', 'pool-m-big', 'pool-f-big'), manual('mf-wrong', 'pool-m-small', 'pool-f-small')],
+    pool,
+    fullPending,
+    species,
+  );
+  expect(fullPairs.map((pair) => pair.manualPairId)).toEqual(['mf']);
+  expect(fullPairs[0].body).toBe('大块头');
+
+  const zeroPending = [egg('pending-zero', { body: '零体重' })];
+  const zeroPairs = manualCandidatePairsOf(
+    [manual('mz', 'pool-m-small', 'pool-f-small'), manual('mz-wrong', 'pool-m-big', 'pool-f-big')],
+    pool,
+    zeroPending,
+    species,
+  );
+  expect(zeroPairs.map((pair) => pair.manualPairId)).toEqual(['mz']);
+  expect(zeroPairs[0].body).toBe('小不点');
+});
+
+test('AC-EXT-03：labelInputOfPair 保留蛋已知体型（尤其极端档），蛋未知/空才用 pair.body', () => {
+  const bigPair = candidatePairsOf(stateOf({
+    eggs: [egg('normal-1', { body: '大块头' })],
+    birthLog: [record('big-r', parentsOf(
+      parent('big-m', 3001, { body: '大块头' }),
+      [parent('big-f', 3002, { body: '大块头' })],
+    ))],
+  }), 'A', 'uid:1', species)[0];
+  const smallPair = candidatePairsOf(stateOf({
+    eggs: [egg('normal-2', { body: '小不点' })],
+    birthLog: [record('small-r', parentsOf(
+      parent('small-m', 3001, { body: '小不点' }),
+      [parent('small-f', 3002, { body: '小不点' })],
+    ))],
+  }), 'A', 'uid:1', species)[0];
+
+  // 极端蛋：输入保留蛋自己的满体重 / 零体重，不被父母档覆盖；pair.body 推断语义不变。
+  expect(bigPair.body).toBe('大块头');
+  expect(smallPair.body).toBe('小不点');
+  expect(labelInputOfPair(bigPair, egg('full', { body: '满体重' })).body).toBe('满体重');
+  expect(labelInputOfPair(smallPair, egg('zero', { body: '零体重' })).body).toBe('零体重');
+  // 普通已知体型同样保留蛋自己；蛋未知 / 空才回退 pair.body。
+  expect(labelInputOfPair(bigPair, egg('big', { body: '大块头' })).body).toBe('大块头');
+  expect(labelInputOfPair(smallPair, egg('small', { body: '小不点' })).body).toBe('小不点');
+  expect(labelInputOfPair(bigPair, egg('known-other', { body: '小不点' })).body).toBe('小不点');
+  expect(labelInputOfPair(bigPair, egg('unknown', { body: 'unknown' })).body).toBe('大块头');
+  expect(labelInputOfPair(bigPair, egg('empty', { body: '' })).body).toBe('大块头');
+  expect(labelInputOfPair(smallPair, egg('unknown-2', { body: 'unknown' })).body).toBe('小不点');
+});
+
+test('AC-EXT-03：labelEggManually 写入 parents 且蛋保持满体重/零体重，labelSource=manual', () => {
+  const labelThrough = (pair: ReturnType<typeof candidatePairsOf>[number], eggBody: '满体重' | '零体重') => {
+    const target = egg(`pending-${eggBody}`, { body: eggBody });
+    const input = labelInputOfPair(pair, target);
+    const next = labelEggManually(stateOf({ eggs: [target], birthLog: [] }), 'A', target.id, input);
+    return next.eggs.find((item) => item.id === target.id)!;
+  };
+  const bigPair = candidatePairsOf(stateOf({
+    eggs: [egg('normal-1', { body: '大块头' })],
+    birthLog: [record('big-r', parentsOf(
+      parent('big-m', 3001, { body: '大块头' }),
+      [parent('big-f', 3002, { body: '大块头' })],
+    ))],
+  }), 'A', 'uid:1', species)[0];
+  const smallPair = candidatePairsOf(stateOf({
+    eggs: [egg('normal-2', { body: '小不点' })],
+    birthLog: [record('small-r', parentsOf(
+      parent('small-m', 3001, { body: '小不点' }),
+      [parent('small-f', 3002, { body: '小不点' })],
+    ))],
+  }), 'A', 'uid:1', species)[0];
+
+  const full = labelThrough(bigPair, '满体重');
+  expect(full.body).toBe('满体重');
+  expect(full.labelSource).toBe('manual');
+  expect(full.parents?.mother?.id).toBe('big-m');
+  expect(full.parents?.fathers?.[0]?.id).toBe('big-f');
+
+  const zero = labelThrough(smallPair, '零体重');
+  expect(zero.body).toBe('零体重');
+  expect(zero.labelSource).toBe('manual');
+  expect(zero.parents?.mother?.id).toBe('small-m');
+  expect(zero.parents?.fathers?.[0]?.id).toBe('small-f');
 });
 
 /* ---------------- 批量挂出 / 批量标注 ---------------- */
