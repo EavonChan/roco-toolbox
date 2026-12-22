@@ -1,5 +1,5 @@
 ---
-id: T-20261222-05
+id: T-20261222-14
 title: 精灵卡与配窝卡消费材质
 type: M
 state: review
@@ -17,7 +17,7 @@ updated: 2026-12-22
 next_check: 2026-12-22
 ---
 
-# T-20261222-05 · 精灵卡与配窝卡消费材质
+# T-20261222-14 · 精灵卡与配窝卡消费材质
 
 ## 目标
 用户 2026-12-22 09:26「精灵卡片/配窝卡片也加上材质」：让性别底色/语义底色的精灵卡与配窝卡也消费 `html[data-material]` 五档材质（无/高斯模糊/液态玻璃/亚克力/哑光纸感），与全站卡片观感一致，同时保留性别边框/底色线索与配窝左侧色条。
@@ -29,7 +29,7 @@ next_check: 2026-12-22
 - 只追加材质消费层规则，不逐组件改 JSX；覆盖 `.pet-card-inventory`、`.pet-card-portrait`、`.pet-card-std`/`.sim-std-card`、`[data-testid="breed-pet-card"]`、`[data-testid="home-demand-parent"]`。
 - 卡片应用 `background: var(--surface-bg)`、`backdrop-filter/ -webkit-backdrop-filter: var(--surface-filter)`、`box-shadow: var(--surface-shadow)`；不覆盖 `border-color`，保留粉/蓝性别边框；`HomePairCards` 的 inline `borderLeftColor` 保留。
 - `none` 档不追加规则，保留原始实底/性别底色；`matte` 无模糊、暖色纸感；深色 editorial/doorline 跟随现有 token。
-- 基线：主工作区 T-20261222-04 材质消费层改动尚未 commit；实现 worktree 从主工作区复制 `src/ui/theme/themes.css` 与 `src/ui/theme/materialCoverage.test.tsx` 作为基线，lead 合回主工作区时只摘取本任务增量。
+- 基线：主工作区 T-20261222-13 材质消费层改动尚未 commit；实现 worktree 从主工作区复制 `src/ui/theme/themes.css` 与 `src/ui/theme/materialCoverage.test.tsx` 作为基线，lead 合回主工作区时只摘取本任务增量。
 - 实现子代理 D7 登记；先写失败测试再实现。
 
 ## 白名单（实现阶段）
