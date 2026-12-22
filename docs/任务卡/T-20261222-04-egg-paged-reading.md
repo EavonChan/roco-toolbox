@@ -2,7 +2,7 @@
 id: T-20261222-04
 title: 蛋仓/换蛋二期：meta + 分批/分页读取蛋、轻量写响应与客户端聚合（推广前扩展性）
 type: L
-state: pending
+state: ready
 priority: P1
 owner: lead
 executor: 待 T-20261222-03 合入后派独立可见实现会话（拟 egg-pages-impl）
