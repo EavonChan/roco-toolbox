@@ -5,9 +5,9 @@ type: S
 state: running
 priority: P1
 owner: lead
-executor: extreme-body-label-fix（独立可见实现会话，待建）
-worktree: D:\roco-build\wt-pending-extreme-1222（待建）
-branch: fix/pending-extreme-body-2026-12-22（待建）
+executor: extreme-body-label-fix（独立可见实现会话 session-0c6db9ae-d046-42b2-8f15-300f9430cf6f）
+worktree: D:\roco-build\wt-pending-extreme-1222
+branch: fix/pending-extreme-body-2026-12-22
 spec: docs/方案/生蛋记录-取蛋时间-待标注候选-v4-2026-12-06.md
 prototype: null
 acceptance: docs/验收/待标注满重蛋父母配对-验收用例-2026-12-22.md
@@ -42,7 +42,7 @@ next_check: 2026-12-22
 - 命令：`node tools/check-gate.mjs code --task "pending-extreme-body" --strict`；相关 `npx vitest run`（见验收）；`npx tsc -b`；`node tools/lint-copy.mjs`；回执 `--strict`。
 
 ## 下一步
-- lead：推 docs → 建 worktree `D:\roco-build\wt-pending-extreme-1222`（分支 `fix/pending-extreme-body-2026-12-22`，基线 `origin/test`）→ 登记会话 → 派独立可见实现会话。
+- 已派（2026-12-22 22:1x）：worktree `D:\roco-build\wt-pending-extreme-1222`（分支 `fix/pending-extreme-body-2026-12-22`，基线 `origin/test@0e3d26b7`），独立可见实现会话 `session-0c6db9ae-d046-42b2-8f15-300f9430cf6f`；code gate exit 0。
 - 会话：读卡/验收 → 基线红测试 → 改 `eggStoreView.ts` → 相关 Vitest/tsc/lint → 回执/push 分支 → session_send lead。
 - lead：复核 diff/测试/回执 → 合 test →（按用户指令）发测试/正式。
 
