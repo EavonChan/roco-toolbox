@@ -27,6 +27,8 @@ export interface ModalSurfaceProps {
   fullScreen?: boolean;
   /** 右上角关闭按钮文案；默认 ×。 */
   closeLabel?: string;
+  /** 追加到面板的类名（响应式宽度等，如 `max-w-md sm:max-w-xl`）。 */
+  panelClassName?: string;
   testId?: string;
   closeTestId?: string;
   backdropTestId?: string;
@@ -38,10 +40,13 @@ const FOCUSABLE =
 const EXIT_MS = 140;
 const EXIT_MS_SOFT = 120;
 
-/** 退场时长：关闭档 / 系统减少动态效果 → 0（直接卸载）；轻柔档 120ms；完整档 140ms。 */
+/** 退场时长：关闭档 / 系统减少动态效果 / 组件「弹窗」已关 → 0（直接卸载）；轻柔档 120ms；完整档 140ms。 */
 function getExitDuration(): number {
   if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
   if (document.documentElement.getAttribute('data-motion') === 'off') return 0;
+  // 组件级开关（2026-12-22 可选可关）：<html data-motion-off="modal …"> → 不播退场，直接卸载。
+  const offParts = (document.documentElement.getAttribute('data-motion-off') ?? '').split(/\s+/);
+  if (offParts.includes('modal')) return 0;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
   if (document.documentElement.getAttribute('data-motion') === 'soft') return EXIT_MS_SOFT;
   return EXIT_MS;
@@ -52,7 +57,8 @@ function getExitDuration(): number {
  * - 入场：遮罩淡入 165ms + 面板淡入/微缩放/微上移 200ms ease-out（`backwards`，结束不回填，
  *   避免弹窗上长期残留 transform 影响内部 fixed 子元素）
  * - 退场：遮罩淡出 + 面板淡出/缩回 .98，140ms（轻柔档 120ms）；退场结束才卸载 portal
- * - 模糊/玻璃/亚克力材质下遮罩叠 blur(4px)
+ * - 2026-12-22 修订：弹窗面板始终是实底、不消费任何材质；弹窗外背景自带虚化
+ *   （遮罩 blur(4px)），毛玻璃与液态玻璃都一样，只有材质选「无」时不虚化
  * - 关闭档 / 系统减少动态效果：不播动画
  */
 const MODAL_ANIMATION_CSS = `
@@ -74,11 +80,13 @@ const MODAL_ANIMATION_CSS = `
 }
 .roco-modal-scrim {
   animation: roco-modal-scrim-in 165ms ease-out backwards;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 .roco-modal-panel {
   animation: roco-modal-panel-in 200ms ease-out backwards;
-  -webkit-backdrop-filter: var(--surface-filter, none);
-  backdrop-filter: var(--surface-filter, none);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .roco-modal-scrim.roco-modal-closing {
   animation: roco-modal-scrim-out ${EXIT_MS}ms ease-in forwards;
@@ -92,14 +100,18 @@ html[data-motion='soft'] .roco-modal-scrim.roco-modal-closing {
 html[data-motion='soft'] .roco-modal-panel.roco-modal-closing {
   animation-duration: ${EXIT_MS_SOFT}ms;
 }
-html[data-material='blur'] .roco-modal-scrim,
-html[data-material='glass'] .roco-modal-scrim,
-html[data-material='acrylic'] .roco-modal-scrim {
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+/* 弹窗自带背景虚化；只有材质「无」关闭。 */
+html[data-material='none'] .roco-modal-scrim {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 html[data-motion='off'] .roco-modal-scrim,
 html[data-motion='off'] .roco-modal-panel {
+  animation: none;
+}
+/* 组件级开关「弹窗」关掉：不播入场/退场动画（退场由 getExitDuration 直接卸载）。 */
+html[data-motion-off~='modal'] .roco-modal-scrim,
+html[data-motion-off~='modal'] .roco-modal-panel {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -135,6 +147,7 @@ export function ModalSurface({
   size = 'md',
   fullScreen = false,
   closeLabel,
+  panelClassName = '',
   testId,
   closeTestId,
   backdropTestId,
@@ -268,13 +281,13 @@ export function ModalSurface({
         height: '100dvh',
         maxHeight: 'none',
         boxShadow: 'none',
-        background: 'var(--surface-bg, #fff)',
+        background: 'var(--off-bg, #fff)',
       }
     : {
         maxHeight: '85dvh',
-        background: 'var(--surface-bg, #fff)',
-        borderColor: 'var(--surface-border, var(--color-hero-line))',
-        boxShadow: 'var(--surface-shadow, var(--shadow-sheet))',
+        background: 'var(--off-bg, #fff)',
+        borderColor: 'var(--off-border, var(--color-hero-line))',
+        boxShadow: 'var(--off-shadow, var(--shadow-sheet))',
       };
 
   return createPortal(
@@ -310,7 +323,7 @@ export function ModalSurface({
             : `${
                 view.size === 'xl' ? 'max-w-2xl' : view.size === 'lg' ? 'max-w-lg' : 'max-w-md'
               } max-h-[85vh] rounded-2xl border border-[color:var(--color-hero-line)]`
-        }`}
+        } ${panelClassName}`}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[color:var(--color-hero-line)] px-4 py-2">
           <h2 id={titleId} className="text-base font-semibold text-[color:var(--color-ink-strong)]">

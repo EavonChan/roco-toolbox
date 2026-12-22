@@ -9,19 +9,31 @@ import { readPageTurnMode, setPageTurnMode, type PageTurnMode } from '../../scro
 import {
   MATERIALS,
   MOTIONS,
+  MOTION_CATEGORIES,
+  MOTION_COMPONENTS,
   THEMES,
   effectiveMotion,
   getMaterial,
+  getMaterialScope,
   getMotion,
+  getMotionComponents,
   getTheme,
   materialName,
+  materialScopeOptions,
+  materialScopeLabel,
   motionName,
   setMaterial,
   setMotion,
+  setMotionComponent,
+  setMotionPreset,
   setTheme,
   themeName,
   themeSurface,
+  toggleMaterialScope,
   type MaterialId,
+  type MaterialScope,
+  type MaterialScopeId,
+  type MotionComponentId,
   type MotionId,
   type ThemeId,
 } from '../../theme/themeStore';
@@ -29,7 +41,7 @@ import { useLandscape } from '../../useWideLandscape';
 import type { SectionProps } from '../types';
 import { ServerAddressEditor } from './ServerAddressEditor';
 
-/** 翻页效果三选一（2026-12-22）：放进「动效」弹窗，位于完整/轻柔/关闭三档下方。 */
+/** 翻页效果三选一（2026-12-22）：放进「动效」弹窗，位于完整/自定义/关闭三档下方。 */
 const PAGE_TURN_OPTIONS: ReadonlyArray<{ id: PageTurnMode; name: string; desc: string }> = [
   { id: 'scroll', name: '滚动翻页', desc: '左右滑动翻页，卡片逐张翻转' },
   { id: 'blinds', name: '百叶切换', desc: '整页卡片像百叶一样逐条翻面' },
@@ -88,8 +100,26 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
   const landscape = useLandscape();
   const [theme, setThemeId] = useState<ThemeId>(() => getTheme());
   const [material, setMaterialId] = useState<MaterialId>(() => getMaterial());
+  const [materialScope, setMaterialScopeState] = useState<MaterialScope>(() => getMaterialScope());
+  const toggleScope = (id: MaterialScopeId) => {
+    setMaterialScopeState(toggleMaterialScope(id));
+  };
   const [motion, setMotionId] = useState<MotionId>(() => getMotion());
-  // 系统开启「减少动态效果」时，选「完整」会按「轻柔」生效（见 themeStore.effectiveMotion）
+  // 组件级动效开关（2026-12-22 用户口径「可选可关」）：按钮 / 弹窗 / 搜索框 / 导航栏 / 滑块 / 页面页签 / 下拉框
+  const [motionComponents, setMotionComponentsState] = useState(() => getMotionComponents());
+  const motionAllOff = motion === 'off';
+  const toggleMotionComponent = (id: MotionComponentId) => {
+    if (motionAllOff) return;
+    // 完整档下关掉任意一项：自动切到「自定义」，并把这一项关掉。
+    const next = motion === 'full' ? false : !motionComponents[id];
+    if (motion === 'full') {
+      setMotion('custom');
+      setMotionId('custom');
+    }
+    setMotionComponent(id, next);
+    setMotionComponentsState(getMotionComponents());
+  };
+  // 系统开启「减少动态效果」时，完整 / 自定义会按「轻柔」节奏生效（见 themeStore.effectiveMotion）
   const reduceOn = effectiveMotion('full') === 'soft';
   const [clearing, setClearing] = useState(false);
   const [analyticsOn, setAnalyticsOn] = useState(() => analyticsEnabled());
@@ -388,6 +418,41 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
               );
             })}
           </div>
+          <div className="mt-s4 border-t border-line-soft pt-s3" data-testid="material-scope">
+            <div className="mb-s2 flex items-center justify-between gap-s2">
+              <p className="text-body font-semibold text-ink">材质应用范围</p>
+              <span data-testid="material-joined-summary" className="shrink-0 text-meta text-ink-muted">
+                {materialScopeLabel(materialScope, material)}
+              </span>
+            </div>
+            <p className="mb-s2 text-meta text-ink-muted">
+              内容层不参与毛玻璃 / 液态玻璃，保持实心原样；弹窗自带背景虚化，仅材质「无」时关闭。
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {materialScopeOptions(material).map((item) => {
+                const applied = materialScope[item.id];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="switch"
+                    aria-checked={applied}
+                    data-testid={`material-scope-${item.id}`}
+                    data-joined={applied ? 'true' : 'false'}
+                    onClick={() => toggleScope(item.id)}
+                    className={`flex min-h-[44px] items-center justify-between gap-s2 rounded-tile border px-s3 py-2 text-left transition-colors ${
+                      applied
+                        ? 'border-accent-line bg-accent-soft text-accent-strong'
+                        : 'border-line bg-surface text-ink active:bg-surface-sunken'
+                    }`}
+                  >
+                    <span className="min-w-0 truncate text-body">{item.name}</span>
+                    <span className="shrink-0 text-meta">{applied ? '应用' : '不应用'}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </ModalSurface>
 
@@ -397,18 +462,19 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
         onClose={() => setMotionOpen(false)}
         testId="motion-dialog"
         closeTestId="motion-close"
+        panelClassName="max-w-md sm:max-w-xl"
       >
-        <div className="p-s4" data-testid="motion-options">
+        <div className="p-s4 sm:p-5" data-testid="motion-options">
           <p className="mb-s3 text-meta text-ink-muted">全站生效，选完立刻可见。</p>
           {reduceOn ? (
             <p
               data-testid="motion-reduce-note"
               className="mb-s3 rounded-tile border border-line-soft bg-surface-sunken px-s3 py-s2 text-meta text-ink-muted"
             >
-              系统已开启「减少动态效果」：选「完整」时会按「轻柔」生效；选「关闭」保持关闭。
+              系统已开启「减少动态效果」：选「完整」或「自定义」时按「轻柔」节奏生效；选「关闭」保持关闭。
             </p>
           ) : null}
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {MOTIONS.map((option) => {
               const selected = option.id === motion;
               return (
@@ -419,8 +485,9 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
                   data-selected={selected ? 'true' : 'false'}
                   aria-pressed={selected}
                   onClick={() => {
-                    setMotion(option.id);
+                    setMotionPreset(option.id);
                     setMotionId(option.id);
+                    setMotionComponentsState(getMotionComponents());
                   }}
                   className={`flex min-h-[44px] w-full items-center gap-s2 rounded-tile border px-s3 py-2 text-left transition-colors ${
                     selected
@@ -445,7 +512,7 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
           {/* 翻页效果三选一（2026-12-22 用户确认）：滚动翻页 / 百叶切换 / 关闭。 */}
           <div className="mt-s4 border-t border-line-soft pt-s3" data-testid="page-turn-options">
             <p className="mb-s2 text-meta font-semibold text-ink">翻页效果</p>
-            <div className="flex flex-col gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {PAGE_TURN_OPTIONS.map((option) => {
                 const selected = option.id === pageTurnMode;
                 return (
@@ -475,6 +542,78 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
                       </span>
                     ) : null}
                   </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 组件动效（2026-12-22 用户口径）：每类动效各自一个开关，可选可关；总档「关闭」时全部停用。 */}
+          <div className="mt-s4 border-t border-line-soft pt-s3" data-testid="motion-components">
+            <p className="mb-1 text-meta font-semibold text-ink">组件动效</p>
+            <p className="mb-s2 text-meta text-ink-muted" data-testid="motion-components-hint">
+              {motionAllOff
+                ? '总档已关闭：组件动效全部停用，切回「完整」或「自定义」后按下方开关生效。'
+                : motion === 'full'
+                  ? '完整档全部开启；关掉任意一项会自动切到「自定义」。'
+                  : '自定义：关掉哪一项就只停哪一项，其余照常。'}
+            </p>
+            <div className="flex flex-col gap-s3" data-testid="motion-component-grid">
+              {MOTION_CATEGORIES.map((category) => {
+                const items = MOTION_COMPONENTS.filter((c) => c.category === category.id);
+                if (items.length === 0) return null;
+                return (
+                  <section
+                    key={category.id}
+                    data-testid={`motion-component-group-${category.id}`}
+                    aria-label={`${category.name}动效`}
+                  >
+                    <p className="mb-1.5 flex items-baseline gap-s2">
+                      <span className="text-meta font-semibold text-ink">{category.name}</span>
+                      <span className="text-meta text-ink-muted">{category.desc}</span>
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {items.map((item) => {
+                const checked =
+                  !motionAllOff && (motion === 'full' ? true : motionComponents[item.id]);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="switch"
+                    aria-checked={checked}
+                    aria-label={`${item.name}动效`}
+                    data-testid={`motion-component-${item.id}`}
+                    data-state={checked ? 'on' : 'off'}
+                    disabled={motionAllOff}
+                    onClick={() => toggleMotionComponent(item.id)}
+                    className={`flex min-h-[44px] w-full items-center gap-s2 rounded-tile border px-s3 py-2 text-left ${
+                      checked
+                        ? 'border-accent-line bg-accent-soft text-accent-strong'
+                        : 'border-line bg-surface text-ink'
+                    } ${motionAllOff ? 'opacity-60' : 'active:bg-surface-sunken'}`}
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-body font-semibold leading-tight">{item.name}</span>
+                      <span className="text-meta text-ink-muted">{item.desc}</span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      data-testid={`motion-component-track-${item.id}`}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                        checked ? 'border-accent-line bg-accent-strong' : 'border-line bg-surface-sunken'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          checked ? 'translate-x-[22px]' : 'translate-x-[2px]'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                );
+              })}
+                    </div>
+                  </section>
                 );
               })}
             </div>

@@ -10,7 +10,7 @@
   --mp1-em: #059669;
   --mp1-em-d: #047857;
   color: var(--mp1-ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 .mp1-root *,
@@ -43,7 +43,7 @@
 }
 .mp1-wallet-pill b { font-weight: 800; }
 .mp1-signin-btn {
-  background: #059669; color: #fff; border-radius: 9px; padding: 6px 11px; font-size: 11.5px;
+  background: #059669; color: #fff; border-radius: 0.5rem; padding: 6px 11px; font-size: 11.5px;
   font-weight: 700; white-space: nowrap; min-height: 30px;
 }
 .mp1-signin-btn:disabled { background: #e2e8f0; color: #64748b; }
@@ -55,7 +55,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
 .mp1-collapse-btn {
-  font-size: 11px; color: var(--mp1-em-d); padding: 4px 7px; border-radius: 7px;
+  font-size: 11px; color: var(--mp1-em-d); padding: 4px 7px; border-radius: 0.5rem;
   white-space: nowrap; flex: 0 0 auto; font-weight: 600;
 }
 .mp1-collapse-btn:active { background: #ecfdf5; }
@@ -64,7 +64,7 @@
 .mp1-toolbar { display: flex; gap: 6px; padding: 4px 12px 0; align-items: center; }
 .mp1-search-box { flex: 1 1 auto; min-width: 0; position: relative; }
 .mp1-search-box input {
-  width: 100%; height: 36px; border: 1px solid #dbe3ec; border-radius: 10px; background: #fff;
+  width: 100%; height: 36px; border: 1px solid #dbe3ec; border-radius: 0.75rem; background: #fff;
   padding: 0 30px 0 11px; font-size: 12.5px; outline: none; color: var(--mp1-ink); font-family: inherit;
 }
 .mp1-search-box input::placeholder { color: #94a3b8; }
@@ -74,7 +74,7 @@
   border-radius: 50%; color: #64748b; font-size: 16px; display: flex; align-items: center; justify-content: center;
 }
 .mp1-tool-btn {
-  flex: 0 0 auto; height: 36px; padding: 0 9px; border: 1px solid #dbe3ec; border-radius: 10px;
+  flex: 0 0 auto; height: 36px; padding: 0 9px; border: 1px solid #dbe3ec; border-radius: 0.75rem;
   background: #fff; font-size: 12px; color: #334155; display: flex; align-items: center; gap: 3px; white-space: nowrap;
 }
 .mp1-tool-btn[aria-expanded="true"], .mp1-tool-btn.mp1-on {
@@ -103,7 +103,7 @@
   padding: 7px 12px 12px; align-items: start;
 }
 .mp1-compare-card {
-  background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 9px 9px 8px;
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 9px 9px 8px;
   text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0;
   box-shadow: 0 1px 2px rgba(15, 23, 42, .04); cursor: pointer; transition: border-color .12s;
 }
@@ -158,7 +158,7 @@
 
 /* empty states */
 .mp1-empty-state {
-  margin: 22px 12px 0; background: #fff; border: 1px dashed #cbd5e1; border-radius: 14px;
+  margin: 22px 12px 0; background: #fff; border: 1px dashed #cbd5e1; border-radius: 1rem;
   padding: 26px 18px; text-align: center;
 }
 .mp1-empty-ico {
@@ -167,14 +167,14 @@
 }
 .mp1-empty-state h2 { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
 .mp1-empty-state p { margin: 0 auto 14px; font-size: 12px; line-height: 1.6; color: #64748b; max-width: 270px; }
-.mp1-btn-primary { background: #059669; color: #fff; border-radius: 10px; font-weight: 700; }
+.mp1-btn-primary { background: #059669; color: #fff; border-radius: 0.75rem; font-weight: 700; }
 .mp1-btn-primary:active { background: #047857; }
 .mp1-btn-primary:disabled { background: #e2e8f0; color: #64748b; }
 .mp1-empty-state .mp1-btn-primary { padding: 9px 18px; font-size: 12.5px; }
 .mp1-empty-state .mp1-btn-secondary { margin-top: 2px; padding: 9px 18px; font-size: 12.5px; }
 .mp1-btn-secondary {
   background: #fff; border: 1px solid #cbd5e1; color: #334155; font-weight: 600;
-  height: 40px; border-radius: 10px; font-size: 12.5px; width: 100%;
+  height: 40px; border-radius: 0.75rem; font-size: 12.5px; width: 100%;
 }
 
 /* overlay + single sheet (portaled, lives directly under body) */
@@ -240,7 +240,7 @@
 .mp1-trust-line { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 11px; color: #64748b; flex-wrap: wrap; line-height: 1.35; }
 .mp1-trust-line b { color: #334155; font-weight: 700; }
 .mp1-trust-line .mp1-dot { color: #cbd5e1; }
-.mp1-sys-note { margin: 5px 0 0; font-size: 10px; line-height: 1.45; color: #2563eb; background: #eff6ff; border-radius: 7px; padding: 3px 7px; }
+.mp1-sys-note { margin: 5px 0 0; font-size: 10px; line-height: 1.45; color: #2563eb; background: #eff6ff; border-radius: 0.5rem; padding: 3px 7px; }
 
 /* parents: isomorphic to PairingPetCard */
 .mp1-parents-sec { background: #fff; }
@@ -251,7 +251,7 @@
 .mp1-parent-slot { min-width: 0; }
 .mp1-slot-role { font-size: 9.5px; color: #64748b; line-height: 1.2; margin: 0 0 2px 2px; font-weight: 600; }
 .mp1-pet-card {
-  position: relative; height: 92px; border-radius: 11px; border: 1px solid #e2e8f0; background: #f8fafc;
+  position: relative; height: 92px; border-radius: 0.75rem; border: 1px solid #e2e8f0; background: #f8fafc;
   overflow: hidden; display: grid; grid-template-columns: 64px minmax(0, 1fr) 50px; column-gap: 2px;
   padding: 5px 4px 0; align-items: start;
 }
@@ -285,9 +285,9 @@
 /* footer actions */
 .mp1-balance-line { font-size: 11px; color: #64748b; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.4; }
 .mp1-balance-line b { color: var(--mp1-ink); font-weight: 700; }
-.mp1-btn-buy { width: 100%; height: 44px; border-radius: 11px; font-size: 14px; font-weight: 800; letter-spacing: .2px; }
-.mp1-btn-disabled { width: 100%; height: 44px; border-radius: 11px; background: #e2e8f0; color: #64748b; font-size: 13px; font-weight: 700; }
-.mp1-reason-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 10px; padding: 8px 9px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.mp1-btn-buy { width: 100%; height: 44px; border-radius: 0.75rem; font-size: 14px; font-weight: 800; letter-spacing: .2px; }
+.mp1-btn-disabled { width: 100%; height: 44px; border-radius: 0.75rem; background: #e2e8f0; color: #64748b; font-size: 13px; font-weight: 700; }
+.mp1-reason-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 0.75rem; padding: 8px 9px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
 .mp1-reason-banner.mp1-info { background: #f1f5f9; border-color: #e2e8f0; color: #334155; }
 .mp1-reason-banner.mp1-warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
 .mp1-reason-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -320,8 +320,8 @@
 .mp1-rule-box li { font-size: 11px; line-height: 1.55; color: #1e3a8a; }
 .mp1-rule-box li b { font-weight: 800; }
 .mp1-confirm-foot { display: flex; gap: 8px; }
-.mp1-confirm-foot .mp1-btn-back { flex: 0 0 66px; height: 44px; border-radius: 11px; background: #f1f5f9; color: #475569; font-size: 12.5px; font-weight: 700; }
-.mp1-confirm-foot .mp1-btn-confirm { flex: 1; height: 44px; border-radius: 11px; background: #059669; color: #fff; font-size: 14px; font-weight: 800; }
+.mp1-confirm-foot .mp1-btn-back { flex: 0 0 66px; height: 44px; border-radius: 0.75rem; background: #f1f5f9; color: #475569; font-size: 12.5px; font-weight: 700; }
+.mp1-confirm-foot .mp1-btn-confirm { flex: 1; height: 44px; border-radius: 0.75rem; background: #059669; color: #fff; font-size: 14px; font-weight: 800; }
 .mp1-confirm-foot .mp1-btn-confirm:disabled { background: #e2e8f0; color: #64748b; }
 
 /* success */
@@ -341,3 +341,16 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .mp1-toast.mp1-sheet-on { bottom: 112px; }
+
+/* 2026-12-22 响应式：宽度 ≥ 640px 起比较卡不再固定 2 列，按可用宽度自动多列（卡宽 ≥ 14rem）；
+   详情弹层由底部抽屉改为宽屏居中的对话框。手机竖屏（< 640px）保持原样。 */
+@media (min-width: 640px) {
+  .mp1-grid { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+  .mp1-overlay { align-items: center; padding: 24px; }
+  .mp1-sheet {
+    border-radius: 20px;
+    max-width: 420px;
+    max-height: min(85dvh, 860px);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .32);
+  }
+}

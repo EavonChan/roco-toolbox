@@ -506,7 +506,10 @@ describe('BlindsSwap 卡片级翻转原语', () => {
     expect(hiddenRule).toContain('opacity: 0');
 
     // R1：旧竖条/整页裁切规则与类名不再出现
-    const blindsCss = css.slice(css.indexOf('.blinds-stage {'));
+    // 只取百叶段：其后的动效分类/材质规则不属于本测试范围（2026-12-22）。
+    const blindsStart = css.indexOf('.blinds-stage {');
+    const blindsEnd = css.indexOf('/* ===', blindsStart);
+    const blindsCss = css.slice(blindsStart, blindsEnd > blindsStart ? blindsEnd : undefined);
     expect(blindsCss).not.toContain('.blinds-blind');
     expect(blindsCss).not.toContain('.blinds-clone');
     expect(blindsCss).not.toMatch(/left:\s*-/);

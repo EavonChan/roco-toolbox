@@ -659,7 +659,7 @@
   border-color: #171310;
 }
 [data-theme='sugarnotes'] .hero-card {
-  border-radius: 26px;
+  border-radius: 1.25rem;
 }
 
 /* 静波声记：暖灰拟物 + 内高光浮雕 + 纯黑强调（ScreenBench Pro stillwave） */
@@ -941,147 +941,117 @@ html[data-theme='limeclub'] body {
 }
 
 /* ============================================================================
- * 材质（2026-12-22 材质与动效方案）
+ * 材质（2026-12-22 修订：三档材质 + 18 类材质应用范围；内容层不参与；弹窗始终实底、自带背景虚化）
  * ----------------------------------------------------------------------------
- * <html data-material="none|blur|glass|acrylic|matte">，默认 glass（液态玻璃）。
+ * <html data-material="none|blur|glass">，默认 glass（液态玻璃）。
+ * <html data-mat-off="pet egg ...">：用户关掉或当前材质不适用的类别，空格分隔；空则移除属性（弹窗不写入）。
+ * 弹窗：面板永远实底；毛玻璃与液态玻璃下弹窗外背景都自带虚化（backdrop blur），仅材质「无」时关闭；不列入应用范围。
  * 面板 / 弹层 / 卡片只消费这组 token：
  *   --surface-bg        底色或叠层渐变
  *   --surface-filter    backdrop-filter 的滤镜串（none = 不做背景模糊）
+ *   --surface-refract   液态玻璃折射层的 backdrop-filter（输入框永不使用）
  *   --surface-border    描边色
- *   --surface-highlight 内高光片段（可单独拼进其它阴影）
+ *   --surface-highlight 内高光片段
  *   --surface-shadow    完整阴影（已含内高光，可直接赋给 box-shadow）
- *   --surface-sheen     仅液态玻璃有的指针高光层，其余档 none
- * 只定义变量，不写组件选择器；backdrop-filter 不进主题切换过渡（themes.css 末尾的
- * data-theme-motion 过渡列表不含它，材质切换也不会挂 data-theme-motion）。
+ * 只定义变量与材质消费规则；backdrop-filter 不进主题切换过渡。
  * ========================================================================== */
 
-/* 五档共用的纸纹 / 磨砂颗粒层（内联 SVG 噪点，无外链请求） */
 :root {
-  --surface-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.14'/%3E%3C/svg%3E") 0 0 / 140px 140px repeat;
+  /* 不应用材质 / none 档的实心原样 */
+  --off-bg: #ffffff;
+  --off-border: rgba(27, 39, 51, 0.1);
+  --off-shadow: 0 1px 2px rgba(27, 39, 51, 0.06);
+  --line: var(--color-line);
+  --accent-soft: var(--color-accent-soft);
+  --accent-strong: var(--color-accent-strong);
+  --ink: var(--color-ink);
+  --btn-off-from: #2fbf7a;
+  --btn-off-to: #168a5c;
+  --fab-off-from: #34c77b;
+  --fab-off-to: #168a5c;
+  --toast-off-bg: rgba(18, 28, 38, 0.88);
+  --toast-off-fg: #ffffff;
 }
 
-/* ---- 液态玻璃（默认档） ---- */
+/* ---- 液态玻璃（默认档）：25% 白 tint + 内外高光 + 折射层 blur(3px)；不带外阴影 ---- */
 :root,
 html[data-material='glass'] {
-  --surface-bg: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.6) 0%,
-    rgba(255, 255, 255, 0.12) 36%,
-    rgba(255, 255, 255, 0.42) 56%,
-    rgba(255, 255, 255, 0.1) 78%,
-    rgba(255, 255, 255, 0.36) 100%
-  );
-  --surface-filter: blur(14px) saturate(180%) brightness(1.04);
-  --surface-border: rgba(255, 255, 255, 0.85);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
-  --surface-shadow: 0 14px 32px rgba(27, 39, 51, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.35);
-  --surface-sheen: radial-gradient(180px circle at var(--mx, 28%) var(--my, 8%), rgba(255, 255, 255, 0.55), transparent 66%);
+  --surface-bg: rgba(255, 255, 255, 0.25);
+  --surface-filter: none;
+  --surface-refract: blur(3px);
+  --surface-border: rgba(255, 255, 255, 0.35);
+  --surface-highlight: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.5), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.5);
+  /* 2026-12-22 用户口径「去掉材质阴影」：只保留玻璃内外高光，不投射任何外阴影。 */
+  --surface-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.5), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.5);
+  --surface-card-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.5), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.5);
 }
 
 /* ---- 无：纯色实底，不透明、无模糊、无渐变、无高光 ---- */
 html[data-material='none'] {
   --surface-bg: #ffffff;
   --surface-filter: none;
+  --surface-refract: none;
   --surface-border: rgba(27, 39, 51, 0.1);
   --surface-highlight: none;
   --surface-shadow: 0 1px 2px rgba(27, 39, 51, 0.06);
-  --surface-sheen: none;
+  --surface-card-shadow: var(--off-shadow);
 }
 
-/* ---- 高斯模糊：背景透出并柔化 ---- */
+/* ---- 毛玻璃：linear-gradient(#fff2, transparent) + 1px 白描边 + blur(16px)；去掉材质阴影 ---- */
 html[data-material='blur'] {
-  --surface-bg: rgba(255, 255, 255, 0.4);
-  --surface-filter: blur(16px) saturate(140%);
-  --surface-border: rgba(255, 255, 255, 0.6);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  --surface-shadow: 0 0 0 1px rgba(27, 39, 51, 0.06), 0 10px 24px rgba(27, 39, 51, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  --surface-sheen: none;
+  --surface-bg: linear-gradient(#fff2, transparent);
+  --surface-filter: blur(16px);
+  --surface-refract: none;
+  --surface-border: rgba(255, 255, 255, 0.1);
+  --surface-highlight: none;
+  --surface-shadow: none;
+  --surface-card-shadow: none;
 }
 
-/* ---- 亚克力：磨砂颗粒 + 冷灰底 ---- */
-html[data-material='acrylic'] {
-  --surface-bg: var(--surface-noise), linear-gradient(180deg, rgba(240, 246, 250, 0.7), rgba(228, 237, 243, 0.54));
-  --surface-filter: blur(20px) saturate(125%);
-  --surface-border: rgba(255, 255, 255, 0.55);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px rgba(27, 39, 51, 0.12);
-  --surface-sheen: none;
+/* ---- 深色主题（editorial / doorline）：不应用 / none 用 #1c232b 实心 ---- */
+html[data-theme='editorial'],
+html[data-theme='doorline'] {
+  --off-bg: #1c232b;
+  --off-border: rgba(255, 255, 255, 0.1);
+  --off-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --toast-off-bg: #1c232b;
+  --toast-off-fg: #ffffff;
 }
 
-/* ---- 哑光纸感：暖纸底 + 细纸纹，不透明、不模糊 ---- */
-html[data-material='matte'] {
-  --surface-bg: var(--surface-noise), linear-gradient(180deg, #fffdf7, #efe6d4);
-  --surface-filter: none;
-  --surface-border: rgba(110, 88, 52, 0.16);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  --surface-shadow: 0 1px 2px rgba(90, 74, 50, 0.1), 0 6px 16px rgba(90, 74, 50, 0.08);
-  --surface-sheen: none;
-}
-
-/* ---- 深色主题（editorial / doorline）对应五档 ---- */
-html[data-material='glass'][data-theme='editorial'],
-html[data-material='glass'][data-theme='doorline'],
-html[data-theme='editorial']:not([data-material]),
-html[data-theme='doorline']:not([data-material]) {
-  --surface-bg: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.2) 0%,
-    rgba(255, 255, 255, 0.03) 36%,
-    rgba(255, 255, 255, 0.14) 56%,
-    rgba(255, 255, 255, 0.02) 78%,
-    rgba(255, 255, 255, 0.12) 100%
-  );
-  --surface-filter: blur(14px) saturate(180%) brightness(1.06);
-  --surface-border: rgba(255, 255, 255, 0.2);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  --surface-shadow: 0 14px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  --surface-sheen: radial-gradient(180px circle at var(--mx, 28%) var(--my, 8%), rgba(255, 255, 255, 0.16), transparent 66%);
-}
-
-html[data-material='none'][data-theme='editorial'],
-html[data-material='none'][data-theme='doorline'] {
+html[data-theme='editorial'][data-material='none'],
+html[data-theme='doorline'][data-material='none'] {
   --surface-bg: #1c232b;
   --surface-filter: none;
+  --surface-refract: none;
   --surface-border: rgba(255, 255, 255, 0.1);
   --surface-highlight: none;
   --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --surface-sheen: none;
+  --surface-card-shadow: var(--off-shadow);
 }
 
-html[data-material='blur'][data-theme='editorial'],
-html[data-material='blur'][data-theme='doorline'] {
-  --surface-bg: rgba(26, 33, 41, 0.48);
-  --surface-filter: blur(16px) saturate(140%);
-  --surface-border: rgba(255, 255, 255, 0.12);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --surface-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28), 0 10px 24px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --surface-sheen: none;
+html[data-theme='editorial'][data-material='blur'],
+html[data-theme='doorline'][data-material='blur'] {
+  --surface-bg: linear-gradient(rgba(255, 255, 255, 0.08), transparent);
+  --surface-filter: blur(16px);
+  --surface-refract: none;
+  --surface-border: rgba(255, 255, 255, 0.1);
+  --surface-highlight: none;
+  --surface-shadow: none;
+  --surface-card-shadow: none;
 }
 
-html[data-material='acrylic'][data-theme='editorial'],
-html[data-material='acrylic'][data-theme='doorline'] {
-  --surface-bg: var(--surface-noise), linear-gradient(180deg, rgba(30, 38, 47, 0.72), rgba(24, 30, 37, 0.58));
-  --surface-filter: blur(20px) saturate(125%);
-  --surface-border: rgba(255, 255, 255, 0.12);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 20px rgba(0, 0, 0, 0.32);
-  --surface-sheen: none;
-}
-
-html[data-material='matte'][data-theme='editorial'],
-html[data-material='matte'][data-theme='doorline'] {
-  --surface-bg: var(--surface-noise), linear-gradient(180deg, #2a2620, #1a1714);
+html[data-theme='editorial'][data-material='glass'],
+html[data-theme='doorline'][data-material='glass'] {
+  --surface-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
   --surface-filter: none;
-  --surface-border: rgba(255, 236, 205, 0.12);
-  --surface-highlight: inset 0 1px 0 rgba(255, 236, 205, 0.08);
-  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 18px rgba(0, 0, 0, 0.28);
-  --surface-sheen: none;
+  --surface-refract: blur(3px);
+  --surface-border: rgba(255, 255, 255, 0.16);
+  --surface-highlight: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.22), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.18);
+  --surface-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.22), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.18);
+  --surface-card-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.22), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.18);
 }
 
-/* ---- 不支持 backdrop-filter 的浏览器：半透明档退回高不透明度实底，不做模糊 ---- */
+/* ---- 不支持 backdrop-filter 的浏览器：退回高不透明度实底，不做模糊 ---- */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html[data-material='blur'] {
     --surface-bg: rgba(255, 255, 255, 0.92);
@@ -1090,21 +1060,160 @@ html[data-material='matte'][data-theme='doorline'] {
   html[data-material='glass'] {
     --surface-bg: linear-gradient(135deg, #ffffff, #eef7f4);
     --surface-filter: none;
+    --surface-refract: none;
   }
-  html[data-material='acrylic'] {
-    --surface-bg: var(--surface-noise), rgba(250, 252, 253, 0.94);
-    --surface-filter: none;
-  }
-  html[data-material='blur'][data-theme='editorial'],
-  html[data-material='blur'][data-theme='doorline'] {
+  html[data-theme='editorial'][data-material='blur'],
+  html[data-theme='doorline'][data-material='blur'] {
     --surface-bg: rgba(26, 33, 41, 0.94);
   }
-  html[data-material='glass'][data-theme='editorial'],
-  html[data-material='glass'][data-theme='doorline'] {
+  html[data-theme='editorial'][data-material='glass'],
+  html[data-theme='doorline'][data-material='glass'] {
     --surface-bg: linear-gradient(135deg, #232d36, #1a2329);
   }
-  html[data-material='acrylic'][data-theme='editorial'],
-  html[data-material='acrylic'][data-theme='doorline'] {
-    --surface-bg: var(--surface-noise), rgba(28, 35, 43, 0.94);
-  }
+}
+
+/* ============================================================================
+ * 材质消费层（2026-12-22 修订：三档 + 18 类应用范围；弹窗自带背景虚化，不列入范围）
+ * ----------------------------------------------------------------------------
+ * 只改表面质感（背景 / 模糊 / 描边 / 阴影），不改色板、字号、圆角、布局。
+ * 范围清单 18 类；内容层（pet / egg / hero / nest / row / profile / settings / about）不参与毛玻璃与液态玻璃：
+ *   appbar   顶部栏         tabbar  底部导航
+ *   seg      分段控件
+ *   search   搜索框         select  下拉框
+ *   input    输入框         btn     按钮
+ *   fab      悬浮按钮       float   浮窗
+ *   tag      标签徽章
+ * 深色主题由上方 --surface-* token 接管；不应用类别由 html[data-mat-off~='id'] 复位。
+ * 输入框 / 搜索框 / 下拉框只消费背景、模糊与描边，永不挂 .lg-refract。
+ * ========================================================================== */
+
+/* ---- 非 none：结构表面（只作用于外壳：顶栏 / 页签栏 / 分段轨道 / 浮窗） ---- */
+html[data-material='blur'] :is([data-mat="appbar"], nav[data-tour="tab-nav"], [role="tablist"], [data-mat="seg"], [data-mat="tabbar"], [data-mat="float"], .float-panel, .floating-panel, [data-float]),
+html[data-material='glass'] :is([data-mat="appbar"], nav[data-tour="tab-nav"], [role="tablist"], [data-mat="seg"], [data-mat="tabbar"], [data-mat="float"], .float-panel, .floating-panel, [data-float]) {
+  -webkit-backdrop-filter: var(--surface-filter);
+  backdrop-filter: var(--surface-filter);
+  background: var(--surface-bg);
+  border-color: var(--surface-border);
+  box-shadow: var(--surface-shadow);
+}
+
+/* ---- 非 none：中性按钮 / 中性标签（恢复暂存版过滤：只命中白底/浅底的中性控件；语义色、透明、分段按钮保持原样） ---- */
+html[data-material='blur'] :is(button, [data-mat="btn"]):where(:not([role="switch"]):not([role="tab"]):not([class*="bg-transparent"]):not([data-variant="ghost"]):not([data-variant="text"]):not(.roco-modal-scrim):not([data-kit="chip"])):where([class~="bg-white"], [class~="bg-white/70"], [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-surface"], [class~="bg-surface-sunken"], [class~="bg-surface-raised"], [class~="bg-slate-50"], [class~="bg-slate-100"]):where(:not([class*="bg-accent"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-pink"]):not([class*="bg-sky"]):not([class*="bg-warn"]):not([class*="bg-danger"]):not([class*="bg-info"]):not([class*="bg-female"]):not([class*="bg-male"]):not([class*="bg-transparent"]):not([class*="bg-slate-900"]):not([class*="bg-slate-800"])),
+html[data-material='glass'] :is(button, [data-mat="btn"]):where(:not([role="switch"]):not([role="tab"]):not([class*="bg-transparent"]):not([data-variant="ghost"]):not([data-variant="text"]):not(.roco-modal-scrim):not([data-kit="chip"])):where([class~="bg-white"], [class~="bg-white/70"], [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-surface"], [class~="bg-surface-sunken"], [class~="bg-surface-raised"], [class~="bg-slate-50"], [class~="bg-slate-100"]):where(:not([class*="bg-accent"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-pink"]):not([class*="bg-sky"]):not([class*="bg-warn"]):not([class*="bg-danger"]):not([class*="bg-info"]):not([class*="bg-female"]):not([class*="bg-male"]):not([class*="bg-transparent"]):not([class*="bg-slate-900"]):not([class*="bg-slate-800"])),
+html[data-material='blur'] :is([data-kit="chip"], [data-mat="tag"]):where(:not([data-selected="true"]):not([data-tone="warn"]):not([data-tone="danger"]):not([data-tone="info"]):not([data-tone="accent"])),
+html[data-material='glass'] :is([data-kit="chip"], [data-mat="tag"]):where(:not([data-selected="true"]):not([data-tone="warn"]):not([data-tone="danger"]):not([data-tone="info"]):not([data-tone="accent"])) {
+  -webkit-backdrop-filter: var(--surface-filter);
+  backdrop-filter: var(--surface-filter);
+  background: var(--surface-bg);
+  border-color: var(--surface-border);
+  box-shadow: var(--surface-highlight);
+}
+
+/* ---- 非 none：输入框 / 搜索框 / 下拉框（只吃表面，不挂折射层） ---- */
+html[data-material='blur'] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]), textarea, select, [data-mat="input"], [data-mat="search"], [data-mat="select"]),
+html[data-material='glass'] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]), textarea, select, [data-mat="input"], [data-mat="search"], [data-mat="select"]) {
+  -webkit-backdrop-filter: var(--surface-filter);
+  backdrop-filter: var(--surface-filter);
+  background: var(--surface-bg);
+  border-color: var(--surface-border);
+  box-shadow: var(--surface-highlight);
+}
+
+/* ---- 内容层（精灵卡 / 蛋卡 / 配窝卡 / 列表行 / 资料卡 / 设置列表 / 说明卡）不参与材质：保持原底色与阴影，不写任何消费或复位规则。 ---- */
+/* ---- 弹窗面板不参与材质：面板恒为自身实底，弹窗外背景自带虚化（仅材质「无」时关闭，见 ModalSurface.tsx）；不列入应用范围。 ---- */
+
+/* ---- none 档：复位为原有实底，无模糊、无材质背景图 ---- */
+html[data-material='none']
+  :is([data-kit="card"], .rounded-card, .rounded-2xl, .rounded-xl, .rounded-lg, .rounded-tile, .rounded-chip, .rounded-md, .rounded-full, .rounded-pill, .rounded-sm, .rounded):where([class~="bg-white"], [class~="bg-surface"]),
+html[data-material='none']
+  :is(button, [role="button"], [role="tab"], [role="switch"], [data-kit="chip"], [data-kit="row"], input, select, textarea):where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"])) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-image: none;
+}
+
+/* ============================================================================
+ * 应用范围复位：html[data-mat-off~='id']。只复位真正被非 none 规则命中的外壳与中性控件，避免把语义色 / 内容层冲成白色。
+ * ========================================================================== */
+
+html[data-mat-off~='appbar'] :is([data-mat="appbar"], .app-bar, .top-bar),
+html[data-mat-off~='tabbar'] :is(nav[data-tour="tab-nav"], [data-mat="tabbar"], .tab-bar, .bottom-nav),
+html[data-mat-off~='seg'] :is([role="tablist"], [data-mat="seg"], .segmented-control),
+html[data-mat-off~='float'] :is([data-mat="float"], .float-panel, .floating-panel, [data-float]) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--off-bg) !important;
+  border-color: var(--off-border) !important;
+  box-shadow: var(--off-shadow) !important;
+  --surface-refract: none;
+}
+
+html[data-mat-off~='search'] :is(input[type="search"], [data-mat="search"], [data-testid*="search"]),
+html[data-mat-off~='select'] :is(select, [role="combobox"], [data-mat="select"]) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--off-bg) !important;
+  border-color: var(--off-border) !important;
+  box-shadow: var(--off-shadow) !important;
+  --surface-refract: none;
+}
+
+html[data-mat-off~='input'] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='hidden']), textarea, [data-mat="input"]) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--off-bg) !important;
+  border-color: var(--off-border) !important;
+  box-shadow: var(--off-shadow) !important;
+  --surface-refract: none;
+}
+
+/* 中性按钮复位：只命中与消费规则完全相同的中性浅底集合，不改语义按钮 / 分段按钮 / 透明按钮。 */
+html[data-mat-off~='btn'] :is(button, [data-mat="btn"]):where(:not([role="switch"]):not([role="tab"]):not([class*="bg-transparent"]):not([data-variant="ghost"]):not([data-variant="text"]):not(.roco-modal-scrim):not([data-kit="chip"])):where([class~="bg-white"], [class~="bg-white/70"], [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-surface"], [class~="bg-surface-sunken"], [class~="bg-surface-raised"], [class~="bg-slate-50"], [class~="bg-slate-100"]):where(:not([class*="bg-accent"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-pink"]):not([class*="bg-sky"]):not([class*="bg-warn"]):not([class*="bg-danger"]):not([class*="bg-info"]):not([class*="bg-female"]):not([class*="bg-male"]):not([class*="bg-transparent"]):not([class*="bg-slate-900"]):not([class*="bg-slate-800"])) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--off-bg) !important;
+  border-color: var(--off-border) !important;
+  box-shadow: var(--off-shadow) !important;
+  background-image: none !important;
+}
+
+html[data-mat-off~='fab'] :is(.fab, [data-mat="fab"]) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: linear-gradient(135deg, var(--fab-off-from), var(--fab-off-to)) !important;
+  border-color: transparent !important;
+  box-shadow: var(--off-shadow) !important;
+  --surface-refract: none;
+}
+
+/* 中性未选标签复位为实心；选中 / 语义色标签不在此规则内。 */
+html[data-mat-off~='tag'] :is([data-kit="chip"], [data-mat="tag"]):where(:not([data-selected="true"]):not([data-tone="warn"]):not([data-tone="danger"]):not([data-tone="info"]):not([data-tone="accent"])) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--color-surface) !important;
+  border-color: var(--color-line) !important;
+  box-shadow: none !important;
+  color: var(--color-ink-soft) !important;
+  --surface-refract: none;
+}
+
+/* ============================================================================
+ * 液态玻璃折射层：与原型同款隐藏 SVG #glass-distortion（main.tsx 注入）。
+ * 只有 .lg-refract 在 glass 档显示；输入框 / 搜索框 / 下拉框永不挂这个层。
+ * ========================================================================== */
+.lg-refract {
+  display: none;
+}
+
+html[data-material='glass'] .lg-refract {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--surface-refract);
+  backdrop-filter: var(--surface-refract);
+  filter: url(#glass-distortion);
 }

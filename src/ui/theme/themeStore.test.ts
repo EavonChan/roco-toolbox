@@ -127,9 +127,9 @@ describe('材质 store', () => {
     applyMaterial('glass');
   });
 
-  test('五档齐全：无 / 高斯模糊 / 液态玻璃 / 亚克力 / 哑光纸感', () => {
-    expect(MATERIALS.map((m) => m.id)).toEqual(['none', 'blur', 'glass', 'acrylic', 'matte']);
-    expect(MATERIALS.map((m) => m.name)).toEqual(['无', '高斯模糊', '液态玻璃', '亚克力', '哑光纸感']);
+  test('三档齐全：无 / 毛玻璃 / 液态玻璃', () => {
+    expect(MATERIALS.map((m) => m.id)).toEqual(['none', 'blur', 'glass']);
+    expect(MATERIALS.map((m) => m.name)).toEqual(['无', '毛玻璃', '液态玻璃']);
     for (const option of MATERIALS) {
       expect(option.desc.length).toBeGreaterThan(0);
       expect(materialName(option.id)).toBe(option.name);
@@ -142,16 +142,20 @@ describe('材质 store', () => {
   });
 
   test('设置后写 localStorage 并改 <html data-material>', () => {
-    setMaterial('matte');
-    expect(window.localStorage.getItem('roco.material')).toBe('matte');
-    expect(document.documentElement.getAttribute('data-material')).toBe('matte');
-    expect(getMaterial()).toBe('matte');
-    expect(materialName(getMaterial())).toBe('哑光纸感');
+    setMaterial('blur');
+    expect(window.localStorage.getItem('roco.material')).toBe('blur');
+    expect(document.documentElement.getAttribute('data-material')).toBe('blur');
+    expect(getMaterial()).toBe('blur');
+    expect(materialName(getMaterial())).toBe('毛玻璃');
   });
 
-  test('刷新后按存储值恢复', () => {
+  test('刷新后按存储值恢复；旧值 acrylic / matte 一律回退液态玻璃', () => {
+    window.localStorage.setItem('roco.material', 'blur');
+    expect(readMaterial()).toBe('blur');
     window.localStorage.setItem('roco.material', 'acrylic');
-    expect(readMaterial()).toBe('acrylic');
+    expect(readMaterial()).toBe('glass');
+    window.localStorage.setItem('roco.material', 'matte');
+    expect(readMaterial()).toBe('glass');
   });
 
   test('存储里是不认识的材质时回到默认液态玻璃', () => {
@@ -197,9 +201,9 @@ describe('动效 store', () => {
     applyMotion('full');
   });
 
-  test('三档齐全：完整 / 轻柔 / 关闭', () => {
-    expect(MOTIONS.map((m) => m.id)).toEqual(['full', 'soft', 'off']);
-    expect(MOTIONS.map((m) => m.name)).toEqual(['完整', '轻柔', '关闭']);
+  test('三档齐全：完整 / 自定义 / 关闭', () => {
+    expect(MOTIONS.map((m) => m.id)).toEqual(['full', 'custom', 'off']);
+    expect(MOTIONS.map((m) => m.name)).toEqual(['完整', '自定义', '关闭']);
     for (const option of MOTIONS) {
       expect(motionName(option.id)).toBe(option.name);
     }
@@ -220,8 +224,11 @@ describe('动效 store', () => {
   });
 
   test('刷新后按存储值恢复；无效值回默认完整', () => {
+    window.localStorage.setItem('roco.motion', 'custom');
+    expect(readMotion()).toBe('custom');
+    // 旧版「轻柔」存量值迁移为「自定义」
     window.localStorage.setItem('roco.motion', 'soft');
-    expect(readMotion()).toBe('soft');
+    expect(readMotion()).toBe('custom');
     window.localStorage.setItem('roco.motion', 'turbo');
     expect(readMotion()).toBe('full');
   });
@@ -402,71 +409,64 @@ function blockOf(css: string, selector: string): string {
 }
 
 describe('材质 token（themes.css）', () => {
-  test('默认 :root 与 html[data-material=glass] 给液态玻璃：斜向渐变 + 强饱和 + 亮边 + 内高光', () => {
+  test('默认 :root 与 html[data-material=glass] 给液态玻璃：25% 白 tint + 内外高光 + 折射层 blur(3px)，不带外阴影', () => {
     expect(themesCss).toMatch(/:root,\s*html\[data-material='glass'\]\s*\{/);
     const glass = blockOf(themesCss, "html[data-material='glass']");
-    expect(glass).toContain('--surface-bg: linear-gradient(');
-    expect(glass).toContain('--surface-filter: blur(14px) saturate(180%) brightness(1.04)');
-    expect(glass).toContain('--surface-border: rgba(255, 255, 255, 0.85)');
-    expect(glass).toContain('--surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95)');
-    expect(glass).toMatch(/--surface-shadow:[^;]*inset 0 1px 0 rgba\(255, 255, 255, 0\.95\)/);
+    expect(glass).toContain('--surface-bg: rgba(255, 255, 255, 0.25)');
+    expect(glass).toContain('--surface-filter: none');
+    expect(glass).toContain('--surface-refract: blur(3px)');
+    expect(glass).toContain('--surface-border: rgba(255, 255, 255, 0.35)');
+    expect(glass).toMatch(/--surface-highlight:[^;]*inset 2px 2px 1px 0 rgba\(255, 255, 255, 0\.5\)/);
+    expect(glass).toMatch(/--surface-highlight:[^;]*inset -1px -1px 1px 1px rgba\(255, 255, 255, 0\.5\)/);
+    expect(glass).toMatch(/--surface-shadow:\s*inset 2px 2px 1px 0 rgba\(255, 255, 255, 0\.5\)/);
+    expect(glass).not.toMatch(/--surface-shadow:[^;]*rgba\(0, 0, 0/);
   });
 
-  test('五档各自一套 token：none / blur / acrylic / matte 的滤镜与底色可区分', () => {
+  test('三档各自一套 token：none / blur / glass 的滤镜与底色可区分，旧 acrylic / matte 已删除', () => {
     const none = blockOf(themesCss, "html[data-material='none']");
     expect(none).toContain('--surface-bg: #ffffff');
     expect(none).toContain('--surface-filter: none');
     expect(none).not.toContain('linear-gradient');
 
     const blur = blockOf(themesCss, "html[data-material='blur']");
-    expect(blur).toContain('--surface-bg: rgba(255, 255, 255, 0.4)');
-    expect(blur).toContain('--surface-filter: blur(16px) saturate(140%)');
+    expect(blur).toContain('--surface-bg: linear-gradient(#fff2, transparent)');
+    expect(blur).toContain('--surface-filter: blur(16px)');
+    expect(blur).toContain('--surface-border: rgba(255, 255, 255, 0.1)');
+    expect(blur).toContain('--surface-shadow: none');
+    expect(blur).toContain('--surface-card-shadow: none');
 
-    const acrylic = blockOf(themesCss, "html[data-material='acrylic']");
-    expect(acrylic).toContain('--surface-bg: var(--surface-noise), linear-gradient(180deg');
-    expect(acrylic).toContain('--surface-filter: blur(20px) saturate(125%)');
+    const glass = blockOf(themesCss, "html[data-material='glass']");
+    expect(glass).toContain('--surface-bg: rgba(255, 255, 255, 0.25)');
+    expect(glass).toContain('--surface-filter: none');
+    expect(glass).toContain('--surface-refract: blur(3px)');
 
-    const matte = blockOf(themesCss, "html[data-material='matte']");
-    expect(matte).toContain('--surface-bg: var(--surface-noise), linear-gradient(180deg, #fffdf7, #efe6d4)');
-    expect(matte).toContain('--surface-filter: none');
-    expect(matte).not.toContain('backdrop-filter');
-
-    // 五档 --surface-filter：模糊三档各不相同；无 / 哑光纸感都是 none（不透明、不模糊）
-    const filters = [none, blur, glassFilter(), acrylic, matte].map(
-      (b) => /--surface-filter:\s*([^;]+);/.exec(b)?.[1] ?? '',
-    );
-    expect(filters).toEqual([
-      'none',
-      'blur(16px) saturate(140%)',
-      'blur(14px) saturate(180%) brightness(1.04)',
-      'blur(20px) saturate(125%)',
-      'none',
-    ]);
-    function glassFilter() {
-      return blockOf(themesCss, "html[data-material='glass']");
-    }
+    expect(blockOf(themesCss, "html[data-material='acrylic']")).toBe('');
+    expect(blockOf(themesCss, "html[data-material='matte']")).toBe('');
+    const filters = [none, blur, glass].map((b) => /--surface-filter:\s*([^;]+);/.exec(b)?.[1] ?? '');
+    expect(filters).toEqual(['none', 'blur(16px)', 'none']);
   });
 
-  test('深色主题 editorial / doorline 对五档都有深色 token（含默认玻璃）', () => {
-    for (const material of ['none', 'blur', 'glass', 'acrylic', 'matte']) {
+  test('深色主题 editorial / doorline 对三档都有深色 token（含默认玻璃）', () => {
+    for (const material of ['none', 'blur', 'glass']) {
       for (const theme of ['editorial', 'doorline']) {
-        expect(themesCss).toContain(`html[data-material='${material}'][data-theme='${theme}']`);
+        expect(themesCss).toContain(`html[data-theme='${theme}'][data-material='${material}']`);
       }
     }
     expect(themesCss).toMatch(
-      /html\[data-material='glass'\]\[data-theme='editorial'\],\s*html\[data-material='glass'\]\[data-theme='doorline'\],\s*html\[data-theme='editorial'\]:not\(\[data-material\]\),\s*html\[data-theme='doorline'\]:not\(\[data-material\]\)\s*\{[^}]*--surface-bg: linear-gradient\(/,
+      /html\[data-theme='editorial'\]\[data-material='glass'\],\s*html\[data-theme='doorline'\]\[data-material='glass'\]\s*\{[^}]*--surface-bg: linear-gradient\(180deg, rgba\(255, 255, 255, 0\.16\), rgba\(255, 255, 255, 0\.06\)\)/,
     );
-    expect(themesCss).toMatch(/html\[data-material='none'\]\[data-theme='editorial'\][^{]*\{[^}]*--surface-bg: #1c232b/);
-    expect(themesCss).toMatch(/html\[data-material='blur'\]\[data-theme='doorline'\][^{]*\{[^}]*--surface-filter: blur\(16px\) saturate\(140%\)/);
+    expect(themesCss).toMatch(/html\[data-theme='editorial'\]\[data-material='none'\][^{]*\{[^}]*--surface-bg: #1c232b/);
+    expect(themesCss).toMatch(/html\[data-theme='doorline'\]\[data-material='blur'\][^{]*\{[^}]*--surface-filter: blur\(16px\)/);
   });
 
-  test('不支持 backdrop-filter 时有高不透明回退：半透明档退回实底、滤镜 none', () => {
+  test('不支持 backdrop-filter 时有高不透明回退：blur / glass 退回实底、滤镜 none，无旧 acrylic 规则', () => {
     expect(themesCss).toContain('@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))');
     const fallback = themesCss.slice(themesCss.indexOf('@supports not ((backdrop-filter'));
     expect(fallback).toMatch(/html\[data-material='blur'\]\s*\{[^}]*--surface-bg: rgba\(255, 255, 255, 0\.92\);\s*--surface-filter: none;/);
     expect(fallback).toMatch(/html\[data-material='glass'\]\s*\{[^}]*--surface-bg: linear-gradient\(135deg, #ffffff, #eef7f4\);\s*--surface-filter: none;/);
-    expect(fallback).toMatch(/html\[data-material='acrylic'\]\s*\{[^}]*--surface-bg: var\(--surface-noise\), rgba\(250, 252, 253, 0\.94\);\s*--surface-filter: none;/);
-    expect(fallback).toMatch(/html\[data-material='glass'\]\[data-theme='editorial'\],\s*html\[data-material='glass'\]\[data-theme='doorline'\]\s*\{[^}]*--surface-bg: linear-gradient\(135deg, #232d36, #1a2329\)/);
+    expect(fallback).not.toContain("data-material='acrylic'");
+    expect(fallback).not.toContain('--surface-noise');
+    expect(fallback).toMatch(/html\[data-theme='editorial'\]\[data-material='glass'\],\s*html\[data-theme='doorline'\]\[data-material='glass'\]\s*\{[^}]*--surface-bg: linear-gradient\(135deg, #232d36, #1a2329\)/);
   });
 
   test('主题切换过渡只动颜色类属性，不含 backdrop-filter（换材质 / 换肤都不模糊渐变动画）', () => {
@@ -494,10 +494,11 @@ describe('index.css 材质 / 动效 / 按压 / 骨架 / 转场静态契约', () 
     expect(off).toMatch(/--mo-stagger-step: 0ms;/);
   });
 
-  test('.sc-glass 玻璃卡规则全部只在 html[data-material="glass"] 下生效（10 条，无漏网）', () => {
-    // 没有任何一行选择器以 .sc-glass 开头（都必须带 html[data-material="glass"] 前缀）
+  test('旧 .sc-glass 配窝卡专属规则已清理（材质统一走 themes.css 与范围 gating）', () => {
     expect(indexCss).not.toMatch(/^\s*\.sc-glass/m);
-    expect((indexCss.match(/html\[data-material="glass"\] \.sc-glass/g) ?? []).length).toBe(10);
+    expect(indexCss).not.toContain('html[data-material="glass"] .sc-glass');
+    expect(indexCss).not.toContain('--sc-glass-blur');
+    expect(indexCss).not.toContain('--sc-pet-top');
   });
 
   test('按压分级：不再有统一 scale(.93)+opacity(.85)；普通 .97+::after 遮罩、文字不缩放、厚底下沉 2px', () => {
@@ -511,7 +512,7 @@ describe('index.css 材质 / 动效 / 按压 / 骨架 / 转场静态契约', () 
     expect(indexCss).toMatch(/:is\(button, \[role="button"\], \.roco-press, \.press\)\.press-thick:active\s*\{\s*scale: 1;\s*transform: translateY\(2px\);\s*\}/);
     // 玻璃表面：.98 + 高光显形
     expect(indexCss).toMatch(/html\[data-material='glass'\] :is\(button, \[role="button"\], \.roco-press, \.press\):is\(\.surface, \[data-surface\]\):active\s*\{\s*scale: \.98;/);
-    expect(indexCss).toMatch(/html\[data-material='glass'\] :is\(button, \[role="button"\], \.roco-press, \.press\):is\(\.surface, \[data-surface\]\):active::before\s*\{\s*opacity: 1;\s*\}/);
+    expect(indexCss).not.toContain('--surface-sheen');
     // 关闭动效：按下不位移，遮罩仍在（无 scale/transform 归零以外不隐藏 ::after）
     expect(indexCss).toMatch(/html\[data-motion='off'\] :is\([^)]*\):active\s*\{\s*scale: 1 !important;\s*transform: none !important;\s*\}/);
   });
