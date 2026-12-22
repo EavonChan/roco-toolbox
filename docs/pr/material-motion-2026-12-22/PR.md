@@ -51,9 +51,9 @@ $ node node_modules/vitest/vitest.mjs run src/App.motion.test.tsx src/ui/primiti
 
 | 位置 | 改前（test @ 64f5903f0） | 改后（本分支） |
 | --- | --- | --- |
-| 我的 → 设置列表 | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/before-profile-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/after-profile-390.png) |
-| 材质弹窗 | 无此入口 | ![material](https://github.com/EavonChan/roco-toolbox/raw/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/after-material-dialog-390.png) |
-| 动效弹窗 | 无此入口 | ![motion](https://github.com/EavonChan/roco-toolbox/raw/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/after-motion-dialog-390.png) |
+| 我的 → 设置列表 | ![before](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/before-profile-390.png) | ![after](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/after-profile-390.png) |
+| 材质弹窗 | 无此入口 | ![material](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/after-material-dialog-390.png) |
+| 动效弹窗 | 无此入口 | ![motion](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/after-motion-dialog-390.png) |
 
 - 原型与 375/390 设计截图另见 `docs/prototypes/material-motion-2026-12-22/screenshots/`。
 - 截图均为本次提交前重新用真实构建抓取（非设计稿）：改前取自 `test` @ `64f5903f0`，改后取自本分支 `357df5c96`。
