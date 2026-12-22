@@ -5,9 +5,9 @@ type: M
 state: running
 priority: P0
 owner: lead
-executor: egg-cpu-opt（独立可见实现会话，待建）
-worktree: D:\roco-build\wt-egg-cpu-1222（待建）
-branch: hotfix/egg-cpu-free-tier-2026-12-22（待建）
+executor: egg-cpu-opt（独立可见实现会话 session-c14e6cc5-b467-4697-bea2-d82538c2d115）
+worktree: D:\roco-build\wt-egg-cpu-1222
+branch: hotfix/egg-cpu-free-tier-2026-12-22
 spec: docs/汇报/故障-正式服换蛋CPU超限-2026-12-22.md
 prototype: null
 acceptance: docs/验收/正式服换蛋CPU优化-验收用例-2026-12-22.md
@@ -67,7 +67,7 @@ next_check: 2026-12-22
 - 回执 `docs/汇报/回执-正式服换蛋CPU优化-2026-12-22.md` 过 `--strict`，含 `## 交接`、改前/改后热点证据（命令+输出，含本地微基准与调用/数据规模证明；不谎称线上 CPU 已测——线上由 lead 发版后 tail 验证）、未做/风险/回滚。
 
 ## 下一步
-- lead：推 docs → 建 worktree `D:\roco-build\wt-egg-cpu-1222`（基线 `origin/test@7b87a9fe`）→ 登记 session → 派独立可见实现会话。
+- 已派（2026-12-22 22:3x）：worktree `D:\roco-build\wt-egg-cpu-1222`（基线 `origin/test@0b4799ac`），独立可见实现会话 `session-c14e6cc5-b467-4697-bea2-d82538c2d115`；code gate exit 0。
 - 会话：读卡/验收/故障报告 → 写等价/规模基准红 → 实现轻读/轻写 → 全相关测试/基准 → 回执/push 分支 → 消息 lead。
 - lead：复核 diff/测试/等价性 →（等用户明确授权发版）合 release 构建部署正式并 tail 验证 CPU/回读；未授权前只交付分支。
 
