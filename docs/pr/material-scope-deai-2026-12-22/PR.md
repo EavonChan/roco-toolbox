@@ -2,7 +2,7 @@
 
 ## 改了什么
 
-在 `feat/page-turn-2026-12-22`（翻页三选一）之上，对材质与界面做一轮收敛与精修：
+在 fork PR #2 `feat/page-turn-2026-12-22`（翻页三选一）之上，对材质与界面做一轮收敛与精修：
 
 1. **材质收敛为三档**（`src/ui/theme/themeStore.ts`、`themes.css`、`SettingsSection.tsx`）：只保留 `无 / 毛玻璃 / 液态玻璃`，移除首版的 `高斯模糊 / 亚克力 / 哑光纸感`；旧持久化值迁移到三档；文案同步（毛玻璃 = 白透渐变 + 16px 背景模糊、弹窗只虚化窗外；液态玻璃 = 25% 白 tint + 折射 + 内外高光、弹窗自带背景虚化）。
 2. **材质应用范围**（`themeStore.ts` 新增范围状态 + `SettingsSection.tsx` 范围面板）：按「外壳与控件」18 类逐类可选加入/退出，面板显示 `N / 18 类已应用`；内容层不参与毛玻璃/液态玻璃、保持实心原样；弹窗自带背景虚化并移出范围，仅材质「无」时关闭。
@@ -27,7 +27,7 @@
 
 ## 前置依赖
 
-- 依赖 PR #1 `feat/material-motion-2026-12-22`（材质与动效基础）与 PR #2 `feat/page-turn-2026-12-22`（翻页三选一，本 PR 修订其组件级动效开关与设置口径）。本 PR 的 base 为 PR #2 分支，按 #1 → #2 → #3 顺序合入。
+- 依赖上游 PR #142 `feat/material-motion-2026-12-22`（材质与动效基础）与本仓库 PR #2 `feat/page-turn-2026-12-22`（翻页三选一，本 PR 修订其组件级动效开关与设置口径）。本 PR 的 base 为 fork 的 PR #2 分支，按 PR #142 → fork #2 → fork #3 顺序合入。
 
 ## 验证
 
@@ -50,9 +50,9 @@ $ node node_modules/vitest/vitest.mjs run   # 全量
 
 ## 界面变更
 
-实机 390×844（DPR 2，Playwright Chromium，Vite dev，改前 = PR #2 分支 `9cb0a0c95`，改后 = 本分支 `799f824be`）：
+实机 390×844（DPR 2，Playwright Chromium，Vite dev，改前 = fork PR #2 分支 `9cb0a0c95`，改后 = 本分支 `799f824be`）：
 
-| 位置 | 改前（PR #2） | 改后（本分支） |
+| 位置 | 改前（fork PR #2） | 改后（本分支） |
 | --- | --- | --- |
 | 我的 → 设置列表（入口行文案与顺序） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/before-profile-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-profile-390.png) |
 | 材质弹窗（5 档 → 3 档 + 18 类应用范围） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/before-material-dialog-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-material-dialog-390.png) |
@@ -69,6 +69,6 @@ $ node node_modules/vitest/vitest.mjs run   # 全量
 ## 归属工作区
 
 - 工作区：S4 精灵库与导入（主题 / 动效外壳，跨页面共用）
-- 分支：`EavonChan:feat/material-scope-deai-2026-12-22` → `sasaki-ishiran:feat/page-turn-2026-12-22`（链式 PR，最终合入 `test`）
+- 分支：`EavonChan:feat/material-scope-deai-2026-12-22` → `EavonChan:feat/page-turn-2026-12-22`（fork 内链式 PR；最终随上游 PR #142 按序合入 `test`）
 - 规模：40 个文件（26 个 `src` + 14 个 `docs`），`src` 部分 `+2851 / -597` 行
 - 基线：`feat/page-turn-2026-12-22` @ `9cb0a0c95`
