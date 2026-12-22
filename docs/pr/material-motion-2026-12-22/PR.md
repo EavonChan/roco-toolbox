@@ -24,7 +24,7 @@
 
 ## 前置依赖
 
-- 无。本 PR 基于 `test` @ `64f5903f0` 独立可编译、可测试；后续 PR（翻页原语、材质范围修订）以本分支为基。
+- 无。本 PR 基于 `test` @ `64f5903f0` 独立可编译、可测试；后续两个功能 PR 以本分支为基链式提交：[fork PR #2 翻页三选一](https://github.com/EavonChan/roco-toolbox/pull/2)、[fork PR #3 材质范围修订](https://github.com/EavonChan/roco-toolbox/pull/3)。因上游仓库无权创建以 fork 分支为 base 的 PR，后两个 PR 开在 fork 仓库内，上游只需先合本 PR，再由维护者按序合入。
 
 ## 验证
 
