@@ -24,7 +24,7 @@
 
 ## 前置依赖
 
-- 无。本 PR 基于 `test` @ `64f5903f0` 独立可编译、可测试；后续两个功能 PR 以本分支为基链式提交：[fork PR #2 翻页三选一](https://github.com/EavonChan/roco-toolbox/pull/2)、[fork PR #3 材质范围修订](https://github.com/EavonChan/roco-toolbox/pull/3)。因上游仓库无权创建以 fork 分支为 base 的 PR，后两个 PR 开在 fork 仓库内，上游只需先合本 PR，再由维护者按序合入。
+- 无。本 PR 已重放到最新 `test` @ `4eab17ce5`，独立可编译、可测试；后续两个功能 PR 均以 `test` 为 base、按本分支重放后链式提交：[上游 PR #143 翻页三选一](https://github.com/sasaki-ishiran/roco-toolbox/pull/143)、[上游 PR #144 材质范围修订](https://github.com/sasaki-ishiran/roco-toolbox/pull/144)。在 #142 合入前，#143 / #144 的 diff 会包含前置层，请按 `#142 → #143 → #144` 顺序审阅合入。
 
 ## 验证
 
@@ -45,9 +45,11 @@ $ node node_modules/vitest/vitest.mjs run src/App.motion.test.tsx src/ui/primiti
 
 （本 PR 只跑了与本功能直接相关的 5 个测试文件；全量单测在顶层 PR 验证，见下方说明。）
 
+- 2026-12-23 重放到最新 `origin/test`（`4eab17ce5`）之上复跑：`tsc -b` exit 0；上述 5 个测试文件 62 passed。
+
 ## 界面变更
 
-实机 390×844（DPR 2，Playwright Chromium，Vite dev，干净上游 `64f5903f0` vs 本分支 `357df5c96`）：
+实机 390×844（DPR 2，Playwright Chromium，Vite dev，干净上游 `64f5903f0` vs 本分支 `357df5c96`；重放后功能提交为 `44d08681a`，截图树一致）：
 
 | 位置 | 改前（test @ 64f5903f0） | 改后（本分支） |
 | --- | --- | --- |
@@ -56,12 +58,12 @@ $ node node_modules/vitest/vitest.mjs run src/App.motion.test.tsx src/ui/primiti
 | 动效弹窗 | 无此入口 | ![motion](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-motion-2026-12-22/docs/pr/material-motion-2026-12-22/after-motion-dialog-390.png) |
 
 - 原型与 375/390 设计截图另见 `docs/prototypes/material-motion-2026-12-22/screenshots/`。
-- 截图均为本次提交前重新用真实构建抓取（非设计稿）：改前取自 `test` @ `64f5903f0`，改后取自本分支 `357df5c96`。
+- 截图均为本次提交前重新用真实构建抓取（非设计稿）：改前取自 `test` @ `64f5903f0`，改后取自本分支 `357df5c96`（重放前；重放后对应 `44d08681a`）。
 
 ## 越界声明
 
 - 用户当轮口径「按功能拆分，不受上限控制」：本 PR 是三个功能拆分中的第 1 个（材质与动效基础）。代码 45 个 `src` 文件 / 文档 38 个，超出仓库软上限 8 文件 / 400 行，**已按用户明确豁免执行**。
-- 不包含翻页原语（见第 2 个 PR）与材质范围修订 / 界面精修（见第 3 个 PR）。
+- 不包含翻页原语（见 PR #143）与材质范围修订 / 界面精修（见 PR #144）。
 - 未发版、未改线上、未改数据库与云函数。
 
 ## 归属工作区
@@ -69,4 +71,4 @@ $ node node_modules/vitest/vitest.mjs run src/App.motion.test.tsx src/ui/primiti
 - 工作区：S4 精灵库与导入（主题 / 动效外壳，跨页面共用）
 - 分支：`EavonChan:feat/material-motion-2026-12-22` → `sasaki-ishiran:test`
 - 规模：83 个文件（45 个 `src` + 38 个 `docs`），`+5507 / -320` 行
-- 基线：`test` @ `64f5903f0`
+- 基线：`test` @ `4eab17ce5`
