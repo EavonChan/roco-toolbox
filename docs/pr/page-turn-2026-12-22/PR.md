@@ -62,7 +62,7 @@ $ node node_modules/vitest/vitest.mjs run src/ui/SimulatedBackpack.blinds.test.t
 ## 越界声明
 
 - 用户当轮口径「按功能拆分，不受上限控制」：本 PR 是三个功能拆分中的第 2 个（翻页效果）。代码 12 个 `src` 文件 / +6416 / -74 行（其中 6 个为测试文件 4709 行），超出仓库软上限 8 文件 / 400 行，**已按用户明确豁免执行**。
-- 不包含材质范围修订与界面精修（见第 3 层 PR `EavonChan:feat/material-scope-deai-2026-12-22`）。
+- 不包含材质范围修订与界面精修（见上游 PR #144 `EavonChan:feat/material-scope-deai-2026-12-22`）。
 - 未发版、未改线上。
 
 ## 归属工作区
