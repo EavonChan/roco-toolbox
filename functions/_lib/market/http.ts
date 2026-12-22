@@ -35,6 +35,7 @@ import {
   signIn,
   updateListing,
 } from './store';
+import { listDemandAlerts } from './demandWatch';
 
 const STATUS: Record<MarketErrorCode, number> = {
   UNAUTHENTICATED: 401,
@@ -239,6 +240,11 @@ export async function handleMarket(
 
     if (rest.length === 1 && rest[0] === 'price-stats' && method === 'GET') {
       return ok(origin, { stats: await listPriceStats(env.DB) });
+    }
+
+    if (rest.length === 1 && rest[0] === 'demand-alerts' && method === 'GET') {
+      // 2026-12-23 M3：只返回当前登录账号自己的到货/降价提醒（最近 20 条，公开挂单摘要）。
+      return ok(origin, { alerts: await listDemandAlerts(env.DB, accountId, 20) });
     }
 
     throw new MarketError('NOT_FOUND', '没有这个接口');

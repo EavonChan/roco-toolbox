@@ -55,6 +55,34 @@ export function priceReferenceShort(stats?: PriceStatsView | null): string | nul
   return `中位 ${stats.medianPrice} 分（${stats.minPrice}–${stats.maxPrice}）`;
 }
 
+/**
+ * 2026-12-23 M3：当前在售（active、积分出售）同物种最低价 / 区间（只读参考，不含任何身份）。
+ * 免费赠送挂单不计入付费区间；无在售返回 null（界面显示「当前暂无在售」）。
+ */
+export function activePriceRangeText(
+  listings: readonly MarketListing[] | null | undefined,
+  eggGameId: number,
+): string | null {
+  const prices: number[] = [];
+  for (const listing of listings ?? []) {
+    if (!listing || listing.status !== 'active') continue;
+    if (listingKindOf(listing) !== 'points') continue;
+    const snapshot = listing.eggSnapshot as { eggGameId?: unknown } | null | undefined;
+    const snapshotId = snapshot && typeof snapshot.eggGameId === 'number' ? snapshot.eggGameId : null;
+    const statsId = listing.priceStats?.eggGameId;
+    const listingId = snapshotId ?? (typeof statsId === 'number' ? statsId : null);
+    if (listingId !== eggGameId) continue;
+    if (!Number.isInteger(listing.price) || listing.price < 1 || listing.price > 999) continue;
+    prices.push(listing.price);
+  }
+  if (prices.length === 0) return null;
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  return min === max
+    ? `当前在售 ${prices.length} 条 · 最低 ${min} 分`
+    : `当前在售 ${prices.length} 条 · 最低 ${min} 分（${min}–${max} 分）`;
+}
+
 export function disputeReasonText(reason: MarketDisputeReason): string {
   if (reason === 'not_received') return '没收到';
   if (reason === 'wrong_egg') return '送错蛋';

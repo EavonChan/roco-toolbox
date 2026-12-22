@@ -12,6 +12,7 @@
  * 找不到绑定组就不产事件，订单动作照常成功。
  */
 import catalog from '../../../src/data/catalog.gen.json';
+import { demandAlertNotificationCurrent } from './demandWatch';
 
 export type MarketEventKind =
   | 'market.order.created'
@@ -268,6 +269,10 @@ export async function marketNotificationCurrent(
   db: D1Database,
   payload: Record<string, unknown>,
 ): Promise<boolean> {
+  // 2026-12-23 M3：需求到货/降价提醒（复用同一 outbox；不走订单校验）。
+  if (payload.kind === 'market.demand.match') {
+    return demandAlertNotificationCurrent(db, payload);
+  }
   if (typeof payload.orderId !== 'string') return false;
   const row = await db
     .prepare('SELECT status FROM market_orders WHERE id = ?')

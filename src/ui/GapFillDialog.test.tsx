@@ -285,12 +285,12 @@ describe('GapFillDialog', () => {
       />,
     );
     const card = screen.getByTestId('gap-help-card');
-    // 2026-12-08 标注：旧文案移除，卡片里留「去集市筛选」
+    // 2026-12-23 M3：旧文案移除，卡片里的去集市按钮改成「去集市看这只」（带物种筛选）
     expect(card).not.toHaveTextContent('记到「收集 · 母本」的计划里');
     expect(card).toHaveTextContent('加入计划');
-    expect(card).toHaveTextContent('去集市筛选');
+    expect(card).toHaveTextContent('去集市看这只');
     expect(within(card).queryByText('小组求助')).toBeNull();
-    // 两个按钮都在：加入计划 + 去集市筛选
+    // 两个按钮都在：加入计划 + 去集市看这只
     expect(screen.getByTestId('gap-add-to-plan-card')).toBeTruthy();
     fireEvent.click(screen.getByTestId('gap-go-market'));
     expect(onGoMarket).toHaveBeenCalledTimes(1);

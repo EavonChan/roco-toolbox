@@ -9,6 +9,9 @@ export interface CollectionGroupsProps {
   onNavigate?: (intent: NavigationIntent) => void;
   /** 「我的」页的货架 / 订单入口直达：落到集市对应的二级视图（2026-12-07）。 */
   marketView?: MarketView | null;
+  /** 2026-12-23 M3：缺口卡片「发布想收」→ 打开计划收集的新需求编辑器（物种走 demandDraftIntent）。 */
+  openPlanDraft?: boolean;
+  onPlanOpened?: () => void;
   /** 「我的」页的蛋仓入口直达：打开换蛋页的蛋仓屏（2026-11-25 U2） */
   openEggStock?: boolean;
   onEggStockOpened?: () => void;
@@ -36,6 +39,8 @@ export interface CollectionGroupsProps {
 export function CollectionGroups({
   onNavigate,
   marketView = null,
+  openPlanDraft = false,
+  onPlanOpened,
   openEggStock = false,
   onEggStockOpened,
   onEggStockBack,
@@ -84,6 +89,8 @@ export function CollectionGroups({
           species={species}
           snapshots={snapshots}
           marketView={marketView}
+          openPlanDraft={openPlanDraft}
+          onPlanOpened={onPlanOpened}
           openStock={openEggStock}
           onStockOpened={onEggStockOpened}
           onStockBack={onEggStockBack}

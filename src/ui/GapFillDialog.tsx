@@ -54,6 +54,8 @@ export interface GapFillDialogProps {
   onAddToPlan?: (route?: GapRoute) => void;
   /** 去集市筛选（2026-12-08） */
   onGoMarket?: () => void;
+  /** 2026-12-23 M3：「发布想收」→ 打开现有需求编辑器（预填物种由调用方写 demandDraftIntent） */
+  onPublishDemand?: () => void;
   /** 自定义 eyebrow：看板种公推荐写「种公推荐 · 怎么补」 */
   eyebrow?: string;
   /**
@@ -171,11 +173,13 @@ function TargetCard({ target }: { target: GapTargetView }) {
 function HelpCard({
   onAddToPlan,
   onGoMarket,
+  onPublishDemand,
 }: {
   onAddToPlan?: () => void;
   onGoMarket?: () => void;
+  onPublishDemand?: () => void;
 }) {
-  if (!onAddToPlan && !onGoMarket) return null;
+  if (!onAddToPlan && !onGoMarket && !onPublishDemand) return null;
   return (
     <div
       className="flex w-full min-w-0 flex-col justify-between gap-1 rounded-xl border border-emerald-200 bg-emerald-50 p-1.5"
@@ -199,7 +203,17 @@ function HelpCard({
           data-testid="gap-go-market"
           className="min-h-[24px] rounded-lg border border-emerald-300 bg-white px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
         >
-          去集市筛选
+          去集市看这只
+        </button>
+      ) : null}
+      {onPublishDemand ? (
+        <button
+          type="button"
+          onClick={onPublishDemand}
+          data-testid="gap-publish-demand"
+          className="min-h-[24px] rounded-lg border border-emerald-300 bg-white px-1.5 text-[11px] font-medium text-emerald-700 active:bg-emerald-100"
+        >
+          发布想收
         </button>
       ) : null}
     </div>
@@ -322,6 +336,7 @@ export function GapFillDialog({
   onClose,
   onAddToPlan,
   onGoMarket,
+  onPublishDemand,
   eyebrow,
   targetReady = true,
   studCandidates,
@@ -399,7 +414,7 @@ export function GapFillDialog({
                 candidates={studCandidates}
                 onSelect={onSelectStud}
                 aside={
-                  <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} />
+                  <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} onPublishDemand={onPublishDemand} />
                 }
               />
             </div>
@@ -409,7 +424,7 @@ export function GapFillDialog({
             data-testid="gap-top-row"
           >
             <TargetCard target={target} />
-            <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} />
+            <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} onPublishDemand={onPublishDemand} />
           </div>
           )}
 

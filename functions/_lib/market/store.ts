@@ -21,6 +21,7 @@ import { listBlockedReason, type ListBlockedReason } from '../../../src/shared/e
 import type { WorkflowEgg } from '../../../src/shared/eggWorkflow';
 import { newId } from '../util';
 import { enqueueMarketEvent, marketEggName } from './events';
+import { notifyDemandWatchesForListing } from './demandWatch';
 
 export const INITIAL_POINTS = 100;
 export const SIGNIN_POINTS = 50;
@@ -280,6 +281,34 @@ const parseSnapshot = (raw: string | null): unknown => {
     return null;
   }
 };
+
+/**
+ * 2026-12-23 M3：挂单成功后的到货/降价提醒（best-effort）。
+ * 提醒写入失败（含新表尚未迁移）只记日志，绝不阻断上架 / 改价主流程。
+ */
+async function notifyDemandWatchesBestEffort(
+  db: D1Database,
+  row: ListingRow,
+  now: number,
+): Promise<void> {
+  try {
+    await notifyDemandWatchesForListing(
+      db,
+      {
+        id: row.id,
+        accountId: row.account_id,
+        price: row.price,
+        kind: row.kind,
+        eggSnapshot: parseSnapshot(row.egg_snapshot),
+        note: row.note ?? '',
+        createdAt: row.created_at,
+      },
+      now,
+    );
+  } catch (error) {
+    console.error('market demand-watch notify:', error);
+  }
+}
 
 const eggGameIdOf = (snapshot: unknown): number | null => {
   if (!snapshot || typeof snapshot !== 'object') return null;
@@ -960,6 +989,8 @@ export async function createListing(
   }
   const row = await readListingRow(db, id);
   if (!row) throw new MarketError('LISTING_NOT_FOUND', '挂单不存在');
+  // 新挂单上架：匹配 open+notifyEnabled 的需求（失败不影响已成功的上架）。
+  await notifyDemandWatchesBestEffort(db, row, now);
   return toListing(row, now);
 }
 
@@ -1019,7 +1050,13 @@ export async function updateListing(
     if (current?.status === 'ordered') throw new MarketError('LISTING_HAS_ORDER', '已有订单，不能改价');
     throw new MarketError('LISTING_NOT_ACTIVE', '只有在售的挂单可以改价');
   }
-  return toListing((await readListingRow(db, listingId)) as ListingRow, now);
+  const updated = (await readListingRow(db, listingId)) as ListingRow;
+  // 只有「价格下调」才触发新的到货提醒（涨价 / 同价 / 只改说明都不提醒）；
+  // 同需求同挂单同价格档由 demandWatch 的稳定 eventId 再去重。
+  if (patch.price !== undefined && updated.price < row.price) {
+    await notifyDemandWatchesBestEffort(db, updated, now);
+  }
+  return toListing(updated, now);
 }
 
 export async function updateListingPrice(

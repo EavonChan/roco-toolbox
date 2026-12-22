@@ -19,6 +19,7 @@ import {
 import { eggTradability, isEggOnShelf } from './tradable';
 import type { MarketActions } from './MarketPage';
 import {
+  activePriceRangeText,
   DELIVERY_LIMITS,
   listingKindOf,
   listingOf,
@@ -724,7 +725,12 @@ export function ShelfV4({
         if (!stats || (candidate.sampleCount > 0 && stats.sampleCount === 0)) stats = candidate;
         if (stats.sampleCount > 0) break;
       }
-      return { gameId, name: nameOf(gameId), text: priceReferenceText(stats) };
+      return {
+        gameId,
+        name: nameOf(gameId),
+        text: priceReferenceText(stats),
+        activeRange: activePriceRangeText(data.listings, gameId),
+      };
     });
   }, [sheet, eggById, data.listings]);
 
@@ -1617,6 +1623,12 @@ export function ShelfV4({
                     <div key={row.gameId} data-testid={`price-reference-${row.gameId}`}>
                       {priceReferenceRows.length > 1 ? <strong>{row.name} </strong> : null}
                       <span>{row.text ?? '暂无成交'}</span>
+                      <span
+                        data-testid={`price-active-${row.gameId}`}
+                        style={{ display: 'block', marginTop: 1, color: '#0f766e' }}
+                      >
+                        {row.activeRange ?? '当前暂无在售'}
+                      </span>
                     </div>
                   ))
                 )}

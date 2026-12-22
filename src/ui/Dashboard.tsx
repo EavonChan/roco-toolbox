@@ -44,6 +44,9 @@ import { removeStudTransferTask, useStudTransferTasks } from './studTransferTask
 import { TargetGradeSelector } from './TargetGradeSelector';
 import type { NavigationIntent } from './navigation';
 import { STUDIO } from './studioSkin';
+import { setMarketIntent } from './market/marketIntent';
+import { gapMarketIntentOf } from './market/gapMarketIntent';
+import { setDemandDraftIntent } from './market/demandDraftIntent';
 
 export interface DashboardProps {
   /** 统一导航入口（2026-10-24）：看板只发意图，不直接改别页状态 */
@@ -733,9 +736,22 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         eyebrow={gapDialog?.eyebrow}
         targetReady={selectedGrade != null}
         onGoMarket={() => {
+          const target = gapDialog?.target;
           setGapDialog(null);
+          if (target) setMarketIntent(gapMarketIntentOf(target));
           onNavigate({ type: 'open-market', view: 'browse' });
         }}
+        onPublishDemand={
+          gapDialog?.target.gameId != null
+            ? () => {
+                const target = gapDialog.target;
+                if (target.gameId == null) return;
+                setDemandDraftIntent({ eggGameId: target.gameId });
+                setGapDialog(null);
+                onNavigate({ type: 'open-plan-draft' });
+              }
+            : undefined
+        }
         onAddToPlan={
           gapDialog?.canAddToPlan
             ? () => {

@@ -16,6 +16,7 @@ import type { CollectionDemand, CollectionDemandFeed } from '../../src/shared/co
 import { readPatrolStatus } from './eggPatrolStore';
 import { prepareReminder, readReminderStatus } from './eggReminders';
 import { prepareExchangeNotification } from './eggExchangeNotifications';
+import { syncDemandWatches } from './market/demandWatch';
 import { StockCapacityError } from './eggStateCapacity';
 import {
   createGroupState,
@@ -522,6 +523,13 @@ export async function handleEggMatching(request: Request, env: Env, origin: stri
       // CAS 落空 = 读和写之间又被别人写了一次；回带最新 version，客户端不用再补拉（R2）。
       const latest = await readState(env.DB, groupId);
       return revisionConflict(origin, '小组数据已变化或成员权限失效，请刷新', latest.version);
+    }
+    // 2026-12-23 M3：需求发布/编辑/撤回/成交后，增量同步「到货/降价提醒」订阅表。
+    // 订阅表只是提醒旁路；同步失败（例如迁移尚未执行）不得回滚已落库的需求变更。
+    try {
+      await syncDemandWatches(env.DB, groupId, current.state.demands, next.demands, now);
+    } catch (error) {
+      console.error('demand-watch sync:', error);
     }
     const visible = visibleState(next, accountId, members);
     return okJson(origin, { version, state: {...visible,reminders:await readReminderStatus(env.DB,groupId,visible)} });

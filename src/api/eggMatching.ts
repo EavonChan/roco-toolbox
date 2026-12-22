@@ -32,7 +32,9 @@ function validState(value: unknown): value is EggWorkflowState {
     value.demands.every(d => object(d) && typeof d.id === 'string' && typeof d.groupId === 'string' &&
     typeof d.demanderAccountId === 'string' && Number.isSafeInteger(d.eggGameId) && Array.isArray(d.natures) && d.natures.every(n => typeof n === 'string') &&
     isDemandBody(d.body) && isDemandVoice(d.voice) && Number.isInteger(d.quantity) && Number(d.quantity) > 0 &&
-    Number.isInteger(d.fulfilled) && Number(d.fulfilled) >= 0 && Number(d.fulfilled) <= Number(d.quantity) && ['open','fulfilled','withdrawn'].includes(String(d.status))) &&
+    Number.isInteger(d.fulfilled) && Number(d.fulfilled) >= 0 && Number(d.fulfilled) <= Number(d.quantity) && ['open','fulfilled','withdrawn'].includes(String(d.status)) &&
+    (d.budgetPoints === undefined || (Number.isInteger(d.budgetPoints) && Number(d.budgetPoints) >= 0 && Number(d.budgetPoints) <= 999)) &&
+    (d.notifyEnabled === undefined || typeof d.notifyEnabled === 'boolean')) &&
     value.eggs.every(e => object(e) && typeof e.id === 'string' && typeof e.accountId === 'string' && Number.isSafeInteger(e.eggGameId) &&
       typeof e.nature === 'string' && typeof e.listed === 'boolean' && typeof e.gameAccountKey === 'string' &&
       (isDemandBody(e.body) || e.body === 'unknown') && (isDemandVoice(e.voice) || e.voice === 'unknown') &&

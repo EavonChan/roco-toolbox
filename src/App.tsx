@@ -33,6 +33,7 @@ import {
   focusPending,
   initialNavigation,
   legacyLocation,
+  planOpenPending,
   resolveNavigation,
   type AppNavigation,
   type AppPage,
@@ -346,6 +347,10 @@ export default function App() {
               onNavigate={navigate}
               marketView={navigation.marketView}
               openEggStock={eggStockPending(navigation)}
+              openPlanDraft={planOpenPending(navigation)}
+              onPlanOpened={() =>
+                navigate({ type: 'consume-plan-open', revision: navigation.planOpenRevision })
+              }
               onEggStockOpened={() =>
                 navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
               }

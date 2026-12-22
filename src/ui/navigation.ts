@@ -48,6 +48,12 @@ export interface AppNavigation {
   eggStockRevision: number;
   consumedEggStockRevision: number;
   /**
+   * 2026-12-23 M3：「发布想收」→ 换蛋页 · 计划收集并打开带物种预填的需求编辑器。
+   * 与蛋仓直达同样的「请求 + 消费」两段式：消费后切走再回来不会重新弹编辑器。
+   */
+  planOpenRevision: number;
+  consumedPlanOpenRevision: number;
+  /**
    * 当前蛋仓屏是不是从「我的」进来的（2026-11-25 U3）：
    * 是的话，蛋仓里的「返回」要回「我的」，不能掉回换蛋页。
    * 消费只清「要不要自动打开」，来源要留到用户离开换蛋页为止。
@@ -63,6 +69,9 @@ export type NavigationIntent =
   | { type: 'open-egg-stock' }
   /** 我的 · 我的货架 / 我的订单 → 换蛋页·集市的二级视图 */
   | { type: 'open-market'; view: MarketView }
+  /** 缺口/配窝卡片「发布想收」→ 换蛋页·计划收集（打开现需求编辑器，物种走 demandDraftIntent） */
+  | { type: 'open-plan-draft' }
+  | { type: 'consume-plan-open'; revision: number }
   | { type: 'consume-egg-stock'; revision: number }
   | { type: 'consume-focus'; revision: number };
 
@@ -78,6 +87,8 @@ const BASE: AppNavigation = {
   consumedFocusRevision: 0,
   eggStockRevision: 0,
   consumedEggStockRevision: 0,
+  planOpenRevision: 0,
+  consumedPlanOpenRevision: 0,
   eggStockFromProfile: false,
 };
 
@@ -163,6 +174,18 @@ export function resolveNavigation(
         eggStockFromProfile: false,
         marketView: intent.view,
       };
+    case 'open-plan-draft':
+      return {
+        ...current,
+        page: 'groups',
+        eggStockFromProfile: false,
+        marketView: null,
+        planOpenRevision: current.planOpenRevision + 1,
+      };
+    case 'consume-plan-open':
+      return intent.revision === current.planOpenRevision
+        ? { ...current, consumedPlanOpenRevision: intent.revision }
+        : current;
     case 'consume-egg-stock':
       // 只消费匹配当前版本的请求；晚到的旧消费不能清掉后来的新请求
       return intent.revision === current.eggStockRevision
@@ -184,6 +207,11 @@ export function focusPending(state: AppNavigation): boolean {
 /** 有没有一次「打开蛋仓」还没被换蛋页消费。 */
 export function eggStockPending(state: AppNavigation): boolean {
   return state.eggStockRevision > state.consumedEggStockRevision;
+}
+
+/** 有没有一次「打开计划收集新需求编辑器」还没被换蛋页消费。 */
+export function planOpenPending(state: AppNavigation): boolean {
+  return state.planOpenRevision > state.consumedPlanOpenRevision;
 }
 
 export interface LegacyLocation {

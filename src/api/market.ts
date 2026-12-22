@@ -60,6 +60,33 @@ export interface PriceStatsView {
   windowDays: number;
 }
 
+/** 2026-12-23 M3：需求到货/降价提醒（只含公开挂单摘要，不含卖家身份）。 */
+export interface DemandAlertSummary {
+  eggGameId: number;
+  name: string;
+  nature: string;
+  body: string;
+  voice: string;
+  greenNest: boolean;
+  note: string;
+  kind: 'points' | 'free';
+  price: number;
+}
+
+export interface DemandAlertView {
+  id: string;
+  demandId: string;
+  listingId: string;
+  eggGameId: number;
+  eggName: string;
+  price: number;
+  priceBand: string;
+  listingKind: 'points' | 'free';
+  summary: DemandAlertSummary;
+  listingStatus: string | null;
+  createdAt: number;
+}
+
 export type MarketDisputeReason = 'not_received' | 'wrong_egg' | 'other';
 export type MarketDisputeStatus = 'open' | 'resolved_refund' | 'resolved_release';
 
@@ -340,6 +367,12 @@ export async function updateSellerStatus(input: {
 export async function fetchMarketPriceStats(): Promise<PriceStatsView[]> {
   const data = await request<{ stats: PriceStatsView[] }>('/api/market/price-stats');
   return Array.isArray(data.stats) ? data.stats : [];
+}
+
+/** GET /api/market/demand-alerts：当前账号的到货/降价提醒（最近 20 条，公开挂单摘要）。 */
+export async function fetchMarketDemandAlerts(): Promise<DemandAlertView[]> {
+  const data = await request<{ alerts: DemandAlertView[] }>('/api/market/demand-alerts');
+  return Array.isArray(data.alerts) ? data.alerts : [];
 }
 
 /** GET /api/points：可用 / 结算中。 */

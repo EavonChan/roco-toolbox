@@ -1,5 +1,6 @@
 import type { NavigationIntent } from './navigation';
 import { setMarketIntent } from './market/marketIntent';
+import { gapMarketIntentOf } from './market/gapMarketIntent';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLockBodyScroll } from './primitives/useLockBodyScroll';
 import { gradeLabel, type PetGrade, type TargetMode } from '../domain/petFilters';
@@ -375,10 +376,9 @@ export function StudMatrix({
             }}
             fill={findStudGapFill(key, plans, accountNames)}
             onGoMarket={() => {
-              setMarketIntent({
-                query: label,
-                natures: [gapCell.cell.natureName],
-              });
+              setMarketIntent(
+                gapMarketIntentOf({ gameId: null, name: label, natures: [gapCell.cell.natureName] }),
+              );
               onNavigate?.({ type: 'open-market', view: 'browse' });
             }}
             eyebrow="种公缺口 · 怎么补"
