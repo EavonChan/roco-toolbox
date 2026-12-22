@@ -5,9 +5,9 @@ type: S
 state: running
 priority: P0
 owner: lead
-executor: capture-prune-fix（独立可见实现会话，待建）
-worktree: D:\roco-build\wt-capture-prune-1222（待建）
-branch: fix/capture-prune-refresh-2026-12-22（待建）
+executor: capture-prune-fix（独立可见实现会话 session-a279fab0-b085-4f20-877b-15ed0f086e13）
+worktree: D:\roco-build\wt-capture-prune-1222
+branch: fix/capture-prune-refresh-2026-12-22
 spec: null
 prototype: null
 acceptance: docs/验收/家园刷新采集文件上限卡死-验收用例-2026-12-22.md
@@ -44,7 +44,7 @@ next_check: 2026-12-22
 - 命令：`node tools/check-gate.mjs code --task "capture-prune-refresh" --strict`；Android `gradlew` 相关 JVM 单测；如改 web 文案：相关 `vitest run`、`npx tsc -b`、`node tools/lint-copy.mjs`；回执 `--strict`。
 
 ## 下一步
-- lead：推 docs → 建 worktree `D:\roco-build\wt-capture-prune-1222`（分支 `fix/capture-prune-refresh-2026-12-22`，基线 `origin/test`）→ 登记 session → 启动独立可见实现会话。
+- 已派（2026-12-22 22:0x）：worktree `D:\roco-build\wt-capture-prune-1222`（分支 `fix/capture-prune-refresh-2026-12-22`，基线 `origin/test@e6c47f26`），独立可见实现会话 `session-a279fab0-b085-4f20-877b-15ed0f086e13`；code gate exit 0（基线干净）。
 - 会话：读卡/验收 → 复现基线红 → 改策略/文案 → JVM 单测 + web 回归 → 回执/push 分支 → session_send lead。
 - lead：复核 diff/测试/回执 → 合 test → 视用户指令再谈 APK/发版。
 
