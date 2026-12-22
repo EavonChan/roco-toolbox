@@ -2,10 +2,10 @@
 id: T-20261222-04
 title: 蛋仓/换蛋二期：meta + 分批/分页读取蛋、轻量写响应与客户端聚合（推广前扩展性）
 type: L
-state: ready
+state: blocked
 priority: P1
 owner: lead
-executor: 待 T-20261222-03 合入后派独立可见实现会话（拟 egg-pages-impl）
+executor: lead（复核前置任务；实现会话待分派）
 worktree: 待建 D:\roco-build\wt-egg-pages-1222
 branch: 待建 feat/egg-paged-reading-2026-12-22
 depends_on: T-20261222-03（egg-cpu-opt 首轮稀疏读/轻写，需先复核合入 test 作为基线）
