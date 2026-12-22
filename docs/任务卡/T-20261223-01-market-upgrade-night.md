@@ -2,10 +2,10 @@
 id: T-20261223-01
 title: 换蛋集市升级夜间批：M1+M2 核心 + 0积分免费赠送 + 交付信息/申诉/卖家信任
 type: L
-state: running
+state: review
 priority: P0
 owner: lead
-executor: market-night-1223（独立可见实现会话 session-7c6c607c-e9f9-46d5-bc28-b56cbe9c8f27；2026-12-23 00:5x session_create delivered/accepted）
+executor: market-night-1223（独立可见实现会话 session-7c6c607c-e9f9-46d5-bc28-b56cbe9c8f27；用户以唯一有额度的 opencode-go/deepseek-v4.1-flash 重启后完成并 push b1b4f425）
 worktree: D:\roco-build\wt-market-night-1223
 branch: feat/market-upgrade-night-2026-12-23
 spec: docs/方案/换蛋集市升级方案-对标多多-2026-12-23.md
@@ -14,7 +14,7 @@ acceptance: docs/验收/换蛋集市升级-验收用例-2026-12-23.md
 gate: [code, ui]
 approval: "用户 2026-12-23 00:53：「这个方案派个夜间任务给他彻底跑完，你先看下朋友最新的PR，我打算做完这一期就推广工具箱了」；用户 2026-12-23 00:41 已选「加0积分免费赠送」，交付辅助指示复用现有悬浮窗/抓包持续采集"
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-23（02:1x lead 复核 state=review）
 next_check: 2026-12-23
 ---
 
@@ -89,3 +89,12 @@ next_check: 2026-12-23
 - D0 需要用户真机样本（把其余项做完后，单列 D0 为待用户输入即可，不要卡住其他实现）；
 - 依赖/环境损坏且无法在本机解决。
 
+## 夜间实现交付（2026-12-23 01:57，market-night-1223）
+- 分支 `feat/market-upgrade-night-2026-12-23`，HEAD `b1b4f425`，5 commits：`17860ed9` schema/服务端、`6d38998f` 共享模型/订单UI/D0、`493a686b` 买家/卖家/需求匹配UI、`97518c8e` 匹配入口页面测试、`b1b4f425` 回执；工作区干净、已 push。
+- 回执 `docs/汇报/回执-换蛋集市升级夜间批-2026-12-23.md` 过 `check-receipt --strict`；D0 报告 `docs/汇报/D0-赠蛋离仓-静态核对-2026-12-23.md` 明确现有代码/样本无赠蛋离仓接收方事件，待用户真机 full 样本才评估 D1/D2。
+
+## lead 独立复核（2026-12-23 02:0x）
+- 独立复核树 `D:\roco-build\wt-market-night-review-1223`，分支 `review/market-night-2026-12-23`（从最新 test `bd7d0f08` 重放夜间 5 提交，得 `43b4ec70`）：源码仅 `src/ui/market/MarketBuyerP1.css` 1 处与朋友材质链响应式块冲突，人工合并保留**两边**（朋友 ≥640px 响应式块 + 夜间新增免费/信任/交付/名片样式），其余源码无冲突；未改验收/断言。
+- 独立复跑（最新 test + 朋友链 + T-03 + 夜间批合并树）：`tsc -b` exit 0；functions **20 files / 177 tests passed**（含 T-03 新增 1 文件10例 + 夜间 upgrade 24 例等）；market/需求相关前端 **26 files / 247 passed**；全量前端 `--minWorkers=1 --maxWorkers=2` **326 files / 3283 tests passed / 2 skipped**；`lint-copy` 新增 0；`VITE_ANNOTATOR=1 npm run build` exit 0。
+- 代码审阅要点：migration `2026-12-23-market-upgrade.sql` 为重建 `market_orders`/`market_listings` + 7 新表 + 回填统计，SQLite 不支持重复直接 exec，必须经 `applyMarketUpgrade` 守卫且首次需备份；`tests/upgrade.test.ts` 覆盖旧库升级与重复守卫；**未对任何远程 D1 执行迁移**。新服务端 `MARKET_ADMIN_TOKEN` 未配置时管理员争议裁定 403 fail-closed（待部署时配置）。D0 只读报告、D1/D2 未实现（D1 需真机样本+新 APK 授权），M3 需求提醒/缺口分流/批量定价辅助等未做。未发现阻塞合入的代码缺陷；**按用户「夜间任务可以明天再合」，本夜不合并 test、不部署**，留待晨间/用户清醒后合并。
+- 结论：**review 通过（待明早合并/发 test）**；已在 `docs/待决策.md` 登记 D0 真机样本（Q-20261223-04）与共享 D1 迁移授权（Q-20261223-05）。
