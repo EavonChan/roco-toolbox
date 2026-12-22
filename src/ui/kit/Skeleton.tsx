@@ -59,10 +59,14 @@ export function Skeleton({
             key={index}
             aria-hidden="true"
             data-slot="bar"
-            className={`block animate-pulse rounded-chip bg-surface-raised ${HEIGHT[height]} ${widthClass}`}
+            className={`block roco-skeleton-bar rounded-chip bg-surface-raised ${HEIGHT[height]} ${widthClass}`}
           />
         );
       })}
+      {/* 动效关闭（html[data-motion='off']）时显示静态骨架文案「加载中…」：
+          样式在 index.css（默认隐藏、off 时显示）；对读屏隐藏，读屏仍只由外层
+          role="status" aria-label="加载中" 念一次。 */}
+      <span className="roco-skeleton-label" aria-hidden="true">加载中…</span>
     </div>
   );
 }

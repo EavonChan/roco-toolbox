@@ -158,3 +158,215 @@ export function themeSurface(pageColor: string): ThemeSurface {
     ? { dark, fg: '#f8fafc', fgMuted: 'rgba(248,250,252,0.68)', edge: 'rgba(255,255,255,0.18)' }
     : { dark, fg: '#0f172a', fgMuted: 'rgba(15,23,42,0.56)', edge: 'rgba(0,0,0,0.09)' };
 }
+
+/* ============================================================================
+ * 材质与动效（2026-12-22 材质与动效方案）
+ * ----------------------------------------------------------------------------
+ * 材质：无 / 高斯模糊 / 液态玻璃 / 亚克力 / 哑光纸感，默认液态玻璃；
+ * 动效：完整 / 轻柔 / 关闭，默认完整；系统 prefers-reduced-motion: reduce 时
+ * 「完整」自动按「轻柔」生效（写进 <html data-motion> 的是有效档，组件无需
+ * 自己再判断系统偏好），用户选「关闭」则保持关闭。
+ * 两者各自持久化、各自订阅，不触发主题切换过渡（data-theme-motion）。
+ * ========================================================================== */
+
+export type MaterialId = 'none' | 'blur' | 'glass' | 'acrylic' | 'matte';
+
+export interface MaterialOption {
+  id: MaterialId;
+  name: string;
+  desc: string;
+}
+
+export const MATERIALS: MaterialOption[] = [
+  { id: 'none', name: '无', desc: '纯色实底，无模糊无渐变' },
+  { id: 'blur', name: '高斯模糊', desc: '背景透出并柔化' },
+  { id: 'glass', name: '液态玻璃', desc: '斜向高光 + 强饱和 + 亮边' },
+  { id: 'acrylic', name: '亚克力', desc: '磨砂颗粒 + 冷灰底' },
+  { id: 'matte', name: '哑光纸感', desc: '暖纸底 + 细纸纹，不透明' },
+];
+
+const MATERIAL_KEY = 'roco.material';
+const MATERIAL_ATTR = 'data-material';
+const DEFAULT_MATERIAL: MaterialId = 'glass';
+const VALID_MATERIAL = new Set<string>(MATERIALS.map((m) => m.id));
+let currentMaterial: MaterialId = DEFAULT_MATERIAL;
+const materialListeners = new Set<() => void>();
+
+function isMaterialId(v: string | null): v is MaterialId {
+  return v !== null && VALID_MATERIAL.has(v);
+}
+
+/** 读已存的材质；没有或读不到时回默认「液态玻璃」。 */
+export function readMaterial(): MaterialId {
+  try {
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage.getItem(MATERIAL_KEY);
+      if (isMaterialId(stored)) return stored;
+    }
+  } catch {
+    // 隐私模式 / 禁用存储：回默认
+  }
+  return DEFAULT_MATERIAL;
+}
+
+/** 写 <html data-material>。首屏前调一次，避免闪错材质。 */
+export function applyMaterial(id: MaterialId): void {
+  currentMaterial = id;
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute(MATERIAL_ATTR, id);
+  }
+  for (const fn of materialListeners) fn();
+}
+
+/** 设置并记住材质。材质切换不带主题过渡标记。 */
+export function setMaterial(id: MaterialId): void {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MATERIAL_KEY, id);
+    } catch {
+      // 存不下只影响下次打开，本次照样生效
+    }
+  }
+  applyMaterial(id);
+}
+
+export function getMaterial(): MaterialId {
+  return currentMaterial;
+}
+
+export function subscribeMaterial(fn: () => void): () => void {
+  materialListeners.add(fn);
+  return () => materialListeners.delete(fn);
+}
+
+export function materialName(id: MaterialId): string {
+  return MATERIALS.find((m) => m.id === id)?.name ?? id;
+}
+
+/* ------------------------------ 动效 ------------------------------ */
+
+export type MotionId = 'full' | 'soft' | 'off';
+
+export interface MotionOption {
+  id: MotionId;
+  name: string;
+  desc: string;
+}
+
+export const MOTIONS: MotionOption[] = [
+  { id: 'full', name: '完整', desc: '保留全部动效与错峰' },
+  { id: 'soft', name: '轻柔', desc: '时长约 0.8 倍，取消错峰' },
+  { id: 'off', name: '关闭', desc: '全部 ≤ 1ms，无动画无过渡' },
+];
+
+const MOTION_KEY = 'roco.motion';
+const MOTION_PREF_ATTR = 'data-motion';
+const DEFAULT_MOTION: MotionId = 'full';
+const VALID_MOTION = new Set<string>(MOTIONS.map((m) => m.id));
+let currentMotion: MotionId = DEFAULT_MOTION;
+const motionListeners = new Set<() => void>();
+let reduceQuery: MediaQueryList | null = null;
+let reduceBound = false;
+
+function isMotionId(v: string | null): v is MotionId {
+  return v !== null && VALID_MOTION.has(v);
+}
+
+/** 读已存的动效档（用户选择，不是有效档）；没有或读不到时回默认「完整」。 */
+export function readMotion(): MotionId {
+  try {
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage.getItem(MOTION_KEY);
+      if (isMotionId(stored)) return stored;
+    }
+  } catch {
+    // 隐私模式 / 禁用存储：回默认
+  }
+  return DEFAULT_MOTION;
+}
+
+/** 当前档在系统「减少动态效果」下的有效档：off 保持 off；full 降为 soft。 */
+export function effectiveMotion(motion: MotionId = currentMotion): MotionId {
+  if (motion === 'off') return 'off';
+  if (motion === 'full' && prefersReducedMotion()) return 'soft';
+  return motion;
+}
+
+/** 写 <html data-motion>（写的是有效档）。系统偏好变化时自动重写。 */
+export function applyMotion(id: MotionId): void {
+  currentMotion = id;
+  const effective = effectiveMotion(id);
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute(MOTION_PREF_ATTR, effective);
+  }
+  bindReduceListener();
+  for (const fn of motionListeners) fn();
+}
+
+/** 系统「减少动态效果」开关变化时重写 data-motion 并通知订阅者，让页面立即降级 / 恢复。 */
+function bindReduceListener(): void {
+  if (reduceBound || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+  try {
+    reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (typeof reduceQuery.addEventListener === 'function') {
+      reduceQuery.addEventListener('change', () => {
+        // 等价于「写有效档属性 + 遍历 motionListeners」：applyMotion 内再次调 bindReduceListener 时
+        // reduceBound 已为 true，不会重复挂监听。用户偏好 currentMotion 不变（full 仍记 full，off 保持 off）。
+        applyMotion(currentMotion);
+      });
+      reduceBound = true;
+    }
+  } catch {
+    // 环境不支持 matchMedia 事件：保持首屏读到的值
+  }
+}
+
+/** 设置并记住动效档。 */
+export function setMotion(id: MotionId): void {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MOTION_KEY, id);
+    } catch {
+      // 存不下只影响下次打开，本次照样生效
+    }
+  }
+  applyMotion(id);
+}
+
+export function getMotion(): MotionId {
+  return currentMotion;
+}
+
+export function subscribeMotion(fn: () => void): () => void {
+  motionListeners.add(fn);
+  return () => motionListeners.delete(fn);
+}
+
+export function motionName(id: MotionId): string {
+  return MOTIONS.find((m) => m.id === id)?.name ?? id;
+}
+
+export type MotionKind = 'press' | 'regular' | 'expand' | 'tab' | 'segment' | 'stack' | 'staggerStep' | 'staggerDur';
+
+export interface MotionScale {
+  press: number;
+  regular: number;
+  expand: number;
+  tab: number;
+  segment: number;
+  stack: number;
+  staggerStep: number;
+  staggerDur: number;
+}
+
+/** 三档动效时长（ms），与 index.css 的 --mo-* 变量表一致。 */
+export const MOTION_MS: Record<MotionId, MotionScale> = {
+  full: { press: 110, regular: 200, expand: 230, tab: 200, segment: 180, stack: 220, staggerStep: 24, staggerDur: 180 },
+  soft: { press: 90, regular: 160, expand: 184, tab: 160, segment: 144, stack: 176, staggerStep: 0, staggerDur: 120 },
+  off: { press: 1, regular: 1, expand: 1, tab: 1, segment: 1, stack: 1, staggerStep: 0, staggerDur: 1 },
+};
+
+/** 当前有效档下某一类动效的毫秒数（off 全 1ms，含系统 reduce 降档）。 */
+export function motionMs(kind: MotionKind, motion: MotionId = currentMotion): number {
+  return MOTION_MS[effectiveMotion(motion)][kind];
+}

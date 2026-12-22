@@ -5,7 +5,25 @@ import { clearLocalData } from '../../clearLocalData';
 import { ImportPanel } from '../../ImportPanel';
 import { Button } from '../../primitives/Button';
 import { ModalSurface } from '../../primitives/ModalSurface';
-import { THEMES, getTheme, setTheme, themeName, themeSurface, type ThemeId } from '../../theme/themeStore';
+import {
+  MATERIALS,
+  MOTIONS,
+  THEMES,
+  effectiveMotion,
+  getMaterial,
+  getMotion,
+  getTheme,
+  materialName,
+  motionName,
+  setMaterial,
+  setMotion,
+  setTheme,
+  themeName,
+  themeSurface,
+  type MaterialId,
+  type MotionId,
+  type ThemeId,
+} from '../../theme/themeStore';
 import { useLandscape } from '../../useWideLandscape';
 import type { SectionProps } from '../types';
 import { ServerAddressEditor } from './ServerAddressEditor';
@@ -56,9 +74,15 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [materialOpen, setMaterialOpen] = useState(false);
+  const [motionOpen, setMotionOpen] = useState(false);
   const [serverOpen, setServerOpen] = useState(false);
   const landscape = useLandscape();
   const [theme, setThemeId] = useState<ThemeId>(() => getTheme());
+  const [material, setMaterialId] = useState<MaterialId>(() => getMaterial());
+  const [motion, setMotionId] = useState<MotionId>(() => getMotion());
+  // 系统开启「减少动态效果」时，选「完整」会按「轻柔」生效（见 themeStore.effectiveMotion）
+  const reduceOn = effectiveMotion('full') === 'soft';
   const [clearing, setClearing] = useState(false);
   const [analyticsOn, setAnalyticsOn] = useState(() => analyticsEnabled());
   const [exportingCapture, setExportingCapture] = useState(false);
@@ -106,6 +130,19 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
           label="外观画风"
           value={themeName(theme)}
           onClick={() => setThemeOpen(true)}
+        />
+        {/* 2026-12-22 材质与动效：紧跟外观画风，各开一个弹层选档 */}
+        <SettingsRow
+          testId="profile-settings-material"
+          label="材质"
+          value={materialName(material)}
+          onClick={() => setMaterialOpen(true)}
+        />
+        <SettingsRow
+          testId="profile-settings-motion"
+          label="动效"
+          value={motionName(motion)}
+          onClick={() => setMotionOpen(true)}
         />
         {showServerAddress ? (
           <SettingsRow
@@ -292,6 +329,104 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
                       className="absolute bottom-2 right-2.5 h-1.5 w-1.5 rounded-full"
                       style={{ backgroundColor: option.swatch[2] }}
                     />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </ModalSurface>
+
+      <ModalSurface
+        open={materialOpen}
+        title="材质"
+        onClose={() => setMaterialOpen(false)}
+        testId="material-dialog"
+        closeTestId="material-close"
+      >
+        <div className="p-s4" data-testid="material-options">
+          <p className="mb-s3 text-meta text-ink-muted">全站生效，选完立刻可见。</p>
+          <div className="flex flex-col gap-2">
+            {MATERIALS.map((option) => {
+              const selected = option.id === material;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  data-testid={`material-option-${option.id}`}
+                  data-selected={selected ? 'true' : 'false'}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setMaterial(option.id);
+                    setMaterialId(option.id);
+                  }}
+                  className={`flex min-h-[44px] w-full items-center gap-s2 rounded-tile border px-s3 py-2 text-left transition-colors ${
+                    selected
+                      ? 'border-accent-line bg-accent-soft text-accent-strong'
+                      : 'border-line bg-surface text-ink active:bg-surface-sunken'
+                  }`}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-body font-semibold leading-tight">{option.name}</span>
+                    <span className="text-meta text-ink-muted">{option.desc}</span>
+                  </span>
+                  {selected ? (
+                    <span aria-hidden className="shrink-0 text-meta font-semibold">
+                      已选
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </ModalSurface>
+
+      <ModalSurface
+        open={motionOpen}
+        title="动效"
+        onClose={() => setMotionOpen(false)}
+        testId="motion-dialog"
+        closeTestId="motion-close"
+      >
+        <div className="p-s4" data-testid="motion-options">
+          <p className="mb-s3 text-meta text-ink-muted">全站生效，选完立刻可见。</p>
+          {reduceOn ? (
+            <p
+              data-testid="motion-reduce-note"
+              className="mb-s3 rounded-tile border border-line-soft bg-surface-sunken px-s3 py-s2 text-meta text-ink-muted"
+            >
+              系统已开启「减少动态效果」：选「完整」时会按「轻柔」生效；选「关闭」保持关闭。
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-2">
+            {MOTIONS.map((option) => {
+              const selected = option.id === motion;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  data-testid={`motion-option-${option.id}`}
+                  data-selected={selected ? 'true' : 'false'}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setMotion(option.id);
+                    setMotionId(option.id);
+                  }}
+                  className={`flex min-h-[44px] w-full items-center gap-s2 rounded-tile border px-s3 py-2 text-left transition-colors ${
+                    selected
+                      ? 'border-accent-line bg-accent-soft text-accent-strong'
+                      : 'border-line bg-surface text-ink active:bg-surface-sunken'
+                  }`}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-body font-semibold leading-tight">{option.name}</span>
+                    <span className="text-meta text-ink-muted">{option.desc}</span>
+                  </span>
+                  {selected ? (
+                    <span aria-hidden className="shrink-0 text-meta font-semibold">
+                      已选
+                    </span>
                   ) : null}
                 </button>
               );

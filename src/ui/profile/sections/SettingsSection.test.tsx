@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SettingsSection } from './SettingsSection';
 import { makeCtx } from '../testContext';
 import { clearLocalData } from '../../clearLocalData';
-import { THEMES } from '../../theme/themeStore';
+import { applyMaterial, applyMotion, THEMES } from '../../theme/themeStore';
 
 vi.mock('../../clearLocalData', () => ({
   clearLocalData: vi.fn().mockResolvedValue(undefined),
@@ -151,6 +151,127 @@ describe('更多与设置区块', () => {
       render(<SettingsSection ctx={makeCtx()} />);
       fireEvent.click(screen.getByTestId('profile-settings-theme'));
       expect(screen.getByTestId('theme-grid')).toHaveClass('grid-cols-3');
+    } finally {
+      window.matchMedia = backup;
+    }
+  });
+});
+
+describe('材质与动效设置（2026-12-22）', () => {
+  const resetMaterialMotion = () => {
+    window.localStorage.removeItem('roco.material');
+    window.localStorage.removeItem('roco.motion');
+    applyMaterial('glass');
+    applyMotion('full');
+  };
+
+  afterEach(() => {
+    resetMaterialMotion();
+  });
+
+  test('两行入口紧挨外观画风：材质默认液态玻璃、动效默认完整', () => {
+    resetMaterialMotion();
+    render(<SettingsSection ctx={makeCtx()} />);
+    const list = screen.getByTestId('profile-settings-list');
+    const rows = Array.from(list.children).map((el) => el.getAttribute('data-testid'));
+    expect(rows.slice(0, 3)).toEqual(['profile-settings-theme', 'profile-settings-material', 'profile-settings-motion']);
+    expect(screen.getByTestId('profile-settings-material')).toHaveTextContent('材质');
+    expect(screen.getByTestId('profile-settings-material')).toHaveTextContent('液态玻璃');
+    expect(screen.getByTestId('profile-settings-motion')).toHaveTextContent('动效');
+    expect(screen.getByTestId('profile-settings-motion')).toHaveTextContent('完整');
+  });
+
+  test('材质弹层：五档选项、当前档 aria-pressed；点哑光纸感立刻写 html 属性与存储，再点关闭', async () => {
+    resetMaterialMotion();
+    render(<SettingsSection ctx={makeCtx()} />);
+    fireEvent.click(screen.getByTestId('profile-settings-material'));
+
+    expect(screen.getByTestId('material-dialog')).toBeInTheDocument();
+    const options = screen.getAllByTestId(/^material-option-/);
+    expect(options.map((el) => el.getAttribute('data-testid'))).toEqual([
+      'material-option-none',
+      'material-option-blur',
+      'material-option-glass',
+      'material-option-acrylic',
+      'material-option-matte',
+    ]);
+    expect(options.map((el) => el.textContent)).toEqual([
+      expect.stringContaining('无'),
+      expect.stringContaining('高斯模糊'),
+      expect.stringContaining('液态玻璃'),
+      expect.stringContaining('亚克力'),
+      expect.stringContaining('哑光纸感'),
+    ]);
+    expect(screen.getByTestId('material-option-glass')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('material-option-matte')).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(screen.getByTestId('material-option-matte'));
+    expect(document.documentElement.getAttribute('data-material')).toBe('matte');
+    expect(window.localStorage.getItem('roco.material')).toBe('matte');
+    expect(screen.getByTestId('material-option-matte')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('material-option-glass')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('profile-settings-material')).toHaveTextContent('哑光纸感');
+
+    fireEvent.click(screen.getByTestId('material-close'));
+    // 弹层退场播完（完整档 140ms）才卸载 portal
+    await waitFor(() => expect(screen.queryByTestId('material-dialog')).toBeNull());
+  });
+
+  test('动效弹层：三档选项；点关闭立刻写 html[data-motion=off] 与存储，入口显示「关闭」', async () => {
+    resetMaterialMotion();
+    render(<SettingsSection ctx={makeCtx()} />);
+    fireEvent.click(screen.getByTestId('profile-settings-motion'));
+
+    expect(screen.getByTestId('motion-dialog')).toBeInTheDocument();
+    const options = screen.getAllByTestId(/^motion-option-/);
+    expect(options.map((el) => el.getAttribute('data-testid'))).toEqual([
+      'motion-option-full',
+      'motion-option-soft',
+      'motion-option-off',
+    ]);
+    expect(screen.getByTestId('motion-option-full')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('motion-option-soft')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('motion-reduce-note')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('motion-option-off'));
+    expect(document.documentElement.getAttribute('data-motion')).toBe('off');
+    expect(window.localStorage.getItem('roco.motion')).toBe('off');
+    expect(screen.getByTestId('motion-option-off')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('motion-option-full')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('profile-settings-motion')).toHaveTextContent('关闭');
+
+    fireEvent.click(screen.getByTestId('motion-close'));
+    // 选「关闭」后退出时长 0：立即卸载
+    await waitFor(() => expect(screen.queryByTestId('motion-dialog')).toBeNull());
+  });
+
+  test('系统减少动态效果时：弹层说明「完整」会按「轻柔」生效；选完整写入有效档 soft，选关闭保持 off', () => {
+    const backup = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      resetMaterialMotion();
+      render(<SettingsSection ctx={makeCtx()} />);
+      fireEvent.click(screen.getByTestId('profile-settings-motion'));
+      expect(screen.getByTestId('motion-reduce-note')).toHaveTextContent('减少动态效果');
+      expect(screen.getByTestId('motion-reduce-note')).toHaveTextContent('轻柔');
+
+      fireEvent.click(screen.getByTestId('motion-option-full'));
+      expect(document.documentElement.getAttribute('data-motion')).toBe('soft');
+      expect(window.localStorage.getItem('roco.motion')).toBe('full');
+      expect(screen.getByTestId('profile-settings-motion')).toHaveTextContent('完整');
+
+      fireEvent.click(screen.getByTestId('motion-option-off'));
+      expect(document.documentElement.getAttribute('data-motion')).toBe('off');
+      expect(window.localStorage.getItem('roco.motion')).toBe('off');
     } finally {
       window.matchMedia = backup;
     }

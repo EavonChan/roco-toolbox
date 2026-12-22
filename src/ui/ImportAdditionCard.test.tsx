@@ -20,7 +20,10 @@ test('本次新增折叠走 roco-collapse-body：常驻 DOM，data-open / aria-h
   setLastImportResult(results);
   render(<ImportAdditionCard />);
   const empty = screen.getByTestId('import-result-empty');
-  const body = empty.parentElement!;
+  // 2026-12-22 AC-EXP：外层 roco-collapse-body 只承担 grid 过渡，内层 roco-collapse-inner 负责裁切
+  const inner = empty.parentElement!;
+  expect(inner).toHaveClass('roco-collapse-inner');
+  const body = inner.parentElement!;
   expect(body).toHaveClass('roco-collapse-body');
   expect(body).toHaveAttribute('data-open', 'true');
   expect(body).toHaveAttribute('aria-hidden', 'false');
@@ -28,7 +31,7 @@ test('本次新增折叠走 roco-collapse-body：常驻 DOM，data-open / aria-h
   expect(dismiss).toHaveAttribute('aria-expanded', 'true');
 
   fireEvent.click(dismiss);
-  // 收起不是卸载：同一节点留着，由 clip-path / visibility 过渡表达收起
+  // 收起不是卸载：同一节点留着，由 grid 行 1fr→0fr + visibility 过渡表达收起
   expect(screen.getByTestId('import-result-empty')).toBe(empty);
   expect(body).toHaveAttribute('data-open', 'false');
   expect(body).toHaveAttribute('aria-hidden', 'true');
@@ -37,4 +40,34 @@ test('本次新增折叠走 roco-collapse-body：常驻 DOM，data-open / aria-h
   fireEvent.click(dismiss);
   expect(body).toHaveAttribute('data-open', 'true');
   expect(body).toHaveAttribute('aria-hidden', 'false');
+});
+
+test('本次新增有明细时同样由 roco-collapse-inner 包裹账号块', () => {
+  setLastImportResult([
+    {
+      ...results[0],
+      studs: [
+        {
+          studClass: '大婉',
+          pets: [
+            {
+              label: '测试精灵',
+              nature: '固执',
+              groupLabels: [],
+              voiceDb: 100,
+              box: '盒子01 第1位',
+            } as never,
+          ],
+        },
+      ],
+    },
+  ]);
+  render(<ImportAdditionCard />);
+  const account = screen.getByTestId('import-result-account');
+  const list = account.parentElement!;
+  expect(list).toHaveClass('mt-2', 'space-y-3');
+  const wrap = list.parentElement!;
+  expect(wrap).toHaveClass('roco-collapse-inner');
+  expect(wrap.parentElement).toHaveClass('roco-collapse-body');
+  expect(wrap.parentElement).toHaveAttribute('data-open', 'true');
 });

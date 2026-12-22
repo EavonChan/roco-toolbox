@@ -1065,7 +1065,6 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
       <ModalSurface
         open={targetsOpen}
         title="目标精灵"
-        placement="sheet"
         onClose={() => setTargetsOpen(false)}
         testId="nearby-target-sheet"
         closeTestId="nearby-target-sheet-close"
