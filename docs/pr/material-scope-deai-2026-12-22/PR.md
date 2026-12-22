@@ -2,7 +2,7 @@
 
 ## 改了什么
 
-在 fork PR #2 `feat/page-turn-2026-12-22`（翻页三选一）之上，对材质与界面做一轮收敛与精修：
+在上游 PR #142（材质与动效基础）与第 2 层 PR `feat/page-turn-2026-12-22`（翻页三选一）之上，对材质与界面做一轮收敛与精修：
 
 1. **材质收敛为三档**（`src/ui/theme/themeStore.ts`、`themes.css`、`SettingsSection.tsx`）：只保留 `无 / 毛玻璃 / 液态玻璃`，移除首版的 `高斯模糊 / 亚克力 / 哑光纸感`；旧持久化值迁移到三档；文案同步（毛玻璃 = 白透渐变 + 16px 背景模糊、弹窗只虚化窗外；液态玻璃 = 25% 白 tint + 折射 + 内外高光、弹窗自带背景虚化）。
 2. **材质应用范围**（`themeStore.ts` 新增范围状态 + `SettingsSection.tsx` 范围面板）：按「外壳与控件」18 类逐类可选加入/退出，面板显示 `N / 18 类已应用`；内容层不参与毛玻璃/液态玻璃、保持实心原样；弹窗自带背景虚化并移出范围，仅材质「无」时关闭。
@@ -27,7 +27,7 @@
 
 ## 前置依赖
 
-- 依赖上游 PR #142 `feat/material-motion-2026-12-22`（材质与动效基础）与本仓库 PR #2 `feat/page-turn-2026-12-22`（翻页三选一，本 PR 修订其组件级动效开关与设置口径）。本 PR 的 base 为 fork 的 PR #2 分支，按 PR #142 → fork #2 → fork #3 顺序合入。
+- 依赖上游 PR #142 `feat/material-motion-2026-12-22`（材质与动效基础）与第 2 层 PR `EavonChan:feat/page-turn-2026-12-22`（翻页三选一，本 PR 修订其组件级动效开关与设置口径）。本 PR 的 base 为 `test`，分支已在第 2 层最新提交 `61ebb4dd6` 之上重放；**在前置 PR 合入前，GitHub 的 diff 会同时包含 #142 与本层的前置层**，请按 `#142 → 翻页 PR → 本 PR` 顺序审阅合入。
 
 ## 验证
 
@@ -47,10 +47,11 @@ $ node node_modules/vitest/vitest.mjs run   # 全量
 ```
 
 - 相关测试文件：`themeStore.test.ts`、`materialCoverage.test.tsx`、`materialScope.test.tsx`、`themeStore.motionComponents.test.ts`、`SettingsSection.motionComponents.test.tsx`、`SettingsSection.test.tsx`、`SettingsSection.scrollPageTurn.test.tsx`、`ModalSurface.motion.test.tsx`、`TourOverlay.test.tsx`、`BlindsSwap.test.tsx`、`ScrollPageTurn.test.tsx`、`SimulatedBackpack.scrollTurn.test.tsx`。
+- 2026-12-23 重放到最新 `origin/test`（`4eab17ce5`）之上复跑：`tsc -b --force` exit 0；本分支改动的 10 个测试文件 150 passed；其余 3 个翻页测试文件 107 passed 已在第 2 层复跑。
 
 ## 界面变更
 
-实机 390×844（DPR 2，Playwright Chromium，Vite dev，改前 = fork PR #2 分支 `9cb0a0c95`，改后 = 本分支 `799f824be`）：
+实机 390×844（DPR 2，Playwright Chromium，Vite dev，改前 = 第 2 层分支 `9cb0a0c95`，改后 = 本分支 `799f824be`，重放后对应 `cf6542467`，截图树一致）：
 
 | 位置 | 改前（fork PR #2） | 改后（本分支） |
 | --- | --- | --- |
@@ -69,6 +70,6 @@ $ node node_modules/vitest/vitest.mjs run   # 全量
 ## 归属工作区
 
 - 工作区：S4 精灵库与导入（主题 / 动效外壳，跨页面共用）
-- 分支：`EavonChan:feat/material-scope-deai-2026-12-22` → `EavonChan:feat/page-turn-2026-12-22`（fork 内链式 PR；最终随上游 PR #142 按序合入 `test`）
+- 分支：`EavonChan:feat/material-scope-deai-2026-12-22` → `test`（链式 PR 第 3 层；在前置 PR 合入前 diff 含前置层，按 `#142 → 翻页 PR → 本 PR` 顺序合入）
 - 规模：40 个文件（26 个 `src` + 14 个 `docs`），`src` 部分 `+2851 / -597` 行
-- 基线：`feat/page-turn-2026-12-22` @ `9cb0a0c95`
+- 基线：`origin/test` @ `4eab17ce5` + 第 2 层最新提交 `61ebb4dd6`
