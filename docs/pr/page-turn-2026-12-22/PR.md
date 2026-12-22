@@ -54,8 +54,8 @@ $ node node_modules/vitest/vitest.mjs run src/ui/SimulatedBackpack.blinds.test.t
 
 | 位置 | 改前（上游 PR #142 分支 `357df5c96`） | 改后（本分支 `9cb0a0c95`） |
 | --- | --- | --- |
-| 我的 → 设置列表（新增入口行） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/before-profile-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/after-profile-390.png) |
-| 动效弹窗（新增「翻页效果」分组） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/before-motion-dialog-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/after-motion-dialog-390.png) |
+| 我的 → 设置列表（新增入口行） | ![before](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/before-profile-390.png) | ![after](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/after-profile-390.png) |
+| 动效弹窗（新增「翻页效果」分组） | ![before](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/before-motion-dialog-390.png) | ![after](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/page-turn-2026-12-22/docs/pr/page-turn-2026-12-22/after-motion-dialog-390.png) |
 
 - 翻页动效本身为动画过程，静态截图无法呈现；动态验收以 6 个测试文件的 107 条用例与浏览器复核 JSON 为准。
 
