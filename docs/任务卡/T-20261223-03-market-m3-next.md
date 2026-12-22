@@ -2,7 +2,7 @@
 id: T-20261223-03
 title: 换蛋集市 M3 下一环节：需求到货/降价小阿布提醒（含预算）+ 缺口一键分流 + 批量定价参考
 type: L
-state: running
+state: review
 priority: P1
 owner: lead
 executor: market-m3-night（独立可见实现会话 session-25a54fa9-7569-4d54-9770-128a497da316；opencode-go/deepseek-v4.1-flash @ max；2026-12-23 02:1x delivered/accepted）
@@ -49,3 +49,9 @@ next_check: 2026-12-23
 
 ## 停止条件
 必须部署/打包/改生产 D1/删除数据/改验收断言/需要用户拍板（如 D1 真机协议、商业规则）→ 停并写清；其余按方案默认做，不因小问题停。
+
+## lead 独立复核（2026-12-23 03:1x）
+- 实现交付 `feat/market-m3-2026-12-23@e12e50b4`（代码 `fead844f` + 回执 docs；clean、已 push；基于夜间 review `008ab406`）；回执 `docs/汇报/回执-换蛋集市M3-下一环节-2026-12-23.md` 过 `check-receipt --strict`（9 字段交接）；验收映射 AC-M3-01..08 均有测试/证据。
+- lead 独立在原分支（不改代码）重装依赖复跑：`tsc -b` exit 0；functions **22 files / 193 tests passed**；M3 相关前端 10 文件 **121 passed**；全量前端 `--minWorkers=1 --maxWorkers=2` **333 passed / 3320 tests passed / 2 skipped**；`lint-copy` 存量 8 新增 0；`VITE_ANNOTATOR=1 npm run build` exit 0。
+- 审阅要点：新迁移 `2026-12-23-market-m3.sql` 纯 additive 两表+索引；`demandWatch.ts` 仅 `?` 绑定 SQL/索引+LIMIT 200/稳定 eventId/日上限20/北京日/best-effort 不阻断；`notifyDemandWatchesForListing` 只在新上架和严格降价调用；站内提醒仅本人、摘要不含卖家账号；事件写入现有通知 outbox 并带重查有效性；旧需求缺字段兼容；未改验收/方案/夜间已有表；测试含反向断言（预算/自己的挂单/停用/关闭/超限/去重/隐私）。**待外部集成**：QQ/小阿布仓库对 `market.demand.match` 新 kind 的消费不在本仓库；`docs/会话台账.md` 仅登记 1 行。
+- 代码复核通过；**未合 test、未部署、未迁移共享 D1**（等 Q-20261223-05 授权与晨间集成）。与 T-04 分页二期同改 `functions/_lib/eggMatching.ts`/`src/api/eggMatching.ts`，已发联合集成分支任务；集成通过前不直接合并任一重叠源文件。

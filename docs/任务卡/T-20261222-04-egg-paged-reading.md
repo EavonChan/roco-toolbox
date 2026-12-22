@@ -2,7 +2,7 @@
 id: T-20261222-04
 title: 蛋仓/换蛋二期：meta + 分批/分页读取蛋、轻量写响应与客户端聚合（推广前扩展性）
 type: L
-state: running
+state: review
 priority: P1
 owner: lead
 executor: egg-pages-impl（独立可见实现会话 session-9f9010b7-316e-4641-9018-46eb329d218c；opencode-go/deepseek-v4.1-flash @ max；2026-12-23 02:1x delivered/accepted）
@@ -71,3 +71,9 @@ next_check: 2026-12-23
 
 ## 流程摩擦
 待回填
+
+## lead 独立复核（2026-12-23 03:1x）
+- 实现交付 `feat/egg-paged-reading-2026-12-22@174c1045`（clean、已 push；基线 `41e11c8f`，22 文件 +3808/-222）；回执 `docs/汇报/回执-蛋仓分页分批读取二期-2026-12-22.md` 过 `check-receipt --strict`（含 9 字段交接）。
+- lead 在最新 test 上重放到 `review/egg-pages-2026-12-23@8248facd`（无冲突，含夜间/M3 未合基线差异仅 docs）独立复跑：`npm ci` exit 0；`tsc -b` exit 0；functions **20 files / 167 tests passed**；相关前端 9 文件 **110 passed**；全量前端 `--minWorkers=1 --maxWorkers=2` **321 passed / 3249 tests passed / 2 skipped**；`lint-copy` 存量 8 新增 0；`VITE_ANNOTATOR=1 npm run build` exit 0。
+- 审阅要点：服务端 `?view=meta` / `/egg-matching/eggs` keyset+版本校验/旧结构回退/`?view=patch` 轻量补丁；旧默认 GET/POST 保留；客户端聚合/单飞/漂移重试/版本连续合并/新 localStorage 格式，消费方 `usePlanBadge`/`useClaimedDemands`/`useProfileTodos` 适配；未改 schema/migration/验收/UI 布局。**残余风险**：`stock-sync-patch-bulk691`/`resync691` 本地近似 JS 17.5/42.1ms 超 7ms（输入规模相关，回执已披露；非新增全组读），发测试/正式后需 tail 观察，若线上超限再另立优化；线上 CPU 未测。
+- 代码复审通过；**未合 test、未部署**（按卡只推分支）。与已复核 M3 分支在 `functions/_lib/eggMatching.ts`、`src/api/eggMatching.ts` 有同文件改动，需集成解决（不自行拼代码；已让 T-04 会话在 `wt-integration-night-1223` 做联合分支，lead 复核后再由用户在晨间决定合并/测试发布）。
