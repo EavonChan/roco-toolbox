@@ -60,10 +60,14 @@ function writeDist(root) {
   writeFileSync(path.join(root, 'dist', 'android', 'version-18.json'), manifest, 'utf8');
 }
 
-function runDeploy(root) {
+function runDeploy(root, commit, extra = []) {
   const run = spawnSync(
     process.execPath,
-    [DEPLOY, '--branch', 'main', '--approve-production', '--dry-run'],
+    [
+      DEPLOY, '--branch', 'main', '--approve-production', '--dry-run',
+      ...(commit === undefined ? [] : ['--expect-commit', commit]),
+      ...extra,
+    ],
     { cwd: root, encoding: 'utf8' },
   );
   return { status: run.status, stdout: run.stdout ?? '', stderr: run.stderr ?? '' };
@@ -84,7 +88,7 @@ test('RV-6：从 test 构建（test 领先 release）→ aheadRelease 必须拦�
     git(['update-ref', 'refs/remotes/origin/test', testSha], root);
     writeDist(root);
 
-    const run = runDeploy(root);
+    const run = runDeploy(root, testSha);
     assert.equal(run.status, 1, run.stdout + run.stderr);
     assert.match(run.stderr, /origin\/release 没有的提交：正式站必须从 release 构建/);
     // 这个场景 behindTest = 0；旧代码整段跳过 release 校验，会误放行
@@ -106,11 +110,78 @@ test('RV-6：HEAD 就在 release 上、落后 test → 放行且只警告', () =
     git(['update-ref', 'refs/remotes/origin/test', testSha], root);
     writeDist(root);
 
-    const run = runDeploy(root);
+    const run = runDeploy(root, releaseSha);
     assert.equal(run.status, 0, run.stdout + run.stderr);
     assert.match(run.stdout, /演练通过，未执行部署/);
     assert.match(run.stderr, /\[警告\] HEAD 落后 origin\/test 1 个提交/);
     assert.doesNotMatch(run.stderr, /发版中止/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('部署演练拒绝 release 祖先与不同的批准 SHA，并报告预期和实际', () => {
+  const { base, root, sha: actual } = makeRepo();
+  try {
+    git(['commit', '--allow-empty', '-qm', 'approved'], root);
+    const expected = git(['rev-parse', 'HEAD'], root);
+    git(['update-ref', 'refs/remotes/origin/release', expected], root);
+    git(['update-ref', 'refs/remotes/origin/test', expected], root);
+    git(['checkout', '--detach', actual], root);
+    writeDist(root);
+
+    const run = runDeploy(root, expected);
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stderr, /expect-commit/);
+    assert.ok(run.stderr.includes(actual) && run.stderr.includes(expected), run.stderr);
+    assert.doesNotMatch(run.stdout, /演练通过/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('部署演练需要完整批准 SHA，审批标志不能代替', () => {
+  const { base, root, sha } = makeRepo();
+  try {
+    git(['update-ref', 'refs/remotes/origin/release', sha], root);
+    git(['update-ref', 'refs/remotes/origin/test', sha], root);
+    writeDist(root);
+
+    for (const invalid of [undefined, sha.slice(0, 12), 'z'.repeat(40)]) {
+      const run = runDeploy(root, invalid);
+      assert.equal(run.status, 1, run.stdout + run.stderr);
+      assert.match(run.stderr, /expect-commit/);
+    }
+
+    const duplicate = runDeploy(root, sha, ['--expect-commit', sha]);
+    assert.equal(duplicate.status, 1, duplicate.stdout + duplicate.stderr);
+    assert.match(duplicate.stderr, /expect-commit/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('部署演练在无法读取 release 时关闭', () => {
+  const { base, root, sha } = makeRepo();
+  try {
+    writeDist(root);
+
+    const run = runDeploy(root, sha);
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stderr, /origin\/release/);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('部署演练在无法读取 HEAD 时关闭', () => {
+  const base = mkdtempSync(path.join(tmpdir(), 'deploy-web-no-head-'));
+  try {
+    writeDist(base);
+
+    const run = runDeploy(base, '0'.repeat(40));
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stderr, /HEAD/);
   } finally {
     cleanup(base);
   }

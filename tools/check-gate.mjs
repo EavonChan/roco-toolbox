@@ -15,7 +15,8 @@
  *   # 全新页面：出原型
  *   node tools/check-gate.mjs ui --target=prototype --prototype <原型.html> \
  *     --acceptance <docs/验收/*.md> --approval "<用户原话>"
- *   node tools/check-gate.mjs deploy --branch test|main --receipt <回执.md>
+ *   node tools/check-gate.mjs deploy --branch test --receipt <回执.md>
+ *   node tools/check-gate.mjs deploy --branch main --expect-commit <完整提交 SHA> --receipt <回执.md>
  *
  * `ui --target=prototype` 不只看确认：原型要引用共用外壳、真实构建 CSS（≥100KB 或含
  * `.shadow-card`）、可标注（annotator 脚本 + `data-ann` ≥ 40）、登记在
@@ -30,7 +31,7 @@
  *     传任务卡 ID（`T-YYYYMMDD-NN`）或路径时，从 `docs/任务卡/` 解析 frontmatter，
  *     校验卡存在、id 匹配、state 合法、owner/executor、验收命令、next_check 格式。
  *     问题默认 warning 不阻断；`--strict` 时变为拒绝（exit 1）。
- *   - **只读**：只跑 `git status` / `git rev-parse` / `git rev-list`、读文件与 dist 目录，
+ *   - **只读**：只查 Git 状态、提交与血缘，读文件与 dist 目录，
  *     不联网、不写任何文件（需要 fetch / 构建时由人自己做，闸门只报缺什么）。
  *
  * 已知边界（不冒充的能力）：
@@ -45,6 +46,7 @@ import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { reportChecklists } from './checklist-freshness.mjs';
+import { checkReleaseCommit, readExpectedCommit } from './release-commit.mjs';
 
 const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -971,7 +973,7 @@ function evaluatePrototypeUi(cwd, flags) {
 }
 
 /** action = deploy：准备发版。 */
-function evaluateDeploy(cwd, flags) {
+function evaluateDeploy(cwd, flags, argv) {
   const checks = [];
   const warnings = [];
   const hints = [];
@@ -1005,9 +1007,10 @@ function evaluateDeploy(cwd, flags) {
     return run.status === 0 && /^\d+$/.test(text) ? Number(text) : null;
   };
 
+  if (branch === 'main') checks.push(...checkReleaseCommit(cwd, readExpectedCommit(argv)));
+
   if (headOk && branchOk) {
     const testSha = readRef('origin/test');
-    const releaseSha = readRef('origin/release');
 
     if (branch === 'test') {
       if (!testSha) {
@@ -1026,21 +1029,6 @@ function evaluateDeploy(cwd, flags) {
         );
       }
     } else {
-      if (!releaseSha) {
-        checks.push(check('release-relation', false, '本地没有 origin/release：先 git fetch origin release'));
-      } else {
-        const aheadRelease = count('origin/release..HEAD');
-        checks.push(
-          check(
-            'release-relation',
-            aheadRelease === 0,
-            aheadRelease === 0
-              ? 'HEAD 在 origin/release 上（origin/release..HEAD = 0）'
-              : `HEAD 有 ${aheadRelease} 个 origin/release 没有的提交：正式站必须从 release 构建，先把改动合进 release 再发`,
-          ),
-        );
-      }
-
       if (!testSha) {
         checks.push(check('test-relation', false, '本地没有 origin/test：无法核对落后多少（先 git fetch origin test）'));
       } else {
@@ -1100,6 +1088,9 @@ function evaluateDeploy(cwd, flags) {
   if (checks.some((item) => !item.ok)) {
     if (!branchOk) hints.push('用法：node tools/check-gate.mjs deploy --branch test --receipt docs/汇报/<日期>.md');
     if (!headOk || !readRef('origin/test')) hints.push('先 `git fetch origin test release`，再跑闸门。');
+    if (branch === 'main' && checks.some((item) => item.name === 'expected-commit' && !item.ok)) {
+      hints.push('核对回执中已批准的完整提交 SHA；在对应 worktree 使用 --expect-commit <SHA>。');
+    }
     if (branch === 'main' && checks.some((item) => item.name === 'release-relation' && !item.ok)) {
       hints.push('正式站只能从 origin/release 的祖先提交构建：先把改动合进 release，再从 release 构建。');
     }
@@ -1175,7 +1166,7 @@ export function runGate(argv, options = {}) {
       result = evaluateUi(cwd, flags);
       break;
     case 'deploy':
-      result = evaluateDeploy(cwd, flags);
+      result = evaluateDeploy(cwd, flags, argv);
       break;
     default:
       result = {

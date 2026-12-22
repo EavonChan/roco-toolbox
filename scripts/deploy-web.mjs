@@ -4,7 +4,7 @@
  *
  * 约定（重要）：
  *   1. 正式站（--branch main）只读：只有用户明确说「放量 / 发正式」时才允许部署，
- *      并且必须显式带 --approve-production，否则脚本直接中止。
+ *      并且显式带 --approve-production 和 --expect-commit <完整提交 SHA>。
  *   2. 部署前必须打印并核对 bundle 文件名与 SHA-256；可加 --expect-hash 做严格比对。
  *   3. 已下线功能的文案（如「收集计划」）不允许出现在任何通道的 bundle 里；
  *      凡是主线功能不该进正式的，都在这里加一条断言，不要靠记忆。
@@ -14,9 +14,9 @@
  *   node scripts/deploy-web.mjs --branch test
  *   node scripts/deploy-web.mjs --branch test --annotator      # 显式要求带标注工具（test 默认即要求）
  *   node scripts/deploy-web.mjs --branch test --no-annotator   # 例外：这次 test 不带标注工具
- *   node scripts/deploy-web.mjs --branch main --approve-production
- *   node scripts/deploy-web.mjs --branch main --approve-production --dry-run
- *   node scripts/deploy-web.mjs --branch main --approve-production --expect-hash <sha256>
+ *   node scripts/deploy-web.mjs --branch main --approve-production --expect-commit <commit-sha>
+ *   node scripts/deploy-web.mjs --branch main --approve-production --expect-commit <commit-sha> --dry-run
+ *   node scripts/deploy-web.mjs --branch main --approve-production --expect-commit <commit-sha> --expect-hash <sha256>
  *
  * 标注工具（S22，2026-12-06）：test 通道默认要求产物里有标注工具，正式站（main）反过来
  * 断言产物里一处都不能有 —— 带 `VITE_ANNOTATOR=1` 的构建只能发 test。
@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { reportChecklists } from '../tools/checklist-freshness.mjs';
+import { checkReleaseCommit, readExpectedCommit } from '../tools/release-commit.mjs';
 
 const ROOT = process.cwd();
 const PROJECT = 'roco-toolbox';
@@ -61,6 +62,9 @@ if (branch === 'main' && !approveProduction) {
   fail('正式站只读：没有用户明确的「放量 / 发正式」指令时，不允许部署 main。\n' +
     '确认要发时重新执行并加 --approve-production。');
 }
+const releaseChecks = branch === 'main' ? checkReleaseCommit(ROOT, readExpectedCommit(args)) : [];
+const releaseProblems = releaseChecks.filter((check) => !check.ok);
+if (releaseProblems.length) fail(releaseProblems.map((check) => check.detail).join('\n'));
 if (!existsSync(join(DIST, 'index.html'))) {
   fail('dist/index.html 不存在，先跑 npm run build。');
 }
@@ -238,6 +242,7 @@ const headSha = git(['rev-parse', '--short', 'HEAD']);
 const headBranch = git(['rev-parse', '--abbrev-ref', 'HEAD']);
 if (headSha) {
   console.log('--- 构建源 ---');
+  for (const check of releaseChecks) console.log('✓ ' + check.detail);
   // 注意：这里读的是**当前工作目录**的 git 状态。用 `--dist` 指向别的 worktree 构建的
   // 产物时，两者可能不是同一份代码——要在与 dist 同一个 worktree 里执行本脚本，
   // 否则这段数字只代表 cwd，不代表产物（2026-11-28 踩过：在主仓发 worktree 的 dist，
@@ -251,20 +256,16 @@ if (headSha) {
     const behind = git(['rev-list', '--count', `HEAD..${ref}`]);
     if (ahead === null || behind === null) continue;
     const note = ref === 'origin/test' && Number(behind) > 0
-      ? '  ← 落后 test（只警告；正式只按 release 血缘放行）'
+      ? '  ← 落后 test（只警告；正式已核对目标提交和 release 血缘）'
       : '';
     console.log(`${ref.padEnd(14)}: 领先 ${ahead} / 落后 ${behind}${note}`);
   }
-  // 正式发版只认 release 血缘（2026-12-06 收窄）：HEAD 必须在 origin/release 上。
+  // 正式发版已校验预期提交和 release 血缘。
   // 落后 test 只警告——release 线本来就落后 test，旧规则会把正常发版逼成「加 --allow-behind-test 绕过」。
   if (branch === 'main') {
     const behindTest = git(['rev-list', '--count', `HEAD..origin/test`]);
     if (behindTest && Number(behindTest) > 0) {
-      console.warn(`[警告] HEAD 落后 origin/test ${behindTest} 个提交：正式站按 release 血缘放行，test 上这些改动不会随本次上线；请确认构建源没拿错。`);
-    }
-    const aheadRelease = git(['rev-list', '--count', `origin/release..HEAD`]);
-    if (aheadRelease && Number(aheadRelease) > 0) {
-      fail(`HEAD 有 ${aheadRelease} 个 origin/release 没有的提交：正式站必须从 release 构建，先把改动合进 release 再发。`);
+      console.warn(`[警告] HEAD 落后 origin/test ${behindTest} 个提交：test 上这些改动不会随本次上线；请核对回执的发布范围。`);
     }
   }
 } else {

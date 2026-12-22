@@ -599,7 +599,7 @@ test('deploy：branch=main 但 HEAD 不在 origin/release 上 → 拒绝', () =>
     writeDist(root);
     const receipt = writeReceipt(root);
 
-    const run = gate(['deploy', '--branch', 'main', '--receipt', receipt, '--json'], root);
+    const run = gate(['deploy', '--branch', 'main', '--expect-commit', headSha, '--receipt', receipt, '--json'], root);
     assert.equal(run.status, 1, run.stdout + run.stderr);
     const parsed = JSON.parse(run.stdout);
     assert.equal(parsed.ok, false);
@@ -609,6 +609,54 @@ test('deploy：branch=main 但 HEAD 不在 origin/release 上 → 拒绝', () =>
     assert.match(release.detail, /origin\/release/);
     // 其余检查都过了，说明拒绝原因确实是分支关系
     assert.equal(parsed.checks.filter((item) => !item.ok).length, 1, JSON.stringify(parsed.checks));
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('deploy：release 祖先与批准 SHA 不同 → 拒绝并显示两个 SHA', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const actual = git(['rev-parse', 'HEAD'], root);
+    writeFileSync(path.join(root, 'note.txt'), 'later\n', 'utf8');
+    const expected = commitAll(root, 'approved');
+    git(['update-ref', 'refs/remotes/origin/release', expected], root);
+    git(['update-ref', 'refs/remotes/origin/test', expected], root);
+    git(['checkout', '--detach', actual], root);
+    writeDist(root);
+    const receipt = writeReceipt(root);
+
+    const run = gate(['deploy', '--branch', 'main', '--expect-commit', expected, '--receipt', receipt], root);
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /expect-commit/);
+    assert.ok(run.stdout.includes(actual) && run.stdout.includes(expected), run.stdout);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('deploy：完整批准 SHA 放行，缺少或不完整的批准 SHA 拒绝', () => {
+  const { base, root } = makeRepo('wt-s12');
+  try {
+    const head = git(['rev-parse', 'HEAD'], root);
+    git(['update-ref', 'refs/remotes/origin/release', head], root);
+    git(['update-ref', 'refs/remotes/origin/test', head], root);
+    writeDist(root);
+    const receipt = writeReceipt(root);
+    const args = ['deploy', '--branch', 'main', '--receipt', receipt];
+
+    const allowed = gate([...args, '--expect-commit', head], root);
+    assert.equal(allowed.status, 0, allowed.stdout + allowed.stderr);
+    for (const invalid of [
+      [],
+      ['--expect-commit', head.slice(0, 12)],
+      ['--expect-commit', 'z'.repeat(40)],
+      ['--expect-commit', head, '--expect-commit', head],
+    ]) {
+      const run = gate([...args, ...invalid], root);
+      assert.equal(run.status, 1, run.stdout + run.stderr);
+      assert.match(run.stdout, /expect-commit/);
+    }
   } finally {
     cleanup(base);
   }

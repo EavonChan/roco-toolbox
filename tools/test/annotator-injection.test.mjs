@@ -130,11 +130,22 @@ function deployFixture({ annotator, text = 'RocoServer' }) {
   for (const name of ['version.json', 'version-18.json']) {
     writeFileSync(join(dist, 'android', name), manifest);
   }
-  const run = (args) =>
-    spawnSync(process.execPath, [DEPLOY, ...args, '--dist', dist, '--dry-run'], {
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  git('-c', 'user.email=deploy@example.com', '-c', 'user.name=deploy', 'commit', '--allow-empty', '-qm', 'fixture');
+  const head = git('rev-parse', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/release', head);
+  const run = (args) => {
+    const expectCommit = args[args.indexOf('--branch') + 1] === 'main' ? ['--expect-commit', head] : [];
+    return spawnSync(process.execPath, [DEPLOY, ...args, '--dist', dist, '--dry-run', ...expectCommit], {
       cwd: root,
       encoding: 'utf8',
     });
+  };
   return { root, dist, run };
 }
 
