@@ -3,7 +3,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SettingsSection } from './SettingsSection';
 import { makeCtx } from '../testContext';
 import { clearLocalData } from '../../clearLocalData';
-import { applyMaterial, applyMotion, THEMES } from '../../theme/themeStore';
+import {
+  MATERIAL_CONTENT_SCOPE_IDS,
+  MATERIAL_SCOPE,
+  applyMaterial,
+  applyMaterialScope,
+  applyMotion,
+  getMaterialScope,
+  readMaterialScope,
+  THEMES,
+} from '../../theme/themeStore';
 
 vi.mock('../../clearLocalData', () => ({
   clearLocalData: vi.fn().mockResolvedValue(undefined),
@@ -160,7 +169,9 @@ describe('更多与设置区块', () => {
 describe('材质与动效设置（2026-12-22）', () => {
   const resetMaterialMotion = () => {
     window.localStorage.removeItem('roco.material');
+    window.localStorage.removeItem('roco.material.scope');
     window.localStorage.removeItem('roco.motion');
+    applyMaterialScope(readMaterialScope());
     applyMaterial('glass');
     applyMotion('full');
   };
@@ -181,7 +192,7 @@ describe('材质与动效设置（2026-12-22）', () => {
     expect(screen.getByTestId('profile-settings-motion')).toHaveTextContent('完整');
   });
 
-  test('材质弹层：五档选项、当前档 aria-pressed；点哑光纸感立刻写 html 属性与存储，再点关闭', async () => {
+  test('材质弹层：三档选项、当前档 aria-pressed；点毛玻璃立刻写 html 属性与存储，再点关闭', async () => {
     resetMaterialMotion();
     render(<SettingsSection ctx={makeCtx()} />);
     fireEvent.click(screen.getByTestId('profile-settings-material'));
@@ -192,28 +203,87 @@ describe('材质与动效设置（2026-12-22）', () => {
       'material-option-none',
       'material-option-blur',
       'material-option-glass',
-      'material-option-acrylic',
-      'material-option-matte',
     ]);
     expect(options.map((el) => el.textContent)).toEqual([
       expect.stringContaining('无'),
-      expect.stringContaining('高斯模糊'),
+      expect.stringContaining('毛玻璃'),
       expect.stringContaining('液态玻璃'),
-      expect.stringContaining('亚克力'),
-      expect.stringContaining('哑光纸感'),
     ]);
     expect(screen.getByTestId('material-option-glass')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('material-option-matte')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('material-option-blur')).toHaveAttribute('aria-pressed', 'false');
 
-    fireEvent.click(screen.getByTestId('material-option-matte'));
-    expect(document.documentElement.getAttribute('data-material')).toBe('matte');
-    expect(window.localStorage.getItem('roco.material')).toBe('matte');
-    expect(screen.getByTestId('material-option-matte')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('material-option-blur'));
+    expect(document.documentElement.getAttribute('data-material')).toBe('blur');
+    expect(window.localStorage.getItem('roco.material')).toBe('blur');
+    expect(screen.getByTestId('material-option-blur')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('material-option-glass')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByTestId('profile-settings-material')).toHaveTextContent('哑光纸感');
+    expect(screen.getByTestId('profile-settings-material')).toHaveTextContent('毛玻璃');
 
     fireEvent.click(screen.getByTestId('material-close'));
     // 弹层退场播完（完整档 140ms）才卸载 portal
+    await waitFor(() => expect(screen.queryByTestId('material-dialog')).toBeNull());
+  });
+
+  test('材质应用范围：毛玻璃/液态玻璃不作用于内容层，文案不写“加入材质”；弹窗不在范围里，自带背景虚化', async () => {
+    resetMaterialMotion();
+    render(<SettingsSection ctx={makeCtx()} />);
+
+    // 内容层不参与毛玻璃 / 液态玻璃：设置列表不再出现精灵卡片材质快捷行
+    expect(screen.queryByTestId('profile-settings-pet-material')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('profile-settings-material'));
+    const contentIds = new Set<string>(MATERIAL_CONTENT_SCOPE_IDS);
+    const shellItems = MATERIAL_SCOPE.filter((item) => !contentIds.has(item.id));
+    const ids = (items: typeof MATERIAL_SCOPE) => items.map((item) => `material-scope-${item.id}`);
+
+    // 液态玻璃只列外壳与控件 10 类；内容层 8 类与弹窗都不展示，也不显示“加入/不加入”的旧文案
+    expect(screen.getAllByTestId(/^material-scope-/).map((el) => el.getAttribute('data-testid'))).toEqual(ids(shellItems));
+    for (const id of [...MATERIAL_CONTENT_SCOPE_IDS, 'modal']) {
+      expect(screen.queryByTestId(`material-scope-${id}`)).toBeNull();
+    }
+    expect(screen.getByTestId('material-options')).not.toHaveTextContent('加入');
+    expect(screen.getByTestId('material-scope-appbar')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('material-scope-tag')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('material-joined-summary')).toHaveTextContent('10 / 10 类已应用');
+    expect(screen.getByTestId('material-scope')).toHaveTextContent('弹窗自带背景虚化，仅材质「无」时关闭。');
+
+    // 关掉标签徽章：即时写 data-mat-off 并更新计数；内容层保持不应用
+    fireEvent.click(screen.getByTestId('material-scope-tag'));
+    expect(screen.getByTestId('material-scope-tag')).toHaveAttribute('aria-checked', 'false');
+    expect(document.documentElement.getAttribute('data-mat-off')).toContain('tag');
+    expect(document.documentElement.getAttribute('data-mat-off')).toContain('egg');
+    expect(screen.getByTestId('material-joined-summary')).toHaveTextContent('9 / 10 类已应用');
+
+    // 切到毛玻璃：弹窗仍不在范围清单里，外壳与控件仍 10 类，内容层不展示；已关的标签徽章保持关闭
+    fireEvent.click(screen.getByTestId('material-option-blur'));
+    expect(screen.getAllByTestId(/^material-scope-/).map((el) => el.getAttribute('data-testid'))).toEqual(ids(shellItems));
+    for (const id of MATERIAL_CONTENT_SCOPE_IDS) {
+      expect(screen.queryByTestId(`material-scope-${id}`)).toBeNull();
+    }
+    expect(screen.queryByTestId('material-scope-modal')).toBeNull();
+    expect(screen.getByTestId('material-scope-tag')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByTestId('material-joined-summary')).toHaveTextContent('9 / 10 类已应用');
+    expect(document.documentElement.getAttribute('data-mat-off')).not.toContain('modal');
+
+    // 切回液态玻璃：清单与计数不变；弹窗仍不进范围
+    fireEvent.click(screen.getByTestId('material-option-glass'));
+    expect(screen.queryByTestId('material-scope-modal')).toBeNull();
+    expect(screen.getAllByTestId(/^material-scope-/).map((el) => el.getAttribute('data-testid'))).toEqual(ids(shellItems));
+    expect(screen.getByTestId('material-joined-summary')).toHaveTextContent('9 / 10 类已应用');
+    expect(document.documentElement.getAttribute('data-mat-off')).not.toContain('modal');
+
+    // 切到「无」：没有材质效果，恢复完整 18 类清单；保留原偏好（pet 默认不应用、tag 刚才被关）
+    fireEvent.click(screen.getByTestId('material-option-none'));
+    expect(screen.getAllByTestId(/^material-scope-/).map((el) => el.getAttribute('data-testid'))).toEqual(ids(MATERIAL_SCOPE));
+    expect(screen.getByTestId('material-scope-pet')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByTestId('material-scope-egg')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('material-scope-tag')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByTestId('material-scope-modal')).toBeNull();
+    expect(screen.getByTestId('material-joined-summary')).toHaveTextContent('16 / 18 类已应用');
+    expect(document.documentElement.getAttribute('data-mat-off')).not.toContain('egg');
+    expect(getMaterialScope().pet).toBe(false);
+
+    fireEvent.click(screen.getByTestId('material-close'));
     await waitFor(() => expect(screen.queryByTestId('material-dialog')).toBeNull());
   });
 
@@ -226,11 +296,11 @@ describe('材质与动效设置（2026-12-22）', () => {
     const options = screen.getAllByTestId(/^motion-option-/);
     expect(options.map((el) => el.getAttribute('data-testid'))).toEqual([
       'motion-option-full',
-      'motion-option-soft',
+      'motion-option-custom',
       'motion-option-off',
     ]);
     expect(screen.getByTestId('motion-option-full')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('motion-option-soft')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('motion-option-custom')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByTestId('motion-reduce-note')).toBeNull();
 
     fireEvent.click(screen.getByTestId('motion-option-off'));

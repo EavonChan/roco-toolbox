@@ -41,11 +41,11 @@ describe('更多与设置 · 翻页效果三选一（动效弹窗内）', () => 
     expect(rows).not.toContain('settings-scroll-page-turn');
   });
 
-  test('AC-PT-01 动效弹窗保留完整/轻柔/关闭三档，并在下方新增「翻页效果」三选一；默认选中滚动翻页', () => {
+  test('AC-PT-01 动效弹窗保留完整/自定义/关闭三档，并在下方新增「翻页效果」三选一；默认选中滚动翻页', () => {
     openMotionDialog();
     const dialog = screen.getByTestId('motion-dialog');
     const motionOptions = screen.getAllByTestId(/^motion-option-/).map((el) => el.getAttribute('data-testid'));
-    expect(motionOptions).toEqual(['motion-option-full', 'motion-option-soft', 'motion-option-off']);
+    expect(motionOptions).toEqual(['motion-option-full', 'motion-option-custom', 'motion-option-off']);
 
     expect(dialog).toHaveTextContent('翻页效果');
     const scroll = screen.getByTestId('page-turn-option-scroll');

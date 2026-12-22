@@ -88,8 +88,10 @@ function readReducedMotion(): boolean {
 /** prefers-reduced-motion: reduce 或 html[data-motion='off'] 任一命中即跳过卡片翻转。 */
 function readMotionDisabled(): boolean {
   try {
-    if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-motion') === 'off') {
-      return true;
+    if (typeof document !== 'undefined') {
+      if (document.documentElement.getAttribute('data-motion') === 'off') return true;
+      const offParts = (document.documentElement.getAttribute('data-motion-off') ?? '').split(/\s+/);
+      if (offParts.includes('pageTurn')) return true;
     }
   } catch {
     return readReducedMotion();

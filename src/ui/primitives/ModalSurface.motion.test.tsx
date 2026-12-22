@@ -104,22 +104,27 @@ describe('ModalSurface 居中与材质', () => {
     expect(panel.className).not.toContain('rounded-t-2xl');
   });
 
-  test('面板消费材质 token 且带 fallback；遮罩 blur 规则按 data-material 生效', () => {
+  test('面板始终实底不吃材质；弹窗外背景自带 blur(4px)，液态玻璃同样虚化，只有材质「无」关闭', () => {
     render(<ClosingHarness />);
     openModal();
     const panel = screen.getByRole('dialog', { name: '设置' });
     const styleAttr = panel.getAttribute('style') ?? '';
-    expect(styleAttr).toContain('--surface-bg');
-    expect(styleAttr).toContain('--surface-border');
-    expect(styleAttr).toContain('--surface-shadow');
+    expect(styleAttr).toContain('--off-bg');
+    expect(styleAttr).toContain('--off-border');
+    expect(styleAttr).toContain('--off-shadow');
     expect(styleAttr).toContain('#fff');
+    expect(styleAttr).not.toContain('--surface-bg');
+    expect(styleAttr).not.toContain('--surface-filter');
 
     const css = [...document.querySelectorAll('style')].map((node) => node.textContent ?? '').join('\n');
-    expect(css).toContain("html[data-material='blur'] .roco-modal-scrim");
-    expect(css).toContain("html[data-material='glass'] .roco-modal-scrim");
-    expect(css).toContain("html[data-material='acrylic'] .roco-modal-scrim");
-    expect(css).toContain('backdrop-filter: blur(4px)');
-    expect(css).toContain('backdrop-filter: var(--surface-filter, none)');
+    expect(css).toContain('.roco-modal-scrim {\n  animation: roco-modal-scrim-in 165ms ease-out backwards;\n  -webkit-backdrop-filter: blur(4px);\n  backdrop-filter: blur(4px);\n}');
+    expect(css).not.toContain("html[data-material='blur'] .roco-modal-scrim");
+    expect(css).not.toContain("html[data-material='glass'] .roco-modal-scrim");
+    expect(css).not.toContain("html[data-material='acrylic'] .roco-modal-scrim");
+    expect(css).not.toContain("html[data-mat-off~='modal'] .roco-modal-scrim");
+    expect(css).toContain("html[data-material='none'] .roco-modal-scrim {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n}");
+    expect(css).toContain('.roco-modal-panel {\n  animation: roco-modal-panel-in 200ms ease-out backwards;\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n}');
+    expect(css).not.toContain('backdrop-filter: var(--surface-filter, none)');
   });
 });
 
@@ -315,8 +320,9 @@ describe('ModalSurface 暗色主题可读性（editorial / doorline）', () => {
     expect(html).not.toContain('text-slate-600');
     expect(html).not.toContain('border-slate-100');
     expect(html).not.toContain('border-slate-200');
-    // 面板背景仍由内联 style 的 --surface-bg 覆盖（bg-white 仅兜底）
-    expect(panel.style.background).toContain('--surface-bg');
+    // 面板背景始终由实底 --off-bg 覆盖（bg-white 仅兜底），不随材质/主题变透明
+    expect(panel.style.background).toContain('--off-bg');
+    expect(panel.style.background).not.toContain('--surface-bg');
     expect(modal).toBeInTheDocument();
   });
 

@@ -89,6 +89,12 @@ function motionDisabled(): boolean {
     ) {
       return true;
     }
+    if (
+      typeof document !== 'undefined' &&
+      (document.documentElement?.getAttribute('data-motion-off') ?? '').split(/\s+/).includes('pageTurn')
+    ) {
+      return true;
+    }
     return (
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
