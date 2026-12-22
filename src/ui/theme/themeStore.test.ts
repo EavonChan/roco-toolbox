@@ -524,8 +524,10 @@ describe('index.css 材质 / 动效 / 按压 / 骨架 / 转场静态契约', () 
     expect(indexCss).toMatch(/\.roco-skeleton-label\s*\{\s*display: none;/);
     expect(indexCss).toMatch(/html\[data-motion='soft'\] \.roco-skeleton-label,\s*html\[data-motion='off'\] \.roco-skeleton-label\s*\{\s*display: inline;\s*\}/);
     // 骨架 reduce 块（index.css 末尾）保留，与 soft 行为一致
-    const reduceAt = indexCss.indexOf('@media (prefers-reduced-motion: reduce) {\n  .roco-skeleton-bar');
-    const reduce = reduceAt >= 0 ? indexCss.slice(reduceAt, indexCss.indexOf('\n}', reduceAt) + 2) : '';
+    const reduceMatch = /@media \(prefers-reduced-motion: reduce\) \{\r?\n  \.roco-skeleton-bar/.exec(indexCss);
+    const reduceAt = reduceMatch ? reduceMatch.index : -1;
+    const reduceEnd = reduceAt >= 0 ? indexCss.indexOf('\n}', reduceAt) : -1;
+    const reduce = reduceAt >= 0 && reduceEnd >= 0 ? indexCss.slice(reduceAt, reduceEnd + 2) : '';
     expect(reduce).toMatch(/\.roco-skeleton-bar \{ animation: none; background-image: none; \}/);
     expect(reduce).toMatch(/\.roco-skeleton-label \{ display: inline; \}/);
   });
