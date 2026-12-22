@@ -54,10 +54,10 @@ $ node node_modules/vitest/vitest.mjs run   # 全量
 
 | 位置 | 改前（fork PR #2） | 改后（本分支） |
 | --- | --- | --- |
-| 我的 → 设置列表（入口行文案与顺序） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/before-profile-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-profile-390.png) |
-| 材质弹窗（5 档 → 3 档 + 18 类应用范围） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/before-material-dialog-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-material-dialog-390.png) |
-| 动效弹窗（完整/轻柔/关闭 → 完整/自定义/关闭） | ![before](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/before-motion-dialog-390.png) | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-motion-dialog-390.png) |
-| 看板（去极光背景 / 圆角与字体统一） | — | ![after](https://github.com/EavonChan/roco-toolbox/raw/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-board-390.png) |
+| 我的 → 设置列表（入口行文案与顺序） | ![before](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/before-profile-390.png) | ![after](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-profile-390.png) |
+| 材质弹窗（5 档 → 3 档 + 18 类应用范围） | ![before](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/before-material-dialog-390.png) | ![after](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-material-dialog-390.png) |
+| 动效弹窗（完整/轻柔/关闭 → 完整/自定义/关闭） | ![before](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/before-motion-dialog-390.png) | ![after](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-motion-dialog-390.png) |
+| 看板（去极光背景 / 圆角与字体统一） | — | ![after](https://raw.githubusercontent.com/EavonChan/roco-toolbox/feat/material-scope-deai-2026-12-22/docs/pr/material-scope-deai-2026-12-22/after-board-390.png) |
 
 - 截图均为本次提交前用真实分支重新抓取（非设计稿）。
 
