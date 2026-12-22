@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { motionMs, subscribeMotion } from '../theme/themeStore';
 
 export interface SlidingHighlightBox {
   left: number;
@@ -9,6 +10,25 @@ export interface SlidingHighlightBox {
 }
 
 const ZERO: SlidingHighlightBox = { left: 0, width: 0 };
+
+/**
+ * 滑块过渡时长（ms）：跟随动效三档（完整 180 / 轻柔 144 / 关闭 1）。
+ * 直接走 themeStore.motionMs('segment')，系统 prefers-reduced-motion 已由 effectiveMotion 降档。
+ */
+export function slidingHighlightDurationMs(): number {
+  return motionMs('segment');
+}
+
+/** 订阅动效档位变化的滑块时长 hook：档位切换（含系统减少动态）时组件跟着更新 transition-duration。 */
+export function useSlidingHighlightDuration(): number {
+  const [ms, setMs] = useState<number>(() => slidingHighlightDurationMs());
+  useEffect(() => {
+    const sync = () => setMs(slidingHighlightDurationMs());
+    sync();
+    return subscribeMotion(sync);
+  }, []);
+  return ms;
+}
 
 /**
  * 量「当前选中元素」相对其 `offsetParent` 的 left / width，给滑动高亮块用（2026-12-10）。

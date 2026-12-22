@@ -61,12 +61,56 @@ const PAGE_NAMES: Record<AppPage, string> = {
   nearby: '我的页',
 };
 
+/**
+ * 主导航页签顺序（与 TabNav 的 TABS、navigation.ts 的 AppPage 声明顺序一致）。
+ * 「附近」不再是独立页签，挂在「我的 · 游戏数据」下，归 profile 不参与排序。
+ */
+export const MAIN_TAB_ORDER: readonly AppPage[] = [
+  'dashboard',
+  'home',
+  'collection',
+  'groups',
+  'profile',
+];
+
+export type NavDirection = 'forward' | 'backward';
+
+/** 主导航序号；nearby 归 profile，未知页返回 -1。 */
+function mainTabIndex(page: AppPage): number {
+  const normalized: AppPage = page === 'nearby' ? 'profile' : page;
+  return MAIN_TAB_ORDER.indexOf(normalized);
+}
+
+/** 切页方向：序号变大 forward、变小 backward；同页 / 未知顺序默认 forward。 */
+export function navDirection(prev: AppPage, next: AppPage): NavDirection {
+  const from = mainTabIndex(prev);
+  const to = mainTabIndex(next);
+  return from >= 0 && to >= 0 && to < from ? 'backward' : 'forward';
+}
+
 export default function App() {
   const [navigation, setNavigation] = useState<AppNavigation>(() =>
     initialNavigation(readLastTab(), readSwapMainView()),
   );
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
+  /**
+   * 页面方向转场（2026-12-22 材质与动效 · T-20261222-01）：
+   * 用 ref 记住「上一次已提交的主导航页」及方向；只有 page 真正变化才重算。
+   * 同页重渲染（刷新忙碌态、快照到达等）不重置方向——否则已挂载的 .roco-page-in
+   * 会因 data-nav-dir 翻转而重播动画。初始页默认 forward。
+   */
+  const navDirRef = useRef<{ page: AppPage; dir: NavDirection }>({
+    page: navigation.page,
+    dir: 'forward',
+  });
+  if (navDirRef.current.page !== navigation.page) {
+    navDirRef.current = {
+      page: navigation.page,
+      dir: navDirection(navDirRef.current.page, navigation.page),
+    };
+  }
+  const navDir = navDirRef.current.dir;
   /**
    * 「我的」页进二级分区前记住的滚动位置（2026-11-28 FX1 ③）。
    * 只服务「首页 → 身份/积分 → 返回」这一次来回，不是全局路由的滚动记忆。
@@ -279,9 +323,10 @@ export default function App() {
           顶部标题 / 页签 / 悬浮球等全局导航留在外面，某页崩溃不会整页白屏。
           key 用当前页：切页签时边界重新挂载，上一页的错误态不会带到下一页。 */}
       <PageErrorBoundary key={navigation.page} pageName={PAGE_NAMES[navigation.page]}>
-        {/* 页面切换动画（2026-12-10 用户确认）：淡入 + 上浮只包路由内容。
-            key 用 navigation.page，切页才会重播；顶部标题 / 页签 / 悬浮球 / 导入提示都在这层外面。 */}
-        <div key={navigation.page} className="roco-page-in">
+        {/* 页面切换动画（2026-12-10 用户确认；2026-12-22 加方向转场）：只包路由内容。
+            key 用 navigation.page，切页才会重播；data-nav-dir 供 index.css 决定
+            forward（序号变大）/ backward（序号变小）的位移方向。顶部标题 / 页签 / 悬浮球 / 导入提示都在这层外面。 */}
+        <div key={navigation.page} className="roco-page-in" data-nav-dir={navDir}>
           {navigation.page === 'dashboard' ? (
             <Dashboard onNavigate={navigate} />
           ) : navigation.page === 'home' ? (

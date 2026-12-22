@@ -959,7 +959,7 @@ test('E-亲本空态：只有母本、没有公本时，种公列提示去收集
   );
 });
 
-test('P：传 parentPool 时，保存即落库并回到蛋详情页——蛋离开待标注、notice 已标注 1 颗', () => {
+test('P：传 parentPool 时，保存即落库并回到蛋详情页——蛋离开待标注、notice 已标注 1 颗', async () => {
   renderPage(stateS1(), parentPoolFixture);
   fireEvent.click(screen.getByTestId('egg-store-tab-pending'));
   fireEvent.click(within(pendingCardOf('pending')).getByTestId('pending-egg-detail'));
@@ -973,7 +973,8 @@ test('P：传 parentPool 时，保存即落库并回到蛋详情页——蛋离�
   fireEvent.click(screen.getByTestId('picker-confirm'));
 
   // 保存后：亲本弹窗关闭，回到蛋详情页（不再直接把详情也关掉）
-  expect(screen.queryByTestId('egg-parent-picker')).toBeNull();
+  // 2026-12-22：弹层补了 140ms 对称退场，退场结束后才卸载
+  await waitFor(() => expect(screen.queryByTestId('egg-parent-picker')).toBeNull());
   expect(screen.getByTestId('egg-detail')).toBeInTheDocument();
   expect(screen.getByTestId('egg-store-notice')).toHaveTextContent('已标注 1 颗');
 

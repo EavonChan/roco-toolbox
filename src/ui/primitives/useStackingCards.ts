@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { stackCards, type StackCardsController, type StackCardsOptions } from './stackCards';
+import { subscribeMotion } from '../theme/themeStore';
 
 /**
  * 卡片滚动堆叠的 React 包装（配合 .sc-list 样式，见 stackCards.ts）。
@@ -49,6 +50,8 @@ export function useStackingCards<T extends HTMLElement = HTMLElement>(
       ctl.destroy();
       ctl = stackCards(list, opts);
     };
+    // 动效三档切换（完整 / 轻柔 / 关闭）：重建控制器以应用 / 撤销缩放与吸附时长。
+    const unsubscribeMotion = subscribeMotion(onChange);
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       try {
         mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -60,6 +63,7 @@ export function useStackingCards<T extends HTMLElement = HTMLElement>(
     }
 
     return () => {
+      unsubscribeMotion();
       if (mq) {
         if (mq.removeEventListener) mq.removeEventListener('change', onChange);
         else mq.removeListener(onChange);
