@@ -344,7 +344,7 @@ export function NativeCollectorPanel({ compact = false }: NativeCollectorPanelPr
                 {rareAlertOn ? '已开启' : '已关闭'}
               </Button>
             </div>
-            <p className="text-caption text-ink-muted">最多保留 10 个原包，每次上限 128 MiB；导入后保留；超过 10 个时自动清理最旧的已导入原包。</p>
+            <p className="text-caption text-ink-muted">最多保留 10 个原包，每次上限 128 MiB；导入不会删除原包；满 10 个时自动清理旧原包：已导入的最先清理，最新 3 个未导入的保留。</p>
           </div>
         ) : null}
       </section>
@@ -443,7 +443,7 @@ export function NativeCollectorPanel({ compact = false }: NativeCollectorPanelPr
           </p>
         ) : null}
         {busy ? <p className="text-xs text-slate-500">已记录 {state.packets} 包 · {sizeLabel(state.bytes)}。数量不代表数据已收齐。</p> : null}
-        <p className="text-xs text-slate-500">最多保留 10 个原包，每次上限 128 MiB；导入后保留；超过 10 个时自动清理最旧的已导入原包。</p>
+        <p className="text-xs text-slate-500">最多保留 10 个原包，每次上限 128 MiB；导入不会删除原包；满 10 个时自动清理旧原包：已导入的最先清理，最新 3 个未导入的保留。</p>
         {visibleFiles.length === 0 ? <p className="text-sm text-slate-500">还没有本机采集文件</p> : <>
           <div className="flex flex-wrap items-center justify-between gap-2" data-testid="capture-file-bulk">
             <label className="flex min-h-[32px] items-center gap-1.5 text-xs text-slate-600">

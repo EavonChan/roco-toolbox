@@ -118,11 +118,26 @@ describe('内置采集入口', () => {
     fireEvent.click(await screen.findByTestId('native-collector-start'));
     expect(await screen.findByTestId('capture-pruned-notice')).toHaveTextContent('已自动清理 1 个旧原包');
   });
-  test('原包上限说明改成软上限：导入后保留，超过 10 个自动清理最旧的已导入原包', async () => {
+  test('原包上限说明：满 10 个自动清理旧原包，已导入的最先清理，最新 3 个未导入的保留', async () => {
+    const copy = '最多保留 10 个原包，每次上限 128 MiB；导入不会删除原包；满 10 个时自动清理旧原包：已导入的最先清理，最新 3 个未导入的保留。';
     setup();
     await waitFor(() => expect(screen.getByTestId('native-collector')).toBeTruthy());
-    expect(screen.getByText('最多保留 10 个原包，每次上限 128 MiB；导入后保留；超过 10 个时自动清理最旧的已导入原包。')).toBeTruthy();
+    expect(screen.getByText(copy)).toBeTruthy();
     expect(screen.queryByText(/不会自动清理/)).toBeNull();
+    expect(screen.queryByText(/自动清理最旧的已导入原包/)).toBeNull();
+  });
+  test('紧凑采集卡帮助里的上限说明与主面板一致', async () => {
+    const state: CollectorState = { version: 1, supported: true, phase: 'idle', message: '准备采集', packets: 0, bytes: 0, files: [file] };
+    window.RocoCapture = {
+      getState: () => JSON.stringify(state),
+      startCapture: vi.fn(() => ''), stopCapture: vi.fn(() => ''), openGame: vi.fn(() => ''),
+      importCapture: vi.fn(() => ''), shareCapture: vi.fn(() => ''), deleteCapture: vi.fn(() => ''),
+    };
+    render(<NativeCollectorPanel compact />);
+    fireEvent.click(await screen.findByTestId('native-collector-help'));
+    expect(screen.getByTestId('native-collector-help-body')).toHaveTextContent(
+      '最多保留 10 个原包，每次上限 128 MiB；导入不会删除原包；满 10 个时自动清理旧原包：已导入的最先清理，最新 3 个未导入的保留。',
+    );
   });
   test('老 Android 说明版本限制，桥错误可以重试', async () => {
     setup({ supported: false });

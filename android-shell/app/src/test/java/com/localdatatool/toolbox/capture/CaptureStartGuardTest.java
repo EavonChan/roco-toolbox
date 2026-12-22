@@ -61,4 +61,20 @@ public class CaptureStartGuardTest {
         assertFalse(imported.exists());
         assertEquals(CaptureFiles.MAX_FILES - 1, files.list().size());
     }
+
+    @Test public void installedThenPrunesOldIncompleteSoCreateCanContinue() throws Exception {
+        // AC-CAP-01：满 10 个全是中断包时，开始采集前置（已安装 → 清理）仍能腾出位置让 create() 成功
+        CaptureFiles files = new CaptureFiles(temp.newFolder());
+        for (int index = 0; index < CaptureFiles.MAX_FILES; index++) files.create(); // 全部带 .incomplete
+        List<File> before = files.list();
+
+        List<String> removed = CaptureStartGuard.verifyThenPrune(INSTALLED, files);
+
+        assertEquals(List.of(before.get(before.size() - 1).getName()), removed);
+        assertFalse(before.get(before.size() - 1).exists());
+        assertEquals(CaptureFiles.MAX_FILES - 1, files.list().size());
+        File fresh = files.create();
+        assertTrue(fresh.exists());
+        assertEquals(CaptureFiles.MAX_FILES, files.list().size());
+    }
 }
