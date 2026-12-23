@@ -2,7 +2,7 @@
 id: T-20261223-05
 title: 换蛋集市后续：免费赠送服务端频控（防短时频繁上架/取消/领赠）
 type: M
-state: running
+state: review
 priority: P2
 owner: lead
 executor: market-free-guard（独立子代理，opencode-go/deepseek-v4.1-flash）
@@ -45,6 +45,14 @@ next_check: 2026-12-23
 - 严格按 `docs/验收/集市免费赠送频控-验收用例-2026-12-23.md` AC-FG-01..08 先写失败用例→实现到绿；不改弱既有断言。运行相关 functions 测试、`functions` 全套、`tsc -b`、`lint-copy` 新增 0；真实命令输出写入回执过 `check-receipt --strict`（含 `## 交接` 9 字段）。
 - 不写产品 UI；交付/回执只报告真实结果与未做（未合并/未部署/未迁移）。
 
+## lead 独立复核（2026-12-23 23:49–23:51；尚未合 test/发测试站）
+
+- 实现分支 `feat/market-free-guard-2026-12-23@98b86291`（实现 `69c01fb2` + 回执；远端正核 ls-remote 同 SHA）；diff 仅 `functions/_lib/market/{freeGuard.ts,freeGuard.test.ts,store.ts,http.ts}` + 回执，未改 schema/migrations/src/UI/验收/方案/任务卡。
+- lead 自跑：定向 `freeGuard.test.ts` **1 file / 13 passed**；functions 全套 **24 files / 221 passed**、exit 0；`npx tsc -b` exit 0；`lint-copy` 存量 8/新增 0；`check-receipt --strict` 通过（6 证据块、交接 9 字段）；无禁用路径改动。
+- 阈值/语义核对：小时 6、北京时间自然日 20；仅免费上架与免费领取（买家操作账号）触发；付费完全不经免费桶；频控检查在原输入/active/进行中上限之后、INSERT 之前；复用 `rate_limits` 原子 UPSERT，失败开放；新 code `FREE_RATE_LIMITED` → HTTP 429，现有错误封装 `ok:false/code/error`（客户端读 error）。测试中并发因 active 上限只成功 3，频控实际放行 6、第 7 限流，未超发且无副作用。
+- 已知取舍（非阻塞，已写回执）：按尝试计数（并发通过频控但输给 active 条件守卫的请求仍耗一次计数）；频控表故障期间失败开放会暂时不设防，恢复后原计数生效；仅按账号，不识别换号团伙/不自动封禁。
+- 未做：**未合并 test、未部署测试站、未迁移 D1、未打包**；等待用户/下一次交付指令后再合入/发 test。状态 `review`。
+
 ## 已定决策（含被否方案）
 
 - 采用现有 `rate_limits` 固定自然小时/北京自然日窗口 + 原子 UPSERT；不新建频控表/不加索引（现有表已存在，不改 schema）。
@@ -62,3 +70,4 @@ next_check: 2026-12-23
 ## 状态流水（仅 lead）
 
 - 2026-12-23 23:5x：intake→running（用户授权“继续换蛋集市后续完善”；按方案 §4.2⓯ 防刷补频控）。
+- 2026-12-23 23:51：running→review（实现/回执回传并 lead 独立复跑通过；待合 test/发测试站）。
