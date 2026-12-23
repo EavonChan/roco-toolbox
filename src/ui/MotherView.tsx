@@ -41,6 +41,8 @@ import { findMotherGapFill, type GapFill } from '../domain/gapFill';
 import type { MotherNestAccount } from '../domain/motherNest';
 import { GapFillDialog, type GapTargetView } from './GapFillDialog';
 import { setMarketIntent } from './market/marketIntent';
+import { gapMarketIntentOf } from './market/gapMarketIntent';
+import { setDemandDraftIntent } from './market/demandDraftIntent';
 import { MotherCollectingView } from './plan/MotherCollectingView';
 import type { NavigationIntent } from './navigation';
 import {
@@ -1215,18 +1217,21 @@ export function MotherView({
         }}
         onGoMarket={() => {
           const gapTarget = gapDialog?.target ?? null;
-          const speciesName = gapTarget?.gameId
-            ? catalogSpecies.find((entry) => entry.gameId === gapTarget.gameId)?.name
-            : undefined;
-          setMarketIntent({
-            query: speciesName ?? gapTarget?.name ?? '',
-            natures: gapTarget?.natures ?? [],
-            bodies: gapTarget?.bodyMedal ? [gapTarget.bodyMedal] : [],
-            voices: gapTarget?.voiceTarget ? [gapTarget.voiceTarget] : [],
-          });
+          if (gapTarget) setMarketIntent(gapMarketIntentOf(gapTarget));
           setGapDialog(null);
           onNavigate?.({ type: 'open-market', view: 'browse' });
         }}
+        onPublishDemand={
+          gapDialog?.target.gameId != null
+            ? () => {
+                const gapTarget = gapDialog?.target;
+                if (!gapTarget || gapTarget.gameId == null) return;
+                setDemandDraftIntent({ eggGameId: gapTarget.gameId });
+                setGapDialog(null);
+                onNavigate?.({ type: 'open-plan-draft' });
+              }
+            : undefined
+        }
       />
 
       <RecommendedNatureEditor open={natureEditorOpen} onClose={() => setNatureEditorOpen(false)} />

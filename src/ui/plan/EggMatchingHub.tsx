@@ -24,6 +24,9 @@ import { deriveEggStoreState, eggStockCountOf, stockEggsOf } from './eggStoreVie
 import { RailLayout, RailAside, RailNav, RailNavItem, useRailCollapsed } from '../primitives/RailLayout';
 import { useSlidingHighlight } from '../primitives/useSlidingHighlight';
 import { setMarketIntent } from '../market/marketIntent';
+import { countDemandListings, demandToMarketIntent } from '../market/marketDemandMatch';
+import { useDemandAlerts } from '../market/demandAlertStore';
+import { takeDemandDraftIntent } from '../market/demandDraftIntent';
 import { useFirstScreenStagger } from '../primitives/useStagger';
 
 /** 换蛋页右侧筛选列是否收起（2026-11-22 规范：按设备记，收起后主区变宽）。 */
@@ -82,6 +85,9 @@ export interface EggMatchingHubProps {
   stockBackLabel?: string;
   /** 「我的」页的货架 / 订单入口直达：打开集市并落到对应二级视图（2026-12-07）。 */
   marketView?: import('../navigation').MarketView | null;
+  /** 2026-12-23 M3：缺口/配窝卡片「发布想收」→ 打开计划收集的新需求编辑器。 */
+  openPlanDraft?: boolean;
+  onPlanOpened?: () => void;
 }
 
 const box = 'rounded-xl border border-slate-200 bg-white p-2.5';
@@ -103,6 +109,8 @@ export function EggMatchingHub({
   onGoPlan,
   openStock = false,
   marketView = null,
+  openPlanDraft = false,
+  onPlanOpened,
   onStockOpened,
   onStockBack,
   stockBackLabel,
@@ -182,8 +190,23 @@ export function EggMatchingHub({
   }, [marketView]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [withdraw, setWithdraw] = useState(false);
+  const [draftSeed, setDraftSeed] = useState<{ eggGameId: number | null; nonce: number } | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  /** 2026-12-23 M3：「发布想收」从缺口卡片进来：消费一次性物种意图，开现有需求编辑器（不改已有需求）。 */
+  const planOpenedRef = useRef(onPlanOpened);
+  planOpenedRef.current = onPlanOpened;
+  useEffect(() => {
+    if (!openPlanDraft) return;
+    const intent = takeDemandDraftIntent();
+    setPage(null);
+    setTab('mine');
+    setMarketTab('browse');
+    setQuery('');
+    setDetailId(null);
+    setDraftSeed({ eggGameId: intent?.eggGameId ?? null, nonce: Date.now() });
+    planOpenedRef.current?.();
+  }, [openPlanDraft]);
   const name = (id: number) => species.find((s) => s.gameId === id)?.name ?? '未收录精灵';
   const act = async (action: unknown) => {
     setError('');
@@ -275,12 +298,68 @@ export function EggMatchingHub({
     [state.demands, me, query],
   );
   const completed = state.demands.filter((d) => d.demanderAccountId === me && d.status === 'fulfilled');
+  /**
+   * 计划收集 open 需求卡的「集市匹配」计数（T-20261223-01 · AC-05）：
+   * 只读同一份 serverMarket.listings 快照，服务端未就绪时不猜数字。
+   */
+  const demandMatchCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!serverReady) return counts;
+    for (const d of visible) counts.set(d.id, countDemandListings(serverMarket.listings, d, me));
+    return counts;
+  }, [serverReady, serverMarket.listings, visible, me]);
+  /** 2026-12-23 M3：到货/降价提醒（只发请求、有登录令牌时才读；未登录/测试默认空）。 */
+  const demandAlertsState = useDemandAlerts(me);
+  const demandAlerts = demandAlertsState.alerts;
+  /** 新建需求时的物种下拉（与现有 name() 同口径：base species gameId）。 */
+  const demandSpeciesOptions = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const entry of species) {
+      if (entry.eggGameId != null && entry.eggGameId !== entry.gameId) continue;
+      if (!map.has(entry.gameId)) map.set(entry.gameId, entry.name);
+    }
+    return [...map.entries()].map(([gameId, name]) => ({ gameId, name }));
+  }, [species]);
 
   // 2026-12-06 入口改版：原来的「组内广场」位置直接换成「集市」，不再有第三个 tab。
   const openMarket = (view: 'browse' | 'mine' | 'orders') => {
     setTab('market');
     setMarketTab(view);
     setQuery('');
+  };
+  /** 点需求卡上的匹配摘要：写入一次性筛选意图（replace 保证集合与卡上计数同口径）再跳集市。 */
+  const openDemandMatch = (d: (typeof state.demands)[number]) => {
+    setMarketIntent(demandToMarketIntent(d));
+    setDetailId(null);
+    setPage(null);
+    openMarket('browse');
+  };
+  const demandMatchSummary = (d: (typeof state.demands)[number]) => {
+    const count = demandMatchCounts.get(d.id) ?? 0;
+    const label = !serverReady
+      ? '正在读取集市…'
+      : count > 0
+        ? `集市有 ${count} 只符合你的条件`
+        : '暂时没有符合的在售';
+    return (
+      <button
+        type="button"
+        data-testid={`demand-match-${d.id}`}
+        disabled={!serverReady}
+        onClick={() => {
+          if (serverReady) openDemandMatch(d);
+        }}
+        style={{ marginTop: 'calc(4px + 121px * (var(--demand-scale, 1) - 1))' }}
+        className={
+          'flex min-h-[30px] w-full items-center justify-center rounded-lg border px-1 py-0.5 text-center text-[10px] leading-[13px] ' +
+          (serverReady && count > 0
+            ? 'border-emerald-200 bg-emerald-50 font-medium text-emerald-700'
+            : 'border-slate-200 bg-white text-slate-600')
+        }
+      >
+        {label}
+      </button>
+    );
   };
   /**
    * 带计数的入口（2026-12-08 口径更正，以用户 07:5x 口述为准）：
@@ -440,11 +519,68 @@ export function EggMatchingHub({
   // 计划收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
   const planAction = (
     <div className="flex items-center justify-end">
+      <Button
+        variant="text"
+        size="sm"
+        className="-my-2 min-h-[44px]"
+        data-testid="egg-hub-publish-demand"
+        onClick={() => setDraftSeed({ eggGameId: null, nonce: Date.now() })}
+      >
+        发布想收
+      </Button>
       <Button variant="text" size="sm" className="-my-2 min-h-[44px]" disabled={!onGoPlan} onClick={onGoPlan}>
         去计划添加
       </Button>
     </div>
   );
+  /** 2026-12-23 M3：到货提醒列表（只显示当前账号自己的提醒；内容为公开挂单摘要 + 价格）。 */
+  const demandAlertsNode = demandAlerts.length ? (
+    <div
+      data-testid="demand-alerts"
+      className="rounded-xl border border-emerald-200 bg-emerald-50 p-2"
+    >
+      <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-800">
+        <span>到货提醒</span>
+        <span data-testid="demand-alert-count">{demandAlerts.length}</span>
+      </div>
+      <ul className="mt-1 space-y-1">
+        {demandAlerts.slice(0, 5).map((alert) => {
+          const current = serverMarket.listings.find((listing) => listing.id === alert.listingId);
+          const active = current?.status === 'active';
+          const attrs = [alert.summary.nature, alert.summary.body, alert.summary.voice]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <li key={alert.id}>
+              <button
+                type="button"
+                data-testid={`demand-alert-${alert.id}`}
+                onClick={() => {
+                  setMarketIntent({
+                    species: [String(alert.eggGameId)],
+                    activeOnly: true,
+                    replace: true,
+                  });
+                  setDetailId(null);
+                  setPage(null);
+                  openMarket('browse');
+                }}
+                className="flex w-full flex-wrap items-center gap-x-1 rounded-lg border border-emerald-200 bg-white px-1.5 py-1 text-left text-[10px] leading-4 text-emerald-900"
+              >
+                <strong>{alert.eggName}</strong>
+                <span>{alert.listingKind === 'free' || alert.price === 0 ? '免费送' : `${alert.price} 分`}</span>
+                {attrs ? <span className="text-emerald-700">{attrs}</span> : null}
+                <span className="ml-auto text-emerald-600">{active ? '还在售' : '已下架或已售出'}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {demandAlerts.length > 5 ? (
+        <p className="mt-1 text-[10px] text-emerald-700">仅显示最近 5 条</p>
+      ) : null}
+    </div>
+  ) : null;
   const cardList = api.loading ? (
     <div className={empty}>正在读取…</div>
   ) : visible.length ? (
@@ -454,7 +590,7 @@ export function EggMatchingHub({
       ref={planStaggerRef}
     >
       {visible.map((d) => (
-        <div key={d.id} className="egg-demand-slot">
+        <div key={d.id} className="egg-demand-slot" style={{ height: 'auto' }}>
         <EggDemandCard
           demand={d}
           name={name(d.eggGameId)}
@@ -464,6 +600,17 @@ export function EggMatchingHub({
             setError('');
           }}
         />
+        {demandMatchSummary(d)}
+        {d.notifyEnabled === true ? (
+          <div
+            data-testid={`demand-notify-${d.id}`}
+            className="mt-0.5 text-center text-[10px] leading-3 text-emerald-700"
+          >
+            {d.budgetPoints != null
+              ? `到货提醒已开 · 预算 ≤ ${d.budgetPoints} 分`
+              : '到货提醒已开 · 不限预算'}
+          </div>
+        ) : null}
         </div>
       ))}
     </div>
@@ -654,6 +801,7 @@ export function EggMatchingHub({
             aside={rail}
             testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main', filters: 'egg-hub-filters' }}
           >
+            {demandAlertsNode}
             {cardList}
             {completedList}
           </RailLayout>
@@ -681,6 +829,7 @@ export function EggMatchingHub({
         </>
       ) : (
         <>
+          {demandAlertsNode}
           {/* 2026-12-12 用户标注：全部 / 计划中 / 已完成 移到搜索框上面 */}
           {planStatusFilter}
           <div className="flex items-center gap-1.5" data-testid="egg-hub-search-row">
@@ -725,6 +874,17 @@ export function EggMatchingHub({
               </div>
               <div className="mt-0.5 flex items-center justify-center">
                 <EggMedals body={demand.body} voice={demand.voice} />
+              </div>
+              <div
+                className="mt-0.5 text-center text-[10px] leading-3 text-slate-600"
+                data-testid="demand-detail-notify"
+              >
+                到货提醒：
+                {demand.notifyEnabled === true
+                  ? demand.budgetPoints != null
+                    ? `已开启 · 预算 ≤ ${demand.budgetPoints} 分`
+                    : '已开启 · 不限预算'
+                  : '未开启'}
               </div>
             </div>
             {mine && demand.status === 'open' ? (
@@ -805,6 +965,23 @@ export function EggMatchingHub({
           <p className="p-3 text-center text-sm">撤回{name(demand.eggGameId)}需求？</p>
           {error ? <p role="alert" className="px-3 text-xs text-rose-600">{error}</p> : null}
         </ModalSurface>
+      ) : null}
+      {draftSeed ? (
+        <EggDemandEditor
+          key={`draft-${draftSeed.nonce}`}
+          demand={null}
+          busy={api.busy}
+          initialEggGameId={draftSeed.eggGameId}
+          speciesOptions={demandSpeciesOptions}
+          onClose={() => setDraftSeed(null)}
+          onSave={async (drafts) => {
+            const incoming = drafts[0];
+            if (!incoming) return;
+            await act({ type: 'publish', demand: incoming });
+            setDraftSeed(null);
+            setNotice('已发布想收需求');
+          }}
+        />
       ) : null}
     </div>
   );

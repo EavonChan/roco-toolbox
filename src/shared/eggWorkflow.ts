@@ -866,9 +866,15 @@ export function applyEggAction(previous: EggWorkflowState, groupId: string, acto
     const draft = record(action.demand);
     const old = action.type === 'edit' ? getDemand(draft.id) : undefined;
     if (old && (old.demanderAccountId !== actor || old.status !== 'open' || locked(state, old.id))) throw new Error('需求已被接单或无权调整');
+    // 2026-12-23 M3：旧客户端不认识 budgetPoints/notifyEnabled，编辑时沿用旧值；
+    // 新客户端显式传 null / false 才清掉。非法值交给 createDemand 拒绝。
+    const budgetPoints = draft.budgetPoints === undefined ? old?.budgetPoints : draft.budgetPoints;
+    const notifyEnabled = draft.notifyEnabled === undefined ? old?.notifyEnabled : draft.notifyEnabled;
     const demand = createDemand({ id: str(draft.id), groupId, demanderAccountId: actor,
       eggGameId: Number(draft.eggGameId), natures: draft.natures as string[], body: draft.body as EggDemand['body'],
-      voice: draft.voice as EggDemand['voice'], quantity: Number(draft.quantity), fulfilled: old?.fulfilled ?? 0, greenNest: draft.greenNest === true });
+      voice: draft.voice as EggDemand['voice'], quantity: Number(draft.quantity), fulfilled: old?.fulfilled ?? 0, greenNest: draft.greenNest === true,
+      budgetPoints: budgetPoints as number | null | undefined,
+      notifyEnabled: notifyEnabled as boolean | null | undefined });
     if (!old && state.demands.some(d => d.id === demand.id)) throw new Error('需求编号重复');
     if (state.demands.filter(d => d.demanderAccountId === actor && d.status === 'open').length >= 500) throw new Error('进行中需求过多');
     if (old) {

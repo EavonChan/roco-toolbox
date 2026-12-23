@@ -22,6 +22,9 @@ export interface GroupPlanHubProps {
   openStock?: boolean;
   /** 「我的」页的货架 / 订单入口直达：透传给集市（2026-12-07）。 */
   marketView?: MarketView | null;
+  /** 2026-12-23 M3：「发布想收」→ 计划收集开新需求编辑器。 */
+  openPlanDraft?: boolean;
+  onPlanOpened?: () => void;
   onStockOpened?: () => void;
   /** 蛋仓屏「返回」的去向（2026-11-25 U3）：透传给蛋仓屏，不传 = 回换蛋页 */
   onStockBack?: () => void;
@@ -36,6 +39,8 @@ export function GroupPlanHub({
   onGoPlan,
   openStock,
   marketView,
+  openPlanDraft,
+  onPlanOpened,
   onStockOpened,
   onStockBack,
   stockBackLabel,
@@ -50,6 +55,8 @@ export function GroupPlanHub({
         onGoPlan={onGoPlan}
         openStock={openStock}
         marketView={marketView}
+        openPlanDraft={openPlanDraft}
+        onPlanOpened={onPlanOpened}
         onStockOpened={onStockOpened}
         onStockBack={onStockBack}
         stockBackLabel={stockBackLabel}

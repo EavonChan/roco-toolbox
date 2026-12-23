@@ -16,7 +16,16 @@ export interface EggDemand {
   fulfilled: number;
   status: 'open' | 'fulfilled' | 'withdrawn';
   greenNest?: boolean;
+  /** M3：可空腹位预算上限（0–999 整数；0 = 只接受免费赠送）。缺省 = 不限价。 */
+  budgetPoints?: number;
+  /** M3：新上架/降价到预算内时是否提醒（默认关闭；只有本人 open 需求可以开启）。 */
+  notifyEnabled?: boolean;
 }
+
+/** M3：每日每账号到货/降价提醒上限（服务端 demandWatch 与编辑器说明共用同一常量）。 */
+export const DEMAND_ALERT_DAILY_LIMIT = 20;
+/** M3：预算上限最大值（0 = 只接受免费赠送；999 = 积分售价上限）。 */
+export const DEMAND_BUDGET_MAX = 999;
 
 /** 家园蛋从采集快照里能读到的父母；背包蛋没有这一段。 */
 export interface EggParentInfo {
@@ -105,8 +114,16 @@ export interface EggMatchingState {
   trades: EggTrade[];
 }
 
-type DemandInput = Omit<EggDemand, 'fulfilled' | 'status'> & { fulfilled?: number };
-type DemandPatch = Partial<Pick<EggDemand, 'natures' | 'body' | 'voice' | 'quantity'>>;
+type DemandInput = Omit<EggDemand, 'fulfilled' | 'status' | 'budgetPoints' | 'notifyEnabled'> & {
+  fulfilled?: number;
+  /** null / undefined 都表示不设预算（新客户端清空预算时传 null）。 */
+  budgetPoints?: number | null;
+  notifyEnabled?: boolean | null;
+};
+type DemandPatch = Partial<Pick<EggDemand, 'natures' | 'body' | 'voice' | 'quantity'>> & {
+  budgetPoints?: number | null;
+  notifyEnabled?: boolean | null;
+};
 
 export function createDemand(input: DemandInput): EggDemand {
   if (!input.id?.trim() || !input.groupId?.trim() || !input.demanderAccountId?.trim() ||
@@ -114,6 +131,14 @@ export function createDemand(input: DemandInput): EggDemand {
   const fulfilled = input.fulfilled ?? 0;
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 99 ||
       !Number.isInteger(fulfilled) || fulfilled < 0 || fulfilled > input.quantity) throw new Error('需求数量无效');
+  const budgetPoints = input.budgetPoints ?? undefined;
+  if (budgetPoints !== undefined &&
+      (typeof budgetPoints !== 'number' || !Number.isInteger(budgetPoints) ||
+       budgetPoints < 0 || budgetPoints > DEMAND_BUDGET_MAX)) throw new Error('预算上限无效');
+  if (input.notifyEnabled !== undefined && input.notifyEnabled !== null &&
+      typeof input.notifyEnabled !== 'boolean') throw new Error('到货提醒开关无效');
+  const status: EggDemand['status'] = fulfilled === input.quantity ? 'fulfilled' : 'open';
+  if (input.notifyEnabled === true && status !== 'open') throw new Error('只有进行中的需求可以开启到货提醒');
   if (!Array.isArray(input.natures) || input.natures.some(n => typeof n !== 'string' || !n.trim() || n.trim().length > DEMAND_NATURE_LENGTH_MAX)) throw new Error('目标性格无效');
   const natures = [...new Set(input.natures.map(n => n.trim()))];
   if (natures.length > DEMAND_NATURE_MAX) throw new Error('目标性格过多');
@@ -122,8 +147,10 @@ export function createDemand(input: DemandInput): EggDemand {
   // Explicit fields: legacy gender and arbitrary payload properties never enter the new model.
   return { id: input.id, groupId: input.groupId, demanderAccountId: input.demanderAccountId,
     eggGameId: input.eggGameId, natures, body: input.body, voice: input.voice,
-    quantity: input.quantity, fulfilled, status: fulfilled === input.quantity ? 'fulfilled' : 'open',
-    ...(input.greenNest ? {greenNest:true} : {}) };
+    quantity: input.quantity, fulfilled, status,
+    ...(input.greenNest ? {greenNest:true} : {}),
+    ...(budgetPoints !== undefined ? { budgetPoints } : {}),
+    ...(input.notifyEnabled === true ? { notifyEnabled: true } : {}) };
 }
 
 export function canCirculateEgg(egg: EggRecord & { incubating?: boolean }): boolean {
