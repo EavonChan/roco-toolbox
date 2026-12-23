@@ -23,17 +23,17 @@
 
 ### 动效弹窗 before / after（左：test 无此栏；右：本 PR 新增「看板配窝卡布局」）
 
-![动效弹窗 before/after](https://raw.githubusercontent.com/EavonChan/roco-toolbox/pr/nest-card-layout-20261223/docs/pr/nest-card-layout-1223/before-after-motion-dialog-390.png)
+![动效弹窗 before/after](https://cdn.jsdelivr.net/gh/EavonChan/roco-toolbox@1efb4be0a26993a78288aacf1bf9b5ab9f6fd48c/docs/pr/nest-card-layout-1223/before-after-motion-dialog-390.png)
 
 ### 新增设置项默认「平铺」
 
-![平铺默认](https://raw.githubusercontent.com/EavonChan/roco-toolbox/pr/nest-card-layout-20261223/docs/pr/nest-card-layout-1223/after-nest-layout-options-390.png)
+![平铺默认](https://cdn.jsdelivr.net/gh/EavonChan/roco-toolbox@1efb4be0a26993a78288aacf1bf9b5ab9f6fd48c/docs/pr/nest-card-layout-1223/after-nest-layout-options-390.png)
 
 ### 点选「堆叠」后的选中态（切回平铺也恢复正常）
 
-![堆叠选中](https://raw.githubusercontent.com/EavonChan/roco-toolbox/pr/nest-card-layout-20261223/docs/pr/nest-card-layout-1223/after-motion-dialog-stack-selected-390.png)
+![堆叠选中](https://cdn.jsdelivr.net/gh/EavonChan/roco-toolbox@1efb4be0a26993a78288aacf1bf9b5ab9f6fd48c/docs/pr/nest-card-layout-1223/after-motion-dialog-stack-selected-390.png)
 
-单独文件也可在 [after-motion-dialog-390.png](https://raw.githubusercontent.com/EavonChan/roco-toolbox/pr/nest-card-layout-20261223/docs/pr/nest-card-layout-1223/after-motion-dialog-390.png) 查看。
+单独文件也可在 [after-motion-dialog-390.png](https://cdn.jsdelivr.net/gh/EavonChan/roco-toolbox@1efb4be0a26993a78288aacf1bf9b5ab9f6fd48c/docs/pr/nest-card-layout-1223/after-motion-dialog-390.png) 查看。
 
 ## 验证
 
