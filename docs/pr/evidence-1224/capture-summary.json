@@ -323,5 +323,37 @@
         "activeDialog": []
       }
     ]
+  },
+  {
+    "pr": 155,
+    "wt": "wt-collection-tour-1223",
+    "port": 5340,
+    "base": "http://127.0.0.1:5340",
+    "ok": true,
+    "error": null,
+    "shots": [
+      {
+        "name": "pr155-collection-tour",
+        "width": 390,
+        "file": "pr155-collection-tour-390.png",
+        "vw": 390,
+        "htmlScrollW": 390,
+        "bodyScrollW": 390,
+        "activeDialog": [
+          "tour-card"
+        ]
+      },
+      {
+        "name": "pr155-collection-tour",
+        "width": 375,
+        "file": "pr155-collection-tour-375.png",
+        "vw": 375,
+        "htmlScrollW": 375,
+        "bodyScrollW": 375,
+        "activeDialog": [
+          "tour-card"
+        ]
+      }
+    ]
   }
 ]
