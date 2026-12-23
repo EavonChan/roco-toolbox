@@ -2,7 +2,7 @@
 id: T-20261223-03
 title: 换蛋集市 M3 下一环节：需求到货/降价小阿布提醒（含预算）+ 缺口一键分流 + 批量定价参考
 type: L
-state: review
+state: done
 priority: P1
 owner: lead
 executor: market-m3-night（独立可见实现会话 session-25a54fa9-7569-4d54-9770-128a497da316；opencode-go/deepseek-v4.1-flash @ max；2026-12-23 02:1x delivered/accepted）
@@ -56,3 +56,4 @@ next_check: 2026-12-23
 - 审阅要点：新迁移 `2026-12-23-market-m3.sql` 纯 additive 两表+索引；`demandWatch.ts` 仅 `?` 绑定 SQL/索引+LIMIT 200/稳定 eventId/日上限20/北京日/best-effort 不阻断；`notifyDemandWatchesForListing` 只在新上架和严格降价调用；站内提醒仅本人、摘要不含卖家账号；事件写入现有通知 outbox 并带重查有效性；旧需求缺字段兼容；未改验收/方案/夜间已有表；测试含反向断言（预算/自己的挂单/停用/关闭/超限/去重/隐私）。**待外部集成**：QQ/小阿布仓库对 `market.demand.match` 新 kind 的消费不在本仓库；`docs/会话台账.md` 仅登记 1 行。
 - 代码复核通过；**未合 test、未部署、未迁移共享 D1**（等 Q-20261223-05 授权与晨间集成）。与 T-04 分页二期同改 `functions/_lib/eggMatching.ts`/`src/api/eggMatching.ts`，已发联合集成分支任务；集成通过前不直接合并任一重叠源文件。
 - **联合集成复核（03:29）**：与 T-04 合入 `integration/night-m3-pages-2026-12-23@84074046`（T-04 原会话执行冲突合并，代码 `3e11c4c6` + 集成回归测试 `4ac66935`）；M3 语义保留：服务端写库成功先 `syncDemandWatches` 再走新版/旧版响应；客户端 `validState` 保留 budgetPoints/notifyEnabled 校验同时采用 T-04 `validEgg`；M3 API 测试适配新 meta/page 契约且断言保持；台账保留 `market-m3` 与 `egg-pages-impl` 两行。lead 独立复核通过（tsc 0、functions 23/208、全量前端 334/3343、lint 新增 0、build 0）；集成回执 `docs/汇报/回执-夜间批M3与分页二期集成-2026-12-23.md` strict 通过。**仍未合 test/未部署/未执行 `2026-12-23-market-upgrade.sql` 或 `2026-12-23-market-m3.sql`/未打包**；M3 站内提醒已测，但外部 QQ 机器人侧消费新 event kind 未验证；待用户授权后再按 runbook 执行。
+- **合入与测试站（08:3x，用户 Q-05/Q-06 授权选 A）**：共享 D1 已先备份并执行夜间升级 + `2026-12-23-market-m3.sql`（exit 0，新增 `market_demand_watches`/`market_demand_alerts` 均存在，市场表 11 张，旧行保留）；随 test `4f633e95` 发布 CF test `a2f7d0a4`（bundle `index-DZabOEkP.js`）/HK `ok-4f633e95`（bundle `index-C24sIbWX.js`），两站回读 bytes/hash 一致、health 200（`回执-发测试站-2026-12-23c.md`）。M3 站内提醒/缺口分流/定价参考代码已在 test；外部 QQ 小阿布消费 `market.demand.match` 新 kind 未验证（站内提醒不依赖外部机器人）；**不把 M3 发正式站**。任务完成，线上提醒观察继续。

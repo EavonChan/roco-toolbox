@@ -28,3 +28,8 @@ next_check: 2026-12-23
 ## 边界
 - 只发 test；未打包 APK/PC、未动正式站/`main`/`release`/清单/版本；未改生产数据；夜间任务 T-20261223-01 今晚不合并（用户口径）。
 - T-01/T-02 修复已在 test 分支（469ca21f/c061aecf），本次随 test 首次部署测试站；T-03 CPU 修复未提交，不含。
+
+## 后续发测试站（08:3x，用户 Q-05/Q-06 授权）
+- 夜间批 T-01 + M3 T-03 + 分页二期 T-04 联合集成分支 `84074046` 合并 test 为 `4f633e95`；共享 D1 已先备份（13,329,750 B，sha256 `5e230d07…`；time-travel bookmark 存仓库外）→ 夜间迁移 exit 0 → M3 additive exit 0 → 校验旧 5 挂单/2 订单保留、市场表 11 张。
+- CF test deployment `a2f7d0a4`（bundle `index-DZabOEkP.js` 1,520,020 B）/ HK `/test/` `ok-4f633e95`（bundle `index-C24sIbWX.js` 1,520,092 B），两站回读 bytes/hash 一致、`/api/health` 200；回执 `回执-发测试站-2026-12-23c.md`。
+- 边界：只加发 test；正式站另按用户 Q-03 只发布 T-03（`回执-正式站发版-2026-12-23-T03.md`）；未打包/未把夜间批/M3/T-04/朋友链带入正式。

@@ -2,7 +2,7 @@
 id: T-20261223-01
 title: 换蛋集市升级夜间批：M1+M2 核心 + 0积分免费赠送 + 交付信息/申诉/卖家信任
 type: L
-state: review
+state: done
 priority: P0
 owner: lead
 executor: market-night-1223（独立可见实现会话 session-7c6c607c-e9f9-46d5-bc28-b56cbe9c8f27；用户以唯一有额度的 opencode-go/deepseek-v4.1-flash 重启后完成并 push b1b4f425）
@@ -98,3 +98,4 @@ next_check: 2026-12-23
 - 独立复跑（最新 test + 朋友链 + T-03 + 夜间批合并树）：`tsc -b` exit 0；functions **20 files / 177 tests passed**（含 T-03 新增 1 文件10例 + 夜间 upgrade 24 例等）；market/需求相关前端 **26 files / 247 passed**；全量前端 `--minWorkers=1 --maxWorkers=2` **326 files / 3283 tests passed / 2 skipped**；`lint-copy` 新增 0；`VITE_ANNOTATOR=1 npm run build` exit 0。
 - 代码审阅要点：migration `2026-12-23-market-upgrade.sql` 为重建 `market_orders`/`market_listings` + 7 新表 + 回填统计，SQLite 不支持重复直接 exec，必须经 `applyMarketUpgrade` 守卫且首次需备份；`tests/upgrade.test.ts` 覆盖旧库升级与重复守卫；**未对任何远程 D1 执行迁移**。新服务端 `MARKET_ADMIN_TOKEN` 未配置时管理员争议裁定 403 fail-closed（待部署时配置）。D0 只读报告、D1/D2 未实现（D1 需真机样本+新 APK 授权），M3 需求提醒/缺口分流/批量定价辅助等未做。未发现阻塞合入的代码缺陷；**按用户「夜间任务可以明天再合」，本夜不合并 test、不部署**，留待晨间/用户清醒后合并。
 - 结论：**review 通过（待明早合并/发 test）**；已在 `docs/待决策.md` 登记 D0 真机样本（Q-20261223-04）与共享 D1 迁移授权（Q-20261223-05）。
+- **合入与测试站（2026-12-23 08:3x，用户 Q-05/Q-06 授权后）**：夜间批 5 提交已随联合集成 `integration/night-m3-pages-2026-12-23@84074046` 合并入 test `4f633e95`（docs 冲突取最新 test，源码一致）；共享 D1 已先备份（`D:\roco-build\d1-backups\roco-toolbox-db-pre-20261223.sql.gz` + time-travel bookmark）再执行 `2026-12-23-market-upgrade.sql`（exit 0，旧 5 挂单/2 订单保留、市场表 11 张）；CF test deployment `a2f7d0a4`（bundle `index-DZabOEkP.js` 1,520,020 B）/ HK `/test/` `ok-4f633e95`（bundle `index-C24sIbWX.js` 1,520,092 B）回读 bytes/hash 一致、health 200；回执 `docs/汇报/回执-发测试站-2026-12-23c.md`。M1/M2 与 0 积分免费赠送已发测试站；D0 静态报告完成，**D1/D2 仍待用户 Q-04 真机样本**；未发正式站、不打包。

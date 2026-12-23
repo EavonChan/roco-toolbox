@@ -82,3 +82,8 @@ next_check: 2026-12-23
 - lead 独立复跑（集成树 `wt-egg-cpu-merge-1223`）：`tsc -b` exit 0；`functions` 全套 19 files / 153 passed；`src/shared/egg*.test.ts` 12 files / 179 passed；全量前端 `--minWorkers=1 --maxWorkers=2` 320 files / 3226 tests passed / 2 skipped；`lint-copy` 新增 0；`git diff --check` 通过；`check-receipt --strict` 通过。
 - 已按用户 2026-12-23 01:14「连同之前我发现 bug 一起发到 test」授权把本修复合入 test 并发布测试站（仅 test；不碰正式站/生产/APK）。**正式站尚未发布、CPU 未线上验证**；需用户清醒后明确授权正式发版，再用 tail 验证 `cpuTime/outcome` 与 503。
 - 未做：`/api/egg-bot/tick`/巡查写链路仍为全量，回执列热点，另立 T-04；未改 DB schema/客户端契约。
+
+## 正式站发布（2026-12-23 08:4x，用户 Q-03 授权）
+- 用户 08:26 对 Q-03 明确答复「发，我昨晚上不是授权你了吗？…」→ 仅将 T-03 合入正式线：`origin/release` `1349a93b` → `6f40c1da072aa1bd4a4feb6a969cd622d4c4f09c`（`release-20261223-t03` cherry-pick `7431b450`；不含夜间批/M3/T-04/朋友链/T-01/T-02）。
+- release worktree 全量验证：tsc 0、functions 19/153、全量前端 305/2984 /2 skipped、lint 新增 0；生产构建（无 annotator）`dist/assets/index-B39SsRPd.js` 1,412,868 B sha256 `09b4bb522db13cc988e909c0e79ef671df9c4cc6fc9bb4e93d1dc13033f6f7f0`；gate `--branch main --expect-commit 6f40c1da... --receipt ...` 与 dry-run 通过；CF production deployment `a068f986-eecd-4a02-93ad-925bf6813a54`。CF `https://roco-toolbox.pages.dev/` + HK `https://xbzs.fun/` 回读同引用 `index-B39SsRPd.js`、bytes/hash 与本地一致、health 200；`/android/version.json`/`version-18.json` 仍 1.6.4(49) 未动；未打包 APK/PC、未改清单/下载站；回执 `docs/汇报/回执-正式站发版-2026-12-23-T03.md`。
+- **线上验证状态**：发布后对 deployment `a068f986-eecd-4a02-93ad-925bf6813a54` 进行只读 tail，已捕获 bot `POST /api/egg-bot/tick`（cpuTime 14–23ms，outcome ok，200）、`/api/egg-bot/claim`（2–9ms ok）及 `/api/health`/401 探针（1–4ms ok），**截至 08:47 尚无真实 `GET /api/egg-matching` 或 stock-sync 请求样本；不预先宣称 CPU/503 已恢复**，任务卡保持 `state=review`，待 tail/用户实测补齐；若后续出现 exceededCpu/503，按回执回滚目标 `84cfecf0`（`index-ClYDkwEH.js`）处理并回报。

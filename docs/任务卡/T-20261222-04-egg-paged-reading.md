@@ -2,7 +2,7 @@
 id: T-20261222-04
 title: 蛋仓/换蛋二期：meta + 分批/分页读取蛋、轻量写响应与客户端聚合（推广前扩展性）
 type: L
-state: review
+state: done
 priority: P1
 owner: lead
 executor: egg-pages-impl（独立可见实现会话 session-9f9010b7-316e-4641-9018-46eb329d218c；opencode-go/deepseek-v4.1-flash @ max；2026-12-23 02:1x delivered/accepted）
@@ -78,3 +78,4 @@ next_check: 2026-12-23
 - 审阅要点：服务端 `?view=meta` / `/egg-matching/eggs` keyset+版本校验/旧结构回退/`?view=patch` 轻量补丁；旧默认 GET/POST 保留；客户端聚合/单飞/漂移重试/版本连续合并/新 localStorage 格式，消费方 `usePlanBadge`/`useClaimedDemands`/`useProfileTodos` 适配；未改 schema/migration/验收/UI 布局。**残余风险**：`stock-sync-patch-bulk691`/`resync691` 本地近似 JS 17.5/42.1ms 超 7ms（输入规模相关，回执已披露；非新增全组读），发测试/正式后需 tail 观察，若线上超限再另立优化；线上 CPU 未测。
 - 代码复审通过；**未合 test、未部署**（按卡只推分支）。与已复核 M3 分支在 `functions/_lib/eggMatching.ts`、`src/api/eggMatching.ts` 有同文件改动，需集成解决（不自行拼代码；已让 T-04 会话在 `wt-integration-night-1223` 做联合分支，lead 复核后再由用户在晨间决定合并/测试发布）。
 - **联合集成复核（03:29）**：T-04 原会话在 `D:\roco-build\wt-integration-night-1223` 完成 `integration/night-m3-pages-2026-12-23@84074046`（基于 M3/夜间 review `e12e50b4`，cherry-pick T-04 为 `3e11c4c6` + 集成回归测试 `4ac66935` + 集成回执 docs；已 push）。冲突仅 `functions/_lib/eggMatching.ts`（保留 M3 落库后 `syncDemandWatches` + T-04 `patchMode` 轻量响应/旧全量响应）、`src/api/eggMatching.ts`（保留 M3 budget/notify 校验 + T-04 `validEgg`）、`src/api/eggMatching.test.ts`（保留双方 imports/断言并适配新分页 mock）；`docs/会话台账.md` 保留双方行。集成回执 `docs/汇报/回执-夜间批M3与分页二期集成-2026-12-23.md` 过 check-receipt --strict。lead 独立复跑 `npm ci` 0、`tsc -b` 0、functions **23 files / 208 tests passed**、全量前端 `--minWorkers=1 --maxWorkers=2` **334 files / 3343 tests passed / 2 skipped**、`lint-copy` 新增 0、`VITE_ANNOTATOR=1 npm run build` 0；新增 `?view=patch` 下 M3 订阅同步回归测试通过。**仍未合 test/未部署/未迁移任何 D1；691 整组重同步本地 ≈42ms 残余风险原样保留，待用户授权发 test 后 tail 实测。**
+- **合入与测试站（08:3x，用户 Q-06 明确接受 691 残余先 tail 观察）**：随联合集成分支合并 test `4f633e95` 并发测试站（CF `a2f7d0a4` / HK `ok-4f633e95`，bundle/hash/health 已回读，`回执-发测试站-2026-12-23c.md`）；**未发正式站**。已知残余仍在：691 整组重同步本地 ≈42ms（超 7ms）、691 新蛋首次 ≈17ms，常规 meta/page/常规写 ≤7ms；发 test 后需 tail `?view=meta`、`/eggs`、`?view=patch` 观察，超限再另派增量协议优化；不宣称线上已达标。
