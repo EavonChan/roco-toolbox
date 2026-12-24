@@ -20,6 +20,18 @@ const h = vi.hoisted(() => ({
   /** 横屏看板会挂右侧标题栏 */
   landscape: false,
 }));
+const motherNestCalls = vi.hoisted(() => ({ count: 0 }));
+
+vi.mock('../domain/motherNest', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../domain/motherNest')>();
+  return {
+    ...actual,
+    buildMotherNestSuggestions: (...args: Parameters<typeof actual.buildMotherNestSuggestions>) => {
+      motherNestCalls.count += 1;
+      return actual.buildMotherNestSuggestions(...args);
+    },
+  };
+});
 
 vi.mock('./useWideLandscape', () => ({
   useWideLandscape: () => false,
@@ -91,6 +103,7 @@ beforeEach(() => {
   window.localStorage.clear();
   resetStudTransferTasksForTest();
   resetNestPicksForTest();
+  motherNestCalls.count = 0;
   h.landscape = false;
   h.accounts = ['测试甲'];
   toggleAllAccounts([]);
@@ -525,7 +538,7 @@ describe('Dashboard（看板）', () => {
     h.summary = { ...h.summary, plans: [demoPlan] };
     render(<Dashboard onNavigate={vi.fn()} />);
 
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议');
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母');
     expect(screen.getByTestId('breed-list')).toBeTruthy();
     // 2026-11-19 用户口径：配窝建议不再画小窝摆位图
     expect(screen.queryByTestId('nest-layout')).toBeNull();
@@ -628,6 +641,27 @@ describe('Dashboard（看板）', () => {
     // 切回种公推荐：种公配对回来
     fireEvent.click(screen.getByTestId('dashboard-action-studs'));
     expect(screen.getByTestId('breed-list')).toBeTruthy();
+  });
+
+  test('母本缺口按需加载：停在种公推荐时不计算，首次打开才计算并复用结果', () => {
+    setTargetMode('perfect');
+    setTargetGrade('大婉');
+    h.summary = { ...h.summary, plans: [demoPlan], allOwned: h.summary.owned };
+    render(<Dashboard onNavigate={vi.fn()} />);
+
+    expect(screen.getByTestId('breed-list')).toBeTruthy();
+    expect(motherNestCalls.count).toBe(0);
+
+    fireEvent.click(screen.getByTestId('dashboard-action-mothers'));
+    expect(motherNestCalls.count).toBe(1);
+
+    fireEvent.click(screen.getByTestId('dashboard-action-studs'));
+    expect(screen.getByTestId('breed-list')).toBeTruthy();
+    expect(motherNestCalls.count).toBe(1);
+
+    fireEvent.click(screen.getByTestId('dashboard-action-mothers'));
+    expect(screen.queryByTestId('breed-list')).toBeNull();
+    expect(motherNestCalls.count).toBe(1);
   });
 
   test('横屏右侧标题栏：账号名在顶、收起右栏贴上方、两块面板切换', () => {

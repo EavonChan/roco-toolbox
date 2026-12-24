@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { OwnedPet, SpeciesEntry } from '../domain/types';
@@ -16,6 +14,7 @@ import {
 import {
   resetMyPetsFiltersForTest,
   setMyPetsCardDetail,
+  setMyPetsCardLabel,
   setMyPetsCardLabelMetric,
   setMyPetsShowEggGroups,
   setMyPetsSizeUnit,
@@ -36,9 +35,9 @@ afterEach(() => {
 });
 
 /** 让 useLandscape 读到指定横竖屏；jsdom 默认没有 matchMedia（= 竖屏）。 */
-function stubLandscape(matches: boolean, narrow = false) {
+function stubLandscape(matches: boolean) {
   window.matchMedia = ((query: string) => ({
-    matches: query.includes('max-width: 359px') ? narrow : matches,
+    matches,
     media: query,
     onchange: null,
     addEventListener: () => {},
@@ -564,105 +563,23 @@ describe('PetList（全部展示，不分页）', () => {
     const { container } = render(<PetList {...props} />);
     expect(container.querySelectorAll('.pet-card-portrait')).toHaveLength(21);
     expect(container.querySelector('.pet-card-inventory')).toBeNull();
-    expect(container.querySelector('.pet-card-std')).toBeNull();
     const list = screen.getByTestId('pet-list-items');
     expect(list).toHaveAttribute('data-card-mode', 'portrait');
     expect(list.className).toContain('gap-1');
   });
 
-  test('竖屏卡盒位显示 N盒N行N列，不再显示旧「盒子01-8」', () => {
-    stubLandscape(false);
-    const boxedPets: OwnedPet[] = [
-      { ...pets[0], name: '八号精灵', account: '测试甲', boxGroup: '盒子01', boxNumber: 1, slotOrder: 8 },
-      { ...pets[1], name: '无格号', account: '测试甲', boxGroup: '盒子01', boxNumber: 1 },
-      { ...pets[2], name: '盒外', account: '测试甲', boxGroup: '盒外精灵' },
-    ];
-    render(<PetList {...props} pets={boxedPets} />);
-    const positions = screen.getAllByTestId('pet-card-position');
-    expect(positions.map((node) => node.textContent)).toEqual([
-      '测试甲1盒2行2列',
-      '测试甲1盒',
-      '测试甲盒外精灵',
-    ]);
-    expect(positions[0]).toHaveAttribute('title', '测试甲·1盒2行2列');
-    expect(positions[0].querySelector('.pc-box')).toHaveTextContent('1盒2行2列');
-    expect(positions[0]).not.toHaveTextContent('盒子01');
-  });
-
-  test('竖屏四列卡宽随网格铺满，卡高和卡内位置/字号按 86.5:121 等比缩放', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src', 'ui', 'theme', 'portrait-card.css'), 'utf8');
-    const listRule = css.match(/\[data-testid="pet-list-items"\]\[data-card-mode="portrait"\]\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(listRule).toMatch(/grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
-    expect(listRule).not.toMatch(/86\.5px/);
-    expect(css).not.toMatch(/safe center|overflow-x:\s*auto/);
-    const itemRule = css.match(/ul\[data-testid="pet-list-items"\]\[data-card-mode="portrait"\] > li\.pet-list-item\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(itemRule).toMatch(/height:\s*auto;/);
-    expect(itemRule).toMatch(/container-type:\s*inline-size;/);
-    expect(itemRule).toMatch(/content-visibility:\s*visible;/);
-    const scope = '\\[data-testid="pet-list-items"\\]\\[data-card-mode="portrait"\\] > li > article\\.pet-card-portrait';
-    const cardRule = css.match(new RegExp(scope + '\\s*\\{([^}]*)\\}'))?.[1] ?? '';
-    expect(cardRule).toMatch(/width:\s*100%;/);
-    expect(cardRule).toMatch(/aspect-ratio:\s*86\.5\s*\/\s*121;/);
-    expect(cardRule).toMatch(/height:\s*auto;/);
-    expect(cardRule).toMatch(/font-size:\s*calc\(100cqw \/ 8\.65\);/);
-    expect(cardRule).not.toMatch(/(?:^|;)\s*(?:width:\s*86\.5px|height:\s*121px|font-size:\s*10px)/);
-    expect(css).toMatch(new RegExp(scope + ' \\.pc-avatar\\s*\\{[^}]*top:\\s*8\\.403361%;[^}]*width:\\s*68\\.639053%;[^}]*height:\\s*48\\.739496%;'));
-    expect(css).toMatch(new RegExp(scope + ' \\.pc-name\\s*\\{[^}]*top:\\s*52\\.941176%;[^}]*height:\\s*12\\.605042%;[^}]*font-size:\\s*120%;'));
-    expect(css).toMatch(new RegExp(scope + ' \\.pc-detail\\s*\\{[^}]*top:\\s*68\\.067227%;[^}]*height:\\s*10\\.084034%;'));
-    expect(css).toMatch(new RegExp(scope + ' \\.pc-footer\\s*\\{[^}]*height:\\s*23\\.529412%;'));
-    expect(css).not.toMatch(new RegExp(scope + ' \\.pc-(head|avatar|name|detail|footer)\\s*\\{[^}]*(?:left|top|width|height):\\s*\\d+(?:\\.\\d+)?px'));
-  });
-
-  test('窄视口（放大或小屏）自动改三列，仍用竖屏卡且实际列数进入虚拟滚动', () => {
-    stubLandscape(false, true);
-    const { container } = render(<PetList {...props} />);
-    const list = screen.getByTestId('pet-list-items');
-    expect(list).toHaveAttribute('data-columns', '3');
-    expect(list).toHaveAttribute('data-card-mode', 'portrait');
-    expect(list.className).toContain('grid-cols-3');
-    expect(container.querySelectorAll('.pet-card-portrait')).toHaveLength(21);
-    const css = readFileSync(resolve(process.cwd(), 'src', 'ui', 'theme', 'portrait-card.css'), 'utf8');
-    const narrowBlock = css.match(/@media\s*\(max-width:\s*359px\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
-    expect(narrowBlock).toMatch(/grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
-  });
-
-  test('横屏使用仿真背包展开态标准卡，不再渲染竖屏卡或旧横屏卡', () => {
+  test('横屏保持原来的精灵背包标准卡', () => {
     stubLandscape(true);
     const { container } = render(<PetList {...props} />);
     expect(container.querySelector('.pet-card-portrait')).toBeNull();
-    expect(container.querySelector('.pet-card-inventory')).toBeNull();
-    expect(container.querySelectorAll('.sim-std-card.pet-card-std')).toHaveLength(21);
+    expect(container.querySelectorAll('.pet-card-inventory')).toHaveLength(21);
     expect(screen.getByTestId('pet-list-items')).toHaveAttribute('data-card-mode', 'standard');
   });
 
-  test('横屏卡底部显示账号名和盒位，字号走 cqw', () => {
-    stubLandscape(true);
-    const pet: OwnedPet = {
-      ...pets[0],
-      account: '洛鸟（6号）',
-      boxGroup: '盒子01',
-      boxNumber: 1,
-      slotOrder: 8,
-    };
-    const { container } = render(<PetList {...props} pets={[pet]} />);
-    const card = container.querySelector('.pet-card-std');
-    expect(card).not.toBeNull();
-    expect(card!.querySelector('.sim-std-avatar')).not.toBeNull();
-    expect(card!.querySelector('.sim-std-name')).not.toBeNull();
-    expect(card!.querySelector('.sim-std-details')).not.toBeNull();
-    const owner = screen.getByTestId('pet-card-position');
-    expect(owner).toHaveTextContent('洛鸟（6号）');
-    expect(owner).toHaveTextContent('1盒2行2列');
-    const css = readFileSync(resolve(process.cwd(), 'src', 'index.css'), 'utf8');
-    expect(css).toMatch(/\.pet-card-std \.sim-std-name\s*\{[^}]*cqw/);
-    expect(css).toMatch(/\.pet-card-std \.sim-std-owner\s*\{[^}]*cqw/);
-  });
-
-  test('竖屏三列（手动放大档）不切竖屏卡，也不使用横屏新卡', () => {
+  test('竖屏三列（手动放大档）不切竖屏卡', () => {
     stubLandscape(false);
     const { container } = render(<PetList {...props} columns={3} />);
     expect(container.querySelector('.pet-card-portrait')).toBeNull();
-    expect(container.querySelector('.pet-card-std')).toBeNull();
     expect(container.querySelectorAll('.pet-card-inventory')).toHaveLength(21);
   });
 
@@ -700,13 +617,11 @@ describe('PetList（全部展示，不分页）', () => {
 });
 
 /**
- * 2026-12-14 用户口径：横屏收集页（?tab=myPets）首行「编号 / 蛋组」滑块换成「身高 | 体重」，
- * 横屏卡左列显示所选成长数据，详情行只留另一项；竖屏卡完全不变。
- * 验收用例：docs/验收/收集页横屏卡标签身高体重-验收用例-2026-12-14.md
+ * 2026-12-22 用户口径：卡片左上角保持「编号 / 蛋组」，身高与体重同时显示在详情行；
+ * 横屏不再把卡片标签换成身高 / 体重，筛选区的「编号 / 蛋组」滑块始终与卡面一致。
  */
-describe('横屏卡标签改成身高 / 体重（AC-2/AC-3/AC-4/AC-5/AC-6/R-1/R-2/R-4）', () => {
+describe('横屏卡保持编号/蛋组与完整身高体重（2026-12-22 用户口径）', () => {
   beforeEach(() => {
-    // 每个用例从默认态开始（默认身高 / 百分比），避免上一例写入的体重串到下一例
     resetMyPetsFiltersForTest();
   });
 
@@ -728,76 +643,57 @@ describe('横屏卡标签改成身高 / 体重（AC-2/AC-3/AC-4/AC-5/AC-6/R-1/R-
     pets: [{ ...pets[0], heightPercent: 100, weightPercent: 0 }],
   };
 
-  test('横屏卡不再把身高搬到左列，详情行同时显示身高与体重', () => {
+  test('横屏卡左上角显示图鉴编号，不出现身高/体重标签', () => {
     stubLandscape(true);
-    render(<PetList {...withSizes} />);
+    const { container } = render(<PetList {...withSizes} />);
+    expect(screen.getByTestId('pet-card-header')).toHaveTextContent('No.002');
     expect(screen.queryByTestId('pet-card-label-metric')).toBeNull();
-    const sizes = screen.getByTestId('pet-card-sizes');
-    expect(sizes).toHaveTextContent('高');
-    expect(sizes).toHaveTextContent('重');
+    expect(container.querySelector('.pet-card-portrait')).toBeNull();
   });
 
-  test('横屏详情行同时显示身高和体重', () => {
+  test('横屏卡详情行同时显示身高与体重', () => {
     stubLandscape(true);
     render(<PetList {...withSizes} />);
     const sizes = screen.getByTestId('pet-card-sizes');
-    expect(sizes).toHaveTextContent('高');
-    expect(sizes).toHaveTextContent('重');
+    expect(sizes).toHaveTextContent('高100% · 重0%');
   });
 
-  test('横屏旧的身高/体重偏好不再把另一项藏起来', () => {
+  test('旧的横屏身高/体重偏好残留也不会隐藏编号与蛋组', () => {
     stubLandscape(true);
     setMyPetsCardLabelMetric('weight');
+    setMyPetsShowEggGroups(true);
     render(<PetList {...withSizes} />);
+    expect(screen.getByTestId('pet-card-header')).toHaveTextContent('No.002');
+    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent('高100% · 重0%');
+    expect(screen.getByTestId('pet-card-egg-groups')).toBeInTheDocument();
     expect(screen.queryByTestId('pet-card-label-metric')).toBeNull();
-    const sizes = screen.getByTestId('pet-card-sizes');
-    expect(sizes).toHaveTextContent('高');
-    expect(sizes).toHaveTextContent('重');
   });
 
-  test('百分比/数值开关作用于身高体重详情行，单位一致', () => {
+  test('切到蛋组后横屏卡左上角显示蛋组，不再显示编号', () => {
+    stubLandscape(true);
+    setMyPetsCardLabel('eggGroup');
+    render(<PetList {...withSizes} />);
+    expect(screen.getByTestId('pet-card-header')).not.toHaveTextContent('No.');
+    expect(screen.getByTestId('pet-card-egg-groups')).toBeInTheDocument();
+  });
+
+  test('百分比/数值开关同时作用于身高与体重', () => {
     stubLandscape(true);
     setMyPetsSizeUnit('value');
     render(<PetList {...withSizes} />);
-    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent('高0.65m');
-    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent('重');
+    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent('高0.65m · 重9.1kg');
     setMyPetsSizeUnit('percent');
   });
 
-  test('AC-8 竖屏卡完全不变：不传身高/体重标签，仍按详情开关显示一项', () => {
+  test('竖屏卡保持原口径：编号 + 按详情开关只显示一项', () => {
     stubLandscape(false);
-    setMyPetsCardLabelMetric('weight');
     const { container } = render(<PetList {...withSizes} />);
     expect(container.querySelector('.pet-card-portrait')).not.toBeNull();
     expect(screen.queryByTestId('pet-card-label-metric')).toBeNull();
-    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent(/^高/);
+    expect(screen.getByTestId('pet-card-sizes')).toHaveTextContent(/^高100%$/);
   });
 
-  test('横屏详情行始终同时显示身高和体重', () => {
-    stubLandscape(true);
-    setMyPetsShowEggGroups(true);
-    render(<PetList {...withSizes} />);
-    const sizes = screen.getByTestId('pet-card-sizes');
-    expect(sizes).toHaveTextContent('高');
-    expect(sizes).toHaveTextContent('重');
-  });
-
-  test('横屏卡左列恢复编号/蛋组口径，不再显示独立的成长数据标签', () => {
-    stubLandscape(true);
-    render(<PetList {...withSizes} />);
-    expect(screen.queryByTestId('pet-card-label-metric')).toBeNull();
-  });
-
-  test('横屏详情行两段数据不同：身高与体重都在', () => {
-    stubLandscape(true);
-    render(<PetList {...withSizes} />);
-    const sizes = screen.getByTestId('pet-card-sizes').textContent ?? '';
-    expect(sizes).toContain('高');
-    expect(sizes).toContain('重');
-    expect(sizes).toContain('·');
-  });
-
-  test('保留 #104：虚拟窗口平移到深处后横屏卡仍按身高/体重偏好显示，切换偏好会更新窗口内卡片', () => {
+  test('虚拟窗口滚到深处后，横屏卡仍显示编号与完整身高体重', () => {
     stubLandscape(true);
     const scroll = stubWindowScrollBody();
     const manySizedPets: OwnedPet[] = Array.from({ length: 120 }, (_, index) => ({
@@ -805,26 +701,25 @@ describe('横屏卡标签改成身高 / 体重（AC-2/AC-3/AC-4/AC-5/AC-6/R-1/R-
       gameId: index + 1,
       name: `精灵${index + 1}`,
     }));
+    const sizedById = new Map<number, SpeciesEntry>();
+    for (const manyPet of manySizedPets) {
+      sizedById.set(manyPet.gameId, { ...withSizes.speciesByGameId.get(1)!, gameId: manyPet.gameId });
+    }
     setMyPetsCardLabelMetric('weight');
-    const { rerender } = render(<PetList {...withSizes} pets={manySizedPets} />);
-    expect(screen.getAllByTestId('pet-card-label-metric')[0]).toHaveTextContent(/^重/);
-
+    render(<PetList {...withSizes} speciesByGameId={sizedById} pets={manySizedPets} />);
     scroll.top = 4000;
     act(() => {
       fireEvent.scroll(window);
     });
-    const deepLabels = screen.getAllByTestId('pet-card-label-metric');
-    expect(deepLabels).toHaveLength(20);
-    expect(deepLabels.every((el) => (el.textContent ?? '').startsWith('重'))).toBe(true);
-
-    setMyPetsCardLabelMetric('height');
-    rerender(<PetList {...withSizes} pets={manySizedPets} />);
-    const updatedLabels = screen.getAllByTestId('pet-card-label-metric');
-    expect(updatedLabels).toHaveLength(20);
-    expect(updatedLabels.every((el) => (el.textContent ?? '').startsWith('高'))).toBe(true);
+    const headers = screen.getAllByTestId('pet-card-header');
+    expect(headers).toHaveLength(20);
+    expect(headers.every((el) => (el.textContent ?? '').includes('No.002'))).toBe(true);
+    expect(screen.queryByTestId('pet-card-label-metric')).toBeNull();
+    const sizes = screen.getAllByTestId('pet-card-sizes');
+    expect(sizes.every((el) => (el.textContent ?? '').includes('高') && (el.textContent ?? '').includes('重'))).toBe(true);
   });
 
-  test('不传 labelMetric 时保持旧的编号写法（老调用路径不变）', () => {
+  test('不传 labelMetric 时保持编号写法（老调用路径不变）', () => {
     render(
       <PetCard
         pet={withSizes.pets[0]}
@@ -1098,20 +993,20 @@ describe('PetList 滑动重排（FLIP）', () => {
 describe('PetList 盒位显示：横竖屏都用几行几列（AC-FP-01）', () => {
   const placed: OwnedPet = { ...pets[0], boxGroup: '盒子01', boxNumber: 1, slotOrder: 7 };
 
-  test('竖屏四列卡（PortraitPetCard）：盒子01·2行1列，不再显示盒子01-7', () => {
+  test('竖屏四列卡（PortraitPetCard）：1盒2行1列，不再显示盒子01-7', () => {
     const { container } = render(<PetList {...props} pets={[placed]} />);
     expect(container.querySelector('.pet-card-portrait')).not.toBeNull();
     const position = screen.getByTestId('pet-card-position');
-    expect(position).toHaveTextContent('盒子01·2行1列');
+    expect(position).toHaveTextContent('1盒2行1列');
     expect(position).not.toHaveTextContent('盒子01-7');
-    expect(position).toHaveAttribute('title', expect.stringContaining('盒子01·2行1列'));
+    expect(position).toHaveAttribute('title', expect.stringContaining('1盒2行1列'));
   });
 
-  test('横屏标准卡（PetCard）：同样是盒子01·2行1列', () => {
+  test('横屏标准卡（PetCard）：同样是1盒2行1列', () => {
     stubLandscape(true);
     render(<PetList {...props} pets={[placed]} />);
     const position = screen.getByTestId('pet-card-position');
-    expect(position).toHaveTextContent('盒子01·2行1列');
+    expect(position).toHaveTextContent('1盒2行1列');
     expect(position).not.toHaveTextContent('盒子01-7');
   });
 
@@ -1121,7 +1016,7 @@ describe('PetList 盒位显示：横竖屏都用几行几列（AC-FP-01）', () 
       cleanup();
       render(<PetList {...props} pets={[{ ...placed, slotOrder }]} />);
       const position = screen.getByTestId('pet-card-position');
-      expect(position).toHaveTextContent('盒子01');
+      expect(position).toHaveTextContent('1盒');
       expect(position).not.toHaveTextContent('行');
     }
   });

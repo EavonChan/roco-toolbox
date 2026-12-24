@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
@@ -73,13 +73,6 @@ export interface EggMatchingHubProps {
   openStock?: boolean;
   /** 打开后回报上层，避免用户返回后又被弹回蛋仓 */
   onStockOpened?: () => void;
-  /**
-   * 蛋仓屏「返回」去哪（2026-11-25 U3）：**不传 = 回换蛋页**（本页内的现有行为）；
-   * 传了就把去向交给调用方——例如从「我的 → 蛋仓」进来时回「我的」，而不是掉回换蛋页。
-   */
-  onStockBack?: () => void;
-  /** 蛋仓屏返回的文案（横屏右侧标题栏用）；默认「返回换蛋」，从别处进来时按来源给，如「返回我的」 */
-  stockBackLabel?: string;
   /** 「我的」页的货架 / 订单入口直达：打开集市并落到对应二级视图（2026-12-07）。 */
   marketView?: import('../navigation').MarketView | null;
 }
@@ -104,8 +97,6 @@ export function EggMatchingHub({
   openStock = false,
   marketView = null,
   onStockOpened,
-  onStockBack,
-  stockBackLabel,
 }: EggMatchingHubProps) {
   const api = useEggMatching(groupId, me);
   const state = api.data?.state ?? emptyEggWorkflow();
@@ -134,9 +125,37 @@ export function EggMatchingHub({
   const [planStatusEl, setPlanStatusEl] = useState<HTMLButtonElement | null>(null);
   const planStatusBox = useSlidingHighlight(planStatusEl);
   const [focusEggId, setFocusEggId] = useState<string | null>(null);
-  const [stockCharacter, setStockCharacter] = useState('');
+  // focusEggId 只消费一次：蛋仓挂载拿到 initialSelectedId 后立即清空，切页/重进不再自动弹。
   useEffect(() => {
-    setStockCharacter('');
+    if (page === 'stock' && focusEggId) setFocusEggId(null);
+  }, [page, focusEggId]);
+  const [overlayRevision, setOverlayRevision] = useState(0);
+  useEffect(() => subscribeEggStoreOverlay(() => setOverlayRevision((value) => value + 1)), []);
+  /** 角色选择按账号隔离并持久化：刷新/切顶级页签后从缓存恢复，换登录账号 me 读各自缓存（2026-12-19）。 */
+  const [stockCharacter, setStockCharacter] = useState<{ me: string; key: string }>(() => ({
+    me,
+    key: readStockCharacter(me),
+  }));
+  const stockCharacterRef = useRef(stockCharacter);
+  stockCharacterRef.current = stockCharacter;
+  const previousStockMeRef = useRef(me);
+  useEffect(() => {
+    if (previousStockMeRef.current === me) return;
+    previousStockMeRef.current = me;
+    const cached = readStockCharacter(me);
+    setStockCharacter((current) => (current.me === me ? current : { me, key: cached }));
+  }, [me]);
+  // me 刚变化的同一帧直接读目标 me 的缓存，避免先闪回第一个角色。
+  const stockCharacterKey = stockCharacter.me === me ? stockCharacter.key : readStockCharacter(me);
+  const handleStockCharacterChange = useCallback((character: string, characters?: readonly { key: string }[]) => {
+    if (!character || (characters && !characters.some((item) => item.key === character))) return;
+    const current = stockCharacterRef.current;
+    const previousKey = current.me === me ? current.key : readStockCharacter(me);
+    setStockCharacter((state) => (
+      state.me === me && state.key === character ? state : { me, key: character }
+    ));
+    // 首次无缓存挂载时只同步内部状态，不把默认首个角色写成用户选择；已有有效选择才落缓存。
+    if (previousKey) writeStockCharacter(me, character);
   }, [me]);
   /** 「我的」页蛋仓入口的直达请求：打开一次就回报，避免返回后被弹回来（2026-11-25 U2） */
   const stockOpenedRef = useRef(onStockOpened);
@@ -185,11 +204,18 @@ export function EggMatchingHub({
   const stockState = useMemo(() => {
     const derived = deriveEggStoreState(state, snapshots, me).state;
     return applyEggStoreOverlay(derived, readEggStoreOverlay(eggStoreOverlayKey(groupId, me)));
-  }, [state, snapshots, me, groupId]);
-  const eggStockCount = useMemo(() => {
-    const character = stockCharacter || eggCharactersOf(stockEggsOf(stockState, me), snapshots)[0]?.key || '';
-    return eggStockCountOf(stockState, me, character);
-  }, [stockState, snapshots, me, stockCharacter]);
+  }, [state, snapshots, me, groupId, overlayRevision]);
+  const stockCharacters = useMemo(
+    () => eggCharactersOf(stockEggsOf(stockState, me), snapshots),
+    [stockState, snapshots, me],
+  );
+  const effectiveStockCharacterKey = stockCharacters.some((character) => character.key === stockCharacterKey)
+    ? stockCharacterKey
+    : stockCharacters[0]?.key || '';
+  const eggStockCount = useMemo(
+    () => eggStockCountOf(stockState, me, effectiveStockCharacterKey),
+    [stockState, me, effectiveStockCharacterKey],
+  );
   // 货架 / 订单与服务端同一份快照；未就绪时退回本地演示口径。
   const serverMarket = useServerMarket(me);
   const serverReady = serverMarket.loaded && serverMarket.status === 'ready';
@@ -433,7 +459,7 @@ export function EggMatchingHub({
       ))}
     </div>
   ) : (
-    <EmptyState actionLabel="去计划添加" onGoImport={onGoPlan} />
+    <EmptyState actionLabel="去计划添加" actionOnly onGoImport={onGoPlan} />
   );
   const doneCards = completed.length ? (
     <div
@@ -497,8 +523,8 @@ export function EggMatchingHub({
       {planStatus === 'all' ? completedList : planStatus === 'done' ? doneCards : null}
     </>
   );
-  // 竖屏仍走 navRow（一行五入口，未改动）；横屏 railContent 已是合并后的单个 RailNav，
-  // 两个 RailAside（普通 / 蛋仓）共用同一份，切换时不再出现两组各自渲染的跳变。
+  // 竖屏仍走 navRow（一行五入口，未改动）；横屏 railContent 是合并后的单个 RailNav，
+  // 计划收集 / 集市 / 蛋仓 三个屏共用这一份 RailAside，切换时不再出现两组各自渲染的跳变。
   const rail = (
     <RailAside
       title="换蛋"
@@ -510,37 +536,26 @@ export function EggMatchingHub({
     </RailAside>
   );
   /**
-   * 换蛋页内进蛋仓：主区只留蛋卡，上方控件全部收进右侧筛选列；标题栏的
-   * 「收起筛选」控制这一列。从「我的」直达且带 onStockBack 时，蛋仓仍走
-   * 自己的「返回我的 / 我的蛋仓」标题栏，不叠两条。
+   * 2026-12-22 用户口径：「我的 → 我的蛋仓」复用换蛋页的蛋仓——同一套外壳
+   * （横屏右侧入口栏 + 可收起筛选列、竖屏顶部五入口），不再给「我的」入口
+   * 单独换一条「返回我的 / 我的蛋仓」标题栏。
    */
-  const stockRail = (
-    <RailAside
-      title="换蛋"
-      hideTitle
-      collapse={{ collapsed: swapRail.collapsed, toggle: swapRail.toggle }}
-      testIds={{ aside: 'egg-hub-rail', toggle: 'egg-hub-rail-toggle' }}
-    >
-      {railContent}
-    </RailAside>
-  );
-
   const stockScreen = (
     <EggStoreScreen
+      key={`stock-${me}`}
       api={api}
       groupId={groupId}
       me={me}
       snapshots={snapshots}
       onRetrySync={stock.retrySync}
-      onBack={onStockBack}
-      backLabel={stockBackLabel ?? '返回换蛋'}
+      initialCharacter={effectiveStockCharacterKey}
       initialSelectedId={focusEggId}
       listedEggIds={serverListedEggIds}
       hiddenEggIds={serverHiddenEggIds}
-      onCharacterChange={(character) => setStockCharacter(character)}
-      sidePanel={landscape && !onStockBack}
+      onCharacterChange={handleStockCharacterChange}
+      sidePanel={landscape}
       sideCollapsed={swapRail.collapsed}
-      hideCharacterSelect={landscape && !onStockBack}
+      hideBirthTab
     />
   );
 
@@ -654,12 +669,12 @@ export function EggMatchingHub({
         </>
       )}
       {page === 'stock' ? (
-        landscape && !onStockBack ? (
+        landscape ? (
           <RailLayout
             collapsed={swapRail.collapsed}
             onCollapsedChange={swapRail.toggle}
             className="egg-hub-stock-layout"
-            aside={stockRail}
+            aside={rail}
             testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
           >
             {stockScreen}

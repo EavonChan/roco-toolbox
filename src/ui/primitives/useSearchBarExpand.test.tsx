@@ -1,5 +1,6 @@
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchField } from './SearchField';
 import { useSearchBarExpand } from './useSearchBarExpand';
@@ -83,43 +84,46 @@ afterEach(() => {
 });
 
 describe('useSearchBarExpand', () => {
-  it('AC-3 / AC-R2 关键帧精确为 scaleX(0.76)/0.65 → scaleX(1)/1，且只含 transform/opacity（无 width）', () => {
+  it('AC-SRH-01 / AC-SRH-02 完整档：关键帧为宽度 + 圆角 morph，不使用 scale/transform', () => {
     const { hook } = setupHook();
     hook.result.current.expand();
 
     expect(animateSpy).toHaveBeenCalledTimes(1);
     const frames = animateSpy.mock.calls[0][0] as Keyframe[];
-    expect(frames).toEqual([
-      { transform: 'scaleX(0.76)', opacity: 0.65 },
-      { transform: 'scaleX(1)', opacity: 1 },
-    ]);
-    expect(frames.every((frame) => Object.keys(frame).every((key) => key === 'transform' || key === 'opacity'))).toBe(true);
-    expect(JSON.stringify(frames)).not.toMatch(/width/i);
+    expect(frames).toHaveLength(2);
+    expect(frames.every((frame) => 'width' in frame && 'borderRadius' in frame)).toBe(true);
+    expect(JSON.stringify(frames)).not.toMatch(/scale|transform/i);
+    expect(frames[0].opacity).toBe(0.65);
+    expect(frames[1].opacity).toBe(1);
   });
 
-  it('AC-3 duration=560、easing 字符串正确、fill=forwards', () => {
+  it('AC-SRH-01 duration=200、easing 字符串正确、fill=forwards', () => {
     const { hook } = setupHook();
     hook.result.current.expand();
 
     const [, options] = animateSpy.mock.calls[0] as [Keyframe[], KeyframeAnimationOptions];
-    expect(options).toEqual({ duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+    expect(options).toEqual({ duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
   });
 
-  it('AC-7 fill=forwards 且末帧为最终态 scaleX(1)/opacity(1)，结束后内容可见', () => {
+  it('AC-7 fill=forwards 且末帧为最终态 opacity(1)，结束后内容可见', () => {
     const { hook } = setupHook();
     hook.result.current.expand();
 
     const [frames, options] = animateSpy.mock.calls[0] as [Keyframe[], KeyframeAnimationOptions];
-    expect(frames[frames.length - 1]).toEqual({ transform: 'scaleX(1)', opacity: 1 });
+    expect(frames[frames.length - 1].opacity).toBe(1);
+    expect(frames[frames.length - 1]).toHaveProperty('width');
     expect(options.fill).toBe('forwards');
   });
 
-  it('AC-5 / AC-R4 prefers-reduced-motion 为真时完全不调用 animate（直切最终态）', () => {
+  it('AC-MOT-08 prefers-reduced-motion 为真且完整档：按轻柔档只淡入 160ms（无宽度 morph）', () => {
     setReducedMotion(true);
     const { hook } = setupHook();
     hook.result.current.expand();
 
-    expect(animateSpy).not.toHaveBeenCalled();
+    expect(animateSpy).toHaveBeenCalledTimes(1);
+    const [frames, options] = animateSpy.mock.calls[0] as [Keyframe[], KeyframeAnimationOptions];
+    expect(options.duration).toBe(160);
+    expect(frames).toEqual([{ opacity: 0.65 }, { opacity: 1 }]);
   });
 
   it('AC-1 / AC-R1 animate API 不存在时不抛错、不调用，且没有脚本写入的隐藏样式', () => {
@@ -191,7 +195,7 @@ describe('SearchField 接线（AC-6 / AC-R3）', () => {
 
     fireEvent.focus(input);
     expect(animateSpy).toHaveBeenCalledTimes(1);
-    expect(animateSpy.mock.calls[0][0]).toBe(bar);
+    expect(animateSpy.mock.instances[0]).toBe(bar);
   });
 
   it('AC-R3 空值时清除按钮不渲染，原控件语义不变', () => {
@@ -203,7 +207,7 @@ describe('SearchField 接线（AC-6 / AC-R3）', () => {
 
 /** jsdom 不加载 index.css，AC-2 的计算样式与样式基线只能从源码静态核对。 */
 describe('样式基线（AC-2 / AC-4 / AC-R1，源码断言）', () => {
-  const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
+  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
   it('AC-2 .sbe-bar 锚点为 left center；AC-R1 没有「初始隐藏、脚本再显示」', () => {
     expect(css).toMatch(/\.sbe-bar\s*\{[^}]*transform-origin:\s*left center/);

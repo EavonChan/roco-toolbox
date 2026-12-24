@@ -28,6 +28,7 @@ import { resetPersonalListViewsForTest } from './listViewStore';
 
 interface AnimCall {
   el: Element;
+  frames: Keyframe[];
   options: KeyframeAnimationOptions;
 }
 let animCalls: AnimCall[] = [];
@@ -192,8 +193,8 @@ beforeEach(() => {
   Object.defineProperty(Element.prototype, 'animate', {
     configurable: true,
     writable: true,
-    value: function animate(this: Element, _frames: Keyframe[], options?: KeyframeAnimationOptions) {
-      animCalls.push({ el: this, options: options ?? {} });
+    value: function animate(this: Element, frames: Keyframe[], options?: KeyframeAnimationOptions) {
+      animCalls.push({ el: this, frames, options: options ?? {} });
       return { cancel: () => {}, finished: Promise.resolve() };
     },
   });
@@ -221,7 +222,7 @@ afterEach(() => {
 });
 
 describe('MotherView 整屏 stagger（虚拟化窗口下）', () => {
-  test('切已收集：整屏可见（跨分区 + 底部半行）全部各播一次，delay 连续，屏外 overscan 不播', async () => {
+  test('切已收集：整屏可见（跨分区 + 底部半行）只取前 8 张各播一次，delay 24ms 连续，屏外 overscan 不播', async () => {
     const data = makeDataset();
     renderView(data, 'missing');
     await settle();
@@ -247,20 +248,25 @@ describe('MotherView 整屏 stagger（虚拟化窗口下）', () => {
     expect(allRows.length).toBeLessThan(198);
 
     const calls = rowCalls();
-    // 可见的每一张恰好播一次，按 DOM 顺序
-    expect(calls.map((call) => call.el)).toEqual(visible);
-    expect(calls).toHaveLength(visible.length);
-    // 整个屏幕一个连续队列：0,35,70,… 不在第二个分区从头开始
-    expect(calls.map((call) => call.options.delay)).toEqual(
-      visible.map((_, index) => index * 35),
+    const expected = visible.slice(0, 8);
+    expect(visible.length).toBeGreaterThan(8);
+    // 只给前 8 张可见卡错峰；调用顺序 = 可见卡的 DOM 顺序；delay 0,24,48,…；时长 180ms
+    expect(calls.map((call) => call.el)).toEqual(expected);
+    expect(calls).toHaveLength(8);
+    expect(calls.map((call) => Number(call.options.delay))).toEqual(
+      expected.map((_, index) => index * 24),
     );
-    // 屏外 overscan 行 0 次动画
-    for (const li of offscreen) {
+    expect(calls.every((call) => Number(call.options.duration) === 180)).toBe(true);
+    // 位移仅 6px，无过冲
+    expect(calls.every((call) => call.frames[0]?.translate === '0 6px')).toBe(true);
+    expect(calls.every((call) => call.frames[1]?.translate === '0 0')).toBe(true);
+    // 第 9 张及以后的可见卡、屏外 overscan 行都不播
+    for (const li of [...visible.slice(8), ...offscreen]) {
       expect(calls.some((call) => call.el === li)).toBe(false);
     }
   });
 
-  test('已收集下切按图鉴号：整屏可见 32 张（含半行）全部连续播一次，overscan 4 张不播', async () => {
+  test('已收集下切按图鉴号：整屏可见 32 张（含半行）只取前 8 张错峰，overscan 4 张不播', async () => {
     const data = makeDataset();
     renderView(data, 'collected');
     await settle();
@@ -273,13 +279,15 @@ describe('MotherView 整屏 stagger（虚拟化窗口下）', () => {
 
     const visible = visibleRowEls({ top: 0, bottom: HEIGHT });
     const calls = rowCalls();
-    // 单分区按图鉴号：窗口 9 行×4=36 张，屏内可见 8 行（第 8 行只露半行）=32 张，overscan 1 行=4 张不播
+    // 单分区按图鉴号：窗口 9 行×4=36 张，屏内可见 8 行（第 8 行只露半行）=32 张，仅前 8 张播，overscan 1 行=4 张不播
     expect(visible).toHaveLength(32);
-    expect(calls).toHaveLength(32);
-    expect(calls.map((call) => call.el)).toEqual(visible);
+    const expected = visible.slice(0, 8);
+    expect(calls).toHaveLength(8);
+    expect(calls.map((call) => call.el)).toEqual(expected);
     expect(calls.map((call) => call.options.delay)).toEqual(
-      Array.from({ length: 32 }, (_, index) => index * 35),
+      expected.map((_, index) => index * 24),
     );
+    expect(calls.every((call) => Number(call.options.duration) === 180)).toBe(true);
     const visibleSet = new Set(visible);
     const offscreen = rowRects()
       .map(({ li }) => li)
@@ -290,7 +298,7 @@ describe('MotherView 整屏 stagger（虚拟化窗口下）', () => {
     }
   });
 
-  test('切回未收集：11 张可见卡全部各播一次（不沿用上一屏的 seen）', async () => {
+  test('切回未收集：11 张可见卡只取前 8 张错峰（不沿用上一屏的 seen）', async () => {
     const data = makeDataset();
     renderView(data, 'collected');
     await settle();
@@ -304,9 +312,11 @@ describe('MotherView 整屏 stagger（虚拟化窗口下）', () => {
     const visible = visibleRowEls({ top: 0, bottom: HEIGHT });
     const calls = rowCalls();
     expect(visible).toHaveLength(11);
-    expect(calls.map((call) => call.el)).toEqual(visible);
+    const expected = visible.slice(0, 8);
+    expect(calls).toHaveLength(8);
+    expect(calls.map((call) => call.el)).toEqual(expected);
     expect(calls.map((call) => call.options.delay)).toEqual(
-      visible.map((_, index) => index * 35),
+      expected.map((_, index) => index * 24),
     );
   });
 

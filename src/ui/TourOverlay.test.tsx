@@ -264,6 +264,39 @@ describe('新手引导', () => {
     expect(Number.parseFloat(card.style.top)).toBeGreaterThanOrEqual(12);
   });
 
+  test('矮屏上说明卡按实测高度贴底收住，不把底部按钮裁出视口', async () => {
+    const anchor = document.createElement('div');
+    anchor.setAttribute('data-tour', 'short-viewport-anchor');
+    anchor.getBoundingClientRect = () =>
+      ({ top: 100, bottom: 150, left: 0, right: 100, width: 100, height: 50, x: 0, y: 100 }) as DOMRect;
+    document.body.appendChild(anchor);
+
+    const originalHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+    const originalOffset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 390 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get: () => 230,
+    });
+    try {
+      render(
+        <TourOverlay
+          steps={[{ id: 'a', title: '矮屏', body: '说明文字换行较多时卡片会比估值高', anchor: 'short-viewport-anchor' }]}
+          onClose={() => {}}
+        />,
+      );
+      await waitFor(() => expect(screen.getByTestId('tour-spotlight')).toBeTruthy());
+      const card = screen.getByTestId('tour-card');
+      await waitFor(() => {
+        const top = Number.parseFloat(card.style.top);
+        expect(top + 230).toBeLessThanOrEqual(390 - 12);
+      });
+    } finally {
+      if (originalHeight) Object.defineProperty(window, 'innerHeight', originalHeight);
+      if (originalOffset) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalOffset);
+    }
+  });
+
   test('打开时焦点落在卡片上，Esc 可关闭', () => {
     const onClose = vi.fn();
     render(<TourOverlay steps={TOUR_SEGMENTS.dashboard} onClose={onClose} />);
@@ -273,7 +306,7 @@ describe('新手引导', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test('点击弹窗外遮罩：关闭引导，不让点击穿透到下面的页面', () => {
+  test('点击弹窗外遮罩：不关闭引导，也不让点击穿透到下面的页面', () => {
     const onClose = vi.fn();
     const underClick = vi.fn();
     const under = document.createElement('button');
@@ -283,14 +316,18 @@ describe('新手引导', () => {
     render(<TourOverlay steps={TOUR_SEGMENTS.dashboard} onClose={onClose} />);
 
     const backdrop = screen.getByTestId('tour-backdrop');
-    expect(backdrop.className).toContain('pointer-events-auto');
-    expect(backdrop.className).toContain('absolute inset-0');
-    fireEvent.click(backdrop);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    const pane = backdrop.querySelector('.tour-backdrop-pane');
+    expect(pane).toBeTruthy();
+    expect(backdrop.className).toContain('pointer-events-none');
+    expect(pane?.className).toContain('pointer-events-auto');
+    expect(pane?.className).toContain('absolute inset-0');
+    fireEvent.click(pane as Element);
+    expect(onClose).not.toHaveBeenCalled();
     expect(underClick).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('关闭引导')).toBeNull();
   });
 
-  test('点击说明卡内部不会触发外部遮罩关闭', () => {
+  test('点击说明卡内部不会关闭引导', () => {
     const onClose = vi.fn();
     render(<TourOverlay steps={TOUR_SEGMENTS.dashboard} onClose={onClose} />);
 
@@ -299,9 +336,12 @@ describe('新手引导', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  test('有聚光高亮时，弹窗外仍由遮罩接管点击', async () => {
+  test('有聚光高亮时：外部四块遮罩拦截点击但不关闭，聚焦区域不盖遮罩', async () => {
     const anchor = document.createElement('div');
     anchor.setAttribute('data-tour', 'spot-anchor');
+    anchor.getBoundingClientRect = () => ({
+      left: 100, top: 200, right: 220, bottom: 260, width: 120, height: 60, x: 100, y: 200, toJSON: () => ({}),
+    }) as DOMRect;
     document.body.appendChild(anchor);
     const onClose = vi.fn();
     render(
@@ -312,8 +352,29 @@ describe('新手引导', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('tour-spotlight')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('tour-backdrop'));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    const backdrop = screen.getByTestId('tour-backdrop');
+    const panes = backdrop.querySelectorAll('.tour-backdrop-pane');
+    expect(panes).toHaveLength(4);
+    panes.forEach((pane) => {
+      fireEvent.click(pane);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+    // 聚焦框只是高亮描边，不吃指针事件；遮罩矩形按聚光框留洞，点击可直达高亮控件
+    const spotlight = screen.getByTestId('tour-spotlight');
+    expect(spotlight.className).not.toContain('pointer-events-auto');
+    expect(spotlight.getAttribute('style')).not.toContain('backdrop-filter');
+    expect(spotlight.getAttribute('style')).toContain('left: 94px');
+    expect(spotlight.getAttribute('style')).toContain('top: 194px');
+    expect([...backdrop.querySelectorAll('.tour-backdrop-pane')].every((pane) => !pane.contains(spotlight))).toBe(true);
+  });
+
+  test('弹窗外遮罩自带虚化，只有材质选「无」时取消虚化；聚焦框不模糊', () => {
+    render(<TourOverlay steps={TOUR_SEGMENTS.dashboard} onClose={() => {}} />);
+    const css = [...document.querySelectorAll('style')].map((node) => node.textContent ?? '').join('\n');
+    expect(css).toContain('.tour-backdrop-pane {\n  -webkit-backdrop-filter: blur(4px);\n  backdrop-filter: blur(4px);\n}');
+    expect(css).toContain("html[data-material='none'] .tour-backdrop-pane {\n  -webkit-backdrop-filter: none;\n  backdrop-filter: none;\n}");
+    expect(css).not.toContain("html[data-material='blur'] .tour-backdrop-pane");
+    expect(css).not.toContain("html[data-material='glass'] .tour-backdrop-pane");
   });
 
   test('进入每一步都会通知 App 切页面', () => {

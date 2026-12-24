@@ -7,7 +7,7 @@ import { PetAvatar } from './PetAvatar';
 import { PetCardLayout } from './PetCardLayout';
 import { formatPercent } from './formatPercent';
 import { getMyPetsSizeUnit } from './myPetsFilterStore';
-import { formatPetBoxLine } from './simBackpackLayout';
+import { boxNumberFromPet, formatBoxPosition } from './boxPosition';
 
 /** 稀有度名字：图标的 title / alt 用。 */
 const RARITY_TEXT: Record<string, string> = {
@@ -57,9 +57,12 @@ export function PetCard({
   const eggGroups = (species?.eggGroups ?? [])
     .filter((group) => group >= 2 && group <= 15)
     .map((group) => eggGroupNames[group] ?? `蛋组${group}`);
-  /** 账号与背包盒位（N盒N行N列）分两行，放不下时各自截断。 */
+  /** 账号与背包位置分两行（2026-11-21 用户口径），放不下时各自截断。 */
   const accountLine = pet.account ?? '—';
-  const boxLine = formatPetBoxLine(pet.boxGroup, pet.slotOrder);
+  const hasBoxInfo = Boolean(pet.boxGroup) || pet.boxNumber != null;
+  const boxLine = hasBoxInfo
+    ? formatBoxPosition(boxNumberFromPet(pet), pet.slotOrder)
+    : '';
   const position = boxLine ? `${accountLine}·${boxLine}` : accountLine;
   const bodyIcon = petBodyMedalIcon(pet.medalBody, pet.weightPercent);
   const voiceIcon = petVoiceMedalIcon(pet.voiceDb);
@@ -133,7 +136,7 @@ export function PetCard({
             </span>
           ) : null}
           <span
-            className="whitespace-nowrap text-[6px] leading-[7px] text-slate-500"
+            className="whitespace-nowrap text-[10px] leading-[11px] text-slate-500"
             data-testid="pet-card-voice"
             title={`声音 ${pet.voiceDb}dB`}
           >
@@ -163,7 +166,7 @@ export function PetCard({
         </span>
       }
       details={
-        <div className="flex min-w-0 items-center justify-center gap-px whitespace-nowrap text-[8px] leading-[10px] text-slate-600">
+        <div className="flex min-w-0 items-center justify-center gap-px whitespace-nowrap text-[10px] leading-[12px] text-slate-600">
           <span className="min-w-0 truncate" data-testid="pet-card-sizes">
             {detailOnlyMetric ?? <>高{heightText} · 重{weightText}</>}
           </span>
@@ -171,7 +174,7 @@ export function PetCard({
       }
       footer={
         <span
-          className="w-full text-center text-[7px] leading-[10px] text-slate-400"
+          className="w-full text-center text-[10px] leading-[11px] text-slate-400"
           title={position}
           data-testid="pet-card-position"
         >

@@ -13,6 +13,7 @@ import { resetNestPicksForTest } from './nestPicksStore';
 import {
   NEST_CARD_LAYOUT_STORAGE_KEY,
   resetNestCardLayoutForTest,
+  setNestCardLayout,
 } from './nestCardLayoutStore';
 
 /** 勾选占窝是模块级 store + localStorage：每个用例从 0 开始，避免串味 */
@@ -115,15 +116,13 @@ describe('配对卡片颜色 / 位置', () => {
   });
   const plan = planOf([
     pairingAt(femaleB, { x: 8, y: 0 }, 'normal60'),
-    pairingAt(femaleC, { x: 0, y: 8 }, 'normal30', otherMale),
+    pairingAt(femaleC, { x: 0, y: 8 }, 'normal60', otherMale),
   ]);
 
   test('不同配对卡片用不同颜色区分', () => {
     render(<NestPlanCard plans={[plan]} />);
-    // 一条 60%（高概率）、一条 30%（低概率）：颜色在两张卡之间也要区分开
-    const highCards = screen.getAllByTestId('breed-suggestion');
-    fireEvent.click(screen.getByTestId('stud-tab-low'));
-    const cards = [...highCards, ...screen.getAllByTestId('breed-suggestion')];
+    // 两条都是高概率（低概率分组已移除）：颜色在两张卡之间也要区分开
+    const cards = screen.getAllByTestId('breed-suggestion');
     expect(cards).toHaveLength(2);
     expect(new Set(cards.map((card) => (card as HTMLElement).style.borderLeftColor)).size).toBe(2);
   });
@@ -137,10 +136,11 @@ describe('配对卡片颜色 / 位置', () => {
 });
 
 /**
- * 2026-12-20 用户口径：配窝建议页签条最右侧加「平铺 / 堆叠」开关，可关闭滚动堆叠动画。
- * 默认仍为堆叠；平铺只撤掉滚动堆叠（sc-list / sc-focus）与控制器，保留液态玻璃主题。
+ * 2026-12-20 用户口径：页签条最右侧加「平铺 / 堆叠」开关，可关闭滚动堆叠动画。
+ * 2026-12-22 用户口径：默认改为平铺；堆叠只作为手动可选项，保留液态玻璃主题。
+ * 2026-12-22 用户口径：平铺 / 堆叠开关从看板页签条移到「我的 → 设置 → 动效」弹窗，看板页不再有开关。
  */
-describe('配窝建议 · 平铺/堆叠开关（2026-12-20）', () => {
+describe('一公一母 · 平铺/堆叠版式（开关已移到动效弹窗）', () => {
   const male = { ...nestPet('layout-male', '公甲'), gender: '公' as const };
   const motherA = { ...nestPet('layout-ma', '母甲'), gender: '母' as const };
   const motherB = { ...nestPet('layout-mb', '母乙'), gender: '母' as const };
@@ -201,108 +201,65 @@ describe('配窝建议 · 平铺/堆叠开关（2026-12-20）', () => {
     })) as unknown as typeof window.matchMedia;
   };
 
-  test('默认堆叠，开关位于种公 / 母本页签条最右侧；点平铺后两处联动关闭堆叠并保留玻璃底色', () => {
+  test('看板页签条不再有平铺/堆叠开关；默认平铺', () => {
     renderBoth();
-    const studRow = screen.getByTestId('stud-tabs-row');
-    const motherRow = screen.getByTestId('mother-tabs-row');
-    const studToggle = screen.getByTestId('stud-layout-toggle');
-    const motherToggle = screen.getByTestId('mother-layout-toggle');
-    expect(within(studRow).getByTestId('stud-tabs')).toBeTruthy();
-    expect(within(motherRow).getByTestId('mother-tabs')).toBeTruthy();
-    // 开关是页签条同一行的最后一个元素（flex 布局里即最右侧）
-    expect(studRow.lastElementChild).toBe(studToggle);
-    expect(motherRow.lastElementChild).toBe(motherToggle);
-    for (const toggle of [studToggle, motherToggle]) {
-      expect(within(toggle).getByRole('button', { name: '平铺' })).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      );
-      expect(within(toggle).getByRole('button', { name: '堆叠' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-    }
-    const breedList = screen.getByTestId('breed-list');
-    const motherHighList = screen.getByTestId('mother-high-list');
-    for (const list of [breedList, motherHighList]) {
-      expect(list.className).toContain('sc-list');
-      expect(list.className).toContain('sc-focus');
-      expect(list.className).toContain('sc-glass');
-    }
-
-    fireEvent.click(within(studToggle).getByRole('button', { name: '平铺' }));
-
-    for (const toggle of [studToggle, motherToggle]) {
-      expect(within(toggle).getByRole('button', { name: '平铺' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      expect(within(toggle).getByRole('button', { name: '堆叠' })).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      );
+    expect(screen.queryByTestId('stud-layout-toggle')).toBeNull();
+    expect(screen.queryByTestId('mother-layout-toggle')).toBeNull();
+    for (const row of [screen.getByTestId('stud-tabs-row'), screen.getByTestId('mother-tabs-row')]) {
+      expect(row.querySelector('[data-testid$="-layout-toggle"]')).toBeNull();
+      expect(within(row).queryByRole('button', { name: '平铺' })).toBeNull();
+      expect(within(row).queryByRole('button', { name: '堆叠' })).toBeNull();
     }
     for (const list of [screen.getByTestId('breed-list'), screen.getByTestId('mother-high-list')]) {
       expect(list.className).not.toContain('sc-list');
       expect(list.className).not.toContain('sc-focus');
       expect(list.className).toContain('sc-glass');
-      // 堆叠控制器已销毁并还原它写入的行内标记
       expect(list.querySelectorAll('[data-sc-role]')).toHaveLength(0);
     }
-    expect(localStorage.getItem(NEST_CARD_LAYOUT_STORAGE_KEY)).toBe('"flat"');
+  });
 
-    // 从另一处的开关切回堆叠：两处同步恢复，列表重新挂上堆叠 class
-    fireEvent.click(within(motherToggle).getByRole('button', { name: '堆叠' }));
-    expect(within(studToggle).getByRole('button', { name: '堆叠' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+  test('在动效弹窗选堆叠后：种公 / 母本两处联动开启堆叠并保留玻璃底色；切回平铺两处一起关闭', () => {
+    const view = renderBoth();
+    act(() => setNestCardLayout('stack'));
     for (const list of [screen.getByTestId('breed-list'), screen.getByTestId('mother-high-list')]) {
       expect(list.className).toContain('sc-list');
       expect(list.className).toContain('sc-focus');
       expect(list.className).toContain('sc-glass');
     }
+    expect(localStorage.getItem(NEST_CARD_LAYOUT_STORAGE_KEY)).toBe('"stack"');
+    view.unmount();
+
+    // 重新挂载后仍保持堆叠（持久化生效）
+    renderBoth();
+    for (const list of [screen.getByTestId('breed-list'), screen.getByTestId('mother-high-list')]) {
+      expect(list.className).toContain('sc-list');
+    }
+    // 切回平铺：两处同步关闭堆叠，列表卸掉堆叠 class 并还原控制器写入的行内标记
+    act(() => setNestCardLayout('flat'));
+    for (const list of [screen.getByTestId('breed-list'), screen.getByTestId('mother-high-list')]) {
+      expect(list.className).not.toContain('sc-list');
+      expect(list.className).not.toContain('sc-focus');
+      expect(list.className).toContain('sc-glass');
+      expect(list.querySelectorAll('[data-sc-role]')).toHaveLength(0);
+    }
   });
 
-  test('选择平铺后重挂载（收起/展开看板）仍保持平铺', () => {
-    const first = renderBoth();
-    fireEvent.click(within(screen.getByTestId('stud-layout-toggle')).getByRole('button', { name: '平铺' }));
-    first.unmount();
-
+  test('母本切到一公二母（不参与堆叠）时无堆叠 class，回一公一母后恢复所选版式', () => {
     renderBoth();
-    expect(
-      within(screen.getByTestId('stud-layout-toggle')).getByRole('button', { name: '平铺' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('breed-list').className).not.toContain('sc-list');
-    expect(screen.getByTestId('breed-list').className).toContain('sc-glass');
-    expect(screen.getByTestId('mother-high-list').className).not.toContain('sc-list');
-  });
-
-  test('母本切到一公二母（不参与堆叠）时该处开关隐藏，回配窝建议后恢复并保持所选版式', () => {
-    renderBoth();
-    fireEvent.click(
-      within(screen.getByTestId('mother-layout-toggle')).getByRole('button', { name: '平铺' }),
-    );
+    act(() => setNestCardLayout('stack'));
     fireEvent.click(screen.getByTestId('mother-tab-duo'));
     expect(screen.getByTestId('mother-duo')).toBeTruthy();
-    expect(screen.queryByTestId('mother-layout-toggle')).toBeNull();
-    // 种公页签参与堆叠，开关仍在
-    expect(screen.getByTestId('stud-layout-toggle')).toBeTruthy();
+    // 种公页签参与堆叠，保持堆叠 class
+    expect(screen.getByTestId('breed-list').className).toContain('sc-list');
 
     fireEvent.click(screen.getByTestId('mother-tab-high'));
-    const motherToggle = screen.getByTestId('mother-layout-toggle');
-    expect(within(motherToggle).getByRole('button', { name: '平铺' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByTestId('mother-high-list').className).not.toContain('sc-list');
+    expect(screen.getByTestId('mother-high-list').className).toContain('sc-list');
   });
 
-  test('横屏本来就不跑堆叠：不展示无作用的开关，列表不带堆叠 class', () => {
+  test('横屏本来就不跑堆叠：即使选了堆叠，列表也不带堆叠 class', () => {
+    setNestCardLayout('stack');
     setLandscapeMatch(true);
     renderBoth();
-    expect(screen.queryByTestId('stud-layout-toggle')).toBeNull();
-    expect(screen.queryByTestId('mother-layout-toggle')).toBeNull();
     const breedList = screen.getByTestId('breed-list');
     expect(breedList.className).not.toContain('sc-list');
     expect(breedList.className).not.toContain('sc-focus');
@@ -357,10 +314,10 @@ describe('种公推荐 · 一公二母同级分组（2026-12-19）', () => {
     ]);
     const tabs = within(screen.getByTestId('stud-tabs'));
     const labels = tabs.getAllByRole('button').map((button) => button.textContent);
-    expect(labels[0]).toMatch(/^配窝建议/);
+    expect(labels[0]).toMatch(/^一公一母/);
     expect(labels[1]).toMatch(/^一公二母/);
-    expect(labels[2]).toMatch(/^低概率/);
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议1');
+    expect(labels).toHaveLength(2);
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母1');
     expect(screen.getByTestId('stud-tab-duo')).toHaveTextContent('一公二母1');
     expect(screen.queryByTestId('stud-duo-card')).toBeNull();
     expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(1);
@@ -439,7 +396,7 @@ describe('种公推荐 · 一公二母同级分组（2026-12-19）', () => {
       pairingOf(motherB, stud, { natureName: '开朗', expectedValue: 2 }),
       pairingOf(motherC, stud, { natureName: '固执', expectedValue: 1 }),
     ]);
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议1');
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母1');
     expect(screen.getByTestId('stud-tab-duo')).toHaveTextContent('一公二母1');
     fireEvent.click(screen.getByTestId('stud-tab-duo'));
     const card = screen.getByTestId('stud-duo-card');
@@ -502,19 +459,19 @@ describe('种公推荐 · 一公二母同级分组（2026-12-19）', () => {
         natureChance: 1,
       });
     renderPlan([academyPairing(female('am1', '粉星仔', '盒子02 第1位')), academyPairing(female('am2', '豆丁鱼', '盒子04 第3位'))]);
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议1');
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母1');
     expect(screen.getByTestId('stud-tab-duo')).toHaveTextContent('一公二母0');
     fireEvent.click(screen.getByTestId('stud-tab-duo'));
     expect(screen.getByTestId('stud-empty')).toHaveTextContent('本号没有「一公二母」的种公配窝建议');
   });
 
-  test('收起/展开右栏重挂载时，种公侧的一公二母、低概率页签也不回到配窝建议（页签状态由看板持有）', () => {
+  test('收起/展开右栏重挂载时，种公侧的一公二母页签不回到一公一母，且不再有低概率页签（页签状态由看板持有）', () => {
     const pairings = [
       pairingOf(motherA, stud, { natureName: '聪明', expectedValue: 3 }),
       pairingOf(motherB, stud, { natureName: '开朗', expectedValue: 2 }),
     ];
     function StudHost({ collapsed }: { collapsed: boolean }) {
-      const [tab, setTab] = useState<'high' | 'duo' | 'low'>('high');
+      const [tab, setTab] = useState<'high' | 'duo'>('high');
       return (
         <NestPlanCard
           key={collapsed ? 'collapsed' : 'open'}
@@ -536,11 +493,8 @@ describe('种公推荐 · 一公二母同级分组（2026-12-19）', () => {
 
     rerender(<StudHost collapsed={false} />);
     expect(screen.getByTestId('stud-tab-duo')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByTestId('stud-tab-low'));
-    expect(screen.getByTestId('stud-tab-low')).toHaveAttribute('aria-pressed', 'true');
-    rerender(<StudHost collapsed />);
-    expect(screen.getByTestId('stud-tab-low')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('stud-empty')).toHaveTextContent('没有低概率种公配对');
+    expect(screen.queryByTestId('stud-tab-low')).toBeNull();
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母');
   });
 });
 describe('NestPlanCard（配窝建议的行合并规则）', () => {
@@ -595,38 +549,36 @@ describe('NestPlanCard（配窝建议的行合并规则）', () => {
       <NestPlanCard
         plans={[
           planOf([
-            pairingOf(mother, father, { tier: 'normal30', natureName: '平和', natureChance: 0.3 }),
-            pairingOf(mother, father, { tier: 'normal30', natureName: '开朗', natureChance: 0.3 }),
+            pairingOf(mother, father, { tier: 'normal60', natureName: '平和', natureChance: 0.6 }),
+            pairingOf(mother, father, { tier: 'normal60', natureName: '开朗', natureChance: 0.6 }),
           ]),
         ]}
       />,
     );
-    // 两条都是 30%（实际 15%），在「低概率」分组里
-    fireEvent.click(screen.getByTestId('stud-tab-low'));
+    // 两条都是高概率：在默认的「一公一母」里按同一对精灵合并成一行
     const rows = screen.getAllByTestId('breed-suggestion');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent('平和');
     expect(rows[0]).toHaveTextContent('开朗');
   });
 
-  test('同一对精灵补两个性格（各 30%）→ 每个性格单独写「15%平和公」', () => {
+  test('同一对精灵补两个性格（各 60%）→ 每个性格单独写「30%平和♂」', () => {
     const mother = female('m', '噼啪鸟');
     const father = male('f', '粉星仔');
     render(
       <NestPlanCard
         plans={[
           planOf([
-            pairingOf(mother, father, { tier: 'normal30', natureName: '平和', natureChance: 0.3 }),
-            pairingOf(mother, father, { tier: 'normal30', natureName: '急躁', natureChance: 0.3 }),
+            pairingOf(mother, father, { tier: 'normal60', natureName: '平和', natureChance: 0.6 }),
+            pairingOf(mother, father, { tier: 'normal60', natureName: '急躁', natureChance: 0.6 }),
           ]),
         ]}
       />,
     );
-    fireEvent.click(screen.getByTestId('stud-tab-low'));
     const row = screen.getAllByTestId('breed-suggestion')[0];
-    // 30% 性格 × 50% 出公 = 15% 拿到这个性格的公（性别用图标）
-    expect(row).toHaveTextContent('15%平和♂');
-    expect(row).toHaveTextContent('15%急躁♂');
+    // 60% 性格 × 50% 出公 = 30% 拿到这个性格的公（性别用图标）
+    expect(row).toHaveTextContent('30%平和♂');
+    expect(row).toHaveTextContent('30%急躁♂');
     // 档位标签与拆开的「性格 / 出公」不再出现（2026-11-18）
     expect(row).not.toHaveTextContent('普通');
     expect(row).not.toHaveTextContent('性格 ');
@@ -678,19 +630,14 @@ describe('NestPlanCard（配窝建议的行合并规则）', () => {
       />,
     );
 
-    // 高概率：学院 50% → 普通 60%（实际 30%）
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议2');
-    expect(screen.getByTestId('stud-tab-low')).toHaveTextContent('低概率1');
-    const highRows = screen.getAllByTestId('breed-suggestion');
-    expect(highRows).toHaveLength(2);
-    expect(highRows[0]).toHaveTextContent('50%固执♂');
-    expect(highRows[1]).toHaveTextContent('30%急躁♂');
-    // 低概率：普通 30%（实际 15%）
-    fireEvent.click(screen.getByTestId('stud-tab-low'));
-    const lowRows = screen.getAllByTestId('breed-suggestion');
-    expect(lowRows).toHaveLength(1);
-    expect(lowRows[0]).toHaveTextContent('15%平和♂');
-    for (const row of [...highRows, ...lowRows]) {
+    // 低概率分组已移除：30% 档（实际 15%）不再展示，只剩两条高概率，按概率从高到低排
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母2');
+    expect(screen.queryByTestId('stud-tab-low')).toBeNull();
+    const rows = screen.getAllByTestId('breed-suggestion');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('50%固执♂');
+    expect(rows[1]).toHaveTextContent('30%急躁♂');
+    for (const row of rows) {
       expect(row).not.toHaveTextContent('普通');
       expect(row).not.toHaveTextContent('学院小窝');
     }
@@ -733,7 +680,7 @@ describe('共用种公（2026-11-20 用户口径：像家园一样并成一张�
     expect(within(cards[0]).getByText('盒子01 第30位')).toBeTruthy();
     expect(within(cards[0]).getByText('盒子13 第24位')).toBeTruthy();
     expect(within(cards[0]).getByText('盒子10 第9位')).toBeTruthy();
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议1');
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母1');
 
     // 一窝一只精灵：公 + 两只母 = 三个窝，一次勾上
     fireEvent.click(within(cards[0]).getByTestId('nest-pick'));
@@ -744,7 +691,7 @@ describe('共用种公（2026-11-20 用户口径：像家园一样并成一张�
     expect(screen.getByTestId('breed-account-name')).toHaveTextContent('用 0/11 个窝');
   });
 
-  test('低概率的母本共用高概率的种公：一起并进高概率卡，低概率里不再单独出现', () => {
+  test('低概率的母本共用高概率的种公：一起并进一公一母的共用种公卡，不再单独出现', () => {
     render(
       <NestPlanCard
         plans={[
@@ -757,8 +704,8 @@ describe('共用种公（2026-11-20 用户口径：像家园一样并成一张�
     );
 
     // 一张「共用种公」卡：60% 的母本把共用的低概率母本带上
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议1');
-    expect(screen.getByTestId('stud-tab-low')).toHaveTextContent('低概率0');
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母1');
+    expect(screen.queryByTestId('stud-tab-low')).toBeNull();
     const cards = screen.getAllByTestId('breed-suggestion');
     expect(cards).toHaveLength(1);
     expect(cards[0]).toHaveAttribute('data-layout', 'shared-stud');
@@ -768,9 +715,8 @@ describe('共用种公（2026-11-20 用户口径：像家园一样并成一张�
     expect(cards[0]).toHaveTextContent('30%聪明♂');
     expect(cards[0]).toHaveTextContent('15%聪明♂');
 
-    // 低概率页签里不再重复这张卡
-    fireEvent.click(screen.getByTestId('stud-tab-low'));
-    expect(screen.getByTestId('stud-empty')).toHaveTextContent('没有低概率种公配对');
+    // 低概率页签已移除，这张卡只在「一公一母」里出现一次
+    expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(1);
   });
 
   test('同名但不同个体的种公不合并（卡片仍按个体区分）', () => {
@@ -788,7 +734,7 @@ describe('共用种公（2026-11-20 用户口径：像家园一样并成一张�
     const cards = screen.getAllByTestId('breed-suggestion');
     expect(cards).toHaveLength(2);
     expect(cards.some((card) => card.getAttribute('data-layout') === 'shared-stud')).toBe(false);
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议2');
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母2');
   });
 
   test('学院 1:2 的三只卡保持原样，不跟同公的普通卡混成一张', () => {
@@ -1243,7 +1189,7 @@ test('公是八大性格时不写「非八大公」', () => {
   expect(screen.queryByTestId('mother-non-eight-stud')).toBeNull();
 });
 
-test('未收集的母本不进「低概率」：低概率只放本号已有母本的线', () => {
+test('低概率分组已移除：未收集母本只算缺口，不渲染低概率页签与求助卡', () => {
   const motherSuggestions = new Map([
     [
       '账号甲',
@@ -1271,14 +1217,14 @@ test('未收集的母本不进「低概率」：低概率只放本号已有母�
       motherSuggestions={motherSuggestions}
     />,
   );
-  // 未收集母本只算缺口，不进低概率；页签仍然在，方便去「缺口」看
-  expect(screen.getByTestId('mother-tab-low')).toHaveTextContent('低概率0');
-  fireEvent.click(screen.getByTestId('mother-tab-low'));
+  // 未收集母本只算缺口；低概率页签与求助卡已移除，母本侧只剩一公一母 / 一公二母
+  expect(screen.queryByTestId('mother-tab-low')).toBeNull();
   expect(screen.queryByTestId('mother-help')).toBeNull();
-  expect(screen.getByTestId('mother-low')).toHaveTextContent('没有低概率配窝');
+  expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('一公一母0');
+  expect(screen.getByTestId('mother-tab-duo')).toHaveTextContent('一公二母0');
 });
 
-test('本号已有母本、出母只有 20% 的线并进「低概率」，不再单开牢五门（2026-11-20 用户口径）', () => {
+test('低概率分组已移除：本号已有母本、出母只有 20% 的线不再渲染低概率求助卡', () => {
   const mother = { ...nestPet('sm', '阿米亚特'), gender: '母' as const, nature: '固执' };
   const father = { ...nestPet('sf', '阿米亚特'), gender: '公' as const, nature: '固执' };
   const motherSuggestions = new Map([
@@ -1306,16 +1252,12 @@ test('本号已有母本、出母只有 20% 的线并进「低概率」，不再
   ]);
   render(<NestPlanCard plans={[planOf([])]} motherSuggestions={motherSuggestions} />);
   expect(screen.queryByTestId('mother-tab-scarce')).toBeNull();
-  expect(screen.getByTestId('mother-tab-low')).toHaveTextContent('低概率1');
-  fireEvent.click(screen.getByTestId('mother-tab-low'));
-  const card = within(screen.getByTestId('mother-low')).getByTestId('mother-help');
-  expect(card).toHaveTextContent('阿米亚特');
-  // 12% = 推荐性格 60% × 出母 20%，不再另写一串「出母 20% · 到手 12%」
-  expect(card).toHaveTextContent('12%固执');
-  expect(card).not.toHaveTextContent('未收集');
+  expect(screen.queryByTestId('mother-tab-low')).toBeNull();
+  expect(screen.queryByTestId('mother-help')).toBeNull();
+  expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('一公一母0');
 });
 
-test('本号有这只母本：求助卡用真实母本 + 配对种公，不换成空位卡（2026-11-20）', () => {
+test('低概率分组已移除：本号有这只母本但只有低概率线时不再渲染求助卡', () => {
   const mother = { ...nestPet('hm', '阿米亚特'), gender: '母' as const, nature: '固执' };
   const father = { ...nestPet('hf', '阿米亚特'), gender: '公' as const, nature: '固执' };
   const motherSuggestions = new Map([
@@ -1342,10 +1284,8 @@ test('本号有这只母本：求助卡用真实母本 + 配对种公，不换�
     ],
   ]);
   render(<NestPlanCard plans={[planOf([])]} motherSuggestions={motherSuggestions} />);
-  fireEvent.click(screen.getByTestId('mother-tab-low'));
-  const card = screen.getByTestId('mother-help');
-  expect(card).toHaveTextContent('阿米亚特');
-  expect(within(card).getAllByTestId('breed-pet-card')).toHaveLength(2);
+  expect(screen.queryByTestId('mother-tab-low')).toBeNull();
+  expect(screen.queryByTestId('mother-help')).toBeNull();
   expect(screen.queryByTestId('mother-help-action-card')).toBeNull();
 });
 
@@ -1387,7 +1327,7 @@ test('小组下线（2026-12-08）：配窝建议里不再有「小组求助」�
   expect(document.body.textContent).not.toContain('小组');
 });
 
-test('本号已有母本、出母 100% 但推荐性格只有 30% 的蛋也在「低概率」横条', () => {
+test('低概率分组已移除：出母 100% 但推荐性格只有 30% 的线也不再渲染求助卡', () => {
   const mother = { ...nestPet('dm', '大耳帽兜'), gender: '母' as const, nature: '平和' };
   const father = { ...nestPet('df', '大耳帽兜'), gender: '公' as const, nature: '踏实' };
   const motherSuggestions = new Map([
@@ -1415,10 +1355,8 @@ test('本号已有母本、出母 100% 但推荐性格只有 30% 的蛋也在「
   ]);
   render(<NestPlanCard plans={[planOf([])]} motherSuggestions={motherSuggestions} />);
   expect(screen.queryByTestId('mother-tab-scarce')).toBeNull();
-  fireEvent.click(screen.getByTestId('mother-tab-low'));
-  const card = within(screen.getByTestId('mother-low')).getByTestId('mother-help');
-  expect(card).toHaveTextContent('30%平和');
-  expect(within(card).queryByTestId('mother-female-rate')).toBeNull();
+  expect(screen.queryByTestId('mother-tab-low')).toBeNull();
+  expect(screen.queryByTestId('mother-help')).toBeNull();
 });
 
 test('同一源号同一颗蛋只出一张卡：留最高概率的一对，目标号合并（2026-11-20）', () => {
@@ -1685,7 +1623,7 @@ describe('配窝建议懒加载（2026-11-24 引入 / 2026-12-18 改为滚动触
     render(<NestPlanCard plans={[planOf(pairings)]} />);
 
     expect(screen.getAllByTestId('breed-suggestion')).toHaveLength(5);
-    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('配窝建议30');
+    expect(screen.getByTestId('stud-tab-high')).toHaveTextContent('一公一母30');
     expect(screen.queryByTestId('stud-show-more')).toBeNull();
     const sentinel = pending.find((p) => (p.target as HTMLElement).dataset?.testid === 'stud-lazy-sentinel');
     expect(sentinel).toBeDefined();
@@ -1740,7 +1678,7 @@ describe('配窝建议懒加载（2026-11-24 引入 / 2026-12-18 改为滚动触
     );
 
     expect(screen.getAllByTestId('mother-task')).toHaveLength(5);
-    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('配窝建议6');
+    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('一公一母6');
     expect(screen.queryByTestId('mother-show-more')).toBeNull();
     const sentinel = pending.find((p) => (p.target as HTMLElement).dataset?.testid === 'mother-lazy-sentinel');
     expect(sentinel).toBeDefined();
@@ -1807,7 +1745,7 @@ describe('单选账号时把“别人补我”的线算进本号（2026-11-24）
     );
 
     // 默认停在“需要补”的本号：这张跨号卡只读，不占本号窝
-    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('配窝建议1');
+    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('一公一母1');
     const incoming = screen.getByTestId('mother-task');
     expect(incoming).toHaveTextContent('账号乙');
     expect(incoming).toHaveTextContent('不占本号窝');
@@ -2027,10 +1965,10 @@ describe('母本缺口 · 一公二母同级分组（2026-12-19）', () => {
 
     const tabs = within(screen.getByTestId('mother-tabs'));
     const labels = tabs.getAllByRole('button').map((button) => button.textContent);
-    expect(labels[0]).toMatch(/^配窝建议/);
+    expect(labels[0]).toMatch(/^一公一母/);
     expect(labels[1]).toMatch(/^一公二母/);
-    expect(labels[2]).toMatch(/^低概率/);
-    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('配窝建议3');
+    expect(labels).toHaveLength(2);
+    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('一公一母3');
     // 同一只种公的 2 个母本缺口并成 1 组；单独的父本不算「一公二母」
     expect(screen.getByTestId('mother-tab-duo')).toHaveTextContent('一公二母1');
     // 默认仍停在配窝建议：原来的逐条卡片不变，新分组不抢默认视角
@@ -2223,7 +2161,7 @@ describe('母本缺口 · 一公二母同级分组（2026-12-19）', () => {
       ],
       tasks: [],
     });
-    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('配窝建议3');
+    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('一公一母3');
     expect(screen.getByTestId('mother-tab-duo')).toHaveTextContent('一公二母1');
     fireEvent.click(screen.getByTestId('mother-tab-duo'));
     const cards = screen.getAllByTestId('mother-duo-card');
@@ -2301,7 +2239,7 @@ describe('母本缺口 · 一公二母同级分组（2026-12-19）', () => {
       ],
     ]);
     function Host({ collapsed }: { collapsed: boolean }) {
-      const [tab, setTab] = useState<'high' | 'duo' | 'low'>('high');
+      const [tab, setTab] = useState<'high' | 'duo'>('high');
       return (
         <NestPlanCard
           key={collapsed ? 'collapsed' : 'open'}
@@ -2325,13 +2263,10 @@ describe('母本缺口 · 一公二母同级分组（2026-12-19）', () => {
     expect(screen.getByTestId('mother-duo')).toBeTruthy();
     expect(screen.getAllByTestId('mother-duo-card')).toHaveLength(1);
 
-    // 展开右栏回来仍停在一公二母；切低概率再收起也不回配窝建议
+    // 展开右栏回来仍停在一公二母；低概率页签已移除
     rerender(<Host collapsed={false} />);
     expect(screen.getByTestId('mother-tab-duo')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByTestId('mother-tab-low'));
-    expect(screen.getByTestId('mother-tab-low')).toHaveAttribute('aria-pressed', 'true');
-    rerender(<Host collapsed />);
-    expect(screen.getByTestId('mother-tab-low')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('mother-low')).toBeTruthy();
+    expect(screen.queryByTestId('mother-tab-low')).toBeNull();
+    expect(screen.getByTestId('mother-tab-high')).toHaveTextContent('一公一母');
   });
 });

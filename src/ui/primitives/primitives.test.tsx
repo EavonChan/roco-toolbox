@@ -110,7 +110,7 @@ describe('InlineSelect', () => {
 });
 
 describe('NatureSelect', () => {
-  test('先展示常用性格，搜索能直达全部性格', () => {
+  test('先展示常用性格，搜索能直达全部性格', async () => {
     const onValueChange = vi.fn();
     const firstPrimary = targetNaturePool[0].name;
     render(
@@ -133,7 +133,8 @@ describe('NatureSelect', () => {
     });
     fireEvent.click(screen.getByTestId('nature-胆小'));
     expect(onValueChange).toHaveBeenCalledWith('胆小');
-    expect(screen.queryByTestId('nature-menu')).toBeNull();
+    // 2026-12-22：弹层补了 140ms 对称退场，退场结束后才卸载
+    await waitFor(() => expect(screen.queryByTestId('nature-menu')).toBeNull());
   });
 });
 
