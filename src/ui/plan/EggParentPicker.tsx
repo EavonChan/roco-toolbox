@@ -452,7 +452,6 @@ export function EggParentPicker({ open, eggGameId, species, pool, targetEggs, on
         open={open}
         title="选择亲本"
         size="xl"
-        placement="sheet"
         fullScreen
         closeLabel="取消"
         testId="pending-parent-picker"

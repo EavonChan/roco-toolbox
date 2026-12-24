@@ -740,11 +740,12 @@ export function MyPets({
           <div className="space-y-1" data-testid="inventory-portrait-header">
             {/* 2026-12-20 用户口径：竖屏第一行只放三组显示开关。 */}
             <div
-              className="grid grid-cols-3 items-center gap-1"
+              className={`grid items-center gap-1 ${landscape ? 'grid-cols-2' : 'grid-cols-3'}`}
               data-testid="inventory-portrait-row-1"
             >
               {cardSizeToggle}
-              {detailToggle}
+              {/* 2026-12-22 用户口径：桌面/横屏筛选栏把「身高/体重」换成「百分比/数值」；竖屏仍保留详情指标开关。 */}
+              {landscape ? null : detailToggle}
               {eggGroupsToggle}
             </div>
             {/* 2026-12-20 用户口径：竖屏第二行放公母与特殊奖牌，重置靠右。 */}
@@ -845,7 +846,8 @@ export function MyPets({
   return (
     <main className="mx-auto max-w-md space-y-1 px-4 pb-4 pt-0.5" data-testid="collection-inventory">
       <div className="collection-layout">
-        {phoneLandscape ? (
+        {/* 2026-12-22：宽横屏同样要挂 slidePanel 控制器，否则收起后没有 translate，面板仍盖在主区上 */}
+        {landscape ? (
           <aside
             ref={railPanelRef}
             className="sp-panel inventory-filter-only"

@@ -258,13 +258,14 @@ export function CoverageMatrix({
               </span>
             </button>
 
-            {/* 2026-12-18 ANIM1 ②：常驻 DOM + data-open 切换 clip-path collapse，
-                收起态靠 visibility:hidden 退出可聚焦树，保留完整明细结构。 */}
-            <ul
-              className="roco-collapse-body space-y-1 border-t border-slate-100 p-3"
+            {/* 2026-12-18 ANIM1 ② / 2026-12-22 AC-EXP：常驻 DOM + data-open 切换 grid 行 0fr↔1fr 展开；
+                外层 div 只做过渡，内层 ul 保留列表语义与明细布局，收起态靠 visibility:hidden 退出可聚焦树。 */}
+            <div
+              className="roco-collapse-body"
               data-open={open ? 'true' : 'false'}
               aria-hidden={!open}
             >
+              <ul className="roco-collapse-inner space-y-1 border-t border-slate-100 p-3">
                 {/* 只有推荐模式才显示组内性格开关；八大 / 自选模式由顶部的全局筛选统管 */}
                 {naturePool && onToggleGroupNature && natureMode === 'recommended' ? (
                   <li className="pb-1">
@@ -339,7 +340,8 @@ export function CoverageMatrix({
                     ) : null}
                   </li>
                 ))}
-            </ul>
+              </ul>
+            </div>
           </li>
         );
       })}

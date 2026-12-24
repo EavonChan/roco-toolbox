@@ -53,20 +53,17 @@
   /* 2026-12-14 设计检查整改：横屏根字号 clamp 下限约 15px，旧的 10px/11px 档实算只有
      9.7px/10.6px。caption 与 meta 合并为同一档（实算 ~11.6px，≥11px），
      避免两档在横屏各自落在 11.5 / 12 两个值、把一屏字号档数抬到 11 种。 */
-  /* GLOBALCQW 2026-12-19：字号改为 cqw clamp（基准宽 390，N px → clamp(0.55Npx, N/390*100 cqw, 1.1Npx)）。
-     390 处等于原 px；系统显示大小放大（CSS 视口变窄）时字号同比缩小，物理观感恒定；宽屏由 max 截住。
-     行高改无单位倍数，跟随字号一起缩放，不再用固定 rem 造成字号缩了行高不缩。 */
-  --fs-caption: clamp(6.6px, 3.077cqw, 13.2px); /* 12px 说明文字（与 meta 同档） */
-  --fs-meta: clamp(6.6px, 3.077cqw, 13.2px); /* 12px 次要信息 / 数值 */
-  --fs-body: clamp(7.15px, 3.333cqw, 14.3px); /* 13px 正文 */
-  --fs-title: clamp(8.25px, 3.846cqw, 16.5px); /* 15px 区块标题 */
-  --fs-hero: clamp(9.9px, 4.615cqw, 19.8px); /* 18px 数字 / 主标 */
+  --fs-caption: 0.75rem; /* 11.6px 说明文字（与 meta 同档） */
+  --fs-meta: 0.75rem; /* 11.6px 次要信息 / 数值 */
+  --fs-body: 0.8125rem; /* 13px 正文 */
+  --fs-title: 0.9375rem; /* 15px 区块标题 */
+  --fs-hero: 1.125rem; /* 18px 数字 / 主标 */
 
-  --lh-caption: 1.167; /* 14/12 */
-  --lh-meta: 1.25; /* 15/12 */
-  --lh-body: 1.385; /* 18/13 */
-  --lh-title: 1.4; /* 21/15 */
-  --lh-hero: 1.333; /* 24/18 */
+  --lh-caption: 0.875rem; /* 14px */
+  --lh-meta: 0.9375rem; /* 15px */
+  --lh-body: 1.125rem; /* 18px */
+  --lh-title: 1.3125rem; /* 21px */
+  --lh-hero: 1.5rem; /* 24px */
 
   /* ---------- ② semantic · 间距（4px 栅格） ---------- */
   --space-1: 0.25rem; /* 4px */

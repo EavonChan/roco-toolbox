@@ -70,8 +70,12 @@ function findBlocks(header: string): Block[] {
 const LANDSCAPE_WIDE_MEDIA = '@media (orientation: landscape)';
 const SIXTEEN_TEN_MEDIA = '@media (orientation: landscape) and (min-aspect-ratio: 16/10)';
 
-/** 旧规则：横屏手机（max-width:1199px）把 footer 内两行设成 8px/12px。 */
-const oldPhoneRule = findBlocks(LANDSCAPE_PHONE_MEDIA).find(
+/**
+ * 现行 test 口径：横屏 ≥16:10 的大字版（@container min-width:96）把 footer 内两行设成
+ * 10px / 12px 行高；窄卡块必须写在它之后，同特异性时后写才生效。
+ * （旧版测试找的 `max-width:1199px` 规则已在现行 test 中重构，断言随当前 CSS 口径适配。）
+ */
+const wideFooterRule = findBlocks(LANDSCAPE_WIDE_MEDIA).find(
   (block) => block.body.includes('pet-card-footer') && block.body.includes('line-height: 12px'),
 );
 /** 新增窄卡规则：横屏 @media 内嵌 @container (max-width: 87.999px)（16:10 的 1.25 倍放大后才落到这个容器宽）。 */
@@ -87,11 +91,11 @@ const narrowContainer = findBlocks(LANDSCAPE_WIDE_MEDIA)
 const compact = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 describe('收集页精灵背包窄卡几何（src/index.css）', () => {
-  test('前置事实：旧规则仍在（1199px 横屏把 footer > span 设为 12px 行高），窄卡必须排在它之后', () => {
-    expect(oldPhoneRule).toBeDefined();
-    expect(compact(oldPhoneRule!.body)).toContain(
-      'main[data-testid="collection-inventory"] .pet-card-inventory [data-testid="pet-card-footer"] > span { font-size: 8px; line-height: 12px; }',
-    );
+  test('前置事实：现行横屏大字版规则仍在（footer > span 行高 12px），窄卡必须排在它之后', () => {
+    expect(wideFooterRule).toBeDefined();
+    const body = compact(wideFooterRule!.body);
+    expect(body).toMatch(/\.pet-card-inventory \[data-testid="pet-card-footer"\] > span \{/);
+    expect(body).toContain('line-height: 12px');
   });
 
   test('窄卡规则位于横屏 ≥16:10 媒体查询内的 @container (max-width: 87.999px) 块', () => {
@@ -99,11 +103,11 @@ describe('收集页精灵背包窄卡几何（src/index.css）', () => {
     expect(narrowContainer!.body).toContain('pet-card-inventory');
   });
 
-  test('窄卡块出现在横屏 max-width: 1199px 的 footer 规则之后（同特异性时后写生效）', () => {
-    expect(oldPhoneRule).toBeDefined();
+  test('窄卡块出现在横屏大字版的 footer 规则之后（同特异性时后写生效）', () => {
+    expect(wideFooterRule).toBeDefined();
     expect(narrowContainer).toBeDefined();
-    expect(narrowContainer!.mediaStart).toBeGreaterThan(oldPhoneRule!.start);
-    expect(narrowContainer!.mediaStart).toBeGreaterThan(oldPhoneRule!.end);
+    expect(narrowContainer!.mediaStart).toBeGreaterThan(wideFooterRule!.start);
+    expect(narrowContainer!.mediaStart).toBeGreaterThan(wideFooterRule!.end);
   });
 
   test('@container (max-width: 87.999px) 与既有 @container (min-width: 88px) 互补，窄卡块在既有宽卡块之后', () => {

@@ -1,0 +1,422 @@
+{
+  "at": "2026-12-22T04:59:54.298Z",
+  "total": 83,
+  "failed": 0,
+  "results": [
+    {
+      "name": "data-ann ≥ 40",
+      "ok": true,
+      "detail": "data-ann 106 处"
+    },
+    {
+      "name": "无外部依赖（自包含）",
+      "ok": true,
+      "detail": "无外链 CSS / JS"
+    },
+    {
+      "name": "材质 none 切换",
+      "ok": true,
+      "detail": "data-material=none aria-pressed=true"
+    },
+    {
+      "name": "材质 none 滤镜",
+      "ok": true,
+      "detail": "filter=none"
+    },
+    {
+      "name": "材质 blur 切换",
+      "ok": true,
+      "detail": "data-material=blur aria-pressed=true"
+    },
+    {
+      "name": "材质 blur 滤镜",
+      "ok": true,
+      "detail": "filter=blur(16px)"
+    },
+    {
+      "name": "材质 glass 切换",
+      "ok": true,
+      "detail": "data-material=glass aria-pressed=true"
+    },
+    {
+      "name": "材质 glass 滤镜",
+      "ok": true,
+      "detail": "filter=blur(3px) | url(\"#glass-distortion\")"
+    },
+    {
+      "name": "毛玻璃：linear-gradient(#fff2, transparent)",
+      "ok": true,
+      "detail": "linear-gradient(rgba(255, 255, 255, 0.133), rgba(0, 0, 0, 0))"
+    },
+    {
+      "name": "毛玻璃：1px 白描边 + 25px 柔影 + 16px 模糊",
+      "ok": true,
+      "detail": "border=rgba(255, 255, 255, 0.1) shadow=rgba(0, 0, 0, 0.25) 0px 25px 25px 0px bf=blur(16px)"
+    },
+    {
+      "name": "液态玻璃：加入材质的 surface 有折射层，未加入的没有",
+      "ok": true,
+      "detail": "layers=28 enabled=28 surfaces=30 offWithLayer=0"
+    },
+    {
+      "name": "液态玻璃：折射层 blur(3px) + url(#glass-distortion)",
+      "ok": true,
+      "detail": "backdrop=blur(3px) filter=url(\"#glass-distortion\") svg=true"
+    },
+    {
+      "name": "液态玻璃：25% 白 tint + 内外高光",
+      "ok": true,
+      "detail": "bg=rgba(255, 255, 255, 0.25) shadow=rgba(0, 0, 0, 0.2) 0px 6px 6px 0px, rgba(0, 0, 0, 0.1) 0px 0px 20px 0px, rgba(255, 255, 25…"
+    },
+    {
+      "name": "材质仅 3 档（无 / 毛玻璃 / 液态玻璃）",
+      "ok": true,
+      "detail": "none,blur,glass"
+    },
+    {
+      "name": "亚克力 / 哑光纸感样式已移除",
+      "ok": true,
+      "detail": "0 rules"
+    },
+    {
+      "name": "精灵卡片材质默认不选",
+      "ok": true,
+      "detail": "attr=off chip=false row=不加入"
+    },
+    {
+      "name": "默认精灵卡片不吃材质（纯白卡、无折射层）",
+      "ok": true,
+      "detail": "bg=rgb(255, 255, 255) img=none bf=none layer=MISSING"
+    },
+    {
+      "name": "对照：蛋卡片仍吃材质",
+      "ok": true,
+      "detail": "egg bg=rgba(255, 255, 255, 0.25) layer=block"
+    },
+    {
+      "name": "开启后精灵卡片加入当前材质",
+      "ok": true,
+      "detail": "attr=on chip=true row=加入 bg=rgba(255, 255, 255, 0.25) layer=block"
+    },
+    {
+      "name": "「我的」页关闭后精灵卡片回到不加入材质，范围开关同步",
+      "ok": true,
+      "detail": "attr=off chip=false row=不加入 bg=rgb(255, 255, 255) layer=none"
+    },
+    {
+      "name": "深色底色切换",
+      "ok": true,
+      "detail": "theme=dark, glass surface gradient"
+    },
+    {
+      "name": "动效完整 token",
+      "ok": true,
+      "detail": "press=110ms base=200ms"
+    },
+    {
+      "name": "动效轻柔 token（×0.8）",
+      "ok": true,
+      "detail": "press=90ms base=160ms"
+    },
+    {
+      "name": "动效关闭 token",
+      "ok": true,
+      "detail": "press=1ms base=1ms"
+    },
+    {
+      "name": "系统减少动态效果 → 自动轻柔",
+      "ok": true,
+      "detail": "data-motion=soft"
+    },
+    {
+      "name": "取消模拟 → 回到完整",
+      "ok": true,
+      "detail": "data-motion=full"
+    },
+    {
+      "name": "展开配窝详情",
+      "ok": true,
+      "detail": "open=true aria=true height=72.0"
+    },
+    {
+      "name": "收起配窝详情",
+      "ok": true,
+      "detail": "open=false height=0.0"
+    },
+    {
+      "name": "堆叠卡换一批",
+      "ok": true,
+      "detail": "暖阳绒窝 → 潮汐贝壳窝 → 星辉苔藓窝"
+    },
+    {
+      "name": "切到家页面",
+      "ok": true,
+      "detail": "page=home title=家园"
+    },
+    {
+      "name": "前进方向转场（+12px）",
+      "ok": true,
+      "detail": "[\"translateX(12px)\",\"translateY(6px)\",\"translateY(6px)\",\"translateY(6px)\"]"
+    },
+    {
+      "name": "返回方向转场（-12px）",
+      "ok": true,
+      "detail": "[\"translateX(-12px)\",\"translateY(6px)\",\"translateY(6px)\",\"translateY(6px)\",\"translateY(6px)\"]"
+    },
+    {
+      "name": "分段控件滑块移动",
+      "ok": true,
+      "detail": "thumb matrix(1, 0, 0, 1, 0, 0) → matrix(1, 0, 0, 1, 235.969, 0)"
+    },
+    {
+      "name": "分段筛选「蛋」",
+      "ok": true,
+      "detail": "visible=2 summary=蛋 · 3 枚"
+    },
+    {
+      "name": "分段筛选「精灵」",
+      "ok": true,
+      "detail": "visible=2"
+    },
+    {
+      "name": "弹窗打开且标题正确",
+      "ok": true,
+      "detail": "open=true title=发布需求"
+    },
+    {
+      "name": "弹窗严格居中（非底部）",
+      "ok": true,
+      "detail": "panel中心(439.0,448.0) phone中心(439.0,448.0)"
+    },
+    {
+      "name": "弹窗入场结束 transform=none（或仅剩 <0.5px 的浮点余量）",
+      "ok": true,
+      "detail": "transform=none scrim=1"
+    },
+    {
+      "name": "发布成功勾线动画",
+      "ok": true,
+      "detail": "anim=draw-check dashoffset=0px"
+    },
+    {
+      "name": "成功文案使用输入值",
+      "ok": true,
+      "detail": "星辉苔藓蛋 · 需求 2 枚已通知 3 位匹配蛋友"
+    },
+    {
+      "name": "弹窗关闭后隐藏",
+      "ok": true,
+      "detail": "hidden=true"
+    },
+    {
+      "name": "蛋仓行 → 居中蛋详情",
+      "ok": true,
+      "detail": "title=暖阳绒蛋"
+    },
+    {
+      "name": "Esc 关闭弹窗",
+      "ok": true,
+      "detail": "hidden=true"
+    },
+    {
+      "name": "材质范围 19 类，默认仅精灵卡片不加入",
+      "ok": true,
+      "detail": "chips=19 off=pet label=18 / 19 类已加入 spec=data-material=\"glass\" · data-motion=\"full\" · data-theme=\"light\" · press=new · scope=18/19"
+    },
+    {
+      "name": "搜索框：输入「绒」筛出 2 张卡",
+      "ok": true,
+      "detail": "visible=绒绒/蜜桃绒蛋 summary=搜索「绒」· 2 个结果"
+    },
+    {
+      "name": "搜索与分段叠加：「蛋」+「绒」只剩蜜桃绒蛋",
+      "ok": true,
+      "detail": "visible=蜜桃绒蛋 summary=搜索「绒」· 1 个结果"
+    },
+    {
+      "name": "搜索无结果：0 张卡且摘要如实",
+      "ok": true,
+      "detail": "visible=0 summary=搜索「不存在的蛋」· 0 个结果"
+    },
+    {
+      "name": "清空搜索恢复 4 张卡与默认摘要",
+      "ok": true,
+      "detail": "visible=4 summary=共 12 只精灵 · 3 枚蛋"
+    },
+    {
+      "name": "下拉框展开：3 个选项、aria-expanded=true",
+      "ok": true,
+      "detail": "hidden=false expanded=true opts=3"
+    },
+    {
+      "name": "Esc 收起下拉框",
+      "ok": true,
+      "detail": "hidden=true expanded=false"
+    },
+    {
+      "name": "下拉选择「按名称」重排且收起",
+      "ok": true,
+      "detail": "order=2,4,1,3 label=按名称 hidden=true"
+    },
+    {
+      "name": "下拉选择「精灵在前」：精灵卡排前",
+      "ok": true,
+      "detail": "order=1,3,2,4 label=精灵在前"
+    },
+    {
+      "name": "下拉恢复「默认排序」",
+      "ok": true,
+      "detail": "order=1,2,3,4 label=默认排序"
+    },
+    {
+      "name": "点击下拉框外部收起",
+      "ok": true,
+      "detail": "hidden=true"
+    },
+    {
+      "name": "浮窗默认在看板左下、吃玻璃材质",
+      "ok": true,
+      "detail": "hidden=false bg=rgba(255, 255, 255, 0.25) layer=block"
+    },
+    {
+      "name": "浮窗只在家园看板出现",
+      "ok": true,
+      "detail": "hidden on home=true"
+    },
+    {
+      "name": "控制台「浮窗」：回到看板并恢复浮窗",
+      "ok": true,
+      "detail": "hidden=false"
+    },
+    {
+      "name": "点浮窗「×」收起并提示",
+      "ok": true,
+      "detail": "hidden=true toast=浮窗已收起"
+    },
+    {
+      "name": "19 类逐一关闭/恢复：关闭后无模糊无折射，恢复后重新吃材质",
+      "ok": true,
+      "detail": "19/19 类往返通过（pet,egg,hero,nest,row,profile,settings,about,appbar,tabbar,seg,modal,search,select,input,btn,fab,float,tag）"
+    },
+    {
+      "name": "逐类往返后 19 类全部加入，输入框吃材质但不注入折射层",
+      "ok": true,
+      "detail": "label=19 / 19 类已加入 pressed=19 input=rgba(255, 255, 255, 0.25)/none | rgba(255, 255, 255, 0.25)/none"
+    },
+    {
+      "name": "弹窗不加入：纯白面板、无模糊",
+      "ok": true,
+      "detail": "bg=rgb(255, 255, 255) bf=none"
+    },
+    {
+      "name": "按钮不加入：主按钮回到绿色实心、次按钮描边透明",
+      "ok": true,
+      "detail": "primary=rgb(255, 255, 255)/none ghost=rgba(0, 0, 0, 0)"
+    },
+    {
+      "name": "输入框不加入：回到实心输入框、无模糊",
+      "ok": true,
+      "detail": "bg=rgb(255, 255, 255) bf=none"
+    },
+    {
+      "name": "悬浮按钮不加入：回到绿色渐变圆钮",
+      "ok": true,
+      "detail": "img=linear-gradient(135deg, rgb(58, 148, 112… color=rgb(255, 255, 255)"
+    },
+    {
+      "name": "顶部栏 / 底部导航 / 搜索框 / 下拉框不加入：纯白表面、无模糊",
+      "ok": true,
+      "detail": "appbar=rgb(255, 255, 255)/none tabbar=rgb(255, 255, 255)/none search=rgb(255, 255, 255)/none select=rgb(255, 255, 255)/none"
+    },
+    {
+      "name": "标签徽章不加入：回到浅绿底；浮窗不加入：回到白底（轻提示回到深色胶囊）",
+      "ok": true,
+      "detail": "tag=rgba(46, 125, 91, 0.12)/none float=rgb(255, 255, 255)/none toast=rgba(18, 28, 38, 0.88)/none"
+    },
+    {
+      "name": "重新加入：弹窗 / 顶部栏 / 底部导航 / 搜索框 / 下拉框 / 浮窗恢复玻璃底与折射层",
+      "ok": true,
+      "detail": "modal=rgba(255, 255, 255, 0.25)/blur(3px) appbar=rgba(255, 255, 255, 0.25)/blur(3px) tabbar=rgba(255, 255, 255, 0.25)/blur(3px) search=rgba(255, 255, 255, 0.25)/blur(3px) select=rgba(255, 255, 255, 0.25)/blur(3px) float=rgba(255, 255, 255, 0.25)/blur(3px)"
+    },
+    {
+      "name": "重新加入：标签徽章与轻提示恢复材质底与折射层",
+      "ok": true,
+      "detail": "tag=rgba(255, 255, 255, 0.25)/blur(3px) toast=rgba(255, 255, 255, 0.25)/rgb(27, 39, 51)/blur(3px)"
+    },
+    {
+      "name": "范围面板回到默认并同步状态栏",
+      "ok": true,
+      "detail": "label=18 / 19 类已加入 spec=data-material=\"glass\" · data-motion=\"full\" · data-theme=\"light\" · press=new · scope=18/19 off=pet"
+    },
+    {
+      "name": "替代按压：玻璃卡 scale(.98) + 变暗层",
+      "ok": true,
+      "detail": "transform=matrix(0.98, 0, 0, 0.98, 0, 0) veil=1"
+    },
+    {
+      "name": "现状按压：scale(.93)+opacity .85",
+      "ok": true,
+      "detail": "transform=matrix(0.93, 0, 0, 0.93, 0, 0) opacity=0.85"
+    },
+    {
+      "name": "关闭动效：按压不缩放但立即变暗",
+      "ok": true,
+      "detail": "transform=none veil=1"
+    },
+    {
+      "name": "关闭动效：切页无 WAAPI 动画",
+      "ok": true,
+      "detail": "calls=0"
+    },
+    {
+      "name": "关闭动效：分段仍即时切换",
+      "ok": true,
+      "detail": "i=1 duration=0.001s"
+    },
+    {
+      "name": "关闭动效：静态骨架 + 加载中",
+      "ok": true,
+      "detail": "anim=none label=加载中…"
+    },
+    {
+      "name": "刷新完成恢复列表",
+      "ok": true,
+      "detail": "list restored"
+    },
+    {
+      "name": "完整动效：骨架流光",
+      "ok": true,
+      "detail": "animation=shimmer"
+    },
+    {
+      "name": "首屏错峰（24ms 递增）",
+      "ok": true,
+      "detail": "delays=24,48"
+    },
+    {
+      "name": "轻柔：淡入无位移、无错峰",
+      "ok": true,
+      "detail": "calls=5"
+    },
+    {
+      "name": "无 console / page 错误",
+      "ok": true,
+      "detail": "0 errors"
+    },
+    {
+      "name": "移动端 320px 无横向溢出",
+      "ok": true,
+      "detail": "scrollW=320 innerW=320 phone=304.0 panel=304.0 overflowBtns=0"
+    },
+    {
+      "name": "移动端 375px 无横向溢出",
+      "ok": true,
+      "detail": "scrollW=375 innerW=375 phone=359.0 panel=359.0 overflowBtns=0"
+    },
+    {
+      "name": "移动端 390px 无横向溢出",
+      "ok": true,
+      "detail": "scrollW=390 innerW=390 phone=374.0 panel=374.0 overflowBtns=0"
+    }
+  ]
+}

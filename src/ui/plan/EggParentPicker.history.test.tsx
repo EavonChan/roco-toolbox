@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { SpeciesEntry } from '../../domain/types';
@@ -114,7 +114,7 @@ test('选择亲本打开时 push 一条带标记的历史（保留原 state 字�
   expect(back).not.toHaveBeenCalled();
 });
 
-test('系统返回：popstate 只关闭选择亲本层，留在待标注页；不调用 history.back()', () => {
+test('系统返回：popstate 只关闭选择亲本层，留在待标注页；不调用 history.back()', async () => {
   const { stack, push, back } = mockHistory();
   const onCancel = vi.fn();
   render(<PickerHarness mode="pending" initialOpen onCancel={onCancel} />);
@@ -129,11 +129,12 @@ test('系统返回：popstate 只关闭选择亲本层，留在待标注页；�
 
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(back).not.toHaveBeenCalled();
-  expect(screen.queryByTestId('pending-parent-picker')).toBeNull();
+  // 2026-12-22：弹层补了 140ms 对称退场，退场结束后才卸载
+  await waitFor(() => expect(screen.queryByTestId('pending-parent-picker')).toBeNull());
   expect(stack).toHaveLength(1);
 });
 
-test('页面内取消/关闭：清理自己的历史条目一次；popstate 回声不会重复关闭，也不二次 back；可再次打开', () => {
+test('页面内取消/关闭：清理自己的历史条目一次；popstate 回声不会重复关闭，也不二次 back；可再次打开', async () => {
   const { stack, push, back } = mockHistory();
   const onCancel = vi.fn();
   render(<PickerHarness mode="pending" onCancel={onCancel} />);
@@ -145,7 +146,7 @@ test('页面内取消/关闭：清理自己的历史条目一次；popstate 回�
   fireEvent.click(screen.getByTestId('pending-picker-close'));
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(back).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId('pending-parent-picker')).toBeNull();
+  await waitFor(() => expect(screen.queryByTestId('pending-parent-picker')).toBeNull());
   expect(stack).toHaveLength(1);
 
   // 再次打开：历史深度只回到「页面 + 本层」= 2，不会累积。
@@ -158,7 +159,7 @@ test('页面内取消/关闭：清理自己的历史条目一次；popstate 回�
   expect(onCancel).toHaveBeenCalledTimes(2);
 });
 
-test('Esc 关闭同样清理自己的历史条目一次', () => {
+test('Esc 关闭同样清理自己的历史条目一次', async () => {
   const { stack, push, back } = mockHistory();
   const onCancel = vi.fn();
   render(<PickerHarness mode="pending" initialOpen onCancel={onCancel} />);
@@ -166,7 +167,7 @@ test('Esc 关闭同样清理自己的历史条目一次', () => {
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(back).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId('pending-parent-picker')).toBeNull();
+  await waitFor(() => expect(screen.queryByTestId('pending-parent-picker')).toBeNull());
   expect(stack).toHaveLength(1);
 });
 
@@ -200,7 +201,7 @@ test('已被系统返回消费的历史条目：父组件随后把 open 置 fals
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
 
-test('蛋详情里的旧选择亲本（非 pending 模式）同样有历史条目；取消后回退一次且不重复关闭', () => {
+test('蛋详情里的旧选择亲本（非 pending 模式）同样有历史条目；取消后回退一次且不重复关闭', async () => {
   const { stack, push, back } = mockHistory();
   const onCancel = vi.fn();
   render(<PickerHarness mode="detail" initialOpen onCancel={onCancel} />);
@@ -211,6 +212,6 @@ test('蛋详情里的旧选择亲本（非 pending 模式）同样有历史条�
   fireEvent.click(screen.getByTestId('picker-cancel'));
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(back).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId('egg-parent-picker')).toBeNull();
+  await waitFor(() => expect(screen.queryByTestId('egg-parent-picker')).toBeNull());
   expect(stack).toHaveLength(1);
 });

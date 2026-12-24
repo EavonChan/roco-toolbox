@@ -1,11 +1,12 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TOUR_ANCHOR_ATTR, type TourStep } from './tour';
 
 /**
  * 新手引导浮层：深色遮罩 + 目标位置的聚光方框 + 气泡说明。
  *
- * 遮罩接管弹窗外的点击（点外部关闭引导），不让点击穿透到底下的页面/控件：
- * 说明卡在遮罩之后渲染且 `pointer-events-auto`，卡内按钮照常可用，页面也仍可滚动。
+ * 遮罩只接管弹窗外部的点击：外部点击被拦截但不再关闭引导，也不穿透到底下的页面/控件；
+ * 聚焦区域不盖遮罩，点击直达被高亮的控件；说明卡 `pointer-events-auto`，卡内按钮照常可用。
+ * 遮罩对弹窗外背景做虚化，聚焦区域不虚化；材质选「无」时遮罩不虚化。
  *
  * 定位支持两种：`anchor`（data-tour 值）或 `selector`（任意 `[data-testid="..."]` 这类选择器，
  * 2026-11-25 加：页面里已有稳定 testid 时不用为了教程去改别人组件）。
@@ -29,6 +30,17 @@ const CORNER_SIZE = 12;
 const TOOLTIP_MAX_WIDTH = 320;
 const TOOLTIP_ESTIMATED_HEIGHT = 172;
 
+const TOUR_BACKDROP_CSS = `
+.tour-backdrop-pane {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+html[data-material='none'] .tour-backdrop-pane {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+`;
+
 /** 等锚点挂载（切页/拉数据有延迟）最多等多少帧，约 1 秒 */
 const MAX_WAIT_FRAMES = 60;
 
@@ -38,6 +50,8 @@ const MISSING_SKIP_MS = 1100;
 export function TourOverlay({ steps, onClose, onEnter, importReady = false }: TourOverlayProps) {
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  /** 说明卡实际高度（按步骤文案换行数不同）：先给保守估值，挂载后实测，避免底部按钮被视口裁掉 */
+  const [cardHeight, setCardHeight] = useState(TOOLTIP_ESTIMATED_HEIGHT);
   const targetRef = useRef<HTMLElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -54,6 +68,20 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
   /** 收尾「重看引导」步：跳过时先跳到这里，再点一次才关闭 */
   const hintIndex = useMemo(() => steps.findIndex((item) => item.hint === true), [steps]);
   const waitingForImport = step.waitForImport === true && !importReady;
+
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const measure = () => {
+      const nextHeight = el.offsetHeight;
+      if (nextHeight > 0) setCardHeight(nextHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [index, waitingForImport]);
 
   useEffect(() => {
     onEnterRef.current = onEnter;
@@ -222,18 +250,19 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
       return { left: '50%', top: '50%', width, transform: 'translate(-50%, -50%)' };
     }
     const below = rect.bottom + 12;
-    const above = rect.top - 12 - TOOLTIP_ESTIMATED_HEIGHT;
-    const placeAbove = below + TOOLTIP_ESTIMATED_HEIGHT > window.innerHeight - 12 && above > 12;
+    const above = rect.top - 12 - cardHeight;
+    const placeAbove = below + cardHeight > window.innerHeight - 12 && above > 12;
+    const maxTop = Math.max(12, window.innerHeight - cardHeight - 12);
     return {
       left: Math.min(Math.max(12, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 12),
       // 目标滑到屏幕外时，卡片也要留在屏幕内（否则「下一步」会跟着滑出去，用户以为卡死）
       top: Math.max(
         12,
-        placeAbove ? above : Math.min(below, window.innerHeight - TOOLTIP_ESTIMATED_HEIGHT - 12),
+        Math.min(placeAbove ? above : below, maxTop),
       ),
       width,
     };
-  }, [rect]);
+  }, [rect, cardHeight]);
 
   // 单独存数字（CSSProperties 的 left/top 是 string | number，直接取出来做四角定位会丢类型）
   // 2026-12-14 设计检查：目标贴屏边时 rect.left - SPOT_PAD 会变负、右侧会超出视口，
@@ -254,16 +283,45 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[80]" data-testid="tour-root">
-      {/* 全屏点击遮罩：没有它时根节点 pointer-events-none，点外面会点到页面上的
-          页签 / 卡片，教程还开着但底下又跳/叠出别的页面（2026-12-18 用户反馈）。 */}
-      <button
-        type="button"
-        aria-label="关闭引导"
-        tabIndex={-1}
-        data-testid="tour-backdrop"
-        onClick={() => onCloseRef.current()}
-        className="pointer-events-auto absolute inset-0 h-full w-full cursor-default focus:outline-none"
-      />
+      <style>{TOUR_BACKDROP_CSS}</style>
+      {/* 外部遮罩：只拦截点击并虚化背景，不关闭引导。有聚焦目标时在目标矩形留洞，
+          聚焦区域不盖遮罩，点击直达被高亮的控件（2026-12-22 用户口径）。 */}
+      <div className="pointer-events-none absolute inset-0" data-testid="tour-backdrop">
+        {spot ? (
+          <>
+            <div
+              aria-hidden
+              className="tour-backdrop-pane pointer-events-auto absolute left-0 right-0 top-0 cursor-default"
+              style={{ height: Math.max(0, spot.top) }}
+              onClick={(event) => event.stopPropagation()}
+            />
+            <div
+              aria-hidden
+              className="tour-backdrop-pane pointer-events-auto absolute bottom-0 left-0 right-0 cursor-default"
+              style={{ top: spot.top + spot.height }}
+              onClick={(event) => event.stopPropagation()}
+            />
+            <div
+              aria-hidden
+              className="tour-backdrop-pane pointer-events-auto absolute left-0 cursor-default"
+              style={{ top: spot.top, width: Math.max(0, spot.left), height: spot.height }}
+              onClick={(event) => event.stopPropagation()}
+            />
+            <div
+              aria-hidden
+              className="tour-backdrop-pane pointer-events-auto absolute right-0 cursor-default"
+              style={{ top: spot.top, left: spot.left + spot.width, height: spot.height }}
+              onClick={(event) => event.stopPropagation()}
+            />
+          </>
+        ) : (
+          <div
+            aria-hidden
+            className="tour-backdrop-pane pointer-events-auto absolute inset-0 cursor-default"
+            onClick={(event) => event.stopPropagation()}
+          />
+        )}
+      </div>
       {spot ? (
         <div
           data-testid="tour-spotlight"
@@ -303,7 +361,12 @@ export function TourOverlay({ steps, onClose, onEnter, importReady = false }: To
         tabIndex={-1}
         data-testid="tour-card"
         className="pointer-events-auto absolute rounded-2xl border border-[color:var(--color-hero-line)] bg-white p-4 focus:outline-none"
-        style={{ ...tooltipStyle, boxShadow: 'var(--shadow-sheet)' }}
+        style={{
+          ...tooltipStyle,
+          boxShadow: 'var(--shadow-sheet)',
+          maxHeight: 'calc(100dvh - 24px)',
+          overflowY: 'auto',
+        }}
       >
         <div className="flex items-center justify-between">
           <span className="text-meta font-medium text-emerald-700" data-testid="tour-progress">
