@@ -600,6 +600,40 @@ describe('runEggPatrol 额外调 1 次 home/info 补齐远程三维（T-20261226
     db.sql.close();
   });
 
+  test('巡查状态乐观锁冲突：60 秒后快速重试，不标 error 也不记上游报错', async () => {
+    const db = database(stateJsonWith(0));
+    const base = db.env.DB as unknown as {
+      prepare(sql: string): unknown;
+      batch(statements: D1PreparedStatement[]): Promise<unknown>;
+    };
+    const wrapped = {
+      prepare: (sql: string) => base.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        db.sql.prepare("UPDATE egg_matching_groups SET version = version + 1 WHERE group_id='g'").run();
+        return base.batch(statements);
+      },
+    } as unknown as D1Database;
+    const env = { ...db.env, DB: wrapped, CF_PAGES_BRANCH: 'test' } as unknown as Env;
+    const forceRequest = new Request('https://example.com/api/egg-bot/tick', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ force: true }),
+    });
+    const response = await handleEggBotBridge(forceRequest, env, TIME, sceneFetcher(() => scene(['egg1'])));
+    expect(response.status).toBe(200);
+    const body = await response.json() as Record<string, unknown>;
+    expect(body).toMatchObject({ ok: true, queried: 1 });
+    expect(body).not.toHaveProperty('error');
+
+    const row = db.sql.prepare('SELECT status,next_at,lease_until,pending_task_id FROM egg_patrol_cache WHERE uid=?')
+      .get('293143') as { status: string; next_at: number; lease_until: number; pending_task_id: string | null };
+    expect(row.status).not.toBe('error');
+    expect(row.next_at).toBe(TIME + 60_000);
+    expect(row.lease_until).toBe(0);
+    expect(row.pending_task_id).toBeNull();
+    db.sql.close();
+  });
+
   test('配额耗尽：一次上游都不调，保持原有 quota skip 行为', async () => {
     const db = database(stateJsonWith(0));
     db.sql.prepare('INSERT INTO egg_patrol_quota(day,used) VALUES(?,?)').run(DAY, 100);

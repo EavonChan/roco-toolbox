@@ -65,8 +65,17 @@ import { handleSyncGet, handleSyncPut } from './sync';
 import { type Env, corsHeaders, fail, json, resolveOrigin } from './util';
 
 export async function route(request: Request, env: Env): Promise<Response> {
-  const origin = resolveOrigin(request, env);
+  let origin: string | null = null;
+  try {
+    origin = resolveOrigin(request, env);
+    return await routeInner(request, env, origin);
+  } catch (error) {
+    console.error('[api] unhandled route error', error);
+    return json({ ok: false, error: '服务暂时开小差，请稍后重试' }, 500, origin);
+  }
+}
 
+async function routeInner(request: Request, env: Env, origin: string | null): Promise<Response> {
   if (request.method.toUpperCase() === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders(origin) });
   }
