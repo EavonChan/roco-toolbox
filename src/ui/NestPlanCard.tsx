@@ -1944,8 +1944,8 @@ function OrdinaryNestPlanCard({
     setStudShown(firstPage);
   };
   /**
-   * 卡片滚动堆叠（2026-12-18）：给竖屏的配窝卡列表（种公 breed-list / 母本 mother-high）
-   * 加 sticky 一张盖一张；焦点缩放 focus：离屏幕中线最近的中间卡最大(1)，上下每远一层左右各内缩 3px。
+   * 配窝卡底部堆叠：竖屏的配窝卡列表（种公 breed-list / 母本 mother-high）
+   * 保留文档流位置，未浏览的卡片在视口下沿错开露边，随滚动平滑展开。
    * sc-glass 液态玻璃覆盖整张配窝卡及里面的精灵卡。横屏有自己的滚动布局，不参与堆叠。
    * 控制器带 MutationObserver：懒加载追加 / 切页签换卡时自动重新收集。
    */
@@ -1954,19 +1954,17 @@ function OrdinaryNestPlanCard({
   const cardLayout = useNestCardLayout();
   const stackEnabled = !landscape && cardLayout === 'stack';
   const studListClass = `mt-1.5 space-y-1.5${
-    landscape ? '' : stackEnabled ? ' sc-list sc-focus sc-glass' : ' sc-glass'
+    landscape ? '' : stackEnabled ? ' sc-list sc-column sc-glass' : ' sc-glass'
   }`;
   const motherHighListClass = `space-y-1.5${
-    stackEnabled ? ' sc-list sc-focus sc-glass' : ' sc-glass'
+    stackEnabled ? ' sc-list sc-column sc-glass' : ' sc-glass'
   }`;
   const studListRef = useStackingCards<HTMLUListElement>({
     enabled: stackEnabled,
-    focus: true,
     listKey: `${activeAccount ?? ''}|${studTab}`,
   });
   const motherListRef = useStackingCards<HTMLDivElement>({
     enabled: stackEnabled,
-    focus: true,
     listKey: `${activeAccount ?? ''}|${motherTab}`,
   });
   /** 首屏 stagger：切账号 / 页签时重播当前首屏；滚动懒追加的后续配窝卡不重播 */

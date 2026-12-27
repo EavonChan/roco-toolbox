@@ -556,18 +556,15 @@ describe('index.css 材质 / 动效 / 按压 / 骨架 / 转场静态契约', () 
     );
   });
 
-  test('堆叠吸附过渡：吃 stackCards 写入的 --sc-snap-ms（回退 220ms），soft 保留 176ms，只有 off 才 none', () => {
-    const snap = blockOf(indexCss, '.sc-list.sc-focus > *');
-    expect(snap.trim()).toBe('transition: transform var(--sc-snap-ms, 220ms) cubic-bezier(0.22, 1, 0.36, 1);');
-    // 不再写死 420ms
-    expect(indexCss).not.toMatch(/transform 420ms/);
-    // 系统 reduce 不再直接压成 none（系统 reduce 时有效档是 soft，仍保留 176ms 吸附）
-    expect(indexCss).not.toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.sc-list\.sc-focus > \* \{ transition: none; \}/);
-    // 关闭档（含系统 reduce + 用户选关闭）才 none
-    expect(blockOf(indexCss, "html[data-motion='off'] .sc-list.sc-focus > *").trim()).toBe('transition: none;');
-    // 新卡首帧禁过渡保留
-    expect(blockOf(indexCss, '.sc-list.sc-focus > [data-sc-fresh="true"]').trim()).toBe('transition: none !important;');
-    // 与 stackCards 写入的动效档时长一致（220 / 176 / 1）
+  test('配窝卡只在堆叠模式下使用玻璃外壳，移除旧吸顶与滚动过渡', () => {
+    const rules = indexCss.match(/[^{}]*\.sc-list[^{}]*\{[^{}]*\}/g)?.join('\n') ?? '';
+    expect(rules).not.toMatch(/position:\s*sticky|--sc-snap-ms|data-sc-role/);
+    expect(rules).toMatch(/border-radius:\s*28px/);
+    expect(rules).toMatch(/backdrop-filter:/);
+    expect(rules).toMatch(/box-shadow:/);
+    expect(rules).toContain('editorial');
+    expect(rules).toContain('doorline');
+    // 共用主题 token 仍兼容原动效档。
     expect(indexCss).toMatch(/--mo-stack: 220ms;/);
     expect(blockOf(indexCss, "html[data-motion='soft']")).toMatch(/--mo-stack: 176ms;/);
     expect(blockOf(indexCss, "html[data-motion='off']")).toMatch(/--mo-stack: 1ms;/);

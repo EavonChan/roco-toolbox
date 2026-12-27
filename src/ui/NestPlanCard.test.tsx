@@ -207,7 +207,7 @@ describe('配窝卡布局 · 平铺/堆叠（竖屏列表）', () => {
     screen.getByTestId('mother-high-list'),
   ];
 
-  test('默认平铺：两处列表不挂 sc-list / sc-focus，保留 sc-glass，无控制器标记；页签条上没有布局开关', () => {
+  test('默认平铺：两处列表不挂 sc-list，保留 sc-glass，无堆叠层标记；页签条上没有布局开关', () => {
     renderBoth();
     expect(screen.getByTestId('mother-high')).toBeInTheDocument();
     expect(screen.getByTestId('mother-high-list').parentElement).toBe(
@@ -222,16 +222,16 @@ describe('配窝卡布局 · 平铺/堆叠（竖屏列表）', () => {
       expect(list.className).not.toContain('sc-list');
       expect(list.className).not.toContain('sc-focus');
       expect(list.className).toContain('sc-glass');
-      expect(list.querySelectorAll('[data-sc-role]')).toHaveLength(0);
+      expect(list.querySelectorAll('[data-sc-layer]')).toHaveLength(0);
     }
   });
 
-  test('切堆叠后种公 / 母本两处列表 class 生效并持久；重新挂载保持；切回平铺清除 class 且 [data-sc-role] 清空', () => {
+  test('切堆叠后种公 / 母本两处列表 class 生效并持久；重新挂载保持；切回平铺清除 class 且 [data-sc-layer] 清空', () => {
     const view = renderBoth();
     act(() => setNestCardLayout('stack'));
     for (const list of layoutLists()) {
       expect(list.className).toContain('sc-list');
-      expect(list.className).toContain('sc-focus');
+      expect(list.className).not.toContain('sc-focus');
       expect(list.className).toContain('sc-glass');
     }
     expect(localStorage.getItem(NEST_CARD_LAYOUT_STORAGE_KEY)).toBe('"stack"');
@@ -241,7 +241,7 @@ describe('配窝卡布局 · 平铺/堆叠（竖屏列表）', () => {
     renderBoth();
     for (const list of layoutLists()) {
       expect(list.className).toContain('sc-list');
-      expect(list.className).toContain('sc-focus');
+      expect(list.className).not.toContain('sc-focus');
       expect(list.className).toContain('sc-glass');
     }
     // 切回平铺：两处同步关闭堆叠，列表卸掉堆叠 class 并还原控制器写入的行内标记
@@ -250,7 +250,7 @@ describe('配窝卡布局 · 平铺/堆叠（竖屏列表）', () => {
       expect(list.className).not.toContain('sc-list');
       expect(list.className).not.toContain('sc-focus');
       expect(list.className).toContain('sc-glass');
-      expect(list.querySelectorAll('[data-sc-role]')).toHaveLength(0);
+      expect(list.querySelectorAll('[data-sc-layer]')).toHaveLength(0);
     }
     expect(localStorage.getItem(NEST_CARD_LAYOUT_STORAGE_KEY)).toBe('"flat"');
   });
@@ -261,14 +261,14 @@ describe('配窝卡布局 · 平铺/堆叠（竖屏列表）', () => {
     fireEvent.click(screen.getByTestId('stud-tab-duo'));
     expect(screen.getByTestId('stud-duo-card')).toBeInTheDocument();
     expect(screen.getByTestId('breed-list').className).toContain('sc-list');
-    expect(screen.getByTestId('breed-list').className).toContain('sc-focus');
+    expect(screen.getByTestId('breed-list').className).not.toContain('sc-focus');
 
     fireEvent.click(screen.getByTestId('mother-tab-duo'));
     expect(screen.getByTestId('mother-duo')).toBeInTheDocument();
     const duo = screen.getByTestId('mother-duo');
     expect(duo.className).not.toContain('sc-list');
     expect(duo.className).not.toContain('sc-focus');
-    expect(duo.querySelectorAll('[data-sc-role]')).toHaveLength(0);
+    expect(duo.querySelectorAll('[data-sc-layer]')).toHaveLength(0);
     expect(screen.queryByTestId('mother-high-list')).toBeNull();
 
     fireEvent.click(screen.getByTestId('mother-tab-high'));
@@ -283,7 +283,7 @@ describe('配窝卡布局 · 平铺/堆叠（竖屏列表）', () => {
     expect(breedList.className).not.toContain('sc-list');
     expect(breedList.className).not.toContain('sc-focus');
     expect(breedList.className).not.toContain('sc-glass');
-    expect(breedList.querySelectorAll('[data-sc-role]')).toHaveLength(0);
+    expect(breedList.querySelectorAll('[data-sc-layer]')).toHaveLength(0);
     const motherHigh = screen.getByTestId('mother-high');
     expect(screen.queryByTestId('mother-high-list')).toBeNull();
     expect(within(motherHigh).getAllByTestId('mother-pairing').length).toBeGreaterThan(0);
@@ -295,7 +295,7 @@ describe('配窝卡布局 · 平铺/堆叠（竖屏列表）', () => {
     renderBoth();
     for (const list of layoutLists()) {
       expect(list.className).toContain('sc-list');
-      expect(list.className).toContain('sc-focus');
+      expect(list.className).not.toContain('sc-focus');
       expect(list.className).toContain('sc-glass');
     }
   });

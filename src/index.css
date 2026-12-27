@@ -56,60 +56,59 @@ html[data-motion='off'] {
   --mo-stagger-dur: 1ms;
 }
 
-/* ==========================================================================
-   卡片滚动堆叠（Stacking cards，2026-12-18）
-   配合 src/ui/primitives/stackCards.ts：给纵向卡片列表加 class="sc-list"，
-   每张卡是它的直接子元素。卡 position:sticky、按上边缩放（transform-origin 在上边，
-   缩放不改变卡的上边位置）。脚本按第几张写错开的 top（露边默认 16px），并用标准 `transform: scale()`
-   写缩放（不依赖较新的独立 scale 属性，老 WebView 也能缩）。
-   - 默认模式：按被盖住程度缩到 scale。
-   - 焦点模式（sc-focus）：中间卡放大到 1.03 倍（最大）并带唯一阴影，上下每远一层左右各内缩 3px。
-
-   没有脚本时：每张卡都贴在 --sc-top（默认 24px），照样一张盖一张，内容完整可见。
-   列表的祖先不能有 overflow:hidden，否则 sticky 失效。
-   默认值写在 :where() 里（不占优先级）：网站自己在 .sc-list 上改 --sc-top 也生效。
-   ========================================================================== */
-:where(.sc-list) {
-  --sc-top: 24px;
+/* 配窝卡底部堆叠：保留原网格与卡宽，只有堆叠布局使用玻璃外壳。 */
+.sc-list:not(.sc-column) {
+  row-gap: 8px !important;
 }
-.sc-list > * {
-  position: sticky;
-  top: var(--sc-top);
-  transform-origin: 50% 0;
+/* 收起右栏的宽屏网格已有 1.5 倍 zoom，6px 实际显示为 9px。 */
+@media (orientation: landscape) and (min-width: 1200px) and (min-height: 601px) {
+  main[data-testid="dashboard-page"][data-left-collapsed="true"] .dashboard-narrow-scroll .sc-list {
+    row-gap: 6px !important;
+  }
 }
-/* 焦点模式：滚动到堆叠位的卡（role=stack）才 sticky 并按槽位错开；
-   中间卡下方的卡（role=below）不堆叠——留在正常文档流、不吸顶；
-   超过堆叠上限的旧卡（role=hidden）隐藏但仍占原来的文档流高度，页面不跳。 */
-.sc-list > [data-sc-role="below"],
-.sc-list > [data-sc-role="hidden"] {
-  position: relative;
-  top: auto;
+.sc-list.sc-column > li + li {
+  margin-top: 8px;
 }
-.sc-list > [data-sc-role="hidden"] {
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
+.sc-list.sc-glass {
+  isolation: isolate;
+  --sc-glass-base: rgba(255, 255, 255, .74);
+  --sc-glass-fallback: rgba(255, 255, 255, .94);
+  --sc-glass-edge: rgba(255, 255, 255, .78);
 }
-/* 焦点模式换层时平滑过渡：只过渡 transform（控制器写的是标准 transform: scale()）。
-   top 槽位不做过渡：超出上限的卡立即隐藏、其余卡立即落位，快速上滑时不会残留「让位卡」慢慢消失；
-   新卡 data-sc-fresh 首帧无过渡；吸附时长吃 stackCards.ts 写入的 --sc-snap-ms（随动效档 220/176/1ms），
-   没写时回退 220ms。系统「减少动态效果」下有效档是 soft（data-motion=soft），仍保留 176ms 吸附；
-   只有关闭档（data-motion=off，含系统 reduce + 用户选关闭）才 transition: none。 */
-.sc-list.sc-focus > * {
-  transition: transform var(--sc-snap-ms, 220ms) cubic-bezier(0.22, 1, 0.36, 1);
+:root[data-theme='editorial'] .sc-list.sc-glass {
+  --sc-glass-base: rgba(29, 26, 22, .78);
+  --sc-glass-fallback: rgba(29, 26, 22, .95);
+  --sc-glass-edge: rgba(255, 241, 213, .26);
 }
-/* 当前中间卡也按自己的槽位 sticky 吸住：绝不忽略槽位导致滚到堆叠区底部还从下面穿过去。
-   （之前为防钉顶闪一下写的 top:auto 已去掉；换帧一致性由 scroll 同步更新 + z-index 层级保证。） */
-/* 层叠顺序锁死堆叠区：已入堆的卡（role=stack）永远在最上面（z=2）；
-   中间卡和下方未堆叠卡（below）在下面（z=1 / 0）。快速上滑换帧前即使旧 active / below 卡
-   先滑进了堆叠区，也只能从堆叠卡下面经过，不会覆盖在堆叠卡上闪现。 */
-.sc-list.sc-focus > * { z-index: 0; }
-.sc-list.sc-focus > [data-sc-role="stack"] { z-index: 1; }
-/* 中间卡在最前（z=2），盖住身后旧卡的下半部分，只露出每层 16px 的上边 */
-.sc-list.sc-focus > [data-sc-role="stack"][data-sc-active="true"] { z-index: 2; }
-/* 新追加 / 重新露出的卡先禁用一帧过渡，直接落在目标尺寸，避免从原尺寸闪一下 */
-.sc-list.sc-focus > [data-sc-fresh="true"] { transition: none !important; }
-html[data-motion='off'] .sc-list.sc-focus > * { transition: none; }
+:root[data-theme='doorline'] .sc-list.sc-glass {
+  --sc-glass-base: rgba(13, 23, 48, .78);
+  --sc-glass-fallback: rgba(13, 23, 48, .95);
+  --sc-glass-edge: rgba(221, 243, 255, .28);
+}
+.sc-list.sc-glass > li {
+  border-radius: 28px;
+  background: var(--sc-glass-fallback) !important;
+  /* 内描边不挤压卡宽，保留左侧色条与已选环。 */
+  box-shadow: var(--tw-ring-shadow, 0 0 transparent),
+    inset 0 0 0 1px var(--sc-glass-edge),
+    0 2px 6px rgba(0, 0, 0, .05), 0 8px 24px rgba(0, 0, 0, .12);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sc-list.sc-glass > li {
+    background: var(--sc-glass-base) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    backdrop-filter: saturate(180%) blur(18px);
+  }
+}
+.sc-list > li[data-sc-layer] {
+  transform-origin: center bottom;
+}
+/* 系统 reduce 映射为 soft。弹簧由 rAF 驱动，停播时也不能让全局过渡接管变换。 */
+.sc-list > li[data-sc-layer],
+html[data-motion='off'] .sc-list > li,
+html[data-motion='soft'] .sc-list > li {
+  transition: none !important;
+}
 
 /* 液态玻璃主题变量：浅色档用白色半透明；暗色档（暗黑刊物 / 光门夜演）换成深色玻璃 + 主题墨色高光，
    避免暗色画风里白光板过亮、文字发灰看不清。 */
@@ -3307,10 +3306,6 @@ html[data-motion-off~='collapse'] .roco-collapse-body {
   transition: none;
   transform: none;
 }
-html[data-motion-off~='stack'] .sc-list.sc-focus > * {
-  transition: none;
-}
-
 /* ==========================================================================
    搜索栏平滑展开（2026-12-18，方案 docs/方案/搜索栏平滑展开-方案-2026-12-18.md）
    基线即最终态：这里只声明锚点与合成提示，不设 opacity/transform 的初始值，
