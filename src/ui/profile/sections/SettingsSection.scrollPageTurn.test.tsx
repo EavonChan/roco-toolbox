@@ -57,8 +57,8 @@ describe('更多与设置 · 翻页效果三选一（动效弹窗内）', () => 
       'page-turn-option-off',
     ]);
     expect(scroll).toHaveTextContent('滚动翻页');
-    // AC-HP-08 横向翻页文案：滚动翻页说明为「左右滑动翻页，卡片逐张翻转」
-    expect(scroll).toHaveTextContent('左右滑动翻页，卡片逐张翻转');
+    // AC-HP-08 横向翻页文案：滚动翻页说明为「左右滑动翻页，整页轻量滑入过渡」
+    expect(scroll).toHaveTextContent('左右滑动翻页，整页轻量滑入过渡');
     expect(scroll.textContent).not.toContain('上下滑动');
     expect(blinds).toHaveTextContent('百叶切换');
     expect(off).toHaveTextContent('关闭');

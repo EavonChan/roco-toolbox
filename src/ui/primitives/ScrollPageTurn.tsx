@@ -30,7 +30,7 @@ export interface ScrollPageTurnProps {
   shade?: number;
   /** 透传到每个翻页页容器的 data-testid。 */
   pageTestId?: string;
-  /** 卡片级翻转的槽位选择器（默认普通网格与标准卡网格的直接子项）。 */
+  /** 兼容保留：旧逐卡翻转槽位选择器；整页轻量过渡不再克隆卡片。 */
   flipItemSelector?: string;
 }
 
@@ -41,32 +41,21 @@ export interface ScrollPageTurnHandle {
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const INTERACTIVE_SELECTOR = 'a, button, input, textarea, select, [contenteditable]';
-const DEFAULT_FLIP_ITEM_SELECTOR = '.sim-page-grid > *, .sim-standard-grid > *';
-const FLIP_DURATION = 420;
-const FLIP_STAGGER = 24;
-const FLIP_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
+const TURN_DURATION = 220;
+const TURN_DISTANCE = 24;
+const TURN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-/** 卡片翻转关键帧：前进（下一页）0 → -180°，后退（上一页）0 → +180°。 */
-function flipKeyframes(dir: 1 | -1): Keyframe[] {
+/** 整页轻量过渡关键帧：前进从右侧轻滑入、后退从左侧轻滑入，仅 transform + opacity。 */
+function turnKeyframes(direction: 1 | -1): Keyframe[] {
   return [
-    { transform: 'perspective(1000px) rotateY(0deg)' },
-    { transform: `perspective(1000px) rotateY(${dir * 180}deg)` },
+    { opacity: 0, transform: `translate3d(${direction * TURN_DISTANCE}px, 0px, 0px)` },
+    { opacity: 1, transform: 'translate3d(0px, 0px, 0px)' },
   ];
 }
 
-interface FlipSlot {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  oldEl: HTMLElement;
-  newEl: HTMLElement;
-}
-
-interface ActiveFlipRun {
-  layer: HTMLElement;
-  animations: Animation[];
-  front: HTMLElement | null;
+interface ActiveTurnRun {
+  animation: Animation;
+  front: HTMLElement;
   timer: number | null;
   disposed: boolean;
 }
@@ -85,7 +74,7 @@ function readReducedMotion(): boolean {
   }
 }
 
-/** prefers-reduced-motion: reduce 或 html[data-motion='off'] 任一命中即跳过卡片翻转。 */
+/** prefers-reduced-motion: reduce 或 html[data-motion='off'] 任一命中即跳过整页过渡。 */
 function readMotionDisabled(): boolean {
   try {
     if (typeof document !== 'undefined') {
@@ -99,15 +88,16 @@ function readMotionDisabled(): boolean {
   return readReducedMotion();
 }
 
-function disposeFlipRun(run: ActiveFlipRun): void {
+function disposeTurnRun(run: ActiveTurnRun): void {
   if (run.disposed) return;
   run.disposed = true;
-  for (const animation of run.animations) {
-    try {
-      animation.cancel();
-    } catch {
-      /* 动画已不可取消时忽略 */
+  try {
+    if (run.animation.finished && typeof run.animation.finished.catch === 'function') {
+      run.animation.finished.catch(() => undefined);
     }
+    run.animation.cancel();
+  } catch {
+    /* 动画已不可取消时忽略 */
   }
   if (run.timer !== null) {
     try {
@@ -118,71 +108,18 @@ function disposeFlipRun(run: ActiveFlipRun): void {
     run.timer = null;
   }
   try {
-    run.layer.remove();
+    run.front.removeAttribute('data-turning');
   } catch {
-    /* 已脱离 DOM 时忽略 */
+    /* 节点已卸载时忽略 */
   }
-  if (run.front) {
-    try {
-      run.front.removeAttribute('data-flipping');
-    } catch {
-      /* 节点已卸载时忽略 */
-    }
-  }
-}
-
-/** 克隆槽位卡片并隔离交互/测试标识：去掉 id、data-testid、autofocus，设为 aria-hidden + inert + 不可点击。 */
-function isolateClone(source: HTMLElement): HTMLElement {
-  const clone = source.cloneNode(true) as HTMLElement;
-  const strip = (node: Element) => {
-    node.removeAttribute('id');
-    node.removeAttribute('data-testid');
-    node.removeAttribute('autofocus');
-  };
-  strip(clone);
-  clone.querySelectorAll('[id], [data-testid], [autofocus]').forEach(strip);
-  clone.setAttribute('aria-hidden', 'true');
-  clone.setAttribute('inert', '');
-  if (clone.style) {
-    clone.style.pointerEvents = 'none';
-    clone.style.margin = '0px';
-    clone.style.maxWidth = 'none';
-    clone.style.width = '100%';
-    clone.style.height = '100%';
-    clone.style.boxSizing = 'border-box';
-  }
-  return clone;
-}
-
-function createFlipFace(doc: Document, className: string): HTMLElement {
-  const face = doc.createElement('div');
-  face.className = className;
-  face.setAttribute('aria-hidden', 'true');
-  face.setAttribute('inert', '');
-  face.style.position = 'absolute';
-  face.style.top = '0px';
-  face.style.left = '0px';
-  face.style.width = '100%';
-  face.style.height = '100%';
-  face.style.margin = '0px';
-  face.style.maxWidth = 'none';
-  face.style.pointerEvents = 'none';
-  face.style.backfaceVisibility = 'hidden';
-  face.style.setProperty('-webkit-backface-visibility', 'hidden');
-  return face;
-}
-
-function readBox(rect: DOMRect): { left: number; top: number; width: number; height: number } {
-  const width = rect.width || rect.right - rect.left;
-  const height = rect.height || rect.bottom - rect.top;
-  return { left: rect.left, top: rect.top, width, height };
 }
 
 /**
- * 滚动翻页原语（横向）：sticky 页横向排在轨道里，左右滚动位置决定当前页（过半页即切换）。
+ * 滚动翻页原语（横向，2026-12-27 轻量化）：
+ * sticky 页横向排在轨道里，左右滚动位置决定当前页（过半页即切换）。
  * 渐进接管：clientWidth <= 0 或 pages < 2 时只渲染当前页；测得宽度后加 .is-ready 渲染轨道与全部页。
- * 切页时仅当前页可读可聚焦；普通动态下在 active page 内建覆盖层，让每个卡片槽位各自绕自身中心 3D 翻转
- * （前进旧卡正面 → 新卡背面 -180°；后退新卡正面 → 旧卡背面 +180°），不做任何整页旋转或整页压暗。
+ * 切页时仅当前页可读可聚焦；普通动态下对 active page 的 .scroll-page-turn__front 播一次
+ * 220ms transform + opacity 整页轻量过渡（不克隆卡片 DOM、不逐张测量 getBoundingClientRect）。
  */
 export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnProps>(
   function ScrollPageTurn(
@@ -194,7 +131,6 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
       className,
       ariaLabel,
       pageTestId,
-      flipItemSelector,
     },
     ref,
   ) {
@@ -215,14 +151,11 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
     const lastIndexRef = useRef(activeIndex);
     const onIndexChangeRef = useRef(onIndexChange);
     onIndexChangeRef.current = onIndexChange;
-    const flipItemSelectorRef = useRef(flipItemSelector);
-    flipItemSelectorRef.current = flipItemSelector;
     const wasReadyRef = useRef(false);
-    const activeFlipRef = useRef<ActiveFlipRun | null>(null);
+    const activeTurnRef = useRef<ActiveTurnRun | null>(null);
 
     const currentPageWidth = useCallback((): number => {
-      const el = scrollRef.current;
-      return el?.clientWidth || widthRef.current || 1;
+      return widthRef.current || scrollRef.current?.clientWidth || 1;
     }, []);
 
     const computeIndex = useCallback((): number => {
@@ -232,218 +165,113 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
       return clamp(Math.round(el.scrollLeft / currentPageWidth()), 0, count - 1);
     }, [currentPageWidth]);
 
-    /** 立即结束并清理当前卡片翻转：取消动画、移除覆盖层、恢复真实新页可见。 */
-    const clearFlip = useCallback(() => {
-      const run = activeFlipRef.current;
+    /** 立即结束并清理当前整页过渡：取消动画并去掉 will-change 标记。 */
+    const clearTurn = useCallback(() => {
+      const run = activeTurnRef.current;
       if (!run) return;
-      activeFlipRef.current = null;
-      disposeFlipRun(run);
+      activeTurnRef.current = null;
+      disposeTurnRun(run);
     }, []);
 
-    /** 仅当前页 is-active 可见可读可聚焦，其余 inert + aria-hidden + CSS 隐藏；同时清掉旧整页样式。 */
+    /** 仅当前页 is-active 可见可读可聚焦，其余 inert + aria-hidden；状态未变时不写 DOM。 */
     const commitActive = useCallback((index: number) => {
       const list = pageRefs.current;
       const count = pagesCountRef.current;
       for (let i = 0; i < count; i += 1) {
         const page = list[i];
         if (!page) continue;
-        if (page.style.transform) page.style.transform = '';
-        page.style.removeProperty('--spt-dim');
-        page.classList.remove('is-turned');
         if (i === index) {
-          page.classList.add('is-active');
-          page.removeAttribute('inert');
-          page.removeAttribute('aria-hidden');
+          if (!page.classList.contains('is-active')) page.classList.add('is-active');
+          if (page.hasAttribute('inert')) page.removeAttribute('inert');
+          if (page.hasAttribute('aria-hidden')) page.removeAttribute('aria-hidden');
         } else {
-          page.classList.remove('is-active');
-          page.setAttribute('inert', '');
-          page.setAttribute('aria-hidden', 'true');
+          if (page.classList.contains('is-active')) page.classList.remove('is-active');
+          if (!page.hasAttribute('inert')) page.setAttribute('inert', '');
+          if (page.getAttribute('aria-hidden') !== 'true') page.setAttribute('aria-hidden', 'true');
         }
       }
     }, []);
 
-    const startFlip = useCallback(
+    const startTurn = useCallback(
       (oldIndex: number, newIndex: number, list: Array<HTMLDivElement | null>) => {
-        const oldPage = list[oldIndex];
         const newPage = list[newIndex];
-        // 方向感知：前进（新页序号更大）向前翻 -180°；后退反向翻 +180°。
-        const dir: 1 | -1 = newIndex > oldIndex ? -1 : 1;
-        const keyframes = flipKeyframes(dir);
+        const direction: 1 | -1 = newIndex > oldIndex ? 1 : -1;
 
-        // 1) 在切换可见性之前测量旧页/新页槽位，保证旧页 inert/隐藏后仍拿到正确位置。
-        const slots: FlipSlot[] = [];
-        let canFlip = Boolean(oldPage && newPage);
-        if (canFlip && oldPage && newPage) {
-          const selector = flipItemSelectorRef.current || DEFAULT_FLIP_ITEM_SELECTOR;
-          let oldItems: HTMLElement[] = [];
-          let newItems: HTMLElement[] = [];
-          try {
-            oldItems = Array.from(oldPage.querySelectorAll<HTMLElement>(selector));
-            newItems = Array.from(newPage.querySelectorAll<HTMLElement>(selector));
-          } catch {
-            canFlip = false;
-          }
-          if (canFlip) {
-            const oldPageBox = readBox(oldPage.getBoundingClientRect());
-            const newPageBox = readBox(newPage.getBoundingClientRect());
-            const slotCount = Math.min(oldItems.length, newItems.length);
-            if (slotCount === 0) canFlip = false;
-            for (let k = 0; k < slotCount && canFlip; k += 1) {
-              const oldBox = readBox(oldItems[k].getBoundingClientRect());
-              const newBox = readBox(newItems[k].getBoundingClientRect());
-              if (
-                oldPageBox.width <= 0 ||
-                oldPageBox.height <= 0 ||
-                oldBox.width <= 0 ||
-                oldBox.height <= 0 ||
-                newBox.width <= 0 ||
-                newBox.height <= 0 ||
-                newPageBox.width <= 0 ||
-                newPageBox.height <= 0
-              ) {
-                canFlip = false;
-                break;
-              }
-              slots.push({
-                left: newBox.left - newPageBox.left,
-                top: newBox.top - newPageBox.top,
-                width: newBox.width,
-                height: newBox.height,
-                oldEl: oldItems[k],
-                newEl: newItems[k],
-              });
-            }
-          }
-        }
-        const hasAnimate =
-          Boolean(newPage) &&
-          typeof (newPage as unknown as { animate?: unknown }).animate === 'function' &&
-          typeof Element !== 'undefined' &&
-          typeof (Element.prototype as unknown as { animate?: unknown }).animate === 'function';
-
-        // 2) 先清理上一轮（快速连续切页不残留），再提交当前页可见性。
-        clearFlip();
+        // 快速连续切页：先清理上一轮过渡，再提交当前页可见性。
+        clearTurn();
         commitActive(newIndex);
-        if (!canFlip || !hasAnimate || !newPage) return;
+        if (!newPage) return;
 
-        // 3) 构建逐槽位卡片翻转覆盖层（挂在 active page 内）。
-        const doc = newPage.ownerDocument || document;
-        const layer = doc.createElement('div');
-        layer.className = 'scroll-card-flip-layer';
-        layer.setAttribute('aria-hidden', 'true');
-        layer.style.position = 'absolute';
-        layer.style.inset = '0';
-        layer.style.zIndex = '60';
-        layer.style.pointerEvents = 'none';
-
-        const inners: HTMLElement[] = [];
-        for (let k = 0; k < slots.length; k += 1) {
-          const slot = slots[k];
-          const flip = doc.createElement('div');
-          flip.className = 'scroll-card-flip';
-          flip.setAttribute('aria-hidden', 'true');
-          flip.style.position = 'absolute';
-          flip.style.left = `${slot.left}px`;
-          flip.style.top = `${slot.top}px`;
-          flip.style.width = `${slot.width}px`;
-          flip.style.height = `${slot.height}px`;
-          flip.style.perspective = '1000px';
-          flip.style.pointerEvents = 'none';
-          flip.style.zIndex = '10';
-
-          const inner = doc.createElement('div');
-          inner.className = 'scroll-card-flip__inner';
-          inner.style.width = '100%';
-          inner.style.height = '100%';
-          inner.style.transformStyle = 'preserve-3d';
-          inner.style.setProperty('--spt-flip-delay', `${k * FLIP_STAGGER}ms`);
-          inner.style.setProperty('--spt-flip-end', `${dir * 180}deg`);
-
-          const front = createFlipFace(doc, 'scroll-card-flip__face scroll-card-flip__face--front');
-          front.style.backfaceVisibility = 'hidden';
-          front.appendChild(isolateClone(slot.oldEl));
-
-          const back = createFlipFace(doc, 'scroll-card-flip__face scroll-card-flip__face--back');
-          back.style.backfaceVisibility = 'hidden';
-          back.style.transform = 'rotateY(180deg)';
-          back.appendChild(isolateClone(slot.newEl));
-
-          inner.appendChild(front);
-          inner.appendChild(back);
-          flip.appendChild(inner);
-          layer.appendChild(flip);
-          inners.push(inner);
-        }
-
-        const newFront = newPage.querySelector<HTMLElement>('.scroll-page-turn__front');
-        newPage.appendChild(layer);
-        if (newFront) newFront.setAttribute('data-flipping', 'true');
-
-        const run: ActiveFlipRun = {
-          layer,
-          animations: [],
-          front: newFront,
-          timer: null,
-          disposed: false,
-        };
-
-        // 4) WAAPI 逐槽位启动：perspective(1000px) + rotateY 0 → dir*180，420ms，延迟 k*24ms。
-        let failed = false;
-        try {
-          for (let k = 0; k < inners.length; k += 1) {
-            const animation = inners[k].animate(keyframes, {
-              duration: FLIP_DURATION,
-              delay: k * FLIP_STAGGER,
-              easing: FLIP_EASING,
-              fill: 'both',
-            });
-            if (!animation || !animation.finished) {
-              failed = true;
-              break;
-            }
-            run.animations.push(animation);
-          }
-        } catch {
-          failed = true;
-        }
-        if (failed || run.animations.length === 0) {
-          disposeFlipRun(run);
+        const front = newPage.querySelector<HTMLElement>('.scroll-page-turn__front');
+        if (
+          !front ||
+          typeof front.animate !== 'function' ||
+          typeof Element === 'undefined' ||
+          typeof (Element.prototype as unknown as { animate?: unknown }).animate !== 'function'
+        ) {
           return;
         }
 
-        // 5) 登记为本轮；全部 finished 后收尾；另有兜底超时避免动画 promise 不落地时残留。
-        activeFlipRef.current = run;
+        let animation: Animation;
         try {
-          run.timer = window.setTimeout(
-            () => {
-              if (activeFlipRef.current === run) clearFlip();
-            },
-            FLIP_DURATION + Math.max(0, inners.length - 1) * FLIP_STAGGER + 240,
-          );
+          front.setAttribute('data-turning', 'true');
+          animation = front.animate(turnKeyframes(direction), {
+            duration: TURN_DURATION,
+            easing: TURN_EASING,
+            fill: 'both',
+          });
+        } catch {
+          try {
+            front.removeAttribute('data-turning');
+          } catch {
+            /* 节点已卸载时忽略 */
+          }
+          return;
+        }
+
+        if (!animation || !animation.finished) {
+          try {
+            animation?.cancel();
+          } catch {
+            /* 忽略 */
+          }
+          try {
+            front.removeAttribute('data-turning');
+          } catch {
+            /* 忽略 */
+          }
+          return;
+        }
+
+        const run: ActiveTurnRun = {
+          animation,
+          front,
+          timer: null,
+          disposed: false,
+        };
+        activeTurnRef.current = run;
+        try {
+          run.timer = window.setTimeout(() => {
+            if (activeTurnRef.current === run) clearTurn();
+          }, TURN_DURATION + 160);
         } catch {
           run.timer = null;
         }
-        Promise.all(
-          run.animations.map((animation) => {
-            try {
-              return Promise.resolve(animation.finished).catch(() => undefined);
-            } catch {
-              return Promise.resolve();
-            }
-          }),
-        ).then(() => {
-          if (activeFlipRef.current === run) clearFlip();
-        });
+        Promise.resolve(animation.finished)
+          .catch(() => undefined)
+          .then(() => {
+            if (activeTurnRef.current === run) clearTurn();
+          });
       },
-      [clearFlip, commitActive],
+      [clearTurn, commitActive],
     );
 
     /**
-     * 从 scrollLeft / clientWidth 现算当前页并写 DOM：
+     * 从 scrollLeft / 页宽现算当前页并写 DOM：
      * - 过半页切页：index = clamp(Math.round(scrollLeft / pageWidth), 0, n - 1)；
-     * - 页容器无整页 transform/压暗，仅当前页 is-active 可见可读可聚焦，其余 inert + aria-hidden；
-     * - 普通动态且页码变化时启动逐卡片翻转（前进 -180° / 后退 +180°）；减少动态或 data-motion=off 时跳过覆盖层/动画立即提交；
-     * - 页码变化时回调 onIndexChange。
+     * - 页码未变化时只做无写入的状态校验，不触发重排；
+     * - 普通动态且页码变化时对 active page 播一次整页轻量过渡（前进从右 / 后退从左）；
+     * - 减少动态或 data-motion=off 直接提交；页码变化时回调 onIndexChange。
      */
     const update = useCallback(() => {
       const el = scrollRef.current;
@@ -454,24 +282,22 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
       const list = pageRefs.current;
       const index = clamp(Math.round(left / w), 0, count - 1);
       const prev = lastIndexRef.current;
-      const changed = index !== prev;
-      const reduce = readMotionDisabled();
-
-      if (changed) {
-        lastIndexRef.current = index;
-        if (!reduce && prev >= 0 && prev < count && prev !== index) {
-          startFlip(prev, index, list);
-        } else {
-          clearFlip();
-          commitActive(index);
-        }
-        onIndexChangeRef.current?.(index);
+      if (index === prev) {
+        if (activeTurnRef.current && readMotionDisabled()) clearTurn();
+        commitActive(index);
         return;
       }
 
-      if (reduce) clearFlip();
-      commitActive(index);
-    }, [clearFlip, commitActive, currentPageWidth, startFlip]);
+      const reduce = readMotionDisabled();
+      lastIndexRef.current = index;
+      if (!reduce && prev >= 0 && prev < count) {
+        startTurn(prev, index, list);
+      } else {
+        clearTurn();
+        commitActive(index);
+      }
+      onIndexChangeRef.current?.(index);
+    }, [clearTurn, commitActive, currentPageWidth, startTurn]);
 
     const goTo = useCallback(
       (requested: number): boolean => {
@@ -537,7 +363,7 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
       if (!el) return;
       if (!ready) {
         wasReadyRef.current = false;
-        clearFlip();
+        clearTurn();
         lastIndexRef.current = activeIndexRef.current;
         return;
       }
@@ -552,11 +378,11 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
         el.scrollLeft = current * w;
       }
       update();
-    }, [clearFlip, n, ready, update, width]);
+    }, [clearTurn, n, ready, update, width]);
 
-    // resetKey 变化：清理当前翻转，横向回到最左并从 0 重新同步（强制回调一次 0）。
+    // resetKey 变化：清理当前过渡，横向回到最左并从 0 重新同步（强制回调一次 0）。
     useLayoutEffect(() => {
-      clearFlip();
+      clearTurn();
       const el = scrollRef.current;
       if (el) el.scrollLeft = 0;
       if (!readyRef.current) {
@@ -565,12 +391,12 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
       }
       lastIndexRef.current = -1;
       update();
-    }, [clearFlip, resetKey, update]);
+    }, [clearTurn, resetKey, update]);
 
-    // 卸载时清理覆盖层、取消动画与兜底计时器。
-    useEffect(() => () => clearFlip(), [clearFlip]);
+    // 卸载时清理过渡动画与兜底计时器。
+    useEffect(() => () => clearTurn(), [clearTurn]);
 
-    // 减少动态偏好变化时立即重算（命中时清理当前翻转）；兼容只有 addListener 的旧 matchMedia。
+    // 减少动态偏好变化时立即重算（命中时清理当前过渡）；兼容只有 addListener 的旧 matchMedia。
     useEffect(() => {
       if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
       let query: MediaQueryList;

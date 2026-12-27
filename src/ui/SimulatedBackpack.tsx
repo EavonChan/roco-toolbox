@@ -21,7 +21,12 @@ import { PetAvatar } from './PetAvatar';
 import { compactPetName } from './petNameLabel';
 import { formatPercent } from './formatPercent';
 import { useMyPetsFilters, type CardDetailMetric } from './myPetsFilterStore';
-import { readPageTurnMode, subscribePageTurn, type PageTurnMode } from './scrollPageTurnPreference';
+import {
+  readPageTurnMode,
+  setPageTurnMode,
+  subscribePageTurn,
+  type PageTurnMode,
+} from './scrollPageTurnPreference';
 import { buildSimBackpack, type SimBackpackPage } from './simBackpackLayout';
 import { useOwnedPets } from './useOwnedPets';
 import { useFirstScreenStagger } from './primitives/useStagger';
@@ -33,6 +38,19 @@ const PAGE_CHIP_LIMIT = 10;
 
 /** 底部左右各有一个 ±10 跳页（2026-11-30 用户口径）。 */
 const PAGE_JUMP = 10;
+
+/** 仿真背包头部快速切换：与「我的 → 设置 → 翻页效果」共用同一份偏好。 */
+const PAGE_TURN_LABELS: Record<PageTurnMode, string> = {
+  scroll: '滚动翻页',
+  blinds: '百叶切换',
+  off: '关闭',
+};
+const PAGE_TURN_CYCLE: readonly PageTurnMode[] = ['scroll', 'blinds', 'off'];
+
+function nextPageTurnMode(current: PageTurnMode): PageTurnMode {
+  const index = PAGE_TURN_CYCLE.indexOf(current);
+  return PAGE_TURN_CYCLE[(index + 1) % PAGE_TURN_CYCLE.length];
+}
 
 /**
  * 固定位置的 stagger 宿主（只给第 0 页挂）：以 trigger 作 key 重挂，使首屏 stagger 在
@@ -157,7 +175,7 @@ export function SimulatedBackpackView({
   const [pageIndex, setPageIndex] = useState(0);
   /** 底部页号窗口的起点：只在当前页越界时滑动，点窗口内页码不动（2026-11-30 用户口径）。 */
   const [chipStart, setChipStart] = useState(0);
-  /** 翻页效果（我的 → 更多与设置 → 动效 → 翻页效果）：滚动翻页 / 百叶切换 / 关闭。 */
+  /** 翻页效果（仿真背包头部快速切换 / 我的 → 设置 → 动效 → 翻页效果）：滚动翻页 / 百叶切换 / 关闭。 */
   const [pageTurnMode, setPageTurnModeState] = useState<PageTurnMode>(() => readPageTurnMode());
   const scrollTurnRef = useRef<ScrollPageTurnHandle>(null);
   /** 第 0 页 stagger 网格节点；翻页时收尾其入场动画 */
@@ -178,8 +196,14 @@ export function SimulatedBackpackView({
     staggerResetKeyRef.current = activeAccount;
   }, [activeAccount]);
 
-  // 「翻页效果」偏好变化（设置里点选 / 其它标签页改动）时立即生效；卸载时取消订阅。
+  // 「翻页效果」偏好变化（头部快速切换 / 设置里点选 / 其它标签页改动）时立即生效；卸载时取消订阅。
   useEffect(() => subscribePageTurn(() => setPageTurnModeState(readPageTurnMode())), []);
+
+  const cyclePageTurnMode = useCallback(() => {
+    const next = nextPageTurnMode(readPageTurnMode());
+    setPageTurnMode(next);
+    setPageTurnModeState(next);
+  }, []);
 
   const activeBag = bags.find((bag) => bag.account === activeAccount);
   const pages = activeBag?.pages ?? [];
@@ -366,6 +390,19 @@ export function SimulatedBackpackView({
       data-page-turn={pageTurnMode}
       aria-label="仿真背包"
     >
+      <div className="sim-page-toolbar" data-testid="sim-backpack-toolbar">
+        <button
+          type="button"
+          className="sim-page-turn-toggle"
+          data-testid="sim-backpack-turn-toggle"
+          data-mode={pageTurnMode}
+          aria-label={`翻页效果：${PAGE_TURN_LABELS[pageTurnMode]}，点击切换`}
+          title="切换翻页效果（滚动翻页 / 百叶切换 / 关闭），与设置实时同步"
+          onClick={cyclePageTurnMode}
+        >
+          翻页效果：{PAGE_TURN_LABELS[pageTurnMode]}
+        </button>
+      </div>
       {!activePage ? (
         pageTurnMode === 'blinds' ? (
           <div className={scrollClassName}>
