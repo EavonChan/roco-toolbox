@@ -271,6 +271,25 @@ test('点「自产」只显示自产蛋，再点「全部」恢复', () => {
     .toEqual(allIds.sort());
 });
 
+test('异色蛋归入「特殊」页签并计入特殊角标', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('ordinary', { provenance: 'external' }),
+      egg('shiny-one', { kind: 'shiny', specialCategory: 'shiny', provenance: 'external' }),
+      egg('special-boss', { eggGameId: 3002, kind: 'special', specialCategory: 'boss', provenance: 'external' }),
+    ],
+  };
+  renderPage(state);
+  expect(screen.getByTestId('egg-store-tab-stock-special')).toHaveTextContent(/特殊\s*2/);
+
+  fireEvent.click(screen.getByTestId('egg-store-tab-stock-special'));
+  const ids = screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id'));
+  expect(ids).toHaveLength(2);
+  expect(ids).toEqual(expect.arrayContaining(['shiny-one', 'special-boss']));
+  expect(ids).not.toContain('ordinary');
+});
+
 /* ─────────── 选择亲本：筛选与两栏独立滚动（2026-12-12） ─────────── */
 
 test('选择亲本：按性格筛选只留对应母本，清除后恢复', () => {
@@ -1345,6 +1364,34 @@ test('AC-K5：折叠后组卡只显示头像 / 名字 / N颗，点开在下方�
   expect(screen.getAllByTestId('egg-stock-card').length).toBeGreaterThan(cardsBefore);
   fireEvent.click(screen.getAllByTestId('egg-stock-group')[0]);
   expect(screen.getAllByTestId('egg-stock-card').length).toBe(cardsBefore);
+});
+
+test('折叠同种蛋时异色蛋不与普通蛋同组，列表直接显示异色蛋图标', () => {
+  const state: EggWorkflowState = {
+    ...emptyEggWorkflow(),
+    eggs: [
+      egg('normal-a', { eggGameId: 3001, provenance: 'external' }),
+      egg('normal-b', { eggGameId: 3001, provenance: 'external' }),
+      egg('shiny-bite', {
+        eggGameId: 3001, kind: 'shiny', specialCategory: 'shiny',
+        itemConfId: 420056, provenance: 'external',
+      }),
+    ],
+  };
+  renderPage(state);
+  fireEvent.click(screen.getByTestId('egg-stock-tools-toggle'));
+
+  const group = screen.getByTestId('egg-stock-group');
+  expect(within(group).getByTestId('egg-stock-group-count')).toHaveTextContent('2颗');
+  expect(group.querySelector('img')?.getAttribute('src')).not.toContain('Item_420056.png');
+
+  const shinyCard = cardOf('shiny-bite');
+  const shinyArt = within(shinyCard).getByRole('img', { name: '圣剑侍从的蛋' });
+  expect(shinyArt).toHaveAttribute('src', 'https://wiki.biligame.com/nrc/Special:Redirect/file/Item_420056.png');
+
+  fireEvent.click(group);
+  expect(screen.getAllByTestId('egg-stock-card').map((card) => card.getAttribute('data-egg-id')).sort())
+    .toEqual(['normal-a', 'normal-b', 'shiny-bite'].sort());
 });
 
 /* ─────────── 待标注批量配对 + 手动指定父母（2026-12-17，AC-B0a~B15） ─────────── */

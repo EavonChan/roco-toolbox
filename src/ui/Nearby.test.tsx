@@ -432,6 +432,18 @@ describe('附近页', () => {
     expect(bridge.requestOverlayPermission).not.toHaveBeenCalled();
   });
 
+  test('无采集快照且默认跑图模式时：强提醒「管理」打开蹲守名单，「设置」切战斗并显示战斗目标设置', () => {
+    feed(null, 'idle');
+    render(<Nearby onNavigate={vi.fn()} />);
+    expect(screen.queryByTestId('battle-target-editor')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('nearby-alert-targets'));
+    expect(screen.getByTestId('nearby-target-sheet')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('nearby-alert-battle'));
+    expect(screen.getByTestId('battle-target-editor')).toBeTruthy();
+  });
+
   test('网页端 / 旧壳没有 updateNearbyOverlay 时不显示展开内容开关', () => {
     feed();
     render(<Nearby onNavigate={vi.fn()} />);

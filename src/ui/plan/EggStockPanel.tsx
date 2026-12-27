@@ -121,6 +121,7 @@ export function EggArt({ eggGameId, name, size=43, kind='ordinary', itemConfId }
   eggGameId:number; name:string; size?:number; kind?:WorkflowEgg['kind']; itemConfId?:number;
 }) {
   const [failed,setFailed]=useState<string[]>([]);
+  useEffect(()=>{setFailed([]);},[eggGameId,kind,itemConfId]);
   const ordinary=(eggIconUrls as Record<string,string>)[eggGameId];
   const url=eggArtCandidates(kind,itemConfId,ordinary).find(value=>!failed.includes(value));
   const fail=()=>{const current=url;if(current)setFailed(values=>values.includes(current)?values:[...values,current]);};

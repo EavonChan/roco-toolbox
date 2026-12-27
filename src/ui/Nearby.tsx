@@ -23,7 +23,7 @@ import { KIND_LABELS, rareAlertTitle } from '../pcap/rareRules';
 import type { NavigationIntent } from './navigation';
 import { NearbyBattleCard } from './NearbyBattleCard';
 import { NearbyAlertCard } from './NearbyAlertCard';
-import { useCaptureFocus } from '../collector/captureFocusStore';
+import { setCaptureFocus, useCaptureFocus } from '../collector/captureFocusStore';
 import { MapErrorBoundary } from './NearbyErrorBoundary';
 import { NearbyMap } from './NearbyMap';
 import { NearbyRadar } from './NearbyRadar';
@@ -268,6 +268,8 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   /** 蹲守名单（目标档）：空数组即关闭，与三档共用同一份「范围」语义 */
   const targets = useNearbyTargets();
   const [targetsOpen, setTargetsOpen] = useState(false);
+  const [battleTargetHighlight, setBattleTargetHighlight] = useState(false);
+  const battleHighlightTimer = useRef<number | null>(null);
   const [targetQuery, setTargetQuery] = useState('');
   /** 目标档下「都不在视野」的等待计时：进入等待时记开始时刻，目标出现即清零 */
   const targetWaitSince = useRef<number | null>(null);
@@ -657,6 +659,41 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
     if (overlayPending.current != null) window.clearTimeout(overlayPending.current);
   }, []);
 
+  // 页面卸载：清掉战斗设置高亮计时
+  useEffect(() => () => {
+    if (battleHighlightTimer.current != null) window.clearTimeout(battleHighlightTimer.current);
+  }, []);
+
+  /**
+   * 强提醒卡「设置 ›」：跑图模式下自动切到战斗焦点让战斗卡出现，
+   * 渲染后滚动定位到目标设置区并短暂高亮，确保点了一定有反馈。
+   */
+  const manageBattleTargets = () => {
+    const nextFrame = (callback: () => void) => {
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(callback);
+      } else {
+        window.setTimeout(callback, 0);
+      }
+    };
+    const reveal = (attempt = 0) => {
+      const editor = document.querySelector<HTMLElement>('[data-testid="battle-target-editor"]');
+      if (!editor) {
+        if (attempt < 4) nextFrame(() => reveal(attempt + 1));
+        return;
+      }
+      editor.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      setBattleTargetHighlight(true);
+      if (battleHighlightTimer.current != null) window.clearTimeout(battleHighlightTimer.current);
+      battleHighlightTimer.current = window.setTimeout(() => {
+        setBattleTargetHighlight(false);
+        battleHighlightTimer.current = null;
+      }, 1600);
+    };
+    if (captureFocus !== 'battle') setCaptureFocus('battle');
+    nextFrame(() => nextFrame(() => reveal()));
+  };
+
   // 安卓壳悬浮面板的推送已移到应用级（src/nearby/useNearbyOverlayPush.ts）：
   // 推送跟随采集状态，不随本页卸载，从「我的」页发起采集也照样有面板。
 
@@ -677,7 +714,10 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
       className={embedded ? 'space-y-2' : 'mx-auto max-w-md space-y-2 p-3'}
       data-testid="nearby-page"
     >
-      <NearbyAlertCard />
+      <NearbyAlertCard
+        onManageTargets={() => setTargetsOpen(true)}
+        onManageBattle={manageBattleTargets}
+      />
       <section className="rounded-2xl bg-white p-3 shadow-sm" data-testid="nearby-status">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-800">附近精灵</h2>
@@ -761,7 +801,17 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
         {flow.error ? <p className="mt-1 text-xs text-rose-600" role="alert">{flow.error}</p> : null}
       </section>
 
-      {captureFocus === 'battle' ? <NearbyBattleCard encounter={encounter} /> : null}
+      {captureFocus === 'battle' ? (
+        <div
+          data-testid="nearby-battle-focus"
+          data-highlight={battleTargetHighlight ? 'true' : 'false'}
+          className={`rounded-2xl transition-shadow ${
+            battleTargetHighlight ? 'ring-2 ring-emerald-400 ring-offset-2' : ''
+          }`}
+        >
+          <NearbyBattleCard encounter={encounter} />
+        </div>
+      ) : null}
 
       {capturing && progress && !progress.analysis.hasKey ? (
         <div className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200" data-testid="nearby-waiting-key">
