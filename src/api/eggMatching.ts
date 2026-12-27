@@ -49,6 +49,8 @@ export interface EggMatchingEggPage {
 
 export interface EggMatchingPatchResponse {
   version: number;
+  /** 本补丁相对的基准版本（连续合并必须等于本地快照版本）；同版本空补丁等于 version。 */
+  prevVersion?: number;
   state: EggWorkflowState;
   eggChanges: EggChanges;
 }
@@ -155,6 +157,7 @@ async function readPatch(response: Response): Promise<EggMatchingPatchResponse> 
   const data: unknown = await response.json().catch(() => null);
   if (!object(data) || data.ok !== true) throw badFormat();
   const version = parseVersion(data.version);
+  const prevVersion = data.prevVersion === undefined ? undefined : parseVersion(data.prevVersion);
   if (!validState(data.state) || data.state.eggs.length !== 0) throw badFormat();
   const changes = data.eggChanges;
   if (!object(changes) || !Array.isArray(changes.upserted) || !changes.upserted.every(validEgg) ||
@@ -165,6 +168,7 @@ async function readPatch(response: Response): Promise<EggMatchingPatchResponse> 
       !Array.isArray(changes.appended) || !changes.appended.every(key => typeof key === 'string')) throw badFormat();
   return {
     version,
+    ...(prevVersion === undefined ? {} : { prevVersion }),
     state: data.state,
     eggChanges: {
       upserted: changes.upserted as WorkflowEgg[],
@@ -371,19 +375,26 @@ export async function mutateEggMatching(
   let next: EggMatchingResponse;
   if (!baseline) {
     next = await refreshAfterMutation(groupId, patch.version);
-  } else if (patch.version < baseline.version) {
-    next = baseline;
-  } else if (patch.version === baseline.version) {
-    next = isEmptyEggChanges(patch.eggChanges)
-      ? { version: patch.version, state: { ...patch.state, eggs: baseline.state.eggs } }
-      : await refreshAfterMutation(groupId, patch.version);
-  } else if (patch.version === baseline.version + 1) {
-    next = {
-      version: patch.version,
-      state: { ...patch.state, eggs: applyEggChanges(baseline.state.eggs, patch.eggChanges) },
-    };
   } else {
-    next = await refreshAfterMutation(groupId, patch.version);
+    // 补丁必须相对本地基准连续：优先看服务端回传的 prevVersion（409-hint 重试用新 baseVersion
+    // 提交时，服务端补丁相对的是新版本而不是本地旧快照）；旧服务端没带时退回请求 baseVersion。
+    const continuous = patch.prevVersion === undefined
+      ? baseVersion === baseline.version
+      : patch.prevVersion === baseline.version;
+    if (patch.version < baseline.version) {
+      next = baseline;
+    } else if (patch.version === baseline.version) {
+      next = continuous && isEmptyEggChanges(patch.eggChanges)
+        ? { version: patch.version, state: { ...patch.state, eggs: baseline.state.eggs } }
+        : await refreshAfterMutation(groupId, patch.version);
+    } else if (patch.version === baseline.version + 1 && continuous) {
+      next = {
+        version: patch.version,
+        state: { ...patch.state, eggs: applyEggChanges(baseline.state.eggs, patch.eggChanges) },
+      };
+    } else {
+      next = await refreshAfterMutation(groupId, patch.version);
+    }
   }
   return storeSnapshot(key, next);
 }

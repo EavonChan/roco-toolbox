@@ -124,6 +124,29 @@ describe('C. 自动标注', () => {
     expect(result.state.eggs[0]).toMatchObject({ voice: '婉转声', labelSource: 'system' });
   });
 
+  test('RV-147 极端体型保护：满体重/零体重蛋自动标注不覆盖蛋自身体型，仍写入父母/性格/声音', () => {
+    const full = eggOf('extreme-full', { body: '满体重' });
+    const fullResult = autoLabelEggs(stateOf([full], [recordOf('r-full')]), 'a', 'uid:1');
+    expect(fullResult.labeled).toBe(1);
+    expect(fullResult.state.eggs[0]).toMatchObject({
+      body: '满体重', nature: '平和', voice: '+100', labelSource: 'system', confidence: 'system',
+      parents: { mother: { id: 'm' } },
+    });
+    expect(fullResult.state.birthLog?.[0].matchedEggId).toBe('extreme-full');
+
+    const smallParents = parentsOf(
+      parent('m', { nature: '平心', body: '小不点', voice: '+100', voiceDb: 100 }),
+      [parent('f', { nature: '平心', body: '小不点', voice: '+100', voiceDb: 100 })],
+    );
+    const zero = eggOf('extreme-zero', { body: '零体重' });
+    const zeroResult = autoLabelEggs(stateOf([zero], [recordOf('r-zero', { parents: smallParents })]), 'a', 'uid:1');
+    expect(zeroResult.labeled).toBe(1);
+    expect(zeroResult.state.eggs[0]).toMatchObject({
+      body: '零体重', nature: '平心', voice: '+100', labelSource: 'system', confidence: 'system',
+      parents: { mother: { id: 'm' } },
+    });
+  });
+
   test('2026-12-18：系统标注缺奖牌进待标注；补全双奖牌仍缺父母不退出，补全父母后才退出', () => {
     // 这颗蛋系统标注过但体型/声音奖牌不齐（capture 给了非奖牌值），也没有生蛋记录候选。
     const medalShort = eggOf('medal-short', {
