@@ -26,9 +26,6 @@ export interface GroupPlanHubProps {
   openPlanDraft?: boolean;
   onPlanOpened?: () => void;
   onStockOpened?: () => void;
-  /** 蛋仓屏「返回」的去向（2026-11-25 U3）：透传给蛋仓屏，不传 = 回换蛋页 */
-  onStockBack?: () => void;
-  stockBackLabel?: string;
 }
 
 export function GroupPlanHub({
@@ -42,8 +39,6 @@ export function GroupPlanHub({
   openPlanDraft,
   onPlanOpened,
   onStockOpened,
-  onStockBack,
-  stockBackLabel,
 }: GroupPlanHubProps) {
   return (
     <div>
@@ -58,8 +53,6 @@ export function GroupPlanHub({
         openPlanDraft={openPlanDraft}
         onPlanOpened={onPlanOpened}
         onStockOpened={onStockOpened}
-        onStockBack={onStockBack}
-        stockBackLabel={stockBackLabel}
       />
     </div>
   );

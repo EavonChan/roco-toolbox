@@ -593,7 +593,7 @@ test('2026-12-19 蛋仓角色缓存：localStorage 抛异常（隐私模式）�
   }
 });
 
-test('openStock + onStockBack：横屏从「我的」进蛋仓同样用右侧账号控件切换（2026-12-19）', () => {
+test('openStock（我的 → 蛋仓）：横屏进蛋仓同样用右侧账号控件切换（2026-12-19，2026-12-22 复用换蛋蛋仓外壳）', () => {
   const previous = state.eggs;
   state.eggs = [stockEgg('mine-a', 'uid:1', '石岚'), stockEgg('mine-b', 'uid:2', '昭序')];
   window.localStorage.clear();
@@ -605,7 +605,8 @@ test('openStock + onStockBack：横屏从「我的」进蛋仓同样用右侧账
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
   try {
-    const view = render(<EggMatchingHub {...props} openStock onStockBack={() => undefined} stockBackLabel="返回我的" />);
+    const view = render(<EggMatchingHub {...props} openStock />);
+    expect(screen.getByTestId('egg-hub-rail')).toBeTruthy();
     expect(screen.queryByTestId('egg-stock-character')).toBeNull();
     fireEvent.click(screen.getByTestId('egg-store-account-button'));
     fireEvent.click(screen.getByTestId('egg-store-account-option-昭序'));
@@ -618,9 +619,8 @@ test('openStock + onStockBack：横屏从「我的」进蛋仓同样用右侧账
   }
 });
 
-test('openStock + onStockBack：仍保留调用方给的道路（横屏 railBack 用）',()=>{
+test('openStock：横屏复用换蛋蛋仓，不再渲染单独的「返回我的 / 我的蛋仓」标题栏',()=>{
   const onStockOpened=vi.fn();
-  const onStockBack=vi.fn();
   const original = window.matchMedia;
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: query.includes('landscape'), media: query, onchange: null,
@@ -629,10 +629,12 @@ test('openStock + onStockBack：仍保留调用方给的道路（横屏 railBack
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
   try {
-    const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened} onStockBack={onStockBack} stockBackLabel="返回我的"/>);
-    // 2026-12-09 上游口径：返回由标题栏承担（横屏）
-    fireEvent.click(screen.getByTestId('egg-stock-rail-back'));
-    expect(onStockBack).toHaveBeenCalledTimes(1);
+    const view=render(<EggMatchingHub {...props} openStock onStockOpened={onStockOpened}/>);
+    expect(onStockOpened).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('egg-hub-rail')).toBeTruthy();
+    expect(screen.getByTestId('egg-store-side-filters')).toBeTruthy();
+    expect(screen.queryByTestId('egg-stock-rail')).toBeNull();
+    expect(screen.queryByTestId('egg-stock-rail-back')).toBeNull();
     view.unmount();
   } finally {
     window.matchMedia = original;
