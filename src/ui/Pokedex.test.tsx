@@ -2277,12 +2277,12 @@ describe('横屏右侧筛选栏（收集页同一套右栏）', () => {
     window.localStorage.removeItem(RAIL_COLLAPSED_KEY);
   });
 
-  test('横屏-1 列表态：搜索与全部筛选进右侧筛选栏，左主区含进度、卡片网格、分页及署名', () => {
+  test('横屏-1 列表态：搜索与全部筛选进右侧筛选栏，左主区含进度、卡片网格、分页及署名', async () => {
     stubLandscape(true);
     setupCollection();
 
     expect(screen.getByTestId('collection-scope')).toHaveAttribute('data-rail-collapsed', 'false');
-    const layout = screen.getByTestId('pokedex').querySelector('.collection-layout');
+    const layout = (await screen.findByTestId('pokedex')).querySelector('.collection-layout');
     expect(layout).not.toBeNull();
 
     const panel = railPanel();
