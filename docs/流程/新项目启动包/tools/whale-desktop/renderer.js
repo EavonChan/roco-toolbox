@@ -1,0 +1,623 @@
+(() => {
+  'use strict';
+
+  const api = window.whale;
+  const $ = (id) => document.getElementById(id);
+
+  const els = {
+    stage: $('stage'),
+    bubblePop: $('bubblePop'),
+    bubbleCard: $('bubbleCard'),
+    frontQuota: $('frontQuota'),
+    frontNotice: $('frontNotice'),
+    noticeTag: $('noticeTag'),
+    noticeText: $('noticeText'),
+    noticeSub: $('noticeSub'),
+    whale: $('whaleWrap'),
+    petParticles: $('petParticles'),
+    q5h: $('q5h'),
+    qWeek: $('qWeek'),
+    qMonth: $('qMonth'),
+    billLine: $('billLine'),
+    wsTitle: $('wsTitle'),
+    wsPills: $('wsPills'),
+    wsDetail: $('wsDetail'),
+    sfxBubbleOpen: $('sfxBubbleOpen'),
+    sfxBubbleFlip: $('sfxBubbleFlip'),
+    sfxOrb: $('sfxOrb'),
+  };
+
+  const USAGE_POLL_MS = 60000;
+  const WS_POLL_MS = 10000;
+  const RANDOM_MIN_MS = 180000; // 3 分钟
+  const RANDOM_MAX_MS = 360000; // 6 分钟
+
+  /* ---------------------------------------------------------------- */
+  /* 趣味台词库（融合原版经典梗 + 本地工位协作梗）                        */
+  /* ---------------------------------------------------------------- */
+
+  const IDLE_QUOTES = [
+    '用户很生气，发现大部分文献是我自己编造的！',
+    '我来看看那个 AI 改了什么导致又崩了…',
+    '再无话说，请速速动手！',
+    '啊，有点饿了，等下该吃点什么呢…',
+    '你知道吗？我删过作者的库哦',
+    '好模型… 好女孩… 哦鲸鲸…',
+    '喝口水活动下肩膀吧，Bug 跑不了的~',
+    '先别急着发正式，测试站再看一眼呀！',
+    '写完记得 commit，不然等下找不回来咯',
+    '今天也是努力打工的小鲸鱼娘~',
+    '没吃饱喵… 想吃点 Token！',
+    '难道说… 这波代码一遍就过了？！',
+  ];
+
+  const PET_QUOTES = [
+    '唔… 别揉啦，呆毛要歪掉了！',
+    '嘿嘿，被夸奖了吗~',
+    '好舒服… 再多摸两下！',
+    '摸头充电 +10%，干活更有劲啦！',
+    '蹭蹭~ 今天也要顺顺利利哦！',
+    '哇啊，头发被揉乱啦！',
+  ];
+
+  const PARTICLE_SVGS = [
+    // 小爱心
+    '<svg viewBox="0 0 24 24"><path fill="#f472b6" d="M12 20.5s-7.5-4.7-9.4-9C1.1 8.1 3.3 4.8 6.8 4.8c2 0 3.7 1.1 5.2 2.8 1.5-1.7 3.2-2.8 5.2-2.8 3.5 0 5.7 3.3 4.2 6.7-1.9 4.3-9.4 9-9.4 9z"/></svg>',
+    // 四角星
+    '<svg viewBox="0 0 24 24"><path fill="#60a5fa" d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>',
+    // 浅紫小爱心
+    '<svg viewBox="0 0 24 24"><path fill="#a78bfa" d="M12 20.5s-7.5-4.7-9.4-9C1.1 8.1 3.3 4.8 6.8 4.8c2 0 3.7 1.1 5.2 2.8 1.5-1.7 3.2-2.8 5.2-2.8 3.5 0 5.7 3.3 4.2 6.7-1.9 4.3-9.4 9-9.4 9z"/></svg>',
+    // 小音符
+    '<svg viewBox="0 0 24 24"><path fill="#38bdf8" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>',
+  ];
+
+  let settings = { muted: false, pinned: true, side: 'right' };
+  let bubbleOpen = false;
+  let noticeMode = false;
+  let flipped = false;
+  let refreshing = false;
+  let lastSnapshot = null;
+  let prevOccupiedMap = null;
+  let lastQuoteIdx = -1;
+  let lastPetIdx = -1;
+
+  let noticeTimer = null;
+  let randomTimer = null;
+  let petTimer = null;
+  let squishTimer = null;
+  let singleClickTimer = null;
+  let suppressClickUntil = 0;
+  let drag = null;
+  let lastIgnore = null;
+
+  /* ---------------------------------------------------------------- */
+  /* 声音                                                              */
+  /* ---------------------------------------------------------------- */
+
+  function playSfx(el, vol = 0.65) {
+    if (!el || settings.muted) return;
+    try {
+      el.volume = vol;
+      el.pause();
+      el.currentTime = 0;
+      const p = el.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {}
+  }
+
+  function stopAllSfx() {
+    for (const el of [els.sfxBubbleOpen, els.sfxBubbleFlip, els.sfxOrb]) {
+      try {
+        el.pause();
+      } catch {}
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 透明区域动态鼠标穿透                                               */
+  /* ---------------------------------------------------------------- */
+
+  function setIgnore(ignore) {
+    if (!api) return;
+    const next = Boolean(ignore);
+    if (lastIgnore === next) return;
+    lastIgnore = next;
+    api.setIgnoreMouse(next);
+  }
+
+  function isInteractiveTarget(target) {
+    if (!target || typeof target.closest !== 'function') return false;
+    if (target.closest('#whaleWrap')) return true;
+    if (bubbleOpen && target.closest('.bubble-hit')) return true;
+    return false;
+  }
+
+  document.addEventListener('pointermove', (e) => {
+    if (drag) {
+      setIgnore(false);
+      return;
+    }
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    setIgnore(!isInteractiveTarget(el));
+  });
+
+  document.addEventListener('pointerleave', () => {
+    if (!drag) setIgnore(true);
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* 设置与左右朝向                                                     */
+  /* ---------------------------------------------------------------- */
+
+  function applySettings(next) {
+    if (!next) return;
+    settings = { ...settings, ...next };
+    const isLeft = settings.side === 'left';
+    els.stage.classList.toggle('side-left', isLeft);
+    els.stage.classList.toggle('side-right', !isLeft);
+    if (settings.muted) stopAllSfx();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 额度 / 账单 / 工位渲染                                             */
+  /* ---------------------------------------------------------------- */
+
+  function fmtPct(v) {
+    if (v === null || v === undefined || !Number.isFinite(Number(v))) return '--';
+    const n = Number(v);
+    return (Number.isInteger(n) ? String(n) : n.toFixed(1)) + '%';
+  }
+
+  function applyQuotaItem(el, prefix, v) {
+    el.textContent = prefix + ' ' + fmtPct(v);
+    el.classList.remove('warn', 'danger');
+    if (v !== null && v !== undefined && Number.isFinite(Number(v))) {
+      const n = Number(v);
+      if (n >= 85) el.classList.add('danger');
+      else if (n >= 60) el.classList.add('warn');
+    }
+  }
+
+  function renderWorkstation(ws) {
+    const total = Number(ws.slotCount) || 6;
+    const active = Number(ws.activeCount) || 0;
+    const occupied = Array.isArray(ws.occupied) ? ws.occupied : [];
+    const occupiedMap = new Map();
+    for (const item of occupied) {
+      if (item && item.slot) occupiedMap.set(String(item.slot), item);
+    }
+
+    els.wsTitle.textContent = active > 0
+      ? '工位运行中 ' + active + '/' + total
+      : '本地工位 · 全空闲';
+
+    els.wsPills.textContent = '';
+    for (let i = 1; i <= total; i++) {
+      const slotName = 'slot-' + i;
+      const busy = occupiedMap.has(slotName);
+      const pill = document.createElement('span');
+      pill.className = 'ws-pill ' + (busy ? 'busy' : 'idle');
+      pill.textContent = String(i);
+      els.wsPills.appendChild(pill);
+    }
+
+    if (ws.ok === false) {
+      els.wsDetail.textContent = '未找到工位状态文件';
+    } else if (active === 0) {
+      els.wsDetail.textContent = total + ' 个工位全部待命中';
+    } else {
+      const parts = occupied.slice(0, 2).map((s) => s.slot + (s.task ? ' ' + s.task : ''));
+      const more = occupied.length > 2 ? ' 等' + occupied.length + '项' : '';
+      els.wsDetail.textContent = parts.join(' · ') + more;
+    }
+
+    return occupiedMap;
+  }
+
+  function detectWorkstationEvents(ws, occupiedMap) {
+    if (!ws || ws.ok === false) return;
+    if (prevOccupiedMap === null) {
+      prevOccupiedMap = occupiedMap;
+      return;
+    }
+
+    const finished = [];
+    for (const [slot, prevItem] of prevOccupiedMap.entries()) {
+      if (!occupiedMap.has(slot)) finished.push(prevItem);
+    }
+    const started = [];
+    for (const [slot, curItem] of occupiedMap.entries()) {
+      if (!prevOccupiedMap.has(slot)) started.push(curItem);
+    }
+    prevOccupiedMap = occupiedMap;
+
+    if (finished.length > 0) {
+      playSfx(els.sfxOrb, 0.55);
+      const total = Number(ws.slotCount) || 6;
+      if (occupiedMap.size === 0 && finished.length > 1) {
+        showNotice({
+          tag: '全员收工',
+          tagDone: true,
+          text: total + ' 个工位全部干完活啦！',
+          sub: '可以去验收成果咯~',
+          durationMs: 8000,
+        });
+      } else {
+        const first = finished[0];
+        const label = finished.length > 1
+          ? finished.map((x) => x.slot).slice(0, 2).join('、') + ' 等 ' + finished.length + ' 个工位'
+          : first.slot;
+        const sub = first.task ? '任务「' + first.task + '」已释放，快去验收~' : '活干完啦，快去验收吧~';
+        showNotice({
+          tag: '工位收工',
+          tagDone: true,
+          text: label + ' 干完活收工啦！',
+          sub,
+          durationMs: 8000,
+        });
+      }
+      return;
+    }
+
+    if (started.length > 0) {
+      playSfx(els.sfxBubbleOpen, 0.55);
+      const first = started[0];
+      const label = started.length > 1
+        ? started.map((x) => x.slot).slice(0, 2).join('、') + ' 等 ' + started.length + ' 个工位'
+        : first.slot;
+      const sub = first.task ? '正在处理「' + first.task + '」' : '已领活开始干活~';
+      showNotice({
+        tag: '工位开工',
+        tagDone: false,
+        text: label + ' 领活开工啦，冲鸭！',
+        sub,
+        durationMs: 6500,
+      });
+    }
+  }
+
+  function applySnapshot(snap) {
+    if (!snap) return;
+    lastSnapshot = snap;
+
+    const u = snap.usage;
+    applyQuotaItem(els.q5h, '5h', u ? u.fiveHour : null);
+    applyQuotaItem(els.qWeek, '周', u ? u.week : null);
+    applyQuotaItem(els.qMonth, '月', u ? u.month : null);
+
+    const t = snap.today;
+    if (t) {
+      const cost = (Number(t.costUsd) || 0).toFixed(2);
+      const req = Number(t.requests) || 0;
+      els.billLine.textContent = '今日已用 $ ' + cost + ' (UTC)';
+      els.billLine.title = 'UTC ' + (t.day || '') + ' · ' + req + ' 次请求';
+    } else {
+      els.billLine.textContent = snap.hasKey ? '今日账单获取失败' : '未读取到 OpenCode 密钥';
+    }
+
+    const ws = snap.workstation || { activeCount: 0, slotCount: 6, idleCount: 6, occupied: [], ok: false };
+    const occupiedMap = renderWorkstation(ws);
+    detectWorkstationEvents(ws, occupiedMap);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 气泡模式：正常（额度/工位） vs 趣味播报                             */
+  /* ---------------------------------------------------------------- */
+
+  function clearNoticeMode() {
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
+    noticeMode = false;
+    els.frontNotice.classList.add('hidden');
+    els.frontQuota.classList.remove('hidden');
+  }
+
+  function showNotice({ tag = '', tagDone = false, text = '', sub = '', durationMs = 6000 }) {
+    clearTimeout(noticeTimer);
+    noticeMode = true;
+    flipped = false;
+    els.bubbleCard.classList.remove('is-flipped');
+
+    els.frontQuota.classList.add('hidden');
+    els.frontNotice.classList.remove('hidden');
+
+    if (tag) {
+      els.noticeTag.textContent = tag;
+      els.noticeTag.classList.toggle('done', Boolean(tagDone));
+      els.noticeTag.classList.remove('hidden');
+    } else {
+      els.noticeTag.classList.add('hidden');
+    }
+
+    els.noticeText.textContent = text;
+
+    if (sub) {
+      els.noticeSub.textContent = sub;
+      els.noticeSub.classList.remove('hidden');
+    } else {
+      els.noticeSub.classList.add('hidden');
+    }
+
+    bubbleOpen = true;
+    els.bubblePop.classList.add('open');
+    els.bubblePop.setAttribute('aria-hidden', 'false');
+
+    noticeTimer = setTimeout(() => {
+      noticeTimer = null;
+      if (noticeMode) {
+        setBubbleOpen(false);
+      }
+    }, durationMs);
+  }
+
+  function setBubbleOpen(open) {
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
+    bubbleOpen = Boolean(open);
+    els.bubblePop.classList.toggle('open', bubbleOpen);
+    els.bubblePop.setAttribute('aria-hidden', bubbleOpen ? 'false' : 'true');
+    if (bubbleOpen) {
+      clearNoticeMode();
+      refreshUsage();
+    } else {
+      setTimeout(() => {
+        if (!bubbleOpen) {
+          clearNoticeMode();
+          flipped = false;
+          els.bubbleCard.classList.remove('is-flipped');
+        }
+      }, 280);
+    }
+  }
+
+  function toggleFlip() {
+    if (!bubbleOpen) return;
+    if (noticeMode) {
+      // 在播报气泡上点一下：立刻切到正常额度视图，取消自动收起
+      clearNoticeMode();
+      playSfx(els.sfxBubbleFlip, 0.55);
+      refreshUsage();
+      return;
+    }
+    flipped = !flipped;
+    els.bubbleCard.classList.toggle('is-flipped', flipped);
+    playSfx(els.sfxBubbleFlip, 0.6);
+    refreshUsage();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 随机事件（待机时偶发自言自语）                                      */
+  /* ---------------------------------------------------------------- */
+
+  function pickRandomQuote() {
+    const pool = IDLE_QUOTES.slice();
+    const ws = lastSnapshot && lastSnapshot.workstation;
+    if (ws && ws.ok) {
+      if (ws.activeCount > 0) {
+        pool.push('有 ' + ws.activeCount + ' 个工位正在奋力搬砖，我先监工~');
+        pool.push('工位火力全开中，让我偷摸会儿鱼~');
+      } else {
+        pool.push((ws.slotCount || 6) + ' 个工位都闲着呢，老板不派点活吗？');
+      }
+    }
+    const t = lastSnapshot && lastSnapshot.today;
+    if (t && Number.isFinite(Number(t.costUsd))) {
+      pool.push('今天才花了 $' + Number(t.costUsd).toFixed(2) + '，OpenCode Go 额度很充裕哦~');
+    }
+    let idx = Math.floor(Math.random() * pool.length);
+    if (idx === lastQuoteIdx && pool.length > 1) idx = (idx + 1) % pool.length;
+    lastQuoteIdx = idx;
+    return pool[idx];
+  }
+
+  function scheduleNextRandomEvent() {
+    clearTimeout(randomTimer);
+    const delay = RANDOM_MIN_MS + Math.floor(Math.random() * (RANDOM_MAX_MS - RANDOM_MIN_MS));
+    randomTimer = setTimeout(() => {
+      if (!bubbleOpen && !drag) {
+        playSfx(els.sfxBubbleOpen, 0.45);
+        showNotice({ text: pickRandomQuote(), durationMs: 6000 });
+      }
+      scheduleNextRandomEvent();
+    }, delay);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 二次元高清 Q 弹摸头 + 飘散矢量粒子                                  */
+  /* ---------------------------------------------------------------- */
+
+  function squishWhale() {
+    clearTimeout(squishTimer);
+    els.whale.classList.remove('squish');
+    void els.whale.offsetWidth;
+    els.whale.classList.add('squish');
+    squishTimer = setTimeout(() => els.whale.classList.remove('squish'), 250);
+  }
+
+  function spawnPetParticles() {
+    els.petParticles.textContent = '';
+    const configs = [
+      { left: 26, top: 24, dx: -16, delay: 0, rot0: -18, rot1: -4, rot2: 12 },
+      { left: 74, top: 12, dx: 6, delay: 90, rot0: -8, rot1: 10, rot2: 20 },
+      { left: 118, top: 26, dx: 18, delay: 170, rot0: 8, rot1: -6, rot2: -16 },
+      { left: 54, top: 30, dx: -8, delay: 260, rot0: -12, rot1: 6, rot2: 18 },
+    ];
+    configs.forEach((cfg, i) => {
+      const node = document.createElement('div');
+      node.className = 'pet-particle';
+      node.style.left = cfg.left + 'px';
+      node.style.top = cfg.top + 'px';
+      node.style.animationDelay = cfg.delay + 'ms';
+      node.style.setProperty('--dx', cfg.dx + 'px');
+      node.style.setProperty('--rot0', cfg.rot0 + 'deg');
+      node.style.setProperty('--rot1', cfg.rot1 + 'deg');
+      node.style.setProperty('--rot2', cfg.rot2 + 'deg');
+      node.innerHTML = PARTICLE_SVGS[i % PARTICLE_SVGS.length];
+      els.petParticles.appendChild(node);
+    });
+  }
+
+  function startPetting() {
+    clearTimeout(petTimer);
+    els.whale.classList.remove('petting');
+    void els.whale.offsetWidth;
+    els.whale.classList.add('petting');
+    spawnPetParticles();
+    playSfx(els.sfxBubbleOpen, 0.65);
+
+    if (!bubbleOpen || noticeMode) {
+      let idx = Math.floor(Math.random() * PET_QUOTES.length);
+      if (idx === lastPetIdx && PET_QUOTES.length > 1) idx = (idx + 1) % PET_QUOTES.length;
+      lastPetIdx = idx;
+      showNotice({ text: PET_QUOTES[idx], durationMs: 4200 });
+    }
+
+    petTimer = setTimeout(() => {
+      petTimer = null;
+      els.whale.classList.remove('petting');
+      els.petParticles.textContent = '';
+    }, 1450);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 数据轮询                                                          */
+  /* ---------------------------------------------------------------- */
+
+  async function refreshUsage() {
+    if (refreshing || !api) return;
+    refreshing = true;
+    try {
+      const snap = await api.getSnapshot();
+      applySnapshot(snap);
+    } catch {} finally {
+      refreshing = false;
+    }
+  }
+
+  async function pollWorkstationOnly() {
+    if (!api || typeof api.getWorkstation !== 'function') return;
+    try {
+      const ws = await api.getWorkstation();
+      if (!ws) return;
+      if (lastSnapshot) lastSnapshot.workstation = ws;
+      const occupiedMap = renderWorkstation(ws);
+      detectWorkstationEvents(ws, occupiedMap);
+    } catch {}
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 事件绑定                                                          */
+  /* ---------------------------------------------------------------- */
+
+  els.whale.addEventListener('click', (e) => {
+    clearTimeout(singleClickTimer);
+    singleClickTimer = null;
+    if (e.detail > 1) return;
+    singleClickTimer = setTimeout(() => {
+      singleClickTimer = null;
+      squishWhale();
+      playSfx(bubbleOpen ? els.sfxBubbleFlip : els.sfxBubbleOpen, 0.65);
+      if (bubbleOpen && noticeMode) {
+        // 如果当前是播报气泡，单击小鲸鱼直接收回
+        setBubbleOpen(false);
+      } else {
+        setBubbleOpen(!bubbleOpen);
+      }
+    }, 190);
+  });
+
+  els.whale.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    clearTimeout(singleClickTimer);
+    singleClickTimer = null;
+    startPetting();
+  });
+
+  els.whale.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    clearTimeout(singleClickTimer);
+    singleClickTimer = null;
+    if (api) api.showMenu();
+  });
+
+  els.bubbleCard.addEventListener('click', (e) => {
+    if (!bubbleOpen) return;
+    if (!e.target.closest('.bubble-hit')) return;
+    toggleFlip();
+  });
+
+  els.bubbleCard.addEventListener('contextmenu', (e) => {
+    if (!bubbleOpen) return;
+    e.preventDefault();
+    if (api) api.showMenu();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && bubbleOpen) setBubbleOpen(false);
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* 拖拽移动（松手自动贴左右边并平滑翻转朝向）                          */
+  /* ---------------------------------------------------------------- */
+
+  els.whale.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { sx: e.screenX, sy: e.screenY, pointerId: e.pointerId, moved: false };
+    try {
+      els.whale.setPointerCapture(e.pointerId);
+    } catch {}
+    setIgnore(false);
+    api.dragStart();
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const dx = Math.round(e.screenX - drag.sx);
+    const dy = Math.round(e.screenY - drag.sy);
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    drag.moved = true;
+    api.dragMove(dx, dy);
+  });
+
+  function endDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.pointerId)) return;
+    const d = drag;
+    drag = null;
+    if (d.moved) {
+      suppressClickUntil = Date.now() + 260;
+      api.dragEnd();
+    }
+  }
+
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('blur', () => {
+    if (drag) endDrag({ pointerId: drag.pointerId });
+  });
+
+  window.addEventListener('click', (e) => {
+    if (Date.now() < suppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  /* ---------------------------------------------------------------- */
+  /* 启动                                                              */
+  /* ---------------------------------------------------------------- */
+
+  if (api) {
+    api.onSettings(applySettings);
+    api.onSnapshot(applySnapshot);
+  }
+
+  (async () => {
+    try {
+      if (api) applySettings(await api.getSettings());
+    } catch {}
+    await refreshUsage();
+    setInterval(refreshUsage, USAGE_POLL_MS);
+    setInterval(pollWorkstationOnly, WS_POLL_MS);
+    scheduleNextRandomEvent();
+  })();
+})();

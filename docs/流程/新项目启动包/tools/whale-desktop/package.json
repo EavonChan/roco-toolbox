@@ -1,0 +1,15 @@
+{
+  "name": "whale-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "小鲸鱼悬浮窗 · OpenCode Go 额度与本地工位监控（Windows 原生 Electron）",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test usage.test.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "electron": "^45.8.2"
+  }
+}

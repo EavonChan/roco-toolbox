@@ -1,0 +1,376 @@
+'use strict';
+
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const usage = require('./usage.cjs');
+
+const WIN_W = 340;
+const WIN_H = 316;
+const EDGE_MARGIN = 6;
+
+let win = null;
+let tray = null;
+let isQuitting = false;
+let dragOrigin = null;
+let saveTimer = null;
+let lastIgnoreMouse = null;
+
+let settings = { muted: false, pinned: true, side: 'right', x: null, y: null };
+
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+/* ------------------------------------------------------------------ */
+/* 设置持久化（userData/settings.json）                                 */
+/* ------------------------------------------------------------------ */
+
+function settingsPath() {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+function loadSettings() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(settingsPath(), 'utf8'));
+    if (parsed && typeof parsed === 'object') settings = { ...settings, ...parsed };
+  } catch {}
+  settings.muted = Boolean(settings.muted);
+  settings.pinned = settings.pinned !== false;
+  settings.side = settings.side === 'left' ? 'left' : 'right';
+  if (!Number.isFinite(settings.x)) settings.x = null;
+  if (!Number.isFinite(settings.y)) settings.y = null;
+}
+
+function writeSettingsNow() {
+  try {
+    fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+    fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2));
+  } catch {}
+}
+
+function saveSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeSettingsNow, 150);
+}
+
+function publicSettings() {
+  return { muted: settings.muted, pinned: settings.pinned, side: settings.side };
+}
+
+function pushSettings() {
+  if (win && !win.isDestroyed()) win.webContents.send('settings:changed', publicSettings());
+}
+
+/* ------------------------------------------------------------------ */
+/* 窗口与自动贴边 / 左右朝向                                           */
+/* ------------------------------------------------------------------ */
+
+function savedPositionOnScreen() {
+  if (settings.x === null || settings.y === null) return false;
+  return screen.getAllDisplays().some(({ workArea: wa }) => (
+    settings.x + WIN_W > wa.x + 60 &&
+    settings.x < wa.x + wa.width - 60 &&
+    settings.y + WIN_H > wa.y + 60 &&
+    settings.y < wa.y + wa.height - 60
+  ));
+}
+
+function initialBounds() {
+  if (savedPositionOnScreen()) {
+    return { x: Math.round(settings.x), y: Math.round(settings.y), width: WIN_W, height: WIN_H };
+  }
+  const wa = screen.getPrimaryDisplay().workArea;
+  settings.side = 'right';
+  return {
+    x: Math.round(wa.x + wa.width - WIN_W - EDGE_MARGIN),
+    y: Math.round(wa.y + wa.height - WIN_H - EDGE_MARGIN),
+    width: WIN_W,
+    height: WIN_H,
+  };
+}
+
+function syncSideFromBounds(b) {
+  const wa = screen.getDisplayMatching(b).workArea;
+  const centerX = b.x + b.width / 2;
+  const nextSide = centerX < wa.x + wa.width / 2 ? 'left' : 'right';
+  if (settings.side !== nextSide) {
+    settings.side = nextSide;
+    pushSettings();
+  }
+  return { wa, nextSide };
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    ...initialBounds(),
+    transparent: true,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    alwaysOnTop: settings.pinned,
+    skipTaskbar: true,
+    hasShadow: false,
+    show: false,
+    backgroundColor: '#00000000',
+    title: '小鲸鱼 · OpenCode Go',
+    icon: path.join(__dirname, 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+      spellcheck: false,
+    },
+  });
+
+  win.setAlwaysOnTop(settings.pinned, 'floating');
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.loadFile(path.join(__dirname, 'renderer.html'));
+
+  win.once('ready-to-show', () => {
+    if (!win || win.isDestroyed()) return;
+    syncSideFromBounds(win.getBounds());
+    win.show();
+    win.setAlwaysOnTop(settings.pinned, 'floating');
+    updateTrayMenu();
+  });
+
+  win.on('close', (e) => {
+    if (!isQuitting) {
+      e.preventDefault();
+      win.hide();
+      updateTrayMenu();
+    }
+  });
+  win.on('show', updateTrayMenu);
+  win.on('hide', updateTrayMenu);
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+}
+
+function snapToEdge() {
+  if (!win || win.isDestroyed()) return;
+  const b = win.getBounds();
+  const { wa, nextSide } = syncSideFromBounds(b);
+  const x = nextSide === 'left'
+    ? wa.x + EDGE_MARGIN
+    : wa.x + wa.width - b.width - EDGE_MARGIN;
+  const maxY = Math.max(wa.y + EDGE_MARGIN, wa.y + wa.height - b.height - EDGE_MARGIN);
+  const y = Math.min(maxY, Math.max(wa.y + EDGE_MARGIN, b.y));
+  win.setPosition(Math.round(x), Math.round(y));
+  const nb = win.getBounds();
+  settings.x = nb.x;
+  settings.y = nb.y;
+  saveSettings();
+}
+
+/* ------------------------------------------------------------------ */
+/* 托盘 & 简洁右键菜单                                                 */
+/* ------------------------------------------------------------------ */
+
+function buildMenu() {
+  const visible = Boolean(win && !win.isDestroyed() && win.isVisible());
+  return Menu.buildFromTemplate([
+    {
+      label: visible ? '隐藏小鲸鱼' : '显示小鲸鱼',
+      click: toggleWindow,
+    },
+    {
+      label: '立即刷新',
+      click: () => { refreshAndPush(); },
+    },
+    { type: 'separator' },
+    {
+      label: '置顶显示',
+      type: 'checkbox',
+      checked: settings.pinned,
+      click: (item) => {
+        settings.pinned = Boolean(item.checked);
+        if (win && !win.isDestroyed()) win.setAlwaysOnTop(settings.pinned, 'floating');
+        saveSettings();
+        pushSettings();
+        updateTrayMenu();
+      },
+    },
+    {
+      label: '静音',
+      type: 'checkbox',
+      checked: settings.muted,
+      click: (item) => {
+        settings.muted = Boolean(item.checked);
+        saveSettings();
+        pushSettings();
+        updateTrayMenu();
+      },
+    },
+    { type: 'separator' },
+    {
+      label: '退出',
+      click: quitApp,
+    },
+  ]);
+}
+
+function createTray() {
+  let img = nativeImage.createFromPath(path.join(__dirname, 'icon.png'));
+  if (!img.isEmpty()) img = img.resize({ width: 16, height: 16, quality: 'best' });
+  tray = new Tray(img);
+  tray.setToolTip('小鲸鱼 · OpenCode Go');
+  tray.on('click', toggleWindow);
+  tray.on('double-click', toggleWindow);
+  updateTrayMenu();
+}
+
+function toggleWindow() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isVisible()) {
+    win.hide();
+    updateTrayMenu();
+  } else {
+    win.show();
+    win.focus();
+    updateTrayMenu();
+    setTimeout(refreshAndPush, 120);
+  }
+}
+
+function updateTrayMenu() {
+  if (!tray || tray.isDestroyed()) return;
+  tray.setContextMenu(buildMenu());
+}
+
+async function refreshAndPush() {
+  try {
+    const snap = await usage.getSnapshot();
+    if (win && !win.isDestroyed()) win.webContents.send('usage:snapshot', snap);
+    return snap;
+  } catch {
+    return null;
+  }
+}
+
+function quitApp() {
+  isQuitting = true;
+  clearTimeout(saveTimer);
+  writeSettingsNow();
+  app.quit();
+}
+
+/* ------------------------------------------------------------------ */
+/* IPC                                                                 */
+/* ------------------------------------------------------------------ */
+
+ipcMain.handle('usage:get', async () => {
+  try {
+    return await usage.getSnapshot();
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle('workstation:get', () => {
+  try {
+    return usage.readWorkstationState();
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle('settings:get', () => publicSettings());
+
+ipcMain.handle('settings:set', (_event, key, value) => {
+  if (key === 'muted') {
+    settings.muted = Boolean(value);
+  } else if (key === 'pinned') {
+    settings.pinned = Boolean(value);
+    if (win && !win.isDestroyed()) win.setAlwaysOnTop(settings.pinned, 'floating');
+  } else if (key === 'side') {
+    settings.side = value === 'left' ? 'left' : 'right';
+  }
+  saveSettings();
+  pushSettings();
+  updateTrayMenu();
+  return publicSettings();
+});
+
+ipcMain.on('win:ignore-mouse', (_event, ignore) => {
+  if (!win || win.isDestroyed()) return;
+  const next = Boolean(ignore);
+  if (lastIgnoreMouse === next) return;
+  lastIgnoreMouse = next;
+  if (next) win.setIgnoreMouseEvents(true, { forward: true });
+  else win.setIgnoreMouseEvents(false);
+});
+
+ipcMain.on('win:context-menu', () => {
+  if (!win || win.isDestroyed()) return;
+  buildMenu().popup({ window: win });
+});
+
+ipcMain.handle('win:hide', () => {
+  if (win && !win.isDestroyed()) win.hide();
+  updateTrayMenu();
+});
+
+ipcMain.handle('win:quit', () => quitApp());
+
+ipcMain.handle('drag:start', () => {
+  if (!win || win.isDestroyed()) return false;
+  dragOrigin = win.getBounds();
+  lastIgnoreMouse = false;
+  win.setIgnoreMouseEvents(false);
+  return true;
+});
+
+ipcMain.handle('drag:move', (_event, dx, dy) => {
+  if (!win || win.isDestroyed() || !dragOrigin) return;
+  const x = Math.round(dragOrigin.x + Number(dx || 0));
+  const y = Math.round(dragOrigin.y + Number(dy || 0));
+  win.setPosition(x, y);
+  syncSideFromBounds({ x, y, width: dragOrigin.width, height: dragOrigin.height });
+});
+
+ipcMain.handle('drag:end', () => {
+  dragOrigin = null;
+  snapToEdge();
+});
+
+/* ------------------------------------------------------------------ */
+/* 生命周期                                                            */
+/* ------------------------------------------------------------------ */
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win && !win.isDestroyed()) {
+      win.show();
+      win.focus();
+      updateTrayMenu();
+    }
+  });
+
+  app.whenReady().then(() => {
+    loadSettings();
+    createWindow();
+    createTray();
+  });
+
+  app.on('before-quit', () => {
+    isQuitting = true;
+  });
+
+  app.on('window-all-closed', () => {
+    // 常驻托盘，不退出
+  });
+
+  app.on('activate', () => {
+    if (win && !win.isDestroyed()) win.show();
+  });
+}

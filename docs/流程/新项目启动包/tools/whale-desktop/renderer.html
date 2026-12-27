@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小鲸鱼 · OpenCode Go</title>
+  <link rel="stylesheet" href="renderer.css">
+</head>
+<body>
+  <div id="stage" class="stage side-right">
+    <!-- 漫画思考气泡（默认收起，点小鲸鱼展开，点气泡 3D 翻面） -->
+    <div id="bubblePop" class="bubble-pop" aria-hidden="true">
+      <!-- 两个小圆思考尾巴 -->
+      <svg class="bubble-tails" viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <ellipse class="tail-b1" cx="352" cy="561" rx="37.5" ry="26" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>
+        <ellipse class="tail-b2" cx="442" cy="646" rx="24.5" ry="18" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>
+      </svg>
+
+      <!-- 大椭圆 3D 翻面舞台 -->
+      <div class="bubble-scene">
+        <div id="bubbleCard" class="bubble-card" title="点击翻面查看工位 / 额度">
+          <!-- 正面：OpenCode Go 额度 / 随机语录 / 工作流播报 -->
+          <div class="bubble-face bubble-front">
+            <svg class="bubble-shape-svg" viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <path class="bubble-hit" fill="#FFFFFF" stroke="#203170" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"
+                d="M 827 248 A 373 232 0 1 0 81 246 A 373 232 0 0 0 301 465 A 57 32 10 0 0 413 484 A 373 232 0 0 0 827 248 Z"/>
+            </svg>
+
+            <!-- 正常视图：OpenCode Go 额度 -->
+            <div id="frontQuota" class="bubble-content">
+              <div class="b-title">OpenCode Go</div>
+              <div id="quotaLine" class="b-quota">
+                <span id="q5h">5h --</span>
+                <span class="sep">·</span>
+                <span id="qWeek">周 --</span>
+                <span class="sep">·</span>
+                <span id="qMonth">月 --</span>
+              </div>
+              <div id="billLine" class="b-sub">今日已用 $-- (UTC)</div>
+              <div class="b-dots" aria-hidden="true">
+                <span class="b-dot active"></span>
+                <span class="b-dot"></span>
+              </div>
+            </div>
+
+            <!-- 趣味台词 / 工位动态播报视图 -->
+            <div id="frontNotice" class="bubble-content bubble-notice hidden">
+              <div id="noticeTag" class="b-notice-tag hidden"></div>
+              <div id="noticeText" class="b-notice-text"></div>
+              <div id="noticeSub" class="b-notice-sub hidden"></div>
+            </div>
+          </div>
+
+          <!-- 背面：本地工位运作情况 -->
+          <div class="bubble-face bubble-back">
+            <svg class="bubble-shape-svg" viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <path class="bubble-hit" fill="#FFFFFF" stroke="#203170" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"
+                d="M 827 248 A 373 232 0 1 0 81 246 A 373 232 0 0 0 301 465 A 57 32 10 0 0 413 484 A 373 232 0 0 0 827 248 Z"/>
+            </svg>
+            <div class="bubble-content">
+              <div id="wsTitle" class="b-title">本地工位</div>
+              <div id="wsPills" class="ws-pills"></div>
+              <div id="wsDetail" class="b-ws-detail">读取工位中…</div>
+              <div class="b-dots" aria-hidden="true">
+                <span class="b-dot"></span>
+                <span class="b-dot active"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 小鲸鱼娘本体（内层控制左右镜像，中层控制 Q 弹摸头，外层控制左右贴边） -->
+    <div id="whaleWrap" class="whale" title="单击：展开/收起气泡 · 双击：摸头 · 拖动：移位 · 右键：菜单">
+      <div id="petParticles" class="pet-particles" aria-hidden="true"></div>
+      <div id="whaleMotion" class="whale-motion">
+        <img id="whaleImg" src="assets/DSniang1.png" alt="小鲸鱼娘" draggable="false">
+      </div>
+    </div>
+  </div>
+
+  <audio id="sfxBubbleOpen" src="assets/D1.mp3" preload="auto"></audio>
+  <audio id="sfxBubbleFlip" src="assets/D2.mp3" preload="auto"></audio>
+  <audio id="sfxOrb" src="assets/minecraft-exp-orb.wav" preload="auto"></audio>
+  <script src="renderer.js"></script>
+</body>
+</html>
