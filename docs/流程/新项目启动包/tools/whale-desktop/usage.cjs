@@ -16,6 +16,7 @@ const USAGE_URL = 'https://opencode.ai/zen/go/v1/usage';
 const EXPORT_URL = 'https://opencode.ai/console/api/v2/usage/export?range=7d';
 const DEFAULT_STATE_PATH = path.resolve(__dirname, '..', '_wt-state.json');
 const DEFAULT_EVENTS_PATH = path.resolve(__dirname, '..', '_whale-events.json');
+const DEFAULT_PROJECT_DIR = path.resolve(__dirname, '..', 'lead');
 const DEFAULT_TIMEOUT_MS = 15000;
 
 /* ------------------------------------------------------------------ */
@@ -517,6 +518,58 @@ function readLatestEvent(eventsPath, opts = {}) {
   }
 }
 
+function readWorkbenchSummary(projectDir, opts = {}) {
+  const root = projectDir || opts.projectDir || process.env.WHALE_PROJECT_DIR || DEFAULT_PROJECT_DIR;
+  const decisions = [];
+  const tasks = [];
+  let statusLine = '';
+
+  // 1. 解析 docs/待决策.md 中的 open 条目
+  try {
+    const raw = stripBom(fs.readFileSync(path.join(root, 'docs', '待决策.md'), 'utf8'));
+    const blocks = raw.split(/^##\s+/m).slice(1);
+    for (const block of blocks) {
+      const lines = block.split(/\r?\n/);
+      const heading = (lines[0] || '').trim();
+      const isOpen = /\bopen\b|待拍板|待决定/i.test(block) && !/状态[:：]\s*(resolved|closed|done|已解决|已关闭|已定)/i.test(block);
+      if (heading && isOpen) {
+        decisions.push({ title: heading.replace(/^#+\s*/, '').slice(0, 80) });
+      }
+    }
+  } catch {}
+
+  // 2. 扫描 docs/任务卡/ 下的活跃任务卡
+  try {
+    const dir = path.join(root, 'docs', '任务卡');
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f.toLowerCase() !== 'readme.md');
+    for (const file of files.slice(0, 20)) {
+      try {
+        const raw = stripBom(fs.readFileSync(path.join(dir, file), 'utf8'));
+        const firstHeading = (raw.match(/^#\s+(.+)$/m) || [])[1] || file.replace(/\.md$/i, '');
+        const statusMatch = raw.match(/(?:状态|status)\s*[:：]\s*([^\r\n|]+)/i);
+        const status = statusMatch ? statusMatch[1].trim() : '进行中';
+        if (/^(done|closed|cancelled|已完成|已取消|已关闭)/i.test(status)) continue;
+        tasks.push({ file, title: firstHeading.trim().slice(0, 64), status: status.slice(0, 20) });
+      } catch {}
+    }
+  } catch {}
+
+  // 3. 读取 docs/项目记忆/现状.md 首条摘要
+  try {
+    const raw = stripBom(fs.readFileSync(path.join(root, 'docs', '项目记忆', '现状.md'), 'utf8'));
+    const updated = (raw.match(/(?:最后更新|更新时间|校准)[^\r\n]*/) || [])[0] || '';
+    statusLine = updated.replace(/^[>\s*-]+/, '').trim().slice(0, 90);
+  } catch {}
+
+  return {
+    ok: fs.existsSync(root),
+    projectDir: root,
+    decisions,
+    tasks,
+    statusLine,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* 聚合快照（供 Electron 主进程 / 自测使用）                             */
 /* ------------------------------------------------------------------ */
@@ -544,6 +597,7 @@ module.exports = {
   EXPORT_URL,
   DEFAULT_STATE_PATH,
   DEFAULT_EVENTS_PATH,
+  DEFAULT_PROJECT_DIR,
   stripBom,
   parseAuthKey,
   getAuthKey,
@@ -558,5 +612,6 @@ module.exports = {
   summarizeWorkstation,
   readWorkstationState,
   readLatestEvent,
+  readWorkbenchSummary,
   getSnapshot,
 };

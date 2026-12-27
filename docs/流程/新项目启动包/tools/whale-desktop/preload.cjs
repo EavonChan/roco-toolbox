@@ -15,6 +15,8 @@ function subscribe(channel, callback) {
 contextBridge.exposeInMainWorld('whale', {
   getSnapshot: () => ipcRenderer.invoke('usage:get'),
   getWorkstation: () => ipcRenderer.invoke('workstation:get'),
+  getBoard: () => ipcRenderer.invoke('board:get'),
+  openBoard: () => ipcRenderer.send('board:open'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),
   setIgnoreMouse: (ignore) => ipcRenderer.send('win:ignore-mouse', Boolean(ignore)),

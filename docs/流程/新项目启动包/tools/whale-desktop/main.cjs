@@ -10,6 +10,7 @@ const WIN_H = 286;
 const EDGE_MARGIN = 6;
 
 let win = null;
+let boardWin = null;
 let tray = null;
 let isQuitting = false;
 let dragOrigin = null;
@@ -166,15 +167,46 @@ function snapToEdge() {
   const { wa, nextSide } = syncSideFromBounds(b);
   const x = nextSide === 'left'
     ? wa.x + EDGE_MARGIN
-    : wa.x + wa.width - b.width - EDGE_MARGIN;
-  const maxY = Math.max(wa.y + EDGE_MARGIN, wa.y + wa.height - b.height - EDGE_MARGIN);
+    : wa.x + wa.width - WIN_W - EDGE_MARGIN;
+  const maxY = Math.max(wa.y + EDGE_MARGIN, wa.y + wa.height - WIN_H - EDGE_MARGIN);
   const y = Math.min(maxY, Math.max(wa.y + EDGE_MARGIN, b.y));
-  win.setPosition(Math.round(x), Math.round(y));
+  win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIN_W, height: WIN_H });
   const nb = win.getBounds();
   settings.x = nb.x;
   settings.y = nb.y;
   clearTimeout(saveTimer);
   writeSettingsNow();
+}
+
+function openBoardWindow() {
+  if (boardWin && !boardWin.isDestroyed()) {
+    boardWin.show();
+    boardWin.focus();
+    return;
+  }
+  boardWin = new BrowserWindow({
+    width: 410,
+    height: 540,
+    minWidth: 360,
+    minHeight: 420,
+    resizable: true,
+    alwaysOnTop: false,
+    autoHideMenuBar: true,
+    backgroundColor: '#f8fafc',
+    title: '小鲸鱼 · 工作台待办',
+    icon: path.join(__dirname, 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+  boardWin.loadFile(path.join(__dirname, 'board.html'));
+  boardWin.on('closed', () => {
+    boardWin = null;
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -184,6 +216,11 @@ function snapToEdge() {
 function buildMenu() {
   const visible = Boolean(win && !win.isDestroyed() && win.isVisible());
   return Menu.buildFromTemplate([
+    {
+      label: '打开工作台待办',
+      click: openBoardWindow,
+    },
+    { type: 'separator' },
     {
       label: visible ? '隐藏小鲸鱼' : '显示小鲸鱼',
       click: toggleWindow,
@@ -292,6 +329,18 @@ ipcMain.handle('workstation:get', () => {
   }
 });
 
+ipcMain.handle('board:get', async () => {
+  try {
+    const snap = await usage.getSnapshot();
+    const workbench = usage.readWorkbenchSummary();
+    return { ...snap, workbench };
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.on('board:open', () => openBoardWindow());
+
 ipcMain.handle('settings:get', () => publicSettings());
 
 ipcMain.handle('settings:set', (_event, key, value) => {
@@ -332,21 +381,31 @@ ipcMain.handle('win:quit', () => quitApp());
 
 ipcMain.handle('drag:start', () => {
   if (!win || win.isDestroyed()) return false;
-  dragOrigin = win.getBounds();
+  const bounds = win.getBounds();
+  const cursor = screen.getCursorScreenPoint();
+  dragOrigin = {
+    winX: bounds.x,
+    winY: bounds.y,
+    cursorX: cursor.x,
+    cursorY: cursor.y,
+  };
   lastIgnoreMouse = false;
   win.setIgnoreMouseEvents(false);
   return true;
 });
 
-ipcMain.handle('drag:move', (_event, dx, dy) => {
+ipcMain.handle('drag:move', () => {
   if (!win || win.isDestroyed() || !dragOrigin) return;
-  const x = Math.round(dragOrigin.x + Number(dx || 0));
-  const y = Math.round(dragOrigin.y + Number(dy || 0));
-  win.setPosition(x, y);
-  syncSideFromBounds({ x, y, width: dragOrigin.width, height: dragOrigin.height });
+  const cur = screen.getCursorScreenPoint();
+  const x = Math.round(dragOrigin.winX + (cur.x - dragOrigin.cursorX));
+  const y = Math.round(dragOrigin.winY + (cur.y - dragOrigin.cursorY));
+  // 显式使用 setBounds 钉死宽高，彻底避免 Windows 125%/150%/200% 缩放下拖动变形或漂移；
+  // 拖动过程中不中途镜像翻转，松手后再贴边平滑转身。
+  win.setBounds({ x, y, width: WIN_W, height: WIN_H });
 });
 
 ipcMain.handle('drag:end', () => {
+  if (!dragOrigin) return;
   dragOrigin = null;
   snapToEdge();
 });

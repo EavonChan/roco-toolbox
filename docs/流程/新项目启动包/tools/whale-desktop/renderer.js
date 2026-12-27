@@ -674,7 +674,7 @@
 
   els.whale.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    drag = { sx: e.screenX, sy: e.screenY, pointerId: e.pointerId, moved: false };
+    drag = { sx: e.clientX, sy: e.clientY, pointerId: e.pointerId, moved: false };
     try {
       els.whale.setPointerCapture(e.pointerId);
     } catch {}
@@ -684,11 +684,11 @@
 
   window.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.pointerId) return;
-    const dx = Math.round(e.screenX - drag.sx);
-    const dy = Math.round(e.screenY - drag.sy);
-    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    const dx = Math.abs(e.clientX - drag.sx);
+    const dy = Math.abs(e.clientY - drag.sy);
+    if (!drag.moved && dx + dy < 4) return;
     drag.moved = true;
-    api.dragMove(dx, dy);
+    api.dragMove();
   });
 
   function endDrag(e) {
