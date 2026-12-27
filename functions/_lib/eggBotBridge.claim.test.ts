@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
-import { claimNotificationRows, includeMarketOf } from './eggBotBridge';
+import { claimNotificationRows, handleEggBotBridge, includeMarketOf } from './eggBotBridge';
+import { createListing, placeOrder } from './market/store';
+import type { Env } from './util';
 import { asD1, openFullDb, type SqliteDatabase } from './market/testing/sqliteD1';
 
 /**
@@ -58,6 +60,80 @@ describe('claim includeMarket', () => {
     expect(includeMarketOf({ includeMarket: 0 })).toBe(0);
     expect(includeMarketOf({ includeMarket: false })).toBe(0);
     expect(includeMarketOf({ includeMarket: '0' })).toBe(0);
+    db.close();
+  });
+});
+
+describe('claim 清理失效通知', () => {
+  const BOT_TOKEN = 'bot-token-0123456789abcdef';
+
+  function seedStale(db: SqliteDatabase, index: number): void {
+    db.prepare(
+      `INSERT INTO egg_patrol_notifications
+         (id, group_id, binding_version, trade_id, side, uid, actor_id, payload_json, next_at, created_at)
+       VALUES (?, 'g1', 'binding-1', ?, 'market-order-created', 'uid:100001', 'acc-seller',
+         '{"kind":"market.order.created","orderId":"missing-order"}', ?, ?)`,
+    ).run(`stale-${index}`, `trade-stale-${index}`, NOW, NOW - 1000 + index);
+  }
+
+  async function claimBatch(env: Env, now: number): Promise<Array<{ id: string }>> {
+    const response = await handleEggBotBridge(
+      new Request('https://example.com/api/egg-bot/claim', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${BOT_TOKEN}` },
+        body: JSON.stringify({ botId: BOT_ID, qqGroupId: QQ_GROUP_ID }),
+      }),
+      env,
+      now,
+    );
+    return ((await response.json()) as { events: Array<{ id: string }> }).events;
+  }
+
+  test('20+ 条失效通知全部标为 expired，且不阻塞后续有效通知 claim', async () => {
+    const db = openFullDb();
+    const d1 = asD1(db);
+    const env = { DB: d1, EGG_BOT_BRIDGE_TOKEN: BOT_TOKEN } as Env;
+    const staleCount = 21;
+    for (let i = 0; i < staleCount; i += 1) seedStale(db, i);
+
+    const eggSnapshot = {
+      eggGameId: 3001,
+      nature: '平和',
+      body: '大块头',
+      voice: '婉转声',
+      labelSource: 'manual',
+      location: 'bag',
+      status: 'available',
+      kind: 'ordinary',
+      gameAccountKey: 'uid:100001',
+    };
+    const listing = await createListing(d1, {
+      accountId: 'acc-seller',
+      eggKey: 'egg-stale-queue-valid',
+      eggSnapshot,
+      price: 30,
+      now: NOW,
+    });
+    await placeOrder(d1, { buyerRole: '收蛋角色', buyerAccountId: 'acc-buyer', listingId: listing.id, now: NOW });
+
+    const first = await claimBatch(env, NOW);
+    expect(first).toHaveLength(0);
+    const second = await claimBatch(env, NOW);
+    expect(second).toHaveLength(1);
+    expect(second[0]?.id).toBeTruthy();
+
+    const staleRows = db
+      .prepare("SELECT status, error_code, lease_until FROM egg_patrol_notifications WHERE id LIKE 'stale-%'")
+      .all() as Array<{ status: string; error_code: string; lease_until: number }>;
+    expect(staleRows).toHaveLength(staleCount);
+    expect(staleRows.every((row) => row.status === 'expired')).toBe(true);
+    expect(staleRows.every((row) => row.error_code === 'stale')).toBe(true);
+    expect(staleRows.every((row) => row.lease_until === 0)).toBe(true);
+
+    const valid = db
+      .prepare('SELECT status FROM egg_patrol_notifications WHERE id = ?')
+      .get(second[0]!.id) as { status: string };
+    expect(valid.status).toBe('leased');
     db.close();
   });
 });
