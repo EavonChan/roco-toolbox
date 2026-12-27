@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DEMAND_ALERT_DAILY_LIMIT, DEMAND_BUDGET_MAX, type EggDemand } from '../../shared/eggMatching';
 import { DEMAND_BODIES, DEMAND_VOICES, DEMAND_NATURE_MAX, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { Button } from '../primitives/Button';
 import { NatureChips } from '../primitives/NatureChips';
+import { PetAvatar } from '../PetAvatar';
 import { BODY_LABELS, VOICE_LABELS } from '../DemandPublishSheet';
 import { bodyMedalIconByLabel, voiceMedalIconByLabel } from '../../domain/petIcons';
 import { newUuid } from '../../shared/uuid';
@@ -21,6 +22,17 @@ export type EggDemandDraft = Pick<
 export interface EggDemandSpeciesOption {
   gameId: number;
   name: string;
+  /** 图鉴编号（用于展示与编号搜索）。 */
+  number?: string;
+  /** 同进化链 / 同蛋家族的形态名、官方名、编号等搜索词。 */
+  searchTerms?: readonly string[];
+}
+
+function speciesSearchText(option: EggDemandSpeciesOption): string {
+  const number = option.number?.trim() ?? '';
+  const tokens = [option.name, number, String(option.gameId), ...(option.searchTerms ?? [])];
+  if (number && /^\d+$/.test(number)) tokens.push(String(Number(number)));
+  return tokens.filter(Boolean).join(' ').toLowerCase();
 }
 
 export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false, extraActions, leadingActions, initialEggGameId, initialNatures, speciesOptions }: {
@@ -38,11 +50,15 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
   /** 新建需求时可选物种（来自换蛋页现有图鉴 species）。 */
   speciesOptions?: readonly EggDemandSpeciesOption[];
 }) {
+  const initialSpeciesId =
+    typeof initialEggGameId === 'number' && Number.isSafeInteger(initialEggGameId) && initialEggGameId > 0
+      ? initialEggGameId
+      : null;
   const [drafts,setDrafts]=useState<Record<number,{id:string;natures:string[];quantity:number}>>(() => {
     if (demand) return { [demand.eggGameId]: { id: demand.id, natures: [...demand.natures], quantity: demand.quantity } };
-    if (typeof initialEggGameId === 'number' && Number.isSafeInteger(initialEggGameId) && initialEggGameId > 0) {
+    if (initialSpeciesId != null) {
       return {
-        [initialEggGameId]: {
+        [initialSpeciesId]: {
           id: newUuid(),
           natures: [...new Set((initialNatures ?? []).filter((n) => typeof n === 'string' && n.trim()))],
           quantity: 1,
@@ -52,10 +68,7 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
     return {};
   });
   const [newEggId, setNewEggId] = useState<number | null>(() =>
-    demand ? demand.eggGameId
-      : typeof initialEggGameId === 'number' && Number.isSafeInteger(initialEggGameId) && initialEggGameId > 0
-        ? initialEggGameId
-        : null,
+    demand ? demand.eggGameId : initialSpeciesId,
   );
   const [body, setBody] = useState<DemandBody>(demand?.body ?? '大块头');
   const [voice, setVoice] = useState<DemandVoice>(demand?.voice ?? '婉转声');
@@ -63,6 +76,9 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
   const [budget, setBudget] = useState(demand?.budgetPoints != null ? String(demand.budgetPoints) : '');
   const [notify, setNotify] = useState(demand?.notifyEnabled === true);
   const [error, setError] = useState('');
+  const [speciesQuery, setSpeciesQuery] = useState('');
+  const [speciesPickerOpen, setSpeciesPickerOpen] = useState(initialSpeciesId == null);
+  const speciesInputRef = useRef<HTMLInputElement | null>(null);
   const activeEggId = demand ? demand.eggGameId : newEggId;
   const budgetRaw = budget.trim();
   const budgetValue = budgetRaw === '' ? null : /^\d{1,3}$/.test(budgetRaw) ? Number(budgetRaw) : Number.NaN;
@@ -73,6 +89,20 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
   const selected=Object.entries(drafts).filter(([id,d])=>d.natures.length>0 || Number(id)===demand?.eggGameId);
   const toggle=(id:number,nature:string)=>setDrafts(current=>{const old=current[id]??{id:newUuid(),natures:[],quantity:1};return {...current,[id]:{...old,natures:old.natures.includes(nature)?old.natures.filter(n=>n!==nature):old.natures.length<DEMAND_NATURE_MAX?[...old.natures,nature]:old.natures}};});
   const activeDraft = activeEggId != null ? drafts[activeEggId] : undefined;
+  const activeOption = useMemo(
+    () => speciesOptions?.find((entry) => entry.gameId === activeEggId),
+    [speciesOptions, activeEggId],
+  );
+  const filteredSpeciesOptions = useMemo(() => {
+    const options = speciesOptions ?? [];
+    const terms = speciesQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length === 0) return options;
+    return options.filter((option) => {
+      const text = speciesSearchText(option);
+      return terms.every((term) => text.includes(term));
+    });
+  }, [speciesOptions, speciesQuery]);
+  const showSpeciesList = speciesPickerOpen || activeEggId == null || speciesQuery.trim() !== '';
   const changeSpecies = (nextId: number) => {
     if (demand || !Number.isSafeInteger(nextId) || nextId <= 0) return;
     setDrafts((current) => {
@@ -86,6 +116,22 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
       };
     });
     setNewEggId(nextId);
+    setSpeciesQuery('');
+    setSpeciesPickerOpen(false);
+    setError('');
+  };
+  const clearSpecies = () => {
+    if (demand) return;
+    setNewEggId(null);
+    setDrafts({});
+    setSpeciesQuery('');
+    setSpeciesPickerOpen(true);
+    setError('');
+    speciesInputRef.current?.focus();
+  };
+  const reselectSpecies = () => {
+    setSpeciesPickerOpen(true);
+    speciesInputRef.current?.focus();
   };
   const saveDrafts = (items: EggDemandDraft[]) =>
     onSave(items.map((item) => ({
@@ -95,31 +141,64 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
     })));
   const canSave = selected.length>0 && selected.length<=50 && !budgetInvalid && !selected.some(([,d])=>!Number.isInteger(d.quantity)||d.quantity<1||d.quantity>99);
   const footerNode = (
-    <div className={inline ? 'flex gap-2 -ml-[103px]' : 'flex gap-2'}>{leadingActions}<Button variant="secondary" onClick={onClose}>取消</Button>{extraActions}<Button className="!min-h-[28px] !whitespace-nowrap !px-2 !text-[11px]" busy={busy} disabled={!canSave}
-      onClick={() => { setError(''); void Promise.resolve(saveDrafts(selected.map(([egg,d])=>({...d,eggGameId:Number(egg),body,voice,greenNest:green})))).catch(e => setError(e instanceof Error ? e.message : '发布失败')); }}>
-      {demand ? '保存调整' : '发布需求'+(selected.length?' · '+selected.length:'')}</Button>{demand ? <Button
-      variant="secondary"
-      data-testid="demand-quantity-plus"
-      className="ml-auto !px-2 !whitespace-nowrap"
-      onClick={() => {
-        if (!demand) return;
-        const picked = drafts[demand.eggGameId]?.natures ?? [];
-        if (!picked.length) return;
-        setError('');
-        void Promise.resolve(saveDrafts(
-          picked.map((nature) => ({
-            id: newUuid(),
-            eggGameId: demand.eggGameId,
-            natures: [nature],
-            body,
-            voice,
-            quantity: 1,
-            greenNest: green,
-          })),
-        )).catch((e) => setError(e instanceof Error ? e.message : '新增需求失败'));
-      }}
-      disabled={!activeDraft?.natures.length || budgetInvalid}
-    >{`+${activeDraft?.natures.length ?? 0}条需求`}</Button> : null}</div>);
+    <div
+      data-testid="demand-editor-actions"
+      className={
+        inline
+          ? 'flex flex-wrap items-center justify-end gap-2 px-3 pb-1 pt-1'
+          : 'flex flex-wrap items-center justify-end gap-2'
+      }
+    >
+      {leadingActions ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          {leadingActions}
+        </div>
+      ) : null}
+      {extraActions ? (
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          {extraActions}
+        </div>
+      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+        {demand ? <Button
+          variant="secondary"
+          size="sm"
+          data-testid="demand-quantity-plus"
+          className="shrink-0 whitespace-nowrap"
+          onClick={() => {
+            if (!demand) return;
+            const picked = drafts[demand.eggGameId]?.natures ?? [];
+            if (!picked.length) return;
+            setError('');
+            void Promise.resolve(saveDrafts(
+              picked.map((nature) => ({
+                id: newUuid(),
+                eggGameId: demand.eggGameId,
+                natures: [nature],
+                body,
+                voice,
+                quantity: 1,
+                greenNest: green,
+              })),
+            )).catch((e) => setError(e instanceof Error ? e.message : '新增需求失败'));
+          }}
+          disabled={!activeDraft?.natures.length || budgetInvalid}
+        >{`+${activeDraft?.natures.length ?? 0}条需求`}</Button> : null}
+        <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" onClick={onClose}>
+          取消
+        </Button>
+        <Button
+          size="sm"
+          className="shrink-0 whitespace-nowrap"
+          busy={busy}
+          disabled={!canSave}
+          onClick={() => { setError(''); void Promise.resolve(saveDrafts(selected.map(([egg,d])=>({...d,eggGameId:Number(egg),body,voice,greenNest:green})))).catch(e => setError(e instanceof Error ? e.message : '发布失败')); }}
+        >
+          {demand ? '保存调整' : '发布需求'+(selected.length?' · '+selected.length:'')}
+        </Button>
+      </div>
+    </div>
+  );
   const medalButton = (key: string, label: string, icon: string | null, active: boolean, onPick: () => void) => (
     <button
       key={key}
@@ -128,81 +207,185 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
       aria-pressed={active}
       title={label}
       onClick={onPick}
-      className={`flex size-7 items-center justify-center rounded border ${active ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white'}`}
+      className={`flex size-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+        active
+          ? 'border-accent bg-accent-soft text-accent-strong ring-1 ring-accent-line'
+          : 'border-line bg-surface text-ink-soft active:bg-surface-sunken'
+      }`}
     >
-      {icon ? <img src={icon} alt={label} className="size-4 object-contain" /> : <span className="text-[9px] text-slate-500">{label}</span>}
+      {icon ? <img src={icon} alt={label} className="size-5 object-contain" /> : <span className="text-[9px] text-ink-muted">{label}</span>}
     </button>
   );
   const contentNode = (
-    <div className={inline ? 'flex flex-col gap-2 pt-0 px-3 pb-3' : 'flex flex-col gap-2 p-3'} data-testid="demand-editor-content">
+    <div className={inline ? 'flex min-w-0 flex-col gap-3 px-3 pb-2 pt-0' : 'flex min-w-0 flex-col gap-3 p-3'} data-testid="demand-editor-content">
       {demand ? null : (
-        <label className="flex items-center gap-1 text-[11px] text-slate-700" data-testid="demand-editor-species-row">
-          <span>想收物种</span>
+        <section className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-line bg-surface-sunken p-2" data-testid="demand-editor-species-row">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-ink-soft">想收物种</span>
+            <span className="shrink-0 text-[10px] text-ink-muted">{activeEggId != null ? '已选' : '请选择'}</span>
+          </div>
           {speciesOptions && speciesOptions.length > 0 ? (
-            <select
-              data-testid="demand-species-select"
-              className="min-h-[28px] min-w-0 flex-1 rounded border border-slate-200 bg-white px-1 text-[11px]"
-              value={activeEggId != null ? String(activeEggId) : ''}
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                if (Number.isSafeInteger(value) && value > 0) changeSpecies(value);
-              }}
+            <div
+              className="flex min-w-0 flex-col gap-2"
+              data-testid="demand-species-picker"
+              data-selected-game-id={activeEggId != null ? String(activeEggId) : ''}
             >
-              <option value="" disabled>选择想收的精灵</option>
-              {speciesOptions.map((entry) => (
-                <option key={entry.gameId} value={entry.gameId}>{entry.name}</option>
-              ))}
-              {activeEggId != null && !speciesOptions.some((entry) => entry.gameId === activeEggId) ? (
-                <option value={activeEggId}>{`物种 #${activeEggId}`}</option>
+              <input
+                ref={speciesInputRef}
+                data-testid="demand-species-select"
+                type="search"
+                aria-label="搜索想收精灵"
+                placeholder="搜索精灵名、编号或进化链"
+                autoComplete="off"
+                value={speciesQuery}
+                className="min-h-[36px] w-full min-w-0 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent-line"
+                onFocus={() => setSpeciesPickerOpen(true)}
+                onChange={(event) => {
+                  setSpeciesQuery(event.target.value);
+                  setSpeciesPickerOpen(true);
+                  setError('');
+                }}
+              />
+              {activeEggId != null ? (
+                <div
+                  className="flex min-w-0 items-center gap-2 rounded-lg border border-accent-line bg-accent-soft px-2 py-1.5"
+                  data-testid="demand-species-selected"
+                  data-game-id={activeEggId}
+                >
+                  <PetAvatar gameId={activeEggId} name={activeOption?.name ?? `物种 #${activeEggId}`} size={32} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-semibold text-ink-strong" data-testid="demand-species-selected-name">
+                      {activeOption?.name ?? `物种 #${activeEggId}`}
+                    </div>
+                    <div className="truncate text-[10px] leading-4 text-ink-muted">
+                      {activeOption?.number ? `编号 ${activeOption.number}` : `物种 #${activeEggId}`}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="demand-species-reselect"
+                    onClick={reselectSpecies}
+                    className="min-h-[32px] shrink-0 whitespace-nowrap rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft active:bg-surface-sunken"
+                  >
+                    重选
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="demand-species-clear"
+                    onClick={clearSpecies}
+                    className="min-h-[32px] shrink-0 whitespace-nowrap rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-danger-strong active:bg-surface-sunken"
+                  >
+                    清除
+                  </button>
+                </div>
               ) : null}
-            </select>
+              {showSpeciesList ? (
+                <div
+                  className="max-h-48 overflow-y-auto rounded-lg border border-line bg-surface p-1"
+                  data-testid="demand-species-options"
+                  role="listbox"
+                  aria-label="选择想收精灵"
+                >
+                  {filteredSpeciesOptions.length === 0 ? (
+                    <p className="px-2 py-3 text-center text-[11px] text-ink-muted" data-testid="demand-species-empty">
+                      没有匹配的精灵
+                    </p>
+                  ) : (
+                    filteredSpeciesOptions.map((entry) => {
+                      const selected = entry.gameId === activeEggId;
+                      return (
+                        <button
+                          key={entry.gameId}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          data-testid={`demand-species-option-${entry.gameId}`}
+                          onClick={() => changeSpecies(entry.gameId)}
+                          className={`flex min-h-[44px] w-full min-w-0 items-center gap-2 rounded-md border px-2 py-1 text-left transition-colors ${
+                            selected
+                              ? 'border-accent bg-accent-soft text-accent-strong'
+                              : 'border-transparent bg-surface text-ink active:bg-surface-sunken'
+                          }`}
+                        >
+                          <PetAvatar gameId={entry.gameId} name={entry.name} size={32} />
+                          <span className="min-w-0 flex-1 truncate text-xs font-medium">{entry.name}</span>
+                          {entry.number ? (
+                            <span className="shrink-0 text-[10px] tabular-nums text-ink-muted">{entry.number}</span>
+                          ) : null}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              ) : null}
+            </div>
           ) : (
-            <span data-testid="demand-editor-species">
+            <span data-testid="demand-editor-species" className="text-xs text-ink-soft">
               {activeEggId != null ? `物种 #${activeEggId}` : '未选择物种'}
             </span>
           )}
-        </label>
+        </section>
       )}
       {/* 2026-12-08 标注：八大性格常显，其余默认折叠；2026-12-12 抽成共用 NatureChips */}
-      <NatureChips
-        testIdPrefix="demand-nature"
-        value={activeDraft?.natures ?? []}
-        onToggle={(nature) => { if (activeEggId != null) toggle(activeEggId, nature); }}
-        greenNest={{ value: green, onChange: setGreen }}
-      />
-      {/* 2026-12-08 标注：体型 / 声音改成奖牌选择 */}
-      <div className="flex flex-wrap items-center gap-1">
-        {DEMAND_BODIES.filter((value) => value !== '').map((value) =>
-          medalButton(value, BODY_LABELS[value], bodyMedalIconByLabel(BODY_LABELS[value]), body === value, () => setBody(value)),
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        {DEMAND_VOICES.filter((value) => value !== '').map((value) =>
-          medalButton(value, VOICE_LABELS[value], voiceMedalIconByLabel(VOICE_LABELS[value]), voice === value, () => setVoice(value)),
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="demand-alert-controls">
-        <label className="flex items-center gap-1 text-[11px] text-slate-700" htmlFor="demand-budget-input">
-          <span>预算上限（分，选填）</span>
-          <input
-            id="demand-budget-input"
-            data-testid="demand-budget-input"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={DEMAND_BUDGET_MAX}
-            step={1}
-            value={budget}
-            placeholder="不限"
-            className="w-16 rounded border border-slate-200 bg-white px-1 py-0.5 text-[11px]"
-            onChange={(event) => {
-              setBudget(event.target.value);
-              setError('');
-            }}
+      <section className="flex min-w-0 flex-col gap-1.5" data-testid="demand-editor-natures">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-ink-soft">性格要求</span>
+          <span className="shrink-0 text-[10px] text-ink-muted">最多 {DEMAND_NATURE_MAX} 个</span>
+        </div>
+        <div className="rounded-xl border border-line bg-surface p-2">
+          <NatureChips
+            testIdPrefix="demand-nature"
+            value={activeDraft?.natures ?? []}
+            onToggle={(nature) => { if (activeEggId != null) toggle(activeEggId, nature); }}
+            greenNest={{ value: green, onChange: setGreen }}
           />
-        </label>
-        {budgetRaw === '0' ? <span className="text-[10px] text-emerald-700" data-testid="demand-budget-zero-hint">0 = 只接受免费赠送</span> : null}
-        <label className="flex items-center gap-1 text-[11px] text-slate-700">
+        </div>
+      </section>
+      {/* 2026-12-08 标注：体型 / 声音改成奖牌选择 */}
+      <section className="flex min-w-0 flex-col gap-1.5" data-testid="demand-editor-body">
+        <span className="text-[11px] font-semibold text-ink-soft">体型奖牌</span>
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface-sunken p-2">
+          {DEMAND_BODIES.filter((value) => value !== '').map((value) =>
+            medalButton(value, BODY_LABELS[value], bodyMedalIconByLabel(BODY_LABELS[value]), body === value, () => setBody(value)),
+          )}
+        </div>
+      </section>
+      <section className="flex min-w-0 flex-col gap-1.5" data-testid="demand-editor-voice">
+        <span className="text-[11px] font-semibold text-ink-soft">声音奖牌</span>
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface-sunken p-2">
+          {DEMAND_VOICES.filter((value) => value !== '').map((value) =>
+            medalButton(value, VOICE_LABELS[value], voiceMedalIconByLabel(VOICE_LABELS[value]), voice === value, () => setVoice(value)),
+          )}
+        </div>
+      </section>
+      <section
+        className="flex min-w-0 flex-col gap-2 rounded-xl border border-line bg-surface p-2.5"
+        data-testid="demand-alert-controls"
+      >
+        <span className="text-[11px] font-semibold text-ink-soft">预算与提醒</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <label className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] text-ink-soft" htmlFor="demand-budget-input">
+            <span className="whitespace-nowrap">预算上限（分，选填）</span>
+            <input
+              id="demand-budget-input"
+              data-testid="demand-budget-input"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={DEMAND_BUDGET_MAX}
+              step={1}
+              value={budget}
+              placeholder="不限"
+              className="min-h-[32px] w-[72px] shrink-0 rounded-lg border border-line bg-surface px-2 text-[11px] text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:ring-2 focus:ring-accent-line"
+              onChange={(event) => {
+                setBudget(event.target.value);
+                setError('');
+              }}
+            />
+          </label>
+          {budgetRaw === '0' ? <span className="text-[10px] text-accent-strong" data-testid="demand-budget-zero-hint">0 = 只接受免费赠送</span> : null}
+        </div>
+        <label className="flex min-h-[32px] w-fit items-center gap-1.5 rounded-lg border border-line bg-surface-sunken px-2 text-[11px] text-ink-soft">
           <input
             type="checkbox"
             data-testid="demand-notify-toggle"
@@ -210,21 +393,21 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
             disabled={!canNotify}
             onChange={(event) => { setNotify(event.target.checked); setError(''); }}
           />
-          到货/降价提醒
+          <span className="whitespace-nowrap">到货/降价提醒</span>
         </label>
-      </div>
-      {canNotify ? (
-        <p className="text-[10px] leading-4 text-slate-600" data-testid="demand-notify-hint">
-          开启后，新上架或降价到预算内的匹配挂单会提醒你；同一挂单同一价位只提醒一次，每日最多 {DEMAND_ALERT_DAILY_LIMIT} 条。
-        </p>
-      ) : null}
+        {canNotify ? (
+          <p className="min-w-0 text-[10px] leading-4 text-ink-muted" data-testid="demand-notify-hint">
+            开启后，新上架或降价到预算内的匹配挂单会提醒你；同一挂单同一价位只提醒一次，每日最多 {DEMAND_ALERT_DAILY_LIMIT} 条。
+          </p>
+        ) : null}
+      </section>
       {budgetInvalid ? <p role="alert" className="text-xs text-rose-600" data-testid="demand-budget-error">预算需为 0–999 的整数</p> : null}
       {error ? <p role="alert" className="text-xs text-rose-600">{error}</p> : null}
     </div>
   );
   if (inline) {
     return (
-      <div className="flex flex-col gap-2" data-testid="demand-editor-inline">
+      <div className="flex min-w-0 flex-col gap-2" data-testid="demand-editor-inline">
         {contentNode}
         {footerNode}
       </div>

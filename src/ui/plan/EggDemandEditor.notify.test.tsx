@@ -96,7 +96,7 @@ describe('EggDemandEditor · 预算 / 到货提醒', () => {
 });
 
 describe('EggDemandEditor · 发布想收预填物种（新建）', () => {
-  test('预填 species 下拉；未选性格不能发布；改选物种保留已选性格并带预填 eggGameId', async () => {
+  test('预填物种显示为已选卡片；未选性格不能发布；搜索改选物种保留已选性格并带新 eggGameId', async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     render(
       <EggDemandEditor
@@ -111,13 +111,16 @@ describe('EggDemandEditor · 发布想收预填物种（新建）', () => {
         onClose={() => {}}
       />,
     );
-    expect(screen.getByTestId('demand-species-select')).toHaveValue('3103');
+    expect(screen.getByTestId('demand-species-selected')).toHaveTextContent('布是石');
+    expect(screen.getByTestId('demand-species-picker')).toHaveAttribute('data-selected-game-id', '3103');
     const publish = screen.getByRole('button', { name: /发布需求/ });
     expect(publish).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: '固执' }));
     expect(publish).toBeEnabled();
-    fireEvent.change(screen.getByTestId('demand-species-select'), { target: { value: '3104' } });
-    expect(screen.getByTestId('demand-species-select')).toHaveValue('3104');
+    fireEvent.change(screen.getByTestId('demand-species-select'), { target: { value: '布是岩' } });
+    fireEvent.click(screen.getByTestId('demand-species-option-3104'));
+    expect(screen.getByTestId('demand-species-selected')).toHaveTextContent('布是岩');
+    expect(screen.getByTestId('demand-species-picker')).toHaveAttribute('data-selected-game-id', '3104');
     fireEvent.click(publish);
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0][0]).toHaveLength(1);

@@ -213,8 +213,11 @@ describe('计划收集 · 发布想收（现有编辑器 + 物种预填）', () 
     expect(screen.getByText('添加想收')).toBeTruthy();
     const select = screen.getByTestId('demand-species-select');
     expect(select).toHaveValue('');
+    expect(screen.queryByTestId('demand-species-selected')).toBeNull();
     expect(screen.getByRole('button', { name: /发布需求/ })).toBeDisabled();
-    fireEvent.change(select, { target: { value: '3103' } });
+    fireEvent.change(select, { target: { value: '布是石' } });
+    fireEvent.click(screen.getByTestId('demand-species-option-3103'));
+    expect(screen.getByTestId('demand-species-selected')).toHaveTextContent('布是石');
     fireEvent.click(screen.getByRole('button', { name: '固执' }));
     fireEvent.change(screen.getByTestId('demand-budget-input'), { target: { value: '60' } });
     fireEvent.click(screen.getByTestId('demand-notify-toggle'));
@@ -235,6 +238,24 @@ describe('计划收集 · 发布想收（现有编辑器 + 物种预填）', () 
     expect(state.demands).toHaveLength(1);
   });
 
+  test('物种选择器支持同进化链形态名搜索并命中基础物种', () => {
+    state = { ...emptyEggWorkflow(), demands: [demandOf()] };
+    seedServerMarketForTest(ME, { status: 'ready', listings: [] });
+    render(
+      <EggMatchingHub
+        {...props}
+        species={[
+          ...props.species,
+          { gameId: 3999, eggGameId: 3103, name: '布是皇', key: '3999', number: '029', eggGroups: [11, 2] },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('egg-hub-publish-demand'));
+    fireEvent.change(screen.getByTestId('demand-species-select'), { target: { value: '布是皇' } });
+    expect(screen.getByTestId('demand-species-option-3103')).toBeTruthy();
+    expect(screen.queryByTestId('demand-species-option-3104')).toBeNull();
+  });
+
   test('缺口卡片带入的物种意图：openPlanDraft 消费一次性 intent 并预填物种 3103，消费后清空', async () => {
     state = { ...emptyEggWorkflow(), demands: [demandOf({ id: 'existing' })] };
     seedServerMarketForTest(ME, { status: 'ready', listings: [] });
@@ -243,7 +264,8 @@ describe('计划收集 · 发布想收（现有编辑器 + 物种预填）', () 
     render(<EggMatchingHub {...props} openPlanDraft onPlanOpened={onPlanOpened} />);
     await waitFor(() => expect(onPlanOpened).toHaveBeenCalledTimes(1));
     expect(takeDemandDraftIntent()).toBeNull();
-    expect(screen.getByTestId('demand-species-select')).toHaveValue('3103');
+    expect(screen.getByTestId('demand-species-selected')).toHaveTextContent('布是石');
+    expect(screen.getByTestId('demand-species-picker')).toHaveAttribute('data-selected-game-id', '3103');
     fireEvent.click(screen.getByRole('button', { name: '固执' }));
     fireEvent.click(screen.getByRole('button', { name: /发布需求/ }));
     await waitFor(() => expect(mutate.mock.calls.some(([action]) => action?.type === 'publish')).toBe(true));

@@ -34,7 +34,7 @@ export function EggDemandCard({ demand, name, ownerLabel, statusLabel, onOpen }:
       type="button"
       data-mat="egg"
       onClick={() => onOpen(demand)}
-      className="pet-card-portrait text-left"
+      className="pet-card-portrait min-w-0 max-w-full border-line bg-surface-sunken text-left"
       data-gender="未知"
       data-demand-id={demand.id}
       aria-label={`${name} ${statusLabel}`}

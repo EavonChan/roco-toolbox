@@ -59,6 +59,14 @@ test('uses approved hub levels and species names, with stock as a utility entry'
   expect(screen.getByRole('button', { name: '撤回' })).toBeTruthy();
   expect(screen.queryByText('去旧需求中心')).toBeNull();
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
+  const actionsBar = screen.getByTestId('demand-editor-actions');
+  expect(actionsBar.className).toContain('flex-wrap');
+  expect(actionsBar.className).not.toContain('-ml-');
+  for (const label of ['撤回', '去集市筛选', '取消', '保存调整']) {
+    const button = screen.getByRole('button', { name: label });
+    expect(button.className).toContain('whitespace-nowrap');
+    expect(button.className).toContain('shrink-0');
+  }
 });
 
 test('EC1d：主列表空态只剩「去计划添加」按钮，点它调用 onGoPlan', () => {
