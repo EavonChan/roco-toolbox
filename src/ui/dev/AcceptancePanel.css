@@ -1,0 +1,212 @@
+.acceptance-capsule {
+  position: fixed;
+  right: 12px;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  z-index: 9000;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(15, 118, 110, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.acceptance-capsule:active {
+  background: rgba(240, 253, 250, 0.92);
+}
+
+.acceptance-panel {
+  position: fixed;
+  right: 12px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(72vh, 640px);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+
+.acceptance-head {
+  flex: 0 0 auto;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+  background: rgba(248, 250, 252, 0.9);
+}
+
+.acceptance-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.acceptance-collapse {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.acceptance-progress {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.acceptance-progress-bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #0d9488;
+  transition: width 160ms ease;
+}
+
+.acceptance-stats {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.acceptance-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px;
+}
+
+.acceptance-group + .acceptance-group {
+  margin-top: 10px;
+}
+
+.acceptance-group h3 {
+  margin: 0 0 6px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.acceptance-item {
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.acceptance-item + .acceptance-item {
+  margin-top: 6px;
+}
+
+.acceptance-item[data-status='pass'] {
+  border-color: rgba(13, 148, 136, 0.35);
+  background: rgba(240, 253, 250, 0.7);
+}
+
+.acceptance-item[data-status='issue'] {
+  border-color: rgba(225, 29, 72, 0.32);
+  background: rgba(255, 241, 242, 0.7);
+}
+
+.acceptance-item-title {
+  margin: 0;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.acceptance-item-look {
+  margin: 3px 0 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.acceptance-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.acceptance-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.acceptance-btn[aria-pressed='true'] {
+  border-color: #0d9488;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.acceptance-btn-go {
+  border-color: rgba(13, 148, 136, 0.35);
+  color: #0f766e;
+}
+
+.acceptance-btn-primary {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #fff;
+  font-weight: 600;
+}
+
+.acceptance-note {
+  width: 100%;
+  min-height: 30px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border: 1px solid rgba(225, 29, 72, 0.25);
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.acceptance-note:focus {
+  outline: 2px solid rgba(225, 29, 72, 0.35);
+  outline-offset: 1px;
+}
+
+.acceptance-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(226, 232, 240, 0.9);
+  background: rgba(248, 250, 252, 0.95);
+}

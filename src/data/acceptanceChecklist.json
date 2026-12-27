@@ -1,0 +1,91 @@
+{
+  "version": "2026-12-27",
+  "items": [
+    {
+      "id": "rare-calendar",
+      "group": "全新功能",
+      "title": "我的页 → 珍稀刷新日历",
+      "lookFor": "野外非棱镜球炫彩自动入历、手动记录异色、按账号分色、翻月与快速浏览、详情头像与色卡",
+      "nav": {
+        "page": "profile"
+      }
+    },
+    {
+      "id": "pokedex",
+      "group": "全新功能",
+      "title": "收集页 → 全新精灵图鉴",
+      "lookFor": "674 形态三列网格与官方系别图标、独立筛选页、折叠其他形态、切详情自动回顶",
+      "nav": {
+        "page": "collection",
+        "collectionTab": "pokedex"
+      }
+    },
+    {
+      "id": "theme-motion",
+      "group": "全新功能",
+      "title": "外观材质三档 / 仿真背包翻页 / 动效开关",
+      "lookFor": "材质三档与动效开关生效；仿真背包滚动/百叶/关闭三选一；缩放保页码",
+      "nav": {
+        "page": "profile"
+      }
+    },
+    {
+      "id": "market-free-dispute",
+      "group": "集市交易",
+      "title": "免费赠送、交付卡、卖家名片与申诉保护",
+      "lookFor": "0 积分免费赠送与跨角色限额；订单待办/时间线/交付卡/评价；未结申诉拦截确认/取消",
+      "nav": {
+        "page": "groups",
+        "groupsView": "market"
+      }
+    },
+    {
+      "id": "market-watch-shelf",
+      "group": "集市交易",
+      "title": "求购编辑重检、货架批量上架与历史参考价",
+      "lookFor": "编辑求购按新条件重检；批量上架逐颗反馈；无在售挂单仍补拉历史参考价",
+      "nav": {
+        "page": "groups",
+        "groupsView": "shelf"
+      }
+    },
+    {
+      "id": "egg-store",
+      "group": "蛋仓与家园",
+      "title": "满/零体重保留、珍贵蛋奖牌、异色活动蛋",
+      "lookFor": "自动标注/同步保留满体重/零体重；珍贵蛋列表显示体型奖牌且与详情一致；异色活动蛋识别与自愈正常",
+      "nav": {
+        "page": "groups",
+        "groupsView": "eggs"
+      }
+    },
+    {
+      "id": "home-remote",
+      "group": "蛋仓与家园",
+      "title": "远程家园异色头像、三维补齐与刷包防卡死",
+      "lookFor": "刷新入账号卡标题行与右栏生蛋记录；远程精灵异色头像与三维；旧巡查不覆盖新数据",
+      "nav": {
+        "page": "home"
+      }
+    },
+    {
+      "id": "mother-gap",
+      "group": "母本与背包",
+      "title": "母本缺口发布想收、蛋组多选与陪伴形态口径",
+      "lookFor": "分组虚拟滚动、缺口发布想收跳转、蛋组多选下拉可用、陪伴形态不计入蛋组收集",
+      "nav": {
+        "page": "dashboard"
+      }
+    },
+    {
+      "id": "pets-responsive",
+      "group": "母本与背包",
+      "title": "宽横屏精灵背包、导入折叠与多屏适配",
+      "lookFor": "宽横屏筛选重置不溢出、卡片标签正常、导入导出折叠顺畅、多屏无错位",
+      "nav": {
+        "page": "collection",
+        "collectionTab": "pets"
+      }
+    }
+  ]
+}
