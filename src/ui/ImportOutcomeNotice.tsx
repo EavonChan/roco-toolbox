@@ -1,5 +1,4 @@
 import { useImportOutcome } from './importOutcomeStore';
-import { isEavonOffline } from '../shared/eavonOffline';
 
 export interface ImportOutcomeNoticeProps {
   /** 去身份卡里开同步 / 处理云端更新（没有登录入口时只展示文字） */
@@ -80,23 +79,19 @@ export function ImportOutcomeNotice({ onOpenSync }: ImportOutcomeNoticeProps = {
     failed: { tone: 'warn' as NoticeTone, text: '私有云同步失败', action: '去处理' },
     conflict: { tone: 'warn' as NoticeTone, text: '云端有更新', action: '去处理' },
   }[outcome.cloud];
-  // 离线自持包没有私有云同步：只显示本机那一行（已保存 / 失败 / 正在保存），不渲染「未开启私有同步」
-  const offline = isEavonOffline();
 
   return (
     <div className="mt-s2 space-y-s1" data-testid="import-outcome">
       <NoticeLine tone={local.tone} text={local.text} testId="import-outcome-local" />
-      {offline ? null : (
-        <NoticeLine
-          tone={cloud.tone}
-          text={cloud.text}
-          action={
-            cloud.action && onOpenSync
-              ? { label: cloud.action, onClick: onOpenSync, testId: 'import-outcome-sync' }
-              : undefined
-          }
-        />
-      )}
+      <NoticeLine
+        tone={cloud.tone}
+        text={cloud.text}
+        action={
+          cloud.action && onOpenSync
+            ? { label: cloud.action, onClick: onOpenSync, testId: 'import-outcome-sync' }
+            : undefined
+        }
+      />
     </div>
   );
 }

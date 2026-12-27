@@ -10,7 +10,6 @@ import {
   SwitchPanel,
   SyncPanel,
 } from './IdentityPanels';
-import { isEavonOffline } from '../../../shared/eavonOffline';
 
 /**
  * 身份区块（2026-11-29 Phase 1.5 第三轮，按原型 v2 逐条复刻）。
@@ -24,15 +23,10 @@ import { isEavonOffline } from '../../../shared/eavonOffline';
  */
 export function IdentitySection({ ctx }: SectionProps) {
   const panels = useProfilePanels();
-  // 离线自持包没有登录 / 同步：身份动作面板一律忽略（即便 profilePanelStore 里残留 action），
-  // 只保留角色 chips 展开的「我的角色」面板（RolesPanel）。
-  const localOnly = isEavonOffline();
-  const storedAction = panels.identity;
-  const action = !localOnly || storedAction === 'roles' ? storedAction : null;
+  const action = panels.identity;
   const [notice, setNotice] = useState<string | null>(null);
 
   const openIdentity = (kind: Parameters<typeof toggleIdentityPanel>[0]) => {
-    if (localOnly && kind !== 'roles') return;
     setNotice(null);
     toggleIdentityPanel(kind);
   };
@@ -49,9 +43,8 @@ export function IdentitySection({ ctx }: SectionProps) {
         accountId={ctx.accountId}
         accountName={ctx.accountName}
         avatar={ctx.avatar}
-        localOnly={localOnly}
-        onAvatarClick={localOnly ? undefined : ctx.onOpenAvatar}
-        onGoIdentity={localOnly ? () => undefined : ctx.onGoIdentity}
+        onAvatarClick={ctx.onOpenAvatar}
+        onGoIdentity={ctx.onGoIdentity}
         onRegister={() => openIdentity('register')}
         onLogin={() => openIdentity('login')}
         onSync={() => openIdentity('sync')}
@@ -69,7 +62,7 @@ export function IdentitySection({ ctx }: SectionProps) {
                 {notice}
               </p>
             ) : null}
-            <ImportOutcomeNotice onOpenSync={localOnly ? undefined : () => openIdentity('sync')} />
+            <ImportOutcomeNotice onOpenSync={() => openIdentity('sync')} />
           </>
         }
       />
@@ -84,12 +77,12 @@ export function IdentitySection({ ctx }: SectionProps) {
             action === 'sync' || action === 'switch' ? 'min-h-[17rem]' : ''
           }`}
         >
-          {!localOnly && (action === 'login' || action === 'register') ? (
+          {action === 'login' || action === 'register' ? (
             <CredentialPanel mode={action} ctx={ctx} onNotice={setNotice} />
           ) : null}
-          {!localOnly && action === 'guide' ? <GuidePanel /> : null}
-          {!localOnly && action === 'sync' ? <SyncPanel ctx={ctx} onNotice={setNotice} /> : null}
-          {!localOnly && action === 'switch' ? <SwitchPanel ctx={ctx} onNotice={setNotice} /> : null}
+          {action === 'guide' ? <GuidePanel /> : null}
+          {action === 'sync' ? <SyncPanel ctx={ctx} onNotice={setNotice} /> : null}
+          {action === 'switch' ? <SwitchPanel ctx={ctx} onNotice={setNotice} /> : null}
           {action === 'roles' ? <RolesPanel ctx={ctx} onNotice={setNotice} /> : null}
         </div>
       ) : null}

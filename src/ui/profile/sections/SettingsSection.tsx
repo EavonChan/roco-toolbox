@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { isEavonOffline } from '../../../shared/eavonOffline';
 import { analyticsEnabled, setAnalyticsEnabled, storedApiBase } from '../../../api/analytics';
 import { isDiagnosticExportHost, shareLatestCapture } from '../../../collector/diagnosticCaptureExport';
 import { clearLocalData } from '../../clearLocalData';
@@ -138,8 +137,6 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
 
   // 「服务器地址」只在测试构建（VITE_ANNOTATOR=1）出现：正式构建没有这个入口。
   const showServerAddress = import.meta.env.VITE_ANNOTATOR === '1';
-  // 离线自持包：没有新手引导（不渲染「新手引导」行），清空数据的文案也只讲本机、没有云端副本。
-  const localOnly = isEavonOffline();
 
   // 诊断出口只在测试站出现（正式站 / 桌面壳 hostname 不含 test.）；hostname 可注入，方便单测两种站点。
   const showCaptureExport = isDiagnosticExportHost(
@@ -202,9 +199,7 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
             onClick={() => setServerOpen(true)}
           />
         ) : null}
-        {localOnly ? null : (
-          <SettingsRow testId="profile-guide" label="新手引导" value="重看一遍" onClick={ctx.onStartTour} />
-        )}
+        <SettingsRow testId="profile-guide" label="新手引导" value="重看一遍" onClick={ctx.onStartTour} />
         <SettingsRow
           testId="profile-settings-more"
           label="导出 / 数据来源"
@@ -314,17 +309,10 @@ export function SettingsSection({ ctx, hostname }: SectionProps & { hostname?: s
           <p>
             清空本机的账号快照，以及由它派生的筛选、计划、「已换到」、本次新增等缓存。
           </p>
-          {localOnly ? (
-            <p>
-              离线版的数据只保存在本机：清空后无法恢复。
-              <strong className="font-semibold"> 不想丢数据，请先导出备份。</strong>
-            </p>
-          ) : (
-            <p>
-              云端那份还在：重新登录同一账号，点身份卡上的「同步 · 立即同步」就能拉回来。
-              <strong className="font-semibold"> 不想丢数据，请先同步一次。</strong>
-            </p>
-          )}
+          <p>
+            云端那份还在：重新登录同一账号，点身份卡上的「同步 · 立即同步」就能拉回来。
+            <strong className="font-semibold"> 不想丢数据，请先同步一次。</strong>
+          </p>
           <p className="rounded-tile border border-rose-200 bg-rose-50 px-s3 py-s2 text-rose-700">
             此操作不可撤销。
           </p>
