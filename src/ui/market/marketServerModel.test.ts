@@ -105,6 +105,26 @@ test('服务端流水 kind → 本地点数 reason，并带上账号', () => {
   });
 });
 
+test('服务端小阿布流水：kind=bot 映射 bot-fee 并保留 label', () => {
+  const entry: MarketLedgerEntry = {
+    id: 'bot:req-1:charge',
+    delta: -5,
+    kind: 'bot',
+    refId: 'req-1',
+    createdAt: 9,
+    label: '小阿布 · 生蛋了吗',
+  };
+  expect(serverLedgerToDomain(entry, 'me')).toEqual({
+    id: 'bot:req-1:charge',
+    accountId: 'me',
+    delta: -5,
+    reason: 'bot-fee',
+    at: 9,
+    orderId: 'req-1',
+    label: '小阿布 · 生蛋了吗',
+  });
+});
+
 test('服务端快照 → MarketData：价格 / 订单 / 积分 / serverMode', () => {
   const data = serverMarketData({
     listings: [listing()],

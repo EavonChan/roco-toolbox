@@ -154,9 +154,12 @@ export interface MarketPoints {
 export interface MarketLedgerEntry {
   id: string;
   delta: number;
-  kind: 'signin' | 'buy' | 'sell' | 'refund' | 'initial';
+  /** bot = 小阿布 QQ 群扣分 / 退分（服务端合并进来）。 */
+  kind: 'signin' | 'buy' | 'sell' | 'refund' | 'initial' | 'bot';
   refId: string | null;
   createdAt: number;
+  /** 小阿布流水的现成文案（如「小阿布 · 生蛋了吗」）。 */
+  label?: string;
 }
 
 export class MarketApiError extends Error {

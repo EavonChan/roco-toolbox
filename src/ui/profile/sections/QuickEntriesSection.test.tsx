@@ -6,6 +6,12 @@ import { resetServerMarketForTest, seedServerMarketForTest } from '../../market/
 import { QuickEntriesSection } from './QuickEntriesSection';
 import { makeCtx, sampleTodos } from '../testContext';
 
+vi.mock('../../../api/botPoints', () => ({
+  fetchBotPointsBinding: vi.fn(() => new Promise(() => undefined)),
+  createBotPointsBindCode: vi.fn(),
+  unbindBotPoints: vi.fn(),
+}));
+
 /**
  * 四入口（2026-12-07）：蛋仓 / 积分 / 货架 / 订单，2×2、无数据也常驻。
  *
