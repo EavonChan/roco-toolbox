@@ -5,14 +5,28 @@ import { reminderCurrent, type ReminderPayload } from './eggReminders';
 import { exchangeNotificationCurrent, type ExchangeNotificationPayload } from './eggExchangeNotifications';
 import { createGroupState } from './eggGroupState';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg, type WorkflowTrade } from '../../src/shared/eggWorkflow';
-import { asD1, openFullDb } from './market/testing/sqliteD1';
+import { asD1, openFullDb, type SqliteDatabase } from './market/testing/sqliteD1';
 
 /**
  * 2026-12-18 拆表后，依赖小组状态的提醒 / 换蛋通知 / 巡查任务仍从统一存取层读取：
  * - activePatrolTasks 只读 meta（trades），不拉 2208 行蛋；
- * - reminderCurrent 需要 eggs 时从子表还原；
+ * - reminderCurrent 只读 meta，缺 gameAccountKey 时按单颗蛋点查；
  * - exchangeNotificationCurrent 只读 trades。
  */
+
+function recordingD1(db: SqliteDatabase): { d1: D1Database; queries: string[] } {
+  const base = asD1(db);
+  const queries: string[] = [];
+  const d1 = {
+    prepare(sql: string) {
+      queries.push(sql);
+      return base.prepare(sql);
+    },
+    batch: base.batch.bind(base),
+    exec: base.exec.bind(base),
+  } as unknown as D1Database;
+  return { d1, queries };
+}
 
 const NOW = Date.UTC(2026, 11, 18, 0, 0, 0);
 
@@ -96,6 +110,68 @@ describe('巡查任务 / 提醒 / 换蛋通知', () => {
     };
     expect(await reminderCurrent(asD1(db), 'g1', 'trade-1', payload)).toBe(true);
     expect(await reminderCurrent(asD1(db), 'g1', 'trade-1', { ...payload, uids: ['999999'] })).toBe(false);
+    db.close();
+  });
+
+  test('reminderCurrent 不批量拉全组蛋，只在缺 gameAccountKey 时按单颗蛋点查', async () => {
+    const db = openFullDb();
+    const trade = tradeOf({ reminderAt: NOW, reminderBy: 'acc-buyer' });
+    await createGroupState(asD1(db), {
+      groupId: 'g1',
+      state: stateWith({ eggs: [eggOf('give'), eggOf('other', 'acc-seller', 'uid:100001')], trades: [trade] }),
+      now: NOW,
+    });
+    const payload: ReminderPayload = {
+      kind: 'reminder',
+      uid: '100001',
+      uids: ['100001'],
+      eggName: '精灵',
+      recipientName: '',
+      requesterName: '买家',
+      requesterAccountId: 'acc-buyer',
+      targetAccountId: 'acc-seller',
+      reminderAt: NOW,
+      message: '',
+    };
+    const { d1, queries } = recordingD1(db);
+    expect(await reminderCurrent(d1, 'g1', 'trade-1', payload)).toBe(true);
+    const eggQueries = queries.filter((sql) => sql.includes('egg_matching_group_eggs'));
+    expect(eggQueries).toEqual([
+      'SELECT data_json FROM egg_matching_group_eggs WHERE group_id=? AND account_id=? AND egg_id=?',
+    ]);
+    db.close();
+  });
+
+  test('reminderCurrent 的 trade.line 已带 gameAccountKey 时不点查蛋表', async () => {
+    const db = openFullDb();
+    const trade = tradeOf({
+      reminderAt: NOW,
+      reminderBy: 'acc-buyer',
+      line: {
+        eggGameId: 3001, nature: '平和', body: '大块头', voice: '婉转声',
+        gameAccountKey: 'uid:100001', motherId: 'm1', fatherId: 'f1',
+      },
+    });
+    await createGroupState(asD1(db), {
+      groupId: 'g1',
+      state: stateWith({ eggs: [eggOf('give')], trades: [trade] }),
+      now: NOW,
+    });
+    const payload: ReminderPayload = {
+      kind: 'reminder',
+      uid: '100001',
+      uids: ['100001'],
+      eggName: '精灵',
+      recipientName: '',
+      requesterName: '买家',
+      requesterAccountId: 'acc-buyer',
+      targetAccountId: 'acc-seller',
+      reminderAt: NOW,
+      message: '',
+    };
+    const { d1, queries } = recordingD1(db);
+    expect(await reminderCurrent(d1, 'g1', 'trade-1', payload)).toBe(true);
+    expect(queries.some((sql) => sql.includes('egg_matching_group_eggs'))).toBe(false);
     db.close();
   });
 
