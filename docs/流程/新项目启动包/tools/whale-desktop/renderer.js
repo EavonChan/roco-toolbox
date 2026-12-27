@@ -66,6 +66,10 @@
     noticeTag: $('noticeTag'),
     noticeText: $('noticeText'),
     noticeSub: $('noticeSub'),
+    noticeActions: $('noticeActions'),
+    btnNoticeCopy: $('btnNoticeCopy'),
+    btnNoticeBoard: $('btnNoticeBoard'),
+    btnNoticeClose: $('btnNoticeClose'),
     whale: $('whaleWrap'),
     petParticles: $('petParticles'),
     q5h: $('q5h'),
@@ -323,6 +327,8 @@
   let eventBootstrapped = false;
   let lastQuoteIdx = -1;
   let lastPetIdx = -1;
+  let lastNoticeCopyText = '';
+  let noticeCopyTimer = null;
 
   let noticeTimer = null;
   let noticeHovering = false;
@@ -371,7 +377,7 @@
     if (!target || typeof target.closest !== 'function') return false;
     if (target.closest('#whaleWrap')) return true;
     if (boardOpen && target.closest('.sign-board')) return true;
-    if (!boardOpen && bubbleOpen && target.closest('.bubble-hit')) return true;
+    if (!boardOpen && bubbleOpen && (target.closest('.bubble-hit') || target.closest('#frontNotice'))) return true;
     return false;
   }
 
@@ -1494,9 +1500,35 @@
   function clearNoticeMode() {
     clearTimeout(noticeTimer);
     noticeTimer = null;
+    clearTimeout(noticeCopyTimer);
+    noticeCopyTimer = null;
     noticeMode = false;
+    lastNoticeCopyText = '';
+    els.bubblePop.classList.remove('adaptive-mode');
     els.frontNotice.classList.add('hidden');
+    if (els.noticeActions) els.noticeActions.classList.add('hidden');
     els.frontQuota.classList.remove('hidden');
+    els.bubbleCard.title = '点击翻面查看小助手 / 额度';
+  }
+
+  function copyCurrentNotice() {
+    if (!lastNoticeCopyText) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastNoticeCopyText).catch(() => {});
+    }
+    playSfx(els.sfxOrb, 0.45);
+    if (els.btnNoticeCopy) {
+      els.btnNoticeCopy.textContent = '✓ 已复制';
+      els.btnNoticeCopy.classList.add('copied');
+      clearTimeout(noticeCopyTimer);
+      noticeCopyTimer = setTimeout(() => {
+        if (els.btnNoticeCopy) {
+          els.btnNoticeCopy.textContent = '复制内容';
+          els.btnNoticeCopy.classList.remove('copied');
+        }
+      }, 1800);
+    }
+    armNoticeAutoClose(10000);
   }
 
   function armNoticeAutoClose(ms) {
@@ -1555,6 +1587,19 @@
       els.frontNotice.classList.remove('has-sub');
     }
 
+    // 自适应漫画气泡模式：长回执/工作流播报自动撑开完整展示，短闲聊保持精致小椭圆
+    const isRichReceipt = Boolean(sub) || String(text || '').length > 26 || (tag && (tagTone === 'start' || tagTone === 'done' || tagTone === 'blocked'));
+    els.bubblePop.classList.toggle('adaptive-mode', isRichReceipt);
+    lastNoticeCopyText = [tag ? `【${tag}】` : '', text, sub].filter(Boolean).join('\n');
+    if (els.noticeActions) {
+      els.noticeActions.classList.toggle('hidden', !isRichReceipt);
+    }
+    if (els.btnNoticeCopy) {
+      els.btnNoticeCopy.textContent = '复制内容';
+      els.btnNoticeCopy.classList.remove('copied');
+    }
+    els.bubbleCard.title = isRichReceipt ? '点击气泡一键复制完整内容' : '点击复制这条消息';
+
     bubbleOpen = true;
     els.bubblePop.classList.add('open');
     els.bubblePop.setAttribute('aria-hidden', 'false');
@@ -1584,9 +1629,8 @@
   function toggleFlip() {
     if (!bubbleOpen) return;
     if (noticeMode) {
-      clearNoticeMode();
-      playSfx(els.sfxBubbleFlip, 0.55);
-      refreshUsage();
+      // 点击新消息气泡不再消掉变额度，改为一键复制内容并延长停留
+      copyCurrentNotice();
       return;
     }
     flipped = !flipped;
@@ -1875,8 +1919,34 @@
     if (bubbleOpen && noticeMode) armNoticeAutoClose(4000);
   });
 
+  if (els.btnNoticeCopy) {
+    els.btnNoticeCopy.addEventListener('click', (e) => {
+      e.stopPropagation();
+      copyCurrentNotice();
+    });
+  }
+  if (els.btnNoticeBoard) {
+    els.btnNoticeBoard.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setBubbleOpen(false);
+      setBoardOpen(true);
+    });
+  }
+  if (els.btnNoticeClose) {
+    els.btnNoticeClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playSfx(els.sfxBubbleFlip, 0.45);
+      setBubbleOpen(false);
+    });
+  }
+
   els.bubbleCard.addEventListener('click', (e) => {
     if (!bubbleOpen) return;
+    if (e.target.closest('#noticeActions')) return;
+    if (noticeMode && (e.target.closest('#frontNotice') || e.target.closest('.bubble-hit'))) {
+      copyCurrentNotice();
+      return;
+    }
     if (!e.target.closest('.bubble-hit')) return;
     toggleFlip();
   });
