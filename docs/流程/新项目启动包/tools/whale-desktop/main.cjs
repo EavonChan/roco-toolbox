@@ -86,10 +86,26 @@ function savedPositionOnScreen() {
   ));
 }
 
+function clampBoundsToWorkArea(x, y, sz) {
+  const probe = { x: Math.round(x), y: Math.round(y), width: sz.w, height: sz.h };
+  const wa = screen.getDisplayMatching(probe).workArea;
+  const minX = wa.x + EDGE_MARGIN;
+  const maxX = Math.max(minX, wa.x + wa.width - sz.w - EDGE_MARGIN);
+  const minY = wa.y + EDGE_MARGIN;
+  const maxY = Math.max(minY, wa.y + wa.height - sz.h - EDGE_MARGIN);
+  return {
+    x: Math.round(Math.min(maxX, Math.max(minX, x))),
+    y: Math.round(Math.min(maxY, Math.max(minY, y))),
+    width: sz.w,
+    height: sz.h,
+  };
+}
+
 function initialBounds() {
   const sz = curSize();
   if (savedPositionOnScreen()) {
-    return { x: Math.round(settings.x), y: Math.round(settings.y), width: sz.w, height: sz.h };
+    // 若历史 settings.json 是旧画布尺寸保存的坐标，按底边/贴边锚点自动夹回屏幕内，防止小鲸鱼跑出屏幕
+    return clampBoundsToWorkArea(settings.x, settings.y, sz);
   }
   const wa = screen.getPrimaryDisplay().workArea;
   settings.side = 'right';
@@ -144,7 +160,7 @@ function createWindow() {
 
   win.once('ready-to-show', () => {
     if (!win || win.isDestroyed()) return;
-    syncSideFromBounds(win.getBounds());
+    clampToScreen();
     win.show();
     win.setAlwaysOnTop(settings.pinned, 'floating');
     updateTrayMenu();

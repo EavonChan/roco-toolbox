@@ -99,6 +99,7 @@
       name: '糯糯',
       role: '后端·数据',
       avatar: 'assets/avatar-slot-1.png',
+      workAvatar: 'assets/work-slot-1.webp',
       persona: '认真严谨的小管家，专管 D1 数据库、云同步、接口性能和机器人桥接，最讨厌慢查询和 500 报错。',
       bg: '#eef4ff',
       bar: '#60a5fa',
@@ -111,6 +112,7 @@
       name: '芙芙',
       role: '集市·积分',
       avatar: 'assets/avatar-slot-2.png',
+      workAvatar: 'assets/work-slot-2.webp',
       persona: '精打细算的小掌柜，专管集市交易、货架、订单流程和积分经济，反应快又会算账。',
       bg: '#fffbeb',
       bar: '#fbbf24',
@@ -123,6 +125,7 @@
       name: '柔柔',
       role: '蛋仓·家园',
       avatar: 'assets/avatar-slot-3.png',
+      workAvatar: 'assets/work-slot-3.webp',
       persona: '温柔细心的养蛋能手，专管蛋仓标注、家园配窝和精灵收集核心逻辑。',
       bg: '#fdf2f8',
       bar: '#f472b6',
@@ -135,6 +138,7 @@
       name: '月月',
       role: '视觉·交互',
       avatar: 'assets/avatar-slot-4.png',
+      workAvatar: 'assets/work-slot-4.webp',
       persona: '爱美挑剔的细节控，专管页面视觉排版、图鉴、日历、动效和多屏适配，容不得半像素错位。',
       bg: '#f5f3ff',
       bar: '#a78bfa',
@@ -147,6 +151,7 @@
       name: '妙妙',
       role: '体验·提速',
       avatar: 'assets/avatar-slot-5.png',
+      workAvatar: 'assets/work-slot-5.webp',
       persona: '鬼点子多的小发明家，专管首屏瘦身、缓存提速、小鲸鱼悬浮窗和顺手的自动化工具。',
       bg: '#ecfeff',
       bar: '#22d3ee',
@@ -159,6 +164,7 @@
       name: '奈奈',
       role: '测试·质检',
       avatar: 'assets/avatar-slot-6.png',
+      workAvatar: 'assets/work-slot-6.webp',
       persona: '元气满满的质检小队长，专管测试补齐、疑难排查、死代码清理与全仓巡检。',
       bg: '#fff7ed',
       bar: '#fb923c',
@@ -633,10 +639,16 @@
       const av = document.createElement('div');
       av.className = 'w-avatar';
       const img = document.createElement('img');
-      img.src = w.avatar;
+      const staticSrc = w.avatar;
+      const workSrc = w.workAvatar || w.avatar;
+      img.src = (busyItem || isExpanded) ? workSrc : staticSrc;
       img.alt = w.name;
       img.draggable = false;
       av.appendChild(img);
+      if (!busyItem && !isExpanded && workSrc !== staticSrc) {
+        row.addEventListener('pointerenter', () => { img.src = workSrc; });
+        row.addEventListener('pointerleave', () => { img.src = staticSrc; });
+      }
       const dot = document.createElement('span');
       dot.className = 'w-status-dot';
       avWrap.appendChild(av);
@@ -1195,7 +1207,7 @@
       pill.className = 'ws-pill ' + (busy ? 'busy' : 'idle');
       pill.title = w.name + '（' + w.role + ' · ' + (busy ? '干活中' : '摸鱼中~') + '）';
       const img = document.createElement('img');
-      img.src = w.avatar;
+      img.src = busy ? (w.workAvatar || w.avatar) : w.avatar;
       img.alt = w.name;
       img.draggable = false;
       const dot = document.createElement('span');
