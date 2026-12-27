@@ -1,6 +1,7 @@
 import { CollectNearbySection } from './sections/CollectNearbySection';
 import { QuickEntriesSection } from './sections/QuickEntriesSection';
 import { IdentitySection } from './sections/IdentitySection';
+import { RareCalendarSection } from './sections/RareCalendarSection';
 import { SettingsSection } from './sections/SettingsSection';
 import type { SectionDef } from './types';
 
@@ -47,11 +48,19 @@ const SETTINGS: SectionDef = {
   // 「不进首屏」靠配方顺序实现（排在卡片后面），不靠隐藏——隐藏会让新用户永远进不去。
 };
 
-/** 卡片版首屏（原型 v2 对齐）：四块都常驻，没有 when 门控。 */
+/** 珍稀刷新日历（2026-12-26）：非棱镜球野外炫彩自动入历 + 玩家勾选/手动记录异色。 */
+const RARE_CALENDAR: SectionDef = {
+  id: 'rare-calendar',
+  title: '珍稀刷新日历',
+  render: RareCalendarSection,
+};
+
+/** 卡片版首屏（原型 v2 对齐）：各块常驻，没有 when 门控；2026-12-26 追加珍稀刷新日历入口。 */
 export const PROFILE_CARDS_V3: SectionDef[] = [
   IDENTITY,
   QUICK_ENTRIES,
   COLLECT_NEARBY,
+  RARE_CALENDAR,
   SETTINGS,
 ];
 

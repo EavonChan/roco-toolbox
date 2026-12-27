@@ -1,4 +1,4 @@
-import type { HomeEgg, HomeNest, HomePair, HomePosition, HomeResident, HomeSnapshot, OwnedPet } from './types';
+import type { HomeEgg, HomeNest, HomePair, HomePosition, HomeResident, HomeSnapshot, OwnedPet, PetEvolutionEvent } from './types';
 import { species } from '../data/catalog';
 import { bodyMedalOf, heightPercentOf, weightPercentOf } from '../shared/bodySize.js';
 import { individualBonusesOfItem } from './individualBonuses';
@@ -82,6 +82,24 @@ const asOptionalString = (value: unknown): string | undefined =>
 
 const asOptionalNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/** 进化经历（field 70 解出来的数组）：坏条目逐条丢弃，不因一条脏数据丢整只精灵。 */
+const evolutionEventsOfItem = (item: UnknownRecord): PetEvolutionEvent[] | undefined => {
+  const raw = item.evolutionEvents;
+  if (!Array.isArray(raw)) return undefined;
+  const events: PetEvolutionEvent[] = [];
+  for (const entry of raw) {
+    const record = asRecord(entry);
+    if (!record) continue;
+    const event: PetEvolutionEvent = {
+      occurredAt: asOptionalString(record.occurredAt),
+      fromPetName: asOptionalString(record.fromPetName),
+      toPetName: asOptionalString(record.toPetName),
+    };
+    if (event.occurredAt || event.fromPetName || event.toPetName) events.push(event);
+  }
+  return events.length ? events : undefined;
+};
 
 const asPosition = (value: unknown): HomePosition | undefined => {
   const item = asRecord(value);
@@ -289,9 +307,26 @@ export function parseBackup(raw: unknown, importedAt: string): AccountSnapshot {
       // 三维的原始 field 14 也留在快照里（只这一个键）：跨版本合并时不至于被旧客户端抹掉，
       // 以后解码规则改进也能重新解，不用再抓一次包。
       rawFields: sanitizeRawFields(item.rawFields),
+      obtainedAt: asOptionalString(item.obtainedAt),
+      sourceType: asOptionalString(item.sourceType),
+      sourceTypeId: asOptionalNumber(item.sourceTypeId),
+      acquisitionLevel: asOptionalNumber(item.acquisitionLevel),
+      acquisitionLocationName: asOptionalString(item.acquisitionLocationName),
+      acquisitionBallName: asOptionalString(item.acquisitionBallName),
+      coCaptured: typeof item.coCaptured === 'boolean' ? item.coCaptured : undefined,
+      worldOwnerName: asOptionalString(item.worldOwnerName),
+      worldOwnerGameId: asOptionalNumber(item.worldOwnerGameId),
+      partnerName: asOptionalString(item.partnerName),
+      partnerGameId: asOptionalNumber(item.partnerGameId),
+      evolutionEvents: evolutionEventsOfItem(item),
       isShiny: asBoolean(item.isShiny),
       // 炫彩：直接从导入内容读（备份 JSON 里是平铺的 isColorful 字段）——用户拍板不依赖采集器新字段
       isColorful: item.isColorful === true,
+      colorfulParticle: asOptionalString(item.colorfulParticle),
+      colorfulColorNo: asOptionalString(item.colorfulColorNo),
+      colorfulColor: asOptionalString(item.colorfulColor),
+      colorfulCardKey: asOptionalString(item.colorfulCardKey),
+      colorfulCardImage: asOptionalString(item.colorfulCardImage),
       account: accountName,
       boxGroup: asOptionalString(item.group),
       boxNumber: asOptionalNumber(item.boxNumber),

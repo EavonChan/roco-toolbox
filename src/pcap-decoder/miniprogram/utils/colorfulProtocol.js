@@ -9,6 +9,7 @@ const SPECIAL_BY_VALUE = {
   2: { type: "moon", cardName: "S2赛季" },
   3: { type: "moon", cardName: "S3赛季" },
   4: { type: "moon", cardName: "S4赛季" },
+  5: { type: "moon", cardName: "S5赛季" },
   1000: { type: "star", cardName: "黑白" }
 };
 const TYPE_LABELS = { sparkle: "星光", heart: "爱心", diamond: "菱形", fatStar: "空心", star: "隐藏", moon: "赛季" };
@@ -38,6 +39,7 @@ const SPECIAL_CARDS = {
   "moon:S2赛季": { name: "狂欢怪谈", color1: "#b23a2b", color2: "#360707" },
   "moon:S3赛季": { name: "铅字幻梦", color1: "#eef285", color2: "#ffd3dc" },
   "moon:S4赛季": { name: "月涌狂想", color1: "#ced9e7", color2: "#a6bac9" },
+  "moon:S5赛季": { name: "圣龙宝藏", color1: "#ba0f11", color2: "#6619a0" },
   "star:黑白": { name: "黑白", color1: "#bebfb8", color2: "#272524" }
 };
 

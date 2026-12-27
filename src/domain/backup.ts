@@ -1,7 +1,7 @@
 import type { TargetMode } from './petFilters';
 import { accountKeyOf, parseHomeSnapshot, sanitizeRawFields, type AccountSnapshot } from './parseBackup';
 import { individualBonusesOfItem } from './individualBonuses';
-import type { OwnedPet } from './types';
+import type { OwnedPet, PetEvolutionEvent } from './types';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -21,6 +21,24 @@ const asOptionalString = (value: unknown): string | undefined =>
 
 const asOptionalNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/** 进化经历（与 parseBackup.ts 同口径清洗）：坏条目逐条丢弃。 */
+const evolutionEventsOfItem = (item: UnknownRecord): PetEvolutionEvent[] | undefined => {
+  const raw = item.evolutionEvents;
+  if (!Array.isArray(raw)) return undefined;
+  const events: PetEvolutionEvent[] = [];
+  for (const entry of raw) {
+    const record = asRecord(entry);
+    if (!record) continue;
+    const event: PetEvolutionEvent = {
+      occurredAt: asOptionalString(record.occurredAt),
+      fromPetName: asOptionalString(record.fromPetName),
+      toPetName: asOptionalString(record.toPetName),
+    };
+    if (event.occurredAt || event.fromPetName || event.toPetName) events.push(event);
+  }
+  return events.length ? events : undefined;
+};
 
 const normalizeGender = (value: string): OwnedPet['gender'] =>
   value === '公' || value === '母' || value === '未知' ? value : '未知';
@@ -63,8 +81,26 @@ const sanitizePet = (value: unknown, accountName: string): OwnedPet | undefined 
     // 三维的原始 field 14（只留这一个键，见 sanitizeRawFields）：清理旧备份时也不能丢掉，
     // 否则「导入一次 1.6.0 的备份」就把本机三维洗没了（2026-11-24）。
     rawFields: sanitizeRawFields(item.rawFields),
+    // 「共同冒险的经历」：老备份没有这些字段 → 保持 undefined，不补假值（2026-12-26）。
+    obtainedAt: asOptionalString(item.obtainedAt),
+    sourceType: asOptionalString(item.sourceType),
+    sourceTypeId: asOptionalNumber(item.sourceTypeId),
+    acquisitionLevel: asOptionalNumber(item.acquisitionLevel),
+    acquisitionLocationName: asOptionalString(item.acquisitionLocationName),
+    acquisitionBallName: asOptionalString(item.acquisitionBallName),
+    coCaptured: typeof item.coCaptured === 'boolean' ? item.coCaptured : undefined,
+    worldOwnerName: asOptionalString(item.worldOwnerName),
+    worldOwnerGameId: asOptionalNumber(item.worldOwnerGameId),
+    partnerName: asOptionalString(item.partnerName),
+    partnerGameId: asOptionalNumber(item.partnerGameId),
+    evolutionEvents: evolutionEventsOfItem(item),
     isShiny: asBoolean(item.isShiny),
     isColorful: item.isColorful === true,
+    colorfulParticle: asOptionalString(item.colorfulParticle),
+    colorfulColorNo: asOptionalString(item.colorfulColorNo),
+    colorfulColor: asOptionalString(item.colorfulColor),
+    colorfulCardKey: asOptionalString(item.colorfulCardKey),
+    colorfulCardImage: asOptionalString(item.colorfulCardImage),
     account: accountName,
     boxGroup: asOptionalString(item.boxGroup),
     boxNumber: asOptionalNumber(item.boxNumber),
@@ -281,15 +317,18 @@ const retainBonusFields = (preferred: OwnedPet, fallback: OwnedPet): OwnedPet =>
     (preferred.individualBonuses?.length ?? 0) > 0
       ? preferred.individualBonuses
       : fallback.individualBonuses;
-  const rawFields = preferred.rawFields ?? fallback.rawFields;
-  if (individualBonuses === preferred.individualBonuses && rawFields === preferred.rawFields) {
-    return preferred;
-  }
-  return {
+  const merged: OwnedPet = {
     ...preferred,
     ...(individualBonuses ? { individualBonuses } : {}),
-    ...(rawFields ? { rawFields } : {}),
   };
+  // 「共同冒险的经历」同理：新快照没带（老客户端/旧备份）就保留本机已有的（2026-12-26）。
+  const adventureKeys = ['rawFields', 'obtainedAt', 'sourceType', 'sourceTypeId', 'acquisitionLevel', 'acquisitionLocationName', 'acquisitionBallName', 'coCaptured', 'worldOwnerName', 'worldOwnerGameId', 'partnerName', 'partnerGameId', 'colorfulParticle', 'colorfulColorNo', 'colorfulColor', 'colorfulCardKey', 'colorfulCardImage', 'evolutionEvents'] as const;
+  for (const key of adventureKeys) {
+    if (merged[key] === undefined && fallback[key] !== undefined) {
+      (merged as unknown as Record<string, unknown>)[key] = fallback[key];
+    }
+  }
+  return merged;
 };
 
 /**
