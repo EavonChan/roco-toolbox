@@ -36,7 +36,12 @@ function RowButton({ children, onClick, testId }: { children: string; onClick: (
   );
 }
 
-export function NearbyAlertCard() {
+export interface NearbyAlertCardProps {
+  onManageTargets?: () => void;
+  onManageBattle?: () => void;
+}
+
+export function NearbyAlertCard({ onManageTargets, onManageBattle }: NearbyAlertCardProps = {}) {
   const rareAlert = useRareAlert();
   const targets = useNearbyTargets();
   const battleTarget = useBattleTarget();
@@ -52,10 +57,20 @@ export function NearbyAlertCard() {
 
   const battleSet = !isBattleTargetEmpty(battleTarget);
   const manageTargets = useCallback(() => {
+    if (onManageTargets) {
+      onManageTargets();
+      return;
+    }
     scrollToTestId('nearby-target-row');
     (document.querySelector('[data-testid="nearby-target-edit"]') as HTMLButtonElement | null)?.click();
-  }, []);
-  const manageBattle = useCallback(() => scrollToTestId('battle-target-editor'), []);
+  }, [onManageTargets]);
+  const manageBattle = useCallback(() => {
+    if (onManageBattle) {
+      onManageBattle();
+      return;
+    }
+    scrollToTestId('battle-target-editor');
+  }, [onManageBattle]);
 
   return (
     <section className="rounded-card border border-line bg-surface p-s3 shadow-card" data-testid="nearby-alert-card">

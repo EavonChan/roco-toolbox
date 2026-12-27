@@ -119,6 +119,8 @@ function writeTools(accountId: string, tools: EggStockTools): void {
 const nameOf = (species: readonly SpeciesEntry[], gameId: number): string =>
   species.find((entry) => entry.gameId === gameId)?.name ?? '未收录精灵';
 
+const isSpecialOrShiny = (egg: WorkflowEgg): boolean => egg.kind === 'special' || egg.kind === 'shiny';
+
 const timeText = (at?: number): string =>
   at ? formatEggObtainedAtFull(new Date(at).toISOString()) : '—';
 
@@ -356,7 +358,7 @@ export function EggStorePage({
    * 前三个是蛋仓 tab 内部的筛选，后两个是换页签；换到生蛋记录 / 待标注后回来保留选中的筛选。
    */
   const selfBredCount = stock.filter((egg) => egg.provenance === 'self-bred').length;
-  const specialCount = stock.filter((egg) => egg.kind === 'special').length;
+  const specialCount = stock.filter(isSpecialOrShiny).length;
   const stockFilters = [
     { id: 'all', label: '全部', count: stockCount },
     { id: 'self-bred', label: '自产', count: selfBredCount },
@@ -635,7 +637,7 @@ function StockTab({
   const setCollapsed = (update: (value: boolean) => boolean) => {
     setTools((current) => ({ ...current, collapsed: update(current.collapsed) }));
   };
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<number>>(new Set());
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
   /** 筛选条件上方的搜索词（2026-12-08） */
   const [stockQuery, setStockQuery] = useState('');
   useEffect(() => {
@@ -645,7 +647,7 @@ function StockTab({
   const filteredEggs = eggs
     .filter((egg) => filter === 'all'
       || (filter === 'self-bred' && egg.provenance === 'self-bred')
-      || (filter === 'special' && egg.kind === 'special'))
+      || (filter === 'special' && isSpecialOrShiny(egg)))
     .filter((egg) => !onlyTradable || eggTradability(egg) === 'listable')
     .filter((egg) => !keyword || nameOf(species, egg.eggGameId).includes(keyword));
   // 2026-12-18：排序放在筛选之后、折叠分组之前，折叠组的组内顺序也跟着排序。
@@ -661,18 +663,18 @@ function StockTab({
   const sortArrow = (mode: EggStockSortMode): string =>
     sort.mode === mode ? (sort.dir === 'asc' ? '↑' : '↓') : '⇅';
 
-  const toggleGroup = (gameId: number) => {
+  const toggleGroup = (groupKey: string) => {
     setOpenGroups((current) => {
       const next = new Set(current);
-      if (next.has(gameId)) next.delete(gameId);
-      else next.add(gameId);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
       return next;
     });
   };
 
   const cardOf = (egg: WorkflowEgg) => (
     <div key={egg.id} className="egg-card-slot">
-      <StockCard egg={egg} species={species} onOpen={onOpen} deriveBody={egg.kind === 'special'} />
+      <StockCard egg={egg} species={species} onOpen={onOpen} deriveBody={isSpecialOrShiny(egg)} />
     </div>
   );
 
@@ -683,20 +685,20 @@ function StockTab({
       cells.push(cardOf(egg));
     }
   } else {
-    for (const { egg, count, group } of groupSameEggs(visibleEggs)) {
+    for (const { key, egg, count, group } of groupSameEggs(visibleEggs)) {
       if (count === 1) {
         cells.push(cardOf(egg));
         continue;
       }
-      const open = openGroups.has(egg.eggGameId);
+      const open = openGroups.has(key);
       const groupCard = (
-        <div key={egg.id} className="egg-card-slot">
+        <div key={key} className="egg-card-slot">
           <GroupEggCard
             egg={egg}
             name={nameOf(species, egg.eggGameId)}
             count={count}
             open={open}
-            onToggle={() => toggleGroup(egg.eggGameId)}
+            onToggle={() => toggleGroup(key)}
           />
         </div>
       );
@@ -834,17 +836,26 @@ function StockTab({
   );
 }
 
-/** 同种蛋折叠：每个精灵只留一张组卡，并带上全部子卡（2026-12-08 标注）。 */
+/**
+ * 同种蛋折叠：每个精灵只留一张组卡，并带上全部子卡（2026-12-08 标注）。
+ * 特殊蛋 / 异色蛋不参与普通蛋的同种聚合，始终按独立单卡展示（避免普通蛋头像顶替异色蛋）。
+ */
 function groupSameEggs(
   eggs: readonly WorkflowEgg[],
-): readonly { egg: WorkflowEgg; count: number; group: readonly WorkflowEgg[] }[] {
-  const map = new Map<number, { egg: WorkflowEgg; group: WorkflowEgg[] }>();
+): readonly { key: string; egg: WorkflowEgg; count: number; group: readonly WorkflowEgg[] }[] {
+  const map = new Map<string, { key: string; egg: WorkflowEgg; group: WorkflowEgg[] }>();
   for (const egg of eggs) {
-    const hit = map.get(egg.eggGameId);
+    const key = isSpecialOrShiny(egg) ? `egg:${egg.id}` : `species:${egg.eggGameId}`;
+    const hit = map.get(key);
     if (hit) hit.group.push(egg);
-    else map.set(egg.eggGameId, { egg, group: [egg] });
+    else map.set(key, { key, egg, group: [egg] });
   }
-  return [...map.values()].map((item) => ({ egg: item.egg, count: item.group.length, group: item.group }));
+  return [...map.values()].map((item) => ({
+    key: item.key,
+    egg: item.egg,
+    count: item.group.length,
+    group: item.group,
+  }));
 }
 
 /** 折叠后的组卡（2026-12-08 标注）：只显示头像、名字与「N颗」；点一下在下方展开子卡。 */
