@@ -126,8 +126,10 @@ export function pendingMothersForStuds({
 
     // 子代声音：(母 + 公) / 2 向零取整，要达得到当前配窝卡的水平
     if (targetVoiceDb != null && fatherVoices.length > 0) {
+      const motherVoiceDb = pet.voiceDb;
+      if (motherVoiceDb == null) continue;
       const bestChildVoice = Math.max(
-        ...fatherVoices.map((voice) => Math.trunc((voice + pet.voiceDb) / 2)),
+        ...fatherVoices.map((voice) => Math.trunc((voice + motherVoiceDb) / 2)),
       );
       if (bestChildVoice < targetVoiceDb) continue;
     }

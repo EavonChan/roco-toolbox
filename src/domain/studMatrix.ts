@@ -15,7 +15,7 @@ export interface StudMatrixPet {
   nature: string;
   grade: PetGrade;
   weightPercent?: number;
-  voiceDb: number;
+  voiceDb: number | null;
   medalBody: string;
   isShiny: boolean;
   isColorful: boolean;
@@ -94,7 +94,8 @@ function unionNatures(slots: CoverageSlot[]): string[] {
 function compareCandidates(a: StudMatrixPet, b: StudMatrixPet): number {
   const weight = (b.weightPercent ?? -1) - (a.weightPercent ?? -1);
   if (weight !== 0) return weight;
-  const voice = Math.abs(b.voiceDb) - Math.abs(a.voiceDb);
+  const absVoice = (value: number | null): number => (value == null ? -1 : Math.abs(value));
+  const voice = absVoice(b.voiceDb) - absVoice(a.voiceDb);
   if (voice !== 0) return voice;
   return a.account.localeCompare(b.account, 'zh-CN') || a.name.localeCompare(b.name, 'zh-CN');
 }

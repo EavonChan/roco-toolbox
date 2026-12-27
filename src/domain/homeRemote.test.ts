@@ -145,7 +145,7 @@ describe('Home 两路来源合并（本机抓包 + 服务端 rc/巡查配窝）'
     expect(merged[0].pets).toHaveLength(2);
   });
 
-  test('rc 缺声音时不造 0dB 假数据：仍显示住户/配窝，只是没有合成背包个体', () => {
+  test('rc 缺声音时不造 0dB 假数据：仍合成个体展示头像/三维，声音留 null', () => {
     const remote = remoteHome({
       pairs: [{
         mother: parent('rc-mother', 3810, { voiceDb: null }),
@@ -157,7 +157,11 @@ describe('Home 两路来源合并（本机抓包 + 服务端 rc/巡查配窝）'
       { femaleActorId: 'rc-mother', maleActorIds: ['rc-father'] },
     ]);
     expect(merged[0].home?.residents.map((resident) => resident.actorId)).toEqual(['rc-mother', 'rc-father']);
-    expect(merged[0].pets).toHaveLength(0);
+    expect(merged[0].pets).toHaveLength(2);
+    for (const pet of merged[0].pets) {
+      expect(pet.voiceDb).toBeNull();
+      expect(pet.voiceDb).not.toBe(0);
+    }
   });
 
   test('无远程数据时原样返回本机快照（离线/未登录回退）', () => {
@@ -204,16 +208,34 @@ describe('远程家园住户异色解析（parent.mutationName）', () => {
     }
   });
 
-  test('无 voice 时即使 mutationName 是异色仍不合成 OwnedPet（不绕过既有限制）', () => {
+  test('无 voice 但 mutationName 是异色 / 带三维：仍合成 OwnedPet，异色与三维不丢', () => {
+    const bonuses = [{ name: '生命', value: 10 }, { name: '物防', value: 9 }];
     const merged = mergeRemoteHomePairs([], [
       remoteWith(
-        { mutationName: '异色', voiceDb: null },
+        { mutationName: '异色', voiceDb: null, individualBonuses: bonuses },
         { mutationName: '异色', voiceDb: null },
       ),
     ]);
     expect(merged).toHaveLength(1);
     expect(merged[0].home?.residents).toHaveLength(2);
-    expect(merged[0].pets).toHaveLength(0);
+    expect(merged[0].pets).toHaveLength(2);
+    const mother = merged[0].pets.find((pet) => pet.captureId === 'capture_rc_rc-mother');
+    expect(mother).toMatchObject({ isShiny: true, voiceDb: null, individualBonuses: bonuses });
+    expect(mother).toHaveProperty('individualBonuses');
+    expect(merged[0].pets.find((pet) => pet.captureId === 'capture_rc_rc-father'))
+      .toMatchObject({ isShiny: true, voiceDb: null });
+  });
+
+  test('mutation_type 兜底异色：名称为空但 type=1 仍 isShiny=true，type=8 炫彩不冒充', () => {
+    const merged = mergeRemoteHomePairs([], [remoteHome({
+      pairs: [{
+        mother: parent('rc-mother', 3810, { mutationType: 1, voiceDb: null }),
+        fathers: [parent('rc-father', 3215, { mutationType: 8, voiceDb: null })],
+      }],
+    })]);
+    const byId = new Map(merged[0].pets.map((pet) => [pet.captureId, pet]));
+    expect(byId.get('capture_rc_rc-mother')?.isShiny).toBe(true);
+    expect(byId.get('capture_rc_rc-father')?.isShiny).toBe(false);
   });
 
   test('经 JSON 序列化/反序列化（/api/home-pairs 响应边界）后 mutationName 仍驱动 isShiny', () => {
@@ -308,7 +330,7 @@ describe('远程家园住户个体三维（parent.individualBonuses → syntheti
     ]);
   });
 
-  test('本机匹配到同一实例时继续用本机 OwnedPet 三维，不被远程 individualBonuses 覆盖', () => {
+  test('本机匹配到同一实例且本机已有有效三维时保留本机三维，不被远程覆盖', () => {
     const own: OwnedPet = {
       ...localPet,
       name: '本机母本',
@@ -331,9 +353,115 @@ describe('远程家园住户个体三维（parent.individualBonuses → syntheti
     const merged = mergeRemoteHomePairs([local], [remote]);
     expect(merged).toHaveLength(1);
     const mother = merged[0].pets.filter((pet) => pet.captureId === 'capture_151910_rc-mother');
-    expect(mother).toEqual([own]);
+    expect(mother).toHaveLength(1);
     expect(mother[0].individualBonuses).toEqual([{ name: '生命', value: 1 }]);
+    expect(own.individualBonuses).toEqual([{ name: '生命', value: 1 }]);
     expect(merged[0].pets.find((pet) => pet.captureId === 'capture_rc_rc-father')?.individualBonuses)
       .toEqual([{ name: '速度', value: 8 }]);
+  });
+
+  test('本机旧快照命中同 actorId 但缺 isShiny / 三维：远程异色与三维合并进结果，且不重复造合成个体', () => {
+    const own: OwnedPet = {
+      ...localPet,
+      gameId: 3659,
+      name: '加油海葵',
+      captureId: 'capture_151910_rc-mother',
+      isShiny: false,
+    };
+    const local = localSnapshot('2026-12-19T11:00:00.000Z', { pets: [own] });
+    const remote = remoteHome({
+      pairs: [{
+        mother: parent('rc-mother', 3659, {
+          mutationName: '异色',
+          mutationType: 1,
+          voiceDb: null,
+          individualBonuses: [
+            { name: '生命', value: 10 },
+            { name: '物防', value: 9 },
+            { name: '魔防', value: 7 },
+          ],
+        }),
+        fathers: [parent('rc-father', 3215)],
+      }],
+    });
+    const merged = mergeRemoteHomePairs([local], [remote]);
+    expect(merged).toHaveLength(1);
+    const mother = merged[0].pets.filter((pet) => pet.captureId === 'capture_151910_rc-mother');
+    expect(mother).toHaveLength(1);
+    expect(mother[0]).toMatchObject({
+      gameId: 3659,
+      name: '加油海葵',
+      isShiny: true,
+      voiceDb: 100,
+      individualBonuses: [
+        { name: '生命', value: 10 },
+        { name: '物防', value: 9 },
+        { name: '魔防', value: 7 },
+      ],
+    });
+    expect(merged[0].pets.some((pet) => pet.captureId === 'capture_rc_rc-mother')).toBe(false);
+    expect(own.isShiny).toBe(false);
+    expect(own).not.toHaveProperty('individualBonuses');
+  });
+
+  test('本机旧快照 individualBonuses 为空数组也视为缺失，由远程三维补齐', () => {
+    const own: OwnedPet = {
+      ...localPet,
+      captureId: 'capture_151910_rc-mother',
+      isShiny: false,
+      individualBonuses: [],
+    };
+    const local = localSnapshot('2026-12-19T11:00:00.000Z', { pets: [own] });
+    const remote = remoteHome({
+      pairs: [{
+        mother: parent('rc-mother', 3810, {
+          mutationName: '异色',
+          individualBonuses: [{ name: '速度', value: 8 }],
+        }),
+        fathers: [parent('rc-father', 3215)],
+      }],
+    });
+    const merged = mergeRemoteHomePairs([local], [remote]);
+    const mother = merged[0].pets.find((pet) => pet.captureId === 'capture_151910_rc-mother');
+    expect(mother).toMatchObject({
+      isShiny: true,
+      individualBonuses: [{ name: '速度', value: 8 }],
+    });
+  });
+
+  test('本机旧快照 actorId 未命中：仍造远程合成个体；本地住户按 instanceId 兜底名字', () => {
+    const local = localSnapshot('2026-12-19T11:00:00.000Z', {
+      home: {
+        ...localSnapshot('2026-12-19T11:00:00.000Z').home!,
+        residents: [{
+          instanceId: 'rc-mother',
+          baseId: '3659',
+          actorId: '9511622085510694835',
+          furnitureGuid: 'local-nest',
+          name: '本地海葵名',
+        }],
+      },
+    });
+    const remote = remoteHome({
+      pairs: [{
+        mother: parent('rc-mother', 3659, {
+          mutationName: '异色',
+          voiceDb: null,
+          individualBonuses: [{ name: '生命', value: 10 }],
+        }),
+        fathers: [parent('rc-father', 3215)],
+      }],
+    });
+    const merged = mergeRemoteHomePairs([local], [remote]);
+    expect(merged[0].home?.residents.find((resident) => resident.actorId === 'rc-mother')?.name)
+      .toBe('本地海葵名');
+    const mother = merged[0].pets.find((pet) => pet.captureId === 'capture_rc_rc-mother');
+    expect(mother).toMatchObject({
+      gameId: 3659,
+      name: '本地海葵名',
+      isShiny: true,
+      voiceDb: null,
+      individualBonuses: [{ name: '生命', value: 10 }],
+    });
   });
 });

@@ -300,7 +300,7 @@ export function buildNestPlans(input: NestPlanInput): NestPlan[] {
       account: pet.account,
       gender: pet.gender === '公' ? '公' : '母',
       nature: pet.nature,
-      voiceDb: pet.voiceDb,
+      voiceDb: pet.voiceDb ?? 0,
       medalBody: pet.medalBody,
       heightPercent: pet.heightPercent,
       weightPercent: pet.weightPercent,
@@ -929,7 +929,7 @@ export function buildNestPlans(input: NestPlanInput): NestPlan[] {
           species: mother.name,
           nature: candidate.natureName,
           body: GRADE_BODY[candidate.grade],
-          voice: String(averageVoice(fatherPet.voiceDb, motherPet.voiceDb)),
+          voice: String(averageVoice(fatherPet.voiceDb ?? 0, motherPet.voiceDb ?? 0)),
         },
       });
     }
@@ -1055,7 +1055,7 @@ export function buildNestPlans(input: NestPlanInput): NestPlan[] {
           species: mother.name,
           nature: candidate.natureName,
           body: GRADE_BODY[candidate.grade],
-          voice: String(averageVoice(fatherPet.voiceDb, motherPet.voiceDb)),
+          voice: String(averageVoice(fatherPet.voiceDb ?? 0, motherPet.voiceDb ?? 0)),
         },
       };
       altByKey.set(key, option);

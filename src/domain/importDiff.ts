@@ -172,6 +172,7 @@ export function analyzeImport(input: ImportAnalysisInput): AccountImportResult[]
     const motherBuckets = new Map<MotherClass, QualifiedPetRow[]>();
 
     for (const pet of added) {
+      if (pet.voiceDb == null) continue;
       const groups = studGroups(pet);
       if (groups.length > 0) {
         const studClass = classifyGrade(pet, mode) as PetGrade;

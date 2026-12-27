@@ -17,7 +17,7 @@ export interface PetRef {
   /** 如「盒子01 第3位」；缺字段时为「位置未知」 */
   box: string;
   gender: '公' | '母' | '未知';
-  voiceDb: number;
+  voiceDb: number | null;
   medalBody: string;
   nature: string;
 }

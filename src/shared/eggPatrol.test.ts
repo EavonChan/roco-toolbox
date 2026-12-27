@@ -12,7 +12,7 @@ const speciesIndex: PatrolSpeciesIndex = {
   natureNameById: new Map([[2, '固执'], [22, '急躁'], [28, '平和']]),
 };
 
-interface PetSeed { pet_gid: number; pet_cfg_id: number; nature: number; voice: number; weight: number; height?: number; mutation_name?: string }
+interface PetSeed { pet_gid: number; pet_cfg_id: number; nature: number; voice: number; weight: number; height?: number; mutation_name?: string; mutation_type?: number }
 const motherPet: PetSeed = { pet_gid: 64299, pet_cfg_id: 3810, nature: 2, voice: 100, weight: 1389 };
 const fatherPet: PetSeed = { pet_gid: 64037, pet_cfg_id: 3215, nature: 2, voice: 100, weight: 87344 };
 
@@ -278,4 +278,36 @@ test('亲本 mutation_name 非字符串或空白不抛错：有 home_pets 值则
   expect(withoutFallback.eggs[0].fathers[0].mutationName).toBeUndefined();
   expect(withoutFallback.pairs[0].mother.mutationName).toBeUndefined();
   expect(withoutFallback.pairs[0].fathers[0].mutationName).toBeUndefined();
+});
+
+test('mutation_type 位掩码兜底解析：名称为空时 1=异色 / 8=炫彩 / 9=异色炫彩，并透出 mutationType', () => {
+  const shiny = { ...motherPet, mutation_name: '', mutation_type: 1 };
+  const colorful = { ...fatherPet, mutation_name: '   ', mutation_type: 8 };
+  const both = { ...motherPet, pet_gid: 65003, mutation_type: 9 };
+  const scene = parsePatrolScene(raw(
+    [egg('e-mutation-type', shiny, colorful)],
+    [shiny, colorful, both],
+    [{ female: parent(shiny, 'n1'), male_partners: [parent(colorful, 'n2'), parent(both, 'n3')] }],
+  ), 100);
+  expect(scene.eggs[0].mother).toMatchObject({ mutationName: '异色', mutationType: 1 });
+  expect(scene.eggs[0].fathers[0]).toMatchObject({ mutationName: '炫彩', mutationType: 8 });
+  expect(scene.pairs[0].mother).toMatchObject({ mutationName: '异色', mutationType: 1 });
+  expect(scene.pairs[0].fathers[0]).toMatchObject({ mutationName: '炫彩', mutationType: 8 });
+  expect(scene.pairs[0].fathers[1]).toMatchObject({ mutationName: '异色炫彩', mutationType: 9 });
+});
+
+test('亲本自身缺 mutation_type 时由 home_pets 同 pet_gid 兜底，已有名称不被覆盖', () => {
+  const homePets = [
+    { ...motherPet, mutation_name: '异色', mutation_type: 1 },
+    { ...fatherPet, mutation_name: '炫彩', mutation_type: 8 },
+  ];
+  const parentWithName = { ...parent(motherPet, 'n1'), mutation_name: '异色' };
+  const parentTypeOnly = { ...parent(fatherPet, 'n2'), mutation_name: '' };
+  const scene = parsePatrolScene(raw(
+    [],
+    homePets,
+    [{ female: parentWithName, male_partners: [parentTypeOnly] }],
+  ), 100);
+  expect(scene.pairs[0].mother).toMatchObject({ mutationName: '异色', mutationType: 1 });
+  expect(scene.pairs[0].fathers[0]).toMatchObject({ mutationName: '炫彩', mutationType: 8 });
 });

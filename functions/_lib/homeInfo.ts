@@ -1,10 +1,16 @@
-import type { PatrolParent, PatrolScene } from '../../src/shared/eggPatrol';
+import {
+  mutationNameFrom,
+  mutationTypeOf,
+  type PatrolParent,
+  type PatrolScene,
+} from '../../src/shared/eggPatrol';
 
 type ParentBonuses = NonNullable<PatrolParent['individualBonuses']>;
 
 export interface HomeInfoParentDetails {
   individualBonuses?: ParentBonuses;
   mutationName?: string;
+  mutationType?: number | null;
 }
 
 export type HomeInfoIndex = ReadonlyMap<string, HomeInfoParentDetails>;
@@ -34,8 +40,18 @@ const positiveInteger = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0
     ? value : undefined;
 
-const mutationNameOf = (value: unknown): string | undefined =>
-  typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+/** 变异名/类型解析：name 优先，缺失或空白时按 mutation_type 位掩码兜底。 */
+const mutationDetailsOf = (
+  name: unknown,
+  type: unknown,
+): { mutationName?: string; mutationType?: number | null } => {
+  const mutationType = mutationTypeOf(type);
+  const mutationName = mutationNameFrom(name, mutationType);
+  return {
+    ...(mutationName === undefined ? {} : { mutationName }),
+    ...(mutationType === null ? {} : { mutationType }),
+  };
+};
 
 /** 与 parsePatrolScene 的 pet_gid 读取口径一致：字符串原样，安全整数转十进制字符串。 */
 function petGidOf(value: unknown): string | undefined {
@@ -100,6 +116,7 @@ function addDetails(
     target.set(petId, {
       ...(details.individualBonuses ? { individualBonuses: details.individualBonuses } : {}),
       ...(details.mutationName !== undefined ? { mutationName: details.mutationName } : {}),
+      ...(details.mutationType !== undefined ? { mutationType: details.mutationType } : {}),
     });
     return;
   }
@@ -108,6 +125,9 @@ function addDetails(
   }
   if (existing.mutationName === undefined && details.mutationName !== undefined) {
     existing.mutationName = details.mutationName;
+  }
+  if (existing.mutationType == null && details.mutationType != null) {
+    existing.mutationType = details.mutationType;
   }
 }
 
@@ -127,18 +147,23 @@ export function parseHomeInfo(raw: unknown): Map<string, HomeInfoParentDetails> 
     if (!isObject(container) || !Array.isArray(container.home_pets)) continue;
     for (const entry of container.home_pets) {
       if (!isObject(entry)) continue;
-      const info = entry.home_pet_info;
-      const display = entry.display_info;
-      if (!isObject(info) || !isObject(display)) continue;
-      const petId = petGidOf(info.pet_gid);
+      const info = isObject(entry.home_pet_info) ? entry.home_pet_info : entry;
+      const display = isObject(entry.display_info) ? entry.display_info : info;
+      const petId = petGidOf(info.pet_gid ?? entry.pet_gid);
       if (petId === undefined) continue;
-      const individualBonuses = bonusesOfAttributeInfo(display.attribute_info);
-      const mutationName = mutationNameOf(display.mutation_name);
+      const individualBonuses = bonusesOfAttributeInfo(display.attribute_info ?? info.attribute_info);
+      const displayMutationName = typeof display.mutation_name === 'string' && display.mutation_name.trim()
+        ? display.mutation_name
+        : undefined;
+      const mutation = mutationDetailsOf(
+        displayMutationName ?? info.mutation_name,
+        display.mutation_type ?? info.mutation_type,
+      );
       const details: HomeInfoParentDetails = {
         ...(individualBonuses ? { individualBonuses } : {}),
-        ...(mutationName !== undefined ? { mutationName } : {}),
+        ...mutation,
       };
-      if (!details.individualBonuses && details.mutationName === undefined) continue;
+      if (!details.individualBonuses && details.mutationName === undefined && details.mutationType == null) continue;
       addDetails(result, petId, details);
     }
   }
@@ -154,6 +179,9 @@ function fillParentDetails(parent: PatrolParent, details: HomeInfoParentDetails)
   const existingMutation = typeof parent.mutationName === 'string' ? parent.mutationName.trim() : '';
   if (!existingMutation && details.mutationName !== undefined) {
     parent.mutationName = details.mutationName;
+  }
+  if ((parent.mutationType === undefined || parent.mutationType === null) && details.mutationType != null) {
+    parent.mutationType = details.mutationType;
   }
 }
 
@@ -240,11 +268,11 @@ export function parentDetailsFromStoredScene(
     const petId = petGidOf(value.petId);
     if (petId === undefined) return;
     const bonuses = sanitizeParentBonuses(value.individualBonuses);
-    const mutationName = mutationNameOf(value.mutationName);
-    if (!bonuses && mutationName === undefined) return;
+    const mutation = mutationDetailsOf(value.mutationName, value.mutationType);
+    if (!bonuses && mutation.mutationName === undefined && mutation.mutationType == null) return;
     addDetails(result, petId, {
       ...(bonuses ? { individualBonuses: bonuses } : {}),
-      ...(mutationName !== undefined ? { mutationName } : {}),
+      ...mutation,
     });
   };
 
