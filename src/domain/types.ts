@@ -18,6 +18,8 @@ export interface SpeciesEntry {
    * 母本清单按它分组；`null` = 无蛋血脉（首领形态等），不进母本清单。
    */
   eggGameId?: number | null;
+  /** 图鉴是否登记了异色形态（来自 data/pets.json 的 has_shiny；缺失时按未知处理）。 */
+  hasShiny?: boolean;
   number: string;
   stage?: number;
   /** 首领进化（新版 wiki 用 `is_lord_evolution=true` 标记；旧数据曾写成 `form='首领形态'`）。 */

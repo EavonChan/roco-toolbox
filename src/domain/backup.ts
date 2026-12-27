@@ -210,7 +210,9 @@ export function parseToolboxBackup(raw: unknown): ToolboxBackup {
     catalogVersion: typeof backup.catalogVersion === 'string' ? backup.catalogVersion : '',
     accounts,
     targetMode:
-      backup.targetMode === 'perfect' || backup.targetMode === 'medal'
+      backup.targetMode === 'single' ||
+      backup.targetMode === 'medal' ||
+      backup.targetMode === 'perfect'
         ? backup.targetMode
         : undefined,
     motherPlan: Array.isArray(backup.motherPlan)
