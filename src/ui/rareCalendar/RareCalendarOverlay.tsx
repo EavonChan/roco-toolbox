@@ -63,8 +63,9 @@ export interface RareCalendarOverlayProps {
  * - 「快速浏览」列出所有出现过珍稀精灵的日期，点一下直接跳到那个月并打开当天；
  * - 顶部账号图例按账号着色（可点筛选）；
  * - 「＋ 记录异色」：可从采集记录勾选野外异色，或手动选日期 + 精灵（只从官方五季异色名单选，支持拼音/错字模糊搜索并展示进化链）。
- * - 2026-12-27：日历层挂在 App 顶栏下方（保留「小布助手」/刷新/教程），颜色走主题变量；
- *   进入/退出走 history 标记，系统返回键只收起日历不会退出应用。
+ * - 2026-12-27：日历层挂在 App 顶栏下方（保留「小布助手」/刷新/教程），竖屏按顶栏布局高度 offsetHeight 下移
+ *   （不受下滑隐藏 translate 影响），横屏从左侧竖栏右侧开始；打开期间顶栏强制常显、不与日历重叠；
+ *   日历根层与子弹层各占一条 history，手机侧滑 / 系统返回每次只收一层（子弹层 → 日历 → 原页面），不退出应用。
  */
 export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOverlayProps) {
   const entries = useManualEntries();
@@ -96,6 +97,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
   const [mAccount, setMAccount] = useState(accounts[0] ?? '');
   const [mPet, setMPet] = useState('');
   const [mSpeciesId, setMSpeciesId] = useState<number | null>(null);
+  const [chromeBox, setChromeBox] = useState({ top: 0, left: 0 });
   const [mNote, setMNote] = useState('');
   const [formError, setFormError] = useState('');
   const userNavigated = useRef(false);
@@ -104,53 +106,60 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  // 系统返回键：打开日历 push 一条 history 标记；返回键只关日历（或先关子弹层）而不退出应用
-  const historyOpenRef = useRef(false);
-  const historyClosingRef = useRef(false);
+  // 系统返回键 / 手机侧滑返回：每层各占一条 history（日历根层 = 1，子弹层 = 2）。
+  // 返回一次只退一层：先收子弹层（快速浏览/当天详情/记录异色），再收日历，回到进入日历前的页面，
+  // 不会因为 popstate 里补 pushState（部分手机浏览器会拒绝）而直接退出应用。
+  const openRef = useRef(open);
+  openRef.current = open;
   const nestedOpenRef = useRef(false);
   nestedOpenRef.current = addOpen || quickOpen || selectedDate !== null;
+  const historyDepth = (): number => {
+    const state = window.history.state;
+    if (!state || typeof state !== 'object') return 0;
+    const value = (state as { rocoRareCalendar?: unknown }).rocoRareCalendar;
+    return typeof value === 'number' && value > 0 ? value : 0;
+  };
+  const pushHistoryDepth = (depth: number) => {
+    const previous = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state as Record<string, unknown>
+      : {};
+    try {
+      window.history.pushState({ ...previous, rocoRareCalendar: depth }, '');
+    } catch { /* 浏览器拒绝时只影响返回键分层，不影响日历本身 */ }
+  };
+  const syncHistoryDepth = (depth: number) => {
+    const current = historyDepth();
+    if (current <= depth) return;
+    try { window.history.go(depth - current); } catch { /* ignore */ }
+  };
+  const ensureSheetDepth = () => {
+    if (historyDepth() < 2) pushHistoryDepth(2);
+  };
+  const closeAllSheets = () => {
+    setQuickOpen(false);
+    setSelectedDate(null);
+    setAddOpen(false);
+  };
   useEffect(() => {
     if (open) {
-      if (historyOpenRef.current) return;
-      const previous = window.history.state && typeof window.history.state === 'object'
-        ? window.history.state as Record<string, unknown>
-        : {};
-      try {
-        window.history.pushState({ ...previous, rocoRareCalendar: true }, '');
-        historyOpenRef.current = true;
-        historyClosingRef.current = false;
-      } catch {
-        historyOpenRef.current = false;
-      }
+      if (historyDepth() < 1) pushHistoryDepth(1);
       return;
     }
-    if (!historyOpenRef.current) return;
-    historyOpenRef.current = false;
-    const current = window.history.state;
-    const ours = current && typeof current === 'object' && (current as { rocoRareCalendar?: boolean }).rocoRareCalendar === true;
-    if (!ours) return;
-    historyClosingRef.current = true;
-    try { window.history.back(); } catch { historyClosingRef.current = false; }
+    // 页面内关闭（收起 / Esc / 父组件收起）：把日历与子弹层占的 history 条目退回去
+    syncHistoryDepth(0);
   }, [open]);
   useEffect(() => {
     const onPopState = () => {
-      if (historyClosingRef.current) { historyClosingRef.current = false; return; }
-      if (!historyOpenRef.current) return;
-      const state = window.history.state;
-      const marker = state && typeof state === 'object' && (state as { rocoRareCalendar?: boolean }).rocoRareCalendar === true;
-      if (marker) return;
-      if (nestedOpenRef.current) {
-        // 先收起子弹层（快速浏览/当天详情/记录异色），再补一条标记继续守住根日历
-        setQuickOpen(false);
-        setSelectedDate(null);
-        setAddOpen(false);
-        try {
-          window.history.pushState({ ...(state && typeof state === 'object' ? state : {}), rocoRareCalendar: true }, '');
-          historyOpenRef.current = true;
-        } catch { /* ignore */ }
+      if (!openRef.current) return;
+      const depth = historyDepth();
+      if (depth >= 2) return;
+      if (depth === 1) {
+        // 退掉的是子弹层：只收子弹层，日历留在原地等下一次返回
+        if (nestedOpenRef.current) closeAllSheets();
         return;
       }
-      historyOpenRef.current = false;
+      // 退到日历之前：收掉子弹层与日历，回到进入日历前的页面（不退出应用）
+      if (nestedOpenRef.current) closeAllSheets();
       onCloseRef.current();
     };
     window.addEventListener('popstate', onPopState);
@@ -176,6 +185,75 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
       document.body.style.overflow = prevOverflow;
     };
   }, [open]);
+  // 日历层挂在 App 顶栏（小布助手 / 刷新 / 教程 + 页签）下方：
+  // - 竖屏：高度取顶栏容器的布局高度 offsetHeight（不受「下滑隐藏顶栏」的 translate 影响，
+  //   否则滚动到下方再点开日历时 rect.bottom 为负，日历会顶到 0 被顶栏盖住）；
+  // - 横屏：顶栏是左侧竖栏，日历从竖栏右侧开始、顶部不留空；
+  // - 打开期间给 html 加 rare-calendar-open：顶栏强制常显，不遮挡日历内容。
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.classList.add('rare-calendar-open');
+    const measure = () => {
+      const header = document.querySelector('header[data-mat="appbar"]');
+      const host = (header?.parentElement ?? header) as HTMLElement | null;
+      if (!host) return;
+      const rect = host.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const isSideRail = rect.height >= vh * 0.6 && rect.width <= vw * 0.5;
+      const next = isSideRail
+        ? { top: 0, left: Math.round(rect.width || host.offsetWidth) }
+        : { top: host.offsetHeight, left: 0 };
+      setChromeBox((cur) => (cur.top === next.top && cur.left === next.left ? cur : next));
+    };
+    measure();
+    const raf = window.requestAnimationFrame(measure);
+    const host = (document.querySelector('header[data-mat="appbar"]')?.parentElement ?? null) as HTMLElement | null;
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (host) observer?.observe(host);
+    let cancelled = false;
+    void document.fonts?.ready?.then(() => { if (!cancelled) measure(); }).catch(() => {});
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      cancelled = true;
+      root.classList.remove('rare-calendar-open');
+      window.cancelAnimationFrame(raf);
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
+  }, [open]);
+
+  const openQuickSheet = () => {
+    setQuickOpen(true);
+    ensureSheetDepth();
+  };
+  const closeQuickSheet = () => {
+    setQuickOpen(false);
+    syncHistoryDepth(1);
+  };
+  const openAddSheet = () => {
+    setFormError('');
+    setMAccount((cur) => cur || accounts[0] || '');
+    setAddOpen(true);
+    ensureSheetDepth();
+  };
+  const closeAddSheet = () => {
+    setAddOpen(false);
+    syncHistoryDepth(1);
+  };
+  const openDay = (date: string) => {
+    setSelectedDate(date);
+    ensureSheetDepth();
+  };
+  const closeDay = () => {
+    setSelectedDate(null);
+    syncHistoryDepth(1);
+  };
 
   // 快照异步到达后：第一次拿到事件时自动跳到最近一条，之后不再打扰用户翻页
   useEffect(() => {
@@ -220,10 +298,15 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
     setSlide('none');
   };
 
-  const jumpToEvent = (ev: RareEvent, openDay: boolean) => {
+  const jumpToEvent = (ev: RareEvent, withDay: boolean) => {
     jumpToMonth(ev.date.slice(0, 7));
     setQuickOpen(false);
-    if (openDay) setSelectedDate(ev.date);
+    if (withDay) {
+      setSelectedDate(ev.date);
+      ensureSheetDepth();
+    } else {
+      syncHistoryDepth(1);
+    }
   };
 
   const toggleAccount = (name: string) => {
@@ -290,12 +373,14 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
     setPicked(new Set());
     setPickQuery('');
     setAddOpen(false);
-    if (latest) {
-      const bj = beijingDateTime(latest.occurredAt);
-      if (bj) {
-        jumpToMonth(bj.date.slice(0, 7));
-        setSelectedDate(bj.date);
-      }
+    const bj = latest ? beijingDateTime(latest.occurredAt) : null;
+    if (latest && bj) {
+      // 记录异色 → 直接打开当天详情：子弹层层数不变（仍是 2），不额外占 history
+      jumpToMonth(bj.date.slice(0, 7));
+      setSelectedDate(bj.date);
+      ensureSheetDepth();
+    } else {
+      syncHistoryDepth(1);
     }
   };
 
@@ -326,6 +411,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
     setAddOpen(false);
     jumpToMonth(mDate.slice(0, 7));
     setSelectedDate(mDate);
+    ensureSheetDepth();
   };
 
   const dayEvents = selectedDate ? (eventsAll.filter((e) => e.date === selectedDate)) : [];
@@ -335,7 +421,8 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
       <style>{ANIM_CSS}</style>
       {open ? createPortal(
       <div
-        className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-page"
+        className="fixed inset-x-0 bottom-0 z-40 overflow-y-auto overscroll-contain bg-page"
+        style={{ top: chromeBox.top, left: chromeBox.left }}
         data-testid="rare-calendar-overlay"
         role="region"
         aria-label="珍稀刷新日历"
@@ -378,7 +465,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
               </div>
               <button
                 type="button"
-                onClick={() => { setFormError(''); setMAccount((cur) => cur || accounts[0] || ''); setAddOpen(true); }}
+                onClick={openAddSheet}
                 data-testid="rare-add-open"
                 className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-ink-strong px-3.5 text-xs font-bold text-surface active:opacity-80"
               >
@@ -400,7 +487,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
               <span className="text-[11px] text-ink-muted">左右滑动切换月份 · 点日期看详情</span>
               <button
                 type="button"
-                onClick={() => setQuickOpen(true)}
+                onClick={openQuickSheet}
                 data-testid="rare-quick-open"
                 className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-bold text-accent-strong active:bg-surface-sunken"
               >
@@ -432,7 +519,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
                       type="button"
                       data-testid={`rare-day-${cell.date}`}
                       aria-label={`${cell.date}${evs.length ? `：${evs.map((e) => `${e.account} ${e.petName}`).join('、')}` : ''}`}
-                      onClick={() => { if (evs.length) setSelectedDate(cell.date); }}
+                      onClick={() => { if (evs.length) openDay(cell.date); }}
                       className={`flex min-h-[58px] flex-col gap-0.5 rounded-xl border px-0.5 pb-1 pt-1 text-left transition-colors ${
                         evs.length
                           ? 'cursor-pointer border-line bg-surface active:bg-surface-sunken'
@@ -466,7 +553,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
       ) : null}
 
       {/* 快速浏览 */}
-      <ModalSurface open={quickOpen} title="快速浏览 · 幸运日期" placement="sheet" size="lg" onClose={() => setQuickOpen(false)} testId="rare-quick-sheet">
+      <ModalSurface open={quickOpen} title="快速浏览 · 幸运日期" placement="sheet" size="lg" onClose={closeQuickSheet} testId="rare-quick-sheet">
         <div className="px-4 pb-5 pt-3">
           {eventsAll.length === 0 ? (
             <div className="py-8 text-center text-sm text-ink-muted">还没有幸运记录</div>
@@ -480,7 +567,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
                     <button
                       key={mk}
                       type="button"
-                      onClick={() => { jumpToMonth(mk); setQuickOpen(false); }}
+                      onClick={() => { jumpToMonth(mk); closeQuickSheet(); }}
                       className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-bold"
                     >
                       {y}年{m}月<span className="font-normal text-ink-muted">{n}</span>
@@ -520,7 +607,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
         title={selectedDate ? `${selectedDate}（${weekdayOf(selectedDate)}）幸运记录` : ''}
         placement="sheet"
         size="lg"
-        onClose={() => setSelectedDate(null)}
+        onClose={closeDay}
         testId="rare-day-sheet"
       >
         <div className="space-y-2.5 px-4 pb-5 pt-3">
@@ -582,7 +669,11 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
                   {ev.origin !== 'auto' ? (
                     <button
                       type="button"
-                      onClick={() => removeManualEntry(ev.id)}
+                      onClick={() => {
+                        removeManualEntry(ev.id);
+                        // 删掉当天最后一条后详情层会自动消失，同步把子弹层占的 history 退回日历根层
+                        if (dayEvents.filter((e) => e.id !== ev.id).length === 0) closeDay();
+                      }}
                       className="min-h-8 rounded-full border border-line px-3 text-xs font-semibold text-danger-strong"
                     >
                       删除
@@ -601,7 +692,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
         title="记录异色"
         placement="sheet"
         size="lg"
-        onClose={() => setAddOpen(false)}
+        onClose={closeAddSheet}
         testId="rare-add-sheet"
         footer={
           addTab === 'pick' ? (

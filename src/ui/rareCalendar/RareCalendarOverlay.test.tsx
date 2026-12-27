@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import type { OwnedPet } from '../../domain/types';
@@ -47,6 +47,8 @@ beforeEach(() => {
   localStorage.clear();
   resetManualEntriesCache();
   document.body.innerHTML = '';
+  // 每个用例从干净的历史状态开始（上一用例关闭日历时异步回退的条目不会把 depth 带过来）
+  window.history.replaceState({}, '');
 });
 afterEach(cleanup);
 
@@ -149,5 +151,50 @@ describe('珍稀刷新日历（我的页入口卡 + 整屏日历）', () => {
     expect(daySheet.textContent).toContain('手动添加');
     fireEvent.click(within(daySheet).getByText('删除'));
     expect(screen.getByTestId('rare-calendar-card')).toHaveTextContent('1 条幸运');
+  });
+
+  test('顶栏下滑隐藏时：日历仍从顶栏下方开始、顶栏强制常显，不重叠也不遮挡「记录异色」', () => {
+    // 模拟手机上「下滑隐藏顶栏」：容器已 translate 出屏（rect.bottom 为负），但布局高度仍是 96
+    const chrome = document.createElement('div');
+    chrome.className = 'sticky top-0';
+    chrome.innerHTML = '<header data-mat="appbar"><h1>小布助手</h1></header>';
+    document.body.appendChild(chrome);
+    Object.defineProperty(chrome, 'offsetHeight', { value: 96, configurable: true });
+    chrome.getBoundingClientRect = () => ({
+      top: -100, bottom: -4, height: 96, width: 390, right: 390, left: 0, x: 0, y: -100, toJSON: () => ({}),
+    }) as DOMRect;
+    render(<RareCalendarSection ctx={makeCtx({ snapshots: SNAPSHOTS })} />);
+    fireEvent.click(screen.getByTestId('rare-calendar-card'));
+    const overlay = screen.getByTestId('rare-calendar-overlay');
+    expect(overlay.style.top).toBe('96px');
+    expect(overlay.style.left).toBe('0px');
+    expect(document.documentElement.classList.contains('rare-calendar-open')).toBe(true);
+    fireEvent.click(screen.getByTestId('rare-calendar-close'));
+    expect(document.documentElement.classList.contains('rare-calendar-open')).toBe(false);
+    chrome.remove();
+  });
+
+  test('侧滑 / 系统返回分层：先收子弹层并留在日历，再退才收日历回到原页面', async () => {
+    render(<RareCalendarSection ctx={makeCtx({ snapshots: SNAPSHOTS })} />);
+    fireEvent.click(screen.getByTestId('rare-calendar-card'));
+    expect(screen.getByTestId('rare-calendar-overlay')).toBeTruthy();
+    expect((window.history.state as { rocoRareCalendar?: number }).rocoRareCalendar).toBe(1);
+    fireEvent.click(screen.getByTestId('rare-add-open'));
+    expect(screen.getByTestId('rare-add-sheet')).toBeTruthy();
+    expect((window.history.state as { rocoRareCalendar?: number }).rocoRareCalendar).toBe(2);
+    // 第一次侧滑返回：退掉子弹层，日历还在
+    act(() => {
+      window.history.replaceState({ ...(window.history.state as object), rocoRareCalendar: 1 }, '');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() => expect(screen.queryByTestId('rare-add-sheet')).toBeNull());
+    expect(screen.getByTestId('rare-calendar-overlay')).toBeTruthy();
+    // 第二次侧滑返回：退到日历之前，回到「我的」页，入口卡仍在
+    act(() => {
+      window.history.replaceState({}, '');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() => expect(screen.queryByTestId('rare-calendar-overlay')).toBeNull());
+    expect(screen.getByTestId('rare-calendar-card')).toBeTruthy();
   });
 });
