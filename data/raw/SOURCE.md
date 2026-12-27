@@ -16,6 +16,14 @@
 | `Catalog.lua` | `模块:Pets/EditableCatalog` | 674 只精灵：蛋组、性别比、蛋重阈值、种族值、属性、图鉴号等 |
 | `Config.lua` | `模块:Pets/EditableSettings` | 设置模块；刷新脚本读其 `Config` 子表（数据版本、图鉴数量、天赋池） |
 | `Index.lua` | `模块:Pets/EditableIndex` | 精灵索引 |
+| `LearningRoutes.lua` | `模块:Pets/EditableLearningRoutes` | 674 只精灵 → 各自学习表 routeId 的映射（2026-12-25 快照） |
+| `Learnsets.lua` | `模块:Pets/EditableLearnsets` | 336 份学习表：特性、自学技能（等级/技能/阶段）、技能石、血脉技能 |
+| `Skills.lua` | `模块:Pets/data/Skills` | 技能/特性定义基础表（名称、分类、系别、能耗、威力、描述、图标文件名） |
+| `SkillsEdited.lua` | `模块:Skills/data/Edited` | 技能/特性定义手改表（2026-12-25 快照）；与基础表合并时此表优先 |
+
+> 图鉴「技能」页的数据由 `tools/data-pipeline/build-pet-skills.mjs` 从上述四份 Lua 快照汇总为
+> `src/data/petSkills.gen.json`；`refresh.mjs` 写完全部快照后会自动执行该构建。技能/特性图标不进入本仓库包，
+> 页面按图标文件名从 Wiki 文件地址加载；技能分类与能耗小图标同样来自 Wiki 的 `Stat_*.png` / `SkillCat_*.png`。
 
 > 2026-12-18 适配新版 wiki：`Module:Pets/data/Catalog|Config|Index` 停在 2026-12-05、不再含新赛季精灵；
 > `Module:Pets/SeasonConfig`、`Module:精灵图鉴/S5/...` 与 `Module:Pets/data/TrainingReference` 已删除。
