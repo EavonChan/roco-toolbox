@@ -254,6 +254,29 @@ describe('egg-bot ingest（状态拆表后）', () => {
     db.close();
   });
 
+  test('ingest 状态乐观锁冲突：返回 409 conflict 结构化 JSON', async () => {
+    const db = await openSeededDb();
+    const base = asD1(db);
+    const wrapped = {
+      prepare: (sql: string) => base.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        db.prepare("UPDATE egg_matching_groups SET version = version + 1 WHERE group_id = 'g1'").run();
+        return base.batch(statements);
+      },
+    } as unknown as D1Database;
+    const env = { ...envFor(db), DB: wrapped } as unknown as Env;
+    const response = await handleEggBotBridge(ingestRequest(payload), env, 1000);
+    expect(response.status).toBe(409);
+    expect(response.headers.get('Content-Type')).toContain('application/json');
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeTruthy();
+    expect(await response.json()).toEqual({
+      ok: false,
+      code: 'conflict',
+      error: '蛋仓正在更新，请稍后重试',
+    });
+    db.close();
+  });
+
   test('S32 容量路径：meta 超过 1.9MB 时 ingest 仍返回 200 stock-full，不写库', async () => {
     const db = openFullDb();
     const lines = Array.from({ length: 15_000 }, (_, index) => ({

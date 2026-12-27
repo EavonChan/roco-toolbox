@@ -235,11 +235,18 @@ export async function runEggPatrol(env: Env, now: number, fetcher: typeof fetch 
         }
       }
     } catch (error) {
+      const stateConflict = error instanceof Error && error.message === 'PATROL_STATE_CONFLICT';
       if (error instanceof StockCapacityError) count.stockFull = true;
-      // 强刷时把失败原因带回响应，方便内测排查（正式 tick 不返回，避免泄露上游细节）
-      if (force && !(error instanceof StockCapacityError)) count.error = error instanceof Error ? error.message : 'UPSTREAM';
-      await env.DB.prepare("UPDATE egg_patrol_cache SET next_at=?,lease_until=0,pending_task_id=NULL,status='error' WHERE uid=? AND lease_token=?")
-        .bind(now + INTERVAL, cache.uid, lease).run();
+      if (stateConflict) {
+        // 巡查与用户换蛋/标注同时改同一小组状态：不当作上游故障，60 秒后快速重试。
+        await env.DB.prepare('UPDATE egg_patrol_cache SET next_at=?,lease_until=0,pending_task_id=NULL WHERE uid=? AND lease_token=?')
+          .bind(now + 60000, cache.uid, lease).run();
+      } else {
+        // 强刷时把失败原因带回响应，方便内测排查（正式 tick 不返回，避免泄露上游细节）
+        if (force && !(error instanceof StockCapacityError)) count.error = error instanceof Error ? error.message : 'UPSTREAM';
+        await env.DB.prepare("UPDATE egg_patrol_cache SET next_at=?,lease_until=0,pending_task_id=NULL,status='error' WHERE uid=? AND lease_token=?")
+          .bind(now + INTERVAL, cache.uid, lease).run();
+      }
     }
   }
   return count;

@@ -81,6 +81,15 @@ async function currentNotification(db: D1Database, row: NotificationRow, tasks: 
 }
 
 export async function handleEggBotBridge(request: Request, env: Env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<Response> {
+  try {
+    return await handleEggBotBridgeInner(request, env, now, fetcher);
+  } catch (error) {
+    console.error('[egg-bot-bridge] unhandled error', error);
+    return json({ ok: false, error: '服务暂时开小差，请稍后重试' }, 500, null);
+  }
+}
+
+async function handleEggBotBridgeInner(request: Request, env: Env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<Response> {
   const secret = env.EGG_BOT_BRIDGE_TOKEN;
   const provided = request.headers.get('Authorization') ?? '';
   if (!secret || secret.length < 24 || await sha256Hex(provided) !== await sha256Hex(`Bearer ${secret}`)) return invalid(401, '机器人凭据无效');
@@ -157,6 +166,9 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
     } catch (error) {
       if (error instanceof StockCapacityError) {
         return json({ ok: false, code: 'stock-full', error: EGG_STATE_FULL_ERROR }, 200, null);
+      }
+      if (error instanceof Error && error.message === 'INGEST_STATE_CONFLICT') {
+        return json({ ok: false, code: 'conflict', error: '蛋仓正在更新，请稍后重试' }, 409, null);
       }
       throw error;
     }
