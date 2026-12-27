@@ -163,6 +163,33 @@ test('code：助理工作区（wt-phase15）改 src → 拒绝', () => {
   }
 });
 
+test('code：新固定目录 lead/review 改 src 拒绝；新并行工位 slot-1 带 --task 放行', () => {
+  for (const name of ['lead', 'review']) {
+    const { base, root } = makeRepo(name);
+    try {
+      mkdirSync(path.join(root, 'src'), { recursive: true });
+      writeFileSync(path.join(root, 'src', '越权.ts'), 'export const x = 1;\n', 'utf8');
+      const run = gate(['code'], root);
+      assert.equal(run.status, 1, run.stdout + run.stderr);
+      assert.match(run.stdout, /助理工作区不得改业务代码/);
+    } finally {
+      cleanup(base);
+    }
+  }
+  const { base, root } = makeRepo('slot-1');
+  try {
+    mkdirSync(path.join(root, 'docs'), { recursive: true });
+    writeFileSync(path.join(root, 'docs', '会话台账.md'), '| **S12** | 工位测试 |\n', 'utf8');
+    mkdirSync(path.join(root, 'src'), { recursive: true });
+    writeFileSync(path.join(root, 'src', 'feature.ts'), 'export const y = 2;\n', 'utf8');
+    const run = gate(['code', '--task', 'S12'], root);
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /放行/);
+  } finally {
+    cleanup(base);
+  }
+});
+
 test('code：实现工作区 + --task 且台账有该代号 → 放行', () => {
   const { base, root } = makeRepo('wt-s12');
   try {

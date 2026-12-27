@@ -494,16 +494,17 @@ function gatedDirOf(path) {
   return GATED_DIRS.includes(top) ? top : null;
 }
 
-/** 判断当前工作区身份：assistant（不许改业务代码）/ impl（wt-*）/ unknown（失败关闭）。 */
+/** 判断当前工作区身份：assistant（不许改业务代码）/ impl（wt-* 或 slot-N / release）/ unknown（失败关闭）。 */
 function workspaceKind(root) {
   const name = basename(root);
+  const lower = name.toLowerCase();
   if (resolve(root).toLowerCase() === resolve(MAIN_REPO).toLowerCase()) {
     return { kind: 'assistant', reason: `主仓库 ${MAIN_REPO}` };
   }
-  if (name.toLowerCase() === ASSISTANT_WORKSPACE_NAME) {
+  if (lower === ASSISTANT_WORKSPACE_NAME || lower === 'lead' || lower === 'review') {
     return { kind: 'assistant', reason: `工作区 ${name}` };
   }
-  if (/^wt-/i.test(name)) {
+  if (/^wt-/i.test(name) || /^slot-\d+$/i.test(name) || lower === 'release') {
     return { kind: 'impl', reason: `实现工作区 ${name}` };
   }
   return { kind: 'unknown', reason: `工作区 ${root}` };
