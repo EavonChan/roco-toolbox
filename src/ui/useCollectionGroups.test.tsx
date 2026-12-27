@@ -17,7 +17,7 @@ import { useCollectionGroups } from './useCollectionGroups';
  * ② 切号后旧身份的组列表响应不能写回；
  * ③ 撤回成功后本地立即移除该条，已结单计数与完成回执不受影响；
  * ④ 接单失败立刻重拉；
- * ⑤ 自动切组后即使两组版本号相同也要拉一次详情。
+ * ⑤ 换蛋页挂载后不再轮询小组版本号，也不再自动拉任务与需求。
  */
 
 vi.mock('../api/collectionGroups', async (importOriginal) => {
@@ -169,13 +169,21 @@ describe('useCollectionGroups：切组 / 切号 / 撤回', () => {
     await flush();
     expect(result.current.currentGroupId).toBe('g1');
 
+    let oldRequest!: Promise<void>;
+    act(() => {
+      oldRequest = result.current.refreshDemands();
+    });
     act(() => result.current.selectGroup('g2'));
     await flush();
     expect(result.current.currentGroupId).toBe('g2');
+    await act(async () => {
+      await result.current.refreshDemands();
+    });
     expect(result.current.demands.map((demand) => demand.eggGameId)).toEqual([4001]);
 
     await act(async () => {
       oldFeed.resolve(feedOf([demandOf({ groupId: 'g1', eggGameId: 4002 })]));
+      await oldRequest;
     });
     await flush();
     expect(result.current.demands.map((demand) => demand.eggGameId)).toEqual([4001]);
@@ -220,6 +228,9 @@ describe('useCollectionGroups：切组 / 切号 / 撤回', () => {
 
     const { result } = renderHook(() => useCollectionGroups(input));
     await flush();
+    await act(async () => {
+      await result.current.refreshDemands();
+    });
     expect(result.current.demands).toHaveLength(1);
 
     act(() => {
@@ -232,6 +243,9 @@ describe('useCollectionGroups：切组 / 切号 / 撤回', () => {
     });
     act(() => result.current.selectGroup('g2'));
     await flush();
+    await act(async () => {
+      await result.current.refreshDemands();
+    });
     expect(result.current.demands.map((demand) => demand.groupId)).toEqual(['g2']);
 
     await act(async () => {
@@ -250,6 +264,9 @@ describe('useCollectionGroups：切组 / 切号 / 撤回', () => {
 
     const { result } = renderHook(() => useCollectionGroups(input));
     await flush();
+    await act(async () => {
+      await result.current.refreshDemands();
+    });
     expect(result.current.demands).toHaveLength(1);
 
     await act(async () => {
@@ -283,6 +300,9 @@ describe('useCollectionGroups：切组 / 切号 / 撤回', () => {
 
     const { result } = renderHook(() => useCollectionGroups(input));
     await flush();
+    await act(async () => {
+      await result.current.refreshDemands();
+    });
     expect(result.current.demands.map((demand) => demand.status)).toEqual(['open']);
   });
 
@@ -299,7 +319,7 @@ describe('useCollectionGroups：切组 / 切号 / 撤回', () => {
     expect(vi.mocked(api.getCollectionDemandFeed).mock.calls.length).toBeGreaterThan(before);
   });
 
-  test('自动切组后即使两组版本号相同，也会完整拉一次详情（R2-3-M03）', async () => {
+  test('换蛋页挂载后不再触发 getCollectionGroupVersion 定时轮询，也不再自动拉任务与需求', async () => {
     vi.useFakeTimers();
     try {
       vi.mocked(api.getCollectionGroupVersion).mockResolvedValue({
@@ -307,36 +327,22 @@ describe('useCollectionGroups：切组 / 切号 / 撤回', () => {
         demands: '5',
         tasks: '5',
       });
-      window.localStorage.setItem(
-        'roco.collectionGroups:B',
-        JSON.stringify({ mode: 'group', lastGroupIds: { mother: 'gB' } }),
-      );
-      vi.mocked(api.getCollectionGroup).mockImplementation(async (id: string) =>
-        detailOf(id, id === 'gB' ? 'B' : 'A'),
-      );
 
       const { result } = renderHook(() => useCollectionGroups(input));
       await flush();
-      // 跑一轮 60 秒轮询，把 g1 的版本号记为 5
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(60_000);
-      });
-      expect(vi.mocked(api.getCollectionGroup).mock.calls.length).toBe(2);
+      expect(result.current.currentGroupId).toBe('g1');
+      expect(api.getCollectionTasks).not.toHaveBeenCalled();
+      expect(api.getCollectionDemandFeed).not.toHaveBeenCalled();
+      const detailCalls = vi.mocked(api.getCollectionGroup).mock.calls.length;
 
-      act(() => {
-        window.localStorage.setItem('roco.accountId', 'B');
-        window.localStorage.setItem('roco.deviceToken', 'token-B');
-        markSynced(0);
-      });
-      await flush();
-      expect(result.current.currentGroupId).toBe('gB');
-      const afterSwitch = vi.mocked(api.getCollectionGroup).mock.calls.length;
-
-      // 新组版本号同为 5：修复后版本基准已清空，仍会拉一次详情
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(60_000);
+        await vi.advanceTimersByTimeAsync(180_000);
       });
-      expect(vi.mocked(api.getCollectionGroup).mock.calls.length).toBe(afterSwitch + 1);
+
+      expect(api.getCollectionGroupVersion).not.toHaveBeenCalled();
+      expect(api.getCollectionTasks).not.toHaveBeenCalled();
+      expect(api.getCollectionDemandFeed).not.toHaveBeenCalled();
+      expect(api.getCollectionGroup).toHaveBeenCalledTimes(detailCalls);
     } finally {
       vi.useRealTimers();
     }

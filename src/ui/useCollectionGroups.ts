@@ -11,7 +11,6 @@ import {
   dissolveCollectionGroup,
   getCollectionDemandFeed,
   getCollectionGroup,
-  getCollectionGroupVersion,
   getCollectionTasks,
   joinCollectionGroup as joinCollectionGroupApi,
   leaveCollectionGroup,
@@ -27,13 +26,10 @@ import {
   updateCollectionGroupProfile,
   withdrawCollectionDemand as withdrawDemandApi,
   type CollectionTasksResponse,
-  type CollectionGroupVersion,
   type InvitePreview,
 } from '../api/collectionGroups';
 import { readAccountId, subscribeSession } from '../api/session';
-import { diffMotherResources, buildMotherResource } from '../domain/motherResource';
-import { accountKeyOf, type AccountSnapshot } from '../domain/parseBackup';
-import { buildStudResource, diffStudResources } from '../domain/studResource';
+import { type AccountSnapshot } from '../domain/parseBackup';
 import type { SpeciesEntry } from '../domain/types';
 import {
   MOTHER_RESOURCE_SCHEMA_VERSION,
@@ -75,40 +71,11 @@ import {
   saveCollectionGroupCacheGroups,
 } from './collectionGroupCache';
 
-/** 页面可见且打开着小组时，每 60 秒比对一次版本号，只有真变了才拉整包（2026-10-31）。 */
-export const POLL_INTERVAL_MS = 60_000;
-
 export interface UseCollectionGroupsInput {
   snapshots: AccountSnapshot[];
   species: SpeciesEntry[];
   catalogVersion: string;
 }
-
-export interface MotherPublishPreview {
-  kind: 'mother';
-  resource: MotherResourceDraft | null;
-  diff: ReturnType<typeof diffMotherResources> | null;
-  missingAccountKeys: string[];
-  error: string;
-}
-
-export interface StudPublishPreview {
-  kind: 'stud';
-  resource: StudResourceDraft | null;
-  diff: ReturnType<typeof diffStudResources> | null;
-  missingAccountKeys: string[];
-  error: string;
-}
-
-export interface NoPublishPreview {
-  kind: 'none';
-  resource: null;
-  diff: null;
-  missingAccountKeys: string[];
-  error: string;
-}
-
-export type CollectionPublishPreview = MotherPublishPreview | StudPublishPreview | NoPublishPreview;
 
 export interface CollectionGroupsHook {
   accountId: string | null;
@@ -130,7 +97,6 @@ export interface CollectionGroupsHook {
   nextPollAt: number | null;
   draftSelection: string[];
   draftDirty: boolean;
-  publishPreview: CollectionPublishPreview;
   myMember: CollectionGroupMember | null;
   /** 共同寻找：当前目标修订下的任务与「是否全员确认」。 */
   tasks: CollectionTaskRecord[];
@@ -174,7 +140,6 @@ export interface CollectionGroupsHook {
   ) => Promise<{ groupId: string; inviteCode: string }>;
   joinGroup: (inviteCode: string, displayName: string) => Promise<{ groupId: string; groupType: CollectionGroupType }>;
   preflightInvite: (inviteCode: string) => Promise<InvitePreview>;
-  publish: () => Promise<void>;
   stopSharing: () => Promise<void>;
   updateProfile: (displayName: string) => Promise<void>;
   resetInvite: () => Promise<string>;
@@ -314,8 +279,6 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
   const tasksRequestRef = useRef(0);
   const demandsRequestRef = useRef(0);
   const nextPollAtRef = useRef<number | null>(null);
-  /** 上次比对到的服务器版本号：只有真变了才拉整包（2026-10-31）。 */
-  const versionRef = useRef<CollectionGroupVersion | null>(null);
   const inputRef = useRef(input);
 
   inputRef.current = input;
@@ -570,8 +533,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
         const detail = nextGroupId ? readCollectionGroupCacheDetail(next, nextGroupId) : null;
         const selection = selectionOf(detail, next);
         groupRef.current = nextGroupId;
-        // 自动切组也要清掉版本基准，否则两组版本号相同会一直跳过详情（R2-3-M03）
-        versionRef.current = null;
+        // 自动切组也要清掉上一组的详情基准，避免复用旧组内容（R2-3-M03）
         detailRef.current = detail;
         draftRef.current = selection;
         dirtyRef.current = false;
@@ -622,7 +584,6 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
       null;
     if (groupRef.current !== target) groupEpochRef.current += 1;
     groupRef.current = target;
-    versionRef.current = null;
     setCurrentGroupId(target);
     // 切组：先清掉上一组的需求，再用这一组的缓存补回来（2026-11-01）
     clearTasks();
@@ -691,8 +652,6 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
         if (!dirtyRef.current) applySelection(detail);
         nextPollAtRef.current = null;
         setNextPollAt(null);
-        void loadTasks(groupId);
-        void loadDemands(groupId);
       } catch (failure) {
         if (!active()) return;
         if (isMotherGroupsApiError(failure) && (failure.status === 403 || failure.status === 404)) {
@@ -750,7 +709,7 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
           request === detailRequestRef.current) setLoading(false);
       }
     },
-    [applyGroupList, applySelection, clearTasks, loadDemands, loadTasks, refreshGroups],
+    [applyGroupList, applySelection, clearTasks, refreshGroups],
   );
 
   useEffect(() => {
@@ -766,53 +725,10 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
       }
       return;
     }
+    // 小组功能已下线：换蛋页只需要账号的蛋仓作用域（group id），
+    // 进页拉一次详情即可，不再每 60 秒轮询小组版本号，也不再自动拉任务与需求。
     const gen = generationRef.current;
-    let cancelled = false;
-    let inFlight = false;
-
-    const tick = async (showLoading: boolean) => {
-      if (cancelled || inFlight) return;
-      if (nextPollAtRef.current != null && Date.now() < nextPollAtRef.current) return;
-      inFlight = true;
-      try {
-        // 2026-10-31：轮询先比版本号。没变就一个字节都不多拉；老服务端没有该接口时退回整包。
-        if (!showLoading) {
-          const previous = versionRef.current;
-          let version: CollectionGroupVersion | null = null;
-          try {
-            version = await getCollectionGroupVersion(currentGroupId);
-          } catch {
-            version = null;
-          }
-          if (cancelled) return;
-          if (version) {
-            versionRef.current = version;
-            if (previous && previous.detail === version.detail) {
-              if (previous.demands !== version.demands) void loadDemands(currentGroupId);
-              if (previous.tasks !== version.tasks) void loadTasks(currentGroupId);
-              return;
-            }
-          }
-        }
-        await loadDetail(currentGroupId, { showLoading, gen });
-      } finally {
-        inFlight = false;
-      }
-    };
-
-    void tick(true);
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void tick(false);
-    }, POLL_INTERVAL_MS);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') void tick(false);
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
+    void loadDetail(currentGroupId, { showLoading: true, gen });
   }, [accountId, currentGroupId, loadDetail]);
 
   const selectGroup = useCallback((groupId: string, groupTypeHint?: CollectionGroupType) => {
@@ -841,7 +757,6 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
     setLoading(cached == null);
     nextPollAtRef.current = null;
     setNextPollAt(null);
-    versionRef.current = null;
     clearTasks();
     applyDemands(readCollectionGroupCacheDemands(accountRef.current, groupId) ?? [], groupId);
   }, [groups, clearTasks, applySelection, applyDemands]);
@@ -910,98 +825,6 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
     [currentGroup, accountId],
   );
 
-  const publishPreview = useMemo<CollectionPublishPreview>(() => {
-    const { snapshots, species, catalogVersion } = inputRef.current;
-    const localKeys = new Set(
-      snapshots.map((snapshot) => snapshot.accountKey ?? accountKeyOf(snapshot)),
-    );
-    const missingAccountKeys = draftSelection.filter((key) => !localKeys.has(key));
-
-    if (!currentGroup || groupType == null) {
-      return { kind: 'none', resource: null, diff: null, missingAccountKeys: [], error: '' };
-    }
-    if (missingAccountKeys.length > 0) {
-      return {
-        kind: groupType,
-        resource: null,
-        diff: null,
-        missingAccountKeys,
-        error: '本机缺少这些账号的数据：先导入或云同步，或在选号里撤回',
-      } as CollectionPublishPreview;
-    }
-    if (draftSelection.length === 0) {
-      return {
-        kind: groupType,
-        resource: null,
-        diff: null,
-        missingAccountKeys: [],
-        error: '',
-      } as CollectionPublishPreview;
-    }
-    try {
-      if (groupType === 'mother') {
-        const motherTarget = target?.kind === 'mother' ? target : null;
-        const resource = buildMotherResource({
-          snapshots,
-          selectedAccountKeys: draftSelection,
-          species,
-          catalogVersion,
-          // 母本口径已去掉；模式决定产线档位，并编进 criteriaId。
-          mode: motherTarget?.mode ?? 'perfect',
-        });
-        const base = myMember?.resource ?? emptyMotherDraft(catalogVersion, resource.criteriaId);
-        return {
-          kind: 'mother',
-          resource,
-          diff: diffMotherResources(base, resource),
-          missingAccountKeys: [],
-          error: '',
-        };
-      }
-      if (!target || target.kind !== 'stud' || target.slots.length === 0) {
-        return {
-          kind: 'stud',
-          resource: null,
-          diff: null,
-          missingAccountKeys: [],
-          error: '本组目标还没确认，确认后才能发布',
-        };
-      }
-      const resource = buildStudResource({
-        snapshots,
-        selectedAccountKeys: draftSelection,
-        species,
-        catalogVersion,
-        target,
-        targetRevision: currentGroup.group.targetRevision,
-      });
-      const base: StudResourceDraft = myMember?.studResource ?? {
-        schemaVersion: 1,
-        kind: 'stud',
-        mode: target.mode,
-        catalogVersion,
-        targetId: studSlotSetIdOf(target),
-        targetRevision: currentGroup.group.targetRevision,
-        accounts: [],
-      };
-      return {
-        kind: 'stud',
-        resource,
-        diff: diffStudResources(base, resource),
-        missingAccountKeys: [],
-        error: '',
-      };
-    } catch (failure) {
-      return {
-        kind: groupType,
-        resource: null,
-        diff: null,
-        missingAccountKeys: [],
-        error: messageOf(failure),
-      } as CollectionPublishPreview;
-    }
-  }, [currentGroup, groupType, target, draftSelection, myMember, input.snapshots]);
-
   const publishResource = useCallback(
     async (resource: MotherResourceDraft | StudResourceDraft) => {
       const groupId = groupRef.current;
@@ -1051,12 +874,6 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
     },
     [reloadCurrent, scope],
   );
-
-  const publish = useCallback(async () => {
-    if (publishPreview.kind === 'none') throw new Error('没有可发布的蛋仓资源');
-    if (!publishPreview.resource) throw new Error(publishPreview.error || '还没有可发布的资源');
-    await publishResource(publishPreview.resource);
-  }, [publishPreview, publishResource]);
 
   const stopSharing = useCallback(async () => {
     const { catalogVersion } = inputRef.current;
@@ -1303,7 +1120,6 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
     nextPollAt,
     draftSelection,
     draftDirty,
-    publishPreview,
     myMember,
     tasks: tasksView.tasks,
     tasksConfirmed: tasksView.confirmed,
@@ -1331,7 +1147,6 @@ export function useCollectionGroups(input: UseCollectionGroupsInput): Collection
     createGroup,
     joinGroup,
     preflightInvite,
-    publish,
     stopSharing,
     updateProfile,
     resetInvite,
