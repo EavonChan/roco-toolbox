@@ -114,10 +114,17 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
     ).bind(input.qqGroupId, input.botId).first<{ groupId: string }>();
     // code 给机器人按码选引导文案（2026-11-27）；error 保留原句，旧机器人忽略新字段照常工作
     if (!binding) return json({ ok: false, code: 'group-unbound', error: '这个群还没接入换蛋提醒' }, 200, null);
+    // 2026-12-27 小组已下线：不再要求 UID 属于「接入群绑定的小组」成员。
+    // 先读账号资源表（UID 全局归属）；老数据还没投影过去时回退旧表，但不再限定 group_id。
+    const gameAccountKey = `uid:${input.uid}`;
     const account = await env.DB.prepare(
-      'SELECT member_account_id AS accountId FROM mother_group_accounts WHERE group_id=? AND game_account_key=?',
-    ).bind(binding.groupId, `uid:${input.uid}`).first<{ accountId: string }>();
-    if (!account) return json({ ok: false, code: 'uid-unbound', error: '这个 UID 还没绑定到小组成员' }, 200, null);
+      'SELECT owner_account_id AS accountId FROM account_resources WHERE game_account_key=?',
+    ).bind(gameAccountKey).first<{ accountId: string }>() ?? await env.DB.prepare(
+      `SELECT member_account_id AS accountId FROM mother_group_accounts
+        WHERE game_account_key=?
+        ORDER BY CASE WHEN group_id=? THEN 0 ELSE 1 END, group_id ASC LIMIT 1`,
+    ).bind(gameAccountKey, binding.groupId).first<{ accountId: string }>();
+    if (!account) return json({ ok: false, code: 'uid-unbound', error: '这个游戏号还没同步到你的小布助手账号' }, 200, null);
     let scene: PatrolScene;
     try {
       scene = parsePatrolScene(input.scene, now);
