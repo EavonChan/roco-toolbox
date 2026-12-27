@@ -720,6 +720,8 @@ CREATE INDEX IF NOT EXISTS idx_market_orders_seller_status
   ON market_orders(seller_account_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_market_orders_open_listing
   ON market_orders(listing_id) WHERE status IN ('settling', 'shipped');
+CREATE INDEX IF NOT EXISTS idx_market_orders_active_status
+  ON market_orders(status, created_at) WHERE status IN ('settling', 'shipped');
 CREATE INDEX IF NOT EXISTS idx_market_orders_buyer_kind_status
   ON market_orders(buyer_account_id, kind, status);
 

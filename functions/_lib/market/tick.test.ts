@@ -91,6 +91,23 @@ async function claimKinds(env: Env, now: number): Promise<string[]> {
   return body.events.map((event) => String(event.kind));
 }
 
+function instrumentD1(d1: D1Database, onPrepare: (sql: string) => void): D1Database {
+  return new Proxy(d1, {
+    get(target, prop) {
+      if (prop === 'prepare') {
+        return (sql: string) => {
+          onPrepare(sql);
+          return target.prepare(sql);
+        };
+      }
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+}
+
 describe('tick 鉴权', () => {
   test('无 token / 错 token 一律 401，正确 token 200', async () => {
     const db = openFullDb();
@@ -284,6 +301,112 @@ describe('未发货 72h 退款', () => {
     expect(result.refunded).toBe(0);
     expect(notifications(db, 'market.confirm.overdue')).toHaveLength(1);
     expect(notifications(db, 'market.ship.timeout')).toHaveLength(0);
+    db.close();
+  });
+});
+
+describe('tick 去重优化与失败不误通知', () => {
+  test('schema 含 market_orders(status, created_at) 部分索引', () => {
+    const db = openFullDb();
+    const row = db
+      .prepare(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_market_orders_active_status'",
+      )
+      .get() as { sql: string } | undefined;
+    expect(row?.sql).toContain('ON market_orders(status, created_at)');
+    expect(row?.sql).toMatch(/WHERE status IN \('settling', 'shipped'\)/);
+    db.close();
+  });
+
+  test('未发货提醒已发过该档位：预查后跳过，不再查 binding/accounts 也不重复入队', async () => {
+    const { db, d1, env } = await setup();
+    expect((await runMarketTick(env, NOW)).reminded).toBe(1);
+
+    let bindingQueries = 0;
+    let notificationInserts = 0;
+    const instrumented = instrumentD1(d1, (sql) => {
+      if (sql.includes('egg_bot_bindings') || sql.includes('mother_group_accounts')) {
+        bindingQueries += 1;
+      }
+      if (/INSERT\s+(OR IGNORE\s+)?INTO\s+egg_patrol_notifications/i.test(sql)) {
+        notificationInserts += 1;
+      }
+    });
+    const result = await runMarketTick({ ...env, DB: instrumented }, NOW);
+    expect(result.reminded).toBe(0);
+    expect(result.errors).toBe(0);
+    expect(bindingQueries).toBe(0);
+    expect(notificationInserts).toBe(0);
+    db.close();
+  });
+
+  test('已发货提醒已发过该档位：预查后跳过，不再查 binding/accounts 也不重复入队', async () => {
+    const { db, d1, env, orderId } = await setup();
+    await shipOrder(d1, 'acc-seller', orderId, NOW);
+    expect((await runMarketTick(env, NOW)).reminded).toBe(1);
+
+    let bindingQueries = 0;
+    let notificationInserts = 0;
+    const instrumented = instrumentD1(d1, (sql) => {
+      if (sql.includes('egg_bot_bindings') || sql.includes('mother_group_accounts')) {
+        bindingQueries += 1;
+      }
+      if (/INSERT\s+(OR IGNORE\s+)?INTO\s+egg_patrol_notifications/i.test(sql)) {
+        notificationInserts += 1;
+      }
+    });
+    const result = await runMarketTick({ ...env, DB: instrumented }, NOW);
+    expect(result.reminded).toBe(0);
+    expect(result.errors).toBe(0);
+    expect(bindingQueries).toBe(0);
+    expect(notificationInserts).toBe(0);
+    db.close();
+  });
+
+  test('自动确认因并发申诉失败：不发 market.confirm.overdue，订单保持 shipped', async () => {
+    const { db, d1, env, orderId } = await setup();
+    await shipOrder(d1, 'acc-seller', orderId, NOW + HOUR);
+    let injected = false;
+    const racing = instrumentD1(d1, (sql) => {
+      if (injected || !sql.includes('SELECT 1 AS found FROM market_disputes')) return;
+      injected = true;
+      db.prepare(
+        `INSERT INTO market_disputes (order_id, opened_by, reason, statement, status, created_at)
+         VALUES (?, 'acc-buyer', 'not_received', '没收到', 'open', ?)`,
+      ).run(orderId, NOW + 49 * HOUR);
+    });
+
+    const result = await runMarketTick({ ...env, DB: racing }, NOW + 49 * HOUR);
+    expect(injected).toBe(true);
+    expect(result.autoConfirmed).toBe(0);
+    expect(result.errors).toBe(1);
+    expect(notifications(db, 'market.confirm.overdue')).toHaveLength(0);
+    expect(db.prepare('SELECT status FROM market_orders WHERE id = ?').get(orderId)).toMatchObject({
+      status: 'shipped',
+    });
+    db.close();
+  });
+
+  test('超时结算因并发申诉失败：不发 market.ship.timeout，订单保持 settling', async () => {
+    const { db, d1, env, orderId } = await setup();
+    let injected = false;
+    const racing = instrumentD1(d1, (sql) => {
+      if (injected || !sql.includes('SELECT 1 AS found FROM market_disputes')) return;
+      injected = true;
+      db.prepare(
+        `INSERT INTO market_disputes (order_id, opened_by, reason, statement, status, created_at)
+         VALUES (?, 'acc-buyer', 'not_received', '没收到', 'open', ?)`,
+      ).run(orderId, NOW + 72 * HOUR);
+    });
+
+    const result = await runMarketTick({ ...env, DB: racing }, NOW + 72 * HOUR);
+    expect(injected).toBe(true);
+    expect(result.refunded).toBe(0);
+    expect(result.errors).toBe(1);
+    expect(notifications(db, 'market.ship.timeout')).toHaveLength(0);
+    expect(db.prepare('SELECT status FROM market_orders WHERE id = ?').get(orderId)).toMatchObject({
+      status: 'settling',
+    });
     db.close();
   });
 });

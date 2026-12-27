@@ -19,7 +19,9 @@ import { type Env, timingSafeEqual } from '../util';
 import { cancelOrder, confirmOrder } from './store';
 import {
   enqueueMarketEvent,
+  eventIdOf,
   marketEggName,
+  type MarketEventKind,
   type MarketEventOrder,
 } from './events';
 
@@ -85,6 +87,32 @@ async function safeEnqueue(
   }
 }
 
+/** D1 单次绑定参数有上限（100），批量查 eventId 按小块拆分。 */
+const EVENT_ID_QUERY_CHUNK = 80;
+
+async function existingEventIds(db: D1Database, ids: string[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (let offset = 0; offset < ids.length; offset += EVENT_ID_QUERY_CHUNK) {
+    const chunk = ids.slice(offset, offset + EVENT_ID_QUERY_CHUNK);
+    const placeholders = chunk.map(() => '?').join(', ');
+    const { results } = await db
+      .prepare(`SELECT id FROM egg_patrol_notifications WHERE id IN (${placeholders})`)
+      .bind(...chunk)
+      .all<{ id: string }>();
+    for (const row of results) found.add(row.id);
+  }
+  return found;
+}
+
+interface RemindCandidate {
+  row: OpenOrderRow;
+  order: MarketEventOrder;
+  kind: MarketEventKind;
+  attempt: number;
+  eventId: string;
+  message: string;
+}
+
 export async function runMarketTick(
   env: Env,
   now = Date.now(),
@@ -106,6 +134,7 @@ export async function runMarketTick(
   let autoConfirmed = 0;
   let refunded = 0;
   let errors = 0;
+  const reminders: RemindCandidate[] = [];
 
   for (const row of rows.results) {
     const order = orderOf(row);
@@ -117,6 +146,10 @@ export async function runMarketTick(
     try {
       // 发货后 48h 自动确认优先：shipped 的单子先确认，绝不进入退款。
       if (row.status === 'shipped' && sinceShip >= AUTO_CONFIRM_HOURS * HOUR) {
+        const confirmed = await confirmOrder(env.DB, order.buyerAccountId, order.id, now);
+        if (confirmed.order.status !== 'completed') continue;
+        autoConfirmed += 1;
+        // 只有确认真的成功才发「已自动确认」通知，避免并发申诉失败时误报。
         await safeEnqueue(env.DB, {
           order,
           kind: 'market.confirm.overdue',
@@ -129,13 +162,15 @@ export async function runMarketTick(
               : `订单超过 ${AUTO_CONFIRM_HOURS} 小时未确认，系统已自动确认收货；免费赠送不涉及积分，如未收到请尽快申诉`,
           now,
         });
-        const confirmed = await confirmOrder(env.DB, order.buyerAccountId, order.id, now);
-        if (confirmed.order.status === 'completed') autoConfirmed += 1;
         continue;
       }
 
       // 未发货退款：settling 到 72h 直接取消并全额退回。
       if (row.status === 'settling' && age >= REFUND_HOURS * HOUR) {
+        const cancelled = await cancelOrder(env.DB, order.sellerAccountId, order.id, now);
+        if (cancelled.order.status !== 'cancelled') continue;
+        refunded += 1;
+        // 只有取消失败（并发申诉等）不误发「已自动取消并退款」通知。
         await safeEnqueue(env.DB, {
           order,
           kind: 'market.ship.timeout',
@@ -148,8 +183,6 @@ export async function runMarketTick(
               : '订单超时未发货，已自动取消；免费赠送不涉及积分',
           now,
         });
-        const cancelled = await cancelOrder(env.DB, order.sellerAccountId, order.id, now);
-        if (cancelled.order.status === 'cancelled') refunded += 1;
         continue;
       }
 
@@ -157,38 +190,73 @@ export async function runMarketTick(
         const attempt = highestRemindAttempt(age);
         if (attempt == null) continue;
         const waited = Math.max(0, Math.floor(age / HOUR));
-        const inserted = await safeEnqueue(env.DB, {
+        const kind: MarketEventKind = 'market.ship.remind';
+        reminders.push({
+          row,
           order,
-          kind: 'market.ship.remind',
-          targetAccountId: order.sellerAccountId,
-          otherAccountId: order.buyerAccountId,
+          kind,
           attempt,
+          eventId: eventIdOf(kind, order.id, attempt),
           message: `你上架的${eggName}有新订单（买家已等待 ${waited} 小时），请到「我的订单」点已发货`,
-          now,
         });
-        if (inserted) reminded += 1;
         continue;
       }
 
       if (row.status === 'shipped') {
         const attempt = highestRemindAttempt(sinceShip);
         if (attempt == null) continue;
-        const inserted = await safeEnqueue(env.DB, {
+        const kind: MarketEventKind = 'market.confirm.remind';
+        reminders.push({
+          row,
           order,
-          kind: 'market.confirm.remind',
-          targetAccountId: order.buyerAccountId,
-          otherAccountId: order.sellerAccountId,
+          kind,
           attempt,
+          eventId: eventIdOf(kind, order.id, attempt),
           message: `卖家已发货：${eggName}，请在游戏里收蛋后到「我的订单」点「我已收到」${
             attempt > 0 ? `（第 ${attempt + 1}/4 次提醒）` : ''
           }`,
-          now,
         });
-        if (inserted) reminded += 1;
       }
     } catch (error) {
       errors += 1;
       console.error('market tick:', row.id, error);
+    }
+  }
+
+  // 先批量查已存在的提醒 eventId：已发过的档位直接跳过，不再查 binding / accounts 或撞主键。
+  let existingEvents = new Set<string>();
+  if (reminders.length > 0) {
+    try {
+      existingEvents = await existingEventIds(
+        env.DB,
+        reminders.map((candidate) => candidate.eventId),
+      );
+    } catch (error) {
+      console.error('market tick existing events:', error);
+    }
+  }
+
+  for (const candidate of reminders) {
+    if (existingEvents.has(candidate.eventId)) continue;
+    try {
+      const isShipRemind = candidate.kind === 'market.ship.remind';
+      const inserted = await safeEnqueue(env.DB, {
+        order: candidate.order,
+        kind: candidate.kind,
+        targetAccountId: isShipRemind
+          ? candidate.order.sellerAccountId
+          : candidate.order.buyerAccountId,
+        otherAccountId: isShipRemind
+          ? candidate.order.buyerAccountId
+          : candidate.order.sellerAccountId,
+        attempt: candidate.attempt,
+        message: candidate.message,
+        now,
+      });
+      if (inserted) reminded += 1;
+    } catch (error) {
+      errors += 1;
+      console.error('market tick:', candidate.row.id, error);
     }
   }
 
