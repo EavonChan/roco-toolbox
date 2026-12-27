@@ -10,6 +10,8 @@ import { setMotherCriteria } from './motherCriteriaStore';
 import { setTargetMode } from './targetModeStore';
 import { clearMotherPlan, mergeMotherPlan } from './motherPlanStore';
 import { getCoverageFilter, setTargetGrade } from './coverageFilterStore';
+import { takeMarketIntent } from './market/marketIntent';
+import { takeDemandDraftIntent } from './market/demandDraftIntent';
 
 const groups: MotherGroup[] = [1, 2, 3, 4].map((id) => ({
   chainKey: `egg:${id}`,
@@ -1241,5 +1243,122 @@ describe('母本未收集 · 蛋组整块打包成行', () => {
     // 已收集同样按容量排一行（竖屏 4），不会退回默认 4 列以外的折行
     expect(screen.getByTestId('mother-chain-group-list-1')).toHaveAttribute('data-chain-capacity', '4');
     expect(screen.queryByTestId('mother-chain-group-2')).toBeNull();
+  });
+});
+
+describe('MotherView RV-164/RV-170：缺口出口与蛋组筛选回归', () => {
+  const gapGroup: MotherGroup = {
+    chainKey: 'egg:3003',
+    eggGameId: 3003,
+    collected: false,
+    quality: false,
+    motherClass: null,
+    formLabel: '火花',
+    number: '005',
+    eggGroups: [1],
+    memberIndexes: [],
+  };
+
+  const renderGapView = () => {
+    const onNavigate = vi.fn();
+    render(
+      <MotherView
+        owned={[]}
+        searchIndex={new Map()}
+        eggGroupNames={{ 1: '巨灵组' }}
+        motherGroups={[gapGroup]}
+        mode="perfect"
+        status="missing"
+        motherSuggestions={new Map()}
+        accountNames={['昭昭']}
+        gapTarget={{ label: '目标 满分大婉', bodyMedal: '大块头', voiceTarget: '+100', voiceDb: 100, weightPercent: 100 }}
+        onNavigate={onNavigate}
+      />,
+    );
+    fireEvent.click(within(screen.getByTestId('mother-chain-row')).getAllByRole('button')[0]);
+    return onNavigate;
+  };
+
+  beforeEach(() => {
+    takeMarketIntent();
+    takeDemandDraftIntent();
+  });
+
+  test('缺口悬浮窗有「发布想收」：点击写入需求草稿意图并打开计划收集草稿', () => {
+    const onNavigate = renderGapView();
+
+    const publish = screen.getByTestId('gap-publish-demand');
+    expect(publish).toHaveTextContent('发布想收');
+    fireEvent.click(publish);
+
+    expect(takeDemandDraftIntent()).toEqual({ eggGameId: 3003 });
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-plan-draft' });
+    expect(screen.queryByTestId('gap-fill-dialog')).toBeNull();
+  });
+
+  test('「去集市看这只」保持 gapMarketIntentOf 精确意图：只留物种 + activeOnly + replace', () => {
+    const onNavigate = renderGapView();
+
+    fireEvent.click(screen.getByTestId('gap-go-market'));
+
+    expect(takeMarketIntent()).toEqual({ species: ['3003'], activeOnly: true, replace: true });
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-market', view: 'browse' });
+    expect(screen.queryByTestId('gap-fill-dialog')).toBeNull();
+  });
+
+  test('蛋组筛选用 InlineMultiSelect：勾选过滤蛋组，Esc 关闭菜单并把焦点还给触发按钮', () => {
+    const filterGroups: MotherGroup[] = [
+      {
+        chainKey: 'egg:3001',
+        eggGameId: 3001,
+        collected: false,
+        quality: false,
+        motherClass: null,
+        formLabel: '水蓝',
+        number: '001',
+        eggGroups: [1],
+        memberIndexes: [],
+      },
+      {
+        chainKey: 'egg:3002',
+        eggGameId: 3002,
+        collected: false,
+        quality: false,
+        motherClass: null,
+        formLabel: '火红',
+        number: '002',
+        eggGroups: [2],
+        memberIndexes: [],
+      },
+    ];
+    render(
+      <MotherView
+        owned={[]}
+        searchIndex={new Map()}
+        eggGroupNames={{ 1: '甲组', 2: '乙组' }}
+        motherGroups={filterGroups}
+        mode="perfect"
+        status="missing"
+      />,
+    );
+    expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(2);
+
+    const trigger = screen.getByTestId('mother-egg-group-filter');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByTestId('mother-egg-group-options');
+    expect(within(menu).getAllByRole('checkbox')).toHaveLength(3);
+
+    const option = screen.getByTestId('mother-egg-filter-option-2');
+    fireEvent.click(within(option).getByRole('checkbox'));
+    expect(screen.getAllByTestId('mother-chain-row')).toHaveLength(1);
+    expect(screen.getByTestId('mother-chain-row').querySelector('article')?.getAttribute('title')).toBe('火红');
+    expect(screen.getByTestId('mother-egg-group-options')).toBeTruthy();
+
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByTestId('mother-egg-group-options')).toBeNull();
+    expect(trigger).toHaveFocus();
   });
 });

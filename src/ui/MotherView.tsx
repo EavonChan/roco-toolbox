@@ -17,7 +17,7 @@ import {
   packEggGroupsIntoRows,
 } from './motherEggGroupPacking';
 import { SearchField } from './primitives/SearchField';
-import { EggGroupTile } from './primitives/EggGroupTile';
+import { InlineMultiSelect } from './primitives/InlineMultiSelect';
 import { useNoScrollThrough } from './primitives/useNoScrollThrough';
 import {
   useCollapsibleRailContext,
@@ -45,6 +45,8 @@ import { findMotherGapFill, type GapFill } from '../domain/gapFill';
 import type { MotherNestAccount } from '../domain/motherNest';
 import { GapFillDialog, type GapTargetView } from './GapFillDialog';
 import { setMarketIntent } from './market/marketIntent';
+import { gapMarketIntentOf } from './market/gapMarketIntent';
+import { setDemandDraftIntent } from './market/demandDraftIntent';
 import { MotherCollectingView } from './plan/MotherCollectingView';
 import type { NavigationIntent } from './navigation';
 import {
@@ -1012,16 +1014,18 @@ export function MotherView({
           placeholder="搜索母本名称或图鉴号（支持进化链）"
           testId="mother-search"
         />
-        <EggGroupTile
+        <InlineMultiSelect
           label="蛋组筛选"
           values={eggGroupFilter}
           options={eggGroupOptions}
           onValuesChange={setEggGroupFilter}
           allLabel="全部蛋组"
+          unit="个蛋组"
           testId="mother-egg-group-filter"
           menuTestId="mother-egg-group-options"
           optionTestId={(value) => `mother-egg-filter-option-${value || 'all'}`}
-          className="shrink-0"
+          align="right"
+          className="max-w-[116px] shrink-0"
         />
       </div>
 
@@ -1280,18 +1284,21 @@ export function MotherView({
         }}
         onGoMarket={() => {
           const gapTarget = gapDialog?.target ?? null;
-          const speciesName = gapTarget?.gameId
-            ? catalogSpecies.find((entry) => entry.gameId === gapTarget.gameId)?.name
-            : undefined;
-          setMarketIntent({
-            query: speciesName ?? gapTarget?.name ?? '',
-            natures: gapTarget?.natures ?? [],
-            bodies: gapTarget?.bodyMedal ? [gapTarget.bodyMedal] : [],
-            voices: gapTarget?.voiceTarget ? [gapTarget.voiceTarget] : [],
-          });
+          if (gapTarget) setMarketIntent(gapMarketIntentOf(gapTarget));
           setGapDialog(null);
           onNavigate?.({ type: 'open-market', view: 'browse' });
         }}
+        onPublishDemand={
+          gapDialog?.target.gameId != null
+            ? () => {
+                const gapTarget = gapDialog?.target;
+                if (!gapTarget || gapTarget.gameId == null) return;
+                setDemandDraftIntent({ eggGameId: gapTarget.gameId });
+                setGapDialog(null);
+                onNavigate?.({ type: 'open-plan-draft' });
+              }
+            : undefined
+        }
       />
 
       <RecommendedNatureEditor open={natureEditorOpen} onClose={() => setNatureEditorOpen(false)} />
