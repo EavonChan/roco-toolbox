@@ -17,7 +17,7 @@ describe('「我的」页配方', () => {
     render(<ProfileHome ctx={makeCtx()} />);
 
     const home = screen.getByTestId('profile-home');
-    expect(home.getAttribute('data-sections')).toBe('identity,quick-entries,collect-nearby,settings');
+    expect(home.getAttribute('data-sections')).toBe('identity,quick-entries,collect-nearby,rare-calendar,settings');
     expect(screen.getByTestId('profile-egg-card')).toBeTruthy();
     expect(screen.getByTestId('profile-entry-points')).toBeTruthy();
     expect(screen.getByTestId('profile-shelf-card')).toBeTruthy();
@@ -43,7 +43,7 @@ describe('「我的」页配方', () => {
     );
 
     expect(screen.getByTestId('profile-home').getAttribute('data-sections')).toBe(
-      'identity,quick-entries,collect-nearby,settings',
+      'identity,quick-entries,collect-nearby,rare-calendar,settings',
     );
     expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('共有 0 · 待标注 0');
     expect(screen.queryByText('我的小组')).toBeNull();
@@ -82,6 +82,7 @@ describe('「我的」页配方', () => {
       'identity',
       'quick-entries',
       'collect-nearby',
+      'rare-calendar',
       'settings',
     ]);
     for (const section of PROFILE_CARDS_V3) {
