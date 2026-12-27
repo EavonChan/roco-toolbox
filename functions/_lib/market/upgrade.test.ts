@@ -421,6 +421,33 @@ describe('0 积分免费赠送全链路', () => {
     db.close();
   });
 
+  test('免费单同账号跨角色合计上限：买 1 + 卖 1 后不能再买/卖第 2 笔', async () => {
+    const db = openMarketDb();
+    insertAccount(db, 'acc-buyer2', '买家阿丁');
+    const d1 = asD1(db);
+    // acc-buyer 先买 1 笔（作为买家进行中 1）
+    const buyOne = await freeListing(db);
+    await placeOrder(d1, { buyerAccountId: 'acc-buyer', listingId: buyOne.id, buyerRole: '角色', now: NOW });
+    // acc-buyer 再卖 1 笔（作为卖家进行中 1）→ 跨角色合计 2
+    const sellOne = await freeListing(db, { accountId: 'acc-buyer' });
+    await placeOrder(d1, { buyerAccountId: 'acc-buyer2', listingId: sellOne.id, buyerRole: '角色', now: NOW });
+    // 再作为买家领第 2 笔 → 合计已达 2，拒绝
+    const buyTwo = await freeListing(db);
+    expect(
+      await errorCode(
+        placeOrder(d1, { buyerAccountId: 'acc-buyer', listingId: buyTwo.id, buyerRole: '角色', now: NOW }),
+      ),
+    ).toBe('FREE_ORDER_LIMIT');
+    // 再作为卖家出第 2 笔 → 同样拒绝
+    const sellTwo = await freeListing(db, { accountId: 'acc-buyer' });
+    expect(
+      await errorCode(
+        placeOrder(d1, { buyerAccountId: 'acc-buyer2', listingId: sellTwo.id, buyerRole: '角色', now: NOW }),
+      ),
+    ).toBe('FREE_ORDER_LIMIT');
+    db.close();
+  });
+
   test('tick：免费单 48h 自动确认、72h 超时取消，均不写积分流水', async () => {
     const db = openMarketDb();
     const env = { DB: asD1(db) } as unknown as Env;
@@ -886,6 +913,62 @@ describe('申诉 / 争议 / 管理员裁定', () => {
     ).toBe(true);
     void env;
     db.close();
+  });
+
+  test('并发交错：预检通过后、batch 前开申诉，confirm/cancel 的状态与积分更新被原子守卫拦截', async () => {
+    const withOpenDisputeAtBatch = (db: SqliteDatabase, orderId: string): D1Database => {
+      const base = asD1(db);
+      let opened = false;
+      return {
+        prepare: (sql: string) => base.prepare(sql),
+        batch: async (statements: Parameters<D1Database['batch']>[0]) => {
+          if (!opened) {
+            opened = true;
+            db.prepare(
+              `INSERT INTO market_disputes (order_id, opened_by, reason, statement, status, created_at)
+               VALUES (?, 'acc-buyer', 'not_received', '', 'open', ?)`,
+            ).run(orderId, NOW + 3 * HOUR);
+          }
+          return base.batch(statements);
+        },
+      } as unknown as D1Database;
+    };
+
+    // confirmOrder：预检 hasOpenDispute=false 后仲裁插入 open dispute，再执行原 batch
+    const confirmDb = openMarketDb();
+    const confirmD1 = asD1(confirmDb);
+    const confirmCase = await paidShipped(confirmDb, 30);
+    await readPoints(confirmD1, 'acc-seller', NOW); // 账户已存在，确保 batch 命中状态/积分更新
+    const confirmBefore = pointsSnapshot(confirmDb);
+    expect(
+      await errorCode(
+        confirmOrder(withOpenDisputeAtBatch(confirmDb, confirmCase.order.id), 'acc-buyer', confirmCase.order.id, NOW + 3 * HOUR),
+      ),
+    ).toBe('DISPUTE_OPEN');
+    expect(confirmDb.prepare('SELECT status FROM market_orders WHERE id = ?').get(confirmCase.order.id)).toMatchObject({
+      status: 'shipped',
+    });
+    expect(confirmDb.prepare("SELECT COUNT(*) AS n FROM points_ledger WHERE kind = 'sell'").get()).toMatchObject({ n: 0 });
+    expect(pointsSnapshot(confirmDb)).toEqual(confirmBefore);
+    confirmDb.close();
+
+    // cancelOrder：预检 hasOpenDispute=false 后仲裁插入 open dispute，再执行原 batch
+    const cancelDb = openMarketDb();
+    const cancelD1 = asD1(cancelDb);
+    const cancelCase = await paidShipped(cancelDb, 30);
+    await readPoints(cancelD1, 'acc-buyer', NOW);
+    const cancelBefore = pointsSnapshot(cancelDb);
+    expect(
+      await errorCode(
+        cancelOrder(withOpenDisputeAtBatch(cancelDb, cancelCase.order.id), 'acc-seller', cancelCase.order.id, NOW + 3 * HOUR),
+      ),
+    ).toBe('DISPUTE_OPEN');
+    expect(cancelDb.prepare('SELECT status FROM market_orders WHERE id = ?').get(cancelCase.order.id)).toMatchObject({
+      status: 'shipped',
+    });
+    expect(cancelDb.prepare("SELECT COUNT(*) AS n FROM points_ledger WHERE kind = 'refund'").get()).toMatchObject({ n: 0 });
+    expect(pointsSnapshot(cancelDb)).toEqual(cancelBefore);
+    cancelDb.close();
   });
 });
 

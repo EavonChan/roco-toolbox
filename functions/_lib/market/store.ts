@@ -1150,14 +1150,19 @@ export async function placeOrder(
         `SELECT
            (SELECT COUNT(*) FROM market_orders
              WHERE kind = 'free' AND status IN ('settling', 'shipped')
-               AND buyer_account_id = ?) AS as_buyer,
+               AND (buyer_account_id = ? OR seller_account_id = ?)) AS buyer_total,
            (SELECT COUNT(*) FROM market_orders
              WHERE kind = 'free' AND status IN ('settling', 'shipped')
-               AND seller_account_id = ?) AS as_seller`,
+               AND (buyer_account_id = ? OR seller_account_id = ?)) AS seller_total`,
       )
-      .bind(input.buyerAccountId, listing.account_id)
-      .first<{ as_buyer: number; as_seller: number }>();
-    if ((counts?.as_buyer ?? 0) >= FREE_ORDER_LIMIT || (counts?.as_seller ?? 0) >= FREE_ORDER_LIMIT) {
+      .bind(
+        input.buyerAccountId,
+        input.buyerAccountId,
+        listing.account_id,
+        listing.account_id,
+      )
+      .first<{ buyer_total: number; seller_total: number }>();
+    if ((counts?.buyer_total ?? 0) >= FREE_ORDER_LIMIT || (counts?.seller_total ?? 0) >= FREE_ORDER_LIMIT) {
       throw new MarketError(
         'FREE_ORDER_LIMIT',
         `每人同时最多 ${FREE_ORDER_LIMIT} 笔进行中的免费订单，请先完成或取消`,
@@ -1182,10 +1187,10 @@ export async function placeOrder(
             AND (l.kind <> 'free'
                  OR ((SELECT COUNT(*) FROM market_orders o
                        WHERE o.kind = 'free' AND o.status IN ('settling', 'shipped')
-                         AND o.buyer_account_id = ?) < ?
+                         AND (o.buyer_account_id = ? OR o.seller_account_id = ?)) < ?
                      AND (SELECT COUNT(*) FROM market_orders o
                            WHERE o.kind = 'free' AND o.status IN ('settling', 'shipped')
-                             AND o.seller_account_id = l.account_id) < ?))`,
+                             AND (o.buyer_account_id = l.account_id OR o.seller_account_id = l.account_id)) < ?))`,
       )
       .bind(
         orderId,
@@ -1195,6 +1200,7 @@ export async function placeOrder(
         buyerNote,
         now,
         input.listingId,
+        input.buyerAccountId,
         input.buyerAccountId,
         input.buyerAccountId,
         FREE_ORDER_LIMIT,
@@ -1411,7 +1417,12 @@ async function completionStatements(
   db: D1Database,
   row: OrderRow,
   now: number,
+  allowOpenDispute = false,
 ): Promise<TransitionStatements> {
+  const disputeGuard = allowOpenDispute
+    ? ''
+    : "AND NOT EXISTS (SELECT 1 FROM market_disputes WHERE order_id = ? AND status = 'open')";
+  const disputeBinds = allowOpenDispute ? [] : [row.id];
   if (row.kind === 'free' || row.price <= 0) {
     const effectId = `complete-free:${newId()}`;
     const gate = 'EXISTS (SELECT 1 FROM market_order_effects WHERE id = ?)';
@@ -1422,9 +1433,9 @@ async function completionStatements(
         db
           .prepare(
             `UPDATE market_orders SET status = 'completed', completed_at = ?
-              WHERE id = ? AND status IN ('settling', 'shipped')`,
+              WHERE id = ? AND status IN ('settling', 'shipped') ${disputeGuard}`,
           )
-          .bind(now, row.id),
+          .bind(now, row.id, ...disputeBinds),
         db
           .prepare(
             `INSERT OR IGNORE INTO market_order_effects (id, order_id, kind, created_at)
@@ -1461,9 +1472,9 @@ async function completionStatements(
       db
         .prepare(
           `UPDATE market_orders SET status = 'completed', completed_at = ?
-            WHERE id = ? AND status IN ('settling', 'shipped')`,
+            WHERE id = ? AND status IN ('settling', 'shipped') ${disputeGuard}`,
         )
-        .bind(now, row.id),
+        .bind(now, row.id, ...disputeBinds),
       // 卖出流水只允许一笔；本请求的 nonce 没写进去，后面的加分全部不执行（重复确认幂等）
       db
         .prepare(
@@ -1478,15 +1489,15 @@ async function completionStatements(
       db
         .prepare(
           `UPDATE points_accounts SET available = available + ?, updated_at = ?
-            WHERE account_id = ? AND ${gate}`,
+            WHERE account_id = ? AND ${gate} ${disputeGuard}`,
         )
-        .bind(row.price, now, row.seller_account_id, sellLedgerId),
+        .bind(row.price, now, row.seller_account_id, sellLedgerId, ...disputeBinds),
       db
         .prepare(
           `UPDATE points_accounts SET settling = settling - ?, updated_at = ?
-            WHERE account_id = ? AND ${gate}`,
+            WHERE account_id = ? AND ${gate} ${disputeGuard}`,
         )
-        .bind(row.price, now, row.buyer_account_id, sellLedgerId),
+        .bind(row.price, now, row.buyer_account_id, sellLedgerId, ...disputeBinds),
       db
         .prepare(
           `UPDATE market_listings SET status = 'sold', updated_at = ?
@@ -1521,7 +1532,12 @@ async function cancellationStatements(
   row: OrderRow,
   now: number,
   actor: { accountId: string; isBuyer: boolean } | null,
+  allowOpenDispute = false,
 ): Promise<TransitionStatements> {
+  const disputeGuard = allowOpenDispute
+    ? ''
+    : "AND NOT EXISTS (SELECT 1 FROM market_disputes WHERE order_id = ? AND status = 'open')";
+  const disputeBinds = allowOpenDispute ? [] : [row.id];
   const roleGuard = actor
     ? `AND ${actor.isBuyer ? 'buyer_account_id' : 'seller_account_id'} = ?`
     : '';
@@ -1537,9 +1553,9 @@ async function cancellationStatements(
         db
           .prepare(
             `UPDATE market_orders SET status = 'cancelled', cancelled_at = ?
-              WHERE id = ? AND ${statusGuard} ${roleGuard}`,
+              WHERE id = ? AND ${statusGuard} ${roleGuard} ${disputeGuard}`,
           )
-          .bind(now, row.id, ...actorBinds),
+          .bind(now, row.id, ...actorBinds, ...disputeBinds),
         db
           .prepare(
             `INSERT OR IGNORE INTO market_order_effects (id, order_id, kind, created_at)
@@ -1576,9 +1592,9 @@ async function cancellationStatements(
       db
         .prepare(
           `UPDATE market_orders SET status = 'cancelled', cancelled_at = ?
-            WHERE id = ? AND ${statusGuard} ${roleGuard}`,
+            WHERE id = ? AND ${statusGuard} ${roleGuard} ${disputeGuard}`,
         )
-        .bind(now, row.id, ...actorBinds),
+        .bind(now, row.id, ...actorBinds, ...disputeBinds),
       db
         .prepare(
           `INSERT OR IGNORE INTO points_ledger (id, account_id, delta, kind, ref_id, created_at)
@@ -1594,9 +1610,9 @@ async function cancellationStatements(
         .prepare(
           `UPDATE points_accounts
               SET available = available + ?, settling = settling - ?, updated_at = ?
-            WHERE account_id = ? AND ${gate}`,
+            WHERE account_id = ? AND ${gate} ${disputeGuard}`,
         )
-        .bind(row.price, row.price, now, row.buyer_account_id, refundLedgerId),
+        .bind(row.price, row.price, now, row.buyer_account_id, refundLedgerId, ...disputeBinds),
       db
         .prepare(
           `UPDATE market_listings SET status = 'active', updated_at = ?
@@ -1659,6 +1675,9 @@ export async function confirmOrder(
   const finalRow = await readOrderRow(db, orderId);
   if (!finalRow || finalRow.status !== 'completed') {
     if (finalRow?.status === 'cancelled') throw new MarketError('ORDER_CANCELLED', '订单已取消');
+    if (await hasOpenDispute(db, orderId)) {
+      throw new MarketError('DISPUTE_OPEN', '订单争议处理中，暂不能确认收货');
+    }
     throw new MarketError('ORDER_NOT_SHIPPABLE', '订单状态已变化，请刷新后重试');
   }
   return {
@@ -1709,6 +1728,9 @@ export async function cancelOrder(
   const finalRow = await readOrderRow(db, orderId);
   if (!finalRow || finalRow.status !== 'cancelled') {
     if (finalRow?.status === 'completed') throw new MarketError('ORDER_COMPLETED', '订单已完成，不能撤单');
+    if (await hasOpenDispute(db, orderId)) {
+      throw new MarketError('DISPUTE_OPEN', '订单争议处理中，暂不能取消');
+    }
     throw new MarketError('CANCEL_NOT_ALLOWED', '订单状态已变化，请刷新后重试');
   }
   return {
@@ -2037,8 +2059,8 @@ export async function resolveDispute(
   }
   const transition =
     input.resolution === 'release'
-      ? await completionStatements(db, order, now)
-      : await cancellationStatements(db, order, now, null);
+      ? await completionStatements(db, order, now, true)
+      : await cancellationStatements(db, order, now, null, true);
   const disputeUpdate = db
     .prepare(
       `UPDATE market_disputes

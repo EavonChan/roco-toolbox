@@ -467,6 +467,38 @@ describe('挂单改价 / 重新上架 / 去重 / 每日上限（AC-M3-03）', ()
     expect(await marketNotificationCurrent(asD1(db3), payload3)).toBe(false);
     db3.close();
   });
+
+  test('outbox 重查：需求编辑条件后旧挂单不再匹配 → 事件失效', async () => {
+    const edits: Array<[string, Partial<EggDemand>]> = [
+      ['eggGameId', { eggGameId: 3002 }],
+      ['natures', { natures: ['固执'] }],
+      ['body', { body: '小不点' }],
+      ['voice', { voice: '粗嗓门' }],
+      ['greenNest', { greenNest: true }],
+    ];
+    for (const [field, patch] of edits) {
+      const db = openMarketDb();
+      const base = demandOf({ id: `edit-${field}`, notifyEnabled: true, greenNest: false });
+      await sync(db, [base]);
+      const listing = await create(db, { price: 30 });
+      expect(alertCount(db)).toBe(1);
+      const alert = db
+        .prepare('SELECT id FROM market_demand_alerts WHERE demand_id = ? LIMIT 1')
+        .get(base.id) as { id: string };
+      const payload = {
+        kind: 'market.demand.match',
+        eventId: alert.id,
+        demandId: base.id,
+        listingId: listing.id,
+        price: 30,
+      };
+      expect(await marketNotificationCurrent(asD1(db), payload)).toBe(true);
+      const edited = { ...base, ...patch };
+      await sync(db, [edited], [base], NOW + 1000);
+      expect(await marketNotificationCurrent(asD1(db), payload)).toBe(false);
+      db.close();
+    }
+  });
 });
 
 describe('性能 / 容错（AC-M3-04）', () => {
