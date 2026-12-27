@@ -54,6 +54,8 @@
     bubbleCard: $('bubbleCard'),
     frontQuota: $('frontQuota'),
     frontNotice: $('frontNotice'),
+    noticeHead: $('noticeHead'),
+    noticeAvatars: $('noticeAvatars'),
     noticeTag: $('noticeTag'),
     noticeText: $('noticeText'),
     noticeSub: $('noticeSub'),
@@ -231,8 +233,31 @@
 
   function slotLabel(slot) {
     const key = String(slot || '').trim();
+    if (key === 'lead' || key === LEAD_AGENT.name) return LEAD_AGENT.name;
     const w = WORKER_BY_SLOT.get(key);
     return w ? w.name : (key || '小助手');
+  }
+
+  /** 根据 slot 编号或中文角色名（支持多个如「芙芙、月月」）解析对应的角色对象数组 */
+  function resolveAgents(input) {
+    if (!input) return [];
+    const list = Array.isArray(input) ? input : [input];
+    const found = [];
+    const seen = new Set();
+    const allAgents = [LEAD_AGENT, ...WORKERS];
+    for (const raw of list) {
+      const s = String(raw || '').trim();
+      if (!s) continue;
+      for (const ag of allAgents) {
+        if (s === ag.slot || s.includes(ag.name) || s.includes(ag.slot)) {
+          if (!seen.has(ag.slot)) {
+            seen.add(ag.slot);
+            found.push(ag);
+          }
+        }
+      }
+    }
+    return found.slice(0, 3);
   }
 
   const IDLE_QUOTES = [
@@ -1262,24 +1287,25 @@
     const who = slotLabel(ev.slot);
     const title = ev.title || '新任务';
     const result = ev.result || '';
+    const agents = resolveAgents(ev.slot);
 
     if (ev.type === 'blocked') {
       playSfx(els.sfxBubbleOpen, 0.65);
-      showNotice({ tag: who + ' 等你拍板', tagTone: 'blocked', text: title, sub: result || '回对话选一下方案就能继续咯~', durationMs: 15000 });
+      showNotice({ agents, tag: who + ' 等你拍板', tagTone: 'blocked', text: title, sub: result || '回对话选一下方案就能继续咯~', durationMs: 15000 });
       return true;
     }
     if (ev.type === 'done') {
       playSfx(els.sfxOrb, 0.6);
-      showNotice({ tag: who + ' 搞定啦', tagTone: 'done', text: title, sub: result || '已合入测试分支，等你安排下一步~', durationMs: 15000 });
+      showNotice({ agents, tag: who + ' 搞定啦', tagTone: 'done', text: title, sub: result || '已合入测试分支，等你安排下一步~', durationMs: 15000 });
       return true;
     }
     if (ev.type === 'start') {
       playSfx(els.sfxBubbleOpen, 0.6);
-      showNotice({ tag: who + ' 开工啦', tagTone: 'start', text: title, sub: result || '做好了马上叫你哦~', durationMs: 15000 });
+      showNotice({ agents, useWorkAvatar: true, tag: who + ' 开工啦', tagTone: 'start', text: title, sub: result || '做好了马上叫你哦~', durationMs: 15000 });
       return true;
     }
     playSfx(els.sfxBubbleOpen, 0.55);
-    showNotice({ tag: who, tagTone: 'start', text: title, sub: result, durationMs: 15000 });
+    showNotice({ agents, tag: who, tagTone: 'start', text: title, sub: result, durationMs: 15000 });
     return true;
   }
 
@@ -1311,6 +1337,8 @@
           playSfx(els.sfxBubbleOpen, 0.6);
           const stuckLine = pickPersonaLine(slot, 'stuck', { task: curItem.task || '当前任务' });
           showNotice({
+            agents: resolveAgents(slot),
+            useWorkAvatar: true,
             tag: slotLabel(slot) + ' 跑了有点久',
             tagTone: 'blocked',
             text: stuckLine || ((curItem.task || '当前任务') + ' 已超过 15 分钟'),
@@ -1337,6 +1365,7 @@
         ? pickPersonaLine(first.slot, 'done', { task: first.task || '任务' })
         : '';
       showNotice({
+        agents: resolveAgents(finished.map((x) => x.slot)),
         tag: label + ' 搞定啦',
         tagTone: 'done',
         text: doneLine || (first.task ? '「' + first.task + '」搞定咯~' : label + ' 干完活啦~'),
@@ -1355,6 +1384,8 @@
         ? pickPersonaLine(first.slot, 'start', { task: first.task || '新任务' })
         : '';
       showNotice({
+        agents: resolveAgents(started.map((x) => x.slot)),
+        useWorkAvatar: true,
         tag: label + ' 开工啦',
         tagTone: 'start',
         text: startLine || (first.task ? '正在做：' + first.task : label + ' 领到新任务啦~'),
@@ -1412,7 +1443,7 @@
     }, ms);
   }
 
-  function showNotice({ tag = '', tagTone = 'start', text = '', sub = '', durationMs = 15000 }) {
+  function showNotice({ agents = [], useWorkAvatar = false, tag = '', tagTone = 'start', text = '', sub = '', durationMs = 15000 }) {
     if (boardOpen) return;
     clearTimeout(noticeTimer);
     noticeMode = true;
@@ -1421,13 +1452,31 @@
     els.frontQuota.classList.add('hidden');
     els.frontNotice.classList.remove('hidden');
 
+    const agentList = Array.isArray(agents) ? agents.filter(Boolean).slice(0, 3) : [];
+    if (els.noticeAvatars) {
+      els.noticeAvatars.textContent = '';
+      for (const ag of agentList) {
+        const img = document.createElement('img');
+        img.className = 'b-notice-av';
+        img.src = (useWorkAvatar && ag.workAvatar) ? ag.workAvatar : ag.avatar;
+        img.alt = ag.name || '';
+        img.draggable = false;
+        els.noticeAvatars.appendChild(img);
+      }
+    }
+
     if (tag) {
       els.noticeTag.textContent = tag;
       els.noticeTag.classList.toggle('done', tagTone === 'done');
       els.noticeTag.classList.toggle('blocked', tagTone === 'blocked');
+      els.noticeTag.classList.toggle('lead', tagTone === 'lead');
       els.noticeTag.classList.remove('hidden');
     } else {
       els.noticeTag.classList.add('hidden');
+    }
+
+    if (els.noticeHead) {
+      els.noticeHead.classList.toggle('hidden', agentList.length === 0 && !tag);
     }
 
     els.noticeText.textContent = text;
@@ -1483,11 +1532,20 @@
   /* ---------------------------------------------------------------- */
 
   function pickRandomQuote() {
-    const pool = IDLE_QUOTES.slice();
-    // 融入人设语料库中星星与 6 位小助手的性格闲聊
+    const pool = IDLE_QUOTES.map((text) => ({ text, agents: [], tag: '', tagTone: 'start', useWorkAvatar: false }));
+    // 融入人设语料库中星星与 6 位小助手的性格闲聊（自动附带对应头像与名牌）
     for (const ag of [LEAD_AGENT, ...WORKERS]) {
       const idleArr = ag && ag.lines && Array.isArray(ag.lines.idle) ? ag.lines.idle : [];
-      for (const ln of idleArr) pool.push(ln);
+      const isLead = ag.slot === 'lead';
+      for (const ln of idleArr) {
+        pool.push({
+          text: ln,
+          agents: [ag],
+          tag: isLead ? `${ag.name} ✦` : ag.name,
+          tagTone: isLead ? 'lead' : 'start',
+          useWorkAvatar: false,
+        });
+      }
     }
     const ws = lastSnapshot && lastSnapshot.workstation;
     const stats = lastBoardData && lastBoardData.workerStats;
@@ -1496,28 +1554,52 @@
       if (occ.length > 0) {
         const busyOne = occ[Math.floor(Math.random() * occ.length)];
         const name = slotLabel(busyOne.slot);
-        pool.push('嘘… ' + name + '正在认真处理「' + (busyOne.task || '新任务') + '」，别打扰她~');
-        pool.push('有 ' + occ.length + ' 位小助手正在奋力干活，我先帮老板监工~');
+        pool.push({
+          text: '嘘… ' + name + '正在认真处理「' + (busyOne.task || '新任务') + '」，别打扰她~',
+          agents: resolveAgents(busyOne.slot),
+          tag: name + ' 干活中',
+          tagTone: 'start',
+          useWorkAvatar: true,
+        });
+        pool.push({
+          text: '有 ' + occ.length + ' 位小助手正在奋力干活，我先帮老板监工~',
+          agents: [LEAD_AGENT],
+          tag: LEAD_AGENT.name + ' ✦',
+          tagTone: 'lead',
+          useWorkAvatar: true,
+        });
       } else {
-        pool.push('6 位小助手排排坐全在摸鱼中~ 老板不给她们找点活吗？');
+        pool.push({ text: '6 位小助手排排坐全在摸鱼中~ 老板不给她们找点活吗？', agents: [LEAD_AGENT], tag: LEAD_AGENT.name + ' ✦', tagTone: 'lead', useWorkAvatar: false });
       }
     }
     if (stats) {
       const slackers = WORKERS.filter((w) => !((stats[w.slot] && stats[w.slot].done) > 0));
       if (slackers.length > 0) {
         const names = slackers.slice(0, 2).map((w) => w.name).join('和');
-        pool.push('偷偷告诉你，' + names + '今天一直在摸鱼，一颗星还没拿到呢~');
+        pool.push({
+          text: '偷偷告诉你，' + names + '今天一直在摸鱼，一颗星还没拿到呢~',
+          agents: slackers.slice(0, 2),
+          tag: names,
+          tagTone: 'blocked',
+          useWorkAvatar: false,
+        });
       }
       const sorted = WORKERS.slice().sort((a, b) => ((stats[b.slot]?.done || 0) - (stats[a.slot]?.done || 0)));
       const topW = sorted[0];
       const topDone = stats[topW.slot]?.done || 0;
       if (topDone >= 2) {
-        pool.push(topW.name + '今天已经拿了 ' + topDone + ' 颗星啦，真勤快呀~');
+        pool.push({
+          text: topW.name + '今天已经拿了 ' + topDone + ' 颗星啦，真勤快呀~',
+          agents: [topW],
+          tag: topW.name + ' ★' + topDone,
+          tagTone: 'done',
+          useWorkAvatar: false,
+        });
       }
     }
     const t = lastSnapshot && lastSnapshot.today;
     if (t && Number.isFinite(Number(t.costUsd))) {
-      pool.push('今天才花了 $' + Number(t.costUsd).toFixed(2) + '，OpenCode Go 额度很充裕哦~');
+      pool.push({ text: '今天才花了 $' + Number(t.costUsd).toFixed(2) + '，OpenCode Go 额度很充裕哦~', agents: [], tag: '', tagTone: 'start', useWorkAvatar: false });
     }
     let idx = Math.floor(Math.random() * pool.length);
     if (idx === lastQuoteIdx && pool.length > 1) idx = (idx + 1) % pool.length;
@@ -1531,7 +1613,8 @@
     randomTimer = setTimeout(() => {
       if (!bubbleOpen && !boardOpen && !drag) {
         playSfx(els.sfxBubbleOpen, 0.45);
-        showNotice({ text: pickRandomQuote(), durationMs: 6000 });
+        const picked = pickRandomQuote();
+        showNotice({ ...picked, durationMs: 6500 });
       }
       scheduleNextRandomEvent();
     }, delay);
