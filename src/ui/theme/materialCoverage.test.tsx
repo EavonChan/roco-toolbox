@@ -58,7 +58,8 @@ describe('三档材质 token（themes.css）', () => {
     const blur = blockOf(themesCss, "html[data-material='blur']");
     expect(blur).toContain('--surface-bg: linear-gradient(#fff2, transparent)');
     expect(blur).toContain('--surface-filter: blur(16px)');
-    expect(blur).toContain('--surface-border: rgba(255, 255, 255, 0.1)');
+    expect(blur).toContain('--surface-border: rgba(27, 39, 51, 0.12)');
+    expect(blur).toContain('--surface-control-border: rgba(27, 39, 51, 0.14)');
     expect(blur).toContain('--surface-shadow: none');
     expect(blur).toContain('--surface-card-shadow: none');
     expect(blur).not.toContain('25px 25px');

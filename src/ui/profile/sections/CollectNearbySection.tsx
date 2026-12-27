@@ -57,12 +57,12 @@ const CHIP = 'inline-flex min-h-5 shrink-0 items-center rounded-chip border bord
 const CHIP_ON = 'inline-flex min-h-5 shrink-0 items-center rounded-chip border border-accent-line bg-accent-soft px-1.5 text-caption font-semibold text-accent-strong';
 // 2026-12-16：单次 / 持续采集按钮高度恢复原值（min-h-8 = 32px），撤销 12-14 的 44px 触区增高
 const BTN_WIDE =
-  'inline-flex min-h-8 w-full items-center justify-center rounded-tile border border-accent-line bg-surface px-s2 text-meta font-semibold text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60';
+  'inline-flex min-h-8 w-full items-center justify-center rounded-tile border border-accent-line bg-accent-soft px-s2 text-meta font-semibold text-accent-strong shadow-sm transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60';
 const BTN_WARN =
   'inline-flex min-h-8 w-full items-center justify-center rounded-tile border border-warn-line bg-warn-soft px-s2 text-meta font-semibold text-warn transition-colors active:bg-warn-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warn';
 const CARD_PANEL = 'mt-2.5 rounded-card border border-line bg-surface p-s3 shadow-card';
 // 2026-12-18 视觉基准 v3：战斗 / 跑图小分段保持 py-1 与字号，只补 min-h-6 让触区 ≥24px（不回到 44px）
-const SEG_BASE = 'flex-1 min-h-6 rounded-sm py-1 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+const SEG_BASE = 'flex-1 min-h-6 rounded-full py-1 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const SEG_ON = `${SEG_BASE} bg-surface font-semibold text-accent-strong shadow-card`;
 const SEG_OFF = `${SEG_BASE} text-ink-muted`;
 
@@ -474,7 +474,7 @@ export function CollectNearbySection({ ctx }: SectionProps) {
               稀有 {stats.rare} · 目标 {targets} 只
             </p>
             <div className="mt-auto pt-s2">
-              <div className="flex gap-0.5 rounded-tile bg-surface-sunken p-0.5" role="group" aria-label="看哪类">
+              <div className="flex gap-0.5 rounded-full bg-surface-sunken p-0.5" role="group" aria-label="看哪类">
                 <button
                   type="button"
                   data-testid="profile-nearby-mode-battle"

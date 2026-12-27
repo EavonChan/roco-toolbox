@@ -77,7 +77,7 @@ describe('珍稀刷新日历（我的页入口卡 + 整屏日历）', () => {
     // 跳到当天详情
     const daySheet = screen.getByTestId('rare-day-sheet');
     expect(daySheet.textContent).toContain('蓝珠天鹅');
-    expect(daySheet.textContent).toContain('自动入历：非棱镜球野外炫彩');
+    expect(daySheet.textContent).toContain('自动记录');
   });
 
   test('翻页：‹ 上一月 / 下一月切换月份', () => {

@@ -415,7 +415,9 @@ describe('材质 token（themes.css）', () => {
     expect(glass).toContain('--surface-bg: rgba(255, 255, 255, 0.25)');
     expect(glass).toContain('--surface-filter: none');
     expect(glass).toContain('--surface-refract: blur(3px)');
-    expect(glass).toContain('--surface-border: rgba(255, 255, 255, 0.35)');
+    expect(glass).toContain('--surface-border: rgba(27, 39, 51, 0.14)');
+    expect(glass).toContain('--surface-control-border: rgba(27, 39, 51, 0.16)');
+    expect(glass).toContain('--surface-control-bg: rgba(255, 255, 255, 0.72)');
     expect(glass).toMatch(/--surface-highlight:[^;]*inset 2px 2px 1px 0 rgba\(255, 255, 255, 0\.5\)/);
     expect(glass).toMatch(/--surface-highlight:[^;]*inset -1px -1px 1px 1px rgba\(255, 255, 255, 0\.5\)/);
     expect(glass).toMatch(/--surface-shadow:\s*inset 2px 2px 1px 0 rgba\(255, 255, 255, 0\.5\)/);
@@ -431,7 +433,9 @@ describe('材质 token（themes.css）', () => {
     const blur = blockOf(themesCss, "html[data-material='blur']");
     expect(blur).toContain('--surface-bg: linear-gradient(#fff2, transparent)');
     expect(blur).toContain('--surface-filter: blur(16px)');
-    expect(blur).toContain('--surface-border: rgba(255, 255, 255, 0.1)');
+    expect(blur).toContain('--surface-border: rgba(27, 39, 51, 0.12)');
+    expect(blur).toContain('--surface-control-border: rgba(27, 39, 51, 0.14)');
+    expect(blur).toContain('--surface-control-bg: rgba(255, 255, 255, 0.56)');
     expect(blur).toContain('--surface-shadow: none');
     expect(blur).toContain('--surface-card-shadow: none');
 

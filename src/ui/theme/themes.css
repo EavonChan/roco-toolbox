@@ -971,6 +971,9 @@ html[data-theme='limeclub'] body {
   --fab-off-to: #168a5c;
   --toast-off-bg: rgba(18, 28, 38, 0.88);
   --toast-off-fg: #ffffff;
+  --surface-control-border: rgba(27, 39, 51, 0.16);
+  --surface-control-bg: rgba(255, 255, 255, 0.92);
+  --surface-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 2px rgba(27, 39, 51, 0.08);
 }
 
 /* ---- 液态玻璃（默认档）：25% 白 tint + 内外高光 + 折射层 blur(3px)；不带外阴影 ---- */
@@ -979,7 +982,10 @@ html[data-material='glass'] {
   --surface-bg: rgba(255, 255, 255, 0.25);
   --surface-filter: none;
   --surface-refract: blur(3px);
-  --surface-border: rgba(255, 255, 255, 0.35);
+  --surface-border: rgba(27, 39, 51, 0.14);
+  --surface-control-border: rgba(27, 39, 51, 0.16);
+  --surface-control-bg: rgba(255, 255, 255, 0.72);
+  --surface-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(27, 39, 51, 0.07);
   --surface-highlight: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.5), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.5);
   /* 2026-12-22 用户口径「去掉材质阴影」：只保留玻璃内外高光，不投射任何外阴影。 */
   --surface-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.5), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.5);
@@ -991,7 +997,10 @@ html[data-material='none'] {
   --surface-bg: #ffffff;
   --surface-filter: none;
   --surface-refract: none;
-  --surface-border: rgba(27, 39, 51, 0.1);
+  --surface-border: rgba(27, 39, 51, 0.14);
+  --surface-control-border: rgba(27, 39, 51, 0.16);
+  --surface-control-bg: #ffffff;
+  --surface-control-shadow: 0 1px 2px rgba(27, 39, 51, 0.06);
   --surface-highlight: none;
   --surface-shadow: 0 1px 2px rgba(27, 39, 51, 0.06);
   --surface-card-shadow: var(--off-shadow);
@@ -1002,7 +1011,10 @@ html[data-material='blur'] {
   --surface-bg: linear-gradient(#fff2, transparent);
   --surface-filter: blur(16px);
   --surface-refract: none;
-  --surface-border: rgba(255, 255, 255, 0.1);
+  --surface-border: rgba(27, 39, 51, 0.12);
+  --surface-control-border: rgba(27, 39, 51, 0.14);
+  --surface-control-bg: rgba(255, 255, 255, 0.56);
+  --surface-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(27, 39, 51, 0.06);
   --surface-highlight: none;
   --surface-shadow: none;
   --surface-card-shadow: none;
@@ -1016,6 +1028,9 @@ html[data-theme='doorline'] {
   --off-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   --toast-off-bg: #1c232b;
   --toast-off-fg: #ffffff;
+  --surface-control-border: rgba(255, 255, 255, 0.22);
+  --surface-control-bg: rgba(255, 255, 255, 0.08);
+  --surface-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 html[data-theme='editorial'][data-material='none'],
@@ -1023,7 +1038,10 @@ html[data-theme='doorline'][data-material='none'] {
   --surface-bg: #1c232b;
   --surface-filter: none;
   --surface-refract: none;
-  --surface-border: rgba(255, 255, 255, 0.1);
+  --surface-border: rgba(255, 255, 255, 0.16);
+  --surface-control-border: rgba(255, 255, 255, 0.2);
+  --surface-control-bg: #1c232b;
+  --surface-control-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   --surface-highlight: none;
   --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   --surface-card-shadow: var(--off-shadow);
@@ -1034,7 +1052,10 @@ html[data-theme='doorline'][data-material='blur'] {
   --surface-bg: linear-gradient(rgba(255, 255, 255, 0.08), transparent);
   --surface-filter: blur(16px);
   --surface-refract: none;
-  --surface-border: rgba(255, 255, 255, 0.1);
+  --surface-border: rgba(255, 255, 255, 0.22);
+  --surface-control-border: rgba(255, 255, 255, 0.22);
+  --surface-control-bg: rgba(255, 255, 255, 0.06);
+  --surface-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.25);
   --surface-highlight: none;
   --surface-shadow: none;
   --surface-card-shadow: none;
@@ -1045,7 +1066,10 @@ html[data-theme='doorline'][data-material='glass'] {
   --surface-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
   --surface-filter: none;
   --surface-refract: blur(3px);
-  --surface-border: rgba(255, 255, 255, 0.16);
+  --surface-border: rgba(255, 255, 255, 0.22);
+  --surface-control-border: rgba(255, 255, 255, 0.22);
+  --surface-control-bg: rgba(255, 255, 255, 0.1);
+  --surface-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.25);
   --surface-highlight: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.22), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.18);
   --surface-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.22), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.18);
   --surface-card-shadow: inset 2px 2px 1px 0 rgba(255, 255, 255, 0.22), inset -1px -1px 1px 1px rgba(255, 255, 255, 0.18);
@@ -1099,14 +1123,21 @@ html[data-material='glass'] :is([data-mat="appbar"], nav[data-tour="tab-nav"], [
 
 /* ---- 非 none：中性按钮 / 中性标签（恢复暂存版过滤：只命中白底/浅底的中性控件；语义色、透明、分段按钮保持原样） ---- */
 html[data-material='blur'] :is(button, [data-mat="btn"]):where(:not([role="switch"]):not([role="tab"]):not([class*="bg-transparent"]):not([data-variant="ghost"]):not([data-variant="text"]):not(.roco-modal-scrim):not([data-kit="chip"])):where([class~="bg-white"], [class~="bg-white/70"], [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-surface"], [class~="bg-surface-sunken"], [class~="bg-surface-raised"], [class~="bg-slate-50"], [class~="bg-slate-100"]):where(:not([class*="bg-accent"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-pink"]):not([class*="bg-sky"]):not([class*="bg-warn"]):not([class*="bg-danger"]):not([class*="bg-info"]):not([class*="bg-female"]):not([class*="bg-male"]):not([class*="bg-transparent"]):not([class*="bg-slate-900"]):not([class*="bg-slate-800"])),
-html[data-material='glass'] :is(button, [data-mat="btn"]):where(:not([role="switch"]):not([role="tab"]):not([class*="bg-transparent"]):not([data-variant="ghost"]):not([data-variant="text"]):not(.roco-modal-scrim):not([data-kit="chip"])):where([class~="bg-white"], [class~="bg-white/70"], [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-surface"], [class~="bg-surface-sunken"], [class~="bg-surface-raised"], [class~="bg-slate-50"], [class~="bg-slate-100"]):where(:not([class*="bg-accent"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-pink"]):not([class*="bg-sky"]):not([class*="bg-warn"]):not([class*="bg-danger"]):not([class*="bg-info"]):not([class*="bg-female"]):not([class*="bg-male"]):not([class*="bg-transparent"]):not([class*="bg-slate-900"]):not([class*="bg-slate-800"])),
+html[data-material='glass'] :is(button, [data-mat="btn"]):where(:not([role="switch"]):not([role="tab"]):not([class*="bg-transparent"]):not([data-variant="ghost"]):not([data-variant="text"]):not(.roco-modal-scrim):not([data-kit="chip"])):where([class~="bg-white"], [class~="bg-white/70"], [class~="bg-white/80"], [class~="bg-white/85"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-surface"], [class~="bg-surface-sunken"], [class~="bg-surface-raised"], [class~="bg-slate-50"], [class~="bg-slate-100"]):where(:not([class*="bg-accent"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-pink"]):not([class*="bg-sky"]):not([class*="bg-warn"]):not([class*="bg-danger"]):not([class*="bg-info"]):not([class*="bg-female"]):not([class*="bg-male"]):not([class*="bg-transparent"]):not([class*="bg-slate-900"]):not([class*="bg-slate-800"])) {
+  -webkit-backdrop-filter: var(--surface-filter);
+  backdrop-filter: var(--surface-filter);
+  background: var(--surface-control-bg);
+  border-color: var(--surface-control-border);
+  box-shadow: var(--surface-control-shadow);
+}
+
 html[data-material='blur'] :is([data-kit="chip"], [data-mat="tag"]):where(:not([data-selected="true"]):not([data-tone="warn"]):not([data-tone="danger"]):not([data-tone="info"]):not([data-tone="accent"])),
 html[data-material='glass'] :is([data-kit="chip"], [data-mat="tag"]):where(:not([data-selected="true"]):not([data-tone="warn"]):not([data-tone="danger"]):not([data-tone="info"]):not([data-tone="accent"])) {
   -webkit-backdrop-filter: var(--surface-filter);
   backdrop-filter: var(--surface-filter);
-  background: var(--surface-bg);
-  border-color: var(--surface-border);
-  box-shadow: var(--surface-highlight);
+  background: var(--surface-control-bg);
+  border-color: var(--surface-control-border);
+  box-shadow: var(--surface-control-shadow);
 }
 
 /* ---- 非 none：输入框 / 搜索框 / 下拉框（只吃表面，不挂折射层） ---- */
@@ -1114,9 +1145,9 @@ html[data-material='blur'] :is(input:not([type="checkbox"]):not([type="radio"]):
 html[data-material='glass'] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]), textarea, select, [data-mat="input"], [data-mat="search"], [data-mat="select"]) {
   -webkit-backdrop-filter: var(--surface-filter);
   backdrop-filter: var(--surface-filter);
-  background: var(--surface-bg);
-  border-color: var(--surface-border);
-  box-shadow: var(--surface-highlight);
+  background: var(--surface-control-bg);
+  border-color: var(--surface-control-border);
+  box-shadow: var(--surface-control-shadow);
 }
 
 /* ---- 内容层（精灵卡 / 蛋卡 / 配窝卡 / 列表行 / 资料卡 / 设置列表 / 说明卡）不参与材质：保持原底色与阴影，不写任何消费或复位规则。 ---- */

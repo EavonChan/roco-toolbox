@@ -8,7 +8,7 @@ import {
 import { marketErrorText } from '../../market/marketServerModel';
 
 const BTN =
-  'inline-flex min-h-6 shrink-0 items-center justify-center rounded-md border border-accent bg-accent px-2 text-caption font-semibold text-on-accent transition-colors active:opacity-80 disabled:opacity-60';
+  'inline-flex min-h-8 w-full items-center justify-center rounded-tile border border-accent bg-accent px-s2 text-meta font-semibold text-on-accent transition-colors active:opacity-80 disabled:opacity-60';
 const BTN_GHOST =
   'inline-flex min-h-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface px-2 text-caption font-semibold text-ink-muted transition-colors active:bg-surface-sunken disabled:opacity-60';
 
@@ -118,7 +118,7 @@ function BotPointsBindSectionInner({ accountId }: { accountId: string }) {
     <div
       data-testid="profile-bot-points"
       onClick={(event) => event.stopPropagation()}
-      className="mt-1.5 flex flex-col items-center border-t border-line-soft pt-1.5"
+      className="mt-1.5 flex w-full flex-col items-center"
     >
       {bound ? (
         <div data-testid="bot-points-bound" className="flex flex-col items-center gap-1">
@@ -150,7 +150,7 @@ function BotPointsBindSectionInner({ accountId }: { accountId: string }) {
           </div>
         </div>
       ) : (
-        <div className="flex items-center justify-center">
+        <div className="flex w-full items-center justify-center">
           <button
             type="button"
             data-testid="bot-points-generate"
