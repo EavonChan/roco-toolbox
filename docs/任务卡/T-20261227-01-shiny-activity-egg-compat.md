@@ -2,7 +2,7 @@
 id: T-20261227-01
 title: 修复新增异色活动蛋被误归为活动蛋/普通蛋图标
 type: S
-state: running
+state: done
 priority: P1
 owner: lead
 executor: lead（Gemini 主控直接修复：复杂跨解码/状态/展示兼容 bug）
@@ -44,8 +44,8 @@ next_check: 2026-12-27
 - [x] `src/ui/plan/EggStockPanel.tsx` `EggArt` 使用候选链：新物品图 → 同物种异色蛋图 → 普通物种图。
 - [x] 解码器 `catalog.json` 补 `3121009`/`3234007`（`preciousEggType:2`），后续新采集直接正确。
 - [x] 先红后绿回归并入 `src/domain/eggInventory.test.ts`（16 条，含新增 6 条兼容/图标断言）；相关 EggStoreView 23 条、EggStorePage 106 条、eggWorkflow 67 条、eggInventory 16 条；tsc/lint。
-- [x] functions 全量 24 文件/232 tests 通过；根全量 344/345 passed + 2 skipped，EggStockView 4 条为既有 jsdom 异步/localStorage 时间敏感 flake（单独 23/23 通过；后续按测试站交付为准）。
-- [ ] 测试站构建与发布、回读、用户验收。
+- [x] functions 全量 24 文件/232 tests 通过；根全量 344 passed / 1 failed（EggStockView 4 条既有 jsdom 异步/localStorage 时间敏感 flake，单独 23/23 通过）/ 2 skipped。
+- [x] 测试站构建与发布、回读通过（构建 `ebf9635e`；CF test `5ff73465` / `index-CSju8gN6.js`，HK `/test/` `ok-ebf9635e` / `index-D15BRkrs.js`；正式站仍 `index-B39SsRPd.js`）；用户 F5 验收。
 
 ## 停止条件
 
