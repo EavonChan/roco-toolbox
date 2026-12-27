@@ -23,6 +23,15 @@ describe('petAvatarUrl', () => {
     );
   });
 
+  test('魔法书补录的新形态普通头像走 iconUrl 覆盖，异色仍回退官方 CDN', () => {
+    expect(petAvatarUrl(3831)).toBe(
+      'https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/3831/icon.png',
+    );
+    expect(petAvatarUrl(3831, 'shiny')).toBe(
+      'https://game.gtimg.cn/images/rocom/rocodata/jingling/3831/icon_yise.png',
+    );
+  });
+
   test('非法或缺失的 gameId 返回 null', () => {
     expect(petAvatarUrl(undefined)).toBeNull();
     expect(petAvatarUrl(null)).toBeNull();
