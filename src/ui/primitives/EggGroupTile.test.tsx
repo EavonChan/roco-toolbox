@@ -160,6 +160,10 @@ describe('EggGroupTile 可选图标扩展（图鉴系别瓦片复用）', () => 
     expect(option.querySelector('[data-testid="test-icon-1"]')).toBeTruthy();
     expect(option.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
     expect(option.firstElementChild?.querySelector('[data-testid="test-icon-1"]')).toBeTruthy();
+    expect(option.className).toContain('justify-start');
+    expect(option.className).not.toContain('justify-center');
+    expect(option.firstElementChild?.className).toContain('w-4');
+    expect(option.lastElementChild?.textContent).toBe('巨灵组 (30)');
     expect(option.textContent).toBe('巨灵组 (30)');
     // 图标 aria-hidden，不污染按钮可访问名
     expect(screen.getByRole('button', { name: '巨灵组 (30)' })).toBe(option);

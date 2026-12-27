@@ -95,6 +95,9 @@ describe('四入口', () => {
     expect(cards[1]).toHaveTextContent('我的积分');
     expect(cards[1]).toHaveTextContent('1,240');
     expect(cards[1]).toHaveTextContent('分');
+    expect(cards[1]).toHaveTextContent('绑定小阿布');
+    expect(cards[1]).not.toHaveTextContent('QQ 群用积分');
+    expect(cards[1]).not.toHaveTextContent('生成绑定码');
     expect(cards[2]).toHaveTextContent('我的货架');
     expect(cards[2]).toHaveTextContent('在售 2');
     expect(cards[2]).toHaveTextContent('在售 2 颗');

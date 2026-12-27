@@ -31,13 +31,17 @@ describe('积分卡片 · 绑定小阿布', () => {
     expect(mocked.fetchBotPointsBinding).not.toHaveBeenCalled();
   });
 
-  test('未绑定：显示 QQ 群用积分，生成绑定码后展示码、有效期并复制命令', async () => {
+  test('未绑定：只展示居中的绑定小阿布按钮，点击直接生成绑定码并展示码、有效期、复制命令', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<BotPointsBindSection accountId="acc-1" />);
 
-    expect(await screen.findByTestId('bot-points-generate')).toHaveTextContent('生成绑定码');
-    expect(screen.getByTestId('profile-bot-points')).toHaveTextContent('QQ 群用积分');
+    expect(await screen.findByTestId('bot-points-generate')).toHaveTextContent(/^绑定小阿布$/);
+    const root = screen.getByTestId('profile-bot-points');
+    expect(root).not.toHaveTextContent('QQ 群用积分');
+    expect(root).not.toHaveTextContent('生成绑定码');
+    expect(root.textContent).toBe('绑定小阿布');
+    expect(screen.queryByTestId('bot-points-code-box')).toBeNull();
 
     fireEvent.click(screen.getByTestId('bot-points-generate'));
 
@@ -50,11 +54,13 @@ describe('积分卡片 · 绑定小阿布', () => {
     expect(await screen.findByTestId('bot-points-copy')).toHaveTextContent('已复制');
   });
 
-  test('已绑定：显示 QQ 号；解绑需二次确认才调用 DELETE', async () => {
+  test('已绑定：精简居中显示已绑小阿布与 QQ 号；解绑需二次确认才调用 DELETE', async () => {
     mocked.fetchBotPointsBinding.mockResolvedValue({ bound: true, qqUserId: '10001', boundAt: 1 });
     render(<BotPointsBindSection accountId="acc-1" />);
 
-    expect(await screen.findByTestId('bot-points-bound-qq')).toHaveTextContent('已绑定 QQ：10001');
+    expect(await screen.findByTestId('bot-points-bound-qq')).toHaveTextContent(/^已绑小阿布 · QQ 10001$/);
+    expect(screen.getByTestId('profile-bot-points')).not.toHaveTextContent('已绑定 QQ：');
+    expect(screen.getByTestId('profile-bot-points')).not.toHaveTextContent('QQ 群用积分');
 
     const unbindButton = screen.getByTestId('bot-points-unbind');
     expect(unbindButton).toHaveTextContent(/^解绑$/);
@@ -66,6 +72,15 @@ describe('积分卡片 · 绑定小阿布', () => {
     await waitFor(() => expect(mocked.unbindBotPoints).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId('bot-points-generate')).toBeInTheDocument();
     expect(screen.queryByTestId('bot-points-bound')).toBeNull();
+  });
+
+  test('已绑定：长 QQ 号只展示尾号四位', async () => {
+    mocked.fetchBotPointsBinding.mockResolvedValue({ bound: true, qqUserId: '1234567890' });
+    render(<BotPointsBindSection accountId="acc-1" />);
+
+    expect(await screen.findByTestId('bot-points-bound-qq')).toHaveTextContent(
+      /^已绑小阿布 · QQ 尾号 7890$/,
+    );
   });
 
   test('已绑定换绑：重新生成绑定码并展示复制命令', async () => {

@@ -50,7 +50,13 @@ export function pokedexTypeLabel(type: string): string {
   return short.length > 0 ? short : type;
 }
 
-const TYPE_OPTIONS = POKEDEX_TYPES.map((type) => ({ value: type, label: pokedexTypeLabel(type) }));
+const TYPE_OPTIONS = (() => {
+  const options = POKEDEX_TYPES.map((type) => ({ value: type, label: pokedexTypeLabel(type) }));
+  return [
+    ...options.filter((option) => option.label.length === 1),
+    ...options.filter((option) => option.label.length !== 1),
+  ];
+})();
 const EGG_GROUP_OPTIONS = POKEDEX_EGG_GROUPS.map((group) => ({ value: String(group.id), label: group.name }));
 const NATURE_OPTIONS = POKEDEX_NATURES.map((nature) => ({ value: nature, label: nature }));
 
@@ -564,7 +570,7 @@ export function Pokedex({ onNavigate }: PokedexProps) {
                     dimensions={[
                       {
                         id: 'nature',
-                        label: '性格',
+                        label: '推荐性格',
                         options: NATURE_OPTIONS,
                         selected: filters.nature ? [filters.nature] : [],
                         onToggle: (value) =>

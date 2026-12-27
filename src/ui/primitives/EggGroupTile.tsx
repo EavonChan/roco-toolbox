@@ -141,7 +141,7 @@ export function EggGroupTile({
           aria-pressed={chosen.length === 0}
           onClick={() => onValuesChange([])}
           data-testid={optionTestId?.('')}
-          className={`${renderOptionIcon ? 'flex min-w-0 items-center justify-center gap-1' : 'min-w-0'} truncate rounded-md border px-1 py-1 text-meta transition active:scale-95 ${
+          className={`${renderOptionIcon ? 'flex min-w-0 items-center justify-start gap-1 text-left' : 'min-w-0'} truncate rounded-md border px-1 py-1 text-meta transition active:scale-95 ${
             chosen.length === 0
               ? 'border-emerald-500 bg-emerald-500 font-semibold text-white shadow'
               : 'border-transparent bg-slate-100 font-medium text-slate-900'
@@ -154,7 +154,7 @@ export function EggGroupTile({
           const icon = renderOptionIcon ? (
             <span
               aria-hidden="true"
-              className="inline-flex shrink-0 items-center justify-center [&_.pokedex-type-icon]:h-4 [&_.pokedex-type-icon]:w-4"
+              className="inline-flex w-4 shrink-0 items-center justify-center [&_.pokedex-type-icon]:h-4 [&_.pokedex-type-icon]:w-4"
             >
               {renderOptionIcon(option)}
             </span>
@@ -168,7 +168,7 @@ export function EggGroupTile({
               onClick={() => toggle(option.value)}
               data-testid={optionTestId?.(option.value)}
               title={option.label}
-              className={`${icon ? 'flex min-w-0 items-center justify-center gap-1' : 'min-w-0'} truncate rounded-md border px-1 py-1 text-meta transition active:scale-95 disabled:cursor-not-allowed ${
+              className={`${icon ? 'flex min-w-0 items-center justify-start gap-1 text-left' : 'min-w-0'} truncate rounded-md border px-1 py-1 text-meta transition active:scale-95 disabled:cursor-not-allowed ${
                 on
                   ? 'border-emerald-500 bg-emerald-500 font-semibold text-white shadow'
                   : 'border-transparent bg-slate-100 font-medium text-slate-900 disabled:text-ink-faint'
