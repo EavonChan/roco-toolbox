@@ -133,3 +133,12 @@ test('全在家园的组显示最近确认时间，悬停文案是「最近确�
   expect(time.textContent).toBe('12-06 09:00');
   expect(screen.queryByTitle('最后确认时间')).toBeNull();
 });
+
+test('特殊/异色蛋聚合卡向 EggArt 透传 kind 与 itemConfId', () => {
+  const group = groupOf([egg('shiny-1', { kind: 'shiny', specialCategory: 'shiny', itemConfId: 150703 })]);
+  render(<EggGroupCard group={group} total={1} name={name} expanded={false} onToggle={() => undefined} />);
+  const img = screen.getByAltText('白发懒人的蛋');
+  expect(img).toHaveAttribute('src', 'https://wiki.biligame.com/nrc/Special:Redirect/file/Item_150703.png');
+  expect(img).toHaveAttribute('loading', 'lazy');
+  expect(img).toHaveAttribute('referrerpolicy', 'no-referrer');
+});

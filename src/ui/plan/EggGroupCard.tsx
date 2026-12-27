@@ -26,6 +26,8 @@ export function EggGroupCard({ group, total, name, expanded, onToggle, footerTex
   /** 2026-12-09 标注：集市聚合卡不显示获取时间（多个蛋混在一起，时间不准）。 */
   hideObtained?: boolean;
 }) {
+  const firstEgg = group.items[0]?.egg;
+  const specialArt = Boolean(firstEgg && firstEgg.kind !== 'ordinary');
   const latest = group.latestObtainedAt ? formatEggObtainedAt(group.latestObtainedAt) : '';
   const latestConfirmed = !latest && group.home === group.count && group.latestConfirmedAt > 0
     ? formatEggObtainedAt(new Date(group.latestConfirmedAt).toISOString())
@@ -63,7 +65,13 @@ export function EggGroupCard({ group, total, name, expanded, onToggle, footerTex
     </header>
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-0.5">
       <span className="relative inline-flex shrink-0" title={`共 ${total} 颗`}>
-        <EggArt eggGameId={group.eggGameId} name={name(group.eggGameId)} size={43} />
+        <EggArt
+          eggGameId={group.eggGameId}
+          name={name(group.eggGameId)}
+          size={43}
+          kind={specialArt ? firstEgg?.kind : undefined}
+          itemConfId={specialArt ? firstEgg?.itemConfId : undefined}
+        />
 
       </span>
       <strong className="w-full truncate text-[10.5px] text-slate-900">{name(group.eggGameId)}</strong>
