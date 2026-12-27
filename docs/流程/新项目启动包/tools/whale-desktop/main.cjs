@@ -5,17 +5,14 @@ const path = require('path');
 const fs = require('fs');
 const usage = require('./usage.cjs');
 
-const WIN_W = 336;
-const WIN_H = 286;
-const BOARD_W = 420;
-const BOARD_H = 610;
+const WIN_W = 420;
+const WIN_H = 610;
 const EDGE_MARGIN = 6;
 
 let win = null;
 let tray = null;
 let isQuitting = false;
 let boardOpen = false;
-let savedCompactBounds = null;
 let dragOrigin = null;
 let saveTimer = null;
 let lastIgnoreMouse = null;
@@ -149,7 +146,7 @@ function createWindow() {
     }
   });
   win.on('moved', () => {
-    if (!win || win.isDestroyed() || dragOrigin || boardOpen) return;
+    if (!win || win.isDestroyed() || dragOrigin) return;
     const nb = win.getBounds();
     settings.x = nb.x;
     settings.y = nb.y;
@@ -164,59 +161,27 @@ function createWindow() {
   });
 }
 
-function currentSize() {
-  return boardOpen ? { width: BOARD_W, height: BOARD_H } : { width: WIN_W, height: WIN_H };
-}
-
 function clampToScreen() {
   if (!win || win.isDestroyed()) return;
   const b = win.getBounds();
-  const { width, height } = currentSize();
   const { wa } = syncSideFromBounds(b);
   const minX = wa.x + EDGE_MARGIN;
-  const maxX = Math.max(minX, wa.x + wa.width - width - EDGE_MARGIN);
+  const maxX = Math.max(minX, wa.x + wa.width - WIN_W - EDGE_MARGIN);
   const minY = wa.y + EDGE_MARGIN;
-  const maxY = Math.max(minY, wa.y + wa.height - height - EDGE_MARGIN);
+  const maxY = Math.max(minY, wa.y + wa.height - WIN_H - EDGE_MARGIN);
   const x = Math.min(maxX, Math.max(minX, b.x));
   const y = Math.min(maxY, Math.max(minY, b.y));
-  win.setBounds({ x: Math.round(x), y: Math.round(y), width, height });
-  if (!boardOpen) {
-    const nb = win.getBounds();
-    settings.x = nb.x;
-    settings.y = nb.y;
-    clearTimeout(saveTimer);
-    writeSettingsNow();
-  }
+  win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIN_W, height: WIN_H });
+  const nb = win.getBounds();
+  settings.x = nb.x;
+  settings.y = nb.y;
+  clearTimeout(saveTimer);
+  writeSettingsNow();
 }
 
 function setBoardMode(open) {
-  if (!win || win.isDestroyed()) return false;
-  const next = Boolean(open);
-  if (boardOpen === next) return boardOpen;
-  const b = win.getBounds();
-  const wa = screen.getDisplayMatching(b).workArea;
-
-  if (next) {
-    savedCompactBounds = { x: b.x, y: b.y, width: WIN_W, height: WIN_H };
-    boardOpen = true;
-    // 底边保持对齐，水平按当前左右侧自然展开不越界
-    const targetBottom = b.y + WIN_H;
-    let x = settings.side === 'left' ? b.x : (b.x + WIN_W - BOARD_W);
-    let y = targetBottom - BOARD_H;
-    x = Math.max(wa.x + EDGE_MARGIN, Math.min(wa.x + wa.width - BOARD_W - EDGE_MARGIN, x));
-    y = Math.max(wa.y + EDGE_MARGIN, Math.min(wa.y + wa.height - BOARD_H - EDGE_MARGIN, y));
-    win.setBounds({ x: Math.round(x), y: Math.round(y), width: BOARD_W, height: BOARD_H });
-  } else {
-    boardOpen = false;
-    const base = savedCompactBounds || {
-      x: settings.side === 'left' ? b.x : (b.x + BOARD_W - WIN_W),
-      y: b.y + BOARD_H - WIN_H,
-    };
-    const x = Math.max(wa.x + EDGE_MARGIN, Math.min(wa.x + wa.width - WIN_W - EDGE_MARGIN, base.x));
-    const y = Math.max(wa.y + EDGE_MARGIN, Math.min(wa.y + wa.height - WIN_H - EDGE_MARGIN, base.y));
-    win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIN_W, height: WIN_H });
-    savedCompactBounds = null;
-  }
+  // 恒定 420x610 透明穿透画布，完全不调用 setBounds 变更窗口大小，彻底消灭 Windows DWM 闪烁
+  boardOpen = Boolean(open);
   updateTrayMenu();
   return boardOpen;
 }
@@ -352,7 +317,8 @@ ipcMain.handle('board:get', async () => {
       usage.readWorkerSessions(),
     ]);
     const workbench = usage.readWorkbenchSummary();
-    return { ...snap, workbench, sessionsBySlot };
+    const workerStats = usage.readWorkerStats();
+    return { ...snap, workbench, sessionsBySlot, workerStats };
   } catch {
     return null;
   }
@@ -416,10 +382,9 @@ ipcMain.handle('drag:start', () => {
 ipcMain.handle('drag:move', () => {
   if (!win || win.isDestroyed() || !dragOrigin) return;
   const cur = screen.getCursorScreenPoint();
-  const { width, height } = currentSize();
   const x = Math.round(dragOrigin.winX + (cur.x - dragOrigin.cursorX));
   const y = Math.round(dragOrigin.winY + (cur.y - dragOrigin.cursorY));
-  win.setBounds({ x, y, width, height });
+  win.setBounds({ x, y, width: WIN_W, height: WIN_H });
 });
 
 ipcMain.handle('drag:end', () => {

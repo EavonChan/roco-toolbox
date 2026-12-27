@@ -12,6 +12,8 @@
     paneWorkers: $('paneWorkers'),
     paneTodos: $('paneTodos'),
     sbDecDot: $('sbDecDot'),
+    sbBalanceTotal: $('sbBalanceTotal'),
+    sbBalanceBar: $('sbBalanceBar'),
     sbWorkerList: $('sbWorkerList'),
     btnBoard: $('btnBoard'),
     btnBoardRefresh: $('btnBoardRefresh'),
@@ -45,6 +47,7 @@
 
   const USAGE_POLL_MS = 60000;
   const WS_POLL_MS = 5000;
+  const STUCK_ALERT_MS = 15 * 60 * 1000; // 忙碌超过 15 分钟提醒检查是否卡住
   const RANDOM_MIN_MS = 180000;
   const RANDOM_MAX_MS = 360000;
 
@@ -57,6 +60,7 @@
       avatar: 'assets/avatar-slot-1.png',
       persona: '认真严谨的小管家，专管 D1 数据库、云同步、接口性能和机器人桥接，最讨厌慢查询和 500 报错。',
       bg: '#eef4ff',
+      bar: '#60a5fa',
       pillBg: '#eff6ff',
       pillFg: '#1d4ed8',
       pillBd: '#bfdbfe',
@@ -68,6 +72,7 @@
       avatar: 'assets/avatar-slot-2.png',
       persona: '精打细算的小掌柜，专管集市交易、货架、订单流程和积分经济，反应快又会算账。',
       bg: '#fffbeb',
+      bar: '#fbbf24',
       pillBg: '#fef3c7',
       pillFg: '#b45309',
       pillBd: '#fde68a',
@@ -79,6 +84,7 @@
       avatar: 'assets/avatar-slot-3.png',
       persona: '温柔细心的养蛋能手，专管蛋仓标注、家园配窝和精灵收集核心逻辑。',
       bg: '#fdf2f8',
+      bar: '#f472b6',
       pillBg: '#fce7f3',
       pillFg: '#be185d',
       pillBd: '#fbcfe8',
@@ -90,6 +96,7 @@
       avatar: 'assets/avatar-slot-4.png',
       persona: '爱美挑剔的细节控，专管页面视觉排版、图鉴、日历、动效和多屏适配，容不得半像素错位。',
       bg: '#f5f3ff',
+      bar: '#a78bfa',
       pillBg: '#ede9fe',
       pillFg: '#6d28d9',
       pillBd: '#ddd6fe',
@@ -101,6 +108,7 @@
       avatar: 'assets/avatar-slot-5.png',
       persona: '鬼点子多的小发明家，专管首屏瘦身、缓存提速、小鲸鱼悬浮窗和顺手的自动化工具。',
       bg: '#ecfeff',
+      bar: '#22d3ee',
       pillBg: '#cffafe',
       pillFg: '#0e7490',
       pillBd: '#a5f3fc',
@@ -112,6 +120,7 @@
       avatar: 'assets/avatar-slot-6.png',
       persona: '元气满满的质检小队长，专管测试补齐、疑难排查、死代码清理与全仓巡检。',
       bg: '#fff7ed',
+      bar: '#fb923c',
       pillBg: '#ffedd5',
       pillFg: '#c2410c',
       pillBd: '#fed7aa',
@@ -167,6 +176,8 @@
   let refreshing = false;
   let lastSnapshot = null;
   let prevOccupiedMap = null;
+  const busySince = new Map();
+  const stuckAlerted = new Set();
   let lastEventId = null;
   let lastEventAt = 0;
   let eventBootstrapped = false;
@@ -278,13 +289,35 @@
     const wb = data.workbench || { decisions: [], tasks: [] };
     const ws = data.workstation || { occupied: [] };
     const sessionsBySlot = data.sessionsBySlot || {};
+    const workerStats = data.workerStats || {};
     const busyMap = new Map((ws.occupied || []).map((s) => [s.slot, s]));
+
+    // 0. 渲染顶部近期交付分布均衡条
+    let totalDone = 0;
+    for (const w of WORKERS) {
+      totalDone += Number((workerStats[w.slot] && workerStats[w.slot].done) || 0);
+    }
+    els.sbBalanceTotal.textContent = '共 ' + totalDone + ' 项交付';
+    els.sbBalanceBar.textContent = '';
+    if (totalDone > 0) {
+      for (const w of WORKERS) {
+        const count = Number((workerStats[w.slot] && workerStats[w.slot].done) || 0);
+        if (!count) continue;
+        const seg = document.createElement('div');
+        seg.className = 'balance-seg';
+        seg.style.width = ((count / totalDone) * 100).toFixed(1) + '%';
+        seg.style.background = w.bar;
+        seg.title = w.name + '（' + w.role + '）：已完成 ' + count + ' 项';
+        els.sbBalanceBar.appendChild(seg);
+      }
+    }
 
     // 1. 渲染 6 位小助手精致单行卡片
     els.sbWorkerList.textContent = '';
     for (const w of WORKERS) {
       const busyItem = busyMap.get(w.slot);
       const sessions = Array.isArray(sessionsBySlot[w.slot]) ? sessionsBySlot[w.slot] : [];
+      const doneCount = Number((workerStats[w.slot] && workerStats[w.slot].done) || 0);
       const isExpanded = expandedSlot === w.slot;
 
       const card = document.createElement('div');
@@ -327,6 +360,13 @@
       rl.textContent = w.role;
       top.appendChild(nm);
       top.appendChild(rl);
+      if (doneCount > 0) {
+        const star = document.createElement('span');
+        star.className = 'w-stars';
+        star.textContent = '★' + doneCount;
+        star.title = '近期累计完成 ' + doneCount + ' 项任务';
+        top.appendChild(star);
+      }
 
       const st = document.createElement('div');
       st.className = 'w-state';
@@ -377,10 +417,14 @@
           });
           const titleEl = document.createElement('span');
           titleEl.className = 'w-sess-title';
-          titleEl.textContent = '• ' + sess.title;
+          titleEl.textContent = sess.title;
+          const tagEl = document.createElement('span');
+          tagEl.className = 'w-sess-tag ' + (sess.hot ? 'hot' : 'cold');
+          tagEl.textContent = sess.hot ? '热' : '冷';
           const timeEl = document.createElement('span');
           timeEl.className = 'w-sess-time';
           timeEl.textContent = formatAgo(sess.updated);
+          item.appendChild(tagEl);
           item.appendChild(titleEl);
           item.appendChild(timeEl);
           sList.appendChild(item);
@@ -474,19 +518,16 @@
     const next = Boolean(open);
     if (boardOpen === next) return;
     boardOpen = next;
+    await api.setBoardMode(boardOpen);
     if (boardOpen) {
-      setBubbleOpen(false);
-      await api.setBoardMode(true);
+      if (bubbleOpen) setBubbleOpen(false);
       els.stage.classList.add('board-mode');
-      els.signBoard.classList.remove('hidden');
       els.signBoard.setAttribute('aria-hidden', 'false');
       playSfx(els.sfxBubbleOpen, 0.6);
       refreshBoard();
     } else {
-      els.signBoard.classList.add('hidden');
-      els.signBoard.setAttribute('aria-hidden', 'true');
       els.stage.classList.remove('board-mode');
-      await api.setBoardMode(false);
+      els.signBoard.setAttribute('aria-hidden', 'true');
       playSfx(els.sfxBubbleFlip, 0.55);
     }
   }
@@ -597,11 +638,33 @@
     }
     const finished = [];
     for (const [slot, prevItem] of prevOccupiedMap.entries()) {
-      if (!occupiedMap.has(slot)) finished.push(prevItem);
+      if (!occupiedMap.has(slot)) {
+        finished.push(prevItem);
+        busySince.delete(slot);
+        stuckAlerted.delete(slot);
+      }
     }
     const started = [];
     for (const [slot, curItem] of occupiedMap.entries()) {
-      if (!prevOccupiedMap.has(slot)) started.push(curItem);
+      if (!prevOccupiedMap.has(slot)) {
+        started.push(curItem);
+        busySince.set(slot, Date.now());
+        stuckAlerted.delete(slot);
+      } else {
+        if (!busySince.has(slot)) busySince.set(slot, Date.now());
+        const elapsed = Date.now() - busySince.get(slot);
+        if (elapsed >= STUCK_ALERT_MS && !stuckAlerted.has(slot) && !boardOpen) {
+          stuckAlerted.add(slot);
+          playSfx(els.sfxBubbleOpen, 0.6);
+          showNotice({
+            tag: slotLabel(slot) + ' 跑了有点久',
+            tagTone: 'blocked',
+            text: (curItem.task || '当前任务') + ' 已超过 15 分钟',
+            sub: '要不要回对话看一眼是不是卡住啦？',
+            durationMs: 15000,
+          });
+        }
+      }
     }
     prevOccupiedMap = occupiedMap;
     if (boardOpen) {

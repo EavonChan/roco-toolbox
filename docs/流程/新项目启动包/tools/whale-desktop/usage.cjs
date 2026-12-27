@@ -17,6 +17,7 @@ const USAGE_URL = 'https://opencode.ai/zen/go/v1/usage';
 const EXPORT_URL = 'https://opencode.ai/console/api/v2/usage/export?range=7d';
 const DEFAULT_STATE_PATH = path.resolve(__dirname, '..', '_wt-state.json');
 const DEFAULT_EVENTS_PATH = path.resolve(__dirname, '..', '_whale-events.json');
+const DEFAULT_STATS_PATH = path.resolve(__dirname, '..', '_worker-stats.json');
 const DEFAULT_PROJECT_DIR = path.resolve(__dirname, '..', 'lead');
 const DEFAULT_TIMEOUT_MS = 15000;
 
@@ -580,10 +581,29 @@ function readWorkbenchSummary(projectDir, opts = {}) {
   };
 }
 
+function readWorkerStats(statsPath, opts = {}) {
+  const file = statsPath || opts.statsPath || process.env.WHALE_STATS_PATH || DEFAULT_STATS_PATH;
+  try {
+    const raw = JSON.parse(stripBom(fs.readFileSync(file, 'utf8')));
+    return raw && typeof raw === 'object' && raw.workers ? raw.workers : {};
+  } catch {
+    return {};
+  }
+}
+
 let sessionsCache = { at: 0, bySlot: {} };
 
+/** 清洗会话标题：去掉过长路径前缀，限制长度让人一眼看懂在改什么 */
+function cleanSessionTitle(rawTitle) {
+  let s = String(rawTitle || '').replace(/\s+/g, ' ').trim();
+  s = s.replace(/^[A-Za-z]:\\[^\s]+/, '').trim();
+  if (!s || /^New session/i.test(s)) return '未命名会话';
+  return s.length > 28 ? s.slice(0, 27) + '…' : s;
+}
+
 /**
- * 异步读取本地 opencode 热会话列表并按工位（slot-1..6）归类，缓存 20 秒避免频繁拉起子进程。
+ * 异步读取本地 opencode 热会话列表并按工位（slot-1..6）归类，缓存 20 秒。
+ * 超过 7 天的自动收纳隐藏，24 小时内标为热会话（hot），超过 24 小时标为冷却（cold）。
  */
 function readWorkerSessions(projectDir, opts = {}) {
   const now = Date.now();
@@ -611,17 +631,23 @@ function readWorkerSessions(projectDir, opts = {}) {
             const start = stdout.indexOf('[');
             const list = JSON.parse(start >= 0 ? stdout.slice(start) : stdout);
             const bySlot = {};
+            const nowMs = Date.now();
+            const SEVEN_DAYS = 7 * 24 * 3600 * 1000;
+            const ONE_DAY = 24 * 3600 * 1000;
             for (const item of Array.isArray(list) ? list : []) {
               const dir = String(item && item.directory ? item.directory : '');
               const m = dir.match(/[\\/](slot-\d+)$/i);
               if (!m) continue;
               const slotKey = m[1].toLowerCase();
+              const updated = Number(item.updated || item.created || 0);
+              if (updated && nowMs - updated > SEVEN_DAYS) continue; // 超过 7 天自动收纳
               if (!bySlot[slotKey]) bySlot[slotKey] = [];
-              if (bySlot[slotKey].length >= 5) continue;
+              if (bySlot[slotKey].length >= 3) continue; // 每人最多保留 3 条最近会话
               bySlot[slotKey].push({
                 id: String(item.id || ''),
-                title: String(item.title || '(未命名会话)').trim(),
-                updated: Number(item.updated || item.created || 0),
+                title: cleanSessionTitle(item.title),
+                updated,
+                hot: !updated || (nowMs - updated < ONE_DAY),
               });
             }
             sessionsCache = { at: Date.now(), bySlot };
@@ -664,6 +690,7 @@ module.exports = {
   EXPORT_URL,
   DEFAULT_STATE_PATH,
   DEFAULT_EVENTS_PATH,
+  DEFAULT_STATS_PATH,
   DEFAULT_PROJECT_DIR,
   stripBom,
   parseAuthKey,
@@ -680,6 +707,7 @@ module.exports = {
   readWorkstationState,
   readLatestEvent,
   readWorkbenchSummary,
+  readWorkerStats,
   readWorkerSessions,
   getSnapshot,
 };

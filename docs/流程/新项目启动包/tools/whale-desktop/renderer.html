@@ -9,8 +9,8 @@
 </head>
 <body>
   <div id="stage" class="stage side-right">
-    <!-- 超大漫画思考白板工作台（点工作台图标展开，下方带思考小圆尾巴指向原图小鲸鱼娘） -->
-    <section id="signBoard" class="sign-board-wrap hidden" aria-hidden="true">
+    <!-- 超大漫画思考白板工作台（始终常驻 DOM 用 CSS 平滑淡入淡出，彻底消灭闪烁与突兀切换） -->
+    <section id="signBoard" class="sign-board-wrap" aria-hidden="true">
       <div class="sign-board">
         <header class="sb-head">
           <div class="sb-tabs" role="tablist">
@@ -26,8 +26,15 @@
           </div>
         </header>
 
-        <!-- 标签 1：6 位小助手单行卡片 + 点击展开人设与热会话 -->
+        <!-- 标签 1：分工均衡条 + 6 位小助手单行卡片 + 点击展开人设与热会话 -->
         <div id="paneWorkers" class="sb-body">
+          <div id="sbBalance" class="balance-box">
+            <div class="balance-hd">
+              <span>近期交付分布</span>
+              <span id="sbBalanceTotal" class="balance-total">共 0 项</span>
+            </div>
+            <div id="sbBalanceBar" class="balance-bar"></div>
+          </div>
           <div id="sbWorkerList" class="worker-list"></div>
         </div>
 
