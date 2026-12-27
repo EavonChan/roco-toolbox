@@ -17,10 +17,13 @@ const OPTIONS = [
 ];
 
 describe('SearchField', () => {
-  test('搜索始终有名称且能清空', () => {
+  test('搜索始终有名称且能清空，使用 type="text" 避免原生双叉', () => {
     const onValueChange = vi.fn();
     render(<SearchField label="搜索我的母本" value="布灵" onValueChange={onValueChange} />);
-    expect(screen.getByRole('searchbox', { name: '搜索我的母本' })).toHaveValue('布灵');
+    const input = screen.getByRole('searchbox', { name: '搜索我的母本' });
+    expect(input).toHaveValue('布灵');
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).not.toHaveAttribute('inputmode', 'search');
     fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
     expect(onValueChange).toHaveBeenCalledWith('');
   });

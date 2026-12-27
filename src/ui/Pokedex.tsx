@@ -516,7 +516,6 @@ export function Pokedex({ onNavigate }: PokedexProps) {
             <div className="pokedex-search-box relative min-w-0">
               <input
                 type="text"
-                inputMode="search"
                 data-mat="search"
                 data-testid="pokedex-search"
                 aria-label="搜索图鉴"

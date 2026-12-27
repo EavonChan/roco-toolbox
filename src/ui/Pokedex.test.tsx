@@ -1630,6 +1630,9 @@ describe('图鉴筛选页（列表只留工具栏，搜索与全部条件移入�
     expect(screen.queryByTestId('pokedex-attribution')).toBeNull();
     // 页内搜索框 + 完整筛选条件
     const searchInput = within(page).getByTestId('pokedex-search');
+    expect(searchInput).toHaveAttribute('type', 'text');
+    expect(searchInput).not.toHaveAttribute('inputmode', 'search');
+    expect(searchInput.className).toContain('pr-10');
     expect(searchInput).toHaveAttribute('aria-label', '搜索图鉴');
     expect(searchInput).toHaveAttribute('placeholder', '搜索名称 / 编号 / 形态');
     expect(within(page).getByTestId('pokedex-type-filter')).toBeTruthy();
