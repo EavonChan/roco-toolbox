@@ -501,6 +501,7 @@ describe('AC-PAGE-03 / AC-PAGE-05 服务端：轻量写补丁 + 规模夹具', (
     expect(res.status).toBe(200);
     const body = await jsonOf(res);
     expect(body.version).toBe(baseVersion + 1);
+    expect(body.prevVersion).toBe(baseVersion);
     expect(body.state.eggs).toEqual([]);
     expect(body.state.trades).toEqual((await jsonOf(await callRoute(db))).state.trades);
     const changes = body.eggChanges as EggChanges;
@@ -532,6 +533,7 @@ describe('AC-PAGE-03 / AC-PAGE-05 服务端：轻量写补丁 + 规模夹具', (
     expect(repeat.status).toBe(200);
     const repeatBody = await jsonOf(repeat);
     expect(repeatBody.version).toBe(baseVersion + 2);
+    expect(repeatBody.prevVersion).toBe(baseVersion + 2);
     expect(repeatBody.state.eggs).toEqual([]);
     expect(repeatBody.eggChanges).toEqual(EMPTY_CHANGES);
   });
@@ -656,6 +658,7 @@ describe('AC-PAGE-03 / AC-PAGE-05 服务端：轻量写补丁 + 规模夹具', (
       action: { type: 'list', id: 'viewer-egg-5', listed: true },
     }));
     expect(listed.version).toBe(v0 + 1);
+    expect(listed.prevVersion).toBe(v0);
     expect(listed.state.eggs).toEqual([]);
     expect((listed.eggChanges as EggChanges).upserted.map((egg) => egg.id)).toEqual(['viewer-egg-5']);
     expect((listed.eggChanges as EggChanges).appended).toEqual([]);
@@ -668,6 +671,7 @@ describe('AC-PAGE-03 / AC-PAGE-05 服务端：轻量写补丁 + 规模夹具', (
       action: { type: 'label', id: 'viewer-egg-6', nature: '固执', body: '大块头', voice: '婉转声' },
     }));
     expect(labeled.version).toBe(v0 + 2);
+    expect(labeled.prevVersion).toBe(v0 + 1);
     expect(labeled.state.eggs).toEqual([]);
     expect((labeled.eggChanges as EggChanges).upserted.map((egg) => egg.id)).toEqual(['viewer-egg-6']);
     const afterLabel = await jsonOf(await callRoute(db));

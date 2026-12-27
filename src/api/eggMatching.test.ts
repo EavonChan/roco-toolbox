@@ -55,7 +55,8 @@ const patchBody = (
   version: number,
   state: EggWorkflowState = emptyEggWorkflow(),
   eggChanges: Record<string, unknown> = { upserted: [], deleted: [], appended: [] },
-): Record<string, unknown> => ({ ok: true, version, state: { ...state, eggs: [] }, eggChanges });
+  prevVersion = version - 1,
+): Record<string, unknown> => ({ ok: true, version, prevVersion, state: { ...state, eggs: [] }, eggChanges });
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -319,7 +320,7 @@ test('mutateEggMatching 走 POST ?view=patch；版本连续时应用补丁合并
 
   // 同版本幂等空操作：保留蛋，只换 meta，不触发重拉
   const eggCallsBeforeNoop = calls.filter((url) => url.includes('/eggs?')).length;
-  routeFetch(() => json(patchBody(6, { ...state, demands: [] })));
+  routeFetch(() => json(patchBody(6, { ...state, demands: [] }, undefined, 6)));
   const noop = await mutateEggMatching('g', 6, { type: 'noop' });
   expect(noop.version).toBe(6);
   expect(noop.state.eggs).toEqual(merged.state.eggs);
@@ -460,9 +461,56 @@ test('mutateEggMatching 合并 patched 字段级增量（不重传整个蛋对�
   window.removeEventListener('roco:egg-workflow-changed', changed);
 });
 
+test('RV-144：409-hint 重试拿到同版本空补丁（prevVersion 比本地基准新）时强制分页重拉，不把旧蛋写成新版本', async () => {
+  clearEggMatchingSharedCache();
+  const staleEgg = egg('stale-v7', 'acc-a', { listed: false });
+  const freshEgg = egg('fresh-v8', 'acc-a', { listed: true });
+  const baseline = { version: 7, state: { ...emptyEggWorkflow(), eggs: [staleEgg] } };
+  routeFetch((url, init) => {
+    if (url.endsWith('?view=patch') && init?.method === 'POST') {
+      expect(JSON.parse(String(init.body)).baseVersion).toBe(8);
+      return json(patchBody(8, emptyEggWorkflow(), { upserted: [], deleted: [], appended: [] }, 8));
+    }
+    if (url === '/api/collection-groups/g/egg-matching?view=meta') return json(metaBody(8, emptyEggWorkflow(), 1));
+    if (url.includes('/egg-matching/eggs?')) return json(pageBody(8, [freshEgg], null));
+    return json({ error: 'unexpected ' + url }, 500);
+  });
+  const result = await mutateEggMatching('g', 8, { type: 'accept', id: 't1' }, baseline);
+  expect(result.version).toBe(8);
+  expect(result.state.eggs).toEqual([freshEgg]);
+  expect(result.state.eggs.some((item) => item.id === 'stale-v7')).toBe(false);
+  expect(calls.filter((url) => url.includes('/eggs?')).length).toBe(1);
+  // 共享快照已换成完整 v8：后续读取直接复用，不残留旧蛋
+  const reused = await getEggMatching('g', undefined, { maxAgeMs: 5000 });
+  expect(reused.state.eggs).toEqual([freshEgg]);
+});
+
+test('RV-144：patch 版本虽只 +1 但 prevVersion 不连续（即使 baseVersion 等于基准）也不合并旧蛋', async () => {
+  clearEggMatchingSharedCache();
+  const oldEgg = egg('old-v7', 'acc-a', { listed: false });
+  const newEgg = egg('new-v8', 'acc-a', { listed: true });
+  const baseline = { version: 7, state: { ...emptyEggWorkflow(), eggs: [oldEgg] } };
+  routeFetch((url, init) => {
+    if (url.endsWith('?view=patch') && init?.method === 'POST') {
+      return json(patchBody(8, emptyEggWorkflow(), {
+        upserted: [newEgg], deleted: [], appended: [eggIdentityKey(newEgg)],
+      }, 8));
+    }
+    if (url === '/api/collection-groups/g/egg-matching?view=meta') return json(metaBody(8, emptyEggWorkflow(), 1));
+    if (url.includes('/egg-matching/eggs?')) return json(pageBody(8, [newEgg], null));
+    return json({ error: 'unexpected ' + url }, 500);
+  });
+  const result = await mutateEggMatching('g', 7, { type: 'list', id: 'old-v7', listed: true }, baseline);
+  expect(result.version).toBe(8);
+  expect(result.state.eggs).toEqual([newEgg]);
+  expect(result.state.eggs.some((item) => item.id === 'old-v7')).toBe(false);
+  expect(calls.filter((url) => url.includes('/eggs?')).length).toBe(1);
+});
+
 test('EggMatchingPatchResponse 类型形状固定（编译期断言）', () => {
   const sample: EggMatchingPatchResponse = {
     version: 1,
+    prevVersion: 0,
     state: { ...emptyEggWorkflow(), eggs: [] },
     eggChanges: { upserted: [], deleted: [], appended: [] },
   };

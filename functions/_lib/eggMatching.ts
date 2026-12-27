@@ -278,11 +278,12 @@ async function respondEggPatch(
   members: ReadonlySet<string>,
   metaState: EggWorkflowState,
   version: number,
+  prevVersion: number,
   eggChanges: EggChanges,
 ): Promise<Response> {
   const visible = visibleStateFields(metaState, accountId, members);
   const reminders = await readReminderStatus(db, groupId, { ...visible, eggs: [] } as EggWorkflowState);
-  return okJson(origin, { version, state: { ...visible, eggs: [], reminders }, eggChanges });
+  return okJson(origin, { version, prevVersion, state: { ...visible, eggs: [], reminders }, eggChanges });
 }
 
 /**
@@ -606,7 +607,7 @@ async function writeStockSyncMergeFull(input: {
     if (next === latest.state) {
       // 水印没推进 = 这份采集早就同步过：不写库、不推进 version（R2 空操作不 +1）。
       if (patchMode) {
-        return respondEggPatch(env.DB, origin, groupId, accountId, members, latest.state, latest.version, emptyEggChanges());
+        return respondEggPatch(env.DB, origin, groupId, accountId, members, latest.state, latest.version, latest.version, emptyEggChanges());
       }
       const visible = visibleState(latest.state, accountId, members);
       return okJson(origin, { version: latest.version,
@@ -634,7 +635,7 @@ async function writeStockSyncMergeFull(input: {
     if (result[0]?.meta.changes) {
       if (patchMode) {
         const changes = visiblePatchChanges(latest.state, next, accountId, members);
-        return respondEggPatch(env.DB, origin, groupId, accountId, members, next, plan.version, changes);
+        return respondEggPatch(env.DB, origin, groupId, accountId, members, next, plan.version, latest.version, changes);
       }
       const visible = visibleState(next, accountId, members);
       return okJson(origin, { version: plan.version,
@@ -694,7 +695,7 @@ async function writeStockSyncMerge(input: {
       : applyStockBackfillAction(current.state, accountId, action, trace);
     if (!next) {
       if (patchMode) {
-        return respondEggPatch(env.DB, origin, groupId, accountId, members, current.state, current.version, emptyEggChanges());
+        return respondEggPatch(env.DB, origin, groupId, accountId, members, current.state, current.version, current.version, emptyEggChanges());
       }
       return respondStockFromRaw(env.DB, origin, groupId, accountId, members, current.state, current.version);
     }
@@ -748,7 +749,7 @@ async function writeStockSyncMerge(input: {
     if (result[0]?.meta.changes) {
       if (patchMode) {
         const changes = stockLightPatchChanges(beforeEggs, current.eggSnapshots, next, appendedKeys, trace.touchedKeys, accountId, members);
-        return respondEggPatch(env.DB, origin, groupId, accountId, members, next, plan.version, changes);
+        return respondEggPatch(env.DB, origin, groupId, accountId, members, next, plan.version, current.version, changes);
       }
       return respondStockFromRaw(env.DB, origin, groupId, accountId, members, next, plan.version);
     }
@@ -812,7 +813,7 @@ export async function handleEggMatching(request: Request, env: Env, origin: stri
      */
     if (next === current.state) {
       if (patchMode) {
-        return respondEggPatch(env.DB, origin, groupId, accountId, members, current.state, current.version, emptyEggChanges());
+        return respondEggPatch(env.DB, origin, groupId, accountId, members, current.state, current.version, current.version, emptyEggChanges());
       }
       const visible = visibleState(current.state, accountId, members);
       return okJson(origin, { version: current.version,
@@ -891,7 +892,7 @@ export async function handleEggMatching(request: Request, env: Env, origin: stri
     }
     if (patchMode) {
       const changes = visiblePatchChanges(current.state, next, accountId, members);
-      return respondEggPatch(env.DB, origin, groupId, accountId, members, next, version, changes);
+      return respondEggPatch(env.DB, origin, groupId, accountId, members, next, version, current.version, changes);
     }
     const visible = visibleState(next, accountId, members);
     return okJson(origin, { version, state: {...visible,reminders:await readReminderStatus(env.DB,groupId,visible)} });

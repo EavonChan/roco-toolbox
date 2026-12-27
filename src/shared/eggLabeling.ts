@@ -273,10 +273,12 @@ export function autoLabelEggs(state: EggWorkflowState, accountId: string, gameAc
     const unmatched = [...records].sort((a, b) => b.firstSeenAt - a.firstSeenAt);
     for (const egg of batch) {
       const record = unmatched.shift();
+      // 满体重 / 零体重是蛋自身已知的极端体型档，父母推断出的普通档（大块头 / 小不点）不得覆盖。
+      const extremeBody = egg.body === '满体重' || egg.body === '零体重';
       const next: WorkflowEgg = {
         ...egg,
         ...(inferred.nature ? { nature: inferred.nature } : {}),
-        ...(inferred.body !== 'unknown' ? { body: inferred.body } : {}),
+        ...(inferred.body !== 'unknown' && !extremeBody ? { body: inferred.body } : {}),
         ...(inferred.voice !== 'unknown' ? { voice: inferred.voice } : {}),
         ...(inferred.greenNest !== undefined ? { greenNest: inferred.greenNest } : {}),
         parents: record?.parents ?? egg.parents,

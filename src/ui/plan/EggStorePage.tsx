@@ -133,7 +133,10 @@ const labelInputOfParents = (parents: EggParentsInfo, egg: WorkflowEgg) => {
   const inferred = inferLabelsFromParents(parents);
   return {
     nature: inferred.nature,
-    body: inferred.body !== 'unknown' ? inferred.body : (isDemandBody(egg.body) ? egg.body : ''),
+    // 与 labelInputOfPair 同口径：蛋自身已知体型（含满体重 / 零体重）优先保留，未知 / 空才用父母推断值。
+    body: isDemandBody(egg.body) && egg.body !== ''
+      ? egg.body
+      : (inferred.body !== 'unknown' ? inferred.body : ''),
     voice: inferred.voice !== 'unknown' ? inferred.voice : (isDemandVoice(egg.voice) ? egg.voice : ''),
     parents,
     ...(inferred.greenNest === undefined ? {} : { greenNest: inferred.greenNest }),

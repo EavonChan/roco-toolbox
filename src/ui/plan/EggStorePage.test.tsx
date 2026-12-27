@@ -2396,6 +2396,43 @@ test('AC-EXT-02 反向：小不点父母不配满重蛋、大块头父母不配�
   expect(screen.getByTestId('pending-pair-empty-home')).toBeInTheDocument();
 });
 
+test('RV-146：蛋详情→选择亲本保留满体重/零体重，不被双大块头/双小不点父母推断覆盖', async () => {
+  const pool: ParentPoolPet[] = [
+    { id: 'det-m-big', gameId: 3002, name: '满重母', gender: '母', nature: '平和', body: '大块头', voice: '婉转声' },
+    { id: 'det-f-big', gameId: 3004, name: '满重父', gender: '公', nature: '平和', body: '大块头', voice: '婉转声' },
+    { id: 'det-m-small', gameId: 3002, name: '零重母', gender: '母', nature: '平和', body: '小不点', voice: '婉转声' },
+    { id: 'det-f-small', gameId: 3004, name: '零重父', gender: '公', nature: '平和', body: '小不点', voice: '婉转声' },
+  ];
+  const cases = [
+    { eggBody: '满体重' as const, side: 'big' },
+    { eggBody: '零体重' as const, side: 'small' },
+  ];
+  for (const { eggBody, side } of cases) {
+    let latest: EggWorkflowState = {
+      ...emptyEggWorkflow(),
+      eggs: [egg('detail-extreme', { eggGameId: 3002, body: eggBody, voice: 'unknown' })],
+    };
+    render(<Harness initial={latest} parentPool={pool} onChange={(next) => { latest = next; }} />);
+    const onlyTradable = screen.getByTestId('egg-stock-only-tradable');
+    if (onlyTradable.getAttribute('aria-checked') === 'true') fireEvent.click(onlyTradable);
+    fireEvent.click(cardOf('detail-extreme'));
+    fireEvent.click(screen.getByTestId('egg-detail-pick-parents'));
+    fireEvent.click(screen.getAllByTestId('picker-mother-option')
+      .find((item) => item.getAttribute('data-parent-id') === `det-m-${side}`)!);
+    fireEvent.click(screen.getAllByTestId('picker-father-option')
+      .find((item) => item.getAttribute('data-parent-id') === `det-f-${side}`)!);
+    fireEvent.click(screen.getByTestId('picker-confirm'));
+    await waitFor(() => expect(screen.queryByTestId('egg-parent-picker')).toBeNull());
+
+    const saved = latest.eggs.find((item) => item.id === 'detail-extreme')!;
+    expect(saved.body).toBe(eggBody);
+    expect(saved.parents?.mother?.id).toBe(`det-m-${side}`);
+    expect(saved.parents?.fathers?.map((item) => item.id)).toEqual([`det-f-${side}`]);
+    expect(saved.labelSource).toBe('manual');
+    cleanup();
+  }
+});
+
 test('AC-EXT-02/03：满重蛋手动指定父母时只列双大块头候选，完成手动配对再标注仍保留满体重', async () => {
   const extremePool: ParentPoolPet[] = [
     { id: 'ext-m-big', gameId: 3002, name: '大块头母', gender: '母', nature: '平和', body: '大块头', voice: '婉转声', voiceDb: 100, heightPercent: 100, weightPercent: 100 },
