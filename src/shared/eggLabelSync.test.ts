@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from './eggWorkflow';
 import type { EggParentsInfo } from './eggMatching';
 import { labelSyncActions } from './eggLabelSync';
+import { healAutoLabeledActivityEggs } from './eggLabeling';
 
 const eggOf = (id: string, over: Partial<WorkflowEgg> = {}): WorkflowEgg => ({
   id, accountId: 'A', gameAccountKey: 'uid:1', eggGameId: 3062,
@@ -73,6 +74,25 @@ test('2026-12-19 多颗带父母标注分别生成 label；仅改 listed / 生�
   expect(labelSyncActions(base, listedOnly, 'A')).toEqual([]);
   const birthOnly = { ...base, birthLog: [{ id: 'b1' }] } as unknown as EggWorkflowState;
   expect(labelSyncActions(base, birthOnly, 'A')).toEqual([]);
+});
+
+test('RV-162 旧活动蛋的系统自愈差异不算用户改标，不生成 activity label action', () => {
+  const legacyActivity = eggOf('activity-1', {
+    kind: 'special', specialCategory: 'activity', provenance: 'unknown',
+    nature: '平和', body: '大块头', voice: '+100', greenNest: true,
+    parents: fullParents, labelSource: 'system', confidence: 'system', birthRecordId: 'r1',
+  });
+  const base = stateOf([legacyActivity, eggOf('ordinary-1')]);
+  const healed = healAutoLabeledActivityEggs(base);
+  expect(healed.eggs[0].labelSource).toBe('unknown');
+  const next = stateOf(healed.eggs.map(egg => egg.id === 'ordinary-1' ? {
+    ...egg, nature: '平和', body: '大块头', voice: '婉转声',
+    labelSource: 'manual' as const, confidence: 'manual' as const,
+  } : egg));
+  const actions = labelSyncActions(base, next, 'A');
+  expect(actions.map(item => item.eggIds)).toEqual([['ordinary-1']]);
+  expect(actions[0].action).toMatchObject({ type: 'label', id: 'ordinary-1' });
+  expect(JSON.stringify(actions)).not.toContain('activity-1');
 });
 
 test('2026-12-19 只改绿窝/名字/其他账号的蛋不误触发 label', () => {

@@ -3,7 +3,8 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
-import { labelEggManually, pendingLabelEggIds } from '../../shared/eggLabeling';
+import { healAutoLabeledActivityEggs, labelEggManually, pendingLabelEggIds } from '../../shared/eggLabeling';
+import { labelSyncActions } from '../../shared/eggLabelSync';
 import { eggTradability } from '../market/tradable';
 import type { ManualPairRecord } from '../../api/manualPairs';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
@@ -206,6 +207,44 @@ test('来源 / 状态 / 已标注：自产+绿窝、已上架、未标注不冒�
   expect(statusTextOf(egg('e3', {
     nature: '平和', voice: '婉转声', labelSource: 'manual', listed: true,
   }))).toBe('已上架');
+});
+
+/* ---------------- 2026-12-27 RV-162：无快照也自愈旧误标活动蛋 ---------------- */
+
+test('RV-162：snapshots=[] 时 derive base 仍自愈旧系统标注活动蛋（不返回未自愈 base）', () => {
+  const legacyActivity = egg('activity-1', {
+    eggGameId: 3002, kind: 'special', specialCategory: 'activity', provenance: 'unknown',
+    nature: '平和', body: '大块头', voice: '+100', greenNest: true, chuanwo: true,
+    parents: parentsOf(parent('legacy-m', 3002), [parent('legacy-f', 3001)]),
+    labelSource: 'system', confidence: 'system', birthRecordId: 'r-legacy',
+  });
+  const state = stateOf({ eggs: [legacyActivity] });
+  const derived = deriveEggStoreState(state, [], 'A');
+  expect(derived.state.eggs[0]).toMatchObject({
+    labelSource: 'unknown', confidence: 'unknown', nature: '', body: 'unknown', voice: 'unknown',
+  });
+  expect(derived.state.eggs[0].parents).toBeUndefined();
+  expect(derived.state.eggs[0].birthRecordId).toBeUndefined();
+});
+
+test('RV-162：snapshots=[] + 旧活动蛋 + 用户标另一颗，同步只提交用户标注那颗', () => {
+  const legacyActivity = egg('activity-1', {
+    eggGameId: 3002, kind: 'special', specialCategory: 'activity', provenance: 'unknown',
+    nature: '平和', body: '大块头', voice: '+100', greenNest: true,
+    parents: parentsOf(parent('legacy-m', 3002), [parent('legacy-f', 3001)]),
+    labelSource: 'system', confidence: 'system', birthRecordId: 'r-legacy',
+  });
+  const ordinary = egg('ordinary-1');
+  const derived = deriveEggStoreState(stateOf({ eggs: [legacyActivity, ordinary] }), [], 'A');
+  // 页面读视图时同样自愈（模拟 EggStorePage 的 healAutoLabeledActivityEggs）。
+  const pageState = healAutoLabeledActivityEggs(derived.state);
+  const next = labelEggManually(pageState, 'A', 'ordinary-1', {
+    nature: '平和', body: '大块头', voice: '婉转声',
+  });
+  const actions = labelSyncActions(derived.state, next, 'A');
+  expect(actions.map((item) => item.eggIds)).toEqual([['ordinary-1']]);
+  expect(actions[0].action).toMatchObject({ type: 'label', id: 'ordinary-1' });
+  expect(JSON.stringify(actions)).not.toContain('activity-1');
 });
 
 /* ---------------- 待标注候选配对 ---------------- */

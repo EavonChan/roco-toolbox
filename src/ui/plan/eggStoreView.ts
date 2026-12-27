@@ -4,7 +4,7 @@ import type { SpeciesEntry } from '../../domain/types';
 import { birthLogOf, type BirthRecord } from '../../shared/birthLog';
 import { mergeParentsInfo } from '../../shared/eggParentInfo';
 import { isDemandBody, isDemandVoice, type DemandBody, type DemandVoice } from '../../shared/collectionGroups';
-import { batchLabelScope, inferLabelsFromParents, needsNoPendingLabel, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
+import { batchLabelScope, healAutoLabeledActivityEggs, inferLabelsFromParents, needsNoPendingLabel, pendingLabelEggIds, type ManualLabelInput } from '../../shared/eggLabeling';
 import { isPendingLabelEgg } from '../market/tradable';
 import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { applyCaptureSnapshot, LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
@@ -54,6 +54,9 @@ export function deriveEggStoreState(
   // 必要时才换引用：普通状态保持原引用，避免下游把每次渲染当作新状态（如角色缓存 effect）。
   const compatEggs = state.eggs.map(normalizeKnownEggCompat);
   let next = compatEggs.some((egg, index) => egg !== state.eggs[index]) ? { ...state, eggs: compatEggs } : state;
+  // RV-162：旧规则误标的活动蛋同口径自愈进 base；本机没有有效快照（snapshots=[]）也生效，
+  // 避免页面自愈后的状态与 derive base 不一致，把系统自愈差异当成用户改标同步给服务端。
+  next = healAutoLabeledActivityEggs(next);
   let stale = state.bagSnapshotStale !== undefined;
   let replaced = 0;
   let backfilled = 0;

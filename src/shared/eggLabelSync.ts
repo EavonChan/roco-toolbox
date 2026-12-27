@@ -1,3 +1,4 @@
+import { healAutoLabeledActivityEggs } from './eggLabeling';
 import type { EggWorkflowState, WorkflowEgg } from './eggWorkflow';
 
 /** 一次手动标注需要写回服务端的 action；`eggIds` 用于成功后的 overlay 清理。 */
@@ -56,11 +57,15 @@ export function labelSyncActions(
   next: EggWorkflowState,
   accountId: string,
 ): LabelSyncAction[] {
+  // RV-162：旧活动蛋的系统自愈是展示层归一化，不是用户改标；比较前两边按同一口径自愈，
+  // 避免把「base 未自愈 / next 已自愈」的差异生成 body/voice=unknown 的 label action。
+  const baseHealed = healAutoLabeledActivityEggs(base);
+  const nextHealed = healAutoLabeledActivityEggs(next);
   const beforeById = new Map(
-    base.eggs.filter(egg => egg.accountId === accountId).map(egg => [egg.id, egg] as const),
+    baseHealed.eggs.filter(egg => egg.accountId === accountId).map(egg => [egg.id, egg] as const),
   );
   const changes: Array<{ egg: WorkflowEgg; changed: string[] }> = [];
-  for (const egg of next.eggs) {
+  for (const egg of nextHealed.eggs) {
     if (egg.accountId !== accountId) continue;
     const before = beforeById.get(egg.id);
     if (!before) continue;

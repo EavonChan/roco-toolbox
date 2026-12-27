@@ -166,12 +166,13 @@ export interface AutoLabelResult {
  * 旧规则误标活动/礼包蛋的识别（2026-12-26 用户确认口径）。
  *
  * 只认礼包活动蛋（`kind==='special' && specialCategory==='activity'`）、非 self-bred，
- * 且带旧规则自动写入痕迹（`labelSource==='system'` + 自动 `birthRecordId`）。
+ * 且带旧规则自动写入痕迹（`labelSource==='system'`）；旧规则记录耗尽后多余蛋没有
+ * `birthRecordId` 也按同口径自愈（2026-12-27 RV-163）。
  * 异色蛋 / 自产蛋 / 所有 self-bred 蛋一律不算，避免把真实家园孵出的异色蛋误清。
  */
 export const isAutoMislabeledActivityEgg = (egg: WorkflowEgg): boolean =>
   egg.kind === 'special' && egg.specialCategory === 'activity' &&
-  egg.provenance !== 'self-bred' && egg.labelSource === 'system' && !!egg.birthRecordId;
+  egg.provenance !== 'self-bred' && egg.labelSource === 'system';
 
 /**
  * 旧规则误标活动/礼包蛋的自愈：清掉自动写入的推断值与标注来源，并释放它占用的生蛋记录。
