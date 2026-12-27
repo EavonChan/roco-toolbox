@@ -358,11 +358,19 @@ body {
   color: #ffffff;
 }
 
+.sb-refresh-glyph {
+  display: inline-block;
+  line-height: 1;
+}
+
 .sb-icon-btn.spinning {
-  animation: btnSpin 0.65s linear infinite;
   background: #e0ecff;
   border-color: #60a5fa;
   color: #1d4ed8;
+}
+
+.sb-icon-btn.spinning .sb-refresh-glyph {
+  animation: btnSpin 0.65s linear infinite;
 }
 
 .sb-icon-btn.ok-flash {

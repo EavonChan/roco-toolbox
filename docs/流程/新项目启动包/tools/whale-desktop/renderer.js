@@ -1108,10 +1108,11 @@
     if (!api || typeof api.getBoard !== 'function' || boardRefreshing) return;
     boardRefreshing = true;
     const btn = els.btnBoardRefresh;
+    const glyph = btn ? btn.querySelector('.sb-refresh-glyph') : null;
     if (force && btn) {
       btn.classList.remove('ok-flash');
       btn.classList.add('spinning');
-      btn.textContent = '↻';
+      if (glyph) glyph.textContent = '↻';
     }
     try {
       const data = await api.getBoard({ force });
@@ -1120,16 +1121,16 @@
         playSfx(els.sfxBubbleFlip, 0.45);
         btn.classList.remove('spinning');
         btn.classList.add('ok-flash');
-        btn.textContent = '✓';
+        if (glyph) glyph.textContent = '✓';
         setTimeout(() => {
           btn.classList.remove('ok-flash');
-          btn.textContent = '↻';
+          if (glyph) glyph.textContent = '↻';
         }, 900);
       }
     } catch {
       if (force && btn) {
         btn.classList.remove('spinning');
-        btn.textContent = '↻';
+        if (glyph) glyph.textContent = '↻';
       }
     } finally {
       boardRefreshing = false;
