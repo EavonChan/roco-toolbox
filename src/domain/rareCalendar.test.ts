@@ -13,6 +13,8 @@ import {
   pickedEntryOf,
   worldAccountOf,
 } from './rareCalendar';
+import { rareShinyChainOf, searchRareShinySpecies } from './rareSpeciesSearch';
+import { RARE_SHINY_CHAINS } from '../data/rareShinySpecies';
 
 const pet = (over: Partial<OwnedPet>): OwnedPet => ({
   gameId: 3345,
@@ -163,5 +165,23 @@ describe('rareCalendar 口径', () => {
     expect(merged.find((e) => e.id === 'picked:1')).toMatchObject({ account: '哈基米', catcher: '千度月', kind: '异色', prismColorful: true });
     // 异色不自动入历（未勾选时只剩自动炫彩，此处 0 条）
     expect(mergeRareEvents([snapshot('千度月', [cap])], [])).toEqual([]);
+  });
+
+  test('异色名单搜索：只收官方五季 91 链；「毛豆」同音错字能识别到「帽兜娃娃」并给出整条进化链', () => {
+    expect(RARE_SHINY_CHAINS).toHaveLength(91);
+    expect(RARE_SHINY_CHAINS.flatMap((c) => c.members)).toHaveLength(214);
+    const hits = searchRareShinySpecies('毛豆');
+    expect(hits.length).toBeGreaterThan(0);
+    const cap = hits.find((h) => h.chain.members.some((m) => m.name === '帽兜娃娃'));
+    expect(cap).toBeTruthy();
+    expect(cap!.chain.officialName).toBe('大耳帽兜');
+    expect(cap!.chain.members.map((m) => m.name)).toEqual(['大耳帽兜', '帽兜娃娃', '雪影娃娃', '雪影冰灵']);
+    expect(rareShinyChainOf(3122)?.officialName).toBe('大耳帽兜');
+    // 拼音全拼 / 首字母也能搜
+    expect(searchRareShinySpecies('maodou').some((h) => h.chain.officialName === '大耳帽兜')).toBe(true);
+    expect(searchRareShinySpecies('md')[0]?.chain.members.some((m) => m.name === '帽兜娃娃')).toBe(true);
+    // 不在官方名单里的精灵搜不到（不会把「无异色」的精灵列进来）
+    expect(searchRareShinySpecies('喷火龙')).toEqual([]);
+    expect(searchRareShinySpecies('皮卡丘')).toEqual([]);
   });
 });

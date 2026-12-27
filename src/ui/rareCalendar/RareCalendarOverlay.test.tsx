@@ -108,17 +108,44 @@ describe('珍稀刷新日历（我的页入口卡 + 整屏日历）', () => {
     expect(screen.getByTestId('rare-calendar-card')).toHaveTextContent('2 条幸运');
   });
 
-  test('记录异色 · 手动选日期添加精灵，并可在详情里删除', () => {
+  test('关闭日历：点「收起」退出日历（不退出应用）', () => {
+    render(<RareCalendarSection ctx={makeCtx({ snapshots: SNAPSHOTS })} />);
+    fireEvent.click(screen.getByTestId('rare-calendar-card'));
+    expect(screen.getByTestId('rare-calendar-overlay')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('rare-calendar-close'));
+    expect(screen.queryByTestId('rare-calendar-overlay')).toBeNull();
+  });
+
+  test('手动添加 · 只填日期无时间；只允许异色名单；「毛豆」错字识别帽兜并展示进化链，点选形态才选中', () => {
     render(<RareCalendarSection ctx={makeCtx({ snapshots: SNAPSHOTS })} />);
     fireEvent.click(screen.getByTestId('rare-calendar-card'));
     fireEvent.click(screen.getByTestId('rare-add-open'));
     const sheet = screen.getByTestId('rare-add-sheet');
     fireEvent.click(within(sheet).getByTestId('rare-add-tab-manual'));
-    fireEvent.change(within(sheet).getByTestId('rare-manual-date'), { target: { value: '2026-12-01' } });
+    // 没有时间输入
+    expect(within(sheet).queryByTestId('rare-manual-time')).toBeNull();
+    // 不存在的精灵：没有命中，提交被拦
     fireEvent.change(within(sheet).getByTestId('rare-manual-pet'), { target: { value: '喷火龙' } });
+    expect(within(sheet).getByTestId('rare-species-hits').textContent).toContain('没有匹配的异色精灵');
+    fireEvent.click(within(sheet).getByText('添加到日历'));
+    expect(within(sheet).getByTestId('rare-manual-error').textContent).toContain('请从匹配结果里选择精灵');
+    // 错字同音：毛豆 → 帽兜，跳出整条进化链（不直接关面板）
+    fireEvent.change(within(sheet).getByTestId('rare-manual-pet'), { target: { value: '毛豆' } });
+    const hits = within(sheet).getByTestId('rare-species-hits');
+    expect(hits.textContent).toContain('大耳帽兜');
+    expect(hits.textContent).toContain('帽兜娃娃');
+    expect(hits.textContent).toContain('雪影娃娃');
+    expect(hits.textContent).toContain('雪影冰灵');
+    fireEvent.click(within(sheet).getByTestId('rare-manual-member-3122'));
+    // 选中后仍停留在表单里，显示已选形态的进化链
+    const chain = within(sheet).getByTestId('rare-manual-chain');
+    expect(chain.textContent).toContain('帽兜娃娃');
+    expect(chain.textContent).toContain('大耳帽兜');
+    fireEvent.change(within(sheet).getByTestId('rare-manual-date'), { target: { value: '2026-12-01' } });
     fireEvent.click(within(sheet).getByText('添加到日历'));
     const daySheet = screen.getByTestId('rare-day-sheet');
-    expect(daySheet.textContent).toContain('喷火龙');
+    expect(daySheet.textContent).toContain('帽兜娃娃');
+    expect(daySheet.textContent).toContain('2026-12-01 00:00:00');
     expect(daySheet.textContent).toContain('手动添加');
     fireEvent.click(within(daySheet).getByText('删除'));
     expect(screen.getByTestId('rare-calendar-card')).toHaveTextContent('1 条幸运');

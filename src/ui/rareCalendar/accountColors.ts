@@ -15,11 +15,7 @@ export function accountColor(name: string, accounts: readonly string[]): string 
 
 export function tintOf(hex: string): string {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return '#f1ece2';
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  const mix = (c: number) => Math.round(c * 0.14 + 255 * 0.86);
-  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
+  if (!m) return 'var(--color-surface-sunken)';
+  // 底色随主题：与当前主题的卡面混合（暗色皮肤下不会变成刺眼的浅色块）
+  return `color-mix(in srgb, ${hex} 16%, var(--color-surface))`;
 }
