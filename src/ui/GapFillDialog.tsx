@@ -12,6 +12,7 @@ import { PairingPetCard } from './NestPlanCard';
 import { PetAvatar } from './PetAvatar';
 import { StudStack } from './StudStack';
 import type { StudCandidate } from '../domain/studCandidates';
+import { isEavonOffline } from '../shared/eavonOffline';
 
 /**
  * 「这个缺口怎么补」悬浮窗（2026-11-19 用户口径）。
@@ -181,6 +182,7 @@ function HelpCard({
   onGoMarket?: () => void;
   onPublishDemand?: () => void;
 }) {
+  if (isEavonOffline()) return null;
   if (!onAddToPlan && !onGoMarket && !onPublishDemand) return null;
   return (
     <div
@@ -365,6 +367,7 @@ export function GapFillDialog({
   const missingNote = mother ? '无对应母本' : '无对应种公';
   /** 跨号那截缺的是「别的号也没这条线」，不是「没有母本」，文案要分开写 */
   const transferMissingNote = mother ? '别的号也没有过线的配法' : '别的号也没有这一格的线';
+  const offline = isEavonOffline();
 
   return (
     <div
@@ -416,13 +419,17 @@ export function GapFillDialog({
                 candidates={studCandidates}
                 onSelect={onSelectStud}
                 aside={
-                  <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} onPublishDemand={onPublishDemand} />
+                  offline ? undefined : (
+                    <HelpCard onAddToPlan={onAddToPlan} onGoMarket={onGoMarket} onPublishDemand={onPublishDemand} />
+                  )
                 }
               />
             </div>
           ) : (
           <div
-            className="mt-2 grid grid-cols-[calc(50%_-_10px)_112px] justify-center gap-2"
+            className={`mt-2 grid justify-center gap-2 ${
+              offline ? 'grid-cols-[calc(50%_-_10px)]' : 'grid-cols-[calc(50%_-_10px)_112px]'
+            }`}
             data-testid="gap-top-row"
           >
             <TargetCard target={target} />

@@ -50,6 +50,7 @@ import { useLandscape } from './ui/useWideLandscape';
 import { useTabViewTracking } from './ui/useTabViewTracking';
 import { SnapshotRefreshNotice } from './ui/SnapshotRefreshNotice';
 import { cleanupLegacyGroupStorage } from './ui/groupsLegacyCleanup';
+import { isEavonOffline } from './shared/eavonOffline';
 
 /**
  * 页面级错误边界的兜底文案用页面名（2026-11-29 摘取 friend PR #24）。
@@ -102,9 +103,15 @@ export function navDirection(prev: AppPage, next: AppPage): NavDirection {
   return from >= 0 && to >= 0 && to < from ? 'backward' : 'forward';
 }
 
+/** 离线自持包没有换蛋页与集市：任何要落到 groups 的导航统一回看板。 */
+function withoutOfflineGroups(next: AppNavigation): AppNavigation {
+  if (!isEavonOffline() || next.page !== 'groups') return next;
+  return { ...next, page: 'dashboard', eggStockFromProfile: false, marketView: null };
+}
+
 export default function App() {
   const [navigation, setNavigation] = useState<AppNavigation>(() =>
-    initialNavigation(readLastTab(), readSwapMainView()),
+    withoutOfflineGroups(initialNavigation(readLastTab(), readSwapMainView())),
   );
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
@@ -136,13 +143,13 @@ export default function App() {
     // 普通私有同步不锁导航（2026-10-24）。
     if (getImportOutcome().local === 'importing' && intent.type !== 'consume-focus') return;
     const current = navigationRef.current;
-    const next = resolveNavigation(current, intent);
+    const next = withoutOfflineGroups(resolveNavigation(current, intent));
     // 进二级分区前记住当前滚动位置；返回首页时由下面的 useLayoutEffect 消费（2026-11-28 FX1）
     const remembered = rememberProfileScroll(current, next, window.scrollY ?? 0);
     if (remembered != null) profileScrollY.current = remembered;
     // 记下的位置只在「回到我的首页」那次跳转里有效；去了别处就作废
     else if (!(next.page === 'profile' && next.profileSection === 'data')) profileScrollY.current = null;
-    setNavigation((latest) => resolveNavigation(latest, intent));
+    setNavigation((latest) => withoutOfflineGroups(resolveNavigation(latest, intent)));
   }, []);
   const openAcceptanceTarget = useCallback((nav: AcceptanceNav) => {
     if (nav.page === 'profile') {
@@ -175,7 +182,9 @@ export default function App() {
   // 点击涟漪等全站级动效（按组件开关实时生效）。
   useGlobalMotionEffects();
   // 「附近」不再是独立页签：它挂在「我的 · 游戏数据」下，顶栏高亮算作「我的」。
-  const activeTab = navigation.page === 'nearby' ? 'profile' : navigation.page;
+  const offline = isEavonOffline();
+  const page: AppPage = offline && navigation.page === 'groups' ? 'dashboard' : navigation.page;
+  const activeTab = page === 'nearby' ? 'profile' : page;
   /** 手动刷新按钮的忙碌态（真正刷新会让页面重载，这里只防连点） */
   const [refreshing, setRefreshing] = useState(false);
   const { snapshots, loaded, refreshError, refreshedAt } = useSnapshots();
@@ -222,6 +231,7 @@ export default function App() {
    */
   const [tour, setTour] = useState<TourSegment | null>(() => {
     migrateLegacyTourSeen();
+    if (isEavonOffline()) return null;
     // 测试站（以及带「跳过引导」参数的预览）不自动弹，但顶部「教程」仍可手动重播
     if (tourSuppressed()) return null;
     return startTourPending() ? 'start' : null;
@@ -231,11 +241,13 @@ export default function App() {
     setTour(null);
   };
   const replayTour = () => {
+    if (isEavonOffline()) return;
     // 引导进行中点赞「教程」：先按已看结束当前这段，再重播当前页，避免两层浮层
     if (tour) markSegmentSeen(tour);
     setTour(segmentOfPage(navigation.page));
   };
   const startTour = () => {
+    if (isEavonOffline()) return;
     if (tour) markSegmentSeen(tour);
     setTour('start');
   };
@@ -246,6 +258,7 @@ export default function App() {
     const page = navigation.page;
     if (tourPageRef.current === page) return;
     tourPageRef.current = page;
+    if (isEavonOffline()) return;
     if (tour) return;
     if (tourSuppressed()) return;
     const segment = segmentOfPage(page);
@@ -342,7 +355,7 @@ export default function App() {
             >
               {refreshing ? '刷新中…' : '刷新'}
             </button>
-            <button
+            {offline ? null : <button
               type="button"
               onClick={replayTour}
               data-testid="guide-open"
@@ -350,7 +363,7 @@ export default function App() {
               className="min-h-[30px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-500"
             >
               教程
-            </button>
+            </button>}
           </div>
         </header>
         <TabNav active={activeTab} onChange={(page) => navigate({ type: 'tab', page })} />
@@ -374,7 +387,7 @@ export default function App() {
             ) : navigation.page === 'home' ? (
               <LazyHomeLand
                 onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
-                onGoAccount={() => navigate({ type: 'open-profile', section: 'identity' })}
+                onGoAccount={offline ? undefined : () => navigate({ type: 'open-profile', section: 'identity' })}
               />
             ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
               <LazyProfile
@@ -383,7 +396,7 @@ export default function App() {
                 onNavigate={navigate}
                 onStartTour={startTour}
               />
-            ) : navigation.page === 'groups' ? (
+            ) : navigation.page === 'groups' && !offline ? (
               <LazyCollectionGroups
                 onNavigate={navigate}
                 marketView={navigation.marketView}
@@ -402,7 +415,7 @@ export default function App() {
                 onNavigate={navigate}
                 expandedGroupId={expandedGroupId}
                 onToggleGroup={setExpandedGroupId}
-                tourActive={Boolean(tour)}
+                tourActive={Boolean(tour) && !offline}
               />
             )}
           </Suspense>
@@ -410,7 +423,7 @@ export default function App() {
       </PageErrorBoundary>
       {changelog.length > 0 ? <ChangelogModal entries={changelog} onClose={closeChangelog} /> : null}
       {/* 首启自动走「先导入一次」主线；其余分段在第一次进入对应页时弹，顶部「教程」重播当前页 */}
-      {tour ? (
+      {tour && !offline ? (
         <TourOverlay
           key={tour}
           steps={TOUR_SEGMENTS[tour]}

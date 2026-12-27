@@ -229,7 +229,8 @@ async function openShelf(): Promise<void> {
   presetFirstRunSeen();
   window.localStorage.setItem('roco.lastTab', 'swap');
   render(<App />);
-  fireEvent.click(await screen.findByTestId('egg-hub-entry-shelf'));
+  // 首次进入会冷加载换蛋页懒加载块，Windows/CI 上可能超过 findBy 默认的 1s。
+  fireEvent.click(await screen.findByTestId('egg-hub-entry-shelf', {}, { timeout: 5000 }));
   await screen.findByTestId('shelf-sub-tabs');
 }
 

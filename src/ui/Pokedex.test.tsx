@@ -856,7 +856,8 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
     const skillsPanel = await within(detail).findByTestId('pokedex-skills-panel');
     expect(within(detail).getByTestId('identity-name')).toHaveTextContent('喵喵');
     expect(within(detail).queryByTestId('pokedex-detail-stats')).toBeNull();
-    const trait = await within(skillsPanel).findByTestId('pokedex-trait-card');
+    // 技能数据按需动态加载；全量并发下首次 import/转换可能超过 findBy 默认的 1s。
+    const trait = await within(skillsPanel).findByTestId('pokedex-trait-card', {}, { timeout: 5000 });
     expect(within(skillsPanel).getByTestId('pokedex-detail-trait')).not.toHaveTextContent('特性');
     const directIcon = (file: string) => {
       const url = (skillIcons as Record<string, string>)[file];
@@ -990,7 +991,7 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
     expect(within(detail).queryByTestId('pokedex-detail-stats')).toBeNull();
     expect(within(detail).queryByTestId('pokedex-stats-total')).toBeNull();
     expect(within(detail).queryByTestId('pokedex-go-nest')).toBeNull();
-    await within(skillsPanel).findByTestId('pokedex-trait-card');
+    await within(skillsPanel).findByTestId('pokedex-trait-card', {}, { timeout: 5000 });
     expect(within(skillsPanel).getByTestId('pokedex-trait-name')).toHaveTextContent('氧循环');
     // 技能来源分组：全部 → 自学 → 技能石 → 血脉，列表随分组切换
     const group = (key: string) => within(skillsPanel).getByTestId(`pokedex-skill-group-${key}`);
@@ -1228,7 +1229,7 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
     expect(skillsPanel).toHaveAttribute('role', 'tabpanel');
     expect(skillsPanel).toHaveAttribute('aria-labelledby', 'pokedex-detail-tab-skills');
     expect(skillsPanel).toHaveTextContent('技能');
-    const trait = await within(skillsPanel).findByTestId('pokedex-trait-card');
+    const trait = await within(skillsPanel).findByTestId('pokedex-trait-card', {}, { timeout: 5000 });
     expect(within(skillsPanel).getByTestId('pokedex-detail-trait')).not.toHaveTextContent('特性');
     expect(within(trait).getByTestId('pokedex-trait-name')).toHaveTextContent('最好的伙伴');
     expect(within(trait).getByTestId('pokedex-trait-desc')).toHaveTextContent(

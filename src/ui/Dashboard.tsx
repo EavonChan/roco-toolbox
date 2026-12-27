@@ -56,6 +56,7 @@ import { STUDIO } from './studioSkin';
 import { setMarketIntent } from './market/marketIntent';
 import { gapMarketIntentOf } from './market/gapMarketIntent';
 import { setDemandDraftIntent } from './market/demandDraftIntent';
+import { isEavonOffline } from '../shared/eavonOffline';
 
 export interface DashboardProps {
   /** 统一导航入口（2026-10-24）：看板只发意图，不直接改别页状态 */
@@ -840,14 +841,19 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         onClose={() => setGapDialog(null)}
         eyebrow={gapDialog?.eyebrow}
         targetReady={selectedGrade != null}
-        onGoMarket={() => {
-          const target = gapDialog?.target;
-          setGapDialog(null);
-          if (target) setMarketIntent(gapMarketIntentOf(target));
-          onNavigate({ type: 'open-market', view: 'browse' });
-        }}
+        // 离线自持包没有换蛋页 / 集市：不传 onGoMarket，GapFillDialog 会隐藏集市按钮。
+        onGoMarket={
+          isEavonOffline()
+            ? undefined
+            : () => {
+                const target = gapDialog?.target;
+                setGapDialog(null);
+                if (target) setMarketIntent(gapMarketIntentOf(target));
+                onNavigate({ type: 'open-market', view: 'browse' });
+              }
+        }
         onPublishDemand={
-          gapDialog?.target.gameId != null
+          !isEavonOffline() && gapDialog?.target.gameId != null
             ? () => {
                 const target = gapDialog.target;
                 if (target.gameId == null) return;

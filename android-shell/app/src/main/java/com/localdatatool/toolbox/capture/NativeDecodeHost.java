@@ -255,6 +255,8 @@ public final class NativeDecodeHost {
             settings.setJavaScriptEnabled(true);
             // 网页的筛选 / 蹲守名单 / 悬浮窗开关都存在 localStorage：解码页要读到同一份配置
             settings.setDomStorageEnabled(true);
+            // SHELLSCALE：文字不跟随系统字体大小（密度基准由 MainActivity 全局锁）
+            settings.setTextZoom(100);
             view.setBackgroundColor(Color.TRANSPARENT);
             if (Build.VERSION.SDK_INT >= 26) {
                 // 后台也保持 IMPORTANT：系统内存紧张（游戏在前台）时不优先压缩这个渲染进程
@@ -510,9 +512,14 @@ public final class NativeDecodeHost {
      */
     private WebResourceResponse serveSoakAsset(Uri uri) {
         String host = uri.getHost();
-        String scheme = uri.getScheme();
-        if (host == null || !"https".equals(scheme)
-            || !origin.equals("https://" + host)) return null;
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        int port = uri.getPort();
+        boolean defaultPort = port == -1
+            || ("https".equals(scheme) && port == 443)
+            || ("http".equals(scheme) && port == 80);
+        String pageOrigin = host == null ? "" : scheme + "://" + host + (defaultPort ? "" : ":" + port);
+        if (host == null || !("https".equals(scheme) || "http".equals(scheme))
+            || !origin.equals(pageOrigin)) return null;
         String path = uri.getPath();
         if (path == null || path.isEmpty() || "/".equals(path)) path = "/index.html";
         if (path.endsWith("/")) path += "index.html";

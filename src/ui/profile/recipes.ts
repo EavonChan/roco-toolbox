@@ -4,6 +4,7 @@ import { IdentitySection } from './sections/IdentitySection';
 import { RareCalendarSection } from './sections/RareCalendarSection';
 import { SettingsSection } from './sections/SettingsSection';
 import type { SectionDef } from './types';
+import { isEavonOffline } from '../../shared/eavonOffline';
 
 /**
  * 「我的」页配方（2026-11-29 我的页 Phase 1.5：按确认过的原型 v2 逐块对齐）。
@@ -66,6 +67,17 @@ export const PROFILE_CARDS_V3: SectionDef[] = [
 
 /** 线上使用哪份配方。 */
 export const PROFILE_ACTIVE: SectionDef[] = PROFILE_CARDS_V3;
+
+/**
+ * 离线自持包（VITE_EAVON_OFFLINE=1）过滤：隐藏「常用入口」四卡
+ * （我的蛋仓 / 我的积分 / 我的货架 / 我的订单都会把用户带进换蛋页或在线积分 / 「登录后查看」），
+ * 以及依赖在线数据的珍稀刷新日历入口。其它构建原样返回同一份配方；调用时读 flag，便于测试 stubEnv 后生效。
+ */
+export function profileRecipeFor(recipe: readonly SectionDef[]): readonly SectionDef[] {
+  return isEavonOffline()
+    ? recipe.filter((section) => section.id !== QUICK_ENTRIES.id && section.id !== RARE_CALENDAR.id)
+    : recipe;
+}
 
 export type SectionId = (typeof PROFILE_ACTIVE)[number]['id'];
 
