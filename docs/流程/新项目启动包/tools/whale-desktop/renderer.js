@@ -29,12 +29,19 @@
     btnSessionMode: $('btnSessionMode'),
     bfDoneCard: $('bfDoneCard'),
     bfDone: $('bfDone'),
+    bfDoneSub: $('bfDoneSub'),
     bfAheadCard: $('bfAheadCard'),
     bfAhead: $('bfAhead'),
     bfAheadSub: $('bfAheadSub'),
     bfCost: $('bfCost'),
     bfDay: $('bfDay'),
     bfRoleList: $('bfRoleList'),
+    bfHistSec: $('bfHistSec'),
+    bfHistToggle: $('bfHistToggle'),
+    bfHistBadge: $('bfHistBadge'),
+    bfHistWrap: $('bfHistWrap'),
+    bfHistList: $('bfHistList'),
+    bfHistAllBtn: $('bfHistAllBtn'),
     sbDecDot: $('sbDecDot'),
     sbBalanceTotal: $('sbBalanceTotal'),
     sbBalanceBar: $('sbBalanceBar'),
@@ -296,6 +303,7 @@
   let boardOpen = false;
   let boardTab = 'workers';
   let relTeamExpanded = false;
+  let bfHistExpanded = false;
   let boardRefreshing = false;
   let latestReleaseCopyCmd = '';
   let latestReleaseBtnLabel = '复制发版口令';
@@ -1002,10 +1010,46 @@
       els.relTeamList.appendChild(row);
     }
 
-    // 3. 渲染「战报」标签页（按角色分块，与发版单数量口径完全对齐）
-    els.bfDone.textContent = grandTotal + ' 项';
+    // 3. 渲染「战报」标签页（严格按今日日期汇总，确保顶部「今日交付」与下方各角色今日条数 100% 一致）
+    const todayKey = dailyBrief.day || new Date().toLocaleDateString('sv-SE');
+    els.bfDay.textContent = todayKey;
+
+    els.bfRoleList.textContent = '';
+    const roleBlocks = [];
+    const pickTodayItems = (entry) => {
+      if (!entry) return [];
+      const arr = Array.isArray(entry.items) ? entry.items : [];
+      return arr
+        .filter((it) => it && typeof it === 'object' && it.day === todayKey)
+        .map((it) => String(it.text || '').trim())
+        .filter(Boolean);
+    };
+
+    const leadTodayItems = pickTodayItems(leadStats);
+    if (leadTodayItems.length) {
+      roleBlocks.push({ agent: LEAD_AGENT, isLead: true, items: leadTodayItems });
+    }
+    const workerBlocks = [];
+    const idleNames = [];
+    for (const w of WORKERS) {
+      const items = pickTodayItems(workerStats[w.slot]);
+      if (items.length) {
+        workerBlocks.push({ agent: w, isLead: false, items });
+      } else {
+        idleNames.push(w.name);
+      }
+    }
+    workerBlocks.sort((a, b) => b.items.length - a.items.length);
+    roleBlocks.push(...workerBlocks);
+
+    const todayTotal = roleBlocks.reduce((sum, blk) => sum + blk.items.length, 0);
+    els.bfDone.textContent = todayTotal + ' 项';
+    if (els.bfDoneSub) {
+      els.bfDoneSub.textContent = grandTotal > todayTotal ? `累计 ${grandTotal} 项` : '';
+    }
     if (els.bfDoneCard) {
-      els.bfDoneCard.title = `小助手交付 ${delegatedDone} 项 + 星星亲手 ${leadDone} 项（派活率 ${delegateRate}%）`;
+      els.bfDoneCard.classList.toggle('clickable', grandTotal > todayTotal);
+      els.bfDoneCard.title = `今日（${todayKey}）交付 ${todayTotal} 项 · 累计共 ${grandTotal} 项（点击查看历史交付与档案）`;
     }
     if (manifestTotal > 0) {
       els.bfAhead.textContent = manifestTotal + ' 项功能';
@@ -1024,39 +1068,6 @@
     }
     const t = data.today;
     els.bfCost.textContent = t ? ('$' + Number(t.costUsd || 0).toFixed(2)) : '$--';
-    const todayKey = dailyBrief.day || new Date().toLocaleDateString('sv-SE');
-    els.bfDay.textContent = todayKey;
-
-    els.bfRoleList.textContent = '';
-    const roleBlocks = [];
-    const pickItems = (entry) => {
-      if (!entry) return [];
-      const arr = Array.isArray(entry.items) ? entry.items : [];
-      const todayOnes = arr
-        .filter((it) => !it.day || it.day === todayKey)
-        .map((it) => (typeof it === 'string' ? it : String(it.text || '').trim()))
-        .filter(Boolean);
-      if (todayOnes.length) return todayOnes;
-      if (entry.lastTask) return [String(entry.lastTask)];
-      return [];
-    };
-
-    const leadTodayItems = pickItems(leadStats);
-    if (leadTodayItems.length) {
-      roleBlocks.push({ agent: LEAD_AGENT, isLead: true, items: leadTodayItems });
-    }
-    const workerBlocks = [];
-    const idleNames = [];
-    for (const w of WORKERS) {
-      const items = pickItems(workerStats[w.slot]);
-      if (items.length) {
-        workerBlocks.push({ agent: w, isLead: false, items });
-      } else {
-        idleNames.push(w.name);
-      }
-    }
-    workerBlocks.sort((a, b) => b.items.length - a.items.length);
-    roleBlocks.push(...workerBlocks);
 
     if (roleBlocks.length) {
       for (const blk of roleBlocks) {
@@ -1113,31 +1124,82 @@
         : '全员 7 人今天都有战果，干得漂亮~';
       els.bfRoleList.appendChild(note);
     } else {
-      // 兜底：尚无角色账本时，展示清洗后的今日提交（去掉 SHA 和英文前缀）
-      const commits = Array.isArray(dailyBrief.commits) ? dailyBrief.commits : [];
-      if (!commits.length) {
-        const e = document.createElement('div');
-        e.className = 'sb-empty';
-        e.textContent = '今天还没有新的交付记录~';
-        els.bfRoleList.appendChild(e);
-      } else {
-        const card = document.createElement('div');
-        card.className = 'bf-role-card';
-        const ul = document.createElement('ul');
-        ul.className = 'bf-role-items';
-        for (const c of commits.slice(0, 10)) {
-          const li = document.createElement('li');
-          li.className = 'bf-role-item';
-          const dot = document.createElement('span');
-          dot.className = 'bf-role-dot';
-          const sp = document.createElement('span');
-          sp.textContent = String(c.msg || '').replace(/^[a-z]+(?:\([^)]*\))?:\s*/i, '');
-          li.appendChild(dot);
-          li.appendChild(sp);
-          ul.appendChild(li);
+      const e = document.createElement('div');
+      e.className = 'sb-empty';
+      e.textContent = '今天还没有新的角色交付记录，可展开下方查看历史交付与档案~';
+      els.bfRoleList.appendChild(e);
+    }
+
+    // 3b. 历史交付摘要（按日聚合，仅展示简短汇总 + 「查看详情 ↗」链接）
+    if (els.bfHistList && els.bfHistBadge && els.bfHistWrap) {
+      const histByDay = new Map();
+      const collectPast = (name, entry) => {
+        if (!entry || !Array.isArray(entry.items)) return;
+        for (const it of entry.items) {
+          if (!it || typeof it !== 'object' || !it.day || it.day === todayKey) continue;
+          const day = String(it.day);
+          if (!histByDay.has(day)) histByDay.set(day, { total: 0, byRole: new Map() });
+          const rec = histByDay.get(day);
+          rec.total += 1;
+          rec.byRole.set(name, (rec.byRole.get(name) || 0) + 1);
         }
-        card.appendChild(ul);
-        els.bfRoleList.appendChild(card);
+      };
+      collectPast(LEAD_AGENT.name, leadStats);
+      for (const w of WORKERS) collectPast(w.name, workerStats[w.slot]);
+
+      const pastDays = [...histByDay.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+      els.bfHistBadge.textContent = (pastDays.length ? `近 ${pastDays.length} 天` : '档案库') + (bfHistExpanded ? ' ▾' : ' ▸');
+      els.bfHistWrap.classList.toggle('hidden', !bfHistExpanded);
+      els.bfHistList.textContent = '';
+
+      if (pastDays.length) {
+        for (const [day, rec] of pastDays.slice(0, 7)) {
+          const row = document.createElement('div');
+          row.className = 'bf-hist-row';
+
+          const top = document.createElement('div');
+          top.className = 'bf-hist-top';
+          const left = document.createElement('span');
+          left.className = 'bf-hist-left';
+          const dEl = document.createElement('span');
+          dEl.className = 'bf-hist-day';
+          dEl.textContent = day;
+          const cEl = document.createElement('span');
+          cEl.className = 'bf-hist-cnt';
+          cEl.textContent = `共 ${rec.total} 项`;
+          left.appendChild(dEl);
+          left.appendChild(cEl);
+
+          const link = document.createElement('button');
+          link.type = 'button';
+          link.className = 'bf-hist-link';
+          link.textContent = '查看详情 ↗';
+          link.addEventListener('click', () => {
+            if (window.whale && window.whale.openHistoryDetail) {
+              window.whale.openHistoryDetail(day);
+            }
+          });
+
+          top.appendChild(left);
+          top.appendChild(link);
+          row.appendChild(top);
+
+          const roleParts = [...rec.byRole.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .map(([n, c]) => `${n} ${c}`);
+          const sumEl = document.createElement('div');
+          sumEl.className = 'bf-hist-summary';
+          sumEl.textContent = roleParts.join(' · ');
+          sumEl.title = roleParts.join(' · ');
+          row.appendChild(sumEl);
+
+          els.bfHistList.appendChild(row);
+        }
+      } else {
+        const em = document.createElement('div');
+        em.className = 'sb-empty';
+        em.textContent = '暂无更早的按日交付汇总，可直接点下方翻阅历史档案中心~';
+        els.bfHistList.appendChild(em);
       }
     }
 
@@ -1568,14 +1630,14 @@
           useWorkAvatar: true,
         });
         pool.push({
-          text: '有 ' + occ.length + ' 位小助手正在奋力干活，我先帮老板监工~',
+          text: '有 ' + occ.length + ' 位小助手正在奋力干活，我先帮团长监工~',
           agents: [LEAD_AGENT],
           tag: LEAD_AGENT.name + ' ✦',
           tagTone: 'lead',
           useWorkAvatar: true,
         });
       } else {
-        pool.push({ text: '6 位小助手排排坐全在摸鱼中~ 老板不给她们找点活吗？', agents: [LEAD_AGENT], tag: LEAD_AGENT.name + ' ✦', tagTone: 'lead', useWorkAvatar: false });
+        pool.push({ text: '6 位小助手排排坐全在摸鱼中~ 团长不给她们找点活吗？', agents: [LEAD_AGENT], tag: LEAD_AGENT.name + ' ✦', tagTone: 'lead', useWorkAvatar: false });
       }
     }
     if (stats) {
@@ -1724,6 +1786,26 @@
     els.relTeamToggle.addEventListener('click', () => {
       relTeamExpanded = !relTeamExpanded;
       if (lastBoardData) renderBoard(lastBoardData);
+    });
+  }
+  if (els.bfHistToggle) {
+    els.bfHistToggle.addEventListener('click', () => {
+      bfHistExpanded = !bfHistExpanded;
+      if (lastBoardData) renderBoard(lastBoardData);
+    });
+  }
+  if (els.bfDoneCard) {
+    els.bfDoneCard.addEventListener('click', () => {
+      bfHistExpanded = true;
+      if (lastBoardData) renderBoard(lastBoardData);
+      if (els.bfHistSec) els.bfHistSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+  if (els.bfHistAllBtn) {
+    els.bfHistAllBtn.addEventListener('click', () => {
+      if (window.whale && window.whale.openHistoryDetail) {
+        window.whale.openHistoryDetail('all');
+      }
     });
   }
   if (els.btnCopyRelease) {
