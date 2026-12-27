@@ -1,6 +1,7 @@
 import petsRaw from '../../data/pets.json';
 import { allNatureNames, eggGroupNames, species } from '../data/catalog';
 import type { OwnedPet, SpeciesEntry } from './types';
+import { groupSpeciesFamilies } from './speciesFamily';
 
 /** 图鉴条目里的六维（与 species.stats 同键）。 */
 export interface PokedexStats {
@@ -391,6 +392,26 @@ export function getPokedexEntries(): PokedexEntry[] {
 /** 674 个形态条目（按编号升序）。 */
 export const POKEDEX_ENTRIES: PokedexEntry[] = getPokedexEntries();
 
+/** 每个图鉴条目所属家族（同 evolutionId / eggGameId）的全部名称、形态、官方名、编号文本。 */
+let cachedFamilySearchText: Map<string, string> | null = null;
+function getFamilySearchTextByKey(): Map<string, string> {
+  if (cachedFamilySearchText !== null) return cachedFamilySearchText;
+  const map = new Map<string, string>();
+  for (const family of groupSpeciesFamilies(species)) {
+    const tokens = new Set<string>();
+    for (const member of family) {
+      if (member.name) tokens.add(member.name);
+      if (member.form) tokens.add(member.form);
+      if (member.officialName) tokens.add(member.officialName);
+      if (member.number) tokens.add(member.number);
+    }
+    const text = [...tokens].join(' ').toLowerCase();
+    for (const member of family) map.set(member.key, text);
+  }
+  cachedFamilySearchText = map;
+  return map;
+}
+
 /** 系别单选选项：去重并保持数据首次出现顺序。 */
 export const POKEDEX_TYPES: string[] = [...new Set(POKEDEX_ENTRIES.flatMap((entry) => entry.types))];
 
@@ -465,17 +486,26 @@ export function ownedCountsByEntry(
   return counts;
 }
 
-/** 图鉴筛选：搜索词（名称/形态/官方名/编号，去首尾空格、忽略大小写）+ 各条件 AND。 */
+/**
+ * 图鉴筛选：搜索词（按同进化链/同蛋家族聚合的名称/形态/官方名/编号，去首尾空格、忽略大小写）
+ * + 各条件 AND。
+ */
 export function filterPokedex(
   entries: readonly PokedexEntry[],
   filters: PokedexFilters,
   ownedCount: (key: string) => number,
 ): PokedexEntry[] {
   const query = filters.query.trim().toLowerCase();
+  const familyTextByKey = query ? getFamilySearchTextByKey() : null;
   return entries.filter((entry) => {
     if (query) {
-      const haystacks = [entry.name, entry.form, entry.officialName, entry.number];
-      if (!haystacks.some((value) => value.toLowerCase().includes(query))) return false;
+      const familyText = familyTextByKey?.get(entry.key);
+      if (familyText !== undefined) {
+        if (!familyText.includes(query)) return false;
+      } else {
+        const haystacks = [entry.name, entry.form, entry.officialName, entry.number];
+        if (!haystacks.some((value) => value.toLowerCase().includes(query))) return false;
+      }
     }
     if (filters.type !== null && !entry.types.includes(filters.type)) return false;
     if (filters.eggGroup !== null && !entry.eggGroups.includes(filters.eggGroup)) return false;

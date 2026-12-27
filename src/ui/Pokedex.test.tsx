@@ -211,9 +211,9 @@ describe('S0 无数据 / 空输入 / 空结果', () => {
     typeQuery('喵');
     expect(search()).toHaveValue('喵');
     expect(screen.getByTestId('pokedex-search-clear')).toBeTruthy();
-    expect(doneText()).toBe('查看 5 条结果');
+    expect(doneText()).toBe('查看 14 条结果');
     doneFilterPage();
-    expect(cards()).toHaveLength(5);
+    expect(cards()).toHaveLength(14);
     openFilterPage();
     fireEvent.click(screen.getByTestId('pokedex-search-clear'));
     expect(search()).toHaveValue('');
@@ -431,29 +431,73 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
     expect(cards()).toHaveLength(48);
   });
 
-  test('S1-2 搜索 喵：命中 5 条（名称/形态/官方名），按编号排序', () => {
+  test('S1-2 搜索 喵：按同链家族命中 14 条，按编号排序', () => {
     setup();
     typeQuery('喵');
-    expect(doneText()).toBe('查看 5 条结果');
+    expect(doneText()).toBe('查看 14 条结果');
     doneFilterPage();
-    expect(cards()).toHaveLength(5);
-    expect(cardKeys()).toEqual(['pet_000001', 'pet_000715', 'pet_000022', 'pet_000716', 'pet_000372']);
-    for (const item of cards()) {
-      expect(item.textContent).toContain('喵');
-    }
-    // 化蝶 是通过形态「喵喵的样子」命中的
+    expect(cards()).toHaveLength(14);
+    expect(cardKeys()).toEqual([
+      'pet_000001',
+      'pet_000715',
+      'pet_000022',
+      'pet_000716',
+      'pet_000007',
+      'pet_000717',
+      'pet_000536',
+      'pet_000593',
+      'pet_000122',
+      'pet_000123',
+      'pet_000124',
+      'pet_000371',
+      'pet_000372',
+      'pet_000373',
+    ]);
+    // 同进化链的魔力猫与化蝶家族也随「喵」命中
+    expect(card('pet_000007')).toHaveTextContent('魔力猫');
     expect(card('pet_000372')).toHaveTextContent('化蝶');
     expect(card('pet_000372')).toHaveTextContent('喵喵的样子');
   });
 
-  test('S1-3 搜索编号 002 命中编号为 002 的两个喵喵形态', () => {
+  test('S1-3 搜索编号 002 命中同家族编号 002~004 的 8 个形态', () => {
     setup();
     typeQuery('002');
-    expect(doneText()).toBe('查看 2 条结果');
+    expect(doneText()).toBe('查看 8 条结果');
     doneFilterPage();
-    expect(cardKeys()).toEqual(['pet_000001', 'pet_000715']);
+    expect(cardKeys()).toEqual([
+      'pet_000001',
+      'pet_000715',
+      'pet_000022',
+      'pet_000716',
+      'pet_000007',
+      'pet_000717',
+      'pet_000536',
+      'pet_000593',
+    ]);
     expect(card('pet_000001')).toHaveTextContent('喵喵');
     expect(card('pet_000001')).toHaveTextContent('No.002');
+  });
+
+  test('S1-3b 搜索加油蟹/加油海葵/抹茶布丁：同蛋家族形态全部命中', () => {
+    setup();
+    typeQuery('加油蟹');
+    expect(doneText()).toBe('查看 3 条结果');
+    doneFilterPage();
+    expect(cardKeys()).toEqual(['pet_000486', 'pet_000487', 'pet_000514']);
+    expect(card('pet_000486')).toHaveTextContent('加油海葵');
+    expect(card('pet_000487')).toHaveTextContent('加油蟹');
+    expect(card('pet_000514')).toHaveTextContent('加油蟹');
+
+    typeQuery('加油海葵');
+    expect(doneText()).toBe('查看 3 条结果');
+    doneFilterPage();
+    expect(cardKeys()).toEqual(['pet_000486', 'pet_000487', 'pet_000514']);
+
+    typeQuery('抹茶布丁');
+    expect(doneText()).toBe('查看 4 条结果');
+    doneFilterPage();
+    expect(cardKeys()).toEqual(['pet_000107', 'pet_000413', 'pet_000414', 'pet_000415']);
+    expect(card('pet_000107')).toHaveTextContent('果冻');
   });
 
   test('S1-4 系别瓦片单选 草系：浮窗选项去「系」带图标；95 条（首屏 48 + 剩余 47），全部卡片含草系；切回全部恢复 626', () => {
@@ -800,9 +844,9 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
     expect(screen.getByTestId('pokedex-attribution')).toHaveTextContent('CC BY-SA 4.0');
     // 筛选变化重置到首屏 48
     typeQuery('喵');
-    expect(doneText()).toBe('查看 5 条结果');
+    expect(doneText()).toBe('查看 14 条结果');
     doneFilterPage();
-    expect(cards()).toHaveLength(5);
+    expect(cards()).toHaveLength(14);
     openFilterPage();
     fireEvent.click(screen.getByTestId('pokedex-search-clear'));
     doneFilterPage();
@@ -1279,22 +1323,33 @@ describe('形态折叠（同编号只留当前筛选结果的第一项）', () =
     expect(screen.queryByTestId('pokedex-load-more')).toBeNull();
   });
 
-  test('S1-23 折叠状态下搜索仍命中异形态：搜「圣光迪莫」显示 pet_000558，可折叠数归零', () => {
+  test('S1-23 折叠状态下搜「圣光迪莫」命中同链整族 5 条，折叠只留该编号第一条并显示可折叠 4', () => {
     setup();
     fireEvent.click(screen.getByTestId('pokedex-forms-toggle'));
     typeQuery('圣光迪莫');
+    expect(defaultFiltered({ query: '圣光迪莫' })).toHaveLength(5);
+    // 折叠只作用于展示数量：同编号 5 条折叠后剩 1 条
     expect(doneText()).toBe('查看 1 条结果');
     doneFilterPage();
     let toggle = screen.getByTestId('pokedex-forms-toggle');
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(toggle).toHaveTextContent('展开其他形态');
+    expect(toggle).toHaveTextContent('（4）');
     expect(toggle).not.toHaveTextContent('178');
     expect(cards()).toHaveLength(1);
-    expect(card('pet_000558')).toHaveTextContent('圣光迪莫');
-    expect(card('pet_000558')).toHaveTextContent('光系');
+    expect(card('pet_000004')).toHaveTextContent('迪莫');
+    expect(screen.queryByTestId('pokedex-card-pet_000558')).toBeNull();
     expect(screen.queryByTestId('pokedex-load-more')).toBeNull();
 
-    // 搜「迪莫」：领域命中 5 条（迪莫 + 4 首领形态）→ 折叠后只剩原始顺序第一条 迪莫
+    // 展开后可看到被搜索命中的异形态「圣光迪莫」
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(cards()).toHaveLength(5);
+    expect(card('pet_000558')).toHaveTextContent('圣光迪莫');
+    expect(card('pet_000558')).toHaveTextContent('光系');
+
+    // 重新折叠后搜「迪莫」：领域命中同族 5 条 → 折叠后只剩原始顺序第一条 迪莫
+    fireEvent.click(toggle);
     typeQuery('迪莫');
     expect(doneText()).toBe('查看 1 条结果');
     doneFilterPage();
@@ -1584,15 +1639,15 @@ describe('图鉴筛选页（列表只留工具栏，搜索与全部条件移入�
 
     // 页内改搜索词后点「返回」：筛选已实时生效并保持
     fireEvent.change(searchInput, { target: { value: '喵' } });
-    expect(within(page).getByTestId('pokedex-filter-done')).toHaveTextContent('查看 5 条结果');
+    expect(within(page).getByTestId('pokedex-filter-done')).toHaveTextContent('查看 14 条结果');
     backFilterPage();
-    expect(cards()).toHaveLength(5);
+    expect(cards()).toHaveLength(14);
     expect(screen.getByTestId('pokedex-open-filters')).toHaveTextContent('筛选（已选 1）');
     // 重开筛选页：控件状态与列表一致
     fireEvent.click(screen.getByTestId('pokedex-open-filters'));
     expect(screen.getByTestId('pokedex-search')).toHaveValue('喵');
     expect(screen.getByTestId('pokedex-search-clear')).toBeTruthy();
-    expect(screen.getByTestId('pokedex-filter-done')).toHaveTextContent('查看 5 条结果');
+    expect(screen.getByTestId('pokedex-filter-done')).toHaveTextContent('查看 14 条结果');
 
     // 搜成 0 条：筛选页仍不渲染列表空态 / 加载更多 / 署名，底部按钮仍可点
     fireEvent.change(screen.getByTestId('pokedex-search'), { target: { value: 'zzz不存在' } });
@@ -1607,14 +1662,14 @@ describe('图鉴筛选页（列表只留工具栏，搜索与全部条件移入�
     expect(screen.getByTestId('pokedex-open-filters')).toHaveTextContent('筛选（已选 1）');
   });
 
-  test('S1-28 筛选页搜索实时生效：喵 5 条、草系 95 条、折叠 + 草系 64 条；完成回列表首屏/剩余/进度与计数一致', () => {
+  test('S1-28 筛选页搜索实时生效：喵 14 条、草系 95 条、折叠 + 草系 64 条；完成回列表首屏/剩余/进度与计数一致', () => {
     setup();
     openFilterPage();
     // 搜「喵」
     fireEvent.change(search(), { target: { value: '喵' } });
     expect(search()).toHaveValue('喵');
     expect(screen.getByTestId('pokedex-search-clear')).toBeTruthy();
-    expect(doneText()).toBe('查看 5 条结果');
+    expect(doneText()).toBe('查看 14 条结果');
     // 页内清空按钮恢复全量
     fireEvent.click(screen.getByTestId('pokedex-search-clear'));
     expect(search()).toHaveValue('');
@@ -1623,7 +1678,7 @@ describe('图鉴筛选页（列表只留工具栏，搜索与全部条件移入�
 
     fireEvent.change(search(), { target: { value: '喵' } });
     doneFilterPage();
-    expect(cards()).toHaveLength(5);
+    expect(cards()).toHaveLength(14);
     expect(screen.queryByTestId('pokedex-load-more')).toBeNull();
     expect(screen.getByTestId('pokedex-progress')).toHaveTextContent('已收集 0 / 674');
     expect(screen.getByTestId('pokedex-open-filters')).toHaveTextContent('筛选（已选 1）');
