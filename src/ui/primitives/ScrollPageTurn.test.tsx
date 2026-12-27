@@ -1166,6 +1166,27 @@ describe('ScrollPageTurn 原语（横向）', () => {
     expect(MockResizeObserver.instances.every((observer) => observer.disconnected)).toBe(true);
   });
 
+  test('RV-149 宽度变化按当前页重定位 scrollLeft，保持页码且不误触发 onIndexChange', () => {
+    const { scrollEl, ref, onIndexChange } = renderTurn();
+    makeReady(scrollEl, 390);
+    scrollToLeft(scrollEl, 780);
+    expect(ref.current?.index()).toBe(2);
+    expect(onIndexChange).toHaveBeenLastCalledWith(2);
+    onIndexChange.mockClear();
+
+    setElementWidth(scrollEl, 844);
+    act(() => {
+      MockResizeObserver.triggerAll();
+    });
+
+    expect(scrollEl.style.getPropertyValue('--spt-page-width')).toBe('844px');
+    expect(scrollEl.scrollLeft).toBe(2 * 844);
+    expect(ref.current?.index()).toBe(2);
+    expect(onIndexChange).not.toHaveBeenCalled();
+    expect(pagesOf(scrollEl)[2]).toHaveClass('is-active');
+    expect(pagesOf(scrollEl)[1]).not.toHaveClass('is-active');
+  });
+
   test('旧 turn/perspective/shade 不再写整页公式；pageTestId 透传', () => {
     const { scrollEl } = renderTurn({ turn: 120, perspective: 900, shade: 60, pageTestId: 'spt-page' });
     makeReady(scrollEl, 300);

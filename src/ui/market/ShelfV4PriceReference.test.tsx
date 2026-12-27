@@ -1,10 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { MarketListing } from '../../api/market';
+import { fetchMarketPriceStats, type MarketListing } from '../../api/market';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { emptyMarketData, type MarketData } from './marketModel';
 import { activePriceRangeText, priceReferenceText } from './marketUpgradeModel';
 import { ShelfV4 } from './ShelfV4';
+
+vi.mock('../../api/market', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/market')>();
+  return {
+    ...actual,
+    fetchMarketPriceStats: vi.fn(async () => []),
+  };
+});
 
 /**
  * M3（T-20261223-03）：货架 v4 批量/单颗填价弹层的成交参考 + 当前在售最低/区间。
@@ -148,7 +156,11 @@ function renderShelf(data: MarketData = fixture()) {
   return actions;
 }
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.mocked(fetchMarketPriceStats).mockReset();
+  vi.mocked(fetchMarketPriceStats).mockResolvedValue([]);
+});
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
@@ -232,6 +244,35 @@ describe('ShelfV4 批量上架弹层 · 成交参考 + 当前在售（只读）'
     expect(speciesRow).toHaveTextContent('近期成交少，仅供参考');
     expect(speciesRow).not.toHaveTextContent('暂无成交');
     expect(screen.getByTestId('price-reference-3103')).toHaveTextContent('暂无成交');
+  });
+
+  test('RV-152 无在售挂单但有历史成交：按需补拉 price-stats 后显示参考价', async () => {
+    const history = {
+      eggGameId: 3103,
+      sampleCount: 4,
+      minPrice: 20,
+      maxPrice: 40,
+      medianPrice: 30,
+      lowSample: false,
+      windowDays: 30,
+    };
+    vi.mocked(fetchMarketPriceStats).mockResolvedValue([history]);
+    const data = fixture();
+    data.listings = (data.listings ?? []).filter((item) => {
+      const snapshot = item.eggSnapshot as { eggGameId?: number } | null;
+      return snapshot?.eggGameId !== 3103 && item.priceStats?.eggGameId !== 3103;
+    });
+    renderShelf(data);
+    fireEvent.click(screen.getByTestId('shelf-tab-warehouse'));
+    fireEvent.click(screen.getByTestId('warehouse-check-w1'));
+    fireEvent.click(screen.getByTestId('warehouse-batch-button'));
+
+    const row = screen.getByTestId('price-reference-3103');
+    expect(row).toHaveTextContent('暂无成交');
+    await waitFor(() => expect(row).toHaveTextContent(priceReferenceText(history) as string));
+    expect(row).not.toHaveTextContent('暂无成交');
+    expect(screen.getByTestId('price-active-3103')).toHaveTextContent('当前暂无在售');
+    expect(fetchMarketPriceStats).toHaveBeenCalledTimes(1);
   });
 
   test('单颗上架弹层复用同一份参考：展示成交参考 + 在售最低，不自动改价', () => {
