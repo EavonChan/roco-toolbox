@@ -5,8 +5,8 @@ const path = require('path');
 const fs = require('fs');
 const usage = require('./usage.cjs');
 
-const SIZE_NORMAL = { w: 420, h: 610 };
-const SIZE_LARGE = { w: 560, h: 760 };
+const WIN_W = 560;
+const WIN_H = 760;
 const EDGE_MARGIN = 6;
 
 let win = null;
@@ -20,7 +20,7 @@ let lastIgnoreMouse = null;
 let settings = { muted: false, pinned: true, side: 'right', boardScale: 'normal', x: null, y: null };
 
 function curSize() {
-  return settings.boardScale === 'large' ? SIZE_LARGE : SIZE_NORMAL;
+  return { w: WIN_W, h: WIN_H };
 }
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -193,22 +193,11 @@ function clampToScreen() {
 }
 
 function applyBoardScale(scale) {
+  // 恒定 560x760 透明穿透画布，放大/标准纯 CSS 平滑过渡，绝不调 setBounds 改窗口大小，彻底消灭 DWM 闪烁
   const next = scale === 'large' ? 'large' : 'normal';
   if (settings.boardScale === next) return publicSettings();
-  const prevBounds = (win && !win.isDestroyed()) ? win.getBounds() : null;
   settings.boardScale = next;
-  const sz = curSize();
-  if (win && !win.isDestroyed() && prevBounds) {
-    // 锚定小鲸鱼所在底角，面板往内上方平滑扩开，小鲸鱼纹丝不动
-    const newX = settings.side === 'left'
-      ? prevBounds.x
-      : prevBounds.x + (prevBounds.width - sz.w);
-    const newY = prevBounds.y + (prevBounds.height - sz.h);
-    win.setBounds({ x: Math.round(newX), y: Math.round(newY), width: sz.w, height: sz.h });
-    clampToScreen();
-  } else {
-    saveSettings();
-  }
+  writeSettingsNow();
   pushSettings();
   updateTrayMenu();
   return publicSettings();
