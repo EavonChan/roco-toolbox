@@ -244,9 +244,27 @@
 
   function slotLabel(slot) {
     const key = String(slot || '').trim();
+    if (!key) return '小助手';
     if (key === 'lead' || key === LEAD_AGENT.name) return LEAD_AGENT.name;
-    const w = WORKER_BY_SLOT.get(key);
-    return w ? w.name : (key || '小助手');
+    const direct = WORKER_BY_SLOT.get(key);
+    if (direct) return direct.name;
+    const parts = key.split(/[,，、/\s]+/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      const names = [];
+      const seen = new Set();
+      for (const p of parts) {
+        const nm = p === 'lead' || p === LEAD_AGENT.name
+          ? LEAD_AGENT.name
+          : (WORKER_BY_SLOT.get(p)?.name || p);
+        if (!seen.has(nm)) {
+          seen.add(nm);
+          names.push(nm);
+        }
+      }
+      if (names.length <= 3) return names.join('、');
+      return `${names[0]}、${names[1]}等 ${names.length} 位`;
+    }
+    return key;
   }
 
   /** 根据 slot 编号或中文角色名（支持多个如「芙芙、月月」）解析对应的角色对象数组 */
