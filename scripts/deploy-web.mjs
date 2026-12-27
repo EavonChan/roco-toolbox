@@ -87,18 +87,24 @@ if (!existsSync(bundlePath)) fail(`找不到构建产物 ${bundlePath}。`);
 
 const bundle = readFileSync(bundlePath);
 const hash = createHash('sha256').update(bundle).digest('hex');
-const text = bundle.toString('utf8');
+const assetsDir = join(DIST, 'assets');
+const allJsText = existsSync(assetsDir)
+  ? readdirSync(assetsDir)
+      .filter((f) => f.endsWith('.js'))
+      .map((f) => readFileSync(join(assetsDir, f), 'utf8'))
+      .join('\n')
+  : bundle.toString('utf8');
 
 /**
- * 必需字符串断言（bundle 里必须出现 / 必须消失的字面量）
- * 最近核对：2026-12-08
+ * 必需字符串断言（扫描全部 dist/assets/*.js，兼容按需懒加载拆分后的子 chunk）
+ * 最近核对：2026-12-27
  * 核对方式：`rg -n "RocoServer|收集计划" src/ functions/`
  * 下次核对：切服桥或下线功能文案变更后，或每季度
  */
 const checks = [
-  { name: '切服桥 RocoServer', ok: text.includes('RocoServer'), need: true },
+  { name: '切服桥 RocoServer', ok: allJsText.includes('RocoServer'), need: true },
   // 收集计划已下线（2026-11-17 起 test 线不再带该功能），两个通道都不应再出现这四个字
-  { name: '已下线的「收集计划」文案', ok: !text.includes('收集计划'), need: true },
+  { name: '已下线的「收集计划」文案', ok: !allJsText.includes('收集计划'), need: true },
 ];
 
 /**
