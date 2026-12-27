@@ -23,6 +23,13 @@ describe('PetAvatar', () => {
     expect(screen.getByTestId('pet-avatar-fallback').textContent).toBe('喵');
   });
 
+  test('魔法书补录的新形态用 iconUrl 覆盖，不请求官方 CDN 破图', () => {
+    render(<PetAvatar gameId={3831} name="涟漪白发路路" />);
+    expect((screen.getByTestId('pet-avatar') as HTMLImageElement).src).toBe(
+      'https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/3831/icon.png',
+    );
+  });
+
   test('缺 gameId 时直接首字占位', () => {
     render(<PetAvatar gameId={null} name="喵喵" />);
     expect(screen.queryByTestId('pet-avatar')).toBeNull();
