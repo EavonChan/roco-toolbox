@@ -161,15 +161,16 @@ function createWindow() {
   });
 }
 
-function snapToEdge() {
+function clampToScreen() {
   if (!win || win.isDestroyed()) return;
   const b = win.getBounds();
-  const { wa, nextSide } = syncSideFromBounds(b);
-  const x = nextSide === 'left'
-    ? wa.x + EDGE_MARGIN
-    : wa.x + wa.width - WIN_W - EDGE_MARGIN;
-  const maxY = Math.max(wa.y + EDGE_MARGIN, wa.y + wa.height - WIN_H - EDGE_MARGIN);
-  const y = Math.min(maxY, Math.max(wa.y + EDGE_MARGIN, b.y));
+  const { wa } = syncSideFromBounds(b);
+  const minX = wa.x + EDGE_MARGIN;
+  const maxX = Math.max(minX, wa.x + wa.width - WIN_W - EDGE_MARGIN);
+  const minY = wa.y + EDGE_MARGIN;
+  const maxY = Math.max(minY, wa.y + wa.height - WIN_H - EDGE_MARGIN);
+  const x = Math.min(maxX, Math.max(minX, b.x));
+  const y = Math.min(maxY, Math.max(minY, b.y));
   win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIN_W, height: WIN_H });
   const nb = win.getBounds();
   settings.x = nb.x;
@@ -407,7 +408,7 @@ ipcMain.handle('drag:move', () => {
 ipcMain.handle('drag:end', () => {
   if (!dragOrigin) return;
   dragOrigin = null;
-  snapToEdge();
+  clampToScreen();
 });
 
 /* ------------------------------------------------------------------ */
