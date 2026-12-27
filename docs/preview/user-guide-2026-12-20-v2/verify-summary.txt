@@ -1,0 +1,46 @@
+T-20261220-15 verify @ 2026-12-20T14:57:35.540Z
+baseline user-guide-2026-12-20 390x844 body.innerText 去空白: 10682 (raw 12033)
+new      user-guide-2026-12-20-v2 390x844 body.innerText 去空白: 7275 (raw 8414); 375x812: 7275; 目标 <= 7500; 降幅 31.9%
+
+section                 base    new   delta
+top                       451    351    -100
+why                      1383    443    -940
+start                    1274    932    -342
+look                      843    652    -191
+multi                     950    745    -205
+exchange                 1993   1107    -886
+capture                   801    615    -186
+bot                       850    711    -139
+my                        582    472    -110
+faq                       833    692    -141
+download                  510    361    -149
+header+footer             207    189     -18
+
+PASS AC-G3-01
+PASS AC-G3-02
+PASS AC-G3-03
+PASS AC-G3-04
+PASS AC-G3-05
+PASS AC-G3-06
+PASS AC-G3-07
+PASS AC-G3-R1
+PASS AC-G3-R2
+PASS AC-G3-R3
+PASS AC-G3-R4
+PASS AC-G3-R5
+
+viewport 375: overflowX=0 bodyOverflowX=0 imgs=18 broken=0 anchorsBad=0 consoleErrors=0 pageErrors=0 badResponses=0 failedRequests=0 nonLocal=0
+viewport 390: overflowX=0 bodyOverflowX=0 imgs=18 broken=0 anchorsBad=0 consoleErrors=0 pageErrors=0 badResponses=0 failedRequests=0 nonLocal=0
+viewport 768: overflowX=0 bodyOverflowX=0 imgs=18 broken=0 anchorsBad=0 consoleErrors=0 pageErrors=0 badResponses=0 failedRequests=0 nonLocal=0
+viewport 1280: overflowX=0 bodyOverflowX=0 imgs=18 broken=0 anchorsBad=0 consoleErrors=0 pageErrors=0 badResponses=0 failedRequests=0 nonLocal=0
+why banned hits: []; why old blocks: 0
+strength items (6): 42, 41, 42, 44, 46, 44
+coverage: {"multi":true,"target":true,"exchangeChain":true,"capture":true,"bot":true,"localFirstSync":true}
+long blocks >100 in #why/#start/#exchange: 0; max=77
+superlative hits: []; prototype hits: []
+interactions: {"topnav":{"hash":"#exchange","targetTop":8816},"toTop":{"hash":"#top","scrollY":3},"quickNav":{"hash":"#capture","targetTop":10243},"copy":{"clipboard":"1124313894","labelAfterClick":"已复制 ✓"},"faqExpand":{"open":14,"label":"全部收起"},"faqCollapse":{"open":0,"label":"展开全部问题"},"copyLabelRestored":"点击复制"}
+print: topbar=none toTop=none printBtn=none faqAnswers=["block"] httpAfter=" (https://xbzs.fun/dl/android/roco-toolbox-latest.apk)"
+sha256 old=fb81c3c00b7f10215c6d31f4cd833e130b9dad1dcb99786c54c31571fd186ffe
+sha256 new=276d62f40c6512271648faff8807ff8eb79df15eb8359cfa2e41f1083cbdb78a
+
+RESULT: PASS (all checks)

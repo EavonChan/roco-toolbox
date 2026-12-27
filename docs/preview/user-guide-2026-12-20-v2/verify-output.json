@@ -1,0 +1,2815 @@
+{
+  "checkedAt": "2026-12-20T14:57:35.540Z",
+  "task": "T-20261220-15",
+  "baseline": {
+    "slug": "user-guide-2026-12-20",
+    "viewport": [
+      390,
+      844
+    ],
+    "bodyNw": 10682,
+    "bodyRaw": 12033,
+    "sections": [
+      {
+        "id": "top",
+        "nw": 451
+      },
+      {
+        "id": "why",
+        "nw": 1383
+      },
+      {
+        "id": "start",
+        "nw": 1274
+      },
+      {
+        "id": "look",
+        "nw": 843
+      },
+      {
+        "id": "multi",
+        "nw": 950
+      },
+      {
+        "id": "exchange",
+        "nw": 1993
+      },
+      {
+        "id": "capture",
+        "nw": 801
+      },
+      {
+        "id": "bot",
+        "nw": 850
+      },
+      {
+        "id": "my",
+        "nw": 582
+      },
+      {
+        "id": "faq",
+        "nw": 833
+      },
+      {
+        "id": "download",
+        "nw": 510
+      }
+    ],
+    "headerNw": 44,
+    "footerNw": 163,
+    "whyNw": 1383,
+    "indexSha256": "fb81c3c00b7f10215c6d31f4cd833e130b9dad1dcb99786c54c31571fd186ffe"
+  },
+  "new": {
+    "slug": "user-guide-2026-12-20-v2",
+    "viewport": [
+      390,
+      844
+    ],
+    "bodyNw": 7275,
+    "bodyRaw": 8414,
+    "sections": [
+      {
+        "id": "top",
+        "nw": 351
+      },
+      {
+        "id": "why",
+        "nw": 443
+      },
+      {
+        "id": "start",
+        "nw": 932
+      },
+      {
+        "id": "look",
+        "nw": 652
+      },
+      {
+        "id": "multi",
+        "nw": 745
+      },
+      {
+        "id": "exchange",
+        "nw": 1107
+      },
+      {
+        "id": "capture",
+        "nw": 615
+      },
+      {
+        "id": "bot",
+        "nw": 711
+      },
+      {
+        "id": "my",
+        "nw": 472
+      },
+      {
+        "id": "faq",
+        "nw": 692
+      },
+      {
+        "id": "download",
+        "nw": 361
+      }
+    ],
+    "headerNw": 42,
+    "footerNw": 147,
+    "indexSha256": "276d62f40c6512271648faff8807ff8eb79df15eb8359cfa2e41f1083cbdb78a"
+  },
+  "reduction": {
+    "absolute": 3407,
+    "pct": 31.9
+  },
+  "faqAllOpenNote": {
+    "note": "默认口径（不展开 FAQ）为 AC-G3-01 门槛；展开全部 FAQ 后字数会变大，仅供打印/读完参考。"
+  },
+  "checks": {
+    "AC-G3-01": {
+      "pass": true,
+      "baselineNw": 10682,
+      "baselineExpected": 10682,
+      "baselineRaw": 12033,
+      "newNw390": 7275,
+      "newRaw390": 8414,
+      "newNw375": 7275,
+      "targetMax": 7500,
+      "reductionPct": 31.9
+    },
+    "AC-G3-02": {
+      "pass": true,
+      "whyBannedHits": [],
+      "whyOldBlocks": 0,
+      "bannedList": [
+        "没有这套流程时",
+        "用小布助手之后",
+        "常见图鉴",
+        "孵蛋小程序",
+        "互动地图",
+        "能力定位对比",
+        "图鉴",
+        "小程序",
+        "竞品",
+        "其他软件",
+        "市面上",
+        "对比",
+        "为什么还需要",
+        "以前 ·",
+        "用小布助手 ·"
+      ]
+    },
+    "AC-G3-03": {
+      "pass": true,
+      "strengthCount": 6,
+      "strengthLenMax": 46,
+      "strengths": [
+        {
+          "title": "多号互通，跨号补蛋",
+          "body": "每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "text": "多号互通，跨号补蛋 / 每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "nw": 42
+        },
+        {
+          "title": "目标奖牌 + 配窝建议",
+          "body": "选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "text": "目标奖牌 + 配窝建议 / 选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "nw": 41
+        },
+        {
+          "title": "换蛋全链路",
+          "body": "蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "text": "换蛋全链路 / 蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "nw": 42
+        },
+        {
+          "title": "游戏外采集与提醒",
+          "body": "战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "text": "游戏外采集与提醒 / 战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "nw": 44
+        },
+        {
+          "title": "QQ 群小阿布",
+          "body": "加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "text": "QQ 群小阿布 / 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "nw": 46
+        },
+        {
+          "title": "不登录也能用，登录后云同步",
+          "body": "看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "text": "不登录也能用，登录后云同步 / 看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "nw": 44
+        }
+      ],
+      "coverage": {
+        "multi": true,
+        "target": true,
+        "exchangeChain": true,
+        "capture": true,
+        "bot": true,
+        "localFirstSync": true
+      },
+      "superlativeHits": [],
+      "headings": [
+        "为什么用小布助手？ 六个实在的长处",
+        "多号互通，跨号补蛋",
+        "目标奖牌 + 配窝建议",
+        "换蛋全链路",
+        "游戏外采集与提醒",
+        "QQ 群小阿布",
+        "不登录也能用，登录后云同步",
+        "按问题找章节"
+      ]
+    },
+    "AC-G3-04": {
+      "pass": true,
+      "mainSections": [
+        "top",
+        "why",
+        "start",
+        "look",
+        "multi",
+        "exchange",
+        "capture",
+        "bot",
+        "my",
+        "faq",
+        "download"
+      ],
+      "requiredAnchors": [
+        "top",
+        "why",
+        "start",
+        "look",
+        "multi",
+        "exchange",
+        "capture",
+        "bot",
+        "my",
+        "faq",
+        "download"
+      ],
+      "missingRequiredAnchors": [],
+      "hasGroupNumber": true,
+      "copyButtons": [
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        },
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        }
+      ],
+      "requiredLinks": [
+        {
+          "url": "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+          "present": true
+        },
+        {
+          "url": "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+          "present": true
+        },
+        {
+          "url": "https://roco-toolbox.pages.dev/",
+          "present": true
+        },
+        {
+          "url": "https://npcap.com/#download",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+          "present": true
+        }
+      ],
+      "hasSampleDeclaration": true,
+      "capNoteCount": 17,
+      "capNoteSampleCount": 17,
+      "faqCount": 14,
+      "faqOpenByDefault": 3,
+      "hasReadOnlyBoundary": true,
+      "prototypeHits": []
+    },
+    "AC-G3-05": {
+      "pass": true,
+      "scope": [
+        "#why",
+        "#start",
+        "#exchange"
+      ],
+      "over100Blocks": 0,
+      "maxNw": 77,
+      "topBlocks": [
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 77,
+          "text": "3 个卡点：① SmartScreen 拦截时点「更多信息 → 仍要运行」；② 首次解压等 5~8 秒；③ 先装 Npcap 驱动（勾选 WinPcap 兼容模式）并重启小布助手。"
+        },
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 75,
+          "text": "边界：不能采集、不能导入本地文件、没有悬浮窗。未登录可在「收集 → 母本」免费查 212 条进化链；「换蛋 / 集市」需登录小布账号，先用安卓 / 电脑采一次并同步。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 59,
+          "text": "蛋仓点「挂出」（可批量），到「货架」填 1~999 整数积分上架；系统校验普通蛋 + 非串窝 + 双奖牌 + 已标注，跳过项说明原因。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 53,
+          "text": "在 QQ 主群 1124313894 绑定 UID：下单 @ 卖家，发货后 0 / 8 / 16 / 24h @ 买家确认，超时通知双方。"
+        },
+        {
+          "section": "start",
+          "tag": "p",
+          "cls": "",
+          "nw": 52,
+          "text": "在「我的」登录并同步；到「换蛋 → 蛋仓」补齐标注，把多余双牌蛋在「货架」定价，再用积分去「集市」买缺的蛋。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 52,
+          "text": "进「待标注」批量标性格 / 体型 / 声音，单颗可补绿窝 / 父母 / 高重；标注写回，蛋仓 / 货架 / 集市 / 订单共享状态。"
+        }
+      ]
+    },
+    "AC-G3-06": {
+      "pass": true,
+      "viewports": {
+        "375": {
+          "overflowX": 0,
+          "bodyOverflowX": 0,
+          "imgCount": 18,
+          "imgBroken": 0,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "badResponses": 0,
+          "failedRequests": 0,
+          "nonLocalRequests": 0,
+          "title": "小布助手 · 使用指南｜洛克王国：世界孵蛋全流程（缺口 · 多号 · 换蛋 · 提醒）· 精简版 v2"
+        },
+        "390": {
+          "overflowX": 0,
+          "bodyOverflowX": 0,
+          "imgCount": 18,
+          "imgBroken": 0,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "badResponses": 0,
+          "failedRequests": 0,
+          "nonLocalRequests": 0,
+          "title": "小布助手 · 使用指南｜洛克王国：世界孵蛋全流程（缺口 · 多号 · 换蛋 · 提醒）· 精简版 v2"
+        },
+        "768": {
+          "overflowX": 0,
+          "bodyOverflowX": 0,
+          "imgCount": 18,
+          "imgBroken": 0,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "badResponses": 0,
+          "failedRequests": 0,
+          "nonLocalRequests": 0,
+          "title": "小布助手 · 使用指南｜洛克王国：世界孵蛋全流程（缺口 · 多号 · 换蛋 · 提醒）· 精简版 v2"
+        },
+        "1280": {
+          "overflowX": 0,
+          "bodyOverflowX": 0,
+          "imgCount": 18,
+          "imgBroken": 0,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "badResponses": 0,
+          "failedRequests": 0,
+          "nonLocalRequests": 0,
+          "title": "小布助手 · 使用指南｜洛克王国：世界孵蛋全流程（缺口 · 多号 · 换蛋 · 提醒）· 精简版 v2"
+        }
+      },
+      "fontsOk": true,
+      "bodyFontSize": "16px",
+      "printOk": true,
+      "interactionsOk": true,
+      "interactions": {
+        "topnav": {
+          "hash": "#exchange",
+          "targetTop": 8816
+        },
+        "toTop": {
+          "hash": "#top",
+          "scrollY": 3
+        },
+        "quickNav": {
+          "hash": "#capture",
+          "targetTop": 10243
+        },
+        "copy": {
+          "clipboard": "1124313894",
+          "labelAfterClick": "已复制 ✓"
+        },
+        "faqExpand": {
+          "open": 14,
+          "label": "全部收起"
+        },
+        "faqCollapse": {
+          "open": 0,
+          "label": "展开全部问题"
+        },
+        "copyLabelRestored": "点击复制"
+      },
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "printBtn": "none",
+        "heroCtas": "none",
+        "groupNum": "none",
+        "quickNav": "none",
+        "faqToolbar": "none",
+        "faqAnswerDisplays": [
+          "block"
+        ],
+        "httpLinkAfterContent": "\" (https://xbzs.fun/dl/android/roco-toolbox-latest.apk)\"",
+        "printBodyBg": "rgb(255, 255, 255)",
+        "printBodyFontSize": "14.4px"
+      },
+      "stylesheetLinks": 0,
+      "scriptSrcCount": 0,
+      "inlineScriptCount": 1
+    },
+    "AC-G3-07": {
+      "pass": true,
+      "note": "交付物/边界由 README 与回执记录：新目录自包含、旧稿未改、registry 仅追加、未部署。",
+      "oldIndexSha256": "fb81c3c00b7f10215c6d31f4cd833e130b9dad1dcb99786c54c31571fd186ffe",
+      "newIndexSha256": "276d62f40c6512271648faff8807ff8eb79df15eb8359cfa2e41f1083cbdb78a",
+      "oldIndexBytes": 110910,
+      "newIndexBytes": 92368
+    },
+    "AC-G3-R1": {
+      "pass": true
+    },
+    "AC-G3-R2": {
+      "pass": true,
+      "whyBannedHits": []
+    },
+    "AC-G3-R3": {
+      "pass": true,
+      "superlativeHits": [],
+      "prototypeHits": []
+    },
+    "AC-G3-R4": {
+      "pass": true,
+      "note": "旧稿哈希/未改验收/未改 src 由 git diff 与回执验证；本脚本只读旧稿。",
+      "oldIndexSha256": "fb81c3c00b7f10215c6d31f4cd833e130b9dad1dcb99786c54c31571fd186ffe"
+    },
+    "AC-G3-R5": {
+      "pass": true,
+      "imgCount": 18,
+      "bodyFontSize": "16px",
+      "note": "新版未新增 overflow:hidden 隐藏正文；字体大小与旧版一致（body 16px）。"
+    }
+  },
+  "viewports": {
+    "375": {
+      "slug": "user-guide-2026-12-20-v2",
+      "viewport": [
+        375,
+        812
+      ],
+      "httpStatus": 200,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "nonLocalRequests": [],
+      "bodyRawLength": 8414,
+      "bodyNw": 7275,
+      "bodyNwAllFaqOpen": null,
+      "sections": [
+        {
+          "id": "top",
+          "nw": 351
+        },
+        {
+          "id": "why",
+          "nw": 443
+        },
+        {
+          "id": "start",
+          "nw": 932
+        },
+        {
+          "id": "look",
+          "nw": 652
+        },
+        {
+          "id": "multi",
+          "nw": 745
+        },
+        {
+          "id": "exchange",
+          "nw": 1107
+        },
+        {
+          "id": "capture",
+          "nw": 615
+        },
+        {
+          "id": "bot",
+          "nw": 711
+        },
+        {
+          "id": "my",
+          "nw": 472
+        },
+        {
+          "id": "faq",
+          "nw": 692
+        },
+        {
+          "id": "download",
+          "nw": 361
+        }
+      ],
+      "sectionsSum": 7081,
+      "headerNw": 42,
+      "footerNw": 147,
+      "bodyFontSize": "16px",
+      "bodyBackground": "rgb(244, 247, 244)",
+      "imgCount": 18,
+      "imgs": [
+        {
+          "src": "assets/dashboard-pairs-390.png",
+          "alt": "看板配窝建议：火花小号有一对 80% 胆小 火花的父母，可传给示例玩家和水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/dashboard-pairs-390.png",
+          "alt": "看板配窝建议：火花小号有一对 80% 胆小 火花的父母，可传给示例玩家和水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/mother-gap-dialog-390.png",
+          "alt": "母本缺口怎么补悬浮窗：本号直配无对应母本；跨号传蛋 100% 胆小，水蓝小号传给示例玩家；加入计划、去集市筛选、加入配窝建议",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/mother-list-390.png",
+          "alt": "收集页母本列表：筛选到示例玩家后顶部显示未收集 211、其他号可补 1，按蛋组列出未收集母本",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/studs-matrix-390.png",
+          "alt": "收集页种公覆盖矩阵：按蛋组和性格展开，显示已通组数与缺口",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/home-accounts-390.png",
+          "alt": "家园页切换账号：下拉中列出火花小号、示例玩家、水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-accounts-390.png",
+          "alt": "我的页身份卡：本机模式未登录，下面有示例玩家、火花小号、+1 账号三个角色入口",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/eggstock-roles-390.png",
+          "alt": "换蛋蛋仓的角色切换下拉：甲的大号（3）、甲的小号（1）",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/home-pair-390.png",
+          "alt": "家园页配窝卡片：火花小号的家园，家园 3 级，2 只精灵，2 个小窝，1 个实际配对",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/eggstock-390.png",
+          "alt": "换蛋页蛋仓：全部/自产/特殊/待标注四个子页签，支持批量挂出、只看可上架、排序和折叠，显示待标注的蛋",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/market-egg-dialog-390.png",
+          "alt": "全服集市物种聚合窗口：火花 2 颗在售，显示胆小、尺寸、重量、声音、所有者、88 积分和 160 积分、购买按钮",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/shelf-390.png",
+          "alt": "换蛋页我的货架：全部/在售/未上架筛选、搜索蛋名、显示 88 积分在售和自己的未上架蛋；提示已有人下单暂不可改价与下架",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-nearby-390.png",
+          "alt": "我的页采集与附近精灵卡：附近精灵 6 只，稀有 4，目标 2 只；有战斗/跑图和持续采集按钮",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/nearby-map-390.png",
+          "alt": "附近精灵页：强提醒卡片、附近 6 只稀有 4 只，地图·卡洛西亚大陆，筛选全部/稀有/目标，地图模式下显示附近精灵点位和名称",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/nearby-battle-390.png",
+          "alt": "战斗采集卡：赛季奇遇 · 喵喵，守卫龙棋士，L41、公、开朗，身高体重与声音，显示命中目标；下面战斗目标可选性格、性别、声音、体型和满足其一/全部满足",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/orders-390.png",
+          "alt": "换蛋页我的订单：两条进行中的示例订单，分别显示 88 积分待确认、60 积分待交付；下方提示买家可撤单、直接确认收货，卖家已交付后可取消，撤单积分全额退回",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-accounts-390.png",
+          "alt": "我的页顶部：身份卡本机模式未登录，角色 chips 显示示例玩家、火花小号、+1 账号；下方是蛋仓、积分、货架、订单、采集、附近卡片",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-settings-390.png",
+          "alt": "我的页下半部分：设置列表含外观画风、新手引导、导出/数据来源、使用统计、清空本机数据",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        }
+      ],
+      "imgBroken": [],
+      "imgNoAlt": [],
+      "imgNotRendered": [],
+      "overflowX": 0,
+      "bodyOverflowX": 0,
+      "clientWidth": 375,
+      "anchors": [
+        {
+          "href": "#main",
+          "text": "跳到正文",
+          "ok": true
+        },
+        {
+          "href": "#top",
+          "text": "布",
+          "ok": true
+        },
+        {
+          "href": "#why",
+          "text": "小布长处",
+          "ok": true
+        },
+        {
+          "href": "#start",
+          "text": "3 分钟上手",
+          "ok": true
+        },
+        {
+          "href": "#look",
+          "text": "看板收集",
+          "ok": true
+        },
+        {
+          "href": "#multi",
+          "text": "多号互填",
+          "ok": true
+        },
+        {
+          "href": "#exchange",
+          "text": "换蛋链路",
+          "ok": true
+        },
+        {
+          "href": "#capture",
+          "text": "采集辅助",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "小阿布",
+          "ok": true
+        },
+        {
+          "href": "#my",
+          "text": "我的同步",
+          "ok": true
+        },
+        {
+          "href": "#faq",
+          "text": "常见问题",
+          "ok": true
+        },
+        {
+          "href": "#download",
+          "text": "下载 / 加群",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "看小阿布怎么用 ↓",
+          "ok": true
+        },
+        {
+          "href": "#start",
+          "text": "第一次用，快速跑起来 三端选择 + 四步上手",
+          "ok": true
+        },
+        {
+          "href": "#look",
+          "text": "不知道还缺哪颗蛋 看板、母本缺口与怎么补",
+          "ok": true
+        },
+        {
+          "href": "#multi",
+          "text": "多个号怎么互相补蛋 切号与跨号传蛋三条规则",
+          "ok": true
+        },
+        {
+          "href": "#exchange",
+          "text": "多余的蛋怎么换缺的蛋 蛋仓 → 货架 → 集市 → 订单",
+          "ok": true
+        },
+        {
+          "href": "#capture",
+          "text": "边玩边看附近与奇遇 战斗命中、地图雷达、悬浮窗",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "在 QQ 群查蛋收提醒 小阿布指令与主群 1124313894",
+          "ok": true
+        },
+        {
+          "href": "#top",
+          "text": "↑",
+          "ok": true
+        }
+      ],
+      "brokenAnchors": [],
+      "missingRequiredAnchors": [],
+      "dupIds": [],
+      "externalLinks": [
+        "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+        "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+        "https://roco-toolbox.pages.dev/",
+        "https://npcap.com/#download",
+        "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+        "https://github.com/sasaki-ishiran/roco-toolbox",
+        "https://xbzs.fun/"
+      ],
+      "requiredLinks": [
+        {
+          "url": "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+          "present": true
+        },
+        {
+          "url": "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+          "present": true
+        },
+        {
+          "url": "https://roco-toolbox.pages.dev/",
+          "present": true
+        },
+        {
+          "url": "https://npcap.com/#download",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+          "present": true
+        }
+      ],
+      "stylesheetLinks": 0,
+      "scriptSrcCount": 0,
+      "inlineScriptCount": 1,
+      "copyButtons": [
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        },
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        }
+      ],
+      "faqCount": 14,
+      "faqOpenByDefault": 3,
+      "faqSummaries": [
+        "电脑版被 Windows 拦截，或提示「未找到 Npcap」怎么办？",
+        "网页版打开是空的 / 点「单次采集」没真采到数据？",
+        "使用采集和悬浮窗安全吗？会不会封号？",
+        "看板「配窝建议」为什么是空的？",
+        "为什么电脑版界面和网页版不太一样？",
+        "多个号怎么互相补蛋？能拿 A 号的公配 B 号的母吗？",
+        "蛋仓、货架、集市、订单、计划收集分别是什么？",
+        "哪些蛋能上架？批量挂出为什么有蛋被跳过？",
+        "积分怎么攒？下单后的积分什么时候到账？",
+        "点进「换蛋」提示先登录或同步，怎么办？",
+        "家园「生蛋记录」为什么是空的？",
+        "采集失败、进度条不动，历史记录怎么重新导入？",
+        "小阿布群号是多少？会帮我自动发货或扣分吗？",
+        "悬浮窗 / 悬浮球在哪里开？网页版有吗？"
+      ],
+      "capNoteCount": 17,
+      "capNoteSampleCount": 17,
+      "hasGroupNumber": true,
+      "hasSampleDeclaration": true,
+      "hasReadOnlyBoundary": true,
+      "whyText": "小布助手的长处\n\n为什么用小布助手？\n六个实在的长处\n\n从缺口、配窝到换蛋、提醒，一套数据把孵蛋全流程接起来。\n\n多号互通，跨号补蛋\n\n每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。\n\n目标奖牌 + 配窝建议\n\n选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。\n\n换蛋全链路\n\n蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。\n\n游戏外采集与提醒\n\n战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。\n\nQQ 群小阿布\n\n加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。\n\n不登录也能用，登录后云同步\n\n看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。\n\n按问题找章节\n第一次用，快速跑起来\n三端选择 + 四步上手\n不知道还缺哪颗蛋\n看板、母本缺口与怎么补\n多个号怎么互相补蛋\n切号与跨号传蛋三条规则\n多余的蛋怎么换缺的蛋\n蛋仓 → 货架 → 集市 → 订单\n边玩边看附近与奇遇\n战斗命中、地图雷达、悬浮窗\n在 QQ 群查蛋收提醒\n小阿布指令与主群 1124313894",
+      "whyBannedHits": [],
+      "whyOldBlocks": 0,
+      "whyHeadings": [
+        "为什么用小布助手？ 六个实在的长处",
+        "多号互通，跨号补蛋",
+        "目标奖牌 + 配窝建议",
+        "换蛋全链路",
+        "游戏外采集与提醒",
+        "QQ 群小阿布",
+        "不登录也能用，登录后云同步",
+        "按问题找章节"
+      ],
+      "strengthItems": [
+        {
+          "title": "多号互通，跨号补蛋",
+          "body": "每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "text": "多号互通，跨号补蛋 / 每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "nw": 42
+        },
+        {
+          "title": "目标奖牌 + 配窝建议",
+          "body": "选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "text": "目标奖牌 + 配窝建议 / 选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "nw": 41
+        },
+        {
+          "title": "换蛋全链路",
+          "body": "蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "text": "换蛋全链路 / 蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "nw": 42
+        },
+        {
+          "title": "游戏外采集与提醒",
+          "body": "战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "text": "游戏外采集与提醒 / 战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "nw": 44
+        },
+        {
+          "title": "QQ 群小阿布",
+          "body": "加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "text": "QQ 群小阿布 / 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "nw": 46
+        },
+        {
+          "title": "不登录也能用，登录后云同步",
+          "body": "看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "text": "不登录也能用，登录后云同步 / 看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "nw": 44
+        }
+      ],
+      "whyQuickNavLinks": [
+        "#start",
+        "#look",
+        "#multi",
+        "#exchange",
+        "#capture",
+        "#bot"
+      ],
+      "longBlocks": [
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 77,
+          "text": "3 个卡点：① SmartScreen 拦截时点「更多信息 → 仍要运行」；② 首次解压等 5~8 秒；③ 先装 Npcap 驱动（勾选 WinPcap 兼容模式）并重启小布助手。"
+        },
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 75,
+          "text": "边界：不能采集、不能导入本地文件、没有悬浮窗。未登录可在「收集 → 母本」免费查 212 条进化链；「换蛋 / 集市」需登录小布账号，先用安卓 / 电脑采一次并同步。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 59,
+          "text": "蛋仓点「挂出」（可批量），到「货架」填 1~999 整数积分上架；系统校验普通蛋 + 非串窝 + 双奖牌 + 已标注，跳过项说明原因。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 53,
+          "text": "在 QQ 主群 1124313894 绑定 UID：下单 @ 卖家，发货后 0 / 8 / 16 / 24h @ 买家确认，超时通知双方。"
+        },
+        {
+          "section": "start",
+          "tag": "p",
+          "cls": "",
+          "nw": 52,
+          "text": "在「我的」登录并同步；到「换蛋 → 蛋仓」补齐标注，把多余双牌蛋在「货架」定价，再用积分去「集市」买缺的蛋。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 52,
+          "text": "进「待标注」批量标性格 / 体型 / 声音，单颗可补绿窝 / 父母 / 高重；标注写回，蛋仓 / 货架 / 集市 / 订单共享状态。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 51,
+          "text": "卖家游戏内给蛋后点「已交付」，买家点「确认收货」后积分结算；交付前可撤单全额退分，超时自动确认或退款。"
+        },
+        {
+          "section": "why",
+          "tag": "li",
+          "cls": "strength",
+          "nw": 46,
+          "text": "QQ 群小阿布 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 46,
+          "text": "点开物种聚合卡（×N 在售）比对尺寸 / 重量 / 声音 / 价格；支持搜索、排序、筛选，下单后积分冻结。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 45,
+          "text": "选目标奖牌与账号，点「怎么补」看本号直配 / 跨号传蛋路线，直达「加入计划」或「去集市筛选」。"
+        }
+      ],
+      "longBlockMaxNw": 77,
+      "over100Blocks": 0,
+      "superlativeHits": [],
+      "prototypeHits": [],
+      "title": "小布助手 · 使用指南｜洛克王国：世界孵蛋全流程（缺口 · 多号 · 换蛋 · 提醒）· 精简版 v2",
+      "h1": "小布助手 孵蛋、配窝、换蛋一条链跑顺",
+      "topnavLinks": [
+        "#why",
+        "#start",
+        "#look",
+        "#multi",
+        "#exchange",
+        "#capture",
+        "#bot",
+        "#my",
+        "#faq"
+      ],
+      "mainSections": [
+        "top",
+        "why",
+        "start",
+        "look",
+        "multi",
+        "exchange",
+        "capture",
+        "bot",
+        "my",
+        "faq",
+        "download"
+      ],
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "printBtn": "none",
+        "heroCtas": "none",
+        "groupNum": "none",
+        "quickNav": "none",
+        "faqToolbar": "none",
+        "faqAnswerDisplays": [
+          "block"
+        ],
+        "httpLinkAfterContent": "\" (https://xbzs.fun/dl/android/roco-toolbox-latest.apk)\"",
+        "printBodyBg": "rgb(255, 255, 255)",
+        "printBodyFontSize": "14.4px"
+      },
+      "interactions": null
+    },
+    "390": {
+      "slug": "user-guide-2026-12-20-v2",
+      "viewport": [
+        390,
+        844
+      ],
+      "httpStatus": 200,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "nonLocalRequests": [],
+      "bodyRawLength": 8414,
+      "bodyNw": 7275,
+      "bodyNwAllFaqOpen": null,
+      "sections": [
+        {
+          "id": "top",
+          "nw": 351
+        },
+        {
+          "id": "why",
+          "nw": 443
+        },
+        {
+          "id": "start",
+          "nw": 932
+        },
+        {
+          "id": "look",
+          "nw": 652
+        },
+        {
+          "id": "multi",
+          "nw": 745
+        },
+        {
+          "id": "exchange",
+          "nw": 1107
+        },
+        {
+          "id": "capture",
+          "nw": 615
+        },
+        {
+          "id": "bot",
+          "nw": 711
+        },
+        {
+          "id": "my",
+          "nw": 472
+        },
+        {
+          "id": "faq",
+          "nw": 692
+        },
+        {
+          "id": "download",
+          "nw": 361
+        }
+      ],
+      "sectionsSum": 7081,
+      "headerNw": 42,
+      "footerNw": 147,
+      "bodyFontSize": "16px",
+      "bodyBackground": "rgb(244, 247, 244)",
+      "imgCount": 18,
+      "imgs": [
+        {
+          "src": "assets/dashboard-pairs-390.png",
+          "alt": "看板配窝建议：火花小号有一对 80% 胆小 火花的父母，可传给示例玩家和水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/dashboard-pairs-390.png",
+          "alt": "看板配窝建议：火花小号有一对 80% 胆小 火花的父母，可传给示例玩家和水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/mother-gap-dialog-390.png",
+          "alt": "母本缺口怎么补悬浮窗：本号直配无对应母本；跨号传蛋 100% 胆小，水蓝小号传给示例玩家；加入计划、去集市筛选、加入配窝建议",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/mother-list-390.png",
+          "alt": "收集页母本列表：筛选到示例玩家后顶部显示未收集 211、其他号可补 1，按蛋组列出未收集母本",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/studs-matrix-390.png",
+          "alt": "收集页种公覆盖矩阵：按蛋组和性格展开，显示已通组数与缺口",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/home-accounts-390.png",
+          "alt": "家园页切换账号：下拉中列出火花小号、示例玩家、水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-accounts-390.png",
+          "alt": "我的页身份卡：本机模式未登录，下面有示例玩家、火花小号、+1 账号三个角色入口",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/eggstock-roles-390.png",
+          "alt": "换蛋蛋仓的角色切换下拉：甲的大号（3）、甲的小号（1）",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/home-pair-390.png",
+          "alt": "家园页配窝卡片：火花小号的家园，家园 3 级，2 只精灵，2 个小窝，1 个实际配对",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/eggstock-390.png",
+          "alt": "换蛋页蛋仓：全部/自产/特殊/待标注四个子页签，支持批量挂出、只看可上架、排序和折叠，显示待标注的蛋",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/market-egg-dialog-390.png",
+          "alt": "全服集市物种聚合窗口：火花 2 颗在售，显示胆小、尺寸、重量、声音、所有者、88 积分和 160 积分、购买按钮",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/shelf-390.png",
+          "alt": "换蛋页我的货架：全部/在售/未上架筛选、搜索蛋名、显示 88 积分在售和自己的未上架蛋；提示已有人下单暂不可改价与下架",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-nearby-390.png",
+          "alt": "我的页采集与附近精灵卡：附近精灵 6 只，稀有 4，目标 2 只；有战斗/跑图和持续采集按钮",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/nearby-map-390.png",
+          "alt": "附近精灵页：强提醒卡片、附近 6 只稀有 4 只，地图·卡洛西亚大陆，筛选全部/稀有/目标，地图模式下显示附近精灵点位和名称",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/nearby-battle-390.png",
+          "alt": "战斗采集卡：赛季奇遇 · 喵喵，守卫龙棋士，L41、公、开朗，身高体重与声音，显示命中目标；下面战斗目标可选性格、性别、声音、体型和满足其一/全部满足",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/orders-390.png",
+          "alt": "换蛋页我的订单：两条进行中的示例订单，分别显示 88 积分待确认、60 积分待交付；下方提示买家可撤单、直接确认收货，卖家已交付后可取消，撤单积分全额退回",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-accounts-390.png",
+          "alt": "我的页顶部：身份卡本机模式未登录，角色 chips 显示示例玩家、火花小号、+1 账号；下方是蛋仓、积分、货架、订单、采集、附近卡片",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-settings-390.png",
+          "alt": "我的页下半部分：设置列表含外观画风、新手引导、导出/数据来源、使用统计、清空本机数据",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        }
+      ],
+      "imgBroken": [],
+      "imgNoAlt": [],
+      "imgNotRendered": [],
+      "overflowX": 0,
+      "bodyOverflowX": 0,
+      "clientWidth": 390,
+      "anchors": [
+        {
+          "href": "#main",
+          "text": "跳到正文",
+          "ok": true
+        },
+        {
+          "href": "#top",
+          "text": "布",
+          "ok": true
+        },
+        {
+          "href": "#why",
+          "text": "小布长处",
+          "ok": true
+        },
+        {
+          "href": "#start",
+          "text": "3 分钟上手",
+          "ok": true
+        },
+        {
+          "href": "#look",
+          "text": "看板收集",
+          "ok": true
+        },
+        {
+          "href": "#multi",
+          "text": "多号互填",
+          "ok": true
+        },
+        {
+          "href": "#exchange",
+          "text": "换蛋链路",
+          "ok": true
+        },
+        {
+          "href": "#capture",
+          "text": "采集辅助",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "小阿布",
+          "ok": true
+        },
+        {
+          "href": "#my",
+          "text": "我的同步",
+          "ok": true
+        },
+        {
+          "href": "#faq",
+          "text": "常见问题",
+          "ok": true
+        },
+        {
+          "href": "#download",
+          "text": "下载 / 加群",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "看小阿布怎么用 ↓",
+          "ok": true
+        },
+        {
+          "href": "#start",
+          "text": "第一次用，快速跑起来 三端选择 + 四步上手",
+          "ok": true
+        },
+        {
+          "href": "#look",
+          "text": "不知道还缺哪颗蛋 看板、母本缺口与怎么补",
+          "ok": true
+        },
+        {
+          "href": "#multi",
+          "text": "多个号怎么互相补蛋 切号与跨号传蛋三条规则",
+          "ok": true
+        },
+        {
+          "href": "#exchange",
+          "text": "多余的蛋怎么换缺的蛋 蛋仓 → 货架 → 集市 → 订单",
+          "ok": true
+        },
+        {
+          "href": "#capture",
+          "text": "边玩边看附近与奇遇 战斗命中、地图雷达、悬浮窗",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "在 QQ 群查蛋收提醒 小阿布指令与主群 1124313894",
+          "ok": true
+        },
+        {
+          "href": "#top",
+          "text": "↑",
+          "ok": true
+        }
+      ],
+      "brokenAnchors": [],
+      "missingRequiredAnchors": [],
+      "dupIds": [],
+      "externalLinks": [
+        "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+        "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+        "https://roco-toolbox.pages.dev/",
+        "https://npcap.com/#download",
+        "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+        "https://github.com/sasaki-ishiran/roco-toolbox",
+        "https://xbzs.fun/"
+      ],
+      "requiredLinks": [
+        {
+          "url": "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+          "present": true
+        },
+        {
+          "url": "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+          "present": true
+        },
+        {
+          "url": "https://roco-toolbox.pages.dev/",
+          "present": true
+        },
+        {
+          "url": "https://npcap.com/#download",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+          "present": true
+        }
+      ],
+      "stylesheetLinks": 0,
+      "scriptSrcCount": 0,
+      "inlineScriptCount": 1,
+      "copyButtons": [
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        },
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        }
+      ],
+      "faqCount": 14,
+      "faqOpenByDefault": 3,
+      "faqSummaries": [
+        "电脑版被 Windows 拦截，或提示「未找到 Npcap」怎么办？",
+        "网页版打开是空的 / 点「单次采集」没真采到数据？",
+        "使用采集和悬浮窗安全吗？会不会封号？",
+        "看板「配窝建议」为什么是空的？",
+        "为什么电脑版界面和网页版不太一样？",
+        "多个号怎么互相补蛋？能拿 A 号的公配 B 号的母吗？",
+        "蛋仓、货架、集市、订单、计划收集分别是什么？",
+        "哪些蛋能上架？批量挂出为什么有蛋被跳过？",
+        "积分怎么攒？下单后的积分什么时候到账？",
+        "点进「换蛋」提示先登录或同步，怎么办？",
+        "家园「生蛋记录」为什么是空的？",
+        "采集失败、进度条不动，历史记录怎么重新导入？",
+        "小阿布群号是多少？会帮我自动发货或扣分吗？",
+        "悬浮窗 / 悬浮球在哪里开？网页版有吗？"
+      ],
+      "capNoteCount": 17,
+      "capNoteSampleCount": 17,
+      "hasGroupNumber": true,
+      "hasSampleDeclaration": true,
+      "hasReadOnlyBoundary": true,
+      "whyText": "小布助手的长处\n\n为什么用小布助手？\n六个实在的长处\n\n从缺口、配窝到换蛋、提醒，一套数据把孵蛋全流程接起来。\n\n多号互通，跨号补蛋\n\n每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。\n\n目标奖牌 + 配窝建议\n\n选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。\n\n换蛋全链路\n\n蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。\n\n游戏外采集与提醒\n\n战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。\n\nQQ 群小阿布\n\n加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。\n\n不登录也能用，登录后云同步\n\n看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。\n\n按问题找章节\n第一次用，快速跑起来\n三端选择 + 四步上手\n不知道还缺哪颗蛋\n看板、母本缺口与怎么补\n多个号怎么互相补蛋\n切号与跨号传蛋三条规则\n多余的蛋怎么换缺的蛋\n蛋仓 → 货架 → 集市 → 订单\n边玩边看附近与奇遇\n战斗命中、地图雷达、悬浮窗\n在 QQ 群查蛋收提醒\n小阿布指令与主群 1124313894",
+      "whyBannedHits": [],
+      "whyOldBlocks": 0,
+      "whyHeadings": [
+        "为什么用小布助手？ 六个实在的长处",
+        "多号互通，跨号补蛋",
+        "目标奖牌 + 配窝建议",
+        "换蛋全链路",
+        "游戏外采集与提醒",
+        "QQ 群小阿布",
+        "不登录也能用，登录后云同步",
+        "按问题找章节"
+      ],
+      "strengthItems": [
+        {
+          "title": "多号互通，跨号补蛋",
+          "body": "每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "text": "多号互通，跨号补蛋 / 每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "nw": 42
+        },
+        {
+          "title": "目标奖牌 + 配窝建议",
+          "body": "选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "text": "目标奖牌 + 配窝建议 / 选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "nw": 41
+        },
+        {
+          "title": "换蛋全链路",
+          "body": "蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "text": "换蛋全链路 / 蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "nw": 42
+        },
+        {
+          "title": "游戏外采集与提醒",
+          "body": "战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "text": "游戏外采集与提醒 / 战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "nw": 44
+        },
+        {
+          "title": "QQ 群小阿布",
+          "body": "加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "text": "QQ 群小阿布 / 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "nw": 46
+        },
+        {
+          "title": "不登录也能用，登录后云同步",
+          "body": "看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "text": "不登录也能用，登录后云同步 / 看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "nw": 44
+        }
+      ],
+      "whyQuickNavLinks": [
+        "#start",
+        "#look",
+        "#multi",
+        "#exchange",
+        "#capture",
+        "#bot"
+      ],
+      "longBlocks": [
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 77,
+          "text": "3 个卡点：① SmartScreen 拦截时点「更多信息 → 仍要运行」；② 首次解压等 5~8 秒；③ 先装 Npcap 驱动（勾选 WinPcap 兼容模式）并重启小布助手。"
+        },
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 75,
+          "text": "边界：不能采集、不能导入本地文件、没有悬浮窗。未登录可在「收集 → 母本」免费查 212 条进化链；「换蛋 / 集市」需登录小布账号，先用安卓 / 电脑采一次并同步。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 59,
+          "text": "蛋仓点「挂出」（可批量），到「货架」填 1~999 整数积分上架；系统校验普通蛋 + 非串窝 + 双奖牌 + 已标注，跳过项说明原因。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 53,
+          "text": "在 QQ 主群 1124313894 绑定 UID：下单 @ 卖家，发货后 0 / 8 / 16 / 24h @ 买家确认，超时通知双方。"
+        },
+        {
+          "section": "start",
+          "tag": "p",
+          "cls": "",
+          "nw": 52,
+          "text": "在「我的」登录并同步；到「换蛋 → 蛋仓」补齐标注，把多余双牌蛋在「货架」定价，再用积分去「集市」买缺的蛋。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 52,
+          "text": "进「待标注」批量标性格 / 体型 / 声音，单颗可补绿窝 / 父母 / 高重；标注写回，蛋仓 / 货架 / 集市 / 订单共享状态。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 51,
+          "text": "卖家游戏内给蛋后点「已交付」，买家点「确认收货」后积分结算；交付前可撤单全额退分，超时自动确认或退款。"
+        },
+        {
+          "section": "why",
+          "tag": "li",
+          "cls": "strength",
+          "nw": 46,
+          "text": "QQ 群小阿布 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 46,
+          "text": "点开物种聚合卡（×N 在售）比对尺寸 / 重量 / 声音 / 价格；支持搜索、排序、筛选，下单后积分冻结。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 45,
+          "text": "选目标奖牌与账号，点「怎么补」看本号直配 / 跨号传蛋路线，直达「加入计划」或「去集市筛选」。"
+        }
+      ],
+      "longBlockMaxNw": 77,
+      "over100Blocks": 0,
+      "superlativeHits": [],
+      "prototypeHits": [],
+      "title": "小布助手 · 使用指南｜洛克王国：世界孵蛋全流程（缺口 · 多号 · 换蛋 · 提醒）· 精简版 v2",
+      "h1": "小布助手 孵蛋、配窝、换蛋一条链跑顺",
+      "topnavLinks": [
+        "#why",
+        "#start",
+        "#look",
+        "#multi",
+        "#exchange",
+        "#capture",
+        "#bot",
+        "#my",
+        "#faq"
+      ],
+      "mainSections": [
+        "top",
+        "why",
+        "start",
+        "look",
+        "multi",
+        "exchange",
+        "capture",
+        "bot",
+        "my",
+        "faq",
+        "download"
+      ],
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "printBtn": "none",
+        "heroCtas": "none",
+        "groupNum": "none",
+        "quickNav": "none",
+        "faqToolbar": "none",
+        "faqAnswerDisplays": [
+          "block"
+        ],
+        "httpLinkAfterContent": "\" (https://xbzs.fun/dl/android/roco-toolbox-latest.apk)\"",
+        "printBodyBg": "rgb(255, 255, 255)",
+        "printBodyFontSize": "14.4px"
+      },
+      "interactions": {
+        "topnav": {
+          "hash": "#exchange",
+          "targetTop": 8816
+        },
+        "toTop": {
+          "hash": "#top",
+          "scrollY": 3
+        },
+        "quickNav": {
+          "hash": "#capture",
+          "targetTop": 10243
+        },
+        "copy": {
+          "clipboard": "1124313894",
+          "labelAfterClick": "已复制 ✓"
+        },
+        "faqExpand": {
+          "open": 14,
+          "label": "全部收起"
+        },
+        "faqCollapse": {
+          "open": 0,
+          "label": "展开全部问题"
+        },
+        "copyLabelRestored": "点击复制"
+      }
+    },
+    "768": {
+      "slug": "user-guide-2026-12-20-v2",
+      "viewport": [
+        768,
+        1024
+      ],
+      "httpStatus": 200,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "nonLocalRequests": [],
+      "bodyRawLength": 8440,
+      "bodyNw": 7291,
+      "bodyNwAllFaqOpen": null,
+      "sections": [
+        {
+          "id": "top",
+          "nw": 351
+        },
+        {
+          "id": "why",
+          "nw": 443
+        },
+        {
+          "id": "start",
+          "nw": 932
+        },
+        {
+          "id": "look",
+          "nw": 652
+        },
+        {
+          "id": "multi",
+          "nw": 745
+        },
+        {
+          "id": "exchange",
+          "nw": 1114
+        },
+        {
+          "id": "capture",
+          "nw": 615
+        },
+        {
+          "id": "bot",
+          "nw": 711
+        },
+        {
+          "id": "my",
+          "nw": 472
+        },
+        {
+          "id": "faq",
+          "nw": 692
+        },
+        {
+          "id": "download",
+          "nw": 361
+        }
+      ],
+      "sectionsSum": 7088,
+      "headerNw": 51,
+      "footerNw": 147,
+      "bodyFontSize": "16px",
+      "bodyBackground": "rgb(244, 247, 244)",
+      "imgCount": 18,
+      "imgs": [
+        {
+          "src": "assets/dashboard-pairs-390.png",
+          "alt": "看板配窝建议：火花小号有一对 80% 胆小 火花的父母，可传给示例玩家和水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/dashboard-pairs-390.png",
+          "alt": "看板配窝建议：火花小号有一对 80% 胆小 火花的父母，可传给示例玩家和水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/mother-gap-dialog-390.png",
+          "alt": "母本缺口怎么补悬浮窗：本号直配无对应母本；跨号传蛋 100% 胆小，水蓝小号传给示例玩家；加入计划、去集市筛选、加入配窝建议",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/mother-list-390.png",
+          "alt": "收集页母本列表：筛选到示例玩家后顶部显示未收集 211、其他号可补 1，按蛋组列出未收集母本",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/studs-matrix-390.png",
+          "alt": "收集页种公覆盖矩阵：按蛋组和性格展开，显示已通组数与缺口",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/home-accounts-390.png",
+          "alt": "家园页切换账号：下拉中列出火花小号、示例玩家、水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-accounts-390.png",
+          "alt": "我的页身份卡：本机模式未登录，下面有示例玩家、火花小号、+1 账号三个角色入口",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/eggstock-roles-390.png",
+          "alt": "换蛋蛋仓的角色切换下拉：甲的大号（3）、甲的小号（1）",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/home-pair-390.png",
+          "alt": "家园页配窝卡片：火花小号的家园，家园 3 级，2 只精灵，2 个小窝，1 个实际配对",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/eggstock-390.png",
+          "alt": "换蛋页蛋仓：全部/自产/特殊/待标注四个子页签，支持批量挂出、只看可上架、排序和折叠，显示待标注的蛋",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/market-egg-dialog-390.png",
+          "alt": "全服集市物种聚合窗口：火花 2 颗在售，显示胆小、尺寸、重量、声音、所有者、88 积分和 160 积分、购买按钮",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/shelf-390.png",
+          "alt": "换蛋页我的货架：全部/在售/未上架筛选、搜索蛋名、显示 88 积分在售和自己的未上架蛋；提示已有人下单暂不可改价与下架",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-nearby-390.png",
+          "alt": "我的页采集与附近精灵卡：附近精灵 6 只，稀有 4，目标 2 只；有战斗/跑图和持续采集按钮",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/nearby-map-390.png",
+          "alt": "附近精灵页：强提醒卡片、附近 6 只稀有 4 只，地图·卡洛西亚大陆，筛选全部/稀有/目标，地图模式下显示附近精灵点位和名称",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/nearby-battle-390.png",
+          "alt": "战斗采集卡：赛季奇遇 · 喵喵，守卫龙棋士，L41、公、开朗，身高体重与声音，显示命中目标；下面战斗目标可选性格、性别、声音、体型和满足其一/全部满足",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/orders-390.png",
+          "alt": "换蛋页我的订单：两条进行中的示例订单，分别显示 88 积分待确认、60 积分待交付；下方提示买家可撤单、直接确认收货，卖家已交付后可取消，撤单积分全额退回",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-accounts-390.png",
+          "alt": "我的页顶部：身份卡本机模式未登录，角色 chips 显示示例玩家、火花小号、+1 账号；下方是蛋仓、积分、货架、订单、采集、附近卡片",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-settings-390.png",
+          "alt": "我的页下半部分：设置列表含外观画风、新手引导、导出/数据来源、使用统计、清空本机数据",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        }
+      ],
+      "imgBroken": [],
+      "imgNoAlt": [],
+      "imgNotRendered": [],
+      "overflowX": 0,
+      "bodyOverflowX": 0,
+      "clientWidth": 768,
+      "anchors": [
+        {
+          "href": "#main",
+          "text": "跳到正文",
+          "ok": true
+        },
+        {
+          "href": "#top",
+          "text": "布 小布助手 · 使用指南",
+          "ok": true
+        },
+        {
+          "href": "#why",
+          "text": "小布长处",
+          "ok": true
+        },
+        {
+          "href": "#start",
+          "text": "3 分钟上手",
+          "ok": true
+        },
+        {
+          "href": "#look",
+          "text": "看板收集",
+          "ok": true
+        },
+        {
+          "href": "#multi",
+          "text": "多号互填",
+          "ok": true
+        },
+        {
+          "href": "#exchange",
+          "text": "换蛋链路",
+          "ok": true
+        },
+        {
+          "href": "#capture",
+          "text": "采集辅助",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "小阿布",
+          "ok": true
+        },
+        {
+          "href": "#my",
+          "text": "我的同步",
+          "ok": true
+        },
+        {
+          "href": "#faq",
+          "text": "常见问题",
+          "ok": true
+        },
+        {
+          "href": "#download",
+          "text": "下载 / 加群",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "看小阿布怎么用 ↓",
+          "ok": true
+        },
+        {
+          "href": "#start",
+          "text": "第一次用，快速跑起来 三端选择 + 四步上手",
+          "ok": true
+        },
+        {
+          "href": "#look",
+          "text": "不知道还缺哪颗蛋 看板、母本缺口与怎么补",
+          "ok": true
+        },
+        {
+          "href": "#multi",
+          "text": "多个号怎么互相补蛋 切号与跨号传蛋三条规则",
+          "ok": true
+        },
+        {
+          "href": "#exchange",
+          "text": "多余的蛋怎么换缺的蛋 蛋仓 → 货架 → 集市 → 订单",
+          "ok": true
+        },
+        {
+          "href": "#capture",
+          "text": "边玩边看附近与奇遇 战斗命中、地图雷达、悬浮窗",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "在 QQ 群查蛋收提醒 小阿布指令与主群 1124313894",
+          "ok": true
+        },
+        {
+          "href": "#top",
+          "text": "↑",
+          "ok": true
+        }
+      ],
+      "brokenAnchors": [],
+      "missingRequiredAnchors": [],
+      "dupIds": [],
+      "externalLinks": [
+        "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+        "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+        "https://roco-toolbox.pages.dev/",
+        "https://npcap.com/#download",
+        "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+        "https://github.com/sasaki-ishiran/roco-toolbox",
+        "https://xbzs.fun/"
+      ],
+      "requiredLinks": [
+        {
+          "url": "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+          "present": true
+        },
+        {
+          "url": "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+          "present": true
+        },
+        {
+          "url": "https://roco-toolbox.pages.dev/",
+          "present": true
+        },
+        {
+          "url": "https://npcap.com/#download",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+          "present": true
+        }
+      ],
+      "stylesheetLinks": 0,
+      "scriptSrcCount": 0,
+      "inlineScriptCount": 1,
+      "copyButtons": [
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        },
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        }
+      ],
+      "faqCount": 14,
+      "faqOpenByDefault": 3,
+      "faqSummaries": [
+        "电脑版被 Windows 拦截，或提示「未找到 Npcap」怎么办？",
+        "网页版打开是空的 / 点「单次采集」没真采到数据？",
+        "使用采集和悬浮窗安全吗？会不会封号？",
+        "看板「配窝建议」为什么是空的？",
+        "为什么电脑版界面和网页版不太一样？",
+        "多个号怎么互相补蛋？能拿 A 号的公配 B 号的母吗？",
+        "蛋仓、货架、集市、订单、计划收集分别是什么？",
+        "哪些蛋能上架？批量挂出为什么有蛋被跳过？",
+        "积分怎么攒？下单后的积分什么时候到账？",
+        "点进「换蛋」提示先登录或同步，怎么办？",
+        "家园「生蛋记录」为什么是空的？",
+        "采集失败、进度条不动，历史记录怎么重新导入？",
+        "小阿布群号是多少？会帮我自动发货或扣分吗？",
+        "悬浮窗 / 悬浮球在哪里开？网页版有吗？"
+      ],
+      "capNoteCount": 17,
+      "capNoteSampleCount": 17,
+      "hasGroupNumber": true,
+      "hasSampleDeclaration": true,
+      "hasReadOnlyBoundary": true,
+      "whyText": "小布助手的长处\n\n为什么用小布助手？\n六个实在的长处\n\n从缺口、配窝到换蛋、提醒，一套数据把孵蛋全流程接起来。\n\n多号互通，跨号补蛋\n\n每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。\n\n目标奖牌 + 配窝建议\n\n选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。\n\n换蛋全链路\n\n蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。\n\n游戏外采集与提醒\n\n战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。\n\nQQ 群小阿布\n\n加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。\n\n不登录也能用，登录后云同步\n\n看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。\n\n按问题找章节\n第一次用，快速跑起来\n三端选择 + 四步上手\n不知道还缺哪颗蛋\n看板、母本缺口与怎么补\n多个号怎么互相补蛋\n切号与跨号传蛋三条规则\n多余的蛋怎么换缺的蛋\n蛋仓 → 货架 → 集市 → 订单\n边玩边看附近与奇遇\n战斗命中、地图雷达、悬浮窗\n在 QQ 群查蛋收提醒\n小阿布指令与主群 1124313894",
+      "whyBannedHits": [],
+      "whyOldBlocks": 0,
+      "whyHeadings": [
+        "为什么用小布助手？ 六个实在的长处",
+        "多号互通，跨号补蛋",
+        "目标奖牌 + 配窝建议",
+        "换蛋全链路",
+        "游戏外采集与提醒",
+        "QQ 群小阿布",
+        "不登录也能用，登录后云同步",
+        "按问题找章节"
+      ],
+      "strengthItems": [
+        {
+          "title": "多号互通，跨号补蛋",
+          "body": "每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "text": "多号互通，跨号补蛋 / 每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "nw": 42
+        },
+        {
+          "title": "目标奖牌 + 配窝建议",
+          "body": "选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "text": "目标奖牌 + 配窝建议 / 选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "nw": 41
+        },
+        {
+          "title": "换蛋全链路",
+          "body": "蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "text": "换蛋全链路 / 蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "nw": 42
+        },
+        {
+          "title": "游戏外采集与提醒",
+          "body": "战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "text": "游戏外采集与提醒 / 战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "nw": 44
+        },
+        {
+          "title": "QQ 群小阿布",
+          "body": "加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "text": "QQ 群小阿布 / 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "nw": 46
+        },
+        {
+          "title": "不登录也能用，登录后云同步",
+          "body": "看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "text": "不登录也能用，登录后云同步 / 看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "nw": 44
+        }
+      ],
+      "whyQuickNavLinks": [
+        "#start",
+        "#look",
+        "#multi",
+        "#exchange",
+        "#capture",
+        "#bot"
+      ],
+      "longBlocks": [
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 77,
+          "text": "3 个卡点：① SmartScreen 拦截时点「更多信息 → 仍要运行」；② 首次解压等 5~8 秒；③ 先装 Npcap 驱动（勾选 WinPcap 兼容模式）并重启小布助手。"
+        },
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 75,
+          "text": "边界：不能采集、不能导入本地文件、没有悬浮窗。未登录可在「收集 → 母本」免费查 212 条进化链；「换蛋 / 集市」需登录小布账号，先用安卓 / 电脑采一次并同步。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 59,
+          "text": "蛋仓点「挂出」（可批量），到「货架」填 1~999 整数积分上架；系统校验普通蛋 + 非串窝 + 双奖牌 + 已标注，跳过项说明原因。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 53,
+          "text": "在 QQ 主群 1124313894 绑定 UID：下单 @ 卖家，发货后 0 / 8 / 16 / 24h @ 买家确认，超时通知双方。"
+        },
+        {
+          "section": "start",
+          "tag": "p",
+          "cls": "",
+          "nw": 52,
+          "text": "在「我的」登录并同步；到「换蛋 → 蛋仓」补齐标注，把多余双牌蛋在「货架」定价，再用积分去「集市」买缺的蛋。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 52,
+          "text": "进「待标注」批量标性格 / 体型 / 声音，单颗可补绿窝 / 父母 / 高重；标注写回，蛋仓 / 货架 / 集市 / 订单共享状态。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 51,
+          "text": "卖家游戏内给蛋后点「已交付」，买家点「确认收货」后积分结算；交付前可撤单全额退分，超时自动确认或退款。"
+        },
+        {
+          "section": "why",
+          "tag": "li",
+          "cls": "strength",
+          "nw": 46,
+          "text": "QQ 群小阿布 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 46,
+          "text": "点开物种聚合卡（×N 在售）比对尺寸 / 重量 / 声音 / 价格；支持搜索、排序、筛选，下单后积分冻结。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 45,
+          "text": "选目标奖牌与账号，点「怎么补」看本号直配 / 跨号传蛋路线，直达「加入计划」或「去集市筛选」。"
+        }
+      ],
+      "longBlockMaxNw": 77,
+      "over100Blocks": 0,
+      "superlativeHits": [],
+      "prototypeHits": [],
+      "title": "小布助手 · 使用指南｜洛克王国：世界孵蛋全流程（缺口 · 多号 · 换蛋 · 提醒）· 精简版 v2",
+      "h1": "小布助手 孵蛋、配窝、换蛋一条链跑顺",
+      "topnavLinks": [
+        "#why",
+        "#start",
+        "#look",
+        "#multi",
+        "#exchange",
+        "#capture",
+        "#bot",
+        "#my",
+        "#faq"
+      ],
+      "mainSections": [
+        "top",
+        "why",
+        "start",
+        "look",
+        "multi",
+        "exchange",
+        "capture",
+        "bot",
+        "my",
+        "faq",
+        "download"
+      ],
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "printBtn": "none",
+        "heroCtas": "none",
+        "groupNum": "none",
+        "quickNav": "none",
+        "faqToolbar": "none",
+        "faqAnswerDisplays": [
+          "block"
+        ],
+        "httpLinkAfterContent": "\" (https://xbzs.fun/dl/android/roco-toolbox-latest.apk)\"",
+        "printBodyBg": "rgb(255, 255, 255)",
+        "printBodyFontSize": "14.4px"
+      },
+      "interactions": null
+    },
+    "1280": {
+      "slug": "user-guide-2026-12-20-v2",
+      "viewport": [
+        1280,
+        900
+      ],
+      "httpStatus": 200,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "badResponses": [],
+      "failedRequests": [],
+      "nonLocalRequests": [],
+      "bodyRawLength": 8494,
+      "bodyNw": 7333,
+      "bodyNwAllFaqOpen": null,
+      "sections": [
+        {
+          "id": "top",
+          "nw": 391
+        },
+        {
+          "id": "why",
+          "nw": 443
+        },
+        {
+          "id": "start",
+          "nw": 932
+        },
+        {
+          "id": "look",
+          "nw": 652
+        },
+        {
+          "id": "multi",
+          "nw": 745
+        },
+        {
+          "id": "exchange",
+          "nw": 1114
+        },
+        {
+          "id": "capture",
+          "nw": 615
+        },
+        {
+          "id": "bot",
+          "nw": 711
+        },
+        {
+          "id": "my",
+          "nw": 472
+        },
+        {
+          "id": "faq",
+          "nw": 692
+        },
+        {
+          "id": "download",
+          "nw": 361
+        }
+      ],
+      "sectionsSum": 7128,
+      "headerNw": 53,
+      "footerNw": 147,
+      "bodyFontSize": "16px",
+      "bodyBackground": "rgb(244, 247, 244)",
+      "imgCount": 18,
+      "imgs": [
+        {
+          "src": "assets/dashboard-pairs-390.png",
+          "alt": "看板配窝建议：火花小号有一对 80% 胆小 火花的父母，可传给示例玩家和水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/dashboard-pairs-390.png",
+          "alt": "看板配窝建议：火花小号有一对 80% 胆小 火花的父母，可传给示例玩家和水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/mother-gap-dialog-390.png",
+          "alt": "母本缺口怎么补悬浮窗：本号直配无对应母本；跨号传蛋 100% 胆小，水蓝小号传给示例玩家；加入计划、去集市筛选、加入配窝建议",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/mother-list-390.png",
+          "alt": "收集页母本列表：筛选到示例玩家后顶部显示未收集 211、其他号可补 1，按蛋组列出未收集母本",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/studs-matrix-390.png",
+          "alt": "收集页种公覆盖矩阵：按蛋组和性格展开，显示已通组数与缺口",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/home-accounts-390.png",
+          "alt": "家园页切换账号：下拉中列出火花小号、示例玩家、水蓝小号",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-accounts-390.png",
+          "alt": "我的页身份卡：本机模式未登录，下面有示例玩家、火花小号、+1 账号三个角色入口",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/eggstock-roles-390.png",
+          "alt": "换蛋蛋仓的角色切换下拉：甲的大号（3）、甲的小号（1）",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/home-pair-390.png",
+          "alt": "家园页配窝卡片：火花小号的家园，家园 3 级，2 只精灵，2 个小窝，1 个实际配对",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/eggstock-390.png",
+          "alt": "换蛋页蛋仓：全部/自产/特殊/待标注四个子页签，支持批量挂出、只看可上架、排序和折叠，显示待标注的蛋",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/market-egg-dialog-390.png",
+          "alt": "全服集市物种聚合窗口：火花 2 颗在售，显示胆小、尺寸、重量、声音、所有者、88 积分和 160 积分、购买按钮",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/shelf-390.png",
+          "alt": "换蛋页我的货架：全部/在售/未上架筛选、搜索蛋名、显示 88 积分在售和自己的未上架蛋；提示已有人下单暂不可改价与下架",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-nearby-390.png",
+          "alt": "我的页采集与附近精灵卡：附近精灵 6 只，稀有 4，目标 2 只；有战斗/跑图和持续采集按钮",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/nearby-map-390.png",
+          "alt": "附近精灵页：强提醒卡片、附近 6 只稀有 4 只，地图·卡洛西亚大陆，筛选全部/稀有/目标，地图模式下显示附近精灵点位和名称",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/nearby-battle-390.png",
+          "alt": "战斗采集卡：赛季奇遇 · 喵喵，守卫龙棋士，L41、公、开朗，身高体重与声音，显示命中目标；下面战斗目标可选性格、性别、声音、体型和满足其一/全部满足",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/orders-390.png",
+          "alt": "换蛋页我的订单：两条进行中的示例订单，分别显示 88 积分待确认、60 积分待交付；下方提示买家可撤单、直接确认收货，卖家已交付后可取消，撤单积分全额退回",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-accounts-390.png",
+          "alt": "我的页顶部：身份卡本机模式未登录，角色 chips 显示示例玩家、火花小号、+1 账号；下方是蛋仓、积分、货架、订单、采集、附近卡片",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        },
+        {
+          "src": "assets/my-settings-390.png",
+          "alt": "我的页下半部分：设置列表含外观画风、新手引导、导出/数据来源、使用统计、清空本机数据",
+          "complete": true,
+          "naturalWidth": 390,
+          "naturalHeight": 844,
+          "rendered": true
+        }
+      ],
+      "imgBroken": [],
+      "imgNoAlt": [],
+      "imgNotRendered": [],
+      "overflowX": 0,
+      "bodyOverflowX": 0,
+      "clientWidth": 1280,
+      "anchors": [
+        {
+          "href": "#main",
+          "text": "跳到正文",
+          "ok": true
+        },
+        {
+          "href": "#top",
+          "text": "布 小布助手 · 使用指南",
+          "ok": true
+        },
+        {
+          "href": "#why",
+          "text": "小布长处",
+          "ok": true
+        },
+        {
+          "href": "#start",
+          "text": "3 分钟上手",
+          "ok": true
+        },
+        {
+          "href": "#look",
+          "text": "看板收集",
+          "ok": true
+        },
+        {
+          "href": "#multi",
+          "text": "多号互填",
+          "ok": true
+        },
+        {
+          "href": "#exchange",
+          "text": "换蛋链路",
+          "ok": true
+        },
+        {
+          "href": "#capture",
+          "text": "采集辅助",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "小阿布",
+          "ok": true
+        },
+        {
+          "href": "#my",
+          "text": "我的同步",
+          "ok": true
+        },
+        {
+          "href": "#faq",
+          "text": "常见问题",
+          "ok": true
+        },
+        {
+          "href": "#download",
+          "text": "下载 / 加群",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "看小阿布怎么用 ↓",
+          "ok": true
+        },
+        {
+          "href": "#start",
+          "text": "第一次用，快速跑起来 三端选择 + 四步上手",
+          "ok": true
+        },
+        {
+          "href": "#look",
+          "text": "不知道还缺哪颗蛋 看板、母本缺口与怎么补",
+          "ok": true
+        },
+        {
+          "href": "#multi",
+          "text": "多个号怎么互相补蛋 切号与跨号传蛋三条规则",
+          "ok": true
+        },
+        {
+          "href": "#exchange",
+          "text": "多余的蛋怎么换缺的蛋 蛋仓 → 货架 → 集市 → 订单",
+          "ok": true
+        },
+        {
+          "href": "#capture",
+          "text": "边玩边看附近与奇遇 战斗命中、地图雷达、悬浮窗",
+          "ok": true
+        },
+        {
+          "href": "#bot",
+          "text": "在 QQ 群查蛋收提醒 小阿布指令与主群 1124313894",
+          "ok": true
+        },
+        {
+          "href": "#top",
+          "text": "↑",
+          "ok": true
+        }
+      ],
+      "brokenAnchors": [],
+      "missingRequiredAnchors": [],
+      "dupIds": [],
+      "externalLinks": [
+        "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+        "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+        "https://roco-toolbox.pages.dev/",
+        "https://npcap.com/#download",
+        "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+        "https://github.com/sasaki-ishiran/roco-toolbox",
+        "https://xbzs.fun/"
+      ],
+      "requiredLinks": [
+        {
+          "url": "https://xbzs.fun/dl/android/roco-toolbox-latest.apk",
+          "present": true
+        },
+        {
+          "url": "https://xbzs.fun/dl/pc/xiaobu-latest.exe",
+          "present": true
+        },
+        {
+          "url": "https://roco-toolbox.pages.dev/",
+          "present": true
+        },
+        {
+          "url": "https://npcap.com/#download",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox",
+          "present": true
+        },
+        {
+          "url": "https://github.com/sasaki-ishiran/roco-toolbox/issues",
+          "present": true
+        }
+      ],
+      "stylesheetLinks": 0,
+      "scriptSrcCount": 0,
+      "inlineScriptCount": 1,
+      "copyButtons": [
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        },
+        {
+          "value": "1124313894",
+          "label": "1124313894 点击复制"
+        }
+      ],
+      "faqCount": 14,
+      "faqOpenByDefault": 3,
+      "faqSummaries": [
+        "电脑版被 Windows 拦截，或提示「未找到 Npcap」怎么办？",
+        "网页版打开是空的 / 点「单次采集」没真采到数据？",
+        "使用采集和悬浮窗安全吗？会不会封号？",
+        "看板「配窝建议」为什么是空的？",
+        "为什么电脑版界面和网页版不太一样？",
+        "多个号怎么互相补蛋？能拿 A 号的公配 B 号的母吗？",
+        "蛋仓、货架、集市、订单、计划收集分别是什么？",
+        "哪些蛋能上架？批量挂出为什么有蛋被跳过？",
+        "积分怎么攒？下单后的积分什么时候到账？",
+        "点进「换蛋」提示先登录或同步，怎么办？",
+        "家园「生蛋记录」为什么是空的？",
+        "采集失败、进度条不动，历史记录怎么重新导入？",
+        "小阿布群号是多少？会帮我自动发货或扣分吗？",
+        "悬浮窗 / 悬浮球在哪里开？网页版有吗？"
+      ],
+      "capNoteCount": 17,
+      "capNoteSampleCount": 17,
+      "hasGroupNumber": true,
+      "hasSampleDeclaration": true,
+      "hasReadOnlyBoundary": true,
+      "whyText": "小布助手的长处\n\n为什么用小布助手？\n六个实在的长处\n\n从缺口、配窝到换蛋、提醒，一套数据把孵蛋全流程接起来。\n\n多号互通，跨号补蛋\n\n每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。\n\n目标奖牌 + 配窝建议\n\n选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。\n\n换蛋全链路\n\n蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。\n\n游戏外采集与提醒\n\n战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。\n\nQQ 群小阿布\n\n加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。\n\n不登录也能用，登录后云同步\n\n看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。\n\n按问题找章节\n第一次用，快速跑起来\n三端选择 + 四步上手\n不知道还缺哪颗蛋\n看板、母本缺口与怎么补\n多个号怎么互相补蛋\n切号与跨号传蛋三条规则\n多余的蛋怎么换缺的蛋\n蛋仓 → 货架 → 集市 → 订单\n边玩边看附近与奇遇\n战斗命中、地图雷达、悬浮窗\n在 QQ 群查蛋收提醒\n小阿布指令与主群 1124313894",
+      "whyBannedHits": [],
+      "whyOldBlocks": 0,
+      "whyHeadings": [
+        "为什么用小布助手？ 六个实在的长处",
+        "多号互通，跨号补蛋",
+        "目标奖牌 + 配窝建议",
+        "换蛋全链路",
+        "游戏外采集与提醒",
+        "QQ 群小阿布",
+        "不登录也能用，登录后云同步",
+        "按问题找章节"
+      ],
+      "strengthItems": [
+        {
+          "title": "多号互通，跨号补蛋",
+          "body": "每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "text": "多号互通，跨号补蛋 / 每个号独立算进度，还标出「源号 → 目标号」和出蛋概率，照着传蛋就行。",
+          "nw": 42
+        },
+        {
+          "title": "目标奖牌 + 配窝建议",
+          "body": "选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "text": "目标奖牌 + 配窝建议 / 选好目标奖牌组合，看板直接列出该配谁、用哪对父母、出蛋概率多少。",
+          "nw": 41
+        },
+        {
+          "title": "换蛋全链路",
+          "body": "蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "text": "换蛋全链路 / 蛋仓标注 → 货架定价 → 集市买卖 → 订单确认；多余的蛋换积分，再用积分买缺的蛋。",
+          "nw": 42
+        },
+        {
+          "title": "游戏外采集与提醒",
+          "body": "战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "text": "游戏外采集与提醒 / 战斗命中高亮，附近地图 / 雷达与悬浮窗提醒；只读数据，不改游戏、不代操作。",
+          "nw": 44
+        },
+        {
+          "title": "QQ 群小阿布",
+          "body": "加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "text": "QQ 群小阿布 / 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。",
+          "nw": 46
+        },
+        {
+          "title": "不登录也能用，登录后云同步",
+          "body": "看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "text": "不登录也能用，登录后云同步 / 看板与收集本地优先；登录小布账号后多端云同步，还能逛全服集市。",
+          "nw": 44
+        }
+      ],
+      "whyQuickNavLinks": [
+        "#start",
+        "#look",
+        "#multi",
+        "#exchange",
+        "#capture",
+        "#bot"
+      ],
+      "longBlocks": [
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 77,
+          "text": "3 个卡点：① SmartScreen 拦截时点「更多信息 → 仍要运行」；② 首次解压等 5~8 秒；③ 先装 Npcap 驱动（勾选 WinPcap 兼容模式）并重启小布助手。"
+        },
+        {
+          "section": "start",
+          "tag": "div",
+          "cls": "plat-warn",
+          "nw": 75,
+          "text": "边界：不能采集、不能导入本地文件、没有悬浮窗。未登录可在「收集 → 母本」免费查 212 条进化链；「换蛋 / 集市」需登录小布账号，先用安卓 / 电脑采一次并同步。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 59,
+          "text": "蛋仓点「挂出」（可批量），到「货架」填 1~999 整数积分上架；系统校验普通蛋 + 非串窝 + 双奖牌 + 已标注，跳过项说明原因。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 53,
+          "text": "在 QQ 主群 1124313894 绑定 UID：下单 @ 卖家，发货后 0 / 8 / 16 / 24h @ 买家确认，超时通知双方。"
+        },
+        {
+          "section": "start",
+          "tag": "p",
+          "cls": "",
+          "nw": 52,
+          "text": "在「我的」登录并同步；到「换蛋 → 蛋仓」补齐标注，把多余双牌蛋在「货架」定价，再用积分去「集市」买缺的蛋。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 52,
+          "text": "进「待标注」批量标性格 / 体型 / 声音，单颗可补绿窝 / 父母 / 高重；标注写回，蛋仓 / 货架 / 集市 / 订单共享状态。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 51,
+          "text": "卖家游戏内给蛋后点「已交付」，买家点「确认收货」后积分结算；交付前可撤单全额退分，超时自动确认或退款。"
+        },
+        {
+          "section": "why",
+          "tag": "li",
+          "cls": "strength",
+          "nw": 46,
+          "text": "QQ 群小阿布 加主群 1124313894 绑定 UID：群里查待收的蛋、同步配窝，订单自动 @ 提醒。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 46,
+          "text": "点开物种聚合卡（×N 在售）比对尺寸 / 重量 / 声音 / 价格；支持搜索、排序、筛选，下单后积分冻结。"
+        },
+        {
+          "section": "exchange",
+          "tag": "p",
+          "cls": "chain-text",
+          "nw": 45,
+          "text": "选目标奖牌与账号，点「怎么补」看本号直配 / 跨号传蛋路线，直达「加入计划」或「去集市筛选」。"
+        }
+      ],
+      "longBlockMaxNw": 77,
+      "over100Blocks": 0,
+      "superlativeHits": [],
+      "prototypeHits": [],
+      "title": "小布助手 · 使用指南｜洛克王国：世界孵蛋全流程（缺口 · 多号 · 换蛋 · 提醒）· 精简版 v2",
+      "h1": "小布助手 孵蛋、配窝、换蛋一条链跑顺",
+      "topnavLinks": [
+        "#why",
+        "#start",
+        "#look",
+        "#multi",
+        "#exchange",
+        "#capture",
+        "#bot",
+        "#my",
+        "#faq"
+      ],
+      "mainSections": [
+        "top",
+        "why",
+        "start",
+        "look",
+        "multi",
+        "exchange",
+        "capture",
+        "bot",
+        "my",
+        "faq",
+        "download"
+      ],
+      "print": {
+        "topbar": "none",
+        "toTop": "none",
+        "printBtn": "none",
+        "heroCtas": "none",
+        "groupNum": "none",
+        "quickNav": "none",
+        "faqToolbar": "none",
+        "faqAnswerDisplays": [
+          "block"
+        ],
+        "httpLinkAfterContent": "\" (https://xbzs.fun/dl/android/roco-toolbox-latest.apk)\"",
+        "printBodyBg": "rgb(255, 255, 255)",
+        "printBodyFontSize": "14.4px"
+      },
+      "interactions": null
+    }
+  },
+  "baselineDetails": {
+    "whyText": "30 秒看懂\n\n如果你已经用过图鉴或孵蛋小程序，\n为什么还需要小布助手？\n\n前期开荒查一只精灵、看宝箱地图，小程序和互动地图就够用；但当你开始追 「大块头 / 小不点 + 婉转声 / 粗嗓门」双牌全收集、养多个小号、或者想把多余蛋换成缺的蛋时，真正消耗精力的其实是 缺口 → 配窝 → 换蛋 → 提醒 这整条流水线。\n\n全图鉴 / 双牌收集党\n不想靠人脑记 212 条进化链\n\n采一次自动算出「母本缺哪条、种公差哪个蛋组 × 性格」，不用再切 Excel 或一页页翻仓库。\n\n多号互养玩家\n大号小号各算各的，补蛋路线直出\n\n自动算出「哪个小号能配出主号缺的蛋」并标清概率与「源号 → 目标号」，不再靠截图记账。\n\n佛系 / 高效换蛋党\n多余双牌蛋变积分，随时买缺的蛋\n\n告别几百人群里刷屏接龙和双边干等；全服积分集市随挂随买，小阿布自动在群里 @ 提醒交付。\n\n手填数据、来回对表：用单点小程序还要手动输入身高体重分贝，图鉴、表格、仓库来回切。\n看板 + 收集：直接用你的真实精灵/蛋仓数据自动算进度、缺口、种公矩阵；下一步配谁直接写出来。\n多个号各玩各的：哪个号有高分贝母本、哪个号能配、该传哪颗蛋，全靠记忆和聊天截图。\n多号配窝 + 跨号传蛋：每个号独立算进度；别的号能配的蛋直接标「源号 → 目标号」和出蛋概率。\n换蛋靠刷群等接龙：必须刚好碰到「我要他的、他也要我的」，对方掉线或没人换就卡死。\n全服积分集市：多余的蛋标价上架换积分，随时用积分买缺的蛋；冻结、交付、超时兜底全透明。\n抓宠/跑图切屏查资料：遇到赛季奇遇守卫或稀有刷新，来不及看体型分贝，容易错过极品。\n游戏外采集提醒：战斗目标命中高亮、附近地图/雷达与悬浮窗实时提示；只读取提醒，不改游戏数据。\n催单查蛋全靠人喊：怕漏收家园新蛋、怕买了蛋卖家没看到，只能一遍遍切回群里问。\nQQ 群小阿布：主群 1124313894 绑定 UID 后，一句话查蛋同步配窝，集市订单自动 @ 双方提醒。\n\n能力定位对比\n\n单点工具帮你「查资料」；\n小布助手帮你「把蛋孵出来、换出去」\n\n像常见的孵蛋预测小程序、互动大世界地图、图鉴 Wiki 都非常实用，用来开荒跑宝箱或查技能再合适不过。\n\n小布助手不取代它们，而是补上中后期最耗时间的空白：把真实仓库采集、多号缺口计算、积分换蛋集市、悬浮提醒与 QQ 群小阿布接成同一套流程。\n\n仅客观对比能力组合与适用阶段，具体界面与规则以正式站当前版本为准。\n\n对比项\t常见图鉴 / 孵蛋小程序 / 互动地图\t小布助手\n数据来源\t查公开百科、手动输入身高/体重/蛋组\t安卓 / 电脑一键采集或账号同步，直接基于你的真实仓库、蛋仓与家园计算\n多号管理\t多按单号或手动记表\t每个角色独立进度/蛋仓/配窝；跨号传蛋标明「源号 → 目标号」，种公不跨号搬\n换蛋方式\t去交流群刷屏约人、接龙、私聊对账\t全服积分集市：标价上架 → 积分下单 → 游戏内交付/确认；签到和卖蛋都能攒分\n游戏外辅助\t查资料需切屏；互动地图侧重静态宝箱点位\t实时战斗目标命中提醒、附近稀有地图/雷达、悬浮窗 + QQ 群小阿布自动催单\n最适合\t前期开荒找宝箱、查单只图鉴与配方\t中后期系统收集双牌母本/种公、多号互填、想省心换蛋的孵蛋玩家\n按你最想解决的问题，直接跳到对应章节\n第一次用，3 分钟跑起来\n三端怎么选 + 安装避坑清单\n不知道还缺哪颗蛋\n看板进度、母本缺口、怎么补\n多个号怎么互相补蛋\n角色切号、跨号传蛋三条规则\n多余的蛋怎么换缺的蛋\n全服积分集市 8 步闭环\n想边玩边看附近 / 奇遇\n战斗命中提醒、地图雷达、悬浮窗\n想在 QQ 群查蛋收提醒\n小阿布指令与主群 1124313894",
+    "whyHeadings": [
+      "如果你已经用过图鉴或孵蛋小程序， 为什么还需要小布助手？",
+      "单点工具帮你「查资料」； 小布助手帮你「把蛋孵出来、换出去」",
+      "按你最想解决的问题，直接跳到对应章节"
+    ],
+    "imgCount": 18
+  }
+}
