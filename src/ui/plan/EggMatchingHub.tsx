@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import { groupSpeciesFamilies } from '../../domain/speciesFamily';
+import { isBreedableGroup } from '../../domain/eggs';
 import { speciesDisplayName } from '../../domain/speciesName';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
 import { PetAvatar } from '../PetAvatar';
@@ -92,7 +93,6 @@ export interface EggMatchingHubProps {
   onPlanOpened?: () => void;
 }
 
-const box = 'rounded-xl border border-line bg-surface p-2.5';
 const empty = 'rounded-xl border border-dashed border-line bg-surface-sunken px-3 py-6 text-center text-xs text-ink-muted';
 
 /**
@@ -318,7 +318,7 @@ export function EggMatchingHub({
     const baseEntries: SpeciesEntry[] = [];
     const seen = new Set<number>();
     for (const entry of species) {
-      if (entry.eggGameId != null && entry.eggGameId !== entry.gameId) continue;
+      if (entry.eggGameId !== entry.gameId || !entry.eggGroups.some(isBreedableGroup)) continue;
       if (seen.has(entry.gameId)) continue;
       seen.add(entry.gameId);
       baseEntries.push(entry);
@@ -922,41 +922,45 @@ export function EggMatchingHub({
           testId="demand-detail-dialog"
           panelClassName="max-w-[calc(100vw-1.5rem)]"
         >
-          <div className="flex min-w-0 flex-col gap-2 p-3">
-          <div className="flex min-w-0 items-start gap-2">
-            {/* 2026-12-08 标注：需求详情头部复用蛋卡样式 */}
-            <div className="w-[95px] shrink-0 rounded-xl border border-line bg-surface p-2" data-testid="demand-detail-card">
-              <header className="flex items-start justify-between gap-1">
-                <span className="text-[10px] leading-[13px] text-ink-muted">
-                  已收 {demand.fulfilled}/{demand.quantity}
-                </span>
-                <span className="max-w-[9rem] truncate text-[10px] leading-[13px] text-ink-soft">
-                  {demand.natures.join(' / ') || '不挑性格'}
-                </span>
-              </header>
-              <div className="mt-1 flex items-center justify-center">
-                <PetAvatar gameId={demand.eggGameId} name={name(demand.eggGameId)} size={58} />
+          <div className="flex min-w-0 flex-col gap-2.5 p-3">
+            {/* 顶部紧凑通栏信息条：消灭旧版窄左栏造成的左下角大块空白 */}
+            <div
+              className="flex min-w-0 items-center gap-2.5 rounded-xl border border-line bg-surface-sunken px-2.5 py-2"
+              data-testid="demand-detail-card"
+            >
+              <div className="shrink-0">
+                <PetAvatar gameId={demand.eggGameId} name={name(demand.eggGameId)} size={44} />
               </div>
-              <div className="mt-1 truncate text-center text-[12px] font-semibold leading-4 text-ink-strong">
-                {name(demand.eggGameId)}
-              </div>
-              <div className="mt-0.5 flex items-center justify-center">
-                <EggMedals body={demand.body} voice={demand.voice} />
-              </div>
-              <div
-                className="mt-0.5 break-words text-center text-[10px] leading-3 text-ink-soft"
-                data-testid="demand-detail-notify"
-              >
-                到货提醒：
-                {demand.notifyEnabled === true
-                  ? demand.budgetPoints != null
-                    ? `已开启 · 预算 ≤ ${demand.budgetPoints} 分`
-                    : '已开启 · 不限预算'
-                  : '未开启'}
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-[13px] font-semibold leading-4 text-ink-strong">
+                    {name(demand.eggGameId)}
+                  </span>
+                  <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium leading-3 text-ink-soft">
+                    已收 {demand.fulfilled}/{demand.quantity}
+                  </span>
+                  <div className="ml-auto flex shrink-0 items-center">
+                    <EggMedals body={demand.body} voice={demand.voice} />
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-4 text-ink-soft">
+                  <span className="truncate">
+                    {demand.natures.join(' / ') || '不挑性格'}
+                  </span>
+                  <span className="text-ink-faint" aria-hidden="true">·</span>
+                  <span className="min-w-0 truncate text-ink-muted" data-testid="demand-detail-notify">
+                    到货提醒：
+                    {demand.notifyEnabled === true
+                      ? demand.budgetPoints != null
+                        ? `已开启 · 预算 ≤ ${demand.budgetPoints} 分`
+                        : '已开启 · 不限预算'
+                      : '未开启'}
+                  </span>
+                </div>
               </div>
             </div>
             {mine && demand.status === 'open' ? (
-              <div className="flex min-w-0 flex-1 flex-col gap-1" data-testid="demand-detail-edit">
+              <div className="flex w-full min-w-0 flex-col" data-testid="demand-detail-edit">
                 <EggDemandEditor
                   inline
                   demand={demand}
@@ -975,7 +979,7 @@ export function EggMatchingHub({
                     <Button
                       variant="danger"
                       size="sm"
-                      className="shrink-0 whitespace-nowrap"
+                      className="shrink-0 whitespace-nowrap !px-1.5 !text-[11px]"
                       onClick={() => setWithdraw(true)}
                     >
                       撤回
@@ -986,7 +990,7 @@ export function EggMatchingHub({
                       variant="secondary"
                       size="sm"
                       data-testid="demand-go-market"
-                      className="shrink-0 whitespace-nowrap"
+                      className="shrink-0 whitespace-nowrap !px-1.5 !text-[11px]"
                       onClick={() => {
                         setMarketIntent({
                           query: name(demand.eggGameId),
@@ -1004,12 +1008,9 @@ export function EggMatchingHub({
                 />
               </div>
             ) : null}
-          </div>
-            <div className={box}>
-              <p className="text-xs text-ink-muted">
-                需求只影响自己的计划收集；集市里能直接买到的蛋不必再发需求。
-              </p>
-            </div>
+            <p className="border-t border-line-soft pt-2 text-[11px] leading-4 text-ink-muted">
+              需求只影响自己的计划收集；集市里能直接买到的蛋不必再发需求。
+            </p>
           </div>
         </ModalSurface>
       ) : null}
