@@ -1467,31 +1467,36 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  margin-bottom: 3px;
+  gap: 7px;
+  margin-bottom: 4px;
   max-width: 100%;
 }
 
 .b-notice-avs {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   flex: none;
 }
 
 .b-notice-av {
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 1px 1.5px rgba(32, 49, 112, 0.14));
+  filter: drop-shadow(0 1px 2px rgba(32, 49, 112, 0.14));
+}
+
+.b-notice-av:only-child {
+  width: 48px;
+  height: 48px;
 }
 
 .b-notice-tag {
-  padding: 1px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 11.5px;
+  font-weight: 800;
   color: #2563eb;
   background: #eff6ff;
   border: 1px solid #bfdbfe;
