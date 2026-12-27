@@ -531,7 +531,7 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
       return () => window.removeEventListener('resize', measure);
     }, [n]);
 
-    // 接管/宽度/页数变化：首次接管对齐 activeIndex，之后把 scrollLeft 夹回有效范围，再重算。
+    // 接管/宽度/页数变化：首次接管对齐 activeIndex；之后宽度/页数变化按当前页重定位，避免误切页。
     useLayoutEffect(() => {
       const el = scrollRef.current;
       if (!el) return;
@@ -548,8 +548,8 @@ export const ScrollPageTurn = forwardRef<ScrollPageTurnHandle, ScrollPageTurnPro
         el.scrollLeft = initial * w;
         lastIndexRef.current = initial;
       } else {
-        const maxLeft = Math.max(0, n - 1) * w;
-        if (el.scrollLeft > maxLeft) el.scrollLeft = maxLeft;
+        const current = clamp(lastIndexRef.current, 0, n - 1);
+        el.scrollLeft = current * w;
       }
       update();
     }, [clearFlip, n, ready, update, width]);

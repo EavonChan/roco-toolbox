@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MarketListing, SellerStatusView } from '../../api/market';
+import {
+  fetchMarketPriceStats,
+  type MarketListing,
+  type PriceStatsView,
+  type SellerStatusView,
+} from '../../api/market';
 import { PRICE_MAX, PRICE_MIN } from '../../domain/market';
 import { bodyMedalIconByLabel, voiceMedalIconByLabel, GREEN_NEST_ICON } from '../../domain/petIcons';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
@@ -157,6 +162,29 @@ function remainingDeliveryText(expiresAt: number | null, now: number): string {
   const minutes = Math.max(1, Math.ceil(left / 60_000));
   if (minutes >= 60) return `剩余约 ${Math.floor(minutes / 60)} 小时`;
   return `剩余约 ${minutes} 分钟`;
+}
+
+/** 从当前挂单读取同物种成交参考；无可用样本时返回 null，交由服务端 price-stats 补足。 */
+function listingPriceStatsFor(
+  listings: readonly MarketListing[] | null | undefined,
+  gameId: number,
+): PriceStatsView | null {
+  let found: PriceStatsView | null = null;
+  for (const listing of listings ?? []) {
+    const candidate = listing.priceStats;
+    if (!candidate) continue;
+    const snapshot = listing.eggSnapshot as { eggGameId?: unknown } | null | undefined;
+    const listingGameId =
+      typeof candidate.eggGameId === 'number'
+        ? candidate.eggGameId
+        : typeof snapshot?.eggGameId === 'number'
+          ? snapshot.eggGameId
+          : null;
+    if (listingGameId !== gameId) continue;
+    if (!found || (candidate.sampleCount > 0 && found.sampleCount === 0)) found = candidate;
+    if (found.sampleCount > 0) break;
+  }
+  return found;
 }
 
 /** 本地演示（未登录）没有服务端挂单表：把 kind / note / price 写进 data.listings，卡片与弹层读同一份。 */
@@ -365,6 +393,8 @@ export function ShelfV4({
   const [deliveryError, setDeliveryError] = useState('');
   const [deliveryNotice, setDeliveryNotice] = useState('');
   const [deliveryPending, setDeliveryPending] = useState(false);
+  const [remotePriceStats, setRemotePriceStats] = useState<Record<number, PriceStatsView>>({});
+  const requestedPriceStatsRef = useRef<Set<number>>(new Set());
   const detailRef = useRef<HTMLElement | null>(null);
   const actionBusy = busy || pending;
 
@@ -458,6 +488,51 @@ export function ShelfV4({
     [activeRows],
   );
   const eggById = useMemo(() => new Map(eggs.map((egg) => [egg.id, egg] as const)), [eggs]);
+
+  const sheetPriceGameIds = useMemo(() => {
+    if (!sheet || sheet.kind === 'free') return [] as number[];
+    const ids: number[] = [];
+    for (const id of sheet.ids) {
+      const egg = eggById.get(id);
+      if (egg && !ids.includes(egg.eggGameId)) ids.push(egg.eggGameId);
+    }
+    return ids;
+  }, [sheet, eggById]);
+
+  // 当前在售挂单缺少某物种成交统计时，按需补拉服务端近 30 天 price-stats（失败保持「暂无成交」）。
+  useEffect(() => {
+    const missing = sheetPriceGameIds.filter((gameId) => {
+      const local = listingPriceStatsFor(data.listings, gameId);
+      if (local && local.sampleCount > 0) return false;
+      if (remotePriceStats[gameId]) return false;
+      return !requestedPriceStatsRef.current.has(gameId);
+    });
+    if (missing.length === 0) return undefined;
+    for (const gameId of missing) requestedPriceStatsRef.current.add(gameId);
+    let cancelled = false;
+    let settled = false;
+    void fetchMarketPriceStats()
+      .then((stats) => {
+        settled = true;
+        if (cancelled || !Array.isArray(stats) || stats.length === 0) return;
+        const next: Record<number, PriceStatsView> = {};
+        for (const item of stats) {
+          if (item && typeof item.eggGameId === 'number') next[item.eggGameId] = item;
+        }
+        if (Object.keys(next).length === 0) return;
+        setRemotePriceStats((prev) => ({ ...prev, ...next }));
+      })
+      .catch(() => {
+        settled = true;
+        for (const gameId of missing) requestedPriceStatsRef.current.delete(gameId);
+      });
+    return () => {
+      cancelled = true;
+      if (!settled) {
+        for (const gameId of missing) requestedPriceStatsRef.current.delete(gameId);
+      }
+    };
+  }, [data.listings, remotePriceStats, sheetPriceGameIds]);
 
   const keyword = query.trim().toLowerCase();
   const filteredWarehouse = useMemo(
@@ -862,21 +937,9 @@ export function ShelfV4({
       if (egg && !gameIds.includes(egg.eggGameId)) gameIds.push(egg.eggGameId);
     }
     return gameIds.map((gameId) => {
-      let stats: MarketListing['priceStats'] | null = null;
-      for (const listing of data.listings ?? []) {
-        const candidate = listing.priceStats;
-        if (!candidate) continue;
-        const snapshot = listing.eggSnapshot as { eggGameId?: unknown } | null | undefined;
-        const listingGameId =
-          typeof candidate.eggGameId === 'number'
-            ? candidate.eggGameId
-            : typeof snapshot?.eggGameId === 'number'
-              ? snapshot.eggGameId
-              : null;
-        if (listingGameId !== gameId) continue;
-        if (!stats || (candidate.sampleCount > 0 && stats.sampleCount === 0)) stats = candidate;
-        if (stats.sampleCount > 0) break;
-      }
+      const local = listingPriceStatsFor(data.listings, gameId);
+      const remote = remotePriceStats[gameId] ?? null;
+      const stats = local && (local.sampleCount > 0 || !remote) ? local : remote;
       return {
         gameId,
         name: nameOf(gameId),
@@ -884,7 +947,7 @@ export function ShelfV4({
         activeRange: activePriceRangeText(data.listings, gameId),
       };
     });
-  }, [sheet, eggById, data.listings]);
+  }, [sheet, eggById, data.listings, remotePriceStats]);
 
   const detailRow = detailId ? activeById.get(detailId) : undefined;
   const detailEgg = detailRow?.egg;
