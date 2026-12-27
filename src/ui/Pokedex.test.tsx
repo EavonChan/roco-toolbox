@@ -1441,6 +1441,35 @@ describe('反向断言', () => {
     doneFilterPage();
   });
 
+  test('RV-169 从滚动后的列表进入详情滚到顶部，返回恢复列表滚动位置与筛选', () => {
+    const originalScrollTo = window.scrollTo;
+    const scrollTo = vi.fn();
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+    const originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    try {
+      setup();
+      typeQuery('喵');
+      chooseTypeOption('草系');
+      doneFilterPage();
+      Object.defineProperty(window, 'scrollY', { value: 1868, configurable: true, writable: true });
+
+      fireEvent.click(card('pet_000001'));
+      expect(screen.getByTestId('pokedex-detail')).toBeInTheDocument();
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+
+      scrollTo.mockClear();
+      fireEvent.click(screen.getByTestId('pokedex-detail-back'));
+      expect(scrollTo).toHaveBeenCalledWith(0, 1868);
+      expect(screen.getByTestId('pokedex-list')).toBeInTheDocument();
+      openFilterPage();
+      expect(search()).toHaveValue('喵');
+    } finally {
+      window.scrollTo = originalScrollTo;
+      if (originalScrollY) Object.defineProperty(window, 'scrollY', originalScrollY);
+      else delete (window as unknown as { scrollY?: number }).scrollY;
+    }
+  });
+
   test('反向-4 打开详情再返回：搜索词、系别单选、性格瓦片、高级筛选、分页位置全部保留', () => {
     const { onNavigate } = setup();
     fireEvent.click(screen.getByTestId('pokedex-load-more'));

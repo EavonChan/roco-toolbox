@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { eggGroupNames } from '../data/catalog';
 import {
   DEFAULT_POKEDEX_FILTERS,
@@ -383,6 +383,29 @@ export function Pokedex({ onNavigate }: PokedexProps) {
   const [collapseForms, setCollapseForms] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const listScrollTopRef = useRef(0);
+  const restoreScrollTopRef = useRef<number | null>(null);
+
+  /** RV-169：从滚动后的列表进入详情时滚到顶部；返回列表时恢复原滚动位置（筛选/分页状态本就保留）。 */
+  const openEntry = (key: string) => {
+    listScrollTopRef.current = typeof window === 'undefined' ? 0 : window.scrollY;
+    setSelectedKey(key);
+  };
+  const backToList = () => {
+    restoreScrollTopRef.current = listScrollTopRef.current;
+    setSelectedKey(null);
+  };
+  useEffect(() => {
+    if (selectedKey !== null) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (restoreScrollTopRef.current !== null) {
+      const top = restoreScrollTopRef.current;
+      restoreScrollTopRef.current = null;
+      window.scrollTo(0, top);
+    }
+  }, [selectedKey]);
 
   // 拥有统计只算未被账号筛选排除的精灵：与看板 / 收集进度口径一致。
   const effectiveOwned = useMemo(
@@ -457,7 +480,7 @@ export function Pokedex({ onNavigate }: PokedexProps) {
         <PokedexDetail
           entry={selectedEntry}
           ownedCount={ownedCount(selectedEntry.key)}
-          onBack={() => setSelectedKey(null)}
+          onBack={backToList}
           onNavigate={onNavigate}
         />
       ) : filterOpen ? (
@@ -691,7 +714,7 @@ export function Pokedex({ onNavigate }: PokedexProps) {
                       key={entry.key}
                       entry={entry}
                       ownedCount={ownedCount(entry.key)}
-                      onOpen={() => setSelectedKey(entry.key)}
+                      onOpen={() => openEntry(entry.key)}
                     />
                   ))}
                 </div>
