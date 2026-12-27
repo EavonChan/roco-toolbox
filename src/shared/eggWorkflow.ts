@@ -4,6 +4,7 @@ import type { PatrolTaskStatus } from './eggPatrol';
 import { isDemandBody, isDemandVoice } from './collectionGroups';
 import { canCirculateEgg, canMatchDemand, createDemand, type EggDemand, type EggParentInfo, type EggParentsInfo, type EggRecord } from './eggMatching';
 import { obtainedAtOf } from './eggObtainedAt';
+import { isKnownShinyActivityEggItem } from './eggShinyCompat';
 import {
   CHANCE_PER_TRADE, PAIR_CHANCE_WINDOW_MS, chanceOf, exchangeKeyOf, giftClaimBlockedReason, memberPairKeyOf,
   type EggChance, type EggGift,
@@ -191,7 +192,8 @@ function parentsOf(value: unknown): EggParentsInfo | undefined {
 function normalizeEgg(value: unknown, accountId: string, gameAccountKey: string, capture = false): WorkflowEgg {
   const raw = record(value);
   if (!Number.isSafeInteger(raw.eggGameId) || Number(raw.eggGameId) <= 0) throw new Error('蛋物种无效');
-  const kind = raw.isShiny === true || raw.preciousEggType === 2 ? 'shiny' :
+  const knownShinyItem = isKnownShinyActivityEggItem(raw.itemConfId as number | undefined);
+  const kind = raw.isShiny === true || raw.preciousEggType === 2 || knownShinyItem ? 'shiny' :
     raw.isOrdinary === false || (typeof raw.preciousEggType==='number' && raw.preciousEggType!==0) ||
     ['specialEggConfId','appearanceType','extensionType'].some(key=>typeof raw[key]==='number' && Number(raw[key])!==0) ||
     (typeof raw.itemConfId==='number' && (raw.itemConfId<107000 || raw.itemConfId>107999)) ? 'special' : raw.kind ?? 'ordinary';
@@ -202,10 +204,10 @@ function normalizeEgg(value: unknown, accountId: string, gameAccountKey: string,
   const labelSource: NonNullable<EggRecord['labelSource']> =
     capture && raw.labelSource === 'system' && (location === 'bag' || !!parents) ? 'system'
       : raw.labelSource === 'manual' ? 'manual' : 'unknown';
-  const specialCategory = ['shiny', 'boss', 'activity', 'rare', 'special'].includes(String(raw.specialCategory))
+  const specialCategory = knownShinyItem ? 'shiny' : ['shiny', 'boss', 'activity', 'rare', 'special'].includes(String(raw.specialCategory))
     ? raw.specialCategory as EggRecord['specialCategory']
     : kind === 'shiny' ? 'shiny' : kind === 'special' ? 'special' : undefined;
-  return { id: str(raw.id), accountId, gameAccountKey, eggGameId: Number(raw.eggGameId),
+  const normalized: WorkflowEgg = { id: str(raw.id), accountId, gameAccountKey, eggGameId: Number(raw.eggGameId),
     accountName: typeof raw.accountName === 'string' ? raw.accountName.slice(0, 64) : undefined,
     nature: typeof raw.nature === 'string' && raw.nature.length <= 32 ? raw.nature : '',
     body: isDemandBody(raw.body) ? raw.body : 'unknown', voice: isDemandVoice(raw.voice) ? raw.voice : 'unknown',
@@ -229,7 +231,16 @@ function normalizeEgg(value: unknown, accountId: string, gameAccountKey: string,
     ...(Number.isFinite(raw.claimArrivedAt) && Number(raw.claimArrivedAt) > 0
       ? { claimArrivedAt: Number(raw.claimArrivedAt) } : {}),
     ...(claimBackupOf(raw.claimBackup) ? { claimBackup: claimBackupOf(raw.claimBackup) } : {}) };
+  return normalizeKnownEggCompat(normalized);
 }
+
+/** 对已加载/旧版本数据也应用 2026-12-27 新异色活动蛋兼容分类（仅限已知 itemConfId）。 */
+export function normalizeKnownEggCompat(egg: WorkflowEgg): WorkflowEgg {
+  if (!isKnownShinyActivityEggItem(egg.itemConfId)) return egg;
+  if (egg.kind === 'shiny' && egg.specialCategory === 'shiny') return egg;
+  return { ...egg, kind: 'shiny', specialCategory: 'shiny' };
+}
+
 const active = (trade: WorkflowTrade) => trade.status === 'accepted';
 
 const hasMeasure = (value: number | undefined): boolean => typeof value === 'number' && Number.isFinite(value);
@@ -554,9 +565,12 @@ export function applyStockSyncAction(
     const before = old.find(e => e.id === egg.id);
     if (before) {
       egg.status = before.status;
-      if (before.kind === 'special' || before.kind === 'shiny') egg.kind = before.kind;
+      // 已知异色活动蛋的新识别结果（shiny）不能被旧行的 special/activity 降级；反向仍保留特殊/异色身份。
+      if (before.kind === 'shiny' || egg.kind === 'shiny') egg.kind = 'shiny';
+      else if (before.kind === 'special') egg.kind = 'special';
       if (egg.provenance === 'unknown' || before.provenance === 'self-bred') egg.provenance = before.provenance;
-      if (!egg.specialCategory && (before.kind === 'special' || before.kind === 'shiny')) {
+      if (egg.kind === 'shiny' && !egg.specialCategory) egg.specialCategory = 'shiny';
+      else if (!egg.specialCategory && (before.kind === 'special' || before.kind === 'shiny')) {
         egg.specialCategory = before.specialCategory;
       }
       if (before.labelSource === 'manual') {

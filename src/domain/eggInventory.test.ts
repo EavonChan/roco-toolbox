@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 import { capturedEggKind, inventoryFromSnapshot } from './eggInventory';
 import type { AccountSnapshot } from './parseBackup';
+import { applyStockSyncAction, emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from '../shared/eggWorkflow';
+import { eggArtCandidates } from '../shared/eggShinyCompat';
+import { deriveEggStoreState } from '../ui/plan/eggStoreView';
 
 const snapshot: AccountSnapshot = { accountName: '甲', gameId: 1001, exportedAt: '2026-11-16T00:00:00Z',
   importedAt: '2026-11-16T00:00:01Z', pets: [], eggs: [], eggInventoryComplete: true };
@@ -89,4 +92,71 @@ test('孵化装置标记随采集蛋进入 CapturedStockEgg（供蛋仓排除）
     incubating:true,hatchRemainingSeconds:86076,incubatorPlacedAt:1797433002,
   });
   expect(result.eggs[1].incubating).toBeUndefined();
+});
+
+/** 2026-12-27 11:04 两颗新采集异色活动蛋（旧解码器 catalog 缺新配置时的真实字段形态）。 */
+const rawNewShinyEgg = {
+  petName: '', weightGrams: 3746, obtainedAt: '2026-12-27T03:04:10.000Z',
+  externalEggId: '4972', instanceId: 4972, speciesPetId: 3121, petConfId: 3121009,
+  itemConfId: 420009, sourceType: '活动', isOrdinary: false, isShiny: false,
+  activityEggType: '活动蛋', heightCm: 19, quantity: 1,
+};
+
+test('新活动蛋配置未入旧 catalog：按已知异色活动蛋 420009/420056 识别为 shiny', () => {
+  expect(capturedEggKind(rawNewShinyEgg)).toBe('shiny');
+  expect(capturedEggKind({ ...rawNewShinyEgg, externalEggId: '4973', instanceId: 4973,
+    speciesPetId: 3234, petConfId: 3234007, itemConfId: 420056, weightGrams: 2914, heightCm: 33 })).toBe('shiny');
+});
+
+test('已采集快照里的旧 isShiny=false 异色活动蛋仍归为异色蛋，不丢属性', () => {
+  const result = inventoryFromSnapshot({ ...snapshot, gameId: 293143, eggs: [rawNewShinyEgg] }, 'acct');
+  expect(result.eggs[0]).toMatchObject({
+    id: '["uid:293143","4972"]', eggGameId: 3121, itemConfId: 420009,
+    kind: 'shiny', specialCategory: 'shiny', provenance: 'unknown',
+    heightCm: 19, weightGrams: 3746, obtainedAt: '2026-12-27T03:04:10.000Z',
+  });
+});
+
+test('服务端归一化旧行同样按 itemConfId 修复为 shiny', () => {
+  const state = applyStockSyncAction(emptyEggWorkflow(), 'acct', {
+    gameAccountKey: 'uid:293143', capturedAt: 100, complete: true,
+    eggs: [{ ...rawNewShinyEgg, eggGameId: 3121, id: '["uid:293143","4972"]', kind: 'special', specialCategory: 'activity', provenance: 'unknown' }],
+  });
+  expect(state?.eggs[0]).toMatchObject({ kind: 'shiny', specialCategory: 'shiny' });
+});
+
+test('stock-sync 不让旧行的 activity 分类把新识别出的 shiny 降级', () => {
+  const legacy = {
+    id: '["uid:293143","4972"]', accountId: 'acct', gameAccountKey: 'uid:293143',
+    eggGameId: 3121, kind: 'special', specialCategory: 'activity', itemConfId: 420009,
+    provenance: 'unknown', labelSource: 'unknown', status: 'available', location: 'bag',
+    listed: false, nature: '', body: 'unknown', voice: 'unknown', confidence: 'unknown',
+  } as unknown as WorkflowEgg;
+  const prev: EggWorkflowState = { ...emptyEggWorkflow(), eggs: [legacy] };
+  const state = applyStockSyncAction(prev, 'acct', {
+    gameAccountKey: 'uid:293143', capturedAt: 200, complete: true,
+    eggs: [{ ...rawNewShinyEgg, eggGameId: 3121, id: '["uid:293143","4972"]', kind: 'shiny', specialCategory: 'shiny', provenance: 'unknown' }],
+  });
+  expect(state?.eggs.find((egg) => egg.id === '["uid:293143","4972"]')).toMatchObject({ kind: 'shiny', specialCategory: 'shiny' });
+});
+
+test('旧云端行即使没有快照叠加，也按兼容规则恢复为异色蛋展示', () => {
+  const legacy = {
+    id: '["uid:293143","4972"]', accountId: 'acct', gameAccountKey: 'uid:293143',
+    eggGameId: 3121, kind: 'special', specialCategory: 'activity', itemConfId: 420009,
+    provenance: 'unknown', labelSource: 'unknown', status: 'available', location: 'bag',
+    listed: false, nature: '', body: 'unknown', voice: 'unknown', confidence: 'unknown',
+  } as unknown as WorkflowEgg;
+  const prev: EggWorkflowState = { ...emptyEggWorkflow(), eggs: [legacy] };
+  const derived = deriveEggStoreState(prev, [], 'acct');
+  expect(derived.state.eggs[0]).toMatchObject({ kind: 'shiny', specialCategory: 'shiny' });
+});
+
+test('异色蛋图标：新物品图缺图时用同物种异色蛋图标兜底，普通蛋仍走原图标', () => {
+  const ordinary = 'https://patchwiki.biligame.com/images/nrc/normal-3121.png';
+  const shiny = eggArtCandidates('shiny', 420009, ordinary);
+  expect(shiny[0]).toBe('https://wiki.biligame.com/nrc/Special:Redirect/file/Item_420009.png');
+  expect(shiny[1]).toBe('https://wiki.biligame.com/nrc/Special:Redirect/file/Item_150703.png');
+  expect(shiny[shiny.length - 1]).toBe(ordinary);
+  expect(eggArtCandidates('ordinary', 107048, ordinary)).toEqual([ordinary]);
 });

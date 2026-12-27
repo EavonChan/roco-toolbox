@@ -10,7 +10,7 @@ import type { EggParentInfo, EggParentsInfo } from '../../shared/eggMatching';
 import { applyCaptureSnapshot, LIST_BODY_MEDALS, LIST_VOICE_MEDALS } from '../../shared/eggStore';
 import type { ManualPairRecord } from '../../api/manualPairs';
 import type { ParentPoolPet } from './EggParentPicker';
-import { hasAcademyParent, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
+import { hasAcademyParent, normalizeKnownEggCompat, type EggWorkflowState, type WorkflowEgg } from '../../shared/eggWorkflow';
 import {
   isTradableEgg,
   tradableBlockedLabel,
@@ -50,7 +50,10 @@ export function deriveEggStoreState(
   snapshots: readonly AccountSnapshot[],
   accountId: string,
 ): DerivedEggStore {
-  let next = state;
+  // 兼容旧快照/旧云端行：已知新异色活动蛋（物品 420009/420056）即使曾按活动蛋入库，展示时也恢复异色蛋。
+  // 必要时才换引用：普通状态保持原引用，避免下游把每次渲染当作新状态（如角色缓存 effect）。
+  const compatEggs = state.eggs.map(normalizeKnownEggCompat);
+  let next = compatEggs.some((egg, index) => egg !== state.eggs[index]) ? { ...state, eggs: compatEggs } : state;
   let stale = state.bagSnapshotStale !== undefined;
   let replaced = 0;
   let backfilled = 0;

@@ -26,6 +26,7 @@ import { EggCharacterSelect } from './EggCharacterSelect';
 import type { EggCharacter } from './eggCharacter';
 import eggIconUrls from '../../data/eggIconUrls.json';
 import { allNatureNames, eggGroupNames, targetNatureNames } from '../../data/catalog';
+import { eggArtCandidates } from '../../shared/eggShinyCompat';
 
 const GREEN_NEST_ICON='/ui/nest/green-nest.png';
 /** 横屏右侧筛选栏是否收起（2026-11-22 用户口径：收起后蛋卡多排几列）。 */
@@ -121,10 +122,7 @@ export function EggArt({ eggGameId, name, size=43, kind='ordinary', itemConfId }
 }) {
   const [failed,setFailed]=useState<string[]>([]);
   const ordinary=(eggIconUrls as Record<string,string>)[eggGameId];
-  const special=kind!=='ordinary'&&itemConfId
-    ? `https://wiki.biligame.com/nrc/Special:Redirect/file/Item_${itemConfId}.png`
-    : undefined;
-  const url=[...new Set([special,ordinary].filter((value):value is string=>!!value))].find(value=>!failed.includes(value));
+  const url=eggArtCandidates(kind,itemConfId,ordinary).find(value=>!failed.includes(value));
   const fail=()=>{const current=url;if(current)setFailed(values=>values.includes(current)?values:[...values,current]);};
   return url ? <img src={url} alt={name+'的蛋'} onError={fail} width={size} height={size} className="shrink-0 object-contain"/> : <span role="img" aria-label={name+'的蛋（暂无图片）'} style={{width:size,height:size}} className="inline-flex shrink-0 items-center justify-center text-[10px] text-slate-400">暂无蛋图</span>;
 }
