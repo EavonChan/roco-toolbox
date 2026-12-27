@@ -673,7 +673,7 @@ export const MOTION_COMPONENTS: readonly MotionComponentOption[] = [
   // 页面与布局
   { id: 'navbar', name: '导航栏', desc: '切换页面时的方向转场', category: 'layout' },
   { id: 'collapse', name: '展开收起', desc: '二级卡片展开、收起时的高度与淡入过渡', category: 'layout' },
-  { id: 'pageTurn', name: '翻页', desc: '仿真背包整页翻页的卡片翻转与百叶切换', category: 'layout' },
+  { id: 'pageTurn', name: '翻页', desc: '仿真背包整页翻页的滑动与百叶切换', category: 'layout' },
   { id: 'flip', name: '平滑重排', desc: '筛选、排序后卡片滑动到新位置', category: 'layout' },
 ];
 

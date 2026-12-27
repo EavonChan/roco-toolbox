@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { OwnedPet } from '../domain/types';
@@ -344,6 +346,33 @@ describe('SimulatedBackpackView（仿真背包）', () => {
     expect(noMedal?.className).toContain('sim-std-no-medal');
     expect(withMedal?.className).not.toContain('sim-std-no-medal');
     expect(within(emptySlot as HTMLElement).getByText('10dB')).toBeInTheDocument();
+  });
+
+  test('横屏卡片身高/体重与声音分占两行：横屏规则按 cqh 缩放且上下不重叠', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const marker = css.indexOf('横屏短卡');
+    expect(marker).toBeGreaterThanOrEqual(0);
+    const block = css.slice(marker, css.indexOf('}', marker) + 2000);
+    const rule = (selector: string) => {
+      const start = block.indexOf(`${selector} {`);
+      expect(start, `missing landscape rule ${selector}`).toBeGreaterThanOrEqual(0);
+      const end = block.indexOf('}', start);
+      return block.slice(start, end);
+    };
+    const media = block.slice(0, block.indexOf('{') + 1);
+    expect(media).toContain('@media (orientation: landscape)');
+    const size = rule('.sim-card-size');
+    const db = rule('.sim-card-db');
+    expect(size).toMatch(/top\s*:\s*40\.5%/);
+    expect(db).toMatch(/top\s*:\s*56%/);
+    expect(size).toMatch(/font-size\s*:\s*clamp\([^)]*cqh/);
+    expect(db).toMatch(/font-size\s*:\s*clamp\([^)]*cqh/);
+    expect(size).toMatch(/line-height\s*:\s*1\.1/);
+    expect(db).toMatch(/line-height\s*:\s*1\.1/);
+    const sizeTop = Number.parseFloat(size.match(/top\s*:\s*([\d.]+)%/)![1]);
+    const dbTop = Number.parseFloat(db.match(/top\s*:\s*([\d.]+)%/)![1]);
+    expect(dbTop).toBeGreaterThan(sizeTop);
+    expect(dbTop - sizeTop).toBeGreaterThanOrEqual(15);
   });
 
   test('首屏入场接入 #118 useFirstScreenStagger：格子与标准卡网格都挂 data-stagger-grid 并播动画', () => {

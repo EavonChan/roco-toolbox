@@ -50,8 +50,8 @@ const NEST_LAYOUT_OPTIONS: ReadonlyArray<{ id: 'flat' | 'stack'; name: string; d
 
 /** 翻页效果三选一（2026-12-22）：放进「动效」弹窗，位于完整/自定义/关闭三档下方。 */
 const PAGE_TURN_OPTIONS: ReadonlyArray<{ id: PageTurnMode; name: string; desc: string }> = [
-  { id: 'scroll', name: '滚动翻页', desc: '左右滑动翻页，卡片逐张翻转' },
-  { id: 'blinds', name: '百叶切换', desc: '整页卡片像百叶一样逐条翻面' },
+  { id: 'scroll', name: '滚动翻页', desc: '左右滑动翻页，整页轻量滑入过渡' },
+  { id: 'blinds', name: '百叶切换', desc: '整页快速滑入切换，不逐张翻面' },
   { id: 'off', name: '关闭', desc: '用底部按钮直接翻页，不播翻页效果' },
 ];
 

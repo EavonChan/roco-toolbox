@@ -193,8 +193,8 @@ function installAnimateMock() {
     keyframes: Keyframe[] | PropertyIndexedKeyframes,
     options?: number | KeyframeAnimationOptions,
   ) {
-    // 只记录卡片翻转动画；卡片错峰入场等其它动画返回已完成的假句柄，不干扰计数。
-    if (!this.classList?.contains('scroll-card-flip__inner')) {
+    // 只记录整页轻量过渡动画；卡片错峰入场等其它动画返回已完成的假句柄，不干扰计数。
+    if (!this.classList?.contains('scroll-page-turn__front')) {
       return { finished: Promise.resolve(), cancel: vi.fn() } as unknown as Animation;
     }
     let resolveFinished!: () => void;
@@ -224,8 +224,10 @@ function installAnimateMock() {
     records,
     impl,
     resolveAll: async () => {
+      const batch = records.splice(0, records.length);
       for (const resolveFinished of resolvers.splice(0)) resolveFinished();
       for (let i = 0; i < 4; i += 1) await Promise.resolve();
+      return batch;
     },
     restore,
   };
@@ -372,11 +374,12 @@ describe('SimulatedBackpackView 滚动翻页接管', () => {
     expect(pages.map((page) => page.classList.contains('is-active'))).toEqual([false, false, true]);
   });
 
-  test('AC-CF-01/04/06/08 过半切页、页容器无整页 transform/压暗，普通卡逐卡翻转且滚回可逆', async () => {
+  test('AC-CF-01/04/06/08 过半切页、页容器无整页 transform/压暗，整页轻量过渡且滚回可逆', async () => {
     const anim = installAnimateMock();
     const { scrollEl } = renderView({ pets: boxPets(3) });
     makeReady(scrollEl);
-    mockBackpackRects(scrollEl);
+    const cloneSpy = vi.spyOn(Node.prototype, 'cloneNode');
+    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect');
     const pages = [...scrollEl.querySelectorAll<HTMLElement>('.scroll-page-turn__page')];
     const assertNoWholePagePose = () => {
       expect(scrollEl.querySelectorAll('.scroll-page-turn__back')).toHaveLength(0);
@@ -389,7 +392,7 @@ describe('SimulatedBackpackView 滚动翻页接管', () => {
 
     scrollToLeft(scrollEl, 75);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('1/3');
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(anim.records).toHaveLength(0);
     assertNoWholePagePose();
 
@@ -402,173 +405,119 @@ describe('SimulatedBackpackView 滚动翻页接管', () => {
     expect(pages[1]).toHaveClass('is-active');
     expect(pages[0]).toHaveAttribute('inert', '');
     assertNoWholePagePose();
-    const layer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    expect(layer).not.toBeNull();
-    expect(pages[1].contains(layer)).toBe(true);
-    expect(layer).toHaveAttribute('aria-hidden', 'true');
-    const flips = [...layer.querySelectorAll<HTMLElement>('.scroll-card-flip')];
-    expect(flips).toHaveLength(30);
-    expect(anim.records).toHaveLength(30);
-    flips.forEach((flip, k) => {
-      const col = k % 6;
-      const row = Math.floor(k / 6);
-      expect(flip.style.left).toBe(`${4 + col * 64}px`);
-      expect(flip.style.top).toBe(`${4 + row * 58}px`);
-      expect(flip.style.width).toBe('60px');
-      expect(flip.style.height).toBe('54px');
-      expect(flip.style.perspective).toBe('1000px');
-      expect(flip.style.pointerEvents).toBe('none');
-      expect(flip.querySelectorAll('[data-testid]')).toHaveLength(0);
-      expect(flip.querySelectorAll('[id]')).toHaveLength(0);
-      const front = flip.querySelector('.scroll-card-flip__face--front') as HTMLElement;
-      const back = flip.querySelector('.scroll-card-flip__face--back') as HTMLElement;
-      expect(front).toHaveAttribute('aria-hidden', 'true');
-      expect(front).toHaveAttribute('inert');
-      expect(back).toHaveAttribute('aria-hidden', 'true');
-      expect(back).toHaveAttribute('inert');
-      expect(front.style.backfaceVisibility).toBe('hidden');
-      expect(back.style.backfaceVisibility).toBe('hidden');
-      expect(back.style.transform).toBe('rotateY(180deg)');
-      if (k === 0) {
-        expect(front.textContent).toContain('精灵1');
-        expect(back.textContent).toContain('精灵2');
-      }
-      expect(anim.records[k].options).toMatchObject({
-        duration: 420,
-        delay: k * 24,
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-        fill: 'both',
-      });
-      expect(anim.records[k].keyframes).toEqual([
-        { transform: 'perspective(1000px) rotateY(0deg)' },
-        { transform: 'perspective(1000px) rotateY(-180deg)' },
-      ]);
+    expect(scrollEl.querySelector('.scroll-card-flip-layer, .scroll-card-flip')).toBeNull();
+    expect(cloneSpy).not.toHaveBeenCalled();
+    expect(rectSpy).not.toHaveBeenCalled();
+    expect(anim.records).toHaveLength(1);
+    const rec = anim.records[0];
+    const front = pages[1].querySelector('.scroll-page-turn__front') as HTMLElement;
+    expect(rec.target).toBe(front);
+    expect(rec.keyframes).toEqual([
+      { opacity: 0, transform: 'translate3d(24px, 0px, 0px)' },
+      { opacity: 1, transform: 'translate3d(0px, 0px, 0px)' },
+    ]);
+    expect(rec.options).toMatchObject({
+      duration: 220,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'both',
     });
-    expect(pages[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
-    expect(pages[0].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
+    expect(front).toHaveAttribute('data-turning', 'true');
+    expect(pages[0].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-turning');
 
     await act(async () => {
       await anim.resolveAll();
     });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(pages[1].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(pages[1]).not.toHaveAttribute('inert');
     expect(pages[1].hasAttribute('aria-hidden')).toBe(false);
-    expect(anim.records.every((record) => record.cancel.mock.calls.length > 0)).toBe(true);
+    expect(rec.cancel).toHaveBeenCalled();
 
-    // 滚回上一页：反向逐卡翻转（front=旧页 2 的卡，back=新页 1 的卡）
+    // 滚回上一页：反向轻量滑入（-24px→0）
     scrollToLeft(scrollEl, 0);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('1/3');
     expect(pages[0]).toHaveClass('is-active');
-    expect(anim.records).toHaveLength(60);
-    const backLayer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    expect(backLayer).not.toBeNull();
-    const backFlips = [...backLayer.querySelectorAll<HTMLElement>('.scroll-card-flip')];
-    expect(backFlips).toHaveLength(30);
-    expect(backFlips[0].querySelector('.scroll-card-flip__face--front')?.textContent).toContain('精灵2');
-    expect(backFlips[0].querySelector('.scroll-card-flip__face--back')?.textContent).toContain('精灵1');
-    expect(anim.records[30].options).toMatchObject({
-      duration: 420,
-      delay: 0,
-      easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+    expect(anim.records).toHaveLength(1);
+    const backRec = anim.records[0];
+    expect(backRec.target).toBe(pages[0].querySelector('.scroll-page-turn__front'));
+    expect(backRec.keyframes).toEqual([
+      { opacity: 0, transform: 'translate3d(-24px, 0px, 0px)' },
+      { opacity: 1, transform: 'translate3d(0px, 0px, 0px)' },
+    ]);
+    expect(backRec.options).toMatchObject({
+      duration: 220,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       fill: 'both',
     });
     assertNoWholePagePose();
     await act(async () => {
       await anim.resolveAll();
     });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(pages[0].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
+    expect(pages[0].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-turning');
     expect(pages[1]).toHaveAttribute('inert', '');
     expect(pages[0]).not.toHaveAttribute('inert');
   });
 
-  test('AC-CF-04 标准卡模式切页：30 个槽位（含空槽）逐张翻转，布局与 testid 不变', async () => {
+  test('AC-CF-04 标准卡模式切页：单次整页轻量过渡，30 个槽位布局与 testid 不变', async () => {
     const anim = installAnimateMock();
     const { scrollEl } = renderView({ pets: boxPets(3), standardCards: true });
     makeReady(scrollEl);
-    mockBackpackRects(scrollEl);
+    const cloneSpy = vi.spyOn(Node.prototype, 'cloneNode');
     const pages = [...scrollEl.querySelectorAll<HTMLElement>('.scroll-page-turn__page')];
     scrollToLeft(scrollEl, 150);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('2/3');
-    const layer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    expect(layer).not.toBeNull();
-    expect(pages[1].contains(layer)).toBe(true);
-    const flips = [...layer.querySelectorAll<HTMLElement>('.scroll-card-flip')];
-    expect(flips).toHaveLength(30);
-    expect(anim.records).toHaveLength(30);
-    const firstFront = flips[0].querySelector('.scroll-card-flip__face--front') as HTMLElement;
-    const firstBack = flips[0].querySelector('.scroll-card-flip__face--back') as HTMLElement;
-    expect(firstFront.textContent).toContain('精灵1');
-    expect(firstBack.textContent).toContain('精灵2');
-    expect(flips[1].querySelector('.sim-standard-empty')).not.toBeNull();
-    expect(flips[0].querySelectorAll('[data-testid]')).toHaveLength(0);
-    expect(flips[0].querySelectorAll('[id]')).toHaveLength(0);
-    flips.forEach((flip, k) => {
-      expect(flip.style.perspective).toBe('1000px');
-      expect(flip.style.pointerEvents).toBe('none');
-      expect(anim.records[k].options).toMatchObject({
-        duration: 420,
-        delay: k * 24,
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-        fill: 'both',
-      });
-      expect(anim.records[k].keyframes[1]).toEqual({ transform: 'perspective(1000px) rotateY(-180deg)' });
-    });
-    expect(pages[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
+    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
+    expect(cloneSpy).not.toHaveBeenCalled();
+    expect(anim.records).toHaveLength(1);
+    expect(anim.records[0].target).toBe(pages[1].querySelector('.scroll-page-turn__front'));
+    expect(anim.records[0].keyframes[0]).toEqual({ opacity: 0, transform: 'translate3d(24px, 0px, 0px)' });
+    expect(pages[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-turning', 'true');
     await act(async () => {
       await anim.resolveAll();
     });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     const standardGrids = screen.getAllByTestId('sim-standard-cards');
     expect(standardGrids).toHaveLength(3);
     standardGrids.forEach((grid) => {
       expect(grid).toHaveClass('sim-standard-grid');
       expect(grid.children).toHaveLength(30);
     });
-    expect(pages[1].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
     expect(pages[1]).not.toHaveAttribute('inert');
     expect(screen.getByTestId('sim-backpack-box')).toHaveTextContent('盒子02 · 1/30');
   });
 
-  test('AC-CF-05 连续快速切页：上一轮立即取消清理，只留最后一轮且页码内容正确', async () => {
+  test('AC-CF-05 连续快速切页：上一轮立即取消，只留最后一轮且页码内容正确', async () => {
     const anim = installAnimateMock();
     const { scrollEl } = renderView({ pets: boxPets(3) });
     makeReady(scrollEl);
-    mockBackpackRects(scrollEl);
     installScrollTo(scrollEl);
     const pages = [...scrollEl.querySelectorAll<HTMLElement>('.scroll-page-turn__page')];
     fireEvent.click(screen.getByTestId('sim-backpack-next'));
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('2/3');
-    expect(anim.records).toHaveLength(30);
-    const firstRound = anim.records.slice(0, 30);
-    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer')).toHaveLength(1);
-    expect(pages[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
+    expect(anim.records).toHaveLength(1);
+    const firstRound = anim.records[0];
+    anim.records.length = 0;
+    const firstResolvers = anim.resolveAll;
+    expect(firstResolvers).toBeTypeOf('function');
+    expect(pages[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-turning', 'true');
 
     // 第一轮动画尚未结束就继续翻到第 3 页
     fireEvent.click(screen.getByTestId('sim-backpack-next'));
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('3/3');
-    expect(firstRound.every((record) => record.cancel.mock.calls.length > 0)).toBe(true);
-    expect(anim.records).toHaveLength(60);
-    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer')).toHaveLength(1);
+    expect(firstRound.cancel).toHaveBeenCalled();
+    expect(anim.records).toHaveLength(1);
     expect(pages[2]).toHaveClass('is-active');
     expect(pages[2]).not.toHaveAttribute('inert');
     expect(pages[1]).toHaveAttribute('inert', '');
     expect(pages[1]).not.toHaveClass('is-active');
-    expect(pages[1].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
-    expect(pages[2].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
-    const layer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    const flips = [...layer.querySelectorAll<HTMLElement>('.scroll-card-flip')];
-    expect(flips).toHaveLength(30);
-    expect(flips[0].querySelector('.scroll-card-flip__face--front')?.textContent).toContain('精灵2');
-    expect(flips[0].querySelector('.scroll-card-flip__face--back')?.textContent).toContain('精灵3');
-    expect(anim.records[30].options.delay).toBe(0);
+    expect(pages[1].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-turning');
+    expect(pages[2].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-turning', 'true');
+    expect(anim.records[0].target).toBe(pages[2].querySelector('.scroll-page-turn__front'));
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(1);
 
     await act(async () => {
       await anim.resolveAll();
     });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(pages[2].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(pages[2]).not.toHaveAttribute('inert');
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('3/3');
   });
@@ -643,65 +592,65 @@ describe('SimulatedBackpackView 滚动翻页接管', () => {
     expect(anim.records).toHaveLength(0);
   });
 
-  test('AC-CF-05/06 翻转中切到减少动态或 data-motion=off 立即收尾清理；关回后恢复卡片翻转', async () => {
+  test('AC-CF-05/06 过渡中切到减少动态或 data-motion=off 立即收尾清理；关回后恢复整页过渡', () => {
     const anim = installAnimateMock();
     const mm = installMatchMedia(false);
     const { scrollEl } = renderView({ pets: boxPets(3) });
     makeReady(scrollEl);
-    mockBackpackRects(scrollEl);
     const pages = [...scrollEl.querySelectorAll<HTMLElement>('.scroll-page-turn__page')];
     scrollToLeft(scrollEl, 150);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('2/3');
-    expect(anim.records).toHaveLength(30);
-    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer')).toHaveLength(1);
-    expect(pages[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
+    expect(anim.records).toHaveLength(1);
+    const first = anim.records[0];
+    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer, .scroll-card-flip')).toHaveLength(0);
+    expect(pages[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-turning', 'true');
 
     act(() => mm.setMatches(true));
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(anim.records.every((record) => record.cancel.mock.calls.length > 0)).toBe(true);
-    expect(pages[1].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
+    expect(first.cancel).toHaveBeenCalled();
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(pages[1]).toHaveClass('is-active');
     expect(pages[1]).not.toHaveAttribute('inert');
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('2/3');
 
-    // 关回普通动态后，下次切页继续卡片翻转
+    // 关回普通动态后，下次切页继续整页轻量过渡
     act(() => mm.setMatches(false));
     scrollToLeft(scrollEl, 450);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('3/3');
-    expect(anim.records).toHaveLength(60);
-    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer')).toHaveLength(1);
-    expect(pages[2].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
+    expect(anim.records).toHaveLength(2);
+    const second = anim.records[1];
+    expect(second.target).toBe(pages[2].querySelector('.scroll-page-turn__front'));
+    expect(second.keyframes[0]).toEqual({ opacity: 0, transform: 'translate3d(24px, 0px, 0px)' });
+    expect(pages[2].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-turning', 'true');
 
     // html[data-motion='off'] 同样立即收尾，不再播动画
     document.documentElement.setAttribute('data-motion', 'off');
     scrollToLeft(scrollEl, 0);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('1/3');
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(pages[2].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
+    expect(second.cancel).toHaveBeenCalled();
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(pages[0]).toHaveClass('is-active');
     expect(pages[0]).not.toHaveAttribute('inert');
-    expect(anim.records).toHaveLength(60);
-    expect(anim.records.slice(30).every((record) => record.cancel.mock.calls.length > 0)).toBe(true);
+    expect(anim.records).toHaveLength(2);
   });
 
-  test('AC-CF-10 翻转进行中切账号：立即取消动画、移除覆盖层、恢复页面状态并停在 1/n', async () => {
+  test('AC-CF-10 过渡进行中切账号：立即取消动画、恢复页面状态并停在 1/n', () => {
     const anim = installAnimateMock();
     const pets = [...boxPets(3, '账号甲'), ...boxPets(2, '账号乙')];
     const accounts = ['账号甲', '账号乙'];
     const view = renderView({ pets, accounts, activeAccount: '账号甲' });
     const { scrollEl } = view;
     makeReady(scrollEl);
-    mockBackpackRects(scrollEl);
     scrollToLeft(scrollEl, 150);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('2/3');
-    expect(anim.records).toHaveLength(30);
-    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer')).toHaveLength(1);
+    expect(anim.records).toHaveLength(1);
+    const first = anim.records[0];
+    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer, .scroll-card-flip')).toHaveLength(0);
     const pagesBefore = [...scrollEl.querySelectorAll<HTMLElement>('.scroll-page-turn__page')];
-    expect(pagesBefore[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
+    expect(pagesBefore[1].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-turning', 'true');
 
     view.rerender(<SimulatedBackpackView {...viewProps({ pets, accounts, activeAccount: '账号乙' })} />);
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(anim.records.every((record) => record.cancel.mock.calls.length > 0)).toBe(true);
+    expect(first.cancel).toHaveBeenCalled();
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(scrollEl.scrollLeft).toBe(0);
     expect(screen.getByTestId('sim-backpack-page-count')).toHaveTextContent('1/2');
     const pagesAfter = [...scrollEl.querySelectorAll<HTMLElement>('.scroll-page-turn__page')];
@@ -709,10 +658,10 @@ describe('SimulatedBackpackView 滚动翻页接管', () => {
     expect(pagesAfter.map((page) => page.classList.contains('is-active'))).toEqual([true, false]);
     expect(pagesAfter.map((page) => page.hasAttribute('inert'))).toEqual([false, true]);
     pagesAfter.forEach((page) => {
-      expect(page.querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
+      expect(page.querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-turning');
       expect(page.style.transform).toBe('');
     });
-    expect(anim.records).toHaveLength(30);
+    expect(anim.records).toHaveLength(1);
     expect(screen.getByTestId('sim-backpack-box')).toHaveTextContent('盒子01 · 1/30');
   });
 
@@ -798,7 +747,7 @@ describe('SimulatedBackpackView 滚动翻页接管', () => {
       configurable: true,
       writable: true,
       value: function animate(this: Element) {
-        calls.push(this);
+        if (this.closest?.('[data-stagger-grid]')) calls.push(this);
         return { cancel: () => {}, finished: Promise.resolve() };
       },
     });
@@ -885,7 +834,7 @@ describe('SimulatedBackpackView 滚动翻页接管', () => {
       configurable: true,
       writable: true,
       value: function animate(this: Element) {
-        calls.push(this);
+        if (this.closest?.('[data-stagger-grid]')) calls.push(this);
         return { cancel: () => {}, finished: Promise.resolve() };
       },
     });
@@ -1026,7 +975,7 @@ describe('SimulatedBackpackView 滚动翻页接管', () => {
       configurable: true,
       writable: true,
       value: function animate(this: Element) {
-        calls.push(this);
+        if (this.closest?.('[data-stagger-grid]')) calls.push(this);
         return { cancel: () => {}, finished: Promise.resolve() };
       },
     });

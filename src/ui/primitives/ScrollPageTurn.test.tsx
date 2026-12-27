@@ -57,7 +57,6 @@ class MockResizeObserver {
 const originalMatchMedia = window.matchMedia;
 const originalResizeObserver = globalThis.ResizeObserver;
 const originalAnimate = Element.prototype.animate;
-let restoreAnimate: (() => void) | null = null;
 
 function setGlobalResizeObserver(value: unknown) {
   Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, writable: true, value });
@@ -132,11 +131,11 @@ interface AnimateRecord {
   keyframes: Keyframe[];
   options: KeyframeAnimationOptions;
   cancel: ReturnType<typeof vi.fn>;
+  resolve: () => void;
 }
 
 function installAnimateMock() {
   const records: AnimateRecord[] = [];
-  const resolvers: Array<() => void> = [];
   const impl = vi.fn(function animate(
     this: Element,
     keyframes: Keyframe[] | PropertyIndexedKeyframes,
@@ -152,94 +151,23 @@ function installAnimateMock() {
       keyframes: keyframes as Keyframe[],
       options: (options ?? {}) as KeyframeAnimationOptions,
       cancel,
+      resolve: resolveFinished,
     });
-    resolvers.push(() => resolveFinished());
     return { finished, cancel } as unknown as Animation;
   });
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, writable: true, value: impl });
-  const restore = () => {
-    Object.defineProperty(Element.prototype, 'animate', {
-      configurable: true,
-      writable: true,
-      value: originalAnimate,
-    });
-  };
-  restoreAnimate = restore;
   return {
     records,
     impl,
     resolveAll: async () => {
-      for (const resolveFinished of resolvers.splice(0)) resolveFinished();
+      for (const record of records.splice(0)) record.resolve();
       for (let i = 0; i < 4; i += 1) await Promise.resolve();
     },
-    restore,
   };
-}
-
-function makeRect(left: number, top: number, width: number, height: number): DOMRect {
-  return {
-    left,
-    top,
-    width,
-    height,
-    right: left + width,
-    bottom: top + height,
-    x: left,
-    y: top,
-    toJSON: () => ({}),
-  } as DOMRect;
-}
-
-function mockRect(el: Element, left: number, top: number, width: number, height: number) {
-  Object.defineProperty(el, 'getBoundingClientRect', {
-    configurable: true,
-    value: () => makeRect(left, top, width, height),
-  });
 }
 
 function pagesOf(scrollEl: HTMLElement): HTMLElement[] {
   return [...scrollEl.querySelectorAll<HTMLElement>('.scroll-page-turn__page')];
-}
-
-function mockFlipRects(scrollEl: HTMLElement, width = 300, height = 300) {
-  pagesOf(scrollEl).forEach((page) => {
-    mockRect(page, 0, 0, width, height);
-    page.querySelectorAll('.sim-page-grid > *, .sim-standard-grid > *').forEach((item, k) => {
-      const col = k % 6;
-      const row = Math.floor(k / 6);
-      mockRect(item, 10 + col * 48, 10 + row * 56, 44, 50);
-    });
-  });
-}
-
-function gridPage(key: string, label: string, count = 3, standard = false) {
-  if (standard) {
-    return (
-      <ul key={key} className="sim-standard-grid" data-testid={`${key}-grid`}>
-        {Array.from({ length: count }, (_, i) => (
-          <li
-            key={i}
-            className={`sim-standard-card${i === 1 ? ' sim-standard-empty' : ''}`}
-            id={`${key}-std-${i}`}
-            data-testid={`${key}-std-${i}`}
-          >
-            {label}-{i}
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  return (
-    <div key={key} className="sim-page-grid" data-testid={`${key}-grid`}>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="sim-card" id={`${key}-card-${i}`} data-testid={`${key}-card-${i}`}>
-          <span>
-            {label}-{i}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 const DEFAULT_PAGES = [
@@ -247,8 +175,6 @@ const DEFAULT_PAGES = [
   <div key="p1">第二页内容</div>,
   <div key="p2">第三页内容</div>,
 ];
-
-const FLIP_PAGES = [gridPage('old', '旧页', 3), gridPage('new', '新页', 3), gridPage('third', '三页', 3)];
 
 function renderTurn(overrides: Partial<ScrollPageTurnProps> = {}) {
   const ref = createRef<ScrollPageTurnHandle>();
@@ -283,8 +209,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  restoreAnimate?.();
-  restoreAnimate = null;
   Object.defineProperty(Element.prototype, 'animate', {
     configurable: true,
     writable: true,
@@ -293,9 +217,10 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-motion');
   setGlobalResizeObserver(originalResizeObserver);
   setMatchMedia(originalMatchMedia);
+  vi.restoreAllMocks();
 });
 
-describe('ScrollPageTurn 原语（横向）', () => {
+describe('ScrollPageTurn 原语（横向，轻量整页过渡）', () => {
   test('AC-SPT-01 未接管（clientWidth=0）只渲染当前页：不加 is-ready、不建 track', () => {
     const { scrollEl, queryByText } = renderTurn({ activeIndex: 1 });
     expect(scrollEl).toHaveClass('scroll-page-turn', 'test-scroll');
@@ -350,9 +275,9 @@ describe('ScrollPageTurn 原语（横向）', () => {
     expect(getByText('第三页内容')).toBeInTheDocument();
   });
 
-  test('AC-SPT-02/R1/AC-CF-01/02/08 CSS 守卫：横向滚动轨道与 sticky 页；页容器无整页旋转/压暗；卡片翻转规则齐全', () => {
+  test('AC-SPT-02/AC-CF-01/08 CSS 守卫：滚动轨道、sticky 页、轻量整页过渡，无逐卡翻转/透视规则', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-    const start = css.indexOf('.scroll-page-turn');
+    const start = css.indexOf('.scroll-page-turn {');
     expect(start).toBeGreaterThanOrEqual(0);
     const block = css.slice(start);
     const rule = (selector: string) => {
@@ -390,368 +315,220 @@ describe('ScrollPageTurn 原语（横向）', () => {
     expect(showActive).toMatch(/visibility\s*:\s*visible/);
     const front = rule('.scroll-page-turn__front');
     expect(front).toMatch(/position\s*:\s*absolute/);
-    const frontFlipping = rule(".scroll-page-turn__front[data-flipping='true']");
-    expect(frontFlipping).toMatch(/visibility\s*:\s*hidden/);
-    const layer = rule('.scroll-card-flip-layer');
-    expect(layer).toMatch(/position\s*:\s*absolute/);
-    expect(layer).toMatch(/pointer-events\s*:\s*none/);
-    expect(layer).toMatch(/z-index\s*:\s*\d+/);
-    const flip = rule('.scroll-card-flip');
-    expect(flip).toMatch(/position\s*:\s*absolute/);
-    expect(flip).toMatch(/perspective\s*:\s*1000px/);
-    expect(flip).toMatch(/pointer-events\s*:\s*none/);
-    const inner = rule('.scroll-card-flip__inner');
-    expect(inner).toMatch(/width\s*:\s*100%/);
-    expect(inner).toMatch(/height\s*:\s*100%/);
-    expect(inner).toMatch(/transform-style\s*:\s*preserve-3d/);
-    expect(inner).toMatch(/--spt-flip-end\s*:\s*-180deg/);
-    const face = rule('.scroll-card-flip__face');
-    expect(face).toMatch(/position\s*:\s*absolute/);
-    expect(face).toMatch(/backface-visibility\s*:\s*hidden/);
-    expect(face).toMatch(/pointer-events\s*:\s*none/);
-    expect(rule('.scroll-card-flip__face--back')).toMatch(/rotateY\(180deg\)/);
-    const keyframes = block.slice(block.indexOf('@keyframes spt-card-flip'));
-    expect(keyframes).toMatch(/from\s*\{[^}]*transform\s*:\s*perspective\(1000px\)\s+rotateY\(0deg\)/);
-    expect(keyframes).toMatch(/to\s*\{[^}]*transform\s*:\s*perspective\(1000px\)\s+rotateY\(var\(--spt-flip-end\s*,\s*-180deg\)\)/);
+    const turning = rule(".scroll-page-turn__front[data-turning='true']");
+    expect(turning).toMatch(/will-change\s*:\s*transform/);
     expect(rule('.scroll-page-turn:focus-visible')).toMatch(/outline/);
+
+    const blindsStart = block.indexOf('.blinds-stage {');
+    const pageTurnCss = blindsStart > 0 ? block.slice(0, blindsStart) : block;
+    expect(pageTurnCss).not.toContain('.scroll-card-flip');
+    expect(pageTurnCss).not.toContain('spt-card-flip');
+    expect(pageTurnCss).not.toMatch(/rotateY|perspective\s*:\s*1000px|preserve-3d/);
   });
 
-  test('AC-CF-02/03 前进切页逐槽位卡片翻转：覆盖层、WAAPI -180°、克隆隔离、完成后清理恢复', async () => {
+  test('AC-CF-02 前进切页只播一次整页轻量过渡：不克隆 DOM、不测量卡片 rect、220ms translate3d+opacity', async () => {
     const anim = installAnimateMock();
-    const { scrollEl } = renderTurn({ pages: FLIP_PAGES });
-    makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
-    scrollToLeft(scrollEl, 150);
-    const pages = pagesOf(scrollEl);
-    const activePage = pages[1];
-    const layer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    expect(layer).not.toBeNull();
-    expect(activePage.contains(layer)).toBe(true);
-    expect(layer).toHaveAttribute('aria-hidden', 'true');
-    expect(layer.style.position).toBe('absolute');
-    expect(layer.style.pointerEvents).toBe('none');
-    expect(layer.style.zIndex).not.toBe('');
-    expect(layer.querySelectorAll('[id]')).toHaveLength(0);
-    expect(layer.querySelectorAll('[data-testid]')).toHaveLength(0);
-    const flips = [...layer.querySelectorAll<HTMLElement>('.scroll-card-flip')];
-    expect(flips).toHaveLength(3);
-    expect(anim.records).toHaveLength(3);
-    flips.forEach((flip, k) => {
-      const col = k % 6;
-      const row = Math.floor(k / 6);
-      expect(flip.style.left).toBe(`${10 + col * 48}px`);
-      expect(flip.style.top).toBe(`${10 + row * 56}px`);
-      expect(flip.style.width).toBe('44px');
-      expect(flip.style.height).toBe('50px');
-      expect(flip.style.perspective).toBe('1000px');
-      expect(flip.style.pointerEvents).toBe('none');
-      const inner = flip.querySelector('.scroll-card-flip__inner') as HTMLElement;
-      expect(inner).not.toBeNull();
-      expect(inner.style.transformStyle).toBe('preserve-3d');
-      expect(inner.style.width).toBe('100%');
-      expect(inner.style.height).toBe('100%');
-      expect(inner.style.getPropertyValue('--spt-flip-end')).toBe('-180deg');
-      const front = inner.querySelector('.scroll-card-flip__face--front') as HTMLElement;
-      const back = inner.querySelector('.scroll-card-flip__face--back') as HTMLElement;
-      expect(front).not.toBeNull();
-      expect(back).not.toBeNull();
-      expect(front.textContent).toContain(`旧页-${k}`);
-      expect(back.textContent).toContain(`新页-${k}`);
-      [front, back].forEach((face) => {
-        expect(face).toHaveAttribute('aria-hidden', 'true');
-        expect(face).toHaveAttribute('inert');
-        expect(face.style.pointerEvents).toBe('none');
-        expect(face.style.backfaceVisibility).toBe('hidden');
-        expect(face.style.position).toBe('absolute');
-        expect(face.style.width).toBe('100%');
-        expect(face.style.height).toBe('100%');
-        expect(face.style.margin).toBe('0px');
-        expect(face.style.maxWidth).toBe('none');
-        expect(face.hasAttribute('id')).toBe(false);
-        expect(face.hasAttribute('data-testid')).toBe(false);
-        expect(face.querySelectorAll('[id]')).toHaveLength(0);
-        expect(face.querySelectorAll('[data-testid]')).toHaveLength(0);
-      });
-      expect(back.style.transform).toBe('rotateY(180deg)');
-      const rec = anim.records[k];
-      expect(rec.target).toBe(inner);
-      expect(rec.keyframes).toEqual([
-        { transform: 'perspective(1000px) rotateY(0deg)' },
-        { transform: 'perspective(1000px) rotateY(-180deg)' },
-      ]);
-      expect(rec.options).toMatchObject({
-        duration: 420,
-        delay: k * 24,
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-        fill: 'both',
-      });
-    });
-    expect(activePage.querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
-    expect(pages[0]).not.toHaveClass('is-active');
-    expect(pages[0]).toHaveAttribute('inert', '');
-    expect(pages[0]).toHaveAttribute('aria-hidden', 'true');
-    expect(activePage).toHaveClass('is-active');
-    expect(activePage).not.toHaveAttribute('inert');
-    expect(pages.map((page) => page.style.transform)).toEqual(['', '', '']);
-    expect(pages.map((page) => page.style.getPropertyValue('--spt-dim'))).toEqual(['', '', '']);
-
-    await act(async () => {
-      await anim.resolveAll();
-    });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(scrollEl.querySelectorAll('.scroll-card-flip')).toHaveLength(0);
-    expect(activePage.querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
-    expect(activePage).not.toHaveAttribute('inert');
-    expect(activePage).not.toHaveAttribute('aria-hidden');
-    expect(activePage.querySelector('[data-testid="new-card-0"]')).not.toBeNull();
-    expect(pages[0]).toHaveAttribute('inert', '');
-    expect(anim.records.every((r) => r.cancel.mock.calls.length > 0)).toBe(true);
-  });
-
-  test('AC-CF-04 标准卡网格逐槽位翻转（含空槽），克隆不带 id/testid', async () => {
-    const anim = installAnimateMock();
+    const cloneSpy = vi.spyOn(Node.prototype, 'cloneNode');
+    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect');
     const pages = [
-      gridPage('old', '旧标准', 4, true),
-      gridPage('new', '新标准', 4, true),
-      gridPage('third', '三标准', 4, true),
+      <div key="p0" className="sim-page-grid"><div id="card-0">旧卡0</div></div>,
+      <div key="p1" className="sim-page-grid"><div id="card-1">新卡1</div></div>,
+      <div key="p2" className="sim-page-grid"><div id="card-2">新卡2</div></div>,
     ];
     const { scrollEl } = renderTurn({ pages });
     makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
+    const pageEls = pagesOf(scrollEl);
     scrollToLeft(scrollEl, 150);
-    const layer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    expect(layer).not.toBeNull();
-    expect(pagesOf(scrollEl)[1].contains(layer)).toBe(true);
-    const flips = [...layer.querySelectorAll<HTMLElement>('.scroll-card-flip')];
-    expect(flips).toHaveLength(4);
-    expect(anim.records).toHaveLength(4);
-    flips.forEach((flip, k) => {
-      const inner = flip.querySelector('.scroll-card-flip__inner') as HTMLElement;
-      const front = flip.querySelector('.scroll-card-flip__face--front') as HTMLElement;
-      const back = flip.querySelector('.scroll-card-flip__face--back') as HTMLElement;
-      expect(front.textContent).toContain(`旧标准-${k}`);
-      expect(back.textContent).toContain(`新标准-${k}`);
-      expect(inner.style.getPropertyValue('--spt-flip-end')).toBe('-180deg');
-      expect(flip.querySelectorAll('[data-testid]')).toHaveLength(0);
-      expect(flip.querySelectorAll('[id]')).toHaveLength(0);
-      expect(anim.records[k].options.delay).toBe(k * 24);
-      expect(anim.records[k].keyframes[1]).toEqual({ transform: 'perspective(1000px) rotateY(-180deg)' });
+
+    expect(pageEls[1]).toHaveClass('is-active');
+    expect(pageEls[1]).not.toHaveAttribute('inert');
+    expect(pageEls[0]).toHaveAttribute('inert', '');
+    expect(pageEls[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
+    expect(scrollEl.querySelectorAll('.scroll-card-flip')).toHaveLength(0);
+    expect(cloneSpy).not.toHaveBeenCalled();
+    expect(rectSpy).not.toHaveBeenCalled();
+
+    expect(anim.records).toHaveLength(1);
+    const rec = anim.records[0];
+    const front = pageEls[1].querySelector('.scroll-page-turn__front') as HTMLElement;
+    expect(rec.target).toBe(front);
+    expect(rec.keyframes).toEqual([
+      { opacity: 0, transform: 'translate3d(24px, 0px, 0px)' },
+      { opacity: 1, transform: 'translate3d(0px, 0px, 0px)' },
+    ]);
+    expect(rec.options).toMatchObject({
+      duration: 220,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'both',
     });
-    expect(flips[1].querySelector('.sim-standard-empty')).not.toBeNull();
+    expect(front).toHaveAttribute('data-turning', 'true');
+    expect(pageEls[0].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-turning');
+    expect(pageEls.map((page) => page.style.transform)).toEqual(['', '', '']);
+    expect(pageEls.map((page) => page.style.getPropertyValue('--spt-dim'))).toEqual(['', '', '']);
+
     await act(async () => {
       await anim.resolveAll();
     });
+    expect(front).not.toHaveAttribute('data-turning');
+    expect(rec.cancel).toHaveBeenCalled();
+    expect(pageEls[1]).toHaveClass('is-active');
+    expect(pageEls[1]).not.toHaveAttribute('inert');
     expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(pagesOf(scrollEl)[1]).toHaveClass('is-active');
   });
 
-  test('AC-CF-05 快速连续切页：上一轮立即清理、只留最后一轮并正确收尾', async () => {
+  test('AC-CF-06/AC-HP-07 反向滚回：从左侧滑入（-24px→0），方向感知且收尾干净', async () => {
     const anim = installAnimateMock();
-    const { scrollEl } = renderTurn({ pages: FLIP_PAGES });
+    const { scrollEl } = renderTurn();
     makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
     scrollToLeft(scrollEl, 150);
-    const firstRecords = anim.records.slice(0, 3);
-    expect(firstRecords).toHaveLength(3);
-    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer')).toHaveLength(1);
+    await act(async () => {
+      await anim.resolveAll();
+    });
+    expect(scrollEl.querySelector('[data-turning]')).toBeNull();
+
+    scrollToLeft(scrollEl, 0);
+    expect(anim.records).toHaveLength(1);
+    const rec = anim.records[0];
+    expect(rec.target).toBe(pagesOf(scrollEl)[0].querySelector('.scroll-page-turn__front'));
+    expect(rec.keyframes).toEqual([
+      { opacity: 0, transform: 'translate3d(-24px, 0px, 0px)' },
+      { opacity: 1, transform: 'translate3d(0px, 0px, 0px)' },
+    ]);
+    expect(rec.options.duration).toBe(220);
+    expect(pagesOf(scrollEl)[0]).toHaveClass('is-active');
+    expect(pagesOf(scrollEl)[1]).toHaveAttribute('inert', '');
+    await act(async () => {
+      await anim.resolveAll();
+    });
+    expect(scrollEl.querySelector('[data-turning]')).toBeNull();
+  });
+
+  test('AC-CF-05 快速连续切页：上一轮立即取消、只保留最后一轮过渡', async () => {
+    const anim = installAnimateMock();
+    const { scrollEl } = renderTurn();
+    makeReady(scrollEl, 300);
+
+    scrollToLeft(scrollEl, 150);
+    expect(anim.records).toHaveLength(1);
+    const first = anim.records[0];
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(1);
 
     scrollToLeft(scrollEl, 450);
-    expect(firstRecords.every((r) => r.cancel.mock.calls.length > 0)).toBe(true);
-    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer')).toHaveLength(1);
-    expect(anim.records).toHaveLength(6);
+    expect(first.cancel).toHaveBeenCalled();
+    expect(anim.records).toHaveLength(2);
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(1);
     const pages = pagesOf(scrollEl);
     expect(pages[2]).toHaveClass('is-active');
     expect(pages[2]).not.toHaveAttribute('inert');
     expect(pages[1]).toHaveAttribute('inert', '');
     expect(pages[1]).not.toHaveClass('is-active');
-    expect(pages[1].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
-    expect(pages[2].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-flipping', 'true');
-    const layer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    const flips = [...layer.querySelectorAll<HTMLElement>('.scroll-card-flip')];
-    expect(flips).toHaveLength(3);
-    flips.forEach((flip, k) => {
-      const inner = flip.querySelector('.scroll-card-flip__inner') as HTMLElement;
-      const front = flip.querySelector('.scroll-card-flip__face--front') as HTMLElement;
-      const back = flip.querySelector('.scroll-card-flip__face--back') as HTMLElement;
-      expect(front.textContent).toContain(`新页-${k}`);
-      expect(back.textContent).toContain(`三页-${k}`);
-      expect(inner.style.getPropertyValue('--spt-flip-end')).toBe('-180deg');
-      expect(anim.records[3 + k].options.delay).toBe(k * 24);
-      expect(anim.records[3 + k].keyframes[1]).toEqual({ transform: 'perspective(1000px) rotateY(-180deg)' });
-    });
+    expect(pages[1].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-turning');
+    expect(pages[2].querySelector('.scroll-page-turn__front')).toHaveAttribute('data-turning', 'true');
+    expect(anim.records[1].target).toBe(pages[2].querySelector('.scroll-page-turn__front'));
+    expect(anim.records[1].keyframes[0]).toEqual({ opacity: 0, transform: 'translate3d(24px, 0px, 0px)' });
+
     await act(async () => {
       await anim.resolveAll();
     });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(pages[2].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
-    expect(pages[2]).not.toHaveAttribute('inert');
-    expect(scrollEl.querySelectorAll('.scroll-card-flip')).toHaveLength(0);
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
+    expect(pages[2]).toHaveClass('is-active');
   });
 
-  test('AC-CF-06/AC-HP-07 反向滚回逐卡反向翻转：上一页 +180°、可逆且收尾干净', async () => {
-    const anim = installAnimateMock();
-    const { scrollEl } = renderTurn({ pages: FLIP_PAGES });
-    makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
-    scrollToLeft(scrollEl, 150);
-    await act(async () => {
-      await anim.resolveAll();
-    });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-
-    scrollToLeft(scrollEl, 0);
-    expect(anim.records).toHaveLength(6);
-    const layer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    expect(layer).not.toBeNull();
-    const flips = [...layer.querySelectorAll<HTMLElement>('.scroll-card-flip')];
-    expect(flips).toHaveLength(3);
-    flips.forEach((flip, k) => {
-      const inner = flip.querySelector('.scroll-card-flip__inner') as HTMLElement;
-      expect(flip.querySelector('.scroll-card-flip__face--front')?.textContent).toContain(`新页-${k}`);
-      expect(flip.querySelector('.scroll-card-flip__face--back')?.textContent).toContain(`旧页-${k}`);
-      expect(inner.style.getPropertyValue('--spt-flip-end')).toBe('180deg');
-      const rec = anim.records[3 + k];
-      expect(rec.target).toBe(inner);
-      expect(rec.keyframes).toEqual([
-        { transform: 'perspective(1000px) rotateY(0deg)' },
-        { transform: 'perspective(1000px) rotateY(180deg)' },
-      ]);
-      expect(rec.options).toMatchObject({
-        duration: 420,
-        delay: k * 24,
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-        fill: 'both',
-      });
-    });
-    await act(async () => {
-      await anim.resolveAll();
-    });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    const pages = pagesOf(scrollEl);
-    expect(pages[0]).toHaveClass('is-active');
-    expect(pages[0].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
-    expect(pages[1]).toHaveAttribute('inert', '');
-  });
-
-  test('AC-HP-07 方向感知：前进 -180°、后退 +180°，不固定单一方向', async () => {
-    const anim = installAnimateMock();
-    const { scrollEl } = renderTurn({ pages: FLIP_PAGES });
-    makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
-    scrollToLeft(scrollEl, 150); // 0 → 1 前进
-    scrollToLeft(scrollEl, 450); // 1 → 2 前进
-    scrollToLeft(scrollEl, 300); // 2 → 1 后退
-    expect(anim.records).toHaveLength(9);
-    const ends = anim.records.map((r) => r.keyframes[1]);
-    expect(ends.slice(0, 3).every((kf) => kf.transform === 'perspective(1000px) rotateY(-180deg)')).toBe(true);
-    expect(ends.slice(3, 6).every((kf) => kf.transform === 'perspective(1000px) rotateY(-180deg)')).toBe(true);
-    expect(ends.slice(6, 9).every((kf) => kf.transform === 'perspective(1000px) rotateY(180deg)')).toBe(true);
-    const layer = scrollEl.querySelector('.scroll-card-flip-layer') as HTMLElement;
-    const inners = [...layer.querySelectorAll<HTMLElement>('.scroll-card-flip__inner')];
-    expect(inners).toHaveLength(3);
-    expect(inners.every((inner) => inner.style.getPropertyValue('--spt-flip-end') === '180deg')).toBe(true);
-    expect(layer.querySelectorAll('.scroll-card-flip__face--front')[0].textContent).toContain('三页-0');
-    expect(layer.querySelectorAll('.scroll-card-flip__face--back')[0].textContent).toContain('新页-0');
-    await act(async () => {
-      await anim.resolveAll();
-    });
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(pagesOf(scrollEl)[1]).toHaveClass('is-active');
-  });
-
-  test('AC-CF-07 reduce 与 data-motion=off 跳过覆盖层/动画，立即提交页面', () => {
+  test('AC-CF-07 reduce 与 data-motion=off 跳过过渡动画，立即提交页面', () => {
     const anim = installAnimateMock();
     installMatchMedia(true);
-    const first = renderTurn({ pages: FLIP_PAGES });
+    const first = renderTurn();
     makeReady(first.scrollEl, 300);
-    mockFlipRects(first.scrollEl);
     scrollToLeft(first.scrollEl, 150);
-    expect(first.scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
     expect(anim.records).toHaveLength(0);
+    expect(first.scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(pagesOf(first.scrollEl)[1]).toHaveClass('is-active');
-    expect(first.scrollEl.querySelectorAll('.scroll-page-turn__front[data-flipping]')).toHaveLength(0);
     first.unmount();
 
     installMatchMedia(false);
     document.documentElement.setAttribute('data-motion', 'off');
     try {
-      const second = renderTurn({ pages: FLIP_PAGES });
+      const second = renderTurn();
       makeReady(second.scrollEl, 300);
-      mockFlipRects(second.scrollEl);
       scrollToLeft(second.scrollEl, 150);
-      expect(second.scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
       expect(anim.records).toHaveLength(0);
       expect(pagesOf(second.scrollEl)[1]).toHaveClass('is-active');
       expect(pagesOf(second.scrollEl)[0]).toHaveAttribute('inert', '');
-      expect(second.scrollEl.querySelectorAll('.scroll-page-turn__front[data-flipping]')).toHaveLength(0);
+      expect(second.scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     } finally {
       document.documentElement.removeAttribute('data-motion');
     }
   });
 
-  test('AC-CF-01/03 无尺寸或无 WAAPI 时立即收尾：不建层、不隐藏真实新页、不抛错', () => {
-    const anim = installAnimateMock();
-    const first = renderTurn({ pages: FLIP_PAGES });
+  test('AC-CF-01/03 无 WAAPI / animate 抛错 / 缺 finished 时立即收尾：不加标记、不抛错、页面照常切换', () => {
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, writable: true, value: undefined });
+    const first = renderTurn();
     makeReady(first.scrollEl, 300);
-    // 未 mock rect：jsdom 全为 0
     scrollToLeft(first.scrollEl, 150);
-    expect(first.scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(anim.records).toHaveLength(0);
+    expect(first.scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(pagesOf(first.scrollEl)[1]).toHaveClass('is-active');
-    expect(first.scrollEl.querySelectorAll('[data-flipping]')).toHaveLength(0);
     first.unmount();
 
-    Object.defineProperty(Element.prototype, 'animate', { configurable: true, writable: true, value: undefined });
-    const second = renderTurn({ pages: FLIP_PAGES });
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: () => {
+        throw new Error('animate failed');
+      },
+    });
+    const second = renderTurn();
     makeReady(second.scrollEl, 300);
-    mockFlipRects(second.scrollEl);
     scrollToLeft(second.scrollEl, 150);
-    expect(second.scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(second.scrollEl.querySelectorAll('.scroll-card-flip')).toHaveLength(0);
+    expect(second.scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     expect(pagesOf(second.scrollEl)[1]).toHaveClass('is-active');
-    expect(second.scrollEl.querySelectorAll('[data-flipping]')).toHaveLength(0);
+    second.unmount();
+
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: () => ({}),
+    });
+    const third = renderTurn();
+    makeReady(third.scrollEl, 300);
+    scrollToLeft(third.scrollEl, 150);
+    expect(third.scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
+    expect(pagesOf(third.scrollEl)[1]).toHaveClass('is-active');
   });
 
-  test('AC-CF-10 resetKey 变化：清理覆盖层/取消动画并恢复页面状态', () => {
+  test('AC-CF-10 resetKey 变化：清理过渡动画并恢复页面状态', async () => {
     const anim = installAnimateMock();
-    const { scrollEl, rerender, ref, props, onIndexChange } = renderTurn({ pages: FLIP_PAGES, resetKey: 'A' });
+    const { scrollEl, rerender, ref, props, onIndexChange } = renderTurn({ resetKey: 'A' });
     makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
     scrollToLeft(scrollEl, 150);
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).not.toBeNull();
-    expect(anim.records).toHaveLength(3);
+    expect(anim.records).toHaveLength(1);
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(1);
 
-    rerender(<ScrollPageTurn ref={ref} {...props} pages={FLIP_PAGES} resetKey="B" />);
+    rerender(<ScrollPageTurn ref={ref} {...props} pages={DEFAULT_PAGES} resetKey="B" />);
     expect(scrollEl.scrollLeft).toBe(0);
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(scrollEl.querySelectorAll('.scroll-card-flip')).toHaveLength(0);
-    expect(anim.records.every((r) => r.cancel.mock.calls.length > 0)).toBe(true);
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
+    expect(anim.records[0].cancel).toHaveBeenCalled();
     const pages = pagesOf(scrollEl);
     expect(pages[0]).toHaveClass('is-active');
     expect(pages[0]).not.toHaveAttribute('inert');
     expect(pages[1]).toHaveAttribute('inert', '');
     expect(pages[1]).not.toHaveClass('is-active');
-    pages.forEach((page) => {
-      expect(page.querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
-    });
     expect(ref.current?.index()).toBe(0);
     expect(onIndexChange).toHaveBeenLastCalledWith(0);
   });
 
-  test('AC-CF-01/09 键盘与 goTo 切页同样触发逐卡翻转', () => {
+  test('AC-CF-01/09 键盘与 goTo 切页同样只触发一次整页轻量过渡', () => {
     const anim = installAnimateMock();
-    const { scrollEl, ref } = renderTurn({ pages: FLIP_PAGES });
+    const { scrollEl, ref } = renderTurn();
     makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
     installScrollTo(scrollEl);
     fireEvent.keyDown(scrollEl, { key: 'ArrowRight' });
     expect(ref.current?.index()).toBe(1);
-    expect(scrollEl.querySelectorAll('.scroll-card-flip-layer')).toHaveLength(1);
-    expect(anim.records).toHaveLength(3);
+    expect(anim.records).toHaveLength(1);
     expect(pagesOf(scrollEl)[1]).toHaveClass('is-active');
   });
 
-  test('AC-CF-03 过半页阈值：Math.round(scrollLeft / pageWidth)，过半触发一次，滚回可逆', () => {
+  test('过半页阈值：Math.round(scrollLeft / pageWidth)，过半触发一次，滚回可逆', () => {
     const { scrollEl, ref, onIndexChange } = renderTurn();
     makeReady(scrollEl, 300);
     const pages = pagesOf(scrollEl);
@@ -941,7 +718,8 @@ describe('ScrollPageTurn 原语（横向）', () => {
     expect(scrollEl.scrollLeft).toBe(0);
   });
 
-  test('AC-SPT-07/08/AC-CF-07 减少动态 goTo：behavior auto，未派发滚动事件也立即 update，不建翻转层', () => {
+  test('AC-SPT-07/08/AC-CF-07 减少动态 goTo：behavior auto，未派发滚动事件也立即 update，不播过渡', () => {
+    const anim = installAnimateMock();
     installMatchMedia(true);
     const { scrollEl, ref, onIndexChange } = renderTurn();
     makeReady(scrollEl, 300);
@@ -951,16 +729,16 @@ describe('ScrollPageTurn 原语（横向）', () => {
     expect(scrollEl.scrollLeft).toBe(600);
     expect(ref.current?.index()).toBe(2);
     expect(onIndexChange).toHaveBeenLastCalledWith(2);
+    expect(anim.records).toHaveLength(0);
     const pages = pagesOf(scrollEl);
     expect(pages.map((page) => page.classList.contains('is-active'))).toEqual([false, false, true]);
-    expect(pages.map((page) => page.classList.contains('is-turned'))).toEqual([false, false, false]);
     pages.forEach((page) => {
       expect(page.style.transform).toBe('');
       expect(page.style.getPropertyValue('--spt-dim')).toBe('');
     });
     expect(pages.map((page) => page.hasAttribute('inert'))).toEqual([true, true, false]);
     expect(pages.map((page) => page.getAttribute('aria-hidden'))).toEqual(['true', 'true', null]);
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
   });
 
   test('AC-SPT-07 onIndexChange 只在页码变化时回调；resetKey 变化 scrollLeft=0 并强制从 0 同步', () => {
@@ -990,7 +768,7 @@ describe('ScrollPageTurn 原语（横向）', () => {
     expect(onIndexChange).toHaveBeenLastCalledWith(0);
   });
 
-  test('AC-SPT-08/AC-CF-07 减少动态：不写 transform/--spt-dim、不建层、无 is-turned，仅当前页可读，滚回恢复', () => {
+  test('AC-SPT-08/AC-CF-07 减少动态：不写 transform/--spt-dim、无过渡标记，仅当前页可读，滚回恢复', () => {
     installMatchMedia(true);
     const { scrollEl } = renderTurn();
     makeReady(scrollEl, 300);
@@ -1002,7 +780,7 @@ describe('ScrollPageTurn 原语（横向）', () => {
         expect(page.style.getPropertyValue('--spt-dim')).toBe('');
         expect(page.classList.contains('is-turned')).toBe(false);
       });
-      expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
+      expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
     };
     assertStatic();
     scrollToLeft(scrollEl, 149);
@@ -1052,36 +830,27 @@ describe('ScrollPageTurn 原语（横向）', () => {
       expect(page.style.getPropertyValue('--spt-dim')).toBe('');
       expect(page.classList.contains('is-turned')).toBe(false);
     });
-    expect(second.scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
   });
 
-  test('AC-SPT-08 每次 update 读 matchMedia，并监听 change（现代 addEventListener）：切 reduce 立即清理翻转', () => {
+  test('AC-SPT-08 每次 update 读 matchMedia，并监听 change（现代 addEventListener）：切 reduce 立即清理过渡', () => {
     const anim = installAnimateMock();
     const mm = installMatchMedia(false, 'modern');
-    const { scrollEl, unmount } = renderTurn({ pages: FLIP_PAGES });
+    const { scrollEl, unmount } = renderTurn();
     makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
     expect(mm.addEventListener).toHaveBeenCalledWith('change', expect.any(Function));
     scrollToLeft(scrollEl, 150);
     const pages = pagesOf(scrollEl);
-    const page0 = pages[0];
-    const page1 = pages[1];
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).not.toBeNull();
-    expect(anim.records).toHaveLength(3);
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(1);
+    expect(anim.records).toHaveLength(1);
     act(() => mm.setMatches(true));
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(anim.records.every((record) => record.cancel.mock.calls.length > 0)).toBe(true);
-    expect(page0.style.transform).toBe('');
-    expect(page0.style.getPropertyValue('--spt-dim')).toBe('');
-    expect(page0.classList.contains('is-turned')).toBe(false);
-    expect(page1).toHaveClass('is-active');
-    expect(page1.querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-flipping');
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
+    expect(anim.records[0].cancel).toHaveBeenCalled();
+    expect(pages[1]).toHaveClass('is-active');
+    expect(pages[1].querySelector('.scroll-page-turn__front')).not.toHaveAttribute('data-turning');
     act(() => mm.setMatches(false));
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
     scrollToLeft(scrollEl, 0);
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).not.toBeNull();
-    expect(anim.records).toHaveLength(6);
-    expect(anim.records.slice(3).every((r) => r.keyframes[1].transform === 'perspective(1000px) rotateY(180deg)')).toBe(true);
+    expect(anim.records).toHaveLength(2);
+    expect(anim.records[1].keyframes[0]).toEqual({ opacity: 0, transform: 'translate3d(-24px, 0px, 0px)' });
     unmount();
     expect(mm.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
   });
@@ -1089,17 +858,14 @@ describe('ScrollPageTurn 原语（横向）', () => {
   test('AC-SPT-08 旧版 matchMedia 只有 addListener 时兼容', () => {
     const anim = installAnimateMock();
     const mm = installMatchMedia(false, 'legacy');
-    const { scrollEl, unmount } = renderTurn({ pages: FLIP_PAGES });
+    const { scrollEl, unmount } = renderTurn();
     makeReady(scrollEl, 300);
-    mockFlipRects(scrollEl);
     expect(mm.addListener).toHaveBeenCalledWith(expect.any(Function));
     scrollToLeft(scrollEl, 150);
-    const page0 = pagesOf(scrollEl)[0];
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).not.toBeNull();
+    expect(anim.records).toHaveLength(1);
     act(() => mm.setMatches(true));
-    expect(scrollEl.querySelector('.scroll-card-flip-layer')).toBeNull();
-    expect(page0.style.transform).toBe('');
-    expect(anim.records).toHaveLength(3);
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
+    expect(anim.records[0].cancel).toHaveBeenCalled();
     unmount();
     expect(mm.removeListener).toHaveBeenCalledWith(expect.any(Function));
   });
@@ -1222,5 +988,20 @@ describe('ScrollPageTurn 原语（横向）', () => {
     expect(ref.current?.goTo(2)).toBe(false);
     expect(scrollEl.scrollLeft).toBe(0);
     expect(scrollEl).not.toHaveClass('is-ready');
+  });
+
+  test('同页内滚动不创建动画、不测量 rect，避免滚动监听高频重排', () => {
+    const anim = installAnimateMock();
+    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    const { scrollEl } = renderTurn();
+    makeReady(scrollEl, 300);
+    rectSpy.mockClear();
+    scrollToLeft(scrollEl, 10);
+    scrollToLeft(scrollEl, 60);
+    scrollToLeft(scrollEl, 120);
+    expect(anim.records).toHaveLength(0);
+    expect(rectSpy).not.toHaveBeenCalled();
+    expect(scrollEl.querySelectorAll('[data-turning]')).toHaveLength(0);
+    expect(pagesOf(scrollEl)[0]).toHaveClass('is-active');
   });
 });
