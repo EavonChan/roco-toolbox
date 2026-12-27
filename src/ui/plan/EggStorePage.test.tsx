@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import type { SpeciesEntry } from '../../domain/types';
 import type { BirthRecord } from '../../shared/birthLog';
 import type { ManualPairRecord } from '../../api/manualPairs';
@@ -2612,4 +2612,111 @@ test('T-20261226-07 A4：自产特殊蛋（self-bred，带自身 parents/系统�
   fireEvent.click(listCard);
   expect(screen.getByTestId('egg-detail-parents')).toBeTruthy();
   expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('标注来源：系统标注');
+});
+
+/* ─────────── EggArt 懒加载 / no-referrer / 后台重试 / 跨实例恢复 ─────────── */
+
+test('EggArt：图片带 loading=lazy、decoding=async、referrerPolicy=no-referrer，且详情 onLoad 立即恢复外层异色图标', () => {
+  const shinyUrl = 'https://wiki.biligame.com/nrc/Special:Redirect/file/Item_150703.png';
+  const ordinaryUrl = 'https://patchwiki.biligame.com/images/nrc/9/9c/9lvp7f13o390yermaezit4zwlqqdrjj.png';
+  renderPage({
+    ...emptyEggWorkflow(),
+    eggs: [egg('shiny-recover', {
+      eggGameId: 3001, kind: 'shiny', specialCategory: 'shiny', itemConfId: 150703, provenance: 'external',
+    })],
+  });
+
+  const listCard = cardOf('shiny-recover');
+  const listImg = within(listCard).getByAltText('圣剑侍从的蛋');
+  expect(listImg).toHaveAttribute('src', shinyUrl);
+  expect(listImg).toHaveAttribute('loading', 'lazy');
+  expect(listImg).toHaveAttribute('decoding', 'async');
+  expect(listImg).toHaveAttribute('referrerpolicy', 'no-referrer');
+
+  // 模拟列表并发瞬断：同步回退普通蛋图
+  fireEvent.error(listImg);
+  expect(within(listCard).getByAltText('圣剑侍从的蛋')).toHaveAttribute('src', ordinaryUrl);
+
+  // 打开蛋详情：详情小卡新挂载的 EggArt 请求成功并触发 onLoad
+  fireEvent.click(listCard);
+  const detailImg = within(screen.getByTestId('egg-detail-mini-card')).getByAltText('圣剑侍从的蛋');
+  expect(detailImg).toHaveAttribute('src', shinyUrl);
+  fireEvent.load(detailImg);
+
+  // 外层列表卡同步恢复异色蛋图标
+  expect(within(listCard).getByAltText('圣剑侍从的蛋')).toHaveAttribute('src', shinyUrl);
+});
+
+test('EggArt：异色图标瞬断后按 800ms / 2500ms 后台探测重试，成功即恢复，卸载时清理定时器', () => {
+  const shinyUrl = 'https://wiki.biligame.com/nrc/Special:Redirect/file/Item_150728.png';
+  const ordinaryUrl = 'https://patchwiki.biligame.com/images/nrc/9/9c/9lvp7f13o390yermaezit4zwlqqdrjj.png';
+  const probes: Array<{
+    src: string;
+    referrerPolicy: string;
+    onload: (() => void) | null;
+    onerror: (() => void) | null;
+  }> = [];
+  class MockImage {
+    src = '';
+    referrerPolicy = '';
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() {
+      probes.push(this);
+    }
+  }
+
+  vi.useFakeTimers();
+  vi.stubGlobal('Image', MockImage);
+  try {
+    renderPage({
+      ...emptyEggWorkflow(),
+      eggs: [egg('shiny-retry', {
+        eggGameId: 3001, kind: 'shiny', specialCategory: 'shiny', itemConfId: 150728, provenance: 'external',
+      })],
+    });
+
+    const listCard = cardOf('shiny-retry');
+    const listImg = within(listCard).getByAltText('圣剑侍从的蛋');
+    expect(listImg).toHaveAttribute('src', shinyUrl);
+
+    fireEvent.error(listImg);
+    expect(within(listCard).getByAltText('圣剑侍从的蛋')).toHaveAttribute('src', ordinaryUrl);
+
+    act(() => { vi.advanceTimersByTime(799); });
+    expect(probes).toHaveLength(0);
+
+    // 800ms 第一次后台重试失败
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(probes).toHaveLength(1);
+    expect(probes[0].referrerPolicy).toBe('no-referrer');
+    expect(probes[0].src).toBe(shinyUrl);
+    act(() => { probes[0].onerror?.(); });
+    expect(within(listCard).getByAltText('圣剑侍从的蛋')).toHaveAttribute('src', ordinaryUrl);
+
+    // 2500ms 第二次后台重试成功 → 立即恢复异色蛋图
+    act(() => { vi.advanceTimersByTime(1700); });
+    expect(probes).toHaveLength(2);
+    expect(probes[1].referrerPolicy).toBe('no-referrer');
+    expect(probes[1].src).toBe(shinyUrl);
+    act(() => { probes[1].onload?.(); });
+    expect(within(listCard).getByAltText('圣剑侍从的蛋')).toHaveAttribute('src', shinyUrl);
+
+    // 卸载前清理未触发的后台重试定时器
+    cleanup();
+    probes.length = 0;
+    renderPage({
+      ...emptyEggWorkflow(),
+      eggs: [egg('shiny-unmount', {
+        eggGameId: 3001, kind: 'shiny', specialCategory: 'shiny', itemConfId: 150729, provenance: 'external',
+      })],
+    });
+    fireEvent.error(within(cardOf('shiny-unmount')).getByAltText('圣剑侍从的蛋'));
+    cleanup();
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(probes).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });
