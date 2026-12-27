@@ -2,12 +2,12 @@ import { fireEvent, render, screen, waitFor, within, cleanup } from '@testing-li
 import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { MarketOrder } from '../../domain/market';
+import type { EggParentInfo } from '../../shared/eggMatching';
 import type { WorkflowEgg } from '../../shared/eggWorkflow';
 import { MarketPage, type MarketActions } from './MarketPage';
 import { countOnShelf, countTradable, isTradableEgg, pricedEggIdsOf } from './tradable';
 import { QuickEntriesSection } from '../profile/sections/QuickEntriesSection';
 import { makeCtx } from '../profile/testContext';
-import { MARKET_DEMO_DETAILS, marketDemoEggs, marketDemoMarketData } from './marketDemo';
 import {
   emptyMarketData,
   nameOf,
@@ -21,6 +21,77 @@ import {
  * 积分只认 `data.points`（服务端），没有就写「—」，购买 / 签到 / 撤单必须先登录。
  */
 const T = Date.parse('2026-12-06T02:00:00Z'); // 北京时间 10:00
+
+/** 集市卡片的演示数据（原 marketDemo，仅本测试使用）。 */
+const MARKET_DEMO_AT = Date.parse('2026-12-06T02:00:00Z');
+const DEMO_SELLER = 'demo-seller';
+const DEMO_SPECIES = 3227;
+
+const parentInfo = (id: string, name: string, voice: string): EggParentInfo => ({
+  id,
+  gameId: DEMO_SPECIES,
+  name,
+  nature: '平和',
+  body: '大块头',
+  voice,
+});
+
+const demoEgg = (id: string, patch: Partial<WorkflowEgg> = {}): WorkflowEgg => ({
+  id,
+  accountId: DEMO_SELLER,
+  gameAccountKey: 'uid:demo',
+  accountName: '演示卖家',
+  eggGameId: DEMO_SPECIES,
+  nature: '平和',
+  body: '大块头',
+  voice: '婉转声',
+  provenance: 'external',
+  confidence: 'system',
+  kind: 'ordinary',
+  status: 'available',
+  listed: true,
+  location: 'bag',
+  labelSource: 'system',
+  lastConfirmedAt: 1,
+  ...patch,
+});
+
+const marketDemoEggs = (): WorkflowEgg[] => [
+  demoEgg('demo:1', {
+    heightCm: 92,
+    weightGrams: 1180,
+    parents: {
+      mother: parentInfo('demo:m1', '阿花', '婉转声'),
+      fathers: [parentInfo('demo:f1', '阿白', '婉转声')],
+      confirmed: true,
+    },
+  }),
+  demoEgg('demo:2', {
+    nature: '冷静',
+    body: '小不点',
+    voice: '粗嗓门',
+    heightCm: 41,
+    parents: {
+      mother: parentInfo('demo:m2', '青叶', '粗嗓门'),
+      confirmed: false,
+    },
+  }),
+  demoEgg('demo:3'),
+];
+
+const MARKET_DEMO_DETAILS: Record<string, MarketEggDetail> = {
+  'demo:1': { voiceDb: 100 },
+  'demo:2': { voiceDb: -45 },
+};
+
+const marketDemoMarketData = (): MarketData => {
+  const prices: MarketData['prices'] = {
+    'demo:1': { price: 48, at: MARKET_DEMO_AT + 1 },
+    'demo:2': { price: 36, at: MARKET_DEMO_AT + 2 },
+    'demo:3': { price: 22, at: MARKET_DEMO_AT + 3 },
+  };
+  return { ...emptyMarketData(), prices };
+};
 
 afterEach(cleanup);
 

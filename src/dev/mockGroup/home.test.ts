@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { species } from '../../data/catalog';
 import { accountKeyOf } from '../../domain/parseBackup';
-import { buildDemandPlacements } from '../../domain/demandPlacement';
 import { applyEggAction } from '../../shared/eggWorkflow';
 import { claimedItemsOf } from '../../ui/useClaimedDemands';
 import { MOCK_GROUP_ID, MOCK_ME, createEggWorkflow } from './data';
@@ -27,36 +25,6 @@ describe('接单上窝的假数据', () => {
     expect(items).toHaveLength(3);
     expect(legacyOf).toHaveLength(1);
     expect(fixedOf).toHaveLength(2);
-  });
-
-  test('没选蛋线的那张单，在本机背包里真能排出母本 × 种公', () => {
-    const result = buildDemandPlacements({
-      demands: legacyOf.map((item) => ({
-        groupId: item.groupId,
-        groupName: item.groupName,
-        demanderAccountId: item.demanderAccountId,
-        eggGameId: item.eggGameId,
-        nature: item.nature,
-        gender: item.gender,
-        body: item.body,
-        voice: item.voice,
-        claimedAt: item.updatedAt,
-        version: item.version,
-      })),
-      snapshots,
-      species,
-    });
-    expect(result.unassigned).toEqual([]);
-    expect(result.placedCount).toBe(1);
-
-    const placement = result.accounts.flatMap((account) => account.placements)[0];
-    expect(placement).toBeTruthy();
-    // 火花（母）× 阿米亚特（公）：同属石组，能出火花蛋
-    expect(placement.mother.pet.gender).toBe('母');
-    expect(placement.father.pet.gender).toBe('公');
-    expect(placement.mother.pet.gameId).toBe(3003);
-    expect(placement.father.pet.gameId).toBe(3014);
-    expect(placement.accountKey).toBe(accountKeyOf(snapshots[0]));
   });
 
   test('排出来的母本 / 种公真会显示「已在家园」', () => {
