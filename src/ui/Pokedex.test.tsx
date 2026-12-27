@@ -273,7 +273,7 @@ describe('S0 无数据 / 空输入 / 空结果', () => {
     const natureTile = screen.getByTestId('filter-tile-nature');
     expect(typeTile).toHaveTextContent('全部系别');
     expect(eggTile).toHaveTextContent('全部蛋组');
-    expect(natureTile).toHaveTextContent('性格');
+    expect(natureTile).toHaveTextContent('推荐性格');
     expect(natureTile).toHaveTextContent('不限');
     for (const tile of [typeTile, eggTile, natureTile]) {
       expect(tile).toHaveAttribute('aria-expanded', 'false');
@@ -330,6 +330,10 @@ describe('S0 无数据 / 空输入 / 空结果', () => {
       expect(option.textContent?.endsWith('系')).toBe(false);
       expect(option).toHaveAccessibleName(short);
       expect(option).toHaveAttribute('aria-pressed', 'false');
+      expect(option.className).toContain('justify-start');
+      expect(option.className).not.toContain('justify-center');
+      expect(option.firstElementChild?.className).toContain('w-4');
+      expect(option.lastElementChild?.textContent).toBe(short);
       const icon = within(option).getByTestId(`pokedex-type-icon-${type}`);
       expect(icon).toHaveAttribute('data-type-icon', type);
       const img = icon.querySelector('img');
@@ -341,7 +345,12 @@ describe('S0 无数据 / 空输入 / 空结果', () => {
     expect(iconSrcs.size).toBe(18);
     for (const option of buttons) {
       expect(option.textContent?.endsWith('系')).toBe(false);
+      expect(option.className).toContain('justify-start');
+      expect(option.className).not.toContain('justify-center');
     }
+    const optionLabels = buttons.slice(1).map((button) => button.textContent ?? '');
+    expect(optionLabels.slice(-2)).toEqual(['普通', '机械']);
+    expect(optionLabels.slice(0, -2).every((label) => label.length === 1)).toBe(true);
     // 未知系兜底：去系文本仍可用，PokedexTypeIcon 显示 ? 不崩
     expect(pokedexTypeLabel('未知系')).toBe('未知');
     expect(pokedexTypeLabel('草系')).toBe('草');

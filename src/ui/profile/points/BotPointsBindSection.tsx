@@ -17,6 +17,12 @@ interface BindingView {
   qqUserId?: string;
 }
 
+function shortQq(qqUserId: string | undefined): string {
+  const value = (qqUserId ?? '').trim();
+  if (!value) return '';
+  return value.length > 6 ? `尾号 ${value.slice(-4)}` : value;
+}
+
 function BotPointsBindSectionInner({ accountId }: { accountId: string }) {
   const [binding, setBinding] = useState<BindingView | null>(null);
   const [code, setCode] = useState<BotPointsBindCode | null>(null);
@@ -106,23 +112,23 @@ function BotPointsBindSectionInner({ accountId }: { accountId: string }) {
       .finally(() => setPending(false));
   };
 
+  const qqTail = shortQq(binding?.qqUserId);
+
   return (
     <div
       data-testid="profile-bot-points"
       onClick={(event) => event.stopPropagation()}
-      className="mt-1.5 border-t border-line-soft pt-1.5"
+      className="mt-1.5 flex flex-col items-center border-t border-line-soft pt-1.5"
     >
-      <p className="text-caption font-semibold text-ink-strong">绑定小阿布</p>
-
       {bound ? (
-        <div data-testid="bot-points-bound">
+        <div data-testid="bot-points-bound" className="flex flex-col items-center gap-1">
           <p
             data-testid="bot-points-bound-qq"
-            className="mt-0.5 truncate text-caption text-ink-muted"
+            className="max-w-full truncate text-caption text-ink-muted"
           >
-            已绑定 QQ：{binding?.qqUserId}
+            已绑小阿布{qqTail ? ` · QQ ${qqTail}` : ''}
           </p>
-          <div className="mt-1 flex items-center gap-1">
+          <div className="flex items-center justify-center gap-1">
             <button
               type="button"
               data-testid="bot-points-rebind"
@@ -144,8 +150,7 @@ function BotPointsBindSectionInner({ accountId }: { accountId: string }) {
           </div>
         </div>
       ) : (
-        <div className="mt-0.5 flex items-center justify-between gap-1">
-          <span className="min-w-0 truncate text-caption text-ink-muted">QQ 群用积分</span>
+        <div className="flex items-center justify-center">
           <button
             type="button"
             data-testid="bot-points-generate"
@@ -153,13 +158,13 @@ function BotPointsBindSectionInner({ accountId }: { accountId: string }) {
             onClick={generate}
             className={BTN}
           >
-            生成绑定码
+            绑定小阿布
           </button>
         </div>
       )}
 
       {code ? (
-        <div data-testid="bot-points-code-box" className="mt-1 rounded-md bg-accent-soft p-1.5">
+        <div data-testid="bot-points-code-box" className="mt-1 w-full rounded-md bg-accent-soft p-1.5">
           <p
             data-testid="bot-points-code"
             className="text-meta font-semibold tracking-wide text-accent-strong"
@@ -185,7 +190,7 @@ function BotPointsBindSectionInner({ accountId }: { accountId: string }) {
       ) : null}
 
       {error ? (
-        <p role="alert" data-testid="bot-points-error" className="mt-1 text-caption text-danger">
+        <p role="alert" data-testid="bot-points-error" className="mt-1 text-center text-caption text-danger">
           {error}
         </p>
       ) : null}
