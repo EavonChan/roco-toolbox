@@ -94,12 +94,47 @@ const NETWORK_TEXT = /断网|断线|网络|network|offline|failed to fetch|fetch
 interface ClassifiedListFailure {
   status: 'failed' | 'unverified';
   message: string;
+  /** 全局阻断（401 / 断网超时 / serverBlocked）：必须中断后续提交。 */
+  blocking: boolean;
+}
+
+function failureCodeOf(failure: unknown): { code?: string; reason?: string } {
+  if (!failure || typeof failure !== 'object') return {};
+  const raw = failure as { code?: unknown; reason?: unknown };
+  return {
+    ...(typeof raw.code === 'string' ? { code: raw.code } : {}),
+    ...(typeof raw.reason === 'string' ? { reason: raw.reason } : {}),
+  };
+}
+
+/** 业务校验失败给可操作指引；未知错误原样保留服务端/蛋仓报错。 */
+function listFailureGuidance(failure: unknown, text: string): string | null {
+  const { code, reason } = failureCodeOf(failure);
+  if (code === 'FREE_LISTING_LIMIT' || /免费.*(上限|最多)|最多\s*3\s*条免费/.test(text)) {
+    return '免费挂单已达 3 条上限，可改用积分出售或先下架旧免费单';
+  }
+  if (code === 'EGG_ALREADY_LISTED' || /已经在售|已被下单|已上架/.test(text)) {
+    return '这颗蛋已在售，请刷新在售列表后确认';
+  }
+  if (reason === 'chuanwo' || /串窝/.test(text)) {
+    return '串窝蛋不能上架，请在蛋仓调整配对后再试';
+  }
+  if (reason === 'unlabeled' || /还没标注|未标注/.test(text)) {
+    return '请先在蛋仓补齐性格/体型/声音标注后再上架';
+  }
+  if (reason === 'medal' || /双奖牌|奖牌/.test(text)) {
+    return '请先在蛋仓补齐体型/声音双奖牌标注后再上架';
+  }
+  if (reason === 'unavailable' || /不在背包|不可流通/.test(text)) {
+    return '请确认这颗蛋在背包且未处于换蛋中';
+  }
+  return null;
 }
 
 /**
  * 把上架失败分成「已失败」（明确拒绝）与「待核对」（结果未知）：
- * - MarketApiError：status 401 = 登录失效；>=400 = 明确失败；0（NETWORK）= 待核对；
- * - 普通 Error：超时 / 断网 / 网络类 = 待核对；其余（第二颗拒绝、重复提交、蛋仓拒绝写入）= 已失败。
+ * - MarketApiError：status 401 = 登录失效（全局阻断）；>=400 = 单颗业务失败；0（NETWORK）= 待核对（全局阻断）；
+ * - 普通 Error：超时 / 断网 / 网络类 = 待核对（全局阻断）；其余（业务校验拒绝）= 已失败，继续后续颗。
  */
 function classifyListFailure(failure: unknown): ClassifiedListFailure {
   const raw = failure instanceof Error && failure.message ? failure.message : '';
@@ -111,22 +146,24 @@ function classifyListFailure(failure: unknown): ClassifiedListFailure {
   }
   if (code === 0) {
     return TIMEOUT_TEXT.test(text)
-      ? { status: 'unverified', message: '请求超时，结果待核对，请刷新在售列表确认' }
-      : { status: 'unverified', message: '网络中断，结果待核对，请刷新在售列表确认' };
+      ? { status: 'unverified', message: '请求超时，结果待核对，请刷新在售列表确认', blocking: true }
+      : { status: 'unverified', message: '网络中断，结果待核对，请刷新在售列表确认', blocking: true };
+  }
+  if (code === 401) {
+    return { status: 'failed', message: '登录状态已失效，本次未上架', blocking: true };
   }
   if (code !== undefined && code >= 400) {
-    if (code === 401) {
-      return { status: 'failed', message: '登录状态已失效，本次未上架' };
-    }
-    return { status: 'failed', message: text };
+    const guidance = listFailureGuidance(failure, text);
+    return { status: 'failed', message: guidance ? `${text}；${guidance}` : text, blocking: false };
   }
   if (TIMEOUT_TEXT.test(text)) {
-    return { status: 'unverified', message: '请求超时，结果待核对，请刷新在售列表确认' };
+    return { status: 'unverified', message: '请求超时，结果待核对，请刷新在售列表确认', blocking: true };
   }
   if (NETWORK_TEXT.test(text)) {
-    return { status: 'unverified', message: '网络中断，结果待核对，请刷新在售列表确认' };
+    return { status: 'unverified', message: '网络中断，结果待核对，请刷新在售列表确认', blocking: true };
   }
-  return { status: 'failed', message: text };
+  const guidance = listFailureGuidance(failure, text);
+  return { status: 'failed', message: guidance ? `${text}；${guidance}` : text, blocking: false };
 }
 
 /** 允许重试的项：仅「已失败 + 未尝试」；已成功、待核对绝不重发。 */
@@ -143,18 +180,15 @@ function summarizeListResults(rows: readonly ShelfListResult[]): string {
   const failed = count('failed');
   const unverified = count('unverified');
   const untried = count('untried');
-  let summary = `本次上架：成功 ${success} 颗 · 失败 ${failed} 颗 · 未尝试 ${untried} 颗`;
-  if (unverified > 0) summary += ` · 待核对 ${unverified} 颗`;
-  const notes: string[] = [];
+  const notListed = failed + unverified + untried;
+  let summary = `已成功上架 ${success} 颗，${notListed} 颗未能上架（见下方原因与处理建议）`;
+  const details: string[] = [];
   if (unverified > 0) {
     const row = rows.find((item) => item.status === 'unverified');
-    if (row) notes.push(row.message);
+    details.push(`待核对 ${unverified} 颗${row ? `：${row.message}` : ''}`);
   }
-  if (failed > 0) {
-    const row = rows.find((item) => item.status === 'failed');
-    if (row) notes.push(row.message);
-  }
-  if (notes.length > 0) summary += `。${notes.join('；')}`;
+  if (untried > 0) details.push(`未尝试 ${untried} 颗，可重试`);
+  if (details.length > 0) summary += `。${details.join('；')}`;
   return summary;
 }
 
@@ -684,7 +718,7 @@ export function ShelfV4({
         eggId,
         name: egg ? nameOf(egg.eggGameId) : row?.name ?? '—',
         status: 'untried',
-        message: '本轮中止，尚未提交',
+        message: '本轮已中断，尚未提交（可重试）',
       };
     });
     let next = data;
@@ -692,12 +726,17 @@ export function ShelfV4({
     for (const row of rows) {
       if (row.status !== 'untried') continue;
       const egg = eggById.get(row.eggId);
-      if (serverBlocked || !egg) {
+      if (serverBlocked) {
         row.status = 'failed';
         row.message = serverBlocked === 'unauthorized'
           ? '登录状态已失效，本次未上架'
-          : serverBlocked === 'error' ? '集市数据读取失败，本次未上架' : '这颗蛋已不在货架';
+          : '集市数据读取失败，本次未上架';
         break;
+      }
+      if (!egg) {
+        row.status = 'failed';
+        row.message = '这颗蛋已不在货架';
+        continue;
       }
       try {
         if (actions) {
@@ -717,7 +756,8 @@ export function ShelfV4({
         const classified = classifyListFailure(failure);
         row.status = classified.status;
         row.message = classified.message;
-        break;
+        // 只有全局阻断（401 / 断网超时）才中止后续；单颗业务校验失败继续上架其余蛋。
+        if (classified.blocking) break;
       }
     }
     if (succeeded.length) {

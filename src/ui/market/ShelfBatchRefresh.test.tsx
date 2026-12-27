@@ -98,7 +98,7 @@ describe('货架 v4 批量上架：跳过逐颗刷新，整批只刷新一次', 
     expect(screen.getByRole('status')).toHaveTextContent('已上架 3 颗，售价 45 分');
   });
 
-  test('部分成功后重试：每轮有成功项才刷新，待重试与已成功项不重复提交', async () => {
+  test('单颗业务失败不中止整批：后续合法蛋继续上架，重试只补失败项', async () => {
     let w2Rejected = false;
     const listImpl = vi.fn(async (egg: WorkflowEgg) => {
       if (egg.id === 'w2' && !w2Rejected) {
@@ -120,15 +120,18 @@ describe('货架 v4 批量上架：跳过逐颗刷新，整批只刷新一次', 
       />,
     );
     openAllAt45();
-    await screen.findByTestId('price-error');
-
-    expect((listImpl.mock.calls as unknown as Array<[WorkflowEgg]>).map(([egg]) => egg.id)).toEqual(['w1', 'w2']);
+    const summary = await screen.findByTestId('price-error');
+    expect(summary).toHaveTextContent('已成功上架 2 颗，1 颗未能上架（见下方原因与处理建议）');
+    expect((listImpl.mock.calls as unknown as Array<[WorkflowEgg]>).map(([egg]) => egg.id)).toEqual(['w1', 'w2', 'w3']);
     expect(refreshImpl).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('price-result-w2')).toHaveAttribute('data-status', 'failed');
+    expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'success');
 
     fireEvent.click(screen.getByTestId('price-confirm'));
     await waitFor(() => expect(screen.queryByTestId('price-sheet')).toBeNull());
-    expect((listImpl.mock.calls as unknown as Array<[WorkflowEgg]>).map(([egg]) => egg.id)).toEqual(['w1', 'w2', 'w2', 'w3']);
+    expect((listImpl.mock.calls as unknown as Array<[WorkflowEgg]>).map(([egg]) => egg.id)).toEqual(['w1', 'w2', 'w3', 'w2']);
     expect(refreshImpl).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('status')).toHaveTextContent('已上架 3 颗，售价 45 分');
   });
 
   test('整批失败：没有成功项，不触发统一刷新', async () => {

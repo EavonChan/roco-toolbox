@@ -192,7 +192,7 @@ test('单颗全部成功使用单数提示文案', async () => {
   expect(screen.getByTestId('onsale-card-w1')).toBeInTheDocument();
 });
 
-test('部分成功：保留弹窗与选择，逐颗呈现四态文案，重试只发失败与未尝试项并可改价', async () => {
+test('单颗业务失败不中止整批：保留弹窗与选择，逐颗呈现结果，重试只发失败项并可改价', async () => {
   let w2Attempts = 0;
   const listImpl = vi.fn(async (egg: WorkflowEgg, _price: number): Promise<void> => {
     if (egg.id === 'w2' && w2Attempts === 0) {
@@ -206,37 +206,35 @@ test('部分成功：保留弹窗与选择，逐颗呈现四态文案，重试�
   openAllAt45();
   await waitFor(() => expect(screen.getByTestId('price-error')).toBeInTheDocument());
 
-  // 第一轮只发了 w1、w2；w3 未尝试。
-  expect(listedIds(listImpl)).toEqual(['w1', 'w2']);
+  // 第一轮三颗都提交：w2 单颗业务失败，w3 继续成功。
+  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w3']);
   expect(screen.getByTestId('price-sheet')).toBeInTheDocument();
   expect(screen.getByTestId('price-result-w1')).toHaveAttribute('data-status', 'success');
   expect(screen.getByTestId('price-result-w2')).toHaveAttribute('data-status', 'failed');
-  expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'untried');
+  expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'success');
   expect(screen.getByTestId('price-result-w1')).toHaveTextContent('已成功');
   expect(screen.getByTestId('price-result-w2')).toHaveTextContent('已失败');
   expect(screen.getByTestId('price-result-w2')).toHaveTextContent('第二颗拒绝');
-  expect(screen.getByTestId('price-result-w3')).toHaveTextContent('未尝试');
   const summary = screen.getByTestId('price-error');
   expect(summary).toHaveAttribute('role', 'alert');
-  expect(summary.textContent).toMatch(/成功 1 颗.*失败 1 颗.*未尝试 1 颗/);
+  expect(summary).toHaveTextContent('已成功上架 2 颗，1 颗未能上架（见下方原因与处理建议）');
   expect(screen.getByTestId('price-input')).toHaveValue(45);
-  expect(screen.getByTestId('price-confirm')).toHaveTextContent('重试未成功（2 颗）');
+  expect(screen.getByTestId('price-confirm')).toHaveTextContent('重试未成功（1 颗）');
   expect(screen.getByTestId('price-confirm')).not.toBeDisabled();
-  // 留在备货仓库、选择不丢（已成功的 w1 已离开备货）。
+  // 留在备货仓库、选择不丢（已成功的 w1 / w3 已离开备货）。
   expect(screen.getByTestId('shelf-tab-warehouse')).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByTestId('warehouse-check-w2')).toHaveAttribute('aria-checked', 'true');
-  expect(screen.getByTestId('warehouse-check-w3')).toHaveAttribute('aria-checked', 'true');
 
-  // 改价 60 重试：只发 w2、w3，w1 绝不重发。
+  // 改价 60 重试：只发 w2，w1 / w3 绝不重发。
   fireEvent.change(screen.getByTestId('price-input'), { target: { value: '60' } });
   fireEvent.click(screen.getByTestId('price-confirm'));
   await waitFor(() => expect(screen.queryByTestId('price-sheet')).toBeNull());
-  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w2', 'w3']);
+  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w3', 'w2']);
   expect((listImpl.mock.calls as unknown as Array<[WorkflowEgg, number]>).map(([egg, price]) => `${egg.id}@${price}`)).toEqual([
     'w1@45',
     'w2@45',
+    'w3@45',
     'w2@60',
-    'w3@60',
   ]);
   expect(screen.getByRole('status')).toHaveTextContent('已上架 3 颗，售价 60 分');
   expect(screen.queryByTestId('price-error')).toBeNull();
@@ -247,7 +245,7 @@ test('部分成功：保留弹窗与选择，逐颗呈现四态文案，重试�
   expect(screen.getByTestId('onsale-card-w3')).toBeInTheDocument();
 });
 
-test('重试仍失败：已成功项不重发，未尝试项继续保留待重试', async () => {
+test('重试仍失败：已成功项不重发，失败项继续保留待重试', async () => {
   const listImpl = vi.fn(async (egg: WorkflowEgg, _price: number): Promise<void> => {
     if (egg.id !== 'w1') throw new Error(`拒绝 ${egg.id}`);
     return undefined;
@@ -255,16 +253,16 @@ test('重试仍失败：已成功项不重发，未尝试项继续保留待重�
   render(<StatefulShelf ids={['w1', 'w2', 'w3']} listImpl={listImpl} />);
   openAllAt45();
   await waitFor(() => expect(screen.getByTestId('price-error')).toBeInTheDocument());
-  expect(listedIds(listImpl)).toEqual(['w1', 'w2']);
+  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w3']);
 
   fireEvent.click(screen.getByTestId('price-confirm'));
   await waitFor(() => expect(screen.getByTestId('price-confirm')).not.toBeDisabled());
-  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w2']);
+  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w3', 'w2', 'w3']);
   expect(screen.getByTestId('price-result-w1')).toHaveAttribute('data-status', 'success');
   expect(screen.getByTestId('price-result-w2')).toHaveAttribute('data-status', 'failed');
-  expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'untried');
+  expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'failed');
   expect(screen.getByTestId('price-confirm')).toHaveTextContent('重试未成功（2 颗）');
-  expect(screen.getByTestId('price-error').textContent).toMatch(/成功 1 颗.*失败 1 颗.*未尝试 1 颗/);
+  expect(screen.getByTestId('price-error')).toHaveTextContent('已成功上架 1 颗，2 颗未能上架（见下方原因与处理建议）');
 });
 
 test('请求超时：标待核对、主按钮切为刷新在售并可回调，不出现已上架提示或重试按钮', async () => {
@@ -321,10 +319,31 @@ test('服务端明确拒绝（4xx）归为已失败并可重试，不标待核�
 
   expect(screen.getByTestId('price-result-w1')).toHaveAttribute('data-status', 'failed');
   expect(screen.getByTestId('price-result-w1')).toHaveTextContent('暂不可上架');
-  expect(screen.getByTestId('price-error').textContent).toBe('本次上架：成功 0 颗 · 失败 1 颗 · 未尝试 0 颗。暂不可上架');
+  expect(screen.getByTestId('price-error').textContent).toBe('已成功上架 0 颗，1 颗未能上架（见下方原因与处理建议）');
   expect(screen.getByTestId('price-confirm')).toHaveTextContent('重试未成功（1 颗）');
   expect(screen.queryByTestId('price-refresh')).toBeNull();
   expect(screen.queryByTestId('price-unverified-guide')).toBeNull();
+});
+
+test('业务校验失败给出可操作指引，并继续上架其余合法蛋', async () => {
+  const listImpl = vi.fn(async (egg: WorkflowEgg, _price: number): Promise<void> => {
+    if (egg.id === 'w1') {
+      throw new MarketApiError(409, 'LISTING_BLOCKED', '这颗蛋还没标注，先标注性格 / 体型 / 声音', 'unlabeled');
+    }
+    if (egg.id === 'w2') {
+      throw new MarketApiError(409, 'FREE_LISTING_LIMIT', '每人同时最多 3 条免费赠送挂单，请先下架或等成交');
+    }
+    return undefined;
+  });
+  render(<StatefulShelf ids={['w1', 'w2', 'w3']} listImpl={listImpl} />);
+  openAllAt45();
+  await screen.findByTestId('price-error');
+
+  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w3']);
+  expect(screen.getByTestId('price-result-w1')).toHaveTextContent('请先在蛋仓补齐性格/体型/声音标注后再上架');
+  expect(screen.getByTestId('price-result-w2')).toHaveTextContent('免费挂单已达 3 条上限，可改用积分出售或先下架旧免费单');
+  expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'success');
+  expect(screen.getByTestId('price-error')).toHaveTextContent('已成功上架 1 颗，2 颗未能上架（见下方原因与处理建议）');
 });
 
 test('先成功后超时：未尝试项可重试，待核对不自动重试；重试后仅剩待核对则换刷新在售', async () => {
@@ -342,7 +361,8 @@ test('先成功后超时：未尝试项可重试，待核对不自动重试；�
   expect(screen.getByTestId('price-result-w2')).toHaveAttribute('data-status', 'unverified');
   expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'untried');
   expect(screen.getByTestId('price-confirm')).toHaveTextContent('重试未成功（1 颗）');
-  expect(screen.getByTestId('price-error').textContent).toMatch(/成功 1 颗.*失败 0 颗.*未尝试 1 颗.*待核对 1 颗/);
+  expect(screen.getByTestId('price-error').textContent).toMatch(/已成功上架 1 颗.*2 颗未能上架.*未尝试 1 颗/);
+  expect(screen.getByTestId('price-error').textContent).toMatch(/待核对 1 颗/);
   // 待核对与未尝试并存：仍以重试为主，另给次要的「刷新在售」。
   expect(screen.getByTestId('price-confirm')).toBeInTheDocument();
   expect(screen.getAllByTestId('price-refresh')).toHaveLength(1);
@@ -360,8 +380,8 @@ test('先成功后超时：未尝试项可重试，待核对不自动重试；�
   expect(screen.getAllByTestId('price-refresh')).toHaveLength(1);
   expect(screen.getByTestId('price-refresh')).toHaveTextContent('刷新在售');
   const last = screen.getByTestId('price-error').textContent ?? '';
-  expect(last).toMatch(/成功 2 颗.*失败 0 颗.*未尝试 0 颗.*待核对 1 颗/);
-  expect(last).toMatch(/待核对|核实/);
+  expect(last).toMatch(/已成功上架 2 颗.*1 颗未能上架/);
+  expect(last).toMatch(/待核对 1 颗/);
   expect(last).not.toMatch(/已上架/);
   expect(screen.queryByText(/已上架.*45 分/)).toBeNull();
 });
@@ -385,7 +405,7 @@ test('本地演示未阻断时，蛋仓拒绝写入只提交一次并透传原�
   openAllAt45();
   await waitFor(() => expect(screen.getByTestId('price-error')).toBeInTheDocument());
 
-  expect(screen.getByTestId('price-error').textContent).toBe('本次上架：成功 0 颗 · 失败 1 颗 · 未尝试 0 颗。蛋仓拒绝写入');
+  expect(screen.getByTestId('price-error').textContent).toBe('已成功上架 0 颗，1 颗未能上架（见下方原因与处理建议）');
   expect(onToggleListed.mock.calls).toEqual([['w1', true]]);
   expect(onChange).not.toHaveBeenCalled();
   expect(screen.getByTestId('price-result-w1')).toHaveAttribute('data-status', 'failed');
@@ -602,13 +622,13 @@ test.each(['points', 'free'] as const)('%s 批量重试保留上架方式与备�
   fireEvent.change(screen.getByTestId('note-input'), { target: { value: note } });
   fireEvent.click(screen.getByTestId('price-confirm'));
   await screen.findByTestId('price-error');
-  expect(listedIds(listImpl)).toEqual(['w1', 'w2']);
+  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w3']);
   expect(screen.getByTestId('sheet-kind-' + kind)).toHaveAttribute('aria-checked', 'true');
   expect(screen.getByTestId('note-input')).toHaveValue(note);
-  expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'untried');
+  expect(screen.getByTestId('price-result-w2')).toHaveAttribute('data-status', 'failed');
   fireEvent.click(screen.getByTestId('price-confirm'));
   await waitFor(() => expect(screen.queryByTestId('price-sheet')).toBeNull());
-  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w2', 'w3']);
+  expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w3', 'w2']);
   for (const [, amount, options] of listImpl.mock.calls) {
     expect(amount).toBe(price);
     expect(options).toEqual({ kind, note, skipRefresh: true });
