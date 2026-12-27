@@ -393,60 +393,64 @@ body {
 
 /* 放大版工作台（560x760，大字号舒适阅读模式） */
 .stage.size-large .sb-head { padding: 11px 14px 10px; }
-.stage.size-large .sb-tab { padding: 5px 13px; font-size: 13.5px; gap: 5px; }
-.stage.size-large .sb-tab-dot { min-width: 17px; height: 17px; font-size: 10.5px; }
-.stage.size-large .sb-icon-btn { height: 28px; min-width: 28px; font-size: 15px; }
-.stage.size-large .sb-scale-btn { font-size: 12px; padding: 0 9px; }
-.stage.size-large .sb-body { padding: 12px 14px; gap: 10px; }
-.stage.size-large .balance-box { padding: 8px 11px 9px; }
+.stage.size-large .sb-tab { padding: 6px 14px; font-size: 14.5px; gap: 5px; }
+.stage.size-large .sb-tab-dot { min-width: 18px; height: 18px; font-size: 11px; }
+.stage.size-large .sb-icon-btn { height: 30px; min-width: 30px; font-size: 16px; }
+.stage.size-large .sb-scale-btn { font-size: 13px; padding: 0 10px; }
+.stage.size-large .sb-body { padding: 13px 15px; gap: 11px; }
+.stage.size-large .balance-box { padding: 9px 12px 10px; }
 .stage.size-large .balance-hd,
-.stage.size-large .balance-total { font-size: 12.5px; }
-.stage.size-large .mode-toggle { font-size: 11.5px; padding: 2px 9px; }
-.stage.size-large .worker-row { padding: 7px 11px; gap: 11px; }
+.stage.size-large .balance-total { font-size: 13.5px; }
+.stage.size-large .mode-toggle { font-size: 12.5px; padding: 2px 10px; }
+.stage.size-large .worker-row { padding: 8px 12px; gap: 12px; }
 .stage.size-large .w-avatar-wrap,
 .stage.size-large .w-avatar,
-.stage.size-large .w-avatar img { width: 52px; height: 52px; }
+.stage.size-large .w-avatar img { width: 54px; height: 54px; }
 .stage.size-large .lead-card .w-avatar-wrap,
 .stage.size-large .lead-card .w-avatar,
-.stage.size-large .lead-card .w-avatar img { width: 56px; height: 56px; }
-.stage.size-large .w-name { font-size: 15px; }
+.stage.size-large .lead-card .w-avatar img { width: 58px; height: 58px; }
+.stage.size-large .w-name { font-size: 16.5px; }
 .stage.size-large .w-role,
 .stage.size-large .lead-rate,
-.stage.size-large .w-stars { font-size: 11.5px; line-height: 18px; }
-.stage.size-large .w-state { font-size: 12.5px; }
-.stage.size-large .w-sess-pill { font-size: 12px; padding: 3px 9px; }
+.stage.size-large .w-stars { font-size: 12.5px; line-height: 20px; padding: 1px 8px; }
+.stage.size-large .w-state { font-size: 14px; margin-top: 3px; }
+.stage.size-large .w-sess-pill { font-size: 13px; padding: 3px 10px; }
 .stage.size-large .w-persona,
 .stage.size-large .w-sess-item,
-.stage.size-large .lead-copy-item { font-size: 12.5px; }
-.stage.size-large .w-sess-time { font-size: 11px; }
-.stage.size-large .sb-sec-hd { font-size: 13.5px; }
-.stage.size-large .sb-badge { font-size: 11.5px; padding: 2px 8px; }
-.stage.size-large .sb-row { padding: 8px 11px; font-size: 13px; }
+.stage.size-large .lead-copy-item { font-size: 14px; line-height: 1.48; padding: 6px 9px; }
+.stage.size-large .w-sess-time,
+.stage.size-large .w-sess-tag { font-size: 12px; }
+.stage.size-large .lead-ratio-hd { font-size: 12.5px; }
+.stage.size-large .sb-sec-hd { font-size: 15px; }
+.stage.size-large .sb-badge { font-size: 12.5px; padding: 2px 9px; }
+.stage.size-large .sb-row { padding: 9px 12px; font-size: 14.5px; }
 .stage.size-large .sb-dec-hint,
-.stage.size-large .sb-task-meta { font-size: 11.5px; }
+.stage.size-large .sb-task-meta { font-size: 13px; }
 .stage.size-large .sb-stage,
-.stage.size-large .sb-age { font-size: 11px; }
-.stage.size-large .rel-banner { padding: 11px 13px; }
-.stage.size-large .rel-status-title { font-size: 14px; }
-.stage.size-large .rel-status-sub { font-size: 12px; }
-.stage.size-large .rel-copy-btn { font-size: 12px; padding: 7px 12px; }
-.stage.size-large .rel-check-card { padding: 9px 11px; gap: 10px; }
-.stage.size-large .rel-box { width: 20px; height: 20px; font-size: 13px; }
-.stage.size-large .rel-check-title { font-size: 13.5px; }
-.stage.size-large .rel-check-hint { font-size: 12px; }
+.stage.size-large .sb-age { font-size: 12px; }
+.stage.size-large .rel-banner { padding: 12px 14px; }
+.stage.size-large .rel-status-title { font-size: 15.5px; }
+.stage.size-large .rel-status-sub { font-size: 13px; }
+.stage.size-large .rel-copy-btn { font-size: 13px; padding: 8px 13px; }
+.stage.size-large .rel-check-card { padding: 10px 12px; gap: 11px; }
+.stage.size-large .rel-box { width: 22px; height: 22px; font-size: 14px; }
+.stage.size-large .rel-check-title { font-size: 15px; }
+.stage.size-large .rel-check-hint { font-size: 13px; line-height: 1.42; }
 .stage.size-large .rel-team-av,
-.stage.size-large .bf-role-av { width: 32px; height: 32px; }
-.stage.size-large .rel-team-quote,
-.stage.size-large .rel-team-title { font-size: 12px; }
-.stage.size-large .brief-kpi { padding: 10px 8px; }
-.stage.size-large .brief-kpi-label { font-size: 12px; }
-.stage.size-large .brief-kpi-val { font-size: 16.5px; }
-.stage.size-large .brief-kpi-sub { font-size: 11px; }
-.stage.size-large .bf-role-name { font-size: 14px; }
+.stage.size-large .bf-role-av { width: 36px; height: 36px; }
+.stage.size-large .rel-team-quote { font-size: 13.5px; }
+.stage.size-large .rel-team-title { font-size: 13px; }
+.stage.size-large .brief-kpi { padding: 11px 8px; }
+.stage.size-large .brief-kpi-label { font-size: 13px; }
+.stage.size-large .brief-kpi-val { font-size: 18px; }
+.stage.size-large .brief-kpi-sub { font-size: 12px; }
+.stage.size-large .bf-role-name { font-size: 15.5px; }
 .stage.size-large .bf-role-tag,
-.stage.size-large .bf-role-cnt { font-size: 11px; }
-.stage.size-large .bf-role-item { font-size: 12.5px; line-height: 1.48; }
-.stage.size-large .sb-foot { padding: 9px 14px; font-size: 12.5px; }
+.stage.size-large .bf-role-cnt { font-size: 12px; }
+.stage.size-large .bf-role-item { font-size: 14px; line-height: 1.5; }
+.stage.size-large .bf-foot-note,
+.stage.size-large .sb-empty { font-size: 13px; }
+.stage.size-large .sb-foot { padding: 10px 15px; font-size: 13.5px; }
 
 .sb-body {
   flex: 1;
