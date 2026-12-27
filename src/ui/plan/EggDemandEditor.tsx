@@ -273,7 +273,7 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
                   data-testid="demand-species-selected"
                   data-game-id={activeEggId}
                 >
-                  <PetAvatar gameId={activeEggId} name={activeOption?.name ?? `物种 #${activeEggId}`} size={28} />
+                  <PetAvatar gameId={activeEggId} name={activeOption?.name ?? `物种 #${activeEggId}`} size={32} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-semibold text-ink-strong" data-testid="demand-species-selected-name">
                       {activeOption?.name ?? `物种 #${activeEggId}`}
@@ -328,7 +328,7 @@ export function EggDemandEditor({ demand, busy, onSave, onClose, inline = false,
                               : 'border-line bg-surface text-ink active:bg-surface-sunken'
                           }`}
                         >
-                          <PetAvatar gameId={entry.gameId} name={entry.name} size={28} />
+                          <PetAvatar gameId={entry.gameId} name={entry.name} size={32} />
                           <span className="min-w-0 flex-1 truncate text-xs font-medium">{entry.name}</span>
                           {entry.number ? (
                             <span className="shrink-0 text-[10px] tabular-nums text-ink-muted">{entry.number}</span>
