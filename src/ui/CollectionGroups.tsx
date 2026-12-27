@@ -12,11 +12,6 @@ export interface CollectionGroupsProps {
   /** 「我的」页的蛋仓入口直达：打开换蛋页的蛋仓屏（2026-11-25 U2） */
   openEggStock?: boolean;
   onEggStockOpened?: () => void;
-  /**
-   * 这次蛋仓是从「我的」进来的（2026-11-25 U3）：蛋仓屏的「返回」回「我的」，
-   * 不传 = 回换蛋页（`EggMatchingHub` 的默认行为）。
-   */
-  onEggStockBack?: () => void;
 }
 
 /**
@@ -38,7 +33,6 @@ export function CollectionGroups({
   marketView = null,
   openEggStock = false,
   onEggStockOpened,
-  onEggStockBack,
 }: CollectionGroupsProps) {
   const { snapshots } = useSnapshots();
   const hook = useCollectionGroups({ snapshots, species, catalogVersion: CATALOG_VERSION });
@@ -86,8 +80,6 @@ export function CollectionGroups({
           marketView={marketView}
           openStock={openEggStock}
           onStockOpened={onEggStockOpened}
-          onStockBack={onEggStockBack}
-          stockBackLabel={onEggStockBack ? '返回我的' : undefined}
           onGoPlan={() =>
             onNavigate?.({
               type: 'open-collection',

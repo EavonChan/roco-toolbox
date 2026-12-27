@@ -13,6 +13,8 @@
  *
  * 纯 TS、无 React / DOM 依赖，方便单测；PetList 负责用 IntersectionObserver 把「接近视口」的卡片入队。
  */
+import { effectiveMotion } from '../theme/themeStore';
+import type { MotionId } from '../theme/themeStore';
 
 export const STAGGER_BASE_STEP_MS = 35;
 export const STAGGER_BASE_DURATION_MS = 220;
@@ -35,6 +37,8 @@ export const STAGGER_SCROLL_IDLE_MS = 80;
 /** 单帧最多释放几张，避免长帧 / 切回标签页后一次挂载太多卡片 */
 export const STAGGER_MAX_RELEASES_PER_FRAME = 3;
 const STAGGER_MAX_TRACKED_SPEED = 6000;
+/** 轻柔档：去错峰（step 0）、去惯性，统一淡入时长 160ms（完整档常规 200ms × 0.8） */
+export const STAGGER_SOFT_DURATION_MS = 160;
 
 export interface MomentumStaggerScheduler {
   now(): number;
@@ -61,13 +65,26 @@ export function staggerSpeedFactor(speed: number, hasMotion = true): number {
 }
 
 /** 相邻两张卡片释放间隔（ms） */
-export function staggerStepMs(speed: number, hasMotion = true): number {
+export function staggerStepMs(
+  speed: number,
+  hasMotion = true,
+  motion: MotionId = effectiveMotion(),
+): number {
+  // 轻柔 / 关闭：不做错峰，同帧释放
+  if (motion === 'soft' || motion === 'off') return 0;
   const factor = staggerSpeedFactor(speed, hasMotion);
   return clamp(STAGGER_BASE_STEP_MS / factor, STAGGER_MIN_STEP_MS, STAGGER_MAX_STEP_MS);
 }
 
 /** 单张卡片入场动画时长（ms） */
-export function staggerDurationMs(speed: number, hasMotion = true): number {
+export function staggerDurationMs(
+  speed: number,
+  hasMotion = true,
+  motion: MotionId = effectiveMotion(),
+): number {
+  // 关闭：立即终态；轻柔：固定短时长，不再随速度加速 / 惯性放慢
+  if (motion === 'off') return 0;
+  if (motion === 'soft') return STAGGER_SOFT_DURATION_MS;
   const factor = staggerSpeedFactor(speed, hasMotion);
   return clamp(
     STAGGER_BASE_DURATION_MS / factor,
@@ -135,6 +152,11 @@ export class MomentumStagger {
 
   /** 把一张待挂载卡片加入队列；释放时会回传「此刻速度对应的动画时长」 */
   enqueue(callback: ReleaseCallback): void {
+    // 关闭档：不排队、不排帧，直接以 0ms 释放（终态）
+    if (effectiveMotion() === 'off') {
+      callback(0);
+      return;
+    }
     this.queue.push(callback);
     if (!this.running) {
       this.lastFrameAt = 0;
@@ -155,6 +177,12 @@ export class MomentumStagger {
    * 之后按位移 / 时间计算瞬时速度，并与上一次速度做平滑。
    */
   notifyScroll(position: number, at: number = this.scheduler.now()): void {
+    // 关闭档关闭惯性；轻柔档不做速度驱动，只记录位置供下一次采样
+    if (effectiveMotion() !== 'full') {
+      this.lastPosition = position;
+      this.lastPositionAt = at;
+      return;
+    }
     if (this.lastPosition === null) {
       this.lastPosition = position;
       this.lastPositionAt = at;
@@ -212,11 +240,27 @@ export class MomentumStagger {
     if (!this.running) return;
     this.frameHandle = null;
 
+    const motion = effectiveMotion();
+    if (motion === 'off') {
+      // 运行中切到关闭档：队列里所有卡片立即终态释放，不排下一帧
+      while (this.queue.length > 0) {
+        const callback = this.queue.shift();
+        if (callback) callback(0);
+      }
+      this.running = false;
+      this.lastFrameAt = 0;
+      this.nextReleaseAt = null;
+      this.velocity = 0;
+      this.hasMotion = false;
+      return;
+    }
+
     const dt = this.lastFrameAt === 0 ? 0 : clamp(now - this.lastFrameAt, 0, 64);
     this.lastFrameAt = now;
 
     // 滚动事件停止后，速度按摩擦自动衰减（惯性尾段）
     if (
+      motion === 'full' &&
       this.hasMotion &&
       this.velocity !== 0 &&
       now - this.lastInputAt > STAGGER_SCROLL_IDLE_MS
@@ -225,8 +269,8 @@ export class MomentumStagger {
       if (Math.abs(this.velocity) < STAGGER_MIN_SPEED) this.velocity = 0;
     }
 
-    const step = staggerStepMs(this.velocity, this.hasMotion);
-    const duration = staggerDurationMs(this.velocity, this.hasMotion);
+    const step = staggerStepMs(this.velocity, this.hasMotion, motion);
+    const duration = staggerDurationMs(this.velocity, this.hasMotion, motion);
 
     if (this.nextReleaseAt === null) this.nextReleaseAt = now;
     let released = 0;
@@ -250,7 +294,9 @@ export class MomentumStagger {
       this.nextReleaseAt = now;
     }
 
-    const coasting = this.hasMotion && Math.abs(this.velocity) >= STAGGER_MIN_SPEED;
+    // 轻柔档去惯性：队列释放完立即停，不保留滑行尾段
+    const coasting =
+      motion === 'full' && this.hasMotion && Math.abs(this.velocity) >= STAGGER_MIN_SPEED;
     if (this.queue.length > 0 || coasting) {
       this.frameHandle = this.scheduler.requestFrame(this.pump);
       return;

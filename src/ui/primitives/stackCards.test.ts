@@ -130,7 +130,7 @@ describe('stackCards', () => {
     expect(frameCbs).toHaveLength(2);
   });
 
-  it('减少动态：只写错开的 top，不缩放、不排逐帧', () => {
+  it('减少动态 + 完整档：按轻柔档执行（保留堆叠缩放、无过冲，吸附 176ms）', () => {
     setReducedMotion(true);
     const list = makeList(2);
     const [a, b] = [...list.children] as HTMLElement[];
@@ -140,9 +140,11 @@ describe('stackCards', () => {
 
     expect(a.style.top).toBe('24px');
     expect(b.style.top).toBe('40px');
-    expect(scaleOf(a)).toBe('');
+    expect(scaleOf(a)).toBe('0.9400');
+    expect(list.getAttribute('data-sc-motion')).toBe('soft');
+    expect(list.style.getPropertyValue('--sc-snap-ms')).toBe('176ms');
     window.dispatchEvent(new Event('scroll'));
-    expect(frameCbs).toHaveLength(0);
+    expect(frameCbs).toHaveLength(1);
     ctl.destroy();
   });
 

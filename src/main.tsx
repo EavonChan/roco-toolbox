@@ -7,13 +7,54 @@ import './ui/kit/tokens.css';
 // 全站画风（2026-12-02）：七档色板变量 + 语义色覆盖，必须在 tokens.css 之后加载。
 import './ui/theme/themes.css';
 import './index.css';
-import { applyTheme, readTheme } from './ui/theme/themeStore';
+import {
+  applyMaterial,
+  applyMaterialScope,
+  applyMotion,
+  applyMotionComponents,
+  applyTheme,
+  readMaterial,
+  readMaterialScope,
+  readMotion,
+  readMotionComponents,
+  readTheme,
+} from './ui/theme/themeStore';
 import { reloadWhenUpdated } from './pwa/autoUpdate';
 import { NativeDecoderPage } from './nativeDecoder/NativeDecoderPage';
 import { isNativeDecoderMode } from './nativeDecoder/nativeDecoderMode';
 
 // 首屏渲染前先把 <html data-theme> 写上，避免先闪原生色再跳成用户选的档。
 applyTheme(readTheme());
+// 材质与动效（2026-12-22）：同样在首屏渲染前写到 <html data-material / data-motion>；
+// 动效写的是有效档（系统 prefers-reduced-motion: reduce 时「完整」按「轻柔」生效）。
+applyMaterial(readMaterial());
+// 材质应用范围（2026-12-22）：写 <html data-mat-off>，不应用的类别回退实心原样。
+applyMaterialScope(readMaterialScope());
+applyMotion(readMotion());
+// 组件级动效开关（2026-12-22）：写到 <html data-motion-off>，缺省全开。
+applyMotionComponents(readMotionComponents());
+
+/**
+ * 液态玻璃折射层用的 SVG 位移滤镜（与原型同参数）。
+ * 只注入一次、不占布局；真正显示折射层的是 themes.css 里带 .lg-refract 的玻璃表面，
+ * 输入框永远不挂 .lg-refract，避免滤镜扭曲文字。
+ */
+const GLASS_DISTORTION_SVG = [
+  '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"',
+  ' style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">',
+  '<defs><filter id="glass-distortion" x="0%" y="0%" width="100%" height="100%">',
+  '<feTurbulence type="fractalNoise" baseFrequency="0.01 0.01" numOctaves="1" seed="5" result="turbulence"/>',
+  '<feGaussianBlur in="turbulence" stdDeviation="3" result="softMap"/>',
+  '<feDisplacementMap in="SourceGraphic" in2="softMap" scale="150" xChannelSelector="R" yChannelSelector="G"/>',
+  '</filter></defs></svg>',
+].join('');
+
+function ensureGlassDistortionFilter(): void {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (document.getElementById('glass-distortion')) return;
+  document.body.insertAdjacentHTML('beforeend', GLASS_DISTORTION_SVG);
+}
+ensureGlassDistortionFilter();
 
 // 部署新版本后自动刷新一次，省得手机用户自己找"刷新"（旧页面跑的是旧 JS）
 if ('serviceWorker' in navigator) {

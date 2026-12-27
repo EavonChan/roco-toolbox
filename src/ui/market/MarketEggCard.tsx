@@ -268,6 +268,7 @@ export function MarketEggCard({
   return (
     <article
       ref={cardRef}
+      data-mat="egg"
       data-testid="market-egg-card"
       data-listing-id={listingId}
       data-egg-id={egg.id}
@@ -276,7 +277,7 @@ export function MarketEggCard({
       data-ordered={ordered ? 'true' : 'false'}
       data-nature={nature}
       data-sold={ordered ? 'true' : 'false'}
-      className={`relative grid grid-cols-1 content-start justify-items-center gap-[6px] rounded-[14px] border border-[#e2e8f0] bg-white px-[15px] pb-[16px] pt-[4px] text-center ${
+      className={`relative grid grid-cols-1 content-start justify-items-center gap-[6px] rounded-2xl border border-[#e2e8f0] bg-white px-[15px] pb-[16px] pt-[4px] text-center ${
         ordered ? 'opacity-[0.82]' : ''
       }`}
     >

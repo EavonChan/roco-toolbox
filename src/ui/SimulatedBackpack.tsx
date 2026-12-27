@@ -1,4 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react';
 import { eggGroupNames, species } from '../data/catalog';
 import { petBodyMedalIcon, petVoiceMedalIcon, voiceMedalName } from '../domain/petIcons';
 import { heightMetersOf, weightKgOf } from '../domain/petFilters';
@@ -11,15 +21,66 @@ import { PetAvatar } from './PetAvatar';
 import { compactPetName } from './petNameLabel';
 import { formatPercent } from './formatPercent';
 import { useMyPetsFilters, type CardDetailMetric } from './myPetsFilterStore';
+import { readPageTurnMode, subscribePageTurn, type PageTurnMode } from './scrollPageTurnPreference';
 import { buildSimBackpack, type SimBackpackPage } from './simBackpackLayout';
 import { useOwnedPets } from './useOwnedPets';
 import { useFirstScreenStagger } from './primitives/useStagger';
+import { ScrollPageTurn, type ScrollPageTurnHandle } from './primitives/ScrollPageTurn';
+import BlindsSwap from './primitives/BlindsSwap';
 
 /** 底部页号最多显示 10 个（2026-11-23 用户口径）。 */
 const PAGE_CHIP_LIMIT = 10;
 
 /** 底部左右各有一个 ±10 跳页（2026-11-30 用户口径）。 */
 const PAGE_JUMP = 10;
+
+/**
+ * 固定位置的 stagger 宿主（只给第 0 页挂）：以 trigger 作 key 重挂，使首屏 stagger 在
+ * 切账号 / 切卡片样式时从全新实例播一次。trigger 不含页码，翻页不改变 key/trigger，
+ * 不会重播；其余页不挂本组件，翻到时内容完整可见、没有入场动画。
+ */
+function SimStaggerGrid({
+  trigger,
+  render,
+  gridRef,
+}: {
+  trigger: string;
+  render: (ref: ((node: HTMLElement | null) => void) | undefined) => ReactNode;
+  /** 把网格节点同步给父组件（翻页时用来收尾第 0 页可能还在跑的首屏入场动画） */
+  gridRef?: MutableRefObject<HTMLElement | null>;
+}) {
+  const gridStaggerRef = useFirstScreenStagger<HTMLElement>(trigger);
+  const setGridNode = useCallback(
+    (node: HTMLElement | null) => {
+      if (gridRef) gridRef.current = node;
+      gridStaggerRef(node);
+    },
+    [gridRef, gridStaggerRef],
+  );
+  return <>{render(setGridNode)}</>;
+}
+
+/**
+ * 翻页时把第 0 页可能还在跑的首屏入场动画直接收尾（WAAPI finish），
+ * 保证滚回上一页（第 0 页）时所有卡片立即完整可见，而不是继续逐张淡入。
+ */
+function finishStaggerAnimations(root: HTMLElement | null): void {
+  if (!root || typeof root.getAnimations !== 'function') return;
+  try {
+    root.getAnimations({ subtree: true }).forEach((animation) => {
+      // lib.dom 的 AnimationPlayState 未含规范里的 'pending'，按 string 比较
+      const state: string = animation.playState;
+      if (state !== 'running' && state !== 'pending') return;
+      try {
+        animation.finish();
+      } catch {
+        // 无限循环等无法 finish 的动画忽略
+      }
+    });
+  } catch {
+    // 环境不支持 getAnimations 选项时忽略
+  }
+}
 
 /** 收集页右栏入口：从本机快照取数；传入 pets 时用右侧筛选后的结果画格子。 */
 export function SimulatedBackpack({
@@ -96,22 +157,35 @@ export function SimulatedBackpackView({
   const [pageIndex, setPageIndex] = useState(0);
   /** 底部页号窗口的起点：只在当前页越界时滑动，点窗口内页码不动（2026-11-30 用户口径）。 */
   const [chipStart, setChipStart] = useState(0);
+  /** 翻页效果（我的 → 更多与设置 → 动效 → 翻页效果）：滚动翻页 / 百叶切换 / 关闭。 */
+  const [pageTurnMode, setPageTurnModeState] = useState<PageTurnMode>(() => readPageTurnMode());
+  const scrollTurnRef = useRef<ScrollPageTurnHandle>(null);
+  /** 第 0 页 stagger 网格节点；翻页时收尾其入场动画 */
+  const firstStaggerGridRef = useRef<HTMLElement | null>(null);
+  /** 记录上一轮的账号 key：切账号复位触发的 onIndexChange(0) 不收尾新账号的首屏 stagger */
+  const staggerResetKeyRef = useRef(activeAccount);
 
-  // 切账号（或账号筛选变化）时回到第一页
-  useEffect(() => {
+  // 切账号（或账号筛选变化）时在同一帧回到第一页：渲染期重置（2026-12-22 百叶切换），
+  // 不再用 effect 延后一拍，避免先闪旧账号的页再被重置翻回
+  const [lastAccount, setLastAccount] = useState(activeAccount);
+  if (lastAccount !== activeAccount) {
+    setLastAccount(activeAccount);
     setPageIndex(0);
     setChipStart(0);
+  }
+
+  useLayoutEffect(() => {
+    staggerResetKeyRef.current = activeAccount;
   }, [activeAccount]);
+
+  // 「翻页效果」偏好变化（设置里点选 / 其它标签页改动）时立即生效；卸载时取消订阅。
+  useEffect(() => subscribePageTurn(() => setPageTurnModeState(readPageTurnMode())), []);
 
   const activeBag = bags.find((bag) => bag.account === activeAccount);
   const pages = activeBag?.pages ?? [];
   // 切账号时页数会变；用安全的页号渲染，不让越界页把画面清空
   const safePageIndex = pages.length === 0 ? 0 : Math.min(pageIndex, pages.length - 1);
   const activePage = pages[safePageIndex];
-  /** 收集页仿真背包：每页满屏 30 格，切账号 / 翻页 / 切卡片样式时按首屏 stagger 播一次 */
-  const gridStaggerRef = useFirstScreenStagger<HTMLElement>(
-    `${activeAccount}|${activePage?.key ?? ''}|${standardCards ? 'standard' : 'card'}`,
-  );
   // 底部最多只显示 10 个页号：窗口由 chipStart 控制，只在当前页越出窗口时才滑动；
   // 点窗口内的页码不挪窗，周围页码保持不动（2026-11-30 用户口径）
   const maxChipStart = Math.max(0, pages.length - PAGE_CHIP_LIMIT);
@@ -139,9 +213,33 @@ export function SimulatedBackpackView({
     node?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [safePageIndex, activeAccount]);
 
+  /** 滚动翻页接管后由滚动位置回调页号；窗口逻辑与点击翻页共用。 */
+  const handleIndexChange = useCallback(
+    (index: number) => {
+      const target = Math.max(0, Math.min(index, pages.length - 1));
+      // 翻页（非切账号复位）时收尾第 0 页可能还在跑的首屏 stagger；滚回第 0 页即完整可见
+      if (staggerResetKeyRef.current === activeAccount) {
+        finishStaggerAnimations(firstStaggerGridRef.current);
+      }
+      setPageIndex(target);
+      // 目标页还在窗口内就不挪窗（点页码时周围页码保持不动）；越界才把窗口滑到包含它
+      setChipStart((prev) => {
+        if (pages.length <= PAGE_CHIP_LIMIT) return 0;
+        const start = Math.min(Math.max(prev, 0), pages.length - PAGE_CHIP_LIMIT);
+        if (target < start) return target;
+        if (target >= start + PAGE_CHIP_LIMIT) return target - PAGE_CHIP_LIMIT + 1;
+        return start;
+      });
+    },
+    [activeAccount, pages.length],
+  );
+
   const goToPage = (next: number) => {
     if (pages.length === 0) return;
     const target = Math.max(0, Math.min(next, pages.length - 1));
+    // 已接管（多页且测得高度）时交给滚动翻页：goTo 滚动后由 scroll 事件回调 handleIndexChange；
+    // 未接管 / 单页时返回 false，走原来的直接切页。
+    if (scrollTurnRef.current?.goTo(target)) return;
     setPageIndex(target);
     // 目标页还在窗口内就不挪窗（点页码时周围页码保持不动）；越界才把窗口滑到包含它
     setChipStart((prev) => {
@@ -163,82 +261,146 @@ export function SimulatedBackpackView({
         ? '还没有导入精灵数据'
         : '没有符合筛选条件的精灵';
 
+  /**
+   * 单页内容：保留原 testid / data-page / aria-label / data-stagger-grid。
+   * 滚动翻页模式：只有固定位置（第 0 页）挂 stagger，其余页不参与首屏 stagger，
+   * 翻到任意页（含滚回上一页）卡片立即完整可见。
+   * 关闭滚动翻页（replayOnPage）：回到原单页行为，trigger 含 page.key，翻页时原 stagger 重播、旧页卸载。
+   */
+  const renderPageContent = (
+    page: SimBackpackPage,
+    withStagger: boolean,
+    replayOnPage = false,
+  ): ReactNode => {
+    const content = (staggerRef: ((node: HTMLElement | null) => void) | undefined): ReactNode =>
+      standardCards ? (
+        <ul
+          className="sim-standard-grid"
+          data-stagger-grid
+          ref={staggerRef}
+          data-testid="sim-standard-cards"
+          data-page={page.key}
+          aria-label={`${activeAccount} ${page.label} 精灵卡片`}
+        >
+          {page.slots.map((slot) => (
+            <li
+              key={slot.slot}
+              className={`sim-standard-card${slot.pet ? '' : ' sim-standard-empty'}`}
+              data-testid={slot.pet ? 'sim-standard-card' : 'sim-standard-empty'}
+              data-slot={slot.slot}
+              aria-hidden={slot.pet ? undefined : 'true'}
+            >
+              {slot.pet ? (
+                <SimStandardCard
+                  pet={slot.pet}
+                  speciesEntry={speciesByGameId.get(slot.pet.gameId)}
+                  sizeUnit={sizeUnit}
+                />
+              ) : (
+                <span className="sim-standard-empty-no">
+                  {page.kind === 'box' ? slot.slot : ''}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div
+          className="sim-page-grid"
+          data-stagger-grid
+          ref={staggerRef}
+          data-testid="sim-backpack-grid"
+          data-page={page.key}
+          aria-label={`${activeAccount} ${page.label} 背包格子`}
+        >
+          {page.slots.map((slot) =>
+            slot.pet ? (
+              <SimBackpackCard
+                key={slot.slot}
+                pet={slot.pet}
+                slot={slot.slot}
+                speciesEntry={speciesByGameId.get(slot.pet.gameId)}
+                sizeUnit={sizeUnit}
+                detailMetric={detailMetric}
+              />
+            ) : (
+              <div
+                key={slot.slot}
+                className="sim-card sim-card-empty"
+                data-testid="sim-backpack-empty-slot"
+                data-slot={slot.slot}
+                aria-hidden="true"
+              >
+                {page.kind === 'box' ? slot.slot : ''}
+              </div>
+            ),
+          )}
+        </div>
+      );
+    if (!withStagger) return content(undefined);
+    const trigger = replayOnPage
+      ? `${activeAccount}|${page.key}|${standardCards ? 'standard' : 'card'}`
+      : `${activeAccount}|${standardCards ? 'standard' : 'card'}`;
+    return (
+      <SimStaggerGrid
+        key={trigger}
+        trigger={trigger}
+        gridRef={firstStaggerGridRef}
+        render={content}
+      />
+    );
+  };
+
+  const pageNodes = pages.map((page, index) => (
+    <Fragment key={page.key}>{renderPageContent(page, index === 0)}</Fragment>
+  ));
+
+  /** 百叶切换键：账号 / 当前页 / 卡片样式任一变化都让整块网格播一次百叶（2026-12-22） */
+  const swapKey = `${activeAccount}|${activePage?.key ?? '∅'}|${standardCards ? 'standard' : 'card'}`;
+  const scrollClassName = `sim-page-scroll${standardCards ? ' sim-page-scroll-standard' : ''}`;
+
   return (
     <main
       className="mx-auto max-w-md collection-sim-page"
       data-testid="sim-backpack"
+      data-page-turn={pageTurnMode}
       aria-label="仿真背包"
     >
-      <div className={`sim-page-scroll${standardCards ? ' sim-page-scroll-standard' : ''}`}>
-        {!activePage ? (
-          <div className="sim-page-empty">
-            <p className="sim-page-empty-text">{emptyText}</p>
+      {!activePage ? (
+        pageTurnMode === 'blinds' ? (
+          <div className={scrollClassName}>
+            <BlindsSwap swapKey={swapKey}>
+              <div className="sim-page-empty">
+                <p className="sim-page-empty-text">{emptyText}</p>
+              </div>
+            </BlindsSwap>
           </div>
-        ) : standardCards ? (
-          <ul
-            className="sim-standard-grid"
-            data-stagger-grid
-            ref={gridStaggerRef}
-            data-testid="sim-standard-cards"
-            data-page={activePage.key}
-            aria-label={`${activeAccount} ${activePage.label} 精灵卡片`}
-          >
-            {activePage.slots.map((slot) => (
-              <li
-                key={slot.slot}
-                className={`sim-standard-card${slot.pet ? '' : ' sim-standard-empty'}`}
-                data-testid={slot.pet ? 'sim-standard-card' : 'sim-standard-empty'}
-                data-slot={slot.slot}
-                aria-hidden={slot.pet ? undefined : 'true'}
-              >
-                {slot.pet ? (
-                  <SimStandardCard
-                    pet={slot.pet}
-                    speciesEntry={speciesByGameId.get(slot.pet.gameId)}
-                    sizeUnit={sizeUnit}
-                  />
-                ) : (
-                  <span className="sim-standard-empty-no">
-                    {activePage.kind === 'box' ? slot.slot : ''}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
         ) : (
-          <div
-            className="sim-page-grid"
-            data-stagger-grid
-            ref={gridStaggerRef}
-            data-testid="sim-backpack-grid"
-            data-page={activePage.key}
-            aria-label={`${activeAccount} ${activePage.label} 背包格子`}
-          >
-            {activePage.slots.map((slot) =>
-              slot.pet ? (
-                <SimBackpackCard
-                  key={slot.slot}
-                  pet={slot.pet}
-                  slot={slot.slot}
-                  speciesEntry={speciesByGameId.get(slot.pet.gameId)}
-                  sizeUnit={sizeUnit}
-                  detailMetric={detailMetric}
-                />
-              ) : (
-                <div
-                  key={slot.slot}
-                  className="sim-card sim-card-empty"
-                  data-testid="sim-backpack-empty-slot"
-                  data-slot={slot.slot}
-                  aria-hidden="true"
-                >
-                  {activePage.kind === 'box' ? slot.slot : ''}
-                </div>
-              ),
-            )}
+          <div className={scrollClassName}>
+            <div className="sim-page-empty">
+              <p className="sim-page-empty-text">{emptyText}</p>
+            </div>
           </div>
-        )}
-      </div>
+        )
+      ) : pageTurnMode === 'scroll' ? (
+        <ScrollPageTurn
+          ref={scrollTurnRef}
+          pages={pageNodes}
+          activeIndex={safePageIndex}
+          onIndexChange={handleIndexChange}
+          resetKey={activeAccount}
+          className={scrollClassName}
+          ariaLabel="仿真背包页面，按左右方向键或左右滑动翻页"
+        />
+      ) : pageTurnMode === 'blinds' ? (
+        <div className={scrollClassName}>
+          <BlindsSwap swapKey={swapKey}>{renderPageContent(activePage, true)}</BlindsSwap>
+        </div>
+      ) : (
+        <div className={scrollClassName}>
+          {renderPageContent(activePage, true, true)}
+        </div>
+      )}
 
       <footer className="sim-page-footer" data-testid="sim-backpack-footer">
         <div className="sim-page-footer-left">

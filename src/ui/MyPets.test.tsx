@@ -636,5 +636,16 @@ describe('宽横屏卡片标签与滑块一致（R-4）', () => {
     expect(toggle).toHaveTextContent('蛋组');
     expect(toggle).not.toHaveTextContent('身高');
     expect(toggle).not.toHaveTextContent('体重');
+
+    // 2026-12-22 用户口径：桌面/横屏筛选栏第一行把「身高/体重」换成「百分比/数值」，与「编号/蛋组」并排；
+    // 竖屏仍保留卡面详情指标开关（见上方竖屏三行用例）。
+    const row1 = screen.getByTestId('inventory-portrait-row-1');
+    expect(row1).toHaveTextContent('百分比');
+    expect(row1).toHaveTextContent('数值');
+    expect(row1).toHaveTextContent('编号');
+    expect(row1).toHaveTextContent('蛋组');
+    expect(row1).not.toHaveTextContent('身高');
+    expect(row1).not.toHaveTextContent('体重');
+    expect(screen.queryByTestId('card-detail-toggle')).toBeNull();
   });
 });

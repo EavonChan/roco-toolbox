@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { useSlidingHighlight, useSlidingHighlightDuration } from './useSlidingHighlight';
 
 /**
  * 分段页签（带滑块动画，与换蛋页 `egg-hub-nav` 同视觉；2026-12-10）。
@@ -54,9 +56,54 @@ export function SegmentedTabs({
   const found = items.findIndex((item) => item.id === activeId);
   const index = found >= 0 ? found : 0;
   const vertical = orientation === 'vertical';
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [activeEl, setActiveEl] = useState<HTMLButtonElement | null>(null);
+  const box = useSlidingHighlight(activeEl);
+  const durationMs = useSlidingHighlightDuration('pageTab');
+
+  // 选中按钮节点：有真实布局时滑块用 left/width（竖排 top/height）像素跟随；
+  // 无布局环境（jsdom / 首帧）回退百分比 transform，既有横/竖排断言不变。
+  useLayoutEffect(() => {
+    const root = trackRef.current;
+    setActiveEl(root ? root.querySelector<HTMLButtonElement>('button[data-active="true"]') : null);
+  }, [activeId, items.length, vertical]);
+  const measured = vertical ? (box.height ?? 0) > 0 : box.width > 0;
+  let sliderStyle: CSSProperties;
+  if (vertical) {
+    sliderStyle = measured
+      ? {
+          width: '100%',
+          height: `${box.height ?? 0}px`,
+          top: `${box.top ?? 0}px`,
+          transform: 'none',
+          transitionProperty: 'top, height',
+        }
+      : {
+          width: '100%',
+          height: `${100 / total}%`,
+          top: 0,
+          transform: `translateY(${index * 100}%)`,
+          transitionProperty: 'transform',
+        };
+  } else {
+    sliderStyle = measured
+      ? {
+          width: `${box.width}px`,
+          left: `${box.left}px`,
+          transform: 'none',
+          transitionProperty: 'left, width',
+        }
+      : {
+          width: `${100 / total}%`,
+          left: 0,
+          transform: `translateX(${index * 100}%)`,
+          transitionProperty: 'transform',
+        };
+  }
 
   return (
     <div
+      ref={trackRef}
       role="tablist"
       aria-label={ariaLabel}
       data-testid={testId}
@@ -69,22 +116,14 @@ export function SegmentedTabs({
       <span
         aria-hidden
         data-testid={sliderTestId ?? (testId ? `${testId}-slider` : undefined)}
-        className={`pointer-events-none absolute left-0 rounded-md bg-emerald-50 transition-transform duration-200 ease-out motion-reduce:transition-none ${
+        className={`pointer-events-none absolute left-0 rounded-md bg-emerald-50 ease-out ${
           vertical ? '' : 'inset-y-0'
         }`}
-        style={
-          vertical
-            ? {
-                width: '100%',
-                height: `${100 / total}%`,
-                top: 0,
-                transform: `translateY(${index * 100}%)`,
-              }
-            : {
-                width: `${100 / total}%`,
-                transform: `translateX(${index * 100}%)`,
-              }
-        }
+        style={{
+          ...sliderStyle,
+          transitionDuration: `${durationMs}ms`,
+          transitionTimingFunction: 'ease-out',
+        }}
       />
       {items.map((item, itemIndex) => {
         const active = item.id === activeId;
@@ -97,6 +136,7 @@ export function SegmentedTabs({
             aria-current={item.ariaCurrent}
             data-tour={item.dataTour}
             data-testid={item.testId}
+            data-active={active ? 'true' : undefined}
             onClick={() => onChange(item.id)}
             className={`relative z-10 flex items-center justify-center gap-0.5 whitespace-nowrap px-0.5 ${
               vertical

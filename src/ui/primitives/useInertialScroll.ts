@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { effectiveMotion, subscribeMotion } from '../theme/themeStore';
 
 /**
  * 看板竖屏的惯性滚动（2026-12-18 用户口径：限制滑动速度，滑一下从快到慢自动减速）。
@@ -69,13 +70,22 @@ export function useInertialScroll(enabled: boolean): void {
       if (event.ctrlKey) return; // 交给浏览器缩放
       if (isScrollable(event.target)) return; // 内部滚动区域放行原生
       if (event.deltaY === 0) return;
+      const mode = effectiveMotion();
+      // 关闭档：不接管滚轮，交给浏览器原生滚动（瞬时到位）
+      if (mode === 'off') return;
       event.preventDefault();
-      const now = performance.now();
-      const gap = lastWheel ? Math.max(8, now - lastWheel) : 16.67;
-      lastWheel = now;
       let delta = event.deltaY;
       if (event.deltaMode === 1) delta *= 16;
       else if (event.deltaMode === 2) delta *= window.innerHeight;
+      // 轻柔档：去惯性（无滑行尾段），按本次滚轮位移直接滚动
+      if (mode === 'soft') {
+        window.scrollBy(0, delta);
+        window.dispatchEvent(new Event('scroll'));
+        return;
+      }
+      const now = performance.now();
+      const gap = lastWheel ? Math.max(8, now - lastWheel) : 16.67;
+      lastWheel = now;
       const target = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, (delta / gap) * 1000));
       // 连续滚轮：跟随输入但不超过上限；单次滚轮也给到可感的初速度
       velocity = velocity === 0 ? target : velocity * 0.35 + target * 0.65;
@@ -87,7 +97,12 @@ export function useInertialScroll(enabled: boolean): void {
     };
 
     window.addEventListener('wheel', onWheel, { passive: false });
+    // 档位切换：离开完整档时收掉正在滑行的惯性帧，避免关闭档仍有惯性位移
+    const unsubscribe = subscribeMotion(() => {
+      if (effectiveMotion() !== 'full') cancel();
+    });
     return () => {
+      unsubscribe();
       window.removeEventListener('wheel', onWheel);
       cancel();
     };

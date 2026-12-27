@@ -1,9 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import {
-  STAGGER_BASE_DURATION_MS,
-  STAGGER_BASE_STEP_MS,
-  STAGGER_EASING,
-} from './momentumStagger';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { STAGGER_EASING } from './momentumStagger';
+import { effectiveMotion, isMotionComponentOn, motionMs, subscribeMotion } from '../theme/themeStore';
+import type { MotionId } from '../theme/themeStore';
 
 /**
  * 首屏卡片 stagger（2026-12-18 收敛版）。
@@ -31,30 +29,36 @@ export interface FirstScreenStaggerOptions {
   maxDelaySteps?: number;
   /** false 时不扫描也不把节点记为已播（等待布局/窗口稳定后再启用）；默认 true */
   enabled?: boolean;
+  /** >0 时，同一 trigger 在该毫秒数内不重复播放（用于面板搬家重挂载）；默认 0 不限制 */
+  replayDedupeMs?: number;
 }
 
 export const STAGGER_DELAY_CAP_STEPS = 12;
+/**
+ * 2026-12-22：同一 trigger 在极短时间内因布局搬家（看板收起/展开右栏会把配窝面板
+ * 从右栏重挂到主区）而重播 stagger，会让整屏卡片同时播放入场动画、看起来像卡顿。
+ * 1.2s 内同一 trigger 只播一次；真正切页签/筛选不会这么快重复。
+ */
+const lastStaggerPlayedAt = new Map<string, number>();
 /** 展开组卡的子卡最多前 20 张参与 stagger（四列竖屏一屏约 20 张） */
 export const STAGGER_EXPANDED_MAX_ITEMS = 20;
+/** 动效完整档首屏错峰：步长 24ms、单张 180ms、位移 6px、只给前 8 张（方案 2.2 / 2.4） */
+export const STAGGER_STEP_MS = 24;
+export const STAGGER_DURATION_MS = 180;
+export const STAGGER_OFFSET_PX = 6;
+export const STAGGER_FIRST_SCREEN_MAX_ITEMS = 8;
 
 const REVEAL_KEYFRAMES: Keyframe[] = [
   // 用独立 translate 属性，不覆盖元素自身的 transform（如滚动堆叠的 scale、集市蛋卡的定位）
-  { opacity: 0, translate: '0 10px' },
+  { opacity: 0, translate: `0 ${STAGGER_OFFSET_PX}px` },
   { opacity: 1, translate: '0 0' },
 ];
+/** 轻柔档只淡入：不错峰、不位移 */
+const SOFT_FADE_KEYFRAMES: Keyframe[] = [{ opacity: 0 }, { opacity: 1 }];
 
 export interface ScreenBounds {
   top: number;
   bottom: number;
-}
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
-  }
 }
 
 /** 当前元素所在的可见纵向范围：内部滚动容器取容器矩形，否则取视口 */
@@ -126,12 +130,27 @@ export function firstScreenFallbackLimit(
   return firstScreenSlotCount(columns);
 }
 
-function playStagger(element: HTMLElement, index: number, maxDelaySteps: number): void {
+function playStagger(
+  element: HTMLElement,
+  index: number,
+  maxDelaySteps: number,
+  motion: MotionId,
+): void {
   if (typeof element.animate !== 'function') return;
+  if (motion === 'off') return;
+  if (motion === 'soft') {
+    element.animate(SOFT_FADE_KEYFRAMES, {
+      duration: motionMs('staggerDur'),
+      delay: 0,
+      easing: STAGGER_EASING,
+      fill: 'backwards',
+    });
+    return;
+  }
   const step = Math.min(index, maxDelaySteps);
-  const delay = (Number.isFinite(step) ? step : index) * STAGGER_BASE_STEP_MS;
+  const delay = (Number.isFinite(step) ? step : index) * motionMs('staggerStep');
   element.animate(REVEAL_KEYFRAMES, {
-    duration: STAGGER_BASE_DURATION_MS,
+    duration: motionMs('staggerDur'),
     delay,
     easing: STAGGER_EASING,
     fill: 'backwards',
@@ -145,7 +164,12 @@ export function animateFirstScreenStagger(
   fallbackLimit?: number,
   maxDelaySteps = STAGGER_DELAY_CAP_STEPS,
 ): number {
-  if (typeof window === 'undefined' || prefersReducedMotion()) return 0;
+  if (typeof window === 'undefined') return 0;
+  const motion = effectiveMotion();
+  // 关闭档：不调用 WAAPI，元素直接终态（也不记已播，切回完整档后首屏仍可播一次）
+  if (motion === 'off') return 0;
+  // 组件级开关「卡片错峰」关掉：同样不调用 WAAPI、不记已播，重新打开后还能补播。
+  if (!isMotionComponentOn('stagger')) return 0;
   const grids: HTMLElement[] = [];
   if (root.matches('[data-stagger-grid]')) grids.push(root);
   root.querySelectorAll<HTMLElement>('[data-stagger-grid]').forEach((grid) => grids.push(grid));
@@ -154,6 +178,7 @@ export function animateFirstScreenStagger(
   /** 跨分区的 grid 一个连续队列：delay 索引按 DOM 顺序全局递增，不在每个 grid 从头开始 */
   let animated = 0;
   for (const grid of grids) {
+    if (animated >= STAGGER_FIRST_SCREEN_MAX_ITEMS) break;
     const children = Array.from(grid.children).filter(
       (child): child is HTMLElement => child instanceof HTMLElement,
     );
@@ -176,7 +201,8 @@ export function animateFirstScreenStagger(
       } else if (gridAnimated >= limit) {
         break;
       }
-      playStagger(child, animated, maxDelaySteps);
+      if (animated >= STAGGER_FIRST_SCREEN_MAX_ITEMS) break;
+      playStagger(child, animated, maxDelaySteps, motion);
       seen.add(child);
       animated += 1;
       gridAnimated += 1;
@@ -199,6 +225,7 @@ export function useFirstScreenStagger<T extends HTMLElement = HTMLElement>(
   const fallbackLimit = options.fallbackLimit;
   const maxDelaySteps = options.maxDelaySteps;
   const enabled = options.enabled ?? true;
+  const replayDedupeMs = options.replayDedupeMs ?? 0;
   const [node, setNode] = useState<T | null>(null);
   const staggerRef = useCallback((next: T | null) => {
     setNode(next);
@@ -213,8 +240,22 @@ export function useFirstScreenStagger<T extends HTMLElement = HTMLElement>(
     previousTriggerRef.current = trigger;
     hasTriggerRef.current = true;
     if (triggerChanged && replayOnTrigger) seenRef.current = new WeakSet<Element>();
-    animateFirstScreenStagger(node, seenRef.current, fallbackLimit, maxDelaySteps);
-  }, [node, trigger, replayOnTrigger, fallbackLimit, maxDelaySteps, enabled]);
+    const now = Date.now();
+    const triggerKey = typeof trigger === 'string' ? trigger : null;
+    const lastPlayed = triggerKey ? (lastStaggerPlayedAt.get(triggerKey) ?? 0) : 0;
+    if (triggerKey && replayDedupeMs > 0 && now - lastPlayed < replayDedupeMs) return;
+    const played = animateFirstScreenStagger(node, seenRef.current, fallbackLimit, maxDelaySteps);
+    if (triggerKey && played > 0) lastStaggerPlayedAt.set(triggerKey, now);
+  }, [node, trigger, replayOnTrigger, fallbackLimit, maxDelaySteps, enabled, replayDedupeMs]);
+
+  // 档位切换（完整 / 轻柔 / 关闭 / 系统减少动态）：对尚未播过的首屏节点按最新档位补播；
+  // 关闭档直接终态，不调用 WAAPI。
+  useEffect(() => {
+    if (!node || !enabled) return;
+    return subscribeMotion(() => {
+      animateFirstScreenStagger(node, seenRef.current, fallbackLimit, maxDelaySteps);
+    });
+  }, [node, enabled, fallbackLimit, maxDelaySteps]);
 
   return staggerRef;
 }

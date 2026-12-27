@@ -8,6 +8,7 @@ import { SimulatedBackpack } from './SimulatedBackpack';
 import { SimAccountSwitch } from './SimAccountSwitch';
 import { MotherView } from './MotherView';
 import { StudCollection } from './StudCollection';
+import { Pokedex } from './Pokedex';
 import { useCollectionSummary } from './useCollectionSummary';
 import { useMotherSuggestions } from './useMotherSuggestions';
 import { useAccountFilter } from './accountFilterStore';
@@ -32,6 +33,8 @@ export interface CollectionProps {
   onNavigate: (intent: NavigationIntent) => void;
   expandedGroupId?: number | null;
   onToggleGroup?: (groupId: number | null) => void;
+  /** 新手引导（任意 tour）是否处于打开状态 */
+  tourActive?: boolean;
 }
 
 type Kind = CollectionLocation['kind'];
@@ -79,11 +82,12 @@ function SimFilterRail({ collapsed, children }: { collapsed: boolean; children: 
   );
 }
 
-/** 收集页的三类视图入口，仅显示居中的名称。 */
+/** 收集页的四类视图入口，仅显示居中的名称。 */
 const KINDS: Array<{ value: Kind; label: string }> = [
   { value: 'inventory', label: '精灵背包' },
   { value: 'mothers', label: '母本' },
   { value: 'studs', label: '种公' },
+  { value: 'pokedex', label: '图鉴' },
 ];
 
 /**
@@ -149,10 +153,17 @@ export function Collection({
   onNavigate,
   expandedGroupId,
   onToggleGroup,
+  tourActive = false,
 }: CollectionProps) {
   const searchIndex = useMemo(() => buildEggSearchIndex(species), []);
   const [inventoryCount, setInventoryCount] = useState(0);
   const [railCollapsed, setRailCollapsed] = useState(readRailCollapsed);
+  // 教程打开时全屏遮罩挡住「收起筛选」：停在精灵背包就自动收起并记住偏好（2026-12-20）
+  useEffect(() => {
+    if (!tourActive || location.kind !== 'inventory') return;
+    setRailCollapsed(true);
+    saveRailCollapsed(true);
+  }, [tourActive, location.kind]);
   const [simBagOpen, setSimBagOpen] = useState(false);
   /** 右侧筛选栏回传的精灵；null = 还没算，先用全量 */
   const [simFilteredPets, setSimFilteredPets] = useState<OwnedPet[] | null>(null);
@@ -283,6 +294,8 @@ export function Collection({
         ? { kind: 'mothers', status: 'missing' }
         : next === 'studs'
           ? { kind: 'studs', view: 'coverage' }
+          : next === 'pokedex'
+            ? { kind: 'pokedex' }
           : { kind: 'inventory' };
     onNavigate({ type: 'open-collection', location: target });
   };
@@ -297,7 +310,7 @@ export function Collection({
     >
       <nav className="mx-auto max-w-md px-3 pt-2" aria-label="收集视图">
         <div
-          className="relative grid grid-cols-[minmax(76px,0.8fr)_repeat(3,minmax(0,1fr))] gap-1.5"
+          className="relative grid grid-cols-[minmax(76px,0.8fr)_repeat(4,minmax(0,1fr))] gap-1.5"
           data-testid="collection-kinds"
           data-tour="collection-kinds"
         >
@@ -395,6 +408,8 @@ export function Collection({
           onToggleGroup={onToggleGroup}
           onNavigate={onNavigate}
         />
+      ) : location.kind === 'pokedex' ? (
+        <Pokedex onNavigate={onNavigate} />
       ) : (
         <>
           <MyPets

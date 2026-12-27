@@ -21,7 +21,7 @@ import { PetAvatar } from './PetAvatar';
 import { pairingColor, pairingDashed } from './pairingColors';
 import { formatPercent } from './formatPercent';
 import { getMyPetsCardDetail, getMyPetsSizeUnit } from './myPetsFilterStore';
-import { setNestCardLayout, useNestCardLayout } from './nestCardLayoutStore';
+import { useNestCardLayout } from './nestCardLayoutStore';
 import { setNestPicked, useNestPicks } from './nestPicksStore';
 import { PetCardPortrait } from './PetCardPortrait';
 import { compactPetName } from './petNameLabel';
@@ -1402,108 +1402,6 @@ function StudDuoCard({
     </li>
   );
 }
-
-/** 本号没有这只母本时，右边不再是「去求助」按钮，只留一张同高的空位卡（2026-12-08 小组下线）。 */
-function MissingMotherCard() {
-  return (
-    <div
-      data-testid="mother-help-action-card"
-      className="flex h-[86px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 bg-white p-1.5 text-slate-400"
-    >
-      <span className="text-[11px] font-semibold">本号还没有这只母本</span>
-    </div>
-  );
-}
-/**
- * 求助里的一只母本（2026-11-20 用户口径）：
- * - 本号有这只母本：左右两张真实精灵卡（母本 + 配对种公）；
- * - 本号没有这只母本：左边只写缺口物种卡（不编分贝/身高/体重/奖牌），右边留同高空位卡。
- * 卡头写子代推荐性格概率、出母比例和实际到手概率。
- */
-function MotherHelpCard({
-  help,
-  collectedGroupIds,
-  targetBodyMedal,
-  targetVoiceDb,
-  onOpenMother,
-}: {
-  help: MotherHelpItem;
-  collectedGroupIds: ReadonlySet<number>;
-  targetBodyMedal?: string | null;
-  targetVoiceDb?: number | null;
-  /** 点母本卡：交给上层开家园同款母本详情（2026-12-07） */
-  onOpenMother?: (mother: NestPet, partners: readonly NestPet[]) => void;
-}) {
-  const mother = help.mother;
-  const father = help.father;
-  /** 卡头按推荐性格逐个写「到手概率」（已乘出母比例） */
-  const natureChances =
-    help.natureChances ?? [
-      {
-        nature: help.recommendedNatures[0] ?? '不限',
-        chance: help.bestNatureChance * help.femaleChance,
-      },
-    ];
-  /** 缺口物种卡上写卡头第一个有概率的性格，避免卡头写急躁、卡上写胆小 */
-  const nature =
-    natureChances.find((item) => item.chance > 0)?.nature ??
-    natureChances[0]?.nature ??
-    help.recommendedNatures[0] ??
-    '不限';
-  const missingPet: PairCardPet = {
-    key: `help-${help.eggGameId}`,
-    gameId: help.eggGameId,
-    name: help.eggName,
-    gender: '母',
-    nature,
-    voiceDb: targetVoiceDb ?? null,
-    medalBody: targetBodyMedal ?? null,
-    box: '未收集',
-  };
-  return (
-    <li className="list-none rounded-xl border-l-4 border-slate-300 bg-slate-50 px-2 py-2" data-testid="mother-help">
-      <div className="flex items-start gap-1.5">
-        <span
-          className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-slate-300"
-          aria-hidden="true"
-        />
-        <MotherCardHead
-          natures={natureChances}
-          voiceDb={mother && father ? averageVoiceOf([mother, father]) : null}
-          fatherNature={father?.nature ?? ''}
-          femaleChance={1}
-          testId="mother-help-head"
-        />
-      </div>
-      <div className="mt-1.5 grid grid-cols-2 gap-1">
-        {mother && father ? (
-          <>
-            <ClickablePairCard
-              node={mother}
-              partners={[father]}
-              collectedGroupIds={collectedGroupIds}
-              onOpenMother={onOpenMother}
-            />
-            <ClickablePairCard
-              node={father}
-              anchor={mother}
-              partners={[father]}
-              collectedGroupIds={collectedGroupIds}
-              onOpenMother={onOpenMother}
-              testId="stud-clickable"
-            />
-          </>
-        ) : (
-          <>
-            <PairingPetCard pet={missingPet} collectedGroupIds={collectedGroupIds} hideMeasurements />
-            <MissingMotherCard />
-          </>
-        )}
-      </div>
-    </li>
-  );
-}
-
 /** 配对卡片：一条配窝建议（左侧色条 + 圆点 = 摆位图里那条线的颜色，便于对号入座） */
 function PairingCard({
   view,
@@ -1768,49 +1666,10 @@ export interface MotherGapCard {
   ariaLabel?: string;
 }
 
-/** 母本缺口的内层页签：配窝建议 / 一公二母 / 低概率 */
-export type MotherTab = 'high' | 'duo' | 'low';
-/** 种公推荐的内层页签：配窝建议 / 一公二母 / 低概率 */
-export type StudTab = 'high' | 'duo' | 'low';
-
-/** 配窝建议页签条最右侧的「平铺 / 堆叠」开关；两处面板共用一份持久化偏好。 */
-function NestCardLayoutToggle({ testId }: { testId: string }) {
-  const layout = useNestCardLayout();
-  return (
-    <div
-      role="group"
-      aria-label="配窝卡片布局"
-      data-testid={`${testId}-toggle`}
-      className="inline-flex shrink-0 items-center rounded-full bg-slate-200/80 p-0.5"
-    >
-      {(
-        [
-          { key: 'flat', label: '平铺' },
-          { key: 'stack', label: '堆叠' },
-        ] as const
-      ).map((item) => {
-        const selected = layout === item.key;
-        return (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => setNestCardLayout(item.key)}
-            aria-pressed={selected}
-            data-testid={`${testId}-${item.key}`}
-            className={`inline-flex min-h-[22px] items-center justify-center rounded-full px-2 text-[11px] leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-500 ${
-              selected
-                ? 'bg-white font-semibold text-slate-800 shadow-sm'
-                : 'text-slate-600 active:text-slate-800'
-            }`}
-          >
-            {item.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
+/** 母本缺口的内层页签：一公一母（原「配窝建议」）/ 一公二母；低概率分组已按用户口径移除 */
+export type MotherTab = 'high' | 'duo';
+/** 种公推荐的内层页签：一公一母（原「配窝建议」）/ 一公二母；低概率分组已按用户口径移除 */
+export type StudTab = 'high' | 'duo';
 
 /**
  * 「一键配窝」卡片：按账号给出**哪只进哪个窝、和谁配、小窝怎么摆**。
@@ -1827,8 +1686,6 @@ export function NestPlanCard({
   motherSuggestions,
   onOpenMother,
   section,
-  targetBodyMedal,
-  targetVoiceDb,
   studRecommendationsByAccount,
   studCompleteAccounts,
   selectedAccounts,
@@ -1839,6 +1696,7 @@ export function NestPlanCard({
   onMotherTabChange,
   studTab: controlledStudTab,
   onStudTabChange,
+  stagger = true,
 }: {
   plans: NestPlan[];
   /** 皮肤：'studio' = 极简工作室（选中胶囊纯黑）；默认不变 */
@@ -1869,9 +1727,6 @@ export function NestPlanCard({
   onOpenMother?: (mother: NestPet, partners: readonly NestPet[]) => void;
   /** 只看种公配对 / 只看母本配窝；不传 = 两段都显示（看板按「看板行动」开关联动，2026-11-20） */
   section?: 'studs' | 'mothers';
-  /** 求助卡的奖牌按当前目标写（只画奖牌，不编分贝/身高/体重） */
-  targetBodyMedal?: string | null;
-  targetVoiceDb?: number | null;
   /** 种公推荐「缺口」页签：每个号自己的种公推荐（按本号缺口算，不是全设备合并的） */
   studRecommendationsByAccount?: ReadonlyMap<string, StudRecommendation[]>;
   /** 点缺口页签的推荐卡：按这个号开「怎么补」 */
@@ -1894,6 +1749,11 @@ export function NestPlanCard({
   /** 种公推荐内层页签（配窝建议 / 一公二母 / 低概率）；同样由看板持有，收起/展开右栏不丢 */
   studTab?: StudTab;
   onStudTabChange?: (tab: StudTab) => void;
+  /**
+   * 首屏卡片 stagger（2026-12-22 用户口径：看板页移除 stagger 动画）。
+   * 看板传 false = 卡片直接终态，不播错峰入场；不传 = 其它调用方保持原行为。
+   */
+  stagger?: boolean;
 }) {
   /** 只看种公 / 只看母本：不传 = 两段都显示（2026-11-20 用户口径：跟「看板行动」开关联动） */
   const showStuds = section !== 'mothers';
@@ -1957,15 +1817,15 @@ export function NestPlanCard({
   /** 首屏 stagger：切账号 / 页签时重播当前首屏；滚动懒追加的后续配窝卡不重播 */
   const studStaggerRef = useFirstScreenStagger<HTMLUListElement>(
     `stud|${section ?? 'all'}|${activeAccount ?? ''}|${studTab}|${landscape ? 'landscape' : 'portrait'}`,
+    { replayDedupeMs: 1200, enabled: stagger },
   );
   const motherHighStaggerRef = useFirstScreenStagger<HTMLDivElement>(
     `mother-high|${section ?? 'all'}|${activeAccount ?? ''}|${motherTab}|${landscape ? 'landscape' : 'portrait'}`,
-  );
-  const motherLowStaggerRef = useFirstScreenStagger<HTMLDivElement>(
-    `mother-low|${section ?? 'all'}|${activeAccount ?? ''}|${landscape ? 'landscape' : 'portrait'}`,
+    { replayDedupeMs: 1200, enabled: stagger },
   );
   const motherDuoStaggerRef = useFirstScreenStagger<HTMLDivElement>(
     `mother-duo|${section ?? 'all'}|${activeAccount ?? ''}|${landscape ? 'landscape' : 'portrait'}`,
+    { replayDedupeMs: 1200, enabled: stagger },
   );
   const breedListRef = useCallback(
     (node: HTMLUListElement | null) => {
@@ -2278,17 +2138,6 @@ export function NestPlanCard({
     motherTab === 'duo' ? activeMotherDuos.slice(0, motherShown) : activeMotherDuos;
   const motherDuoRemaining = activeMotherDuos.length - visibleMotherDuos.length;
   const activeHelps = helpsOf(activeName);
-  /**
-   * 低概率里的求助卡（2026-11-20 用户口径修正）：只放**本号已经有这只母本**的线，
-   * 按出母比例从高到低排；未收集的母本不进低概率，去「缺口」页签里看。
-   */
-  const lowHelps = activeHelps
-    .filter((help) => help.mother != null && help.father != null)
-    .sort(
-      (a, b) =>
-        b.femaleChance - a.femaleChance ||
-        a.eggName.localeCompare(b.eggName, 'zh-Hans-CN'),
-    );
   const hasMotherContent =
     activeLocal.accepted.length +
       activeLocal.low.length +
@@ -2309,17 +2158,12 @@ export function NestPlanCard({
       : viewTopChance(layout.view) >= STUD_HIGH_CHANCE;
   /** 页签数量按合并后的卡片数算 */
   const activeHighLayouts = activeStudCards.filter(isHighStudCard);
-  const activeLowLayouts = activeStudCards.filter((layout) => !isHighStudCard(layout));
   /** 一公二母（种公侧）：来自高概率配窝建议里同一只种公每 2 只母本一组 */
   const activeStudDuos = buildStudDuos(activeHighLayouts);
-  /** 种公区分组横条：配窝建议（高概率）/ 一公二母 / 低概率（缺口页签已移除，2026-11-22 用户口径） */
-  const activeStudLayouts = studTab === 'low' ? activeLowLayouts : activeHighLayouts;
-  /**
-   * 「配窝建议」渐进展开（2026-11-24）：只有高概率页分页，低概率页照旧整列铺出；
-   * 切账号 / 切页签都会回到前 5 条（在对应 onClick 里 reset）。
-   */
-  const visibleStudLayouts =
-    studTab === 'high' ? activeStudLayouts.slice(0, studShown) : activeStudLayouts;
+  /** 种公区分组横条：一公一母（高概率，原「配窝建议」）/ 一公二母；低概率分组已移除（2026-12-22 用户口径） */
+  const activeStudLayouts = activeHighLayouts;
+  /** 「一公一母」渐进展开（2026-11-24）：切账号 / 切页签都会回到首屏条数（在对应 onClick 里 reset）。 */
+  const visibleStudLayouts = activeStudLayouts.slice(0, studShown);
   const studRemaining = activeStudLayouts.length - visibleStudLayouts.length;
   const visibleStudDuos =
     studTab === 'duo' ? activeStudDuos.slice(0, studShown) : activeStudDuos;
@@ -2429,9 +2273,8 @@ export function NestPlanCard({
                 >
                 {(
                   [
-                    { key: 'high', label: '配窝建议', count: activeHighLayouts.length },
+                    { key: 'high', label: '一公一母', count: activeHighLayouts.length },
                     { key: 'duo', label: '一公二母', count: activeStudDuos.length },
-                    { key: 'low', label: '低概率', count: activeLowLayouts.length },
                   ] as const
                 ).map((item) => {
                   const selected = studTab === item.key;
@@ -2462,7 +2305,6 @@ export function NestPlanCard({
                   );
                 })}
                 </div>
-                {!landscape ? <NestCardLayoutToggle testId="stud-layout" /> : null}
               </div>
 
               {studTab === 'duo' ? (
@@ -2573,19 +2415,17 @@ export function NestPlanCard({
                     );
                     return listHost ? createPortal(list, listHost) : list;
                   })()}
-                  {studTab === 'high' ? (
-                    <LazySentinel
-                      until={studRemaining <= 0}
-                      loadMore={() => setStudShown((count) => count + SUGGESTION_PAGE_SIZE)}
-                      testId="stud-lazy-sentinel"
-                      tone="sky"
-                      label={`已显示 ${visibleStudLayouts.length} / ${activeStudLayouts.length} 条，继续下滑加载更多`}
-                    />
-                  ) : null}
+                  <LazySentinel
+                    until={studRemaining <= 0}
+                    loadMore={() => setStudShown((count) => count + SUGGESTION_PAGE_SIZE)}
+                    testId="stud-lazy-sentinel"
+                    tone="sky"
+                    label={`已显示 ${visibleStudLayouts.length} / ${activeStudLayouts.length} 条，继续下滑加载更多`}
+                  />
                 </>
               ) : (
                 <p className="mt-1.5 text-[11px] text-slate-400" data-testid="stud-empty">
-                  {studTab === 'high' ? '本号没有配窝建议。' : '没有低概率种公配对。'}
+                  本号没有配窝建议。
                 </p>
               )}
             </>
@@ -2605,18 +2445,13 @@ export function NestPlanCard({
                   [
                     {
                       key: 'high',
-                      label: '配窝建议',
+                      label: '一公一母',
                       count: activeMotherHigh.length,
                     },
                     {
                       key: 'duo',
                       label: '一公二母',
                       count: activeMotherDuos.length,
-                    },
-                    {
-                      key: 'low',
-                      label: '低概率',
-                      count: activeLocal.low.length + lowHelps.length,
                     },
                   ] as const
                 ).map((item) => {
@@ -2648,9 +2483,6 @@ export function NestPlanCard({
                   );
                 })}
                 </div>
-                {!landscape && motherTab === 'high' ? (
-                  <NestCardLayoutToggle testId="mother-layout" />
-                ) : null}
               </div>
 
               {motherTab === 'high' ? (() => {
@@ -2796,48 +2628,6 @@ export function NestPlanCard({
                 return listHost ? createPortal(block, listHost) : block;
               })() : null}
 
-              {motherTab === 'low' ? (() => {
-                const block = (
-                <div
-                  className={`space-y-1.5${landscape ? '' : ' sc-glass'}`}
-                  data-stagger-grid
-                  ref={motherLowStaggerRef}
-                  data-testid="mother-low"
-                >
-                  {activeLocal.low.length === 0 && lowHelps.length === 0 ? (
-                    <p className="text-[11px] text-slate-400">没有低概率配窝。</p>
-                  ) : null}
-                  {activeLocal.low.map((pairing) => (
-                    <MotherPairingCard
-                      key={`low-${pairing.eggGameId}-${pairing.mother.key}-${pairing.father.key}`}
-                      pairing={pairing}
-                      low
-                      collectedGroupIds={
-                        collectedGroupIdsByAccount?.get(active.plan.account) ?? NO_COLLECTED_GROUPS
-                      }
-                      picked={isPicked(active.plan.account, motherPickKeyOf(pairing, true))}
-                      onTogglePick={() =>
-                        togglePick(active.plan.account, motherPickKeyOf(pairing, true))
-                      }
-                      onOpenMother={onOpenMother}
-                    />
-                  ))}
-                  {lowHelps.map((help) => (
-                    <MotherHelpCard
-                      key={help.eggGameId}
-                      help={help}
-                      collectedGroupIds={
-                        collectedGroupIdsByAccount?.get(active.plan.account) ?? NO_COLLECTED_GROUPS
-                      }
-                      targetBodyMedal={targetBodyMedal}
-                      targetVoiceDb={targetVoiceDb}
-                      onOpenMother={onOpenMother}
-                    />
-                  ))}
-                </div>
-                );
-                return listHost ? createPortal(block, listHost) : block;
-              })() : null}
             </div>
           ) : null}
 

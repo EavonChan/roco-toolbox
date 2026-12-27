@@ -28,6 +28,8 @@
  * destroy()：摘监听、取消排好的逐帧、还原行内 top / transform / data-sc-active，之后 update() 什么都不做；
  * 对同一列表重复调用会先 destroy 旧的。
  */
+import { effectiveMotion, isMotionComponentOn } from '../theme/themeStore';
+import type { MotionId } from '../theme/themeStore';
 
 export interface StackCardsOptions {
   /** 第一张卡离顶多远（px，默认 24） */
@@ -69,13 +71,33 @@ export interface StackCardsController {
 /** 每个列表当前装着的控制对象（对同一列表重复调用时先拆旧的） */
 const prevs = new WeakMap<HTMLElement, StackCardsController>();
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
+/** 堆叠卡动效档位画像（纯函数，便于单测）：无过冲、临界阻尼；关闭档不缩放、不监听、时长 1ms。 */
+export interface StackMotionProfile {
+  /** 松手吸附时长（ms）：完整 220 / 轻柔 176 / 关闭 1 */
+  snapMs: number;
+  /** 是否允许过冲（三档均为 false：临界阻尼） */
+  overshoot: boolean;
+  /** 是否保留滚动惯性/逐帧跟随：仅完整档 */
+  inertia: boolean;
+  /** 是否做缩放 / 焦点放大：完整、轻柔保留，关闭关闭 */
+  scale: boolean;
+  damping: 'critical' | 'none';
+}
+
+export function stackMotionProfile(motion: MotionId = effectiveMotion()): StackMotionProfile {
+  if (motion === 'off') {
+    return { snapMs: 1, overshoot: false, inertia: false, scale: false, damping: 'none' };
   }
+  if (motion === 'soft') {
+    return { snapMs: 176, overshoot: false, inertia: false, scale: true, damping: 'critical' };
+  }
+  return {
+    snapMs: 220,
+    overshoot: false,
+    inertia: true,
+    scale: true,
+    damping: 'critical',
+  };
 }
 
 function isWindow(value: HTMLElement | Window): value is Window {
@@ -110,7 +132,18 @@ export function stackCards(
 ): StackCardsController {
   prevs.get(list)?.destroy();
 
-  const reduce = !ignoreReducedMotion && prefersReducedMotion();
+  const motion: MotionId = ignoreReducedMotion ? 'full' : effectiveMotion();
+  // 组件级开关「滚动堆叠」关掉时按关闭档处理：不缩放、不监听、不排逐帧（静态错开 top 照写，卡照样 sticky 叠着）。
+  const profile =
+    !ignoreReducedMotion && !isMotionComponentOn('stack')
+      ? { snapMs: 1, overshoot: false, inertia: false, scale: false, damping: 'none' as const }
+      : stackMotionProfile(motion);
+  // 关闭档：不缩放、不监听滚动、不排逐帧（静态错开 top 照写，卡照样 sticky 叠着）
+  const reduce = !profile.scale;
+  const prevMotionAttr = list.getAttribute('data-sc-motion');
+  const prevSnapMs = list.style.getPropertyValue('--sc-snap-ms');
+  list.setAttribute('data-sc-motion', motion);
+  list.style.setProperty('--sc-snap-ms', `${profile.snapMs}ms`);
 
   /** 每张卡的原始行内 top / transform / 控制器加的 data-sc-* 标记只在首次见到时记录。 */
   const originals = new WeakMap<
@@ -354,6 +387,8 @@ export function stackCards(
         const fit = Math.min(1, roomBelow / h, maxWidth / w);
         return Math.max(focusMinScale, fit);
       });
+      const bandScaleByIndex = new Map<number, number>();
+      band.forEach((idx, rank) => bandScaleByIndex.set(idx, bandScales[rank] ?? 1));
 
       // 中间卡 / 放大区 / 容纳状态都没变：这一帧不做任何 DOM 写入（多数滚动帧都命中这里）
       const signature = `${activeIndex}|${band.join(',')}|${bandScales.map((s) => s.toFixed(4)).join(',')}`;
@@ -391,9 +426,11 @@ export function stackCards(
           el.removeAttribute(ACTIVE_ATTR);
           el.style.removeProperty('top');
         }
-        // ① 非堆叠区卡片（当前中间卡及下方未入堆卡）：全部保持同一尺寸（原尺寸 1 倍），不再按位置放大或缩小
+        // ① 中间放大区（当前中间卡及下方离中线最近的几张）：按离中线名次放大（1.12 / 1.09 / 1.06 / 1.03）；
+        //    放大区之外的更下方卡片保持原尺寸。
         if (i >= activeIndex) {
-          writeScale(el, '');
+          const enlarged = bandScaleByIndex.get(i);
+          writeScale(el, enlarged != null ? enlarged.toFixed(4) : '');
           return;
         }
         // ② 堆叠区旧卡（index < activeIndex）：按堆叠层级缩小，越旧越小（下限 focusMinScale）
@@ -492,6 +529,10 @@ export function stackCards(
       resized?.disconnect();
       mutated?.disconnect();
       cards.forEach(restore);
+      if (prevMotionAttr === null) list.removeAttribute('data-sc-motion');
+      else list.setAttribute('data-sc-motion', prevMotionAttr);
+      if (prevSnapMs) list.style.setProperty('--sc-snap-ms', prevSnapMs);
+      else list.style.removeProperty('--sc-snap-ms');
       if (prevs.get(list) === ctl) prevs.delete(list);
     },
   };

@@ -45,4 +45,33 @@ describe('Skeleton', () => {
     render(<Skeleton lines={0} testId="sk" />);
     expect(screen.getByTestId('sk').querySelectorAll('[data-slot="bar"]')).toHaveLength(1);
   });
+
+  test('占位条用 roco-skeleton-bar，不再用 animate-pulse，保留底色 / 高度 / 宽度类', () => {
+    render(<Skeleton lines={2} height="row" testId="sk" />);
+    const bars = Array.from(screen.getByTestId('sk').querySelectorAll('[data-slot="bar"]'));
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      expect(bar.className).toContain('roco-skeleton-bar');
+      expect(bar.className).not.toContain('animate-pulse');
+      expect(bar.className).toContain('bg-surface-raised');
+      expect(bar.className).toContain('min-h-touch');
+      expect(bar.className).toContain('rounded-chip');
+    }
+  });
+
+  test('关闭动效（html[data-motion="off"]）时渲染静态骨架文案「加载中…」，读屏不重复念', () => {
+    document.documentElement.setAttribute('data-motion', 'off');
+    try {
+      render(<Skeleton testId="sk" />);
+      const label = screen.getByText('加载中…');
+      expect(label).toHaveClass('roco-skeleton-label');
+      // CSS 默认隐藏、仅 off 显示；对读屏隐藏，避免与外层 status 的 aria-label 重复
+      expect(label).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByTestId('sk').querySelector('.roco-skeleton-label')).toBe(label);
+      // 读屏仍只念一次「加载中」
+      expect(screen.getAllByRole('status', { name: '加载中' })).toHaveLength(1);
+    } finally {
+      document.documentElement.removeAttribute('data-motion');
+    }
+  });
 });

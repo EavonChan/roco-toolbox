@@ -91,6 +91,15 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   };
   const [actionPanel, setActionPanel] = useState<'mothers' | 'studs'>('studs');
   /**
+   * 母本缺口按需加载：默认停在种公推荐，首次切到母本缺口才全量计算配窝建议；
+   * 之后保持开启，来回切页签不重复算、也不丢已有结果。
+   */
+  const [motherSuggestionsLoaded, setMotherSuggestionsLoaded] = useState(false);
+  const selectActionPanel = (next: 'mothers' | 'studs') => {
+    setActionPanel(next);
+    if (next === 'mothers') setMotherSuggestionsLoaded(true);
+  };
+  /**
    * 母本缺口内层页签（配窝建议 / 一公二母 / 低概率）提到看板持有：
    * 收起/展开右栏时配窝面板会在右栏与主区之间换位置重挂载（2026-12-19 用户反馈：
    * 收起右栏后一公二母、低概率会变回配窝建议），状态放在这里重挂载不丢。
@@ -170,6 +179,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   } = useMotherSuggestions(
     { owned, allOwned, mode, coverageByAccount, plans },
     selectedAccountNames,
+    { enabled: motherSuggestionsLoaded },
   );
   const motherCriteria = useMotherCriteria();
   /**
@@ -352,8 +362,6 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 accountFilterActive={selectedAccountCount < accounts.length}
                 section={section}
                 tone="studio"
-                targetBodyMedal={gapTargetBody}
-                targetVoiceDb={gapTargetVoiceDb}
                 onOpenMother={openMotherDetail}
                 listHost={landscape && !leftCollapsed ? listHost : null}
                 cardsOnly={landscape && leftCollapsed}
@@ -361,6 +369,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 onMotherTabChange={setMotherTab}
                 studTab={studTab}
                 onStudTabChange={setStudTab}
+                stagger={false}
               />
               {transferTasks.length > 0 ? (
                 <div
@@ -483,7 +492,6 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       <section
         className={`${STUDIO.hero} border border-line-soft p-4`}
         data-testid="target-mode"
-        data-tour="dashboard-target"
       >
         <div
           className="relative flex items-center gap-2"
@@ -541,6 +549,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
 
       <section
         className={`${STUDIO.card} p-3`}
+        data-tour="dashboard-target"
         data-testid="dashboard-target-grades"
       >
         <div className="flex items-center justify-between gap-2">
@@ -670,7 +679,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </div>
           <button
             type="button"
-            onClick={() => setActionPanel('studs')}
+            onClick={() => selectActionPanel('studs')}
             aria-pressed={actionPanel === 'studs'}
             data-testid="dashboard-rail-studs"
             className="dashboard-rail-item"
@@ -679,7 +688,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </button>
           <button
             type="button"
-            onClick={() => setActionPanel('mothers')}
+            onClick={() => selectActionPanel('mothers')}
             aria-pressed={actionPanel === 'mothers'}
             data-testid="dashboard-rail-mothers"
             className="dashboard-rail-item"
@@ -703,7 +712,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 { value: 'studs', label: '种公推荐' },
                 { value: 'mothers', label: '母本缺口' },
               ]}
-              onValueChange={(value) => setActionPanel(value as 'mothers' | 'studs')}
+              onValueChange={(value) => selectActionPanel(value as 'mothers' | 'studs')}
               optionTestId={(value) => `dashboard-action-${value}`}
               sliderTestId="dashboard-action-slider"
               tone="studio"

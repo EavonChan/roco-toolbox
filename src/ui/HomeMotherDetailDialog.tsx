@@ -177,7 +177,7 @@ export function HomeMotherDetailDialog({
     >
       <button
         type="button"
-        className="absolute inset-0 bg-[var(--color-scrim)]"
+        className="roco-modal-scrim absolute inset-0 bg-[var(--color-scrim)]"
         aria-label="关闭悬浮窗"
         onClick={onClose}
         data-testid="home-mother-dialog-backdrop"

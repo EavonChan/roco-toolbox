@@ -48,7 +48,6 @@ export function ProfileAvatarPicker({
   return (
     <ModalSurface
       open={open}
-      placement="sheet"
       title="换头像"
       onClose={onClose}
       testId="avatar-picker"

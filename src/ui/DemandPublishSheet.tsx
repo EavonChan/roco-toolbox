@@ -148,7 +148,6 @@ export function DemandPublishSheet({
     <ModalSurface
       open={open}
       title="发需求"
-      placement="sheet"
       onClose={onClose}
       testId="demand-publish"
       closeTestId="demand-publish-close"
