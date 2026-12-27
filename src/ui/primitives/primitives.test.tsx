@@ -227,6 +227,34 @@ describe('FilterPanel', () => {
     const topContent = screen.getByTestId('filters-content');
     expect(topSummary.compareDocumentPosition(topContent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  test('RV-167 headerWrap 开启时头部可换行，默认仍为不换行', () => {
+    const onClear = vi.fn();
+    const { rerender } = render(
+      <FilterPanel
+        title="筛选"
+        testId="filters"
+        clearTestId="filters-clear"
+        onClear={onClear}
+        headerWrap
+      >
+        <p>面板内容</p>
+      </FilterPanel>,
+    );
+    const wrapped = screen.getByTestId('filters-header');
+    expect(wrapped).toHaveClass('flex-wrap');
+    expect(wrapped).not.toHaveClass('flex-nowrap');
+    expect(wrapped).toContainElement(screen.getByTestId('filters-clear'));
+
+    rerender(
+      <FilterPanel title="筛选" testId="filters" clearTestId="filters-clear" onClear={onClear}>
+        <p>面板内容</p>
+      </FilterPanel>,
+    );
+    const nowrap = screen.getByTestId('filters-header');
+    expect(nowrap).toHaveClass('flex-nowrap');
+    expect(nowrap).not.toHaveClass('flex-wrap');
+  });
 });
 
 describe('Button', () => {

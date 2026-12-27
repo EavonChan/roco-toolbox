@@ -23,6 +23,8 @@ export interface FilterPanelProps {
   headerExtra?: ReactNode;
   /** 横屏三行头部（提供时替代默认的一行头部） */
   headerOverride?: ReactNode;
+  /** 头部是否允许换行（宽横屏筛选栏窄、控件多时把重置留在可见行内） */
+  headerWrap?: boolean;
   children: ReactNode;
 }
 
@@ -48,6 +50,7 @@ export function FilterPanel({
   summaryTestId,
   headerExtra,
   headerOverride,
+  headerWrap = false,
   children,
 }: FilterPanelProps) {
   const summaryNode = summary ? (
@@ -66,8 +69,13 @@ export function FilterPanel({
       data-testid={testId}
     >
       {headerOverride ?? (
-      <div className="flex flex-nowrap items-center justify-between gap-x-1 gap-y-1 whitespace-nowrap">
-        {/* REGRESS 2026-12-19：筛选行不加 flex-wrap，避免 cqw 字号放大后「重置」被挤到第二行 */}
+      <div
+        data-testid={testId ? `${testId}-header` : undefined}
+        className={`flex items-center justify-between gap-x-1 gap-y-1 ${
+          headerWrap ? 'flex-wrap' : 'flex-nowrap whitespace-nowrap'
+        }`}
+      >
+        {/* REGRESS 2026-12-19：默认保留 flex-nowrap，避免 cqw 字号放大后「重置」被挤到第二行；宽横屏用 headerWrap 显式允许换行 */}
         {collapsible ? (
           <button
             type="button"

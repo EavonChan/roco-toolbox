@@ -165,4 +165,17 @@ describe('dev 版导入 JSON', () => {
     expect(body).toHaveAttribute('data-open', 'false');
     expect(body).toHaveAttribute('aria-hidden', 'true');
   });
+
+  test('RV-166 折叠区有 roco-collapse-inner 内层，padding 移到内层负责裁切', () => {
+    render(<ImportPanel />);
+    const body = screen.getByTestId('import-more-body');
+    expect(body).toHaveClass('roco-collapse-body');
+    expect(body).not.toHaveClass('px-3');
+    expect(body).not.toHaveClass('pb-3');
+    const inner = body.firstElementChild;
+    expect(inner).not.toBeNull();
+    expect(inner).toHaveClass('roco-collapse-inner', 'px-3', 'pb-3');
+    expect(inner).toContainElement(screen.getByTestId('export-button'));
+    expect(screen.getByTestId('export-button').parentElement).toBe(inner);
+  });
 });

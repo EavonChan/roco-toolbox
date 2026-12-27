@@ -42,7 +42,6 @@ import {
   setMyPetsSizeUnit,
   setMyPetsCardDetail,
   setMyPetsCardLabel,
-  setMyPetsCardLabelMetric,
   useMyPetsFilters,
 } from './myPetsFilterStore';
 import { useLandscape, usePhoneLandscape, useSixteenTenLandscape } from './useWideLandscape';
@@ -241,7 +240,6 @@ export function MyPets({
     eggGroupMatchMode,
     detailMetric,
     cardLabel,
-    cardLabelMetric,
   } = useMyPetsFilters();
   const [showAllNatures, setShowAllNatures] = useState(false);
   /** 身高筛选默认收起（2026-12-09 标注：改成折叠按钮），展开后才渲染输入框 */
@@ -269,6 +267,7 @@ export function MyPets({
    */
   const landscape = useLandscape();
   const phoneLandscape = usePhoneLandscape();
+  const wideLandscape = landscape && !phoneLandscape;
   const railPanelRef = useRef<HTMLDivElement>(null);
   const railSlide = useCollapsibleRailContext();
   useCollapsibleRailPanel(railPanelRef);
@@ -619,30 +618,6 @@ export function MyPets({
     </span>
   );
 
-  /**
-   * 2026-12-14 用户口径：横屏卡左列改显示成长数据——身高 / 体重，与上方的百分比/数值开关配合。
-   * 蛋组不再画到横屏卡上，但左侧筛选栏的蛋组选项保留。
-   */
-  const metricToggle = (
-    <span
-      className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-md bg-slate-100 p-0.5"
-      data-testid="card-label-toggle"
-    >
-      {([['height', '身高'], ['weight', '体重']] as const).map(([value, text]) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={cardLabelMetric === value}
-          onClick={() => setMyPetsCardLabelMetric(value)}
-          className={`min-h-[23px] whitespace-nowrap rounded px-1.5 text-[10px] font-medium transition ${cardLabelMetric === value ? 'bg-emerald-500 text-on-accent shadow' : 'text-slate-500'}`}
-          data-testid={`card-label-${value}`}
-        >
-          {text}
-        </button>
-      ))}
-    </span>
-  );
-
   /** 2026-12-09：清除/重置逻辑抽出来，横屏三行头部里重置按钮复用。 */
   const clearAllFilters = () => {
     clearInventoryFilters();
@@ -682,7 +657,10 @@ export function MyPets({
 
   const filterRail = (
     <div
-      className={`collection-rail space-y-1${filtersOnly || phoneLandscape ? ' inventory-filter-only-rail' : ''}`}
+      ref={wideLandscape ? railPanelRef : undefined}
+      className={`collection-rail space-y-1${filtersOnly || phoneLandscape ? ' inventory-filter-only-rail' : ''}${wideLandscape ? ' sp-panel' : ''}`}
+      data-side={wideLandscape ? 'right' : undefined}
+      data-open={wideLandscape ? (railSlide?.open ? 'true' : 'false') : undefined}
       data-testid="inventory-filter-rail"
     >
           {/* 搜索常显、独立于高级筛选（2026-10-24 统一控件）；竖屏的「仿真背包」入口在搜索框右侧（2026-12-09） */}
@@ -709,12 +687,13 @@ export function MyPets({
         summary={selectedLabels.length > 0 ? `已选：${selectedLabels.join('、')}` : undefined}
         summaryPosition="bottom"
         summaryTestId="pet-filters-selected"
+        headerWrap={wideLandscape}
         headerOverride={phoneLandscape ? (
           <div className="space-y-1">
-            {/* 2026-12-09 横屏第一行：百分比/数值 ｜ 身高/体重 ｜ 重置 */}
+            {/* 2026-12-09 横屏第一行：百分比/数值 ｜ 编号/蛋组 ｜ 重置 */}
             <div className="flex flex-wrap items-center gap-1" data-testid="inventory-row-1">
               {cardSizeToggle}
-              {metricToggle}
+              {eggGroupsToggle}
               <button
                 type="button"
                 onClick={clearAllFilters}
@@ -763,8 +742,8 @@ export function MyPets({
                 </button>
               ))}
             </div>
-            {/* 2026-12-15：横屏卡面画身高/体重，滑块必须同步；手机横屏已由 headerOverride 接管 */}
-            {landscape ? (phoneLandscape ? null : metricToggle) : eggGroupsToggle}
+            {/* RV-165：卡面与横屏筛选头部统一读 cardLabel（编号 / 蛋组） */}
+            {eggGroupsToggle}
 
           </>
         }
@@ -858,8 +837,8 @@ export function MyPets({
   return (
     <main className="mx-auto max-w-md space-y-1 px-4 pb-4 pt-0.5" data-testid="collection-inventory">
       <div className="collection-layout">
-        {/* 2026-12-22：宽横屏同样要挂 slidePanel 控制器，否则收起后没有 translate，面板仍盖在主区上 */}
-        {landscape ? (
+        {/* RV-168：只有手机横屏套 .inventory-filter-only 紧凑类；宽横屏保留 collection-rail + sp-panel（收起可滑出） */}
+        {phoneLandscape ? (
           <aside
             ref={railPanelRef}
             className="sp-panel inventory-filter-only"

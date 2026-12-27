@@ -531,14 +531,14 @@ describe('MyPets', () => {
 });
 
 /**
- * 2026-12-14 用户口径：横屏收集页首行「编号 / 蛋组」滑块换成「身高 | 体重」，视觉形式不变；
- * 蛋组不再画到横屏卡上；竖屏卡完全不变。横屏卡本体在 PetList.test.tsx / PetCard.test.tsx。
+ * RV-165：PetList 已改读 cardLabel（编号 / 蛋组），横屏首行必须渲染同一个
+ * 编号 / 蛋组切换，不能再出现写 cardLabelMetric 的死「身高 / 体重」滑块。
  */
-describe('横屏首行「身高 | 体重」滑块（AC-1/AC-3/R-3）', () => {
+describe('横屏卡片标签与滑块一致（RV-165）', () => {
   const originalMatchMedia = window.matchMedia;
 
   beforeEach(() => {
-    // 横屏：所有 matchMedia 查询都命中（手机横屏 / 宽横屏都由下面的用例按真实 query 区分）
+    // 手机横屏：所有 matchMedia 查询都命中
     window.matchMedia = ((query: string) => ({
       matches: true,
       media: query,
@@ -555,49 +555,48 @@ describe('横屏首行「身高 | 体重」滑块（AC-1/AC-3/R-3）', () => {
     window.matchMedia = originalMatchMedia;
   });
 
-  test('AC-1 首行滑块是「身高 / 体重」，不再是「编号 / 蛋组」', () => {
+  test('手机横屏首行滑块是「编号 / 蛋组」，与卡面一致', () => {
     render(<MyPets />);
     const row = screen.getByTestId('inventory-row-1');
-    expect(row).toHaveTextContent('身高');
-    expect(row).toHaveTextContent('体重');
-    expect(row).not.toHaveTextContent('编号');
-    expect(row).not.toHaveTextContent('蛋组');
+    expect(row).toHaveTextContent('编号');
+    expect(row).toHaveTextContent('蛋组');
+    expect(row).not.toHaveTextContent('身高');
+    expect(row).not.toHaveTextContent('体重');
     expect(screen.getByTestId('card-label-toggle')).toBeInTheDocument();
-    expect(screen.getByTestId('card-label-height')).toBeInTheDocument();
-    expect(screen.getByTestId('card-label-weight')).toBeInTheDocument();
+    expect(screen.getByTestId('card-label-number')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-eggGroup')).toBeInTheDocument();
+    expect(screen.queryByTestId('card-label-height')).toBeNull();
+    expect(screen.queryByTestId('card-label-weight')).toBeNull();
   });
 
-  test('AC-3 默认选中身高，点「体重」后切换选中态', () => {
+  test('手机横屏点「蛋组」后切换选中态', () => {
     render(<MyPets />);
-    expect(screen.getByTestId('card-label-height')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('card-label-weight')).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByTestId('card-label-weight'));
-    expect(screen.getByTestId('card-label-weight')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('card-label-height')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByTestId('card-label-eggGroup'));
+    expect(screen.getByTestId('card-label-eggGroup')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-number')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('R-3 蛋组筛选入口仍在，只是不上卡', () => {
+  test('R-3 蛋组筛选入口仍在，首行也提供蛋组切换', () => {
     render(<MyPets />);
     // 左侧筛选栏的蛋组维度不受影响
     expect(screen.getByTestId('inventory-filter-rail')).toBeInTheDocument();
-    expect(screen.queryByTestId('card-label-eggGroup')).toBeNull();
+    expect(screen.getByTestId('card-label-eggGroup')).toBeInTheDocument();
+  });
+
+  test('RV-168 手机横屏筛选栏套手机紧凑类 inventory-filter-only', () => {
+    render(<MyPets />);
+    expect(screen.getByTestId('collection-filter-compact')).toHaveClass('inventory-filter-only');
   });
 });
 
 /**
- * 2026-12-15 回归：宽横屏（≥1120）卡片已经按 labelMetric 画「高…」，
- * 但筛选栏还是「编号 / 蛋组」——点了没有任何效果，是个死控件。
- * 判据：卡面出现身高/体重文字时，滑块必须是「身高 / 体重」。
+ * RV-165/167/168：宽横屏（非手机横屏）筛选栏保持桌面控件、头部可换行、
+ * 标签切换与卡面一致（编号 / 蛋组）。
  */
-describe('宽横屏卡片标签与滑块一致（R-4）', () => {
+describe('宽横屏筛选栏（RV-165/RV-167/RV-168）', () => {
   const originalMatchMedia = window.matchMedia;
 
-  afterEach(() => {
-    window.matchMedia = originalMatchMedia;
-    cleanup();
-  });
-
-  test('R-4 宽横屏（非手机横屏）滑块是「身高 / 体重」，不是「编号 / 蛋组」', () => {
+  beforeEach(() => {
     // 只命中 useLandscape / useWideLandscape 的宽横屏查询，不命中 usePhoneLandscape
     window.matchMedia = ((query: string) => ({
       matches: query.includes('landscape') && query.includes('1120') ? true : query === '(orientation: landscape)',
@@ -609,14 +608,52 @@ describe('宽横屏卡片标签与滑块一致（R-4）', () => {
       removeListener: () => {},
       dispatchEvent: () => false,
     })) as unknown as typeof window.matchMedia;
+  });
 
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    cleanup();
+  });
+
+  test('R-4 宽横屏滑块是「编号 / 蛋组」，不是「身高 / 体重」', () => {
     render(<MyPets />);
     const toggle = screen.getByTestId('card-label-toggle');
-    expect(toggle).toHaveTextContent('身高');
-    expect(toggle).toHaveTextContent('体重');
-    expect(toggle).not.toHaveTextContent('编号');
-    expect(toggle).not.toHaveTextContent('蛋组');
+    expect(toggle).toHaveTextContent('编号');
+    expect(toggle).toHaveTextContent('蛋组');
+    expect(toggle).not.toHaveTextContent('身高');
+    expect(toggle).not.toHaveTextContent('体重');
+    expect(screen.queryByTestId('card-label-height')).toBeNull();
+    expect(screen.queryByTestId('card-label-weight')).toBeNull();
+    fireEvent.click(screen.getByTestId('card-label-eggGroup'));
+    expect(screen.getByTestId('card-label-eggGroup')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('card-label-number')).toHaveAttribute('aria-pressed', 'false');
     // 横屏筛选栏在右侧，不额外给卡片主区加竖屏的 4px 顶距
     expect(screen.getByTestId('collection-inventory').querySelector('.collection-main')).not.toHaveClass('mt-1');
+  });
+
+  test('RV-168 宽横屏不套手机紧凑类，百分比 / 数值与体型声音标签保留', () => {
+    render(<MyPets />);
+    const rail = screen.getByTestId('inventory-filter-rail');
+    expect(rail).not.toHaveClass('inventory-filter-only');
+    expect(rail).toHaveClass('collection-rail', 'sp-panel');
+    expect(rail.closest('.inventory-filter-only')).toBeNull();
+    const sizeDisplay = screen.getByTestId('card-size-display');
+    expect(sizeDisplay.closest('.inventory-filter-only')).toBeNull();
+    expect(sizeDisplay).toHaveTextContent('百分比');
+    expect(sizeDisplay).toHaveTextContent('数值');
+    expect(screen.getByTestId('filter-row-body').firstElementChild).toHaveTextContent('体型:');
+    expect(screen.getByTestId('filter-row-voice').firstElementChild).toHaveTextContent('声音:');
+    expect(screen.getByTestId('filter-unlimited-body')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-unlimited-voice')).toBeInTheDocument();
+  });
+
+  test('RV-167 宽横屏筛选头部允许换行，重置按钮留在头部内', () => {
+    render(<MyPets />);
+    const header = screen.getByTestId('pet-filters-header');
+    expect(header).toHaveClass('flex-wrap');
+    expect(header).not.toHaveClass('flex-nowrap');
+    const reset = screen.getByTestId('pet-filters-reset');
+    expect(header).toContainElement(reset);
+    expect(reset).toHaveClass('shrink-0');
   });
 });
