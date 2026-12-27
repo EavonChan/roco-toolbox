@@ -11,17 +11,24 @@ description: >-
 
 End-to-end procedure to turn a character reference into a **head-locked, halo-free transparent working animation** (dual export: smooth 32-bit `.webp` for Electron/web UI + universal `.gif` for chat/docs sharing) and wire it into the whale desktop widget.
 
-## Step 1: Lock Character Spec & 4-Beat Loop
+## Step 1: Lock Character Spec & Closed-Loop 4-Beat Cycle
 
-Before generating pixels, define these 4 fields per character:
+Before generating pixels, define these 5 fields per character:
 - **Reference image**: existing static avatar or roster sheet (copied to an artifact path the `image-generator` subagent can read).
 - **Signature identity**: hair color/style, hairpins/accessories, eyes, collar/outfit.
-- **Working prop**: one recognizable miniature tool matching the role (e.g., keyboard, abacus, egg, stylus, wrench, magnifying glass).
-- **4-beat loop**: Frame 1 (ready) -> Frame 2 (action stroke) -> Frame 3 (peak/sparkle) -> Frame 4 (return to Frame 1).
+- **Prop + target pair**: NEVER hold an isolated tool in mid-air. Pair every tool with its visible work target so the action reads instantly at 48px:
+  - Stylus/brush -> draws on a visible tilted mini tablet/canvas.
+  - Wrench -> grips and turns a visible gear/hex nut.
+  - Magnifying glass -> held right up to the eye OR sweeping across a visible code scroll/tiny bug.
+  - Keyboard -> both hands actively tapping keys.
+- **Seamless closed-loop 4-beat cycle**: Frame 4 MUST physically bridge back into Frame 1 so infinite playback feels natural with zero teleportation:
+  - Keep the working prop in the **same hand and same continuous arc/track** across all 4 frames (never teleport left hand <-> right hand).
+  - Use a continuous **pendulum or orbital loop**: `F1 (start pose) -> F2 (mid-stroke) -> F3 (peak action / effect) -> F4 (smooth return-arc halfway back to F1)`.
+- **Clean facial effects**: Keep sparkles/glints outside the pupils. For "eureka" glasses glint, draw a crisp diagonal white lens sheen + a small star outside the frame edge.
 
-See [`references/prompt-template.md`](references/prompt-template.md) for the exact battle-tested 2x2 prompt template and role-prop presets.
+See [`references/prompt-template.md`](references/prompt-template.md) for the battle-tested 2x2 closed-loop prompt template and role-prop presets.
 
-**Done when**: Every target character has a concrete 4-beat loop and readable reference path.
+**Done when**: Every target character has a prop+target pair, a seamless F4->F1 closed-loop beat spec, and a readable reference path.
 
 ## Step 2: Generate a Single 2x2 Sprite Sheet per Character
 
@@ -58,12 +65,13 @@ What the script enforces automatically:
 
 ## Step 4: Mandatory Visual QA (Never Ship Blind)
 
-Call `read_file` on every `<artifact_dir>\work_slot<N>_check.png` and verify all 5 checks:
+Call `read_file` on every `<artifact_dir>\work_slot<N>_check.png` and verify all 6 checks:
 1. All 4 frames depict the exact same character and outfit as the static avatar.
 2. No hair, ahoge, ears, or props are clipped at cell edges.
-3. Dark-checker bottom row shows zero bright white halo or holes inside eyes/shirts.
+3. Dark-checker bottom row shows zero bright white halo and solid opaque white shirts/eyes.
 4. Head size and position stay rock-steady across Frames 1–4.
-5. Frame-to-frame motion is clearly visible (hands/prop/sparkles actually animate).
+5. **Action readability**: at 48px thumbnail size, the viewer instantly recognizes what she is working on (prop + target both clear, facial glints don't clutter pupils).
+6. **Closed-loop continuity**: Frame 4 flows naturally back into Frame 1 with the prop staying in the same hand/arc (no sudden hand swaps or teleporting objects).
 
 If any check fails:
 - White halo or eaten white shirt -> re-run with `--bg-thresh 236` (more conservative) or `--bg-thresh 222` (more aggressive).

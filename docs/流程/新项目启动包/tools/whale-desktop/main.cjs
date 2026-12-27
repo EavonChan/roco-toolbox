@@ -86,9 +86,20 @@ function savedPositionOnScreen() {
   ));
 }
 
+function isWindowFullyVisible(b) {
+  if (!b) return false;
+  return screen.getAllDisplays().some(({ workArea: wa }) => (
+    b.x >= wa.x &&
+    b.y >= wa.y &&
+    b.x + b.width <= wa.x + wa.width &&
+    b.y + b.height <= wa.y + wa.height
+  ));
+}
+
 function clampBoundsToWorkArea(x, y, sz) {
-  const probe = { x: Math.round(x), y: Math.round(y), width: sz.w, height: sz.h };
-  const wa = screen.getDisplayMatching(probe).workArea;
+  const cx = Math.round(x + sz.w / 2);
+  const cy = Math.round(y + sz.h / 2);
+  const wa = screen.getDisplayNearestPoint({ x: cx, y: cy }).workArea;
   const minX = wa.x + EDGE_MARGIN;
   const maxX = Math.max(minX, wa.x + wa.width - sz.w - EDGE_MARGIN);
   const minY = wa.y + EDGE_MARGIN;
@@ -99,6 +110,21 @@ function clampBoundsToWorkArea(x, y, sz) {
     width: sz.w,
     height: sz.h,
   };
+}
+
+function ensureVisibleOnScreen() {
+  if (!win || win.isDestroyed()) return false;
+  const b = win.getBounds();
+  if (isWindowFullyVisible(b)) return false;
+  const sz = curSize();
+  const next = clampBoundsToWorkArea(b.x, b.y, sz);
+  win.setBounds(next);
+  syncSideFromBounds(next);
+  settings.x = next.x;
+  settings.y = next.y;
+  clearTimeout(saveTimer);
+  writeSettingsNow();
+  return true;
 }
 
 function initialBounds() {
@@ -237,7 +263,9 @@ function buildMenu() {
       label: boardOpen ? '收起工作台' : '打开工作台',
       click: () => {
         if (!win || win.isDestroyed()) return;
+        ensureVisibleOnScreen();
         if (!win.isVisible()) win.show();
+        win.focus();
         win.webContents.send('board:toggle');
       },
     },
@@ -303,10 +331,19 @@ function createTray() {
 function toggleWindow() {
   if (!win || win.isDestroyed()) return;
   if (win.isVisible()) {
+    // 如果小鲸鱼此时有一部分或全部跑出屏幕外，点击托盘直接拉回最近可见位置，而不是误隐藏
+    if (ensureVisibleOnScreen()) {
+      win.setAlwaysOnTop(settings.pinned, 'floating');
+      win.focus();
+      updateTrayMenu();
+      return;
+    }
     win.hide();
     updateTrayMenu();
   } else {
+    ensureVisibleOnScreen();
     win.show();
+    win.setAlwaysOnTop(settings.pinned, 'floating');
     win.focus();
     updateTrayMenu();
     setTimeout(refreshAndPush, 120);
@@ -468,6 +505,7 @@ if (!gotLock) {
 } else {
   app.on('second-instance', () => {
     if (win && !win.isDestroyed()) {
+      ensureVisibleOnScreen();
       win.show();
       win.focus();
       updateTrayMenu();
@@ -478,6 +516,8 @@ if (!gotLock) {
     loadSettings();
     createWindow();
     createTray();
+    screen.on('display-metrics-changed', () => ensureVisibleOnScreen());
+    screen.on('display-removed', () => ensureVisibleOnScreen());
   });
 
   app.on('before-quit', () => {

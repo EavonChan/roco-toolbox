@@ -5,6 +5,8 @@
     "name": "星星",
     "role": "✦ 小老大",
     "avatar": "assets/avatar-lead.png",
+    "workAvatar": "assets/work-lead.webp",
+    "workGif": "assets/work-lead.gif",
     "persona": "我是星星，这群小助手的猫耳小老大 ✦ 专职分活、把关验收和拍板发版，绝不偷偷把活儿全自己扛！",
     "bg": "#f5f3ff",
     "bar": "#8b5cf6",

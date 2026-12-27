@@ -83,6 +83,7 @@
     name: '星星',
     role: '✦ 小老大',
     avatar: 'assets/avatar-lead.png',
+    workAvatar: 'assets/work-lead.webp',
     persona: '我是星星，这群小助手的猫耳小老大 ✦ 专职分活、把关验收和拍板发版，绝不偷偷把活儿全自己扛！',
     bg: '#f5f3ff',
     bar: '#8b5cf6',
@@ -491,10 +492,17 @@
       const av = document.createElement('div');
       av.className = 'w-avatar';
       const img = document.createElement('img');
-      img.src = LEAD_AGENT.avatar;
+      const leadStatic = LEAD_AGENT.avatar;
+      const leadWork = LEAD_AGENT.workAvatar || LEAD_AGENT.avatar;
+      const anyBusy = (ws.occupied || []).length > 0;
+      img.src = (anyBusy || isLeadExp) ? leadWork : leadStatic;
       img.alt = LEAD_AGENT.name;
       img.draggable = false;
       av.appendChild(img);
+      if (!anyBusy && !isLeadExp && leadWork !== leadStatic) {
+        row.addEventListener('pointerenter', () => { img.src = leadWork; });
+        row.addEventListener('pointerleave', () => { img.src = leadStatic; });
+      }
       const starDot = document.createElement('span');
       starDot.className = 'lead-star-dot';
       starDot.textContent = '✦';
