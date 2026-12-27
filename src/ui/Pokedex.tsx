@@ -515,7 +515,9 @@ export function Pokedex({ onNavigate }: PokedexProps) {
           <div className="pokedex-filter-body">
             <div className="pokedex-search-box relative min-w-0">
               <input
-                type="search"
+                type="text"
+                inputMode="search"
+                data-mat="search"
                 data-testid="pokedex-search"
                 aria-label="搜索图鉴"
                 value={filters.query}
@@ -529,9 +531,9 @@ export function Pokedex({ onNavigate }: PokedexProps) {
                   data-testid="pokedex-search-clear"
                   aria-label="清空搜索词"
                   onClick={() => updateFilters({ query: '' })}
-                  className="absolute right-1 top-1/2 min-h-[32px] min-w-[32px] -translate-y-1/2 rounded-full text-meta text-slate-500"
+                  className="absolute right-1 top-1/2 inline-flex min-h-[32px] min-w-[32px] -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-base font-semibold leading-none text-ink-muted transition-colors active:bg-surface-sunken"
                 >
-                  清空
+                  ×
                 </button>
               ) : null}
             </div>

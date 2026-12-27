@@ -5604,6 +5604,12 @@ main.pokedex-page[data-testid="pokedex"] {
   flex: 1 1 auto;
   min-width: 0;
 }
+.pokedex-search-box input::-webkit-search-cancel-button,
+.pokedex-search-box input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
 .pokedex-filters {
   display: flex;
   flex-direction: column;

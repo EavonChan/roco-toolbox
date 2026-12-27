@@ -141,7 +141,7 @@ export function EggGroupTile({
           aria-pressed={chosen.length === 0}
           onClick={() => onValuesChange([])}
           data-testid={optionTestId?.('')}
-          className={`${renderOptionIcon ? 'flex min-w-0 items-center justify-start gap-1 text-left' : 'min-w-0'} truncate rounded-md border px-1 py-1 text-meta transition active:scale-95 ${
+          className={`${renderOptionIcon ? 'col-span-full flex min-w-0 items-center justify-start gap-1 text-left' : 'min-w-0'} truncate rounded-md border px-1 py-1 text-meta transition active:scale-95 ${
             chosen.length === 0
               ? 'border-emerald-500 bg-emerald-500 font-semibold text-white shadow'
               : 'border-transparent bg-slate-100 font-medium text-slate-900'

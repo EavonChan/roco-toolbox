@@ -23,6 +23,9 @@ const KIND_STYLE: Record<RareColorKind, string> = {
   '炫彩': 'bg-accent-soft text-accent-strong',
 };
 
+const FIELD =
+  'min-h-10 w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm font-normal text-ink-strong shadow-sm outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent-line';
+
 const ANIM_CSS = `
 @keyframes rare-in-left { from { opacity: .25; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes rare-in-right { from { opacity: .25; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
@@ -395,7 +398,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
 
   const submitManual = () => {
     const petName = mPet.trim();
-    if (!petName || mSpeciesId == null) { setFormError('请从匹配结果里选择精灵（只收官方五季异色名单）'); return; }
+    if (!petName || mSpeciesId == null) { setFormError('请从匹配结果里选择精灵'); return; }
     // 只保留日期：时间固定 00:00（2026-12-27 用户要求删掉手动时间）
     const iso = beijingToIso(mDate);
     if (!iso) { setFormError('请选择有效日期'); return; }
@@ -643,7 +646,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
                     <div className="min-w-0 text-[11.5px] leading-5 text-ink-soft">
                       <div className="font-bold text-ink-strong">炫彩色卡{ev.colorfulStyle ? ` · ${ev.colorfulStyle}` : ''}</div>
                       <div className="text-[10.5px] text-ink-faint">
-                        {ev.kind === '异色' ? '棱镜球附带炫彩（人为效果，不是自然刷新）' : '非棱镜球野外炫彩（自然刷新）'}
+                        {ev.kind === '异色' ? '棱镜球附带炫彩' : '野外炫彩'}
                       </div>
                     </div>
                   </div>
@@ -658,13 +661,13 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
                     <div className="col-span-2">世界归属：{ev.account}（刷新在 {ev.account} 的世界，{ev.catcher}捕捉）</div>
                   ) : null}
                   {ev.prismColorful ? (
-                    <div className="col-span-2 text-accent-strong">备注：用棱镜球捕捉，附带炫彩（炫彩是人为效果，不是自然刷新；只计异色）</div>
+                    <div className="col-span-2 text-accent-strong">棱镜球附带炫彩</div>
                   ) : null}
                 </div>
                 {ev.note ? <div className="mt-2 rounded-xl bg-surface-sunken px-2.5 py-1.5 text-xs text-ink-soft">{ev.note}</div> : null}
                 <div className="mt-2 flex items-center justify-between">
                   <span className="text-[11px] text-ink-faint">
-                    {ev.origin === 'auto' ? '自动入历：非棱镜球野外炫彩' : ev.origin === 'picked' ? '来自采集记录（玩家勾选）' : '手动添加'}
+                    {ev.origin === 'auto' ? '自动记录' : ev.origin === 'picked' ? '来自采集记录（玩家勾选）' : '手动添加'}
                   </span>
                   {ev.origin !== 'auto' ? (
                     <button
@@ -741,8 +744,9 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
                 value={pickQuery}
                 onChange={(e) => setPickQuery(e.target.value)}
                 placeholder="搜索精灵 / 账号 / 性格 / 地点 / 日期"
-                className="mb-2 min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-accent"
+                className={`mb-2 ${FIELD}`}
                 data-testid="rare-pick-search"
+                data-mat="input"
               />
               {candidates.length === 0 ? (
                 <div className="py-6 text-center text-xs leading-5 text-ink-muted">
@@ -792,24 +796,25 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
           ) : (
             <div className="space-y-2.5">
               <label className="block text-xs font-semibold text-ink-soft">
-                日期（北京时间）
-                <input type="date" value={mDate} onChange={(e) => setMDate(e.target.value)} data-testid="rare-manual-date" className="mt-1 min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink-strong" />
+                日期
+                <input type="date" value={mDate} onChange={(e) => setMDate(e.target.value)} data-testid="rare-manual-date" data-mat="input" className={`mt-1 ${FIELD}`} />
               </label>
               <label className="block text-xs font-semibold text-ink-soft">
                 账号
-                <select value={mAccount} onChange={(e) => setMAccount(e.target.value)} data-testid="rare-manual-account" className="mt-1 min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink-strong">
+                <select value={mAccount} onChange={(e) => setMAccount(e.target.value)} data-testid="rare-manual-account" data-mat="select" className={`mt-1 ${FIELD}`}>
                   {(accounts.length ? accounts : [mAccount || '我的账号']).map((a) => <option key={a} value={a}>{a}</option>)}
                 </select>
               </label>
               <label className="block text-xs font-semibold text-ink-soft">
-                精灵（官方五季异色名单，支持拼音 / 错字）
+                精灵（支持名称或拼音搜索）
                 <input
                   value={mPet}
                   onChange={(e) => { setMPet(e.target.value); setMSpeciesId(null); setFormError(''); }}
-                  placeholder="打出精灵名或拼音，如 帽兜 / maodou"
+                  placeholder="输入精灵名或拼音，如 帽兜 / maodou"
                   autoComplete="off"
                   data-testid="rare-manual-pet"
-                  className="mt-1 min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink-strong outline-none focus:border-accent"
+                  data-mat="input"
+                  className={`mt-1 ${FIELD}`}
                 />
               </label>
               {mSpeciesId != null && selectedChain ? (
@@ -839,7 +844,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
                 <div className="max-h-[34vh] space-y-1.5 overflow-y-auto pr-0.5" data-testid="rare-species-hits">
                   {manualHits.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-xs text-ink-muted">
-                      没有匹配的异色精灵（只收录官方五季异色名单里的 91 条进化链 / 214 个形态）
+                      没有匹配的异色精灵
                     </p>
                   ) : manualHits.map((hit) => (
                     <div key={hit.chain.chainId} className="rounded-xl border border-line bg-surface p-2" data-testid={`rare-species-chain-${hit.chain.chainId}`}>
@@ -864,17 +869,12 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="text-[11px] leading-5 text-ink-muted">
-                  只列你提交的官方五季异色名单（91 条进化链）；输入精灵名或拼音搜索，打错同音字（如「毛豆」→「帽兜」）也能匹配并跳出整条进化链，点选具体形态后才算选中。
-                </p>
-              )}
+              ) : null}
               <label className="block text-xs font-semibold text-ink-soft">
                 备注（可选）
-                <input value={mNote} onChange={(e) => setMNote(e.target.value)} placeholder="可留空，例如：群里报点 / 朋友世界蹭到" data-testid="rare-manual-note" className="mt-1 min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-normal text-ink-strong" />
+                <input value={mNote} onChange={(e) => setMNote(e.target.value)} placeholder="可留空，例如：群里报点 / 朋友世界蹭到" data-testid="rare-manual-note" data-mat="input" className={`mt-1 ${FIELD}`} />
               </label>
               {formError ? <div className="text-xs font-semibold text-danger-strong" data-testid="rare-manual-error">{formError}</div> : null}
-              <p className="text-[11px] leading-5 text-ink-muted">只记录你自己确认的大世界异色；手动记录只存在本机，用来记日期，不会影响导入的图鉴数据。</p>
             </div>
           )}
         </div>
