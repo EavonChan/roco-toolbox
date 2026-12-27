@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { buildEggSearchIndex } from '../domain/petFilters';
 import type { OwnedPet } from '../domain/types';
 import { eggGroupNames, species } from '../data/catalog';
@@ -8,7 +17,6 @@ import { SimulatedBackpack } from './SimulatedBackpack';
 import { SimAccountSwitch } from './SimAccountSwitch';
 import { MotherView } from './MotherView';
 import { StudCollection } from './StudCollection';
-import { Pokedex } from './Pokedex';
 import { useCollectionSummary } from './useCollectionSummary';
 import { useMotherSuggestions } from './useMotherSuggestions';
 import { useAccountFilter } from './accountFilterStore';
@@ -38,6 +46,8 @@ export interface CollectionProps {
 }
 
 type Kind = CollectionLocation['kind'];
+
+const Pokedex = lazy(() => import('./Pokedex').then((m) => ({ default: m.Pokedex })));
 
 const RAIL_COLLAPSED_KEY = 'roco.collectionRailCollapsed';
 
@@ -410,7 +420,9 @@ export function Collection({
           onNavigate={onNavigate}
         />
       ) : location.kind === 'pokedex' ? (
-        <Pokedex onNavigate={onNavigate} />
+        <Suspense fallback={<div className="panel-loading">加载图鉴中…</div>}>
+          <Pokedex onNavigate={onNavigate} />
+        </Suspense>
       ) : (
         <>
           <MyPets
