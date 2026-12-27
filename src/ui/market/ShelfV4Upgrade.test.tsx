@@ -192,6 +192,7 @@ describe('卖家货架 v4 升级 · 挂单类型 / 说明 / 成交参考 / 可�
     expect(actions.list).toHaveBeenCalledWith(eggOf('w1'), 0, {
       kind: 'free',
       note: '自提，今晚在线',
+      skipRefresh: true,
     });
     await waitFor(() => expect(screen.queryByTestId('price-sheet')).toBeNull());
     expect(screen.getByRole('status')).toHaveTextContent('已上架：1 颗，免费赠送');
@@ -216,7 +217,7 @@ describe('卖家货架 v4 升级 · 挂单类型 / 说明 / 成交参考 / 可�
     fireEvent.click(screen.getByTestId('price-confirm'));
 
     await waitFor(() => expect(actions.list).toHaveBeenCalledTimes(1));
-    expect(actions.list.mock.calls[0]?.[2]).toEqual({ kind: 'points', note: '字'.repeat(80) });
+    expect(actions.list.mock.calls[0]?.[2]).toEqual({ kind: 'points', note: '字'.repeat(80), skipRefresh: true });
   });
 
   test('成交参考：同物种无数据时显示「暂无成交」，有 priceStats 时展示参考文案', () => {
@@ -369,10 +370,12 @@ describe('卖家货架 v4 升级 · 挂单类型 / 说明 / 成交参考 / 可�
     expect(actions.list).toHaveBeenNthCalledWith(1, eggOf('w1'), 0, {
       kind: 'free',
       note: '同一条挂单说明',
+      skipRefresh: true,
     });
     expect(actions.list).toHaveBeenNthCalledWith(2, eggOf('w2'), 0, {
       kind: 'free',
       note: '同一条挂单说明',
+      skipRefresh: true,
     });
   });
 });

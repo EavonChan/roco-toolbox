@@ -33,6 +33,8 @@ export function MarketPane({
   me,
   busy,
   initialTab,
+  tab,
+  onTabChange,
   onToggleListed,
   onOpenEggDetail,
   sideCollapsed = false,
@@ -46,6 +48,9 @@ export function MarketPane({
   busy: boolean;
   /** 从「我的」页的货架 / 订单入口进来时落地到对应视图（2026-12-07）。 */
   initialTab?: 'browse' | 'mine' | 'orders';
+  /** 受控二级视图（换蛋页切子视图时不重建本组件，保留筛选 / 搜索状态）。 */
+  tab?: 'browse' | 'mine' | 'orders';
+  onTabChange?: (tab: 'browse' | 'mine' | 'orders') => void;
   onToggleListed: (eggId: string, listed: boolean) => Promise<void>;
   onOpenEggDetail?: (egg: WorkflowEgg) => void;
   /** 换蛋页横屏：蛋卡上方控件已移进右侧筛选列，由外层的「收起筛选」统一收起。 */
@@ -91,6 +96,9 @@ export function MarketPane({
           kind,
           ...(options?.note !== undefined ? { note: options.note } : {}),
         });
+        if (!options?.skipRefresh) await after();
+      },
+      refresh: async () => {
         await after();
       },
       reprice: async (egg, price, note) => {
@@ -158,6 +166,8 @@ export function MarketPane({
       embedded
       sideCollapsed={sideCollapsed}
       initialTab={initialTab}
+      tab={tab}
+      onTabChange={onTabChange}
       shelfV4={shelfV4}
       buyerP1={buyerP1}
       onGoOrders={onGoOrders}
