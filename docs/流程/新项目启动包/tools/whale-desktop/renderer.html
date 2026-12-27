@@ -19,6 +19,10 @@
               <span>待办</span>
               <span id="sbDecDot" class="sb-tab-dot hidden">0</span>
             </button>
+            <button id="tabRelease" class="sb-tab" type="button" role="tab">
+              <span>发版单</span>
+              <span id="sbRelDot" class="sb-tab-dot rel hidden">0</span>
+            </button>
             <button id="tabBrief" class="sb-tab" type="button" role="tab">战报</button>
           </div>
           <div class="sb-actions">
@@ -59,7 +63,34 @@
           </div>
         </div>
 
-        <!-- 标签 3：今日战报（按角色分块） -->
+        <!-- 标签 3：独立发版单（精简必看项 + 团队俏皮把关签字） -->
+        <div id="paneRelease" class="sb-body hidden">
+          <div id="relBanner" class="rel-banner pending">
+            <div class="rel-banner-main">
+              <div id="relStatusTitle" class="rel-status-title">检查发版单中…</div>
+              <div id="relStatusSub" class="rel-status-sub">--</div>
+            </div>
+            <button id="btnCopyRelease" class="rel-copy-btn" type="button" title="复制发版确认口令给星星">复制发版口令</button>
+          </div>
+
+          <div class="sb-sec">
+            <div class="sb-sec-hd">
+              <span>👀 需你亲自看一眼</span>
+              <span id="relMustBadge" class="sb-badge warn">0/0</span>
+            </div>
+            <div id="relMustList" class="rel-list"></div>
+          </div>
+
+          <div class="sb-sec">
+            <div id="relTeamToggle" class="sb-sec-hd rel-collapse-hd" role="button" tabindex="0">
+              <span>✅ 团队已帮你把关 <span id="relTeamChevron" class="rel-chev">▸</span></span>
+              <span id="relTeamBadge" class="sb-badge ok">0 项已验</span>
+            </div>
+            <div id="relTeamList" class="rel-team-list hidden"></div>
+          </div>
+        </div>
+
+        <!-- 标签 4：今日战报（按角色分块） -->
         <div id="paneBrief" class="sb-body hidden">
           <div class="brief-cards">
             <div id="bfDoneCard" class="brief-kpi">

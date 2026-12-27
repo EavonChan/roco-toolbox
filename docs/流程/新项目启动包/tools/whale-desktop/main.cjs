@@ -293,7 +293,8 @@ function quitApp() {
 
 ipcMain.handle('usage:get', async () => {
   try {
-    return await usage.getSnapshot();
+    const snap = await usage.getSnapshot();
+    return snap ? { ...snap, personas: usage.readPersonas() } : null;
   } catch {
     return null;
   }
@@ -319,12 +320,16 @@ ipcMain.handle('board:get', async () => {
     ]);
     const workbench = usage.readWorkbenchSummary();
     const fullStats = usage.readWorkerStatsFull();
+    const personas = usage.readPersonas();
+    const releaseManifest = usage.readReleaseManifest();
     return {
       ...snap,
       workbench,
       sessionsBySlot,
       workerStats: fullStats.workers,
       leadStats: fullStats.lead,
+      personas,
+      releaseManifest,
       dailyBrief,
     };
   } catch {

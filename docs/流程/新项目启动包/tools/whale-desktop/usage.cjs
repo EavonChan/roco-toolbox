@@ -18,7 +18,9 @@ const EXPORT_URL = 'https://opencode.ai/console/api/v2/usage/export?range=7d';
 const DEFAULT_STATE_PATH = 'D:\\roco-build\\_wt-state.json';
 const DEFAULT_EVENTS_PATH = 'D:\\roco-build\\_whale-events.json';
 const DEFAULT_STATS_PATH = 'D:\\roco-build\\_worker-stats.json';
+const DEFAULT_RELEASE_PATH = 'D:\\roco-build\\_release-manifest.json';
 const DEFAULT_PROJECT_DIR = 'D:\\roco-build\\lead';
+const DEFAULT_PERSONAS_PATH = path.join(__dirname, 'personas.json');
 const DEFAULT_TIMEOUT_MS = 15000;
 
 /* ------------------------------------------------------------------ */
@@ -526,6 +528,24 @@ function readWorkbenchSummary(projectDir, opts = {}) {
   const tasks = [];
   let statusLine = '';
 
+  const formatRelDate = (dateStr) => {
+    const m = String(dateStr || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((today - d) / 86400000);
+    if (diffDays <= 0) return '今天';
+    if (diffDays === 1) return '昨天';
+    if (diffDays < 30) return diffDays + '天前';
+    return `${Number(m[2])}月${Number(m[3])}日`;
+  };
+
+  const shortMD = (dateStr) => {
+    const m = String(dateStr || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${Number(m[2])}/${Number(m[3])}` : '';
+  };
+
   // 1. 解析 docs/待决策.md 表格中真正 status = open 的条目（忽略 ## 说明）
   try {
     const raw = stripBom(fs.readFileSync(path.join(root, 'docs', '待决策.md'), 'utf8'));
@@ -539,30 +559,89 @@ function readWorkbenchSummary(projectDir, opts = {}) {
       const status = cells[cells.length - 1];
       if (!/^Q-\d{8}-\d+$/i.test(id)) continue;
       if (!/^open\b/i.test(status)) continue;
+      const qDateM = id.match(/^Q-(\d{4})(\d{2})(\d{2})-/i);
+      const qDate = qDateM ? `${qDateM[1]}-${qDateM[2]}-${qDateM[3]}` : '';
       const question = (cells[2] || '').replace(/\*\*/g, '').trim();
       const firstOption = (cells[3] || '').split('/')[0].replace(/\*\*/g, '').trim();
       decisions.push({
         id,
         title: question.slice(0, 72),
         hint: firstOption.slice(0, 60),
+        ageText: formatRelDate(qDate),
       });
     }
   } catch {}
 
-  // 2. 扫描 docs/任务卡/ 下的活跃任务卡
+  // 2. 扫描 docs/任务卡/ 下的活跃任务卡（解析 frontmatter，去掉无用编号，区分进度与推进归属）
   try {
     const dir = path.join(root, 'docs', '任务卡');
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f.toLowerCase() !== 'readme.md');
-    for (const file of files.slice(0, 20)) {
+    for (const file of files.slice(0, 30)) {
       try {
         const raw = stripBom(fs.readFileSync(path.join(dir, file), 'utf8'));
+        const fmMatch = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+        const fm = {};
+        if (fmMatch) {
+          for (const ln of fmMatch[1].split(/\r?\n/)) {
+            const kv = ln.match(/^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/);
+            if (kv) fm[kv[1].toLowerCase()] = kv[2].trim().replace(/^["']|["']$/g, '');
+          }
+        }
+        const rawState = fm.state || fm.status
+          || ((raw.match(/(?:状态|state|status)\*{0,2}\s*[:：]\s*\*{0,2}([^\r\n|]+)/i) || [])[1] || '').trim()
+          || 'running';
+        if (/^(done|closed|cancelled|archived|已完成|已取消|已关闭|已归档)/i.test(rawState)) continue;
+
         const firstHeading = (raw.match(/^#\s+(.+)$/m) || [])[1] || file.replace(/\.md$/i, '');
-        const statusMatch = raw.match(/(?:状态|status)\s*[:：]\s*([^\r\n|]+)/i);
-        const status = statusMatch ? statusMatch[1].trim() : '进行中';
-        if (/^(done|closed|cancelled|已完成|已取消|已关闭)/i.test(status)) continue;
-        tasks.push({ file, title: firstHeading.trim().slice(0, 64), status: status.slice(0, 20) });
+        let title = (fm.title || firstHeading).trim();
+        title = title.replace(/^T-\d{8}-\d+\s*[:：\-—]?\s*/i, '').trim();
+
+        const updated = fm.updated || fm.created || '';
+        const nextCheck = fm.next_check || '';
+        const executor = fm.executor || '';
+        const cardType = (fm.type || '').toLowerCase();
+        const ageText = formatRelDate(updated);
+
+        let kind = 'team_auto';
+        let stageLabel = '开发中';
+        let nextHint = '团队自动推进，做完会汇报';
+        let sortRank = 2;
+
+        if (/^(blocked|waiting|pending_user)/i.test(rawState)) {
+          kind = 'wait_user';
+          stageLabel = '等你拍板';
+          nextHint = '需要你确认后才会继续';
+          sortRank = 0;
+        } else if (/^review/i.test(rawState)) {
+          kind = 'wait_user';
+          stageLabel = '待你确认收口';
+          nextHint = /不合并|等用户|待决/.test(raw) ? '代码在分支，等你决定要不要合入' : '代码已落地，等你点头归档收口';
+          sortRank = 1;
+        } else if (cardType === 'ops' || /定时|观察|schedule|周健康/i.test(executor + ' ' + title)) {
+          kind = 'auto_timer';
+          const md = shortMD(nextCheck);
+          stageLabel = md ? `到点自动复查 ${md}` : '定时自动观察';
+          nextHint = '时间节点到了自动推进，不用手动催';
+          sortRank = 3;
+        } else {
+          kind = 'team_auto';
+          stageLabel = '团队推进中';
+          nextHint = '小助手正在做，完成后小鲸鱼自动报喜';
+          sortRank = 2;
+        }
+
+        tasks.push({
+          file,
+          title: title.slice(0, 60),
+          status: stageLabel,
+          kind,
+          ageText,
+          nextHint,
+          sortRank,
+        });
       } catch {}
     }
+    tasks.sort((a, b) => a.sortRank - b.sortRank);
   } catch {}
 
   // 3. 读取 docs/项目记忆/现状.md 首条摘要
@@ -588,6 +667,26 @@ function readWorkerStats(statsPath, opts = {}) {
     return raw && typeof raw === 'object' && raw.workers ? raw.workers : {};
   } catch {
     return {};
+  }
+}
+
+function readPersonas(personasPath) {
+  const file = personasPath || process.env.WHALE_PERSONAS_PATH || DEFAULT_PERSONAS_PATH;
+  try {
+    const raw = JSON.parse(stripBom(fs.readFileSync(file, 'utf8')));
+    return raw && typeof raw === 'object' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function readReleaseManifest(releasePath, opts = {}) {
+  const file = releasePath || opts.releasePath || process.env.WHALE_RELEASE_PATH || DEFAULT_RELEASE_PATH;
+  try {
+    const raw = JSON.parse(stripBom(fs.readFileSync(file, 'utf8')));
+    return raw && typeof raw === 'object' ? raw : null;
+  } catch {
+    return null;
   }
 }
 
@@ -756,7 +855,9 @@ module.exports = {
   DEFAULT_STATE_PATH,
   DEFAULT_EVENTS_PATH,
   DEFAULT_STATS_PATH,
+  DEFAULT_RELEASE_PATH,
   DEFAULT_PROJECT_DIR,
+  DEFAULT_PERSONAS_PATH,
   stripBom,
   parseAuthKey,
   getAuthKey,
@@ -772,6 +873,8 @@ module.exports = {
   readWorkstationState,
   readLatestEvent,
   readWorkbenchSummary,
+  readPersonas,
+  readReleaseManifest,
   readWorkerStats,
   readWorkerStatsFull,
   readWorkerSessions,

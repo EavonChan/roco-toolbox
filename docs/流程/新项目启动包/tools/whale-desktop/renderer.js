@@ -9,10 +9,23 @@
     signBoard: $('signBoard'),
     tabWorkers: $('tabWorkers'),
     tabTodos: $('tabTodos'),
+    tabRelease: $('tabRelease'),
     tabBrief: $('tabBrief'),
     paneWorkers: $('paneWorkers'),
     paneTodos: $('paneTodos'),
+    paneRelease: $('paneRelease'),
     paneBrief: $('paneBrief'),
+    sbRelDot: $('sbRelDot'),
+    relBanner: $('relBanner'),
+    relStatusTitle: $('relStatusTitle'),
+    relStatusSub: $('relStatusSub'),
+    btnCopyRelease: $('btnCopyRelease'),
+    relMustBadge: $('relMustBadge'),
+    relMustList: $('relMustList'),
+    relTeamToggle: $('relTeamToggle'),
+    relTeamChevron: $('relTeamChevron'),
+    relTeamBadge: $('relTeamBadge'),
+    relTeamList: $('relTeamList'),
     btnSessionMode: $('btnSessionMode'),
     bfDoneCard: $('bfDoneCard'),
     bfDone: $('bfDone'),
@@ -62,18 +75,19 @@
   const RANDOM_MIN_MS = 180000;
   const RANDOM_MAX_MS = 360000;
 
-  /* 主控「星星」（猫耳星官 · 总管）与 6 位小助手 */
-  const LEAD_AGENT = {
+  /* 主控「星星」（猫耳小老大）与 6 位小助手（会优先从 personas.json 热加载完整人设与语料库） */
+  let LEAD_AGENT = {
     slot: 'lead',
     name: '星星',
-    role: '✦ 主控·总管',
+    role: '✦ 小老大',
     avatar: 'assets/avatar-lead.png',
-    persona: '我是星星，项目总管兼猫耳星官 ✦ 专职拆任务、派活、复验把关和合并发布，时刻监督自己好好派活、不抢小助手的活干！',
+    persona: '我是星星，这群小助手的猫耳小老大 ✦ 专职分活、把关验收和拍板发版，绝不偷偷把活儿全自己扛！',
     bg: '#f5f3ff',
     bar: '#8b5cf6',
     pillBg: '#ede9fe',
     pillFg: '#6d28d9',
     pillBd: '#c4b5fd',
+    lines: {},
   };
 
   /* 6 位小助手均衡分工、人设、专属配色与 Q 版头像 */
@@ -152,7 +166,59 @@
     },
   ];
 
-  const WORKER_BY_SLOT = new Map(WORKERS.map((w) => [w.slot, w]));
+  let WORKER_BY_SLOT = new Map(WORKERS.map((w) => [w.slot, w]));
+  const lastPickedLine = new Map();
+  const verifiedQuoteCache = new Map();
+
+  function applyPersonasData(p) {
+    if (!p || typeof p !== 'object') return;
+    if (p.lead && typeof p.lead === 'object') {
+      LEAD_AGENT = { ...LEAD_AGENT, ...p.lead };
+    }
+    if (Array.isArray(p.workers) && p.workers.length) {
+      for (const pw of p.workers) {
+        const target = WORKERS.find((w) => w.slot === pw.slot);
+        if (target) Object.assign(target, pw);
+      }
+      WORKER_BY_SLOT = new Map(WORKERS.map((w) => [w.slot, w]));
+    }
+  }
+
+  function pickPersonaLine(slot, scene, vars = {}, stableKey = '') {
+    if (stableKey && verifiedQuoteCache.has(stableKey)) {
+      return verifiedQuoteCache.get(stableKey);
+    }
+    const agent = slot === 'lead' ? LEAD_AGENT : WORKER_BY_SLOT.get(slot);
+    const pool = agent && agent.lines && Array.isArray(agent.lines[scene]) ? agent.lines[scene] : [];
+    if (!pool.length) return '';
+    const memKey = `${slot}:${scene}`;
+    let idx = Math.floor(Math.random() * pool.length);
+    if (pool.length > 1 && lastPickedLine.get(memKey) === idx) {
+      idx = (idx + 1) % pool.length;
+    }
+    lastPickedLine.set(memKey, idx);
+    let text = String(pool[idx]);
+    for (const [k, v] of Object.entries(vars)) {
+      text = text.replace(new RegExp('\\{' + k + '\\}', 'g'), String(v || ''));
+    }
+    if (stableKey) verifiedQuoteCache.set(stableKey, text);
+    return text;
+  }
+
+  function copyWithFlash(cmd, feedbackEl, origText) {
+    try {
+      navigator.clipboard.writeText(cmd);
+      if (feedbackEl) {
+        const old = origText !== undefined ? origText : feedbackEl.textContent;
+        feedbackEl.textContent = '已复制';
+        feedbackEl.classList.add('sb-copy-tip');
+        setTimeout(() => {
+          feedbackEl.textContent = old;
+          feedbackEl.classList.remove('sb-copy-tip');
+        }, 1400);
+      }
+    } catch {}
+  }
 
   function slotLabel(slot) {
     const key = String(slot || '').trim();
@@ -195,6 +261,7 @@
   let bubbleOpen = false;
   let boardOpen = false;
   let boardTab = 'workers';
+  let relTeamExpanded = false;
   let fullSessionMode = false;
   let expandedSlot = null;
   const showAllSlots = new Set();
@@ -305,17 +372,36 @@
   }
 
   function setBoardTab(tab) {
-    boardTab = tab === 'todos' ? 'todos' : tab === 'brief' ? 'brief' : 'workers';
+    boardTab = ['todos', 'release', 'brief'].includes(tab) ? tab : 'workers';
     els.tabWorkers.classList.toggle('active', boardTab === 'workers');
     els.tabTodos.classList.toggle('active', boardTab === 'todos');
+    els.tabRelease.classList.toggle('active', boardTab === 'release');
     els.tabBrief.classList.toggle('active', boardTab === 'brief');
     els.paneWorkers.classList.toggle('hidden', boardTab !== 'workers');
     els.paneTodos.classList.toggle('hidden', boardTab !== 'todos');
+    els.paneRelease.classList.toggle('hidden', boardTab !== 'release');
     els.paneBrief.classList.toggle('hidden', boardTab !== 'brief');
+  }
+
+  function loadRelChecks(version) {
+    try {
+      const raw = localStorage.getItem('whale_rel_checks_' + (version || 'default'));
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveRelChecks(version, set) {
+    try {
+      localStorage.setItem('whale_rel_checks_' + (version || 'default'), JSON.stringify([...set]));
+    } catch {}
   }
 
   function renderBoard(data) {
     if (!data) return;
+    if (data.personas) applyPersonasData(data.personas);
     lastBoardData = data;
     const wb = data.workbench || { decisions: [], tasks: [] };
     const ws = data.workstation || { occupied: [] };
@@ -481,22 +567,28 @@
       }
 
       if (leadItems.length) {
-        const ul = document.createElement('ul');
-        ul.className = 'bf-role-items';
-        ul.style.marginTop = '7px';
+        const list = document.createElement('div');
+        list.className = 'w-sessions';
         for (const it of leadItems.slice(0, 6)) {
-          const li = document.createElement('li');
-          li.className = 'bf-role-item';
-          const d = document.createElement('span');
-          d.className = 'bf-role-dot';
-          d.style.setProperty('--w-dot', LEAD_AGENT.bar);
+          const text = typeof it === 'string' ? it : (it.text || '');
+          const rowItem = document.createElement('div');
+          rowItem.className = 'lead-copy-item';
+          rowItem.title = '点击直接复制续接口令发给星星';
           const txt = document.createElement('span');
-          txt.textContent = typeof it === 'string' ? it : (it.text || '');
-          li.appendChild(d);
-          li.appendChild(txt);
-          ul.appendChild(li);
+          txt.className = 'lead-copy-txt';
+          txt.textContent = text;
+          const badge = document.createElement('span');
+          badge.className = 'w-sess-time';
+          badge.textContent = '点我续接';
+          rowItem.addEventListener('click', (e) => {
+            e.stopPropagation();
+            copyWithFlash(`星星，接着「${text}」继续改：`, badge, '点我续接');
+          });
+          rowItem.appendChild(txt);
+          rowItem.appendChild(badge);
+          list.appendChild(rowItem);
         }
-        drawer.appendChild(ul);
+        drawer.appendChild(list);
       }
 
       card.appendChild(drawer);
@@ -646,7 +738,7 @@
       els.sbWorkerList.appendChild(card);
     }
 
-    // 2. 渲染「待办」标签页
+    // 2. 渲染「待办」标签页（去编号、明晰阶段与推进归属、支持一点即复制）
     const decs = Array.isArray(wb.decisions) ? wb.decisions : [];
     els.sbDecBadge.textContent = String(decs.length);
     els.sbDecBadge.className = 'sb-badge ' + (decs.length ? 'warn' : 'ok');
@@ -662,17 +754,28 @@
     } else {
       for (const d of decs) {
         const row = document.createElement('div');
-        row.className = 'sb-row decision';
+        row.className = 'sb-row decision clickable';
+        row.title = '点击复制拍板口令，直接粘贴到聊天里回复';
+        const hd = document.createElement('div');
+        hd.className = 'sb-dec-hd';
         const t = document.createElement('div');
         t.className = 'sb-dec-title';
-        t.textContent = (d.id ? d.id + ' · ' : '') + (d.title || '');
-        row.appendChild(t);
+        t.textContent = d.title || '';
+        const age = document.createElement('span');
+        age.className = 'sb-age';
+        age.textContent = d.ageText || '点我复制';
+        hd.appendChild(t);
+        hd.appendChild(age);
+        row.appendChild(hd);
         if (d.hint) {
           const h = document.createElement('div');
           h.className = 'sb-dec-hint';
           h.textContent = '推荐：' + d.hint;
           row.appendChild(h);
         }
+        row.addEventListener('click', () => {
+          copyWithFlash(`关于「${d.title}」，我拍板：`, age, d.ageText || '点我复制');
+        });
         els.sbDecList.appendChild(row);
       }
     }
@@ -683,23 +786,141 @@
     if (!tasks.length) {
       const e = document.createElement('div');
       e.className = 'sb-empty';
-      e.textContent = '暂无未关闭任务卡';
+      e.textContent = '暂无挂起的任务卡，真清爽~';
       els.sbTaskList.appendChild(e);
     } else {
-      for (const task of tasks.slice(0, 8)) {
+      for (const task of tasks.slice(0, 10)) {
         const row = document.createElement('div');
-        row.className = 'sb-row sb-task-row';
-        const left = document.createElement('span');
-        left.className = 'sb-task-title';
-        left.textContent = task.title;
-        left.title = task.title;
-        const right = document.createElement('span');
-        right.className = 'sb-task-st';
-        right.textContent = task.status;
-        row.appendChild(left);
-        row.appendChild(right);
+        row.className = 'sb-row sb-task-card clickable';
+        row.title = '点击复制推进口令发给星星';
+        const top = document.createElement('div');
+        top.className = 'sb-task-top';
+        const titleEl = document.createElement('span');
+        titleEl.className = 'sb-task-title';
+        titleEl.textContent = task.title;
+        const stage = document.createElement('span');
+        stage.className = 'sb-stage ' + (task.kind || 'team_auto');
+        stage.textContent = task.status || '团队推进中';
+        top.appendChild(titleEl);
+        top.appendChild(stage);
+
+        const meta = document.createElement('div');
+        meta.className = 'sb-task-meta';
+        const hint = document.createElement('span');
+        hint.textContent = task.nextHint || '';
+        const age = document.createElement('span');
+        age.className = 'sb-age';
+        age.textContent = task.ageText || '';
+        meta.appendChild(hint);
+        meta.appendChild(age);
+
+        row.appendChild(top);
+        row.appendChild(meta);
+        row.addEventListener('click', () => {
+          const cmd = task.kind === 'wait_user'
+            ? `星星，处理一下「${task.title}」：`
+            : `星星，推进一下「${task.title}」：`;
+          copyWithFlash(cmd, age, task.ageText || '');
+        });
         els.sbTaskList.appendChild(row);
       }
+    }
+
+    // 2.5 渲染「发版单」标签页（精简必看项 + 团队俏皮签字把关）
+    const rel = data.releaseManifest || null;
+    const mustList = rel && Array.isArray(rel.mustCheck) ? rel.mustCheck : [];
+    const teamList = rel && Array.isArray(rel.teamVerified) ? rel.teamVerified : [];
+    const relVer = (rel && rel.version) || 'default';
+    const checkedSet = loadRelChecks(relVer);
+    const doneMustCount = mustList.filter((it) => checkedSet.has(it.id)).length;
+    const remainMust = Math.max(0, mustList.length - doneMustCount);
+    const allReady = mustList.length > 0 && remainMust === 0;
+
+    els.sbRelDot.textContent = String(remainMust);
+    els.sbRelDot.classList.toggle('hidden', remainMust === 0);
+
+    els.relBanner.classList.toggle('ready', allReady);
+    els.relBanner.classList.toggle('pending', !allReady);
+    if (!mustList.length) {
+      els.relStatusTitle.textContent = '暂无待发正式清单';
+      els.relStatusSub.textContent = '测试站目前与正式站基本一致~';
+    } else if (allReady) {
+      els.relStatusTitle.textContent = '🟢 发版单全绿，可以发正式啦！';
+      els.relStatusSub.textContent = `你已确认全部 ${mustList.length} 项 · 团队 ${teamList.length} 项也已把关`;
+    } else {
+      els.relStatusTitle.textContent = `🟡 还差 ${remainMust} 项等你点头`;
+      els.relStatusSub.textContent = `其余 ${teamList.length} 项底层优化团队已帮你验完~`;
+    }
+
+    els.relMustBadge.textContent = `${doneMustCount}/${mustList.length}`;
+    els.relMustBadge.className = 'sb-badge ' + (allReady ? 'ok' : 'warn');
+
+    els.relMustList.textContent = '';
+    if (!mustList.length) {
+      const e = document.createElement('div');
+      e.className = 'sb-empty';
+      e.textContent = '目前没有需要你亲自确认的上线项~';
+      els.relMustList.appendChild(e);
+    } else {
+      for (const item of mustList) {
+        const isDone = checkedSet.has(item.id);
+        const card = document.createElement('div');
+        card.className = 'rel-check-card' + (isDone ? ' done' : '');
+        const box = document.createElement('div');
+        box.className = 'rel-box';
+        box.textContent = isDone ? '✓' : '';
+        const body = document.createElement('div');
+        body.className = 'rel-check-body';
+        const title = document.createElement('div');
+        title.className = 'rel-check-title';
+        title.textContent = item.title || '';
+        const hint = document.createElement('div');
+        hint.className = 'rel-check-hint';
+        hint.textContent = item.hint || '';
+        body.appendChild(title);
+        if (item.hint) body.appendChild(hint);
+        card.appendChild(box);
+        card.appendChild(body);
+        card.addEventListener('click', () => {
+          const cur = loadRelChecks(relVer);
+          if (cur.has(item.id)) cur.delete(item.id);
+          else cur.add(item.id);
+          saveRelChecks(relVer, cur);
+          playSfx(cur.has(item.id) ? els.sfxOrb : els.sfxBubbleFlip, 0.45);
+          renderBoard(data);
+        });
+        els.relMustList.appendChild(card);
+      }
+    }
+
+    els.relTeamBadge.textContent = `${teamList.length} 项已验`;
+    els.relTeamChevron.textContent = relTeamExpanded ? '▾' : '▸';
+    els.relTeamList.classList.toggle('hidden', !relTeamExpanded);
+    els.relTeamList.textContent = '';
+    for (let i = 0; i < teamList.length; i += 1) {
+      const tm = teamList[i];
+      const ag = tm.slot === 'lead' ? LEAD_AGENT : (WORKER_BY_SLOT.get(tm.slot) || LEAD_AGENT);
+      const quote = tm.quote || pickPersonaLine(ag.slot, 'verified', {}, `${relVer}:${i}:${ag.slot}`) || `${ag.name}帮你验过啦，稳稳的~`;
+      const row = document.createElement('div');
+      row.className = 'rel-team-item';
+      const av = document.createElement('img');
+      av.className = 'rel-team-av';
+      av.src = ag.avatar;
+      av.alt = ag.name;
+      av.draggable = false;
+      const main = document.createElement('div');
+      main.className = 'rel-team-main';
+      const qEl = document.createElement('div');
+      qEl.className = 'rel-team-quote';
+      qEl.textContent = quote;
+      const tEl = document.createElement('div');
+      tEl.className = 'rel-team-title';
+      tEl.textContent = tm.title || '';
+      main.appendChild(qEl);
+      main.appendChild(tEl);
+      row.appendChild(av);
+      row.appendChild(main);
+      els.relTeamList.appendChild(row);
     }
 
     // 3. 渲染「战报」标签页（按角色分块，去掉 SHA 与代码前缀）
@@ -991,10 +1212,11 @@
         if (elapsed >= STUCK_ALERT_MS && !stuckAlerted.has(slot) && !boardOpen) {
           stuckAlerted.add(slot);
           playSfx(els.sfxBubbleOpen, 0.6);
+          const stuckLine = pickPersonaLine(slot, 'stuck', { task: curItem.task || '当前任务' });
           showNotice({
             tag: slotLabel(slot) + ' 跑了有点久',
             tagTone: 'blocked',
-            text: (curItem.task || '当前任务') + ' 已超过 15 分钟',
+            text: stuckLine || ((curItem.task || '当前任务') + ' 已超过 15 分钟'),
             sub: '要不要回对话看一眼是不是卡住啦？',
             durationMs: 15000,
           });
@@ -1014,10 +1236,13 @@
       const label = finished.length > 1
         ? finished.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + finished.length + ' 位'
         : slotLabel(first.slot);
+      const doneLine = finished.length === 1
+        ? pickPersonaLine(first.slot, 'done', { task: first.task || '任务' })
+        : '';
       showNotice({
         tag: label + ' 搞定啦',
         tagTone: 'done',
-        text: first.task ? '「' + first.task + '」搞定咯~' : label + ' 干完活啦~',
+        text: doneLine || (first.task ? '「' + first.task + '」搞定咯~' : label + ' 干完活啦~'),
         sub: '已经归还工位，可以去验收啦！',
         durationMs: 15000,
       });
@@ -1029,10 +1254,13 @@
       const label = started.length > 1
         ? started.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + started.length + ' 位'
         : slotLabel(first.slot);
+      const startLine = started.length === 1
+        ? pickPersonaLine(first.slot, 'start', { task: first.task || '新任务' })
+        : '';
       showNotice({
         tag: label + ' 开工啦',
         tagTone: 'start',
-        text: first.task ? '正在做：' + first.task : label + ' 领到新任务啦~',
+        text: startLine || (first.task ? '正在做：' + first.task : label + ' 领到新任务啦~'),
         sub: '做好了马上叫你哦~',
         durationMs: 15000,
       });
@@ -1041,6 +1269,7 @@
 
   function applySnapshot(snap) {
     if (!snap) return;
+    if (snap.personas) applyPersonasData(snap.personas);
     lastSnapshot = snap;
 
     const u = snap.usage;
@@ -1158,6 +1387,11 @@
 
   function pickRandomQuote() {
     const pool = IDLE_QUOTES.slice();
+    // 融入人设语料库中星星与 6 位小助手的性格闲聊
+    for (const ag of [LEAD_AGENT, ...WORKERS]) {
+      const idleArr = ag && ag.lines && Array.isArray(ag.lines.idle) ? ag.lines.idle : [];
+      for (const ln of idleArr) pool.push(ln);
+    }
     const ws = lastSnapshot && lastSnapshot.workstation;
     const stats = lastBoardData && lastBoardData.workerStats;
     if (ws && ws.ok) {
@@ -1298,7 +1532,20 @@
 
   els.tabWorkers.addEventListener('click', () => setBoardTab('workers'));
   els.tabTodos.addEventListener('click', () => setBoardTab('todos'));
+  els.tabRelease.addEventListener('click', () => setBoardTab('release'));
   els.tabBrief.addEventListener('click', () => setBoardTab('brief'));
+  if (els.relTeamToggle) {
+    els.relTeamToggle.addEventListener('click', () => {
+      relTeamExpanded = !relTeamExpanded;
+      if (lastBoardData) renderBoard(lastBoardData);
+    });
+  }
+  if (els.btnCopyRelease) {
+    els.btnCopyRelease.addEventListener('click', () => {
+      const cmd = '星星，发版单我确认没问题了，把当前测试站发到正式站吧！';
+      copyWithFlash(cmd, els.btnCopyRelease, '复制发版口令');
+    });
+  }
   els.btnSessionMode.addEventListener('click', () => {
     fullSessionMode = !fullSessionMode;
     if (lastBoardData) renderBoard(lastBoardData);
