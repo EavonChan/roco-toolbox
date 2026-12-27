@@ -74,6 +74,13 @@ export interface SpeciesEntry {
   eggRecommendedNatures?: string[];
 }
 
+/** 一条进化经历（抓包精灵记录 field 70）：何时从哪个物种进化成哪个物种。 */
+export interface PetEvolutionEvent {
+  occurredAt?: string;
+  fromPetName?: string;
+  toPetName?: string;
+}
+
 /** 个体三维的一项：物攻 +8 等（2026-11-22 用户口径）。 */
 export interface IndividualBonus {
   name: string;
@@ -112,9 +119,35 @@ export interface OwnedPet {
    * 留着的作用：以后解码规则改进还能重新解，跨版本合并时也不会被旧客户端抹掉。
    */
   rawFields?: { bytes?: { '14'?: string[] } };
+  /**
+   * 「共同冒险的经历」（2026-12-26）：
+   * 获得时间 / 来源 / 获得时等级 / 地点 / 进化经历，全部来自抓包精灵记录（field 32/67/41/58/70），
+   * 与游戏内精灵详情页「共同冒险的经历」逐只对照过。老备份没有这些字段，一律可选。
+   */
+  obtainedAt?: string;
+  sourceType?: string;
+  sourceTypeId?: number;
+  acquisitionLevel?: number;
+  acquisitionLocationName?: string;
+  acquisitionBallName?: string;
+  /** 野外捕捉时是否有别的玩家一起（field 45 的 bit32；2026-12-26 由「和石岚于圣羽祭台」样本推断） */
+  coCaptured?: boolean;
+  /** 他人世界捕捉时，这只刷新所在世界的主人（field 68 / field 90；如千度月在哈基米世界抓的帽兜娃娃 → "哈基米"） */
+  worldOwnerName?: string;
+  worldOwnerGameId?: number;
+  /** 共同冒险搭档（field 90 的对方玩家：他人世界=世界主人；自己世界=同行玩家） */
+  partnerName?: string;
+  partnerGameId?: number;
+  evolutionEvents?: PetEvolutionEvent[];
   isShiny: boolean;
   /** 炫彩（2026-10-05 直接从导入内容读取：备份 JSON 里同为平铺字段 isColorful，采集器导出就有） */
   isColorful?: boolean;
+  /** 炫彩色卡（2026-12-27）：来自 colorfulProtocol 解码（field mutationType/packedValue → 样式/编号/配色/色卡图） */
+  colorfulParticle?: string;
+  colorfulColorNo?: string;
+  colorfulColor?: string;
+  colorfulCardKey?: string;
+  colorfulCardImage?: string;
   account: string;
   boxGroup?: string; // 如「盒子01」
   boxNumber?: number; // 盒子序号
