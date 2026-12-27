@@ -8,9 +8,13 @@ import {
   isAutoRarePet,
   isPrismBallName,
   isWildSource,
+  listWildShinyCandidates,
   mergeRareEvents,
+  pickedEntryOf,
   worldAccountOf,
 } from './rareCalendar';
+import { rareShinyChainOf, searchRareShinySpecies } from './rareSpeciesSearch';
+import { RARE_SHINY_CHAINS } from '../data/rareShinySpecies';
 
 const pet = (over: Partial<OwnedPet>): OwnedPet => ({
   gameId: 3345,
@@ -85,6 +89,29 @@ describe('rareCalendar 口径', () => {
     expect(ev.time).toBe('18:49:14');
   });
 
+  test('异色候选：野外异色且未自动入历；棱镜球异色带 prismColorful（类别仍只显示异色）', () => {
+    const pureShiny = pet({ captureId: 's1', name: '幽影树', isShiny: true, isColorful: false, sourceTypeId: 1, acquisitionBallName: '失重球', obtainedAt: '2026-10-29T03:03:29.000Z' });
+    const prismShiny = pet({ captureId: 's2', name: '帽兜娃娃', isShiny: true, isColorful: true, sourceTypeId: 2, acquisitionBallName: 'S5赛季棱镜球', obtainedAt: '2026-12-26T11:08:03.000Z' });
+    const autoColorful = pet({ captureId: 'a1', isColorful: true, sourceTypeId: 1, acquisitionBallName: '国王球', obtainedAt: '2026-10-29T13:51:30.000Z' });
+    const list = listWildShinyCandidates([snapshot('千度月', [pureShiny, prismShiny, autoColorful])]);
+    expect(list.map((x) => x.petName).sort()).toEqual(['帽兜娃娃', '幽影树']);
+    const prism = list.find((x) => x.petName === '帽兜娃娃')!;
+    expect(prism.isPrismBall).toBe(true);
+    expect(prism.kind).toBe('异色');
+    expect(prism.prismColorful).toBe(true);
+    expect(list.find((x) => x.petName === '幽影树')?.isPrismBall).toBe(false);
+  });
+
+  test('勾选采集记录 → 合并进日历；同一只重复勾选只算一次', () => {
+    const c = listWildShinyCandidates([
+      snapshot('千度月', [pet({ captureId: 's1', name: '幽影树', isShiny: true, sourceTypeId: 1, acquisitionBallName: '失重球', obtainedAt: '2026-10-29T03:03:29.000Z', acquisitionLevel: 45, nature: '逞强', acquisitionLocationName: '迷雾之森' })]),
+    ])[0];
+    const entry = pickedEntryOf(c, 'picked-1');
+    const events = mergeRareEvents([], [entry, { ...entry, id: 'picked-2' }]);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ origin: 'picked', account: '千度月', petName: '幽影树', kind: '异色', date: '2026-10-29', time: '11:03:29', level: 45, nature: '逞强' });
+  });
+
   test('手动添加：北京日期 + 可选时间 → ISO；缺省时间按 00:00', () => {
     expect(beijingToIso('2026-12-26', '19:08')).toBe('2026-12-26T11:08:00.000Z');
     expect(beijingToIso('2026-12-26')).toBe('2026-12-25T16:00:00.000Z');
@@ -130,11 +157,31 @@ describe('rareCalendar 口径', () => {
     expect(ev.catcher).toBe('千度月');
     expect(ev.date).toBe('2026-12-26');
     expect(ev.time).toBe('19:08:03');
-    // 手动记录也可以挂世界主人 + 捕捉者（例如玩家确认的他人世界异色）
-    const entry = { id: 'manual:1', account: '哈基米', catcher: '千度月', petName: '帽兜娃娃', occurredAt: '2026-12-26T11:08:03.000Z', prismColorful: true };
+    // 异色候选：归属账号 = 世界主人，保留捕捉者；棱镜球异色带 prismColorful
+    const [cand] = listWildShinyCandidates([snapshot('千度月', [cap])]);
+    expect(cand).toMatchObject({ account: '哈基米', catcher: '千度月', petName: '帽兜娃娃', kind: '异色', prismColorful: true, isPrismBall: true });
+    const entry = pickedEntryOf(cand, 'picked:1');
     const merged = mergeRareEvents([snapshot('千度月', [cap])], [entry]);
-    expect(merged.find((e) => e.id === 'manual:1')).toMatchObject({ account: '哈基米', catcher: '千度月', kind: '异色', prismColorful: true });
-    // 采集记录里的野外异色不会自动列进日历（刷取不算；只保留玩家自己手动加的记录）
+    expect(merged.find((e) => e.id === 'picked:1')).toMatchObject({ account: '哈基米', catcher: '千度月', kind: '异色', prismColorful: true });
+    // 异色不自动入历（未勾选时只剩自动炫彩，此处 0 条）
     expect(mergeRareEvents([snapshot('千度月', [cap])], [])).toEqual([]);
+  });
+
+  test('异色名单搜索：只收官方五季 91 链；「毛豆」同音错字能识别到「帽兜娃娃」并给出整条进化链', () => {
+    expect(RARE_SHINY_CHAINS).toHaveLength(91);
+    expect(RARE_SHINY_CHAINS.flatMap((c) => c.members)).toHaveLength(214);
+    const hits = searchRareShinySpecies('毛豆');
+    expect(hits.length).toBeGreaterThan(0);
+    const cap = hits.find((h) => h.chain.members.some((m) => m.name === '帽兜娃娃'));
+    expect(cap).toBeTruthy();
+    expect(cap!.chain.officialName).toBe('大耳帽兜');
+    expect(cap!.chain.members.map((m) => m.name)).toEqual(['大耳帽兜', '帽兜娃娃', '雪影娃娃', '雪影冰灵']);
+    expect(rareShinyChainOf(3122)?.officialName).toBe('大耳帽兜');
+    // 拼音全拼 / 首字母也能搜
+    expect(searchRareShinySpecies('maodou').some((h) => h.chain.officialName === '大耳帽兜')).toBe(true);
+    expect(searchRareShinySpecies('md')[0]?.chain.members.some((m) => m.name === '帽兜娃娃')).toBe(true);
+    // 不在官方名单里的精灵搜不到（不会把「无异色」的精灵列进来）
+    expect(searchRareShinySpecies('喷火龙')).toEqual([]);
+    expect(searchRareShinySpecies('皮卡丘')).toEqual([]);
   });
 });
