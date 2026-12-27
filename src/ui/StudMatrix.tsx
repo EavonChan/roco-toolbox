@@ -619,7 +619,7 @@ function PickerSheet({
                     <span className="block text-[10px] text-slate-500">
                       {pet.account} · {pet.weightPercent != null ? `${pet.weightPercent.toFixed(2)}%` : '—'}
                       {' · '}
-                      {pet.voiceDb}dB
+                      {pet.voiceDb != null ? `${pet.voiceDb}dB` : '—'}
                     </span>
                   </span>
                   {selected ? <span className="text-[10px] text-emerald-700">当前</span> : null}

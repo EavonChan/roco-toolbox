@@ -14,6 +14,15 @@ describe('petAvatarUrl', () => {
     );
   });
 
+  test('加油海葵（3659）普通/异色地址均按形态 gameId 拼', () => {
+    expect(petAvatarUrl(3659)).toBe(
+      'https://game.gtimg.cn/images/rocom/rocodata/jingling/3659/icon.png',
+    );
+    expect(petAvatarUrl(3659, 'shiny')).toBe(
+      'https://game.gtimg.cn/images/rocom/rocodata/jingling/3659/icon_yise.png',
+    );
+  });
+
   test('非法或缺失的 gameId 返回 null', () => {
     expect(petAvatarUrl(undefined)).toBeNull();
     expect(petAvatarUrl(null)).toBeNull();

@@ -230,7 +230,7 @@ const toNestPet = (
   account: pet.account,
   gender: pet.gender === '公' ? '公' : '母',
   nature: pet.nature,
-  voiceDb: pet.voiceDb,
+  voiceDb: pet.voiceDb ?? 0,
   medalBody: pet.medalBody,
   heightPercent: pet.heightPercent ?? null,
   weightPercent: pet.weightPercent ?? null,

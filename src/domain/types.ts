@@ -98,7 +98,8 @@ export interface OwnedPet {
   captureId?: string;
   gender: '公' | '母' | '未知';
   nature: string;
-  voiceDb: number;
+  /** 分贝；远程住户缺声音时为 null（不伪造 0dB），本机快照始终有数字。 */
+  voiceDb: number | null;
   medalBody: string; // '大块头' | '小不点' | ''
   weightPercent?: number; // 体重在该物种内的百分位（0~100），判断"到底有多大"
   /**

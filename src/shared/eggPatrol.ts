@@ -31,8 +31,10 @@ export interface PatrolParent {
   heightCm: number | null;
   /** 亲本所在小窝的家具配置 id：1001072 = 学院小窝（绿窝）。 */
   nestConfigId?: number | null;
-  /** 亲本变异名：普通 / 异色 / 炫彩…（没给就没有这个字段）。 */
+  /** 亲本变异名：普通 / 异色 / 炫彩…（没给时可由 mutation_type 推导）。 */
   mutationName?: string;
+  /** 亲本变异类型位掩码（1 = 异色，8 = 炫彩）；用于 name 为空时兜底。 */
+  mutationType?: number | null;
   /** 个体三维（home/info 的 talent_add_value 补齐；最多三项，缺失就没有这个字段）。 */
   individualBonuses?: { name: string; value: number }[];
 }
@@ -89,8 +91,33 @@ function optionalNumber(value: unknown): number | null {
 function optionalInteger(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) ? value : null;
 }
-function optionalMutationName(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+const MUTATION_TYPE_SHINY = 1;
+const MUTATION_TYPE_COLORFUL = 8;
+
+export function mutationTypeOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : null;
+}
+
+/**
+ * 变异名解析：`mutation_name` 非空时原样（去首尾空白）优先；
+ * 名称为空/缺失时按 `mutation_type` 位掩码兜底（1 = 异色，8 = 炫彩，9 = 异色炫彩）。
+ */
+export function mutationNameFrom(name: unknown, type: unknown): string | undefined {
+  const text = typeof name === 'string' ? name.trim() : '';
+  if (text) return text;
+  const bits = typeof type === 'number' && Number.isSafeInteger(type) ? type : 0;
+  const shiny = (bits & MUTATION_TYPE_SHINY) !== 0;
+  const colorful = (bits & MUTATION_TYPE_COLORFUL) !== 0;
+  if (shiny && colorful) return '异色炫彩';
+  if (shiny) return '异色';
+  if (colorful) return '炫彩';
+  return undefined;
+}
+
+/** 异色判定：变异名包含「异色」或 mutation_type 带 bit1；普通 / 炫彩不算。 */
+export function isShinyMutation(name: string | undefined, type?: number | null): boolean {
+  if ((name ?? '').trim().includes('异色')) return true;
+  return typeof type === 'number' && Number.isSafeInteger(type) && (type & MUTATION_TYPE_SHINY) !== 0;
 }
 function optionalNest(value: ObjectValue): string | null {
   const exact = value.furniture_guid_exact;
@@ -114,7 +141,8 @@ function nestConfigIdOf(raw: ObjectValue): number | null {
 function parent(value: unknown): PatrolParent {
   const raw = object(value);
   const nestId = optionalNest(raw);
-  const mutationName = optionalMutationName(raw.mutation_name);
+  const mutationType = mutationTypeOf(raw.mutation_type);
+  const mutationName = mutationNameFrom(raw.mutation_name, mutationType);
   return {
     petId: exactId(raw.pet_gid),
     nestId,
@@ -125,6 +153,7 @@ function parent(value: unknown): PatrolParent {
     heightCm: null,
     nestConfigId: nestConfigIdOf(raw),
     ...(mutationName === undefined ? {} : { mutationName }),
+    ...(mutationType === null ? {} : { mutationType }),
     ...(nestId === null && typeof raw.furniture_guid === 'number' && Number.isFinite(raw.furniture_guid)
       ? { roundedNestId: raw.furniture_guid } : {}),
   };
@@ -146,7 +175,7 @@ export function parsePatrolScene(raw: unknown, now: number): PatrolScene {
       !Number.isFinite(now) || now <= 0) throw new Error('家园场景尚未完整');
   const weightByPetId = new Map<string, number>();
   const heightByPetId = new Map<string, number>();
-  const mutationByPetId = new Map<string, string>();
+  const mutationByPetId = new Map<string, { name?: string; type?: number | null }>();
   if (Array.isArray(scene.home_pets)) {
     for (const value of scene.home_pets) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
@@ -161,17 +190,26 @@ export function parsePatrolScene(raw: unknown, now: number): PatrolScene {
       if (grams !== null && grams > 0) weightByPetId.set(petId, grams / 1000);
       const height = optionalNumber(pet.height);
       if (height !== null && height > 0) heightByPetId.set(petId, height);
-      const mutationName = optionalMutationName(pet.mutation_name);
-      if (mutationName !== undefined) mutationByPetId.set(petId, mutationName);
+      const mutationType = mutationTypeOf(pet.mutation_type);
+      const mutationName = mutationNameFrom(pet.mutation_name, mutationType);
+      if (mutationName !== undefined || mutationType !== null) {
+        mutationByPetId.set(petId, {
+          ...(mutationName === undefined ? {} : { name: mutationName }),
+          ...(mutationType === null ? {} : { type: mutationType }),
+        });
+      }
     }
   }
   /** 补齐只在 home_pets 里的字段；亲本自身已带的 mutation_name 优先，不被 home_pets 覆盖。 */
   const withHomePetDetails = (value: PatrolParent): PatrolParent => {
     value.weightKg = weightByPetId.get(value.petId) ?? null;
     value.heightCm = heightByPetId.get(value.petId) ?? null;
-    if (value.mutationName === undefined) {
-      const mutationName = mutationByPetId.get(value.petId);
-      if (mutationName !== undefined) value.mutationName = mutationName;
+    const homeMutation = mutationByPetId.get(value.petId);
+    if (value.mutationName === undefined && homeMutation?.name !== undefined) {
+      value.mutationName = homeMutation.name;
+    }
+    if ((value.mutationType === undefined || value.mutationType === null) && homeMutation?.type != null) {
+      value.mutationType = homeMutation.type;
     }
     return value;
   };
@@ -187,12 +225,13 @@ export function parsePatrolScene(raw: unknown, now: number): PatrolScene {
     for (const value of mother ? [mother, ...fathers] : fathers) {
       withHomePetDetails(value);
     }
+    const eggMutationType = optionalInteger(rawEgg.mutation_type);
     return {
       actorId, nestId, mother, fathers,
       biologicalParentageConfirmed: rawEgg.biological_parentage_confirmed === true,
       nestConfigId: optionalInteger(rawEgg.nest_furniture_config_id),
-      mutationName: typeof rawEgg.mutation_name === 'string' ? rawEgg.mutation_name : '',
-      mutationType: optionalInteger(rawEgg.mutation_type),
+      mutationName: mutationNameFrom(rawEgg.mutation_name, eggMutationType) ?? '',
+      mutationType: eggMutationType,
     };
   });
   if (new Set(eggs.map(egg => egg.actorId)).size !== eggs.length) throw new Error('蛋实例重复');

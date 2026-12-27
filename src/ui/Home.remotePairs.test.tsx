@@ -343,3 +343,86 @@ describe('HomeLand 远程-only 住户异色（mutation_name → synthetic isShin
     expect(within(dialogCards[0]).getByTestId('breed-pet-stat-2')).toHaveTextContent('魔防+7');
   });
 });
+
+describe('远程家园「加油海葵」（gameId 3659）异色头像与三维', () => {
+  const haixiRemote = (): RemoteHomePairs => ({
+    uid: '151910',
+    accountName: '测试甲',
+    capturedAt: '2026-12-19T12:00:00.000Z',
+    source: 'patrol',
+    pairs: [{
+      mother: {
+        petId: 'rc-haixi',
+        nestId: 'nest-haixi',
+        speciesGameId: 3659,
+        natureId: 2,
+        voiceDb: null,
+        weightKg: 3.5,
+        heightCm: 40,
+        nestConfigId: 1001071,
+        mutationName: '异色',
+        mutationType: 1,
+        individualBonuses: [
+          { name: '生命', value: 10 },
+          { name: '物防', value: 9 },
+          { name: '魔防', value: 7 },
+        ],
+      },
+      fathers: [{
+        petId: 'rc-stud',
+        nestId: 'nest-stud',
+        speciesGameId: 3215,
+        natureId: 2,
+        voiceDb: 100,
+        weightKg: 87,
+        heightCm: 150,
+        nestConfigId: 1001071,
+        mutationName: '普通',
+      }],
+    }],
+    sceneEggs: [],
+  });
+
+  test('远程-only 且无 voice：仍显示 3659 异色头像与真实三维（不因缺声音丢整只）', () => {
+    saveHomeView('nests');
+    h.snapshots = [];
+    h.remotes = [haixiRemote()];
+    render(<HomeLand />);
+
+    const card = screen.getByTestId('home-pair-card');
+    const femaleCard = within(within(card).getByTestId('home-pair-females')).getByTestId('breed-pet-card');
+    expect(avatarSrcOf(femaleCard)).toBe(avatarUrl(3659, true));
+    expect(within(femaleCard).getByText('加油海葵')).toBeTruthy();
+    expect(within(femaleCard).getByTestId('breed-pet-stat-0')).toHaveTextContent('生命+10');
+    expect(within(femaleCard).getByTestId('breed-pet-stat-1')).toHaveTextContent('物防+9');
+    expect(within(femaleCard).getByTestId('breed-pet-stat-2')).toHaveTextContent('魔防+7');
+  });
+
+  test('本机旧快照同 actorId 缺异色/三维：远程新数据补齐到结果，头像与三维都正确', () => {
+    saveHomeView('nests');
+    const local = localSnapshot('2026-12-19T11:00:00.000Z');
+    h.snapshots = [{
+      ...local,
+      pets: [{
+        gameId: 3659,
+        name: '加油海葵',
+        captureId: 'capture_151910_rc-haixi',
+        gender: '母',
+        nature: '固执',
+        voiceDb: 100,
+        medalBody: '',
+        isShiny: false,
+        account: '测试甲',
+      }],
+    }];
+    h.remotes = [haixiRemote()];
+    render(<HomeLand />);
+
+    const card = screen.getByTestId('home-pair-card');
+    const femaleCard = within(within(card).getByTestId('home-pair-females')).getByTestId('breed-pet-card');
+    expect(avatarSrcOf(femaleCard)).toBe(avatarUrl(3659, true));
+    expect(within(femaleCard).getByTestId('breed-pet-stat-0')).toHaveTextContent('生命+10');
+    expect(within(femaleCard).getByTestId('breed-pet-stat-1')).toHaveTextContent('物防+9');
+    expect(within(femaleCard).getByTestId('breed-pet-stat-2')).toHaveTextContent('魔防+7');
+  });
+});

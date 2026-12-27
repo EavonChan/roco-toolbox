@@ -90,7 +90,7 @@ export function isQualifiedMother(
     if (!grade || !criteria.grades.includes(grade)) return false;
   } else {
     if (!matchesMotherBody(pet, criteria.bodies)) return false;
-    if (criteria.voices.length > 0 && !matchesMotherVoice(pet.voiceDb, criteria.voices)) return false;
+    if (criteria.voices.length > 0 && (pet.voiceDb == null || !matchesMotherVoice(pet.voiceDb, criteria.voices))) return false;
   }
   if (criteria.recommendedNatures) {
     const allowed = naturesOf ? naturesOf(pet.gameId) : [];

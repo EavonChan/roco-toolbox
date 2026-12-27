@@ -6,6 +6,7 @@ import type { HomeEgg, HomeNest, HomePair, HomeResident, HomeSnapshot, OwnedPet 
 import {
   ACADEMY_NEST_CONFIG_ID,
   ORDINARY_NEST_CONFIG_ID,
+  isShinyMutation,
   type PatrolParent,
 } from '../shared/eggPatrol';
 import type { RemoteHomePairs } from '../shared/homePairs';
@@ -19,9 +20,19 @@ const actorIdOfPet = (pet: OwnedPet): string | null => {
   return index < 0 ? null : pet.captureId.slice(index + 1);
 };
 
-/** 与 eggPatrolStock.mutationKindOf 的异色口径一致：去空白后包含「异色」才算异色（普通/炫彩不算）。 */
-const isShinyMutationName = (name: string | undefined): boolean =>
-  (name ?? '').trim().includes('异色');
+const finiteVoiceDb = (value: number | null | undefined): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+const speciesGameIdOf = (
+  parent: PatrolParent,
+  localResident: HomeResident | undefined,
+): number => {
+  if (typeof parent.speciesGameId === 'number' && Number.isSafeInteger(parent.speciesGameId) && parent.speciesGameId > 0) {
+    return parent.speciesGameId;
+  }
+  const localId = Number(localResident?.baseId);
+  return Number.isSafeInteger(localId) && localId > 0 ? localId : 0;
+};
 
 const nestTypeOf = (configId: number | null | undefined): 'academy' | 'ordinary' | null => {
   if (configId === ACADEMY_NEST_CONFIG_ID) return 'academy';
@@ -64,10 +75,9 @@ const syntheticPetOf = (
   accountName: string,
   localResident: HomeResident | undefined,
 ): OwnedPet | null => {
-  // OwnedPet.voiceDb 是必填 number；rc 没给声音时不造 0dB 假数据，只在卡片上保留已有的住户/性格信息。
-  if (typeof parent.voiceDb !== 'number' || !Number.isFinite(parent.voiceDb)) return null;
-  const gameId = parent.speciesGameId ?? 0;
-  const entry = speciesByGameId.get(gameId);
+  // 缺声音时不再整只丢弃：异色 / 个体三维仍要照常显示，声音留 null（不伪造 0dB）。
+  const gameId = speciesGameIdOf(parent, localResident);
+  const entry = gameId > 0 ? speciesByGameId.get(gameId) : undefined;
   const speciesName = speciesDisplayName(entry, '');
   const individualBonuses = sanitizeIndividualBonuses(parent.individualBonuses);
   return {
@@ -76,7 +86,7 @@ const syntheticPetOf = (
     captureId: `capture_rc_${parent.petId}`,
     gender: role === 'mother' ? '母' : '公',
     nature: natureNameById.get(parent.natureId ?? -1) ?? localResident?.nature ?? '',
-    voiceDb: parent.voiceDb,
+    voiceDb: finiteVoiceDb(parent.voiceDb),
     medalBody: entry ? bodyMedalOf(entry.bodySize, parent.weightKg) : '',
     weightPercent: entry && parent.weightKg != null
       ? weightPercentOf(entry.bodySize, parent.weightKg)
@@ -84,9 +94,24 @@ const syntheticPetOf = (
     heightPercent: entry && parent.heightCm != null
       ? heightPercentOf(entry.heightSize, parent.heightCm) ?? undefined
       : undefined,
-    isShiny: isShinyMutationName(parent.mutationName),
+    isShiny: isShinyMutation(parent.mutationName, parent.mutationType),
     account: accountName,
     ...(individualBonuses ? { individualBonuses } : {}),
+  };
+};
+
+/** 远程 parent 比本机旧快照新：把异色（true 优先）与缺失的三维补进本机个体，不丢本机已有有效三维。 */
+const mergeLocalPetWithParent = (localPet: OwnedPet, parent: PatrolParent): OwnedPet => {
+  const localBonuses = sanitizeIndividualBonuses(localPet.individualBonuses);
+  const bonuses = localBonuses ?? sanitizeIndividualBonuses(parent.individualBonuses);
+  const remoteGameId = typeof parent.speciesGameId === 'number' && Number.isSafeInteger(parent.speciesGameId)
+    && parent.speciesGameId > 0 ? parent.speciesGameId : localPet.gameId;
+  const { individualBonuses: _ignored, ...rest } = localPet;
+  return {
+    ...rest,
+    gameId: remoteGameId > 0 ? remoteGameId : localPet.gameId,
+    isShiny: localPet.isShiny === true || isShinyMutation(parent.mutationName, parent.mutationType),
+    ...(bonuses ? { individualBonuses: bonuses } : {}),
   };
 };
 
@@ -101,9 +126,13 @@ export function buildRemoteHome(
   local?: AccountSnapshot,
 ): RemoteHomeBuild {
   const localHome = local?.home;
-  const localResidents = new Map(
-    (localHome?.residents ?? []).map((resident) => [resident.actorId, resident]),
-  );
+  const localResidents = new Map<string, HomeResident>();
+  for (const resident of localHome?.residents ?? []) {
+    if (resident.actorId) localResidents.set(resident.actorId, resident);
+    if (resident.instanceId && !localResidents.has(resident.instanceId)) {
+      localResidents.set(resident.instanceId, resident);
+    }
+  }
   const localPets = local?.pets ?? [];
   const localPetsByActor = new Map<string, OwnedPet>();
   for (const pet of localPets) {
@@ -114,7 +143,22 @@ export function buildRemoteHome(
   const parents = new Map<string, { parent: PatrolParent; role: 'mother' | 'father' }>();
   const register = (parent: PatrolParent | null | undefined, role: 'mother' | 'father'): void => {
     if (!parent || typeof parent.petId !== 'string' || !parent.petId) return;
-    if (!parents.has(parent.petId)) parents.set(parent.petId, { parent, role });
+    const existing = parents.get(parent.petId);
+    if (!existing) {
+      parents.set(parent.petId, { parent, role });
+      return;
+    }
+    // 同一只亲本在多组出现：把后出现的有效变异 / 三维补进先出现的那份，避免先注册的残缺对象丢掉信息。
+    const merged: PatrolParent = { ...existing.parent };
+    if (merged.mutationName === undefined && parent.mutationName !== undefined) merged.mutationName = parent.mutationName;
+    if (merged.mutationType == null && parent.mutationType != null) merged.mutationType = parent.mutationType;
+    if (merged.speciesGameId == null && parent.speciesGameId != null) merged.speciesGameId = parent.speciesGameId;
+    const existingBonuses = sanitizeIndividualBonuses(merged.individualBonuses);
+    if (!existingBonuses) {
+      const incomingBonuses = sanitizeIndividualBonuses(parent.individualBonuses);
+      if (incomingBonuses) merged.individualBonuses = incomingBonuses;
+    }
+    parents.set(parent.petId, { ...existing, parent: merged });
   };
   const remotePairs = Array.isArray(remote.pairs) ? remote.pairs : [];
   for (const pair of remotePairs) {
@@ -126,16 +170,18 @@ export function buildRemoteHome(
   const residents: HomeResident[] = [];
   const nests = new Map<string, HomeNest>();
   const syntheticPets: OwnedPet[] = [];
+  const localPetOverrides = new Map<string, OwnedPet>();
   for (const { parent, role } of parents.values()) {
     const localResident = localResidents.get(parent.petId);
     const localPet = localPetsByActor.get(parent.petId);
-    const entry = parent.speciesGameId != null ? speciesByGameId.get(parent.speciesGameId) : undefined;
+    const speciesGameId = speciesGameIdOf(parent, localResident);
+    const entry = speciesGameId > 0 ? speciesByGameId.get(speciesGameId) : undefined;
     const speciesName = speciesDisplayName(entry, '');
     const nest = remoteNestOf(parent, localResident);
     const resident: HomeResident = {
       instanceId: parent.petId,
-      baseId: parent.speciesGameId != null
-        ? String(parent.speciesGameId)
+      baseId: speciesGameId > 0
+        ? String(speciesGameId)
         : localResident?.baseId ?? '',
       confId: parent.speciesGameId ?? localResident?.confId,
       furnitureGuid: parent.nestId ?? localResident?.furnitureGuid ?? '',
@@ -163,7 +209,9 @@ export function buildRemoteHome(
       nests.set(nest.furnitureGuid, existing);
     }
 
-    if (!localPet) {
+    if (localPet) {
+      localPetOverrides.set(parent.petId, mergeLocalPetWithParent(localPet, parent));
+    } else {
       const synthetic = syntheticPetOf(parent, role, remote.accountName, localResident);
       if (synthetic) syntheticPets.push(synthetic);
     }
@@ -195,7 +243,11 @@ export function buildRemoteHome(
     snapshotKind: 'full',
     source: remote.source,
   };
-  return { home, pets: [...localPets, ...syntheticPets] };
+  const mergedLocalPets = localPets.map((pet) => {
+    const actorId = actorIdOfPet(pet);
+    return actorId ? localPetOverrides.get(actorId) ?? pet : pet;
+  });
+  return { home, pets: [...mergedLocalPets, ...syntheticPets] };
 }
 
 /**

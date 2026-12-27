@@ -66,7 +66,7 @@ const bodyMatchesCriteria = (pet: OwnedPet, body: string): boolean => {
  * 婉转声漏了 ≤100 上界，后续改口径必然漏改）。
  */
 const matchesDemandVoice = (pet: OwnedPet, voice: string): boolean =>
-  !voice || matchesVoiceOption(pet.voiceDb, voice);
+  !voice || (pet.voiceDb != null && matchesVoiceOption(pet.voiceDb, voice));
 
 /**
  * 亲本是否满足需求里选的体型 / 声音。

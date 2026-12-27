@@ -130,6 +130,53 @@ describe('parseHomeInfo：home/info → 按 pet_gid 精确索引的三维/变异
     expect(index.has('')).toBe(false);
   });
 
+  test('mutation_name 为空/缺失时按 mutation_type 兜底：1=异色 / 8=炫彩 / 9=异色炫彩', () => {
+    const index = parseHomeInfo(homeInfo([
+      homeInfoPet('401', { hp: { talent_add_value: 10 } }, { mutation_name: '', mutation_type: 1 }),
+      homeInfoPet('402', { hp: { talent_add_value: 9 } }, { mutation_name: '   ', mutation_type: 8 }),
+      homeInfoPet('403', { hp: { talent_add_value: 8 } }, { mutation_type: 9 }),
+      homeInfoPet('404', { hp: { talent_add_value: 7 } }, { mutation_name: '异色', mutation_type: 8 }),
+    ]));
+    expect(index.get('401')).toMatchObject({ mutationName: '异色', mutationType: 1 });
+    expect(index.get('402')).toMatchObject({ mutationName: '炫彩', mutationType: 8 });
+    expect(index.get('403')).toMatchObject({ mutationName: '异色炫彩', mutationType: 9 });
+    expect(index.get('404')).toMatchObject({ mutationName: '异色', mutationType: 8 });
+  });
+
+  test('兼容 home_pets 条目省略 home_pet_info / display_info 壳、mutation 字段放在内层', () => {
+    const index = parseHomeInfo({
+      code: 0,
+      data: {
+        home_info: {
+          friend_cell_home_brief_info: {
+            home_pets: [
+              {
+                pet_gid: '405',
+                mutation_name: '',
+                mutation_type: 1,
+                attribute_info: { speed: { talent: 6 } },
+              },
+              {
+                home_pet_info: { pet_gid: '406', mutation_name: '普通', mutation_type: 0 },
+                display_info: { attribute_info: { defense: { talent_add_value: 5 } } },
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(index.get('405')).toMatchObject({
+      mutationName: '异色',
+      mutationType: 1,
+      individualBonuses: [{ name: '速度', value: 6 }],
+    });
+    expect(index.get('406')).toMatchObject({
+      mutationName: '普通',
+      mutationType: 0,
+      individualBonuses: [{ name: '物防', value: 5 }],
+    });
+  });
+
   test('坏根形状 / 非 0 code / 缺 home_pets 都是空索引；兼容 friend_home_brief_info.home_pets', () => {
     expect(parseHomeInfo(null).size).toBe(0);
     expect(parseHomeInfo([]).size).toBe(0);
@@ -187,6 +234,18 @@ describe('home/info → PatrolScene parents：只按 petId 精确贴、mutation 
     ]);
     expect(scene.eggs[0].fathers[0].mutationName).toBe('异色');
   });
+
+  test('parent 只有 mutation_type（名称为空）时贴入解析后的异色名与 mutationType', () => {
+    const scene = mkScene();
+    const mother = scene.pairs[0].mother;
+    delete mother.mutationName;
+    delete mother.mutationType;
+    const index = parseHomeInfo(homeInfo([
+      homeInfoPet('mother', { hp: { talent_add_value: 10 } }, { mutation_name: '', mutation_type: 1 }),
+    ]));
+    applyHomeInfoToScene(scene, index);
+    expect(mother).toMatchObject({ mutationName: '异色', mutationType: 1 });
+  });
 });
 
 describe('旧 scene_json 合并（临时 home/info 失败 / rc 覆盖时保留三维）', () => {
@@ -198,6 +257,7 @@ describe('旧 scene_json 合并（临时 home/info 失败 / rc 覆盖时保留�
           petId: 'mother',
           individualBonuses: [{ name: '生命', value: 10 }, { name: '物攻', value: 0 }, { name: '不存在', value: 5 }],
           mutationName: '异色',
+          mutationType: 1,
         },
         fathers: [
           { petId: 'father', individualBonuses: [{ name: '速度', value: 8 }], mutationName: '   ' },
@@ -213,6 +273,7 @@ describe('旧 scene_json 合并（临时 home/info 失败 / rc 覆盖时保留�
 
     expect(scene.pairs[0].mother.individualBonuses).toEqual([{ name: '生命', value: 1 }]);
     expect(scene.pairs[0].mother.mutationName).toBe('普通');
+    expect(scene.pairs[0].mother.mutationType).toBe(1);
     expect(scene.pairs[0].fathers[0].individualBonuses).toEqual([{ name: '速度', value: 8 }]);
     expect(scene.pairs[0].fathers[0].mutationName).toBeUndefined();
     expect(scene.eggs[0].mother!.individualBonuses).toEqual([{ name: '魔攻', value: 4 }]);

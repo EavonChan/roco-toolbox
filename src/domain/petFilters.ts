@@ -151,7 +151,7 @@ export function betterMotherClass(
 /** 档位判定，与性别无关。不够档返回 null；`mode` 决定阈值（100 / 96）。 */
 export function classifyGrade(pet: OwnedPet, mode: TargetMode): PetGrade | null {
   const threshold = mode === 'perfect' ? PERFECT_DB : MEDAL_DB;
-  if (Math.abs(pet.voiceDb) < threshold) return null;
+  if (pet.voiceDb == null || Math.abs(pet.voiceDb) < threshold) return null;
   // 体型：奖牌（体重 98% / 2%）优先；无奖牌时身高 100% / 0% 等效大块头 / 小不点（孵蛋口径）。
   const body = breedingBodyGradeOf(pet);
   const big = body === BIG_BODY;
@@ -259,13 +259,13 @@ export function buildTagIndex(
     if (heightExtreme === BIG_BODY) addTag('body:满身高', 'body', '满身高', i);
     else if (heightExtreme === SMALL_BODY) addTag('body:零身高', 'body', '零身高', i);
 
-    if (matchesVoiceOption(pet.voiceDb, '婉转声')) {
+    if (pet.voiceDb != null && matchesVoiceOption(pet.voiceDb, '婉转声')) {
       addTag('voice:婉转声', 'voice', '婉转声', i);
     }
     // 满分按方向拆开（2026-10-04 用户拍板）：+100 / -100；粗嗓门 = 负向低音（≤-96，2026-10-05 修正过宽）
-    if (matchesVoiceOption(pet.voiceDb, '+100')) addTag('voice:+100', 'voice', '+100', i);
-    if (matchesVoiceOption(pet.voiceDb, '-100')) addTag('voice:-100', 'voice', '-100', i);
-    if (matchesVoiceOption(pet.voiceDb, '粗嗓门')) addTag('voice:粗嗓门', 'voice', '粗嗓门', i);
+    if (pet.voiceDb != null && matchesVoiceOption(pet.voiceDb, '+100')) addTag('voice:+100', 'voice', '+100', i);
+    if (pet.voiceDb != null && matchesVoiceOption(pet.voiceDb, '-100')) addTag('voice:-100', 'voice', '-100', i);
+    if (pet.voiceDb != null && matchesVoiceOption(pet.voiceDb, '粗嗓门')) addTag('voice:粗嗓门', 'voice', '粗嗓门', i);
 
     // 性别「未知」不再生成标签（2026-10-04 用户拍板去掉）
     if (pet.gender !== '未知') addTag(`gender:${pet.gender}`, 'gender', pet.gender, i);
