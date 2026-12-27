@@ -378,4 +378,41 @@ describe('卖家货架 v4 升级 · 挂单类型 / 说明 / 成交参考 / 可�
       skipRefresh: true,
     });
   });
+
+  test('批量上架逐颗实时反馈：第一颗成功立即展示，第二颗仍排队中', async () => {
+    let resolveSecond: () => void = () => {};
+    const second = new Promise<void>((resolve) => {
+      resolveSecond = resolve;
+    });
+    const actions = makeActions();
+    actions.list.mockImplementation(async (egg) => {
+      if (egg.id === 'w2') await second;
+    });
+    renderShelf(fixture(), actions);
+
+    fireEvent.click(screen.getByTestId('shelf-tab-warehouse'));
+    fireEvent.click(screen.getByTestId('warehouse-check-w1'));
+    fireEvent.click(screen.getByTestId('warehouse-check-w2'));
+    fireEvent.click(screen.getByTestId('warehouse-batch-button'));
+    fireEvent.click(screen.getByTestId('price-quick-45'));
+    fireEvent.click(screen.getByTestId('price-confirm'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('price-result-w1')).toHaveAttribute('data-status', 'success'),
+    );
+    expect(screen.getByTestId('price-result-w1')).toHaveTextContent('已上架 ✓（售价 45 分）');
+    expect(screen.getByTestId('price-result-w2')).toHaveAttribute('data-status', 'pending');
+    expect(screen.getByTestId('price-result-w2')).toHaveTextContent('排队上架中…');
+    expect(screen.getByTestId('batch-progress-text')).toHaveTextContent(
+      '正在上架：已成功 1 颗 · 失败 0 颗 / 共 2 颗',
+    );
+    // 乐观在售：刚成功的 w1 立刻离开备货并计入在售，不等整批结束。
+    expect(screen.queryByTestId('warehouse-row-w1')).toBeNull();
+    expect(screen.getByTestId('shelf-tab-onsale-count')).toHaveTextContent('4');
+
+    resolveSecond();
+    await waitFor(() => expect(screen.queryByTestId('price-sheet')).toBeNull());
+    expect(actions.list).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('status')).toHaveTextContent('已上架 2 颗，售价 45 分');
+  });
 });

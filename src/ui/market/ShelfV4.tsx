@@ -64,8 +64,9 @@ interface SheetState {
   note: string;
 }
 
-/** 逐颗上架结果四态（T-20261224-01，已确认 Q-A = A1）。 */
+/** 逐颗上架结果四态（T-20261224-01，已确认 Q-A = A1）；pending 仅用于批量提交中的实时排队态。 */
 type ShelfListStatus = 'success' | 'failed' | 'unverified' | 'untried';
+type ShelfListDisplayStatus = ShelfListStatus | 'pending';
 
 interface ShelfListResult {
   eggId: string;
@@ -74,18 +75,31 @@ interface ShelfListResult {
   message: string;
 }
 
-const LIST_STATUS_TEXT: Record<ShelfListStatus, string> = {
+interface ShelfListLiveRow extends Omit<ShelfListResult, 'status'> {
+  status: ShelfListDisplayStatus;
+}
+
+interface OptimisticListing {
+  price: number;
+  kind: ListingKind;
+  note: string;
+  at: number;
+}
+
+const LIST_STATUS_TEXT: Record<ShelfListDisplayStatus, string> = {
   success: '已成功',
   failed: '已失败',
   unverified: '待核对',
   untried: '未尝试',
+  pending: '排队中',
 };
 
-const LIST_STATUS_STYLE: Record<ShelfListStatus, { background: string; color: string }> = {
+const LIST_STATUS_STYLE: Record<ShelfListDisplayStatus, { background: string; color: string }> = {
   success: { background: '#ecfdf5', color: '#047857' },
   failed: { background: '#fff1f2', color: '#be123c' },
   unverified: { background: '#fffbeb', color: '#b45309' },
   untried: { background: '#f1f5f9', color: '#64748b' },
+  pending: { background: '#f1f5f9', color: '#64748b' },
 };
 
 const TIMEOUT_TEXT = /超时|timeout|timed[\s-]?out/i;
@@ -441,6 +455,9 @@ export function ShelfV4({
   const [detailId, setDetailId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [results, setResults] = useState<ShelfListResult[]>([]);
+  const [liveRows, setLiveRows] = useState<ShelfListLiveRow[]>([]);
+  const [batchSubmitting, setBatchSubmitting] = useState(false);
+  const [optimisticListings, setOptimisticListings] = useState<Record<string, OptimisticListing>>({});
   const resultRef = useRef<HTMLDivElement | null>(null);
   const [sheetError, setSheetError] = useState('');
   const [sheetNoteError, setSheetNoteError] = useState('');
@@ -495,8 +512,13 @@ export function ShelfV4({
 
   const noteOf = (eggId: string): string => {
     const fromListing = listingOf(data, eggId)?.note?.trim();
-    return fromListing || (noteMemory[eggId] ?? '').trim();
+    if (fromListing) return fromListing;
+    const optimisticNote = optimisticListings[eggId]?.note?.trim();
+    if (optimisticNote) return optimisticNote;
+    return (noteMemory[eggId] ?? '').trim();
   };
+  const listingKindFor = (eggId: string): ListingKind =>
+    optimisticListings[eggId]?.kind ?? listingKindOf(listingOf(data, eggId));
 
   const serverSellerStatus = useMemo<SellerStatusView | null | undefined>(() => {
     for (const listing of data.listings ?? []) {
@@ -522,12 +544,29 @@ export function ShelfV4({
     setScheduleDraft(savedScheduleText);
   }, [savedScheduleText]);
 
+  const eggById = useMemo(() => new Map(eggs.map((egg) => [egg.id, egg] as const)), [eggs]);
+  const optimisticListedIds = useMemo(() => new Set(Object.keys(optimisticListings)), [optimisticListings]);
   const activeRows = useMemo<MarketRow[]>(() => {
     const orderOfEgg = new Map(eggs.map((egg, index) => [egg.id, index] as const));
-    return myListingRows(data, eggs, me)
-      .filter((row) => !row.ordered && isOnShelf(row.egg, row.price))
-      .sort((a, b) => (orderOfEgg.get(a.egg.id) ?? 0) - (orderOfEgg.get(b.egg.id) ?? 0));
-  }, [data, eggs, me, isOnShelf]);
+    const rows = myListingRows(data, eggs, me)
+      .filter((row) => !row.ordered && isOnShelf(row.egg, row.price));
+    const seen = new Set(rows.map((row) => row.egg.id));
+    for (const [eggId, optimistic] of Object.entries(optimisticListings)) {
+      if (seen.has(eggId)) continue;
+      const egg = eggById.get(eggId);
+      if (!egg || egg.accountId !== me) continue;
+      rows.push({
+        egg,
+        price: optimistic.price,
+        listedAt: optimistic.at,
+        ordered: false,
+        own: true,
+        sellerName: egg.accountName ?? '我',
+      });
+      seen.add(eggId);
+    }
+    return rows.sort((a, b) => (orderOfEgg.get(a.egg.id) ?? 0) - (orderOfEgg.get(b.egg.id) ?? 0));
+  }, [data, eggs, me, isOnShelf, optimisticListings, eggById]);
   const orderedCount = useMemo(
     () => myListingRows(data, eggs, me).filter((row) => row.ordered).length,
     [data, eggs, me],
@@ -540,15 +579,15 @@ export function ShelfV4({
           !activeOrderForEgg(data, egg.id) &&
           !isSold(data, egg.id) &&
           !isOnShelf(egg, priceOf(data, egg.id)?.price) &&
+          !optimisticListedIds.has(egg.id) &&
           eggTradability(egg) === 'listable',
       ),
-    [data, eggs, me, isOnShelf],
+    [data, eggs, me, isOnShelf, optimisticListedIds],
   );
   const activeById = useMemo(
     () => new Map(activeRows.map((row) => [row.egg.id, row] as const)),
     [activeRows],
   );
-  const eggById = useMemo(() => new Map(eggs.map((egg) => [egg.id, egg] as const)), [eggs]);
 
   const sheetPriceGameIds = useMemo(() => {
     if (!sheet || sheet.kind === 'free') return [] as number[];
@@ -619,9 +658,9 @@ export function ShelfV4({
   }, [visibleSet]);
 
   useEffect(() => {
-    // 短屏下失败后露出逐颗结果，弹层自身可继续滚动查看操作。
-    if (results.length) resultRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [results]);
+    // 短屏下露出逐颗实时结果，弹层自身可继续滚动查看操作。
+    if (results.length || liveRows.length) resultRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [results, liveRows]);
 
   const lastPriceOf = (eggId: string): number | undefined => {
     const stored = data.prices[eggId]?.price;
@@ -646,6 +685,7 @@ export function ShelfV4({
         event.preventDefault();
         setSheet(null);
         setResults([]);
+        setLiveRows([]);
         setSheetError('');
         setSheetNoteError('');
       } else if (detailId) {
@@ -668,6 +708,7 @@ export function ShelfV4({
     const kind = options?.kind ?? (mode === 'edit' ? listingKindOf(listing) : 'points');
     const note = options?.note ?? (mode === 'batch' || !firstId ? '' : noteOf(firstId));
     setResults([]);
+    setLiveRows([]);
     setSheet({ mode, ids, value, kind, note });
     setSheetError('');
     setSheetNoteError('');
@@ -677,6 +718,7 @@ export function ShelfV4({
   const closeSheet = (): void => {
     setSheet(null);
     setResults([]);
+    setLiveRows([]);
     setSheetError('');
     setSheetNoteError('');
   };
@@ -685,6 +727,7 @@ export function ShelfV4({
     setDetailId(id);
     setSheet(null);
     setResults([]);
+    setLiveRows([]);
     setSheetError('');
     setSheetNoteError('');
     setError('');
@@ -721,56 +764,93 @@ export function ShelfV4({
         message: '本轮已中断，尚未提交（可重试）',
       };
     });
+    const publishLive = (row: ShelfListResult): void => {
+      setLiveRows((prev) => prev.map((item) => (item.eggId === row.eggId ? { ...row } : item)));
+    };
+    const interruptPendingLive = (exceptId?: string): void => {
+      setLiveRows((prev) =>
+        prev.map((item) =>
+          item.status === 'pending' && item.eggId !== exceptId
+            ? { ...item, status: 'untried', message: '本轮已中断，尚未提交（可重试）' }
+            : item,
+        ),
+      );
+    };
+    setBatchSubmitting(true);
+    setLiveRows(
+      rows.map((row) =>
+        row.status === 'untried'
+          ? { ...row, status: 'pending', message: '排队上架中…' }
+          : { ...row },
+      ),
+    );
     let next = data;
     const succeeded: string[] = [];
-    for (const row of rows) {
-      if (row.status !== 'untried') continue;
-      const egg = eggById.get(row.eggId);
-      if (serverBlocked) {
-        row.status = 'failed';
-        row.message = serverBlocked === 'unauthorized'
-          ? '登录状态已失效，本次未上架'
-          : '集市数据读取失败，本次未上架';
-        break;
-      }
-      if (!egg) {
-        row.status = 'failed';
-        row.message = '这颗蛋已不在货架';
-        continue;
-      }
-      try {
-        if (actions) {
-          await actions.list(egg, price, { kind, note, skipRefresh: true });
-        } else {
-          // 仅在未被服务端阻断的演示环境写入，成功后再更新本地价格和备注。
-          const priced = kind === 'free'
-            ? { ...next, prices: { ...next.prices, [egg.id]: { price: 0, at: now } } }
-            : setPrice(next, egg.id, price, now);
-          await onToggleListed(egg.id, true);
-          next = withLocalListing(priced, egg, { price, kind, note, status: 'active' }, now);
+    try {
+      for (const row of rows) {
+        if (row.status !== 'untried') continue;
+        const egg = eggById.get(row.eggId);
+        if (serverBlocked) {
+          row.status = 'failed';
+          row.message = serverBlocked === 'unauthorized'
+            ? '登录状态已失效，本次未上架'
+            : '集市数据读取失败，本次未上架';
+          publishLive(row);
+          interruptPendingLive(row.eggId);
+          break;
         }
-        row.status = 'success';
-        row.message = kind === 'free' ? '免费赠送' : `售价 ${price} 分`;
-        succeeded.push(egg.id);
-      } catch (failure) {
-        const classified = classifyListFailure(failure);
-        row.status = classified.status;
-        row.message = classified.message;
-        // 只有全局阻断（401 / 断网超时）才中止后续；单颗业务校验失败继续上架其余蛋。
-        if (classified.blocking) break;
-      }
-    }
-    if (succeeded.length) {
-      if (!actions) onChange(next);
-      if (kind === 'points') rememberPrices(succeeded.map((id) => ({ id, price })));
-      rememberNotes(succeeded.map((id) => ({ id, note })));
-      if (actions?.refresh) {
+        if (!egg) {
+          row.status = 'failed';
+          row.message = '这颗蛋已不在货架';
+          publishLive(row);
+          continue;
+        }
         try {
-          await actions.refresh();
-        } catch {
-          // 统一刷新失败不回退已成功的逐颗结果。
+          if (actions) {
+            await actions.list(egg, price, { kind, note, skipRefresh: true });
+          } else {
+            // 仅在未被服务端阻断的演示环境写入，成功后再更新本地价格和备注。
+            const priced = kind === 'free'
+              ? { ...next, prices: { ...next.prices, [egg.id]: { price: 0, at: now } } }
+              : setPrice(next, egg.id, price, now);
+            await onToggleListed(egg.id, true);
+            next = withLocalListing(priced, egg, { price, kind, note, status: 'active' }, now);
+          }
+          row.status = 'success';
+          row.message = kind === 'free' ? '免费赠送' : `售价 ${price} 分`;
+          succeeded.push(egg.id);
+          setOptimisticListings((prev) => ({
+            ...prev,
+            [egg.id]: { price, kind, note, at: now },
+          }));
+        } catch (failure) {
+          const classified = classifyListFailure(failure);
+          row.status = classified.status;
+          row.message = classified.message;
+          // 只有全局阻断（401 / 断网超时）才中止后续；单颗业务校验失败继续上架其余蛋。
+          if (classified.blocking) {
+            publishLive(row);
+            interruptPendingLive(row.eggId);
+            break;
+          }
+        }
+        publishLive(row);
+      }
+      if (succeeded.length) {
+        if (!actions) onChange(next);
+        if (kind === 'points') rememberPrices(succeeded.map((id) => ({ id, price })));
+        rememberNotes(succeeded.map((id) => ({ id, note })));
+        if (actions?.refresh) {
+          try {
+            await actions.refresh();
+          } catch {
+            // 统一刷新失败不回退已成功的逐颗结果。
+          }
         }
       }
+    } finally {
+      setOptimisticListings({});
+      setBatchSubmitting(false);
     }
     return rows;
   };
@@ -883,6 +963,7 @@ export function ShelfV4({
           await repriceEgg(egg, value, note);
           setSheet(null);
           setResults([]);
+          setLiveRows([]);
           setNotice(`已改价为 ${value} 分`);
           return;
         }
@@ -896,6 +977,7 @@ export function ShelfV4({
         }
         setSheet(null);
         setResults([]);
+        setLiveRows([]);
         setSelected(new Set());
         setQuery('');
         setFilter('all');
@@ -987,6 +1069,22 @@ export function ShelfV4({
           ? '免费赠送，确认后买家可领取'
           : '填好售价后买家可见';
   const sheetHasResults = Boolean(sheet) && sheet?.mode !== 'edit' && results.length > 0;
+  const sheetDisplayRows: ShelfListLiveRow[] =
+    sheet && sheet.mode !== 'edit' ? (batchSubmitting ? liveRows : results) : [];
+  const sheetShowProgress =
+    Boolean(sheet) && sheet?.mode !== 'edit' && (batchSubmitting || sheetDisplayRows.length > 0);
+  const liveSuccessCount = sheetDisplayRows.filter((row) => row.status === 'success').length;
+  const liveFailedCount = sheetDisplayRows.filter(
+    (row) => row.status === 'failed' || row.status === 'unverified',
+  ).length;
+  const liveDoneCount = sheetDisplayRows.filter(
+    (row) => row.status !== 'pending' && row.status !== 'untried',
+  ).length;
+  const liveTotalCount = sheetDisplayRows.length;
+  const livePercent = liveTotalCount > 0 ? Math.round((liveDoneCount / liveTotalCount) * 100) : 0;
+  const liveProgressText = batchSubmitting
+    ? `正在上架：已成功 ${liveSuccessCount} 颗 · 失败 ${liveFailedCount} 颗 / 共 ${liveTotalCount} 颗`
+    : `上架完成：已成功 ${liveSuccessCount} 颗 · 失败 ${liveFailedCount} 颗 / 共 ${liveTotalCount} 颗`;
   const sheetRetryCount = sheetHasResults ? retryTargetsOf(results).length : 0;
   const sheetHasUnverified = sheetHasResults && results.some((row) => row.status === 'unverified');
   /** 仅剩待核对：主按钮换成「刷新在售」，不提供自动/手动重试。 */
@@ -1027,7 +1125,7 @@ export function ShelfV4({
   const detailEgg = detailRow?.egg;
   const detailPrice = detailRow?.price;
   const detailFree =
-    detailEgg != null && detailPrice === 0 && listingKindOf(listingOf(data, detailEgg.id)) === 'free';
+    detailEgg != null && detailPrice === 0 && listingKindFor(detailEgg.id) === 'free';
   const detailNote = detailEgg ? noteOf(detailEgg.id) : '';
 
   const orderedNotice = orderedCount > 0 ? (
@@ -1044,7 +1142,7 @@ export function ShelfV4({
     const egg = row.egg;
     const hasTopTags = egg.greenNest === true || isSelfBred(egg);
     const ids = { badges: `onsale-badges-${egg.id}`, trust: `onsale-trust-${egg.id}` };
-    const free = row.price === 0 && listingKindOf(listingOf(data, egg.id)) === 'free';
+    const free = row.price === 0 && listingKindFor(egg.id) === 'free';
     const note = noteOf(egg.id);
     return (
       <article
@@ -1962,14 +2060,62 @@ export function ShelfV4({
                 {sheetNoteError}
               </p>
             ) : null}
-            {sheetHasResults ? (
+            {sheetShowProgress ? (
+              <div
+                data-testid="batch-progress"
+                aria-live="polite"
+                style={{
+                  marginTop: 8,
+                  padding: '7px 9px',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: 9,
+                  background: '#f8fafc',
+                  fontSize: 10.5,
+                  lineHeight: 1.45,
+                  color: '#334155',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span data-testid="batch-progress-text" style={{ minWidth: 0, fontWeight: 600 }}>
+                    {liveProgressText}
+                  </span>
+                  <span data-testid="batch-progress-count" style={{ flex: '0 0 auto', color: '#64748b' }}>
+                    {liveDoneCount}/{liveTotalCount}
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={liveTotalCount}
+                  aria-valuenow={liveDoneCount}
+                  style={{
+                    marginTop: 5,
+                    height: 5,
+                    overflow: 'hidden',
+                    borderRadius: 999,
+                    background: '#e2e8f0',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${livePercent}%`,
+                      height: '100%',
+                      borderRadius: 999,
+                      background: batchSubmitting ? '#059669' : '#64748b',
+                      transition: 'width 160ms ease-out',
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
+            {sheetDisplayRows.length > 0 ? (
               <div ref={resultRef} data-testid="price-results-wrap" style={{ marginTop: 8 }}>
                 <ul
                   data-testid="price-results"
                   aria-label="逐颗上架结果"
                   style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}
                 >
-                  {results.map((row) => (
+                  {sheetDisplayRows.map((row) => (
                     <li
                       key={row.eggId}
                       data-testid={`price-result-${row.eggId}`}
@@ -1994,7 +2140,9 @@ export function ShelfV4({
                         data-testid={`price-result-msg-${row.eggId}`}
                         style={{ minWidth: 0, overflowWrap: 'anywhere', color: '#64748b' }}
                       >
-                        {row.message}
+                        {batchSubmitting && row.status === 'success'
+                          ? `已上架 ✓（${row.message}）`
+                          : row.message}
                       </span>
                     </li>
                   ))}

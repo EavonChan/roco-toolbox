@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SpeciesEntry } from '../../domain/types';
 import type { AccountSnapshot } from '../../domain/parseBackup';
+import { groupSpeciesFamilies } from '../../domain/speciesFamily';
+import { speciesDisplayName } from '../../domain/speciesName';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
 import { PetAvatar } from '../PetAvatar';
 import { ModalSurface } from '../primitives/ModalSurface';
@@ -90,8 +92,8 @@ export interface EggMatchingHubProps {
   onPlanOpened?: () => void;
 }
 
-const box = 'rounded-xl border border-slate-200 bg-white p-2.5';
-const empty = 'rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-500';
+const box = 'rounded-xl border border-line bg-surface p-2.5';
+const empty = 'rounded-xl border border-dashed border-line bg-surface-sunken px-3 py-6 text-center text-xs text-ink-muted';
 
 /**
  * 换蛋页内容（计划收集 / 集市 / 蛋仓 / 货架 / 订单）。
@@ -311,14 +313,65 @@ export function EggMatchingHub({
   /** 2026-12-23 M3：到货/降价提醒（只发请求、有登录令牌时才读；未登录/测试默认空）。 */
   const demandAlertsState = useDemandAlerts(me);
   const demandAlerts = demandAlertsState.alerts;
-  /** 新建需求时的物种下拉（与现有 name() 同口径：base species gameId）。 */
+  /** 新建需求时的物种选择器（与现有 name() 同口径：base species gameId；附带同家族搜索词）。 */
   const demandSpeciesOptions = useMemo(() => {
-    const map = new Map<number, string>();
+    const baseEntries: SpeciesEntry[] = [];
+    const seen = new Set<number>();
     for (const entry of species) {
       if (entry.eggGameId != null && entry.eggGameId !== entry.gameId) continue;
-      if (!map.has(entry.gameId)) map.set(entry.gameId, entry.name);
+      if (seen.has(entry.gameId)) continue;
+      seen.add(entry.gameId);
+      baseEntries.push(entry);
     }
-    return [...map.entries()].map(([gameId, name]) => ({ gameId, name }));
+    const familyTerms = new Map<string, Set<string>>();
+    for (const family of groupSpeciesFamilies([...species])) {
+      const tokens = new Set<string>();
+      for (const member of family) {
+        if (member.name) tokens.add(member.name);
+        const display = speciesDisplayName(member, member.name);
+        if (display) tokens.add(display);
+        if (member.officialName) tokens.add(member.officialName);
+        if (member.form) tokens.add(member.form);
+        if (member.number) tokens.add(member.number);
+      }
+      for (const member of family) familyTerms.set(member.key, tokens);
+    }
+    const byGameId = new Map<number, SpeciesEntry[]>();
+    for (const entry of species) {
+      const list = byGameId.get(entry.gameId) ?? [];
+      list.push(entry);
+      byGameId.set(entry.gameId, list);
+    }
+    return baseEntries.map((entry) => {
+      const aliases = new Set<string>();
+      const family = familyTerms.get(entry.key);
+      if (family) for (const token of family) aliases.add(token);
+      for (const member of byGameId.get(entry.gameId) ?? []) {
+        if (member.name) aliases.add(member.name);
+        const display = speciesDisplayName(member, member.name);
+        if (display) aliases.add(display);
+        if (member.officialName) aliases.add(member.officialName);
+        if (member.form) aliases.add(member.form);
+        if (member.number) aliases.add(member.number);
+      }
+      for (const other of species) {
+        if (other.eggGameId === entry.gameId && other.gameId !== entry.gameId) {
+          if (other.name) aliases.add(other.name);
+          const display = speciesDisplayName(other, other.name);
+          if (display) aliases.add(display);
+          if (other.officialName) aliases.add(other.officialName);
+          if (other.form) aliases.add(other.form);
+          if (other.number) aliases.add(other.number);
+        }
+      }
+      aliases.delete(entry.name);
+      return {
+        gameId: entry.gameId,
+        name: entry.name,
+        ...(entry.number ? { number: entry.number } : {}),
+        searchTerms: [...aliases],
+      };
+    });
   }, [species]);
 
   // 2026-12-06 入口改版：原来的「组内广场」位置直接换成「集市」，不再有第三个 tab。
@@ -353,8 +406,8 @@ export function EggMatchingHub({
         className={
           'flex min-h-[30px] w-full items-center justify-center rounded-lg border px-1 py-0.5 text-center text-[10px] leading-[13px] ' +
           (serverReady && count > 0
-            ? 'border-emerald-200 bg-emerald-50 font-medium text-emerald-700'
-            : 'border-slate-200 bg-white text-slate-600')
+            ? 'border-accent-line bg-accent-soft font-medium text-accent-strong'
+            : 'border-line bg-surface text-ink-soft')
         }
       >
         {label}
@@ -518,17 +571,23 @@ export function EggMatchingHub({
   );
   // 计划收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
   const planAction = (
-    <div className="flex items-center justify-end">
+    <div className="flex shrink-0 items-center justify-end gap-0.5">
       <Button
         variant="text"
         size="sm"
-        className="-my-2 min-h-[44px]"
+        className="-my-2 min-h-[44px] shrink-0 whitespace-nowrap"
         data-testid="egg-hub-publish-demand"
         onClick={() => setDraftSeed({ eggGameId: null, nonce: Date.now() })}
       >
         发布想收
       </Button>
-      <Button variant="text" size="sm" className="-my-2 min-h-[44px]" disabled={!onGoPlan} onClick={onGoPlan}>
+      <Button
+        variant="text"
+        size="sm"
+        className="-my-2 min-h-[44px] shrink-0 whitespace-nowrap"
+        disabled={!onGoPlan}
+        onClick={onGoPlan}
+      >
         去计划添加
       </Button>
     </div>
@@ -642,7 +701,7 @@ export function EggMatchingHub({
   const completedList = completed.length ? doneCards : null;
   /** 2026-12-09：全部 / 计划中 / 已完成 三段筛选。2026-12-12：换成蛋仓页签同款下划线。 */
   const planStatusFilter = (
-    <div className="relative flex min-w-0 items-center gap-1 border-b border-slate-200 pb-1" data-testid="egg-hub-status-filter">
+    <div className="relative flex min-w-0 items-center gap-1 border-b border-line pb-1" data-testid="egg-hub-status-filter">
       <span
         aria-hidden="true"
         data-testid="egg-hub-status-highlight"
@@ -663,8 +722,8 @@ export function EggMatchingHub({
           onClick={() => setPlanStatus(value)}
           className={
             planStatus === value
-              ? '-my-2 min-h-[44px] rounded-lg px-1.5 text-[10.5px] font-semibold text-emerald-700 relative z-10'
-              : '-my-2 min-h-[44px] rounded-lg px-1.5 text-[10.5px] text-slate-500 relative z-10'
+              ? 'relative z-10 -my-2 min-h-[44px] shrink-0 whitespace-nowrap rounded-lg px-1.5 text-[10.5px] font-semibold text-accent-strong'
+              : 'relative z-10 -my-2 min-h-[44px] shrink-0 whitespace-nowrap rounded-lg px-1.5 text-[10.5px] text-ink-muted'
           }
         >
           <span>{label}</span>
@@ -855,30 +914,37 @@ export function EggMatchingHub({
         ) : stockScreen
       ) : null}
       {demand ? (
-        <ModalSurface open title={mine && demand.status === 'open' ? '调整需求' : '需求详情'} onClose={() => setDetailId(null)} size="lg">
-          <div className="flex flex-col gap-2 p-3">
-          <div className="flex items-start gap-2">
+        <ModalSurface
+          open
+          title={mine && demand.status === 'open' ? '调整需求' : '需求详情'}
+          onClose={() => setDetailId(null)}
+          size="lg"
+          testId="demand-detail-dialog"
+          panelClassName="max-w-[calc(100vw-1.5rem)]"
+        >
+          <div className="flex min-w-0 flex-col gap-2 p-3">
+          <div className="flex min-w-0 items-start gap-2">
             {/* 2026-12-08 标注：需求详情头部复用蛋卡样式 */}
-            <div className="w-[95px] shrink-0 rounded-xl border border-slate-200 bg-white p-2" data-testid="demand-detail-card">
+            <div className="w-[95px] shrink-0 rounded-xl border border-line bg-surface p-2" data-testid="demand-detail-card">
               <header className="flex items-start justify-between gap-1">
-                <span className="text-[10px] leading-[13px] text-slate-500">
+                <span className="text-[10px] leading-[13px] text-ink-muted">
                   已收 {demand.fulfilled}/{demand.quantity}
                 </span>
-                <span className="max-w-[9rem] truncate text-[10px] leading-[13px] text-slate-600">
+                <span className="max-w-[9rem] truncate text-[10px] leading-[13px] text-ink-soft">
                   {demand.natures.join(' / ') || '不挑性格'}
                 </span>
               </header>
               <div className="mt-1 flex items-center justify-center">
                 <PetAvatar gameId={demand.eggGameId} name={name(demand.eggGameId)} size={58} />
               </div>
-              <div className="mt-1 text-center text-[12px] font-semibold leading-4 text-slate-800">
+              <div className="mt-1 truncate text-center text-[12px] font-semibold leading-4 text-ink-strong">
                 {name(demand.eggGameId)}
               </div>
               <div className="mt-0.5 flex items-center justify-center">
                 <EggMedals body={demand.body} voice={demand.voice} />
               </div>
               <div
-                className="mt-0.5 text-center text-[10px] leading-3 text-slate-600"
+                className="mt-0.5 break-words text-center text-[10px] leading-3 text-ink-soft"
                 data-testid="demand-detail-notify"
               >
                 到货提醒：
@@ -906,37 +972,41 @@ export function EggMatchingHub({
                     await act({ type: isNew ? 'publish' : 'edit', demand: incoming });
                   }}
                   leadingActions={
-                    <Button variant="danger" size="sm" onClick={() => setWithdraw(true)}>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      className="shrink-0 whitespace-nowrap"
+                      onClick={() => setWithdraw(true)}
+                    >
                       撤回
                     </Button>
                   }
                   extraActions={
-                    <>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        data-testid="demand-go-market"
-                        onClick={() => {
-                          setMarketIntent({
-                            query: name(demand.eggGameId),
-                            natures: demand.natures,
-                            bodies: demand.body ? [demand.body] : [],
-                            voices: demand.voice ? [demand.voice] : [],
-                          });
-                          setDetailId(null);
-                          openMarket('browse');
-                        }}
-                      >
-                        去集市筛选
-                      </Button>
-                    </>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      data-testid="demand-go-market"
+                      className="shrink-0 whitespace-nowrap"
+                      onClick={() => {
+                        setMarketIntent({
+                          query: name(demand.eggGameId),
+                          natures: demand.natures,
+                          bodies: demand.body ? [demand.body] : [],
+                          voices: demand.voice ? [demand.voice] : [],
+                        });
+                        setDetailId(null);
+                        openMarket('browse');
+                      }}
+                    >
+                      去集市筛选
+                    </Button>
                   }
                 />
               </div>
             ) : null}
           </div>
             <div className={box}>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-muted">
                 需求只影响自己的计划收集；集市里能直接买到的蛋不必再发需求。
               </p>
             </div>
@@ -949,16 +1019,21 @@ export function EggMatchingHub({
           title="撤回需求"
           onClose={() => setWithdraw(false)}
           footer={
-            <div className="flex w-full justify-center gap-2">
-              <Button variant="danger" busy={api.busy} onClick={() =>
-                run({ type: 'withdraw', id: demand.id }, () => {
-                  setWithdraw(false);
-                  setDetailId(null);
-                })
-              }>
+            <div className="flex w-full flex-wrap items-center justify-center gap-2">
+              <Button
+                variant="danger"
+                busy={api.busy}
+                className="shrink-0 whitespace-nowrap"
+                onClick={() =>
+                  run({ type: 'withdraw', id: demand.id }, () => {
+                    setWithdraw(false);
+                    setDetailId(null);
+                  })
+                }
+              >
                 确认撤回
               </Button>
-              <Button variant="secondary" onClick={() => setWithdraw(false)}>
+              <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => setWithdraw(false)}>
                 取消
               </Button>
             </div>
