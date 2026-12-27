@@ -15,11 +15,17 @@ export async function handleSyncGet(request: Request, env: Env, origin: string |
   const accountId = await authenticate(request, env);
   if (!accountId) return fail('未登录', 401, origin);
   const full = new URL(request.url).searchParams.get('full') === '1';
-  const row = await env.DB.prepare(
-    'SELECT version, updated_at, device_id, payload, bytes FROM snapshots WHERE account_id = ?',
-  )
-    .bind(accountId)
-    .first<{ version: number; updated_at: number; device_id: string | null; payload: string; bytes: number }>();
+  const row = full
+    ? await env.DB.prepare(
+        'SELECT version, updated_at, device_id, payload, bytes FROM snapshots WHERE account_id = ?',
+      )
+        .bind(accountId)
+        .first<{ version: number; updated_at: number; device_id: string | null; payload: string; bytes: number }>()
+    : await env.DB.prepare(
+        'SELECT version, updated_at, device_id, bytes FROM snapshots WHERE account_id = ?',
+      )
+        .bind(accountId)
+        .first<{ version: number; updated_at: number; device_id: string | null; bytes: number }>();
   if (!row) return json({ ok: true, snapshot: null }, 200, origin);
   return json(
     {
@@ -29,7 +35,7 @@ export async function handleSyncGet(request: Request, env: Env, origin: string |
         updatedAt: row.updated_at,
         deviceId: row.device_id,
         bytes: row.bytes,
-        ...(full ? { payload: row.payload } : {}),
+        ...(full && 'payload' in row ? { payload: row.payload } : {}),
       },
     },
     200,

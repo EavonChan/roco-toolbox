@@ -54,7 +54,22 @@ export async function targetUidsForTrade(db: D1Database, groupId: string, trade:
   const line = supplier ? trade.line : trade.returnLine;
   const egg = supplier ? trade.give : trade.receive;
   const instance = egg && state.eggs.find(value => value.accountId === target && value.id === egg.id);
-  const taskKey = line?.gameAccountKey ?? instance?.gameAccountKey;
+  let taskKey = line?.gameAccountKey ?? instance?.gameAccountKey;
+  if (!taskKey && egg) {
+    const row = await db.prepare(
+      'SELECT data_json FROM egg_matching_group_eggs WHERE group_id=? AND account_id=? AND egg_id=?',
+    )
+      .bind(groupId, target, egg.id)
+      .first<{ data_json: string }>();
+    if (row) {
+      try {
+        const parsed = JSON.parse(row.data_json) as { gameAccountKey?: unknown } | null;
+        if (typeof parsed?.gameAccountKey === 'string') taskKey = parsed.gameAccountKey;
+      } catch {
+        // 坏行按缺失处理，继续走成员账号兜底
+      }
+    }
+  }
   const taskUid = taskKey && /^uid:(\d{6,24})$/.exec(taskKey);
   if (taskUid) return [taskUid[1]];
   const rows = await db.prepare('SELECT game_account_key FROM mother_group_accounts WHERE group_id=? AND member_account_id=?')
@@ -96,7 +111,7 @@ export async function prepareReminder(db: D1Database, groupId: string, state: Eg
 }
 
 export async function reminderCurrent(db: D1Database, groupId: string, tradeId: string, payload: ReminderPayload): Promise<boolean> {
-  const record = await loadGroupState(db, groupId);
+  const record = await loadGroupState(db, groupId, { includeEggs: false });
   if (!record) return false;
   const state = record.state;
   const trade = state.trades.find(t => t.id === tradeId && t.groupId === groupId);
