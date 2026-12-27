@@ -142,6 +142,7 @@ const LEDGER_REASON: Record<MarketLedgerEntry['kind'], PointsEntry['reason']> = 
   buy: 'buy',
   sell: 'sell',
   refund: 'refund',
+  bot: 'bot-fee',
 };
 
 export function serverLedgerToDomain(entry: MarketLedgerEntry, accountId: string): PointsEntry {
@@ -152,6 +153,7 @@ export function serverLedgerToDomain(entry: MarketLedgerEntry, accountId: string
     reason: LEDGER_REASON[entry.kind] ?? 'init',
     at: entry.createdAt,
     ...(entry.refId ? { orderId: entry.refId } : {}),
+    ...(typeof entry.label === 'string' && entry.label ? { label: entry.label } : {}),
   };
 }
 

@@ -29,7 +29,8 @@ const ledgerEntry = (
   delta: number,
   kind: MarketLedgerEntry['kind'],
   createdAt: number,
-): MarketLedgerEntry => ({ id, delta, kind, refId: null, createdAt });
+  label?: string,
+): MarketLedgerEntry => ({ id, delta, kind, refId: null, createdAt, ...(label ? { label } : {}) });
 
 function seedServer() {
   seedServerMarketForTest('acc-1', {
@@ -108,6 +109,26 @@ describe('积分明细页', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('签到');
     expect(screen.queryByText(/本地/)).toBeNull();
+  });
+
+  test('小阿布扣分 / 退分流水：显示服务端 label 与正负变化，不显示成未知类型', () => {
+    seedServerMarketForTest('acc-1', {
+      points: { available: 100, settling: 0 },
+      ledger: [
+        ledgerEntry('bot:req-1:charge', -5, 'bot', NOW, '小阿布 · 生蛋了吗'),
+        ledgerEntry('bot:req-1:refund', 5, 'bot', NOW - 10_000, '小阿布 · 退回'),
+      ],
+      orders: [],
+    });
+    render(<PointsDetail accountId="acc-1" onBack={vi.fn()} />);
+
+    const rows = screen.getAllByTestId('points-ledger-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('小阿布 · 生蛋了吗');
+    expect(rows[0]).toHaveTextContent('-5');
+    expect(rows[0]).not.toHaveTextContent('初始积分');
+    expect(rows[1]).toHaveTextContent('小阿布 · 退回');
+    expect(rows[1]).toHaveTextContent('+5');
   });
 
   test('401：写「登录后查看」，不回退本地演示账本', () => {

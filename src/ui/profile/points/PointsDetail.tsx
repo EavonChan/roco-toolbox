@@ -53,7 +53,7 @@ function LedgerRow({ entry, now }: { entry: PointsEntry; now: number }) {
     >
       <Delta value={entry.delta} />
       <span className="min-w-0 flex-1 truncate text-meta text-ink">
-        {pointsReasonLabel(entry.reason)}
+        {entry.label || pointsReasonLabel(entry.reason)}
         <small className="ml-1 text-caption text-ink-faint">{timeLabel(entry.at, now)}</small>
       </span>
     </div>

@@ -27,6 +27,8 @@ export interface PointsEntry {
   delta: number;
   reason: PointsReason;
   orderId?: string;
+  /** 服务端给的现成流水文案（小阿布扣分 / 退分）。 */
+  label?: string;
   at: number;
 }
 
