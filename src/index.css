@@ -2291,6 +2291,44 @@ body:has(main[data-testid='dashboard-page']) {
 html[data-motion='soft'] .roco-page-in { animation-name: roco-page-in-soft; }
 html[data-motion='off'] .roco-page-in { animation: none; }
 
+/* 2026-12-28 横屏页面切换动画（用户口径：前 45° 0.08s，后 45° 0.40s）：
+   仅横屏生效，竖屏保留上面的 ±12px 滑入。新页从 90° 折开收拢到 0°：
+   第一段 90°→45° 用 80ms、第二段 45°→0° 用 400ms，总时长 480ms，
+   关键帧 16.6667% = 80 / 480；两段各自 linear（角速度先快后慢）。
+   forward 从右侧展开（铰点在右缘，-90°→0°），backward 从左侧展开
+   （铰点在左缘，+90°→0°），方向与竖屏原有 forward/backward 一致。
+   轻柔档只淡入、关闭档无动画；用带方向的更高优先级规则压回横屏默认。 */
+@keyframes roco-page-in-landscape-forward {
+  from { transform: perspective(1200px) rotateY(-90deg); }
+  16.6667% { transform: perspective(1200px) rotateY(-45deg); }
+  to { transform: perspective(1200px) rotateY(0deg); }
+}
+@keyframes roco-page-in-landscape-backward {
+  from { transform: perspective(1200px) rotateY(90deg); }
+  16.6667% { transform: perspective(1200px) rotateY(45deg); }
+  to { transform: perspective(1200px) rotateY(0deg); }
+}
+@media (orientation: landscape) {
+  .roco-page-in[data-nav-dir='forward'] {
+    transform-origin: right center;
+    animation: roco-page-in-landscape-forward 480ms linear backwards;
+  }
+  .roco-page-in[data-nav-dir='backward'] {
+    transform-origin: left center;
+    animation: roco-page-in-landscape-backward 480ms linear backwards;
+  }
+  html[data-motion='soft'] .roco-page-in,
+  html[data-motion='soft'] .roco-page-in[data-nav-dir='forward'],
+  html[data-motion='soft'] .roco-page-in[data-nav-dir='backward'] {
+    animation: roco-page-in-soft var(--mo-tab) ease-out backwards;
+  }
+  html[data-motion='off'] .roco-page-in,
+  html[data-motion='off'] .roco-page-in[data-nav-dir='forward'],
+  html[data-motion='off'] .roco-page-in[data-nav-dir='backward'] {
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    2026-12-17 用户标注：我的页设置列表移到右侧；收集页筛选按钮整体放大
    ========================================================================== */
