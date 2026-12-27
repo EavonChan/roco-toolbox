@@ -27,9 +27,10 @@ export const INITIAL_POINTS = 100;
 export const SIGNIN_POINTS = 50;
 export const PRICE_MIN = 1;
 export const PRICE_MAX = 999;
-/** 免费赠送：单账号同时最多 3 条 active 免费挂单 / 最多 2 笔进行中免费单（买卖任一侧都算）。 */
-export const FREE_LISTING_LIMIT = 3;
-export const FREE_ORDER_LIMIT = 2;
+/** 免费赠送：单账号同时最多 20 条 active 免费挂单；进行中免费单按买家 5 笔 / 卖家 20 笔分别限制。 */
+export const FREE_LISTING_LIMIT = 20;
+export const FREE_ORDER_BUYER_LIMIT = 5;
+export const FREE_ORDER_SELLER_LIMIT = 20;
 export const LISTING_NOTE_MAX = 80;
 export const BUYER_ROLE_MAX = 30;
 export const BUYER_CONTACT_MAX = 60;
@@ -1103,6 +1104,15 @@ export async function cancelListing(
   return toListing((await readListingRow(db, listingId)) as ListingRow, now);
 }
 
+function freeOrderLimitError(role: 'buyer' | 'seller'): MarketError {
+  return new MarketError(
+    'FREE_ORDER_LIMIT',
+    role === 'buyer'
+      ? `你同时最多 ${FREE_ORDER_BUYER_LIMIT} 笔进行中的免费领取订单，请先完成或取消`
+      : `你同时最多 ${FREE_ORDER_SELLER_LIMIT} 笔进行中的免费赠送订单，请先完成或取消`,
+  );
+}
+
 export interface PlaceOrderResult {
   order: MarketOrderView;
   points: PointsView;
@@ -1150,24 +1160,15 @@ export async function placeOrder(
         `SELECT
            (SELECT COUNT(*) FROM market_orders
              WHERE kind = 'free' AND status IN ('settling', 'shipped')
-               AND (buyer_account_id = ? OR seller_account_id = ?)) AS buyer_total,
+               AND buyer_account_id = ?) AS buyer_total,
            (SELECT COUNT(*) FROM market_orders
              WHERE kind = 'free' AND status IN ('settling', 'shipped')
-               AND (buyer_account_id = ? OR seller_account_id = ?)) AS seller_total`,
+               AND seller_account_id = ?) AS seller_total`,
       )
-      .bind(
-        input.buyerAccountId,
-        input.buyerAccountId,
-        listing.account_id,
-        listing.account_id,
-      )
+      .bind(input.buyerAccountId, listing.account_id)
       .first<{ buyer_total: number; seller_total: number }>();
-    if ((counts?.buyer_total ?? 0) >= FREE_ORDER_LIMIT || (counts?.seller_total ?? 0) >= FREE_ORDER_LIMIT) {
-      throw new MarketError(
-        'FREE_ORDER_LIMIT',
-        `每人同时最多 ${FREE_ORDER_LIMIT} 笔进行中的免费订单，请先完成或取消`,
-      );
-    }
+    if ((counts?.buyer_total ?? 0) >= FREE_ORDER_BUYER_LIMIT) throw freeOrderLimitError('buyer');
+    if ((counts?.seller_total ?? 0) >= FREE_ORDER_SELLER_LIMIT) throw freeOrderLimitError('seller');
   } else {
     await ensurePointsAccount(db, input.buyerAccountId, now);
   }
@@ -1187,10 +1188,10 @@ export async function placeOrder(
             AND (l.kind <> 'free'
                  OR ((SELECT COUNT(*) FROM market_orders o
                        WHERE o.kind = 'free' AND o.status IN ('settling', 'shipped')
-                         AND (o.buyer_account_id = ? OR o.seller_account_id = ?)) < ?
+                         AND o.buyer_account_id = ?) < ?
                      AND (SELECT COUNT(*) FROM market_orders o
                            WHERE o.kind = 'free' AND o.status IN ('settling', 'shipped')
-                             AND (o.buyer_account_id = l.account_id OR o.seller_account_id = l.account_id)) < ?))`,
+                             AND o.seller_account_id = l.account_id) < ?))`,
       )
       .bind(
         orderId,
@@ -1202,9 +1203,8 @@ export async function placeOrder(
         input.listingId,
         input.buyerAccountId,
         input.buyerAccountId,
-        input.buyerAccountId,
-        FREE_ORDER_LIMIT,
-        FREE_ORDER_LIMIT,
+        FREE_ORDER_BUYER_LIMIT,
+        FREE_ORDER_SELLER_LIMIT,
       ),
     // 2) 后面的写入都以「本请求的订单真的插进去了」为条件，避免挂单被别人先抢走时留下半截数据
     db
@@ -1257,10 +1257,22 @@ export async function placeOrder(
       throw new MarketError('LISTING_NOT_ACTIVE', '这颗蛋已经不在售');
     }
     if (fresh.kind === 'free') {
-      throw new MarketError(
-        'FREE_ORDER_LIMIT',
-        `每人同时最多 ${FREE_ORDER_LIMIT} 笔进行中的免费订单，请先完成或取消`,
-      );
+      const counts = await db
+        .prepare(
+          `SELECT
+             (SELECT COUNT(*) FROM market_orders
+               WHERE kind = 'free' AND status IN ('settling', 'shipped')
+                 AND buyer_account_id = ?) AS buyer_total,
+             (SELECT COUNT(*) FROM market_orders
+               WHERE kind = 'free' AND status IN ('settling', 'shipped')
+                 AND seller_account_id = ?) AS seller_total`,
+        )
+        .bind(input.buyerAccountId, listing.account_id)
+        .first<{ buyer_total: number; seller_total: number }>();
+      if ((counts?.buyer_total ?? 0) < FREE_ORDER_BUYER_LIMIT && (counts?.seller_total ?? 0) < FREE_ORDER_SELLER_LIMIT) {
+        throw new MarketError('LISTING_NOT_ACTIVE', '这颗蛋已经不在售');
+      }
+      throw freeOrderLimitError((counts?.buyer_total ?? 0) >= FREE_ORDER_BUYER_LIMIT ? 'buyer' : 'seller');
     }
     throw new MarketError('LISTING_NOT_ACTIVE', '这颗蛋已经不在售');
   }
