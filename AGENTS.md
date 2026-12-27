@@ -18,6 +18,7 @@
 - 没有当轮明确指令不做：**打包、删除/覆盖、部署发版、新增/明显改版界面**；动手前先跑 `node tools/check-gate.mjs <code|ui|deploy>`，exit≠0 不得绕过。
 - 只有 lead 能构建/发版；实现只提交并推送分支。发版只按 `docs/发版与更新规范.md`：默认发 test；正式 `--branch main --approve-production`；热更/普通更新边界见 `docs/流程/热更流程.md`，超 H 档须用户当轮豁免原话/时间。
 - 发版前 fetch；正式发布核对 release 血缘与回执批准的完整 SHA（`--expect-commit`）；干净 worktree 构建，回读两站产物并按规范验关键路径。回滚核对网页、清单和包。不手敲 wrangler。
+- **测试站验收单强制同步**：每次包含修复或新功能的测试站发版前，必须先更新 `src/data/acceptanceChecklist.json`（递增 `version` 生成新一轮空白验收单、写清入口与具体看点）并刷新 `_release-manifest.json`，再打包部署。
 
 ## 4. 任务卡、回执与决策
 - M/L 与跨会话任务先建 `docs/任务卡/T-YYYYMMDD-NN.md`（目标/非目标/白名单/已定决策/验收命令/下一步/停止条件）；状态仅 lead 改；开工包/看板生成，不手抄状态。

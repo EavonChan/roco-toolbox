@@ -1483,8 +1483,10 @@
     if (sub) {
       els.noticeSub.textContent = sub;
       els.noticeSub.classList.remove('hidden');
+      els.frontNotice.classList.add('has-sub');
     } else {
       els.noticeSub.classList.add('hidden');
+      els.frontNotice.classList.remove('has-sub');
     }
 
     bubbleOpen = true;

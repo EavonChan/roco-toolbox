@@ -167,7 +167,7 @@ describe('AcceptancePanel', () => {
     });
     expect(writeText).toHaveBeenCalledTimes(1);
     const report = writeText.mock.calls[0]?.[0] as string;
-    expect(report).toContain('# 验收清单 2026-12-27');
+    expect(report).toContain(`# 验收清单 ${rawChecklist.version}`);
     expect(report).toContain('通过 0 / 问题 1 / 共 10');
     expect(report).toContain('- [ ] 我的页 → 珍稀刷新日历 — 有问题：色卡缺失');
   });
@@ -182,7 +182,7 @@ describe('buildAcceptanceReport', () => {
 
     const lines = report.split('\n');
     expect(lines.slice(0, 3)).toEqual([
-      '# 验收清单 2026-12-27',
+      `# 验收清单 ${rawChecklist.version}`,
       '',
       '通过 1 / 问题 1 / 共 10',
     ]);
