@@ -96,7 +96,6 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
   const [mAccount, setMAccount] = useState(accounts[0] ?? '');
   const [mPet, setMPet] = useState('');
   const [mSpeciesId, setMSpeciesId] = useState<number | null>(null);
-  const [chromeTop, setChromeTop] = useState(0);
   const [mNote, setMNote] = useState('');
   const [formError, setFormError] = useState('');
   const userNavigated = useRef(false);
@@ -168,22 +167,13 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
-  // 日历层挂在 App 顶栏（小布助手 / 刷新 / 教程 + 页签）下方，保留全局顶栏
+  // 打开日历时锁定底层页面滚动，避免底层「我的」页跟着滑动产生脱离感
   useEffect(() => {
     if (!open) return;
-    const measure = () => {
-      const header = document.querySelector('header[data-mat="appbar"]');
-      const host = header?.parentElement ?? header;
-      if (!host) return;
-      const bottom = host.getBoundingClientRect().bottom;
-      if (bottom > 0) setChromeTop(Math.round(bottom));
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    const timer = window.setTimeout(measure, 120);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      window.removeEventListener('resize', measure);
-      window.clearTimeout(timer);
+      document.body.style.overflow = prevOverflow;
     };
   }, [open]);
 
@@ -345,13 +335,12 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
       <style>{ANIM_CSS}</style>
       {open ? createPortal(
       <div
-        className="fixed inset-x-0 bottom-0 z-40 overflow-y-auto bg-page"
-        style={{ top: chromeTop }}
+        className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-page"
         data-testid="rare-calendar-overlay"
         role="region"
         aria-label="珍稀刷新日历"
       >
-        <div className="min-h-full bg-page pb-16 text-ink-strong" data-testid="rare-calendar">
+        <div className="mx-auto min-h-full max-w-2xl bg-page pb-16 text-ink-strong" data-testid="rare-calendar">
           {/* 顶部：标题/收起 + 账号图例 + 记录异色 */}
           <div className="sticky top-0 z-10 border-b border-line bg-page/95 px-3 pb-2.5 pt-2 backdrop-blur">
             <div className="mb-2 flex items-center justify-between gap-2">
