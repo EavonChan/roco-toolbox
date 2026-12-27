@@ -1,6 +1,7 @@
 import type { OwnedPet, SpeciesEntry } from './types';
 import { isBreedableGroup } from './eggs';
 import { speciesDisplayName } from './speciesName';
+import { groupSpeciesFamilies } from './speciesFamily';
 import { breedingBodyGradeOf, heightBodyOf } from '../shared/bodySize.js';
 
 export type TagKind = 'account' | 'body' | 'voice' | 'gender' | 'shiny' | 'eggGroup' | 'nature';
@@ -383,25 +384,30 @@ export const chainKeyOf = (entry: SpeciesEntry | undefined, gameId: number): str
 
 /**
  * 进化链搜索索引（2026-10-05 用户拍板）：链 → 该链**全部成员**的可搜索文本
- * （每个成员的官方显示名 + 物种名 + 图鉴号，小写空格连接）。
+ * （每个成员的官方显示名 + 物种名 + 官方名 + 形态 + 图鉴号，小写空格连接）。
  *
  * 为什么要有它：有些精灵进化后名称变化很大（火花 → 焰火 → 火神），
  * 按当前视角里的那一个名字搜不到同链的其它形态。搜链上任一成员名/图鉴号，
- * 都应命中整条链上的精灵。三个页面的搜索（全部 / 种公 / 母本）共用这一份索引。
+ * 都应命中整条链上的精灵。同 eggGameId 的分支形态（加油海葵 / 加油蟹等）
+ * 也合并成同一搜索家族。三个页面的搜索（全部 / 种公 / 母本）共用这一份索引。
  */
 export function buildChainSearchIndex(catalogSpecies: SpeciesEntry[]): Map<string, string> {
-  const byChain = new Map<string, Set<string>>();
-  for (const entry of catalogSpecies) {
-    const key = chainKeyOf(entry, entry.gameId);
-    const set = byChain.get(key) ?? new Set<string>();
-    set.add(speciesDisplayName(entry, entry.name));
-    if (entry.name) set.add(entry.name);
-    if (entry.number) set.add(entry.number);
-    byChain.set(key, set);
+  const index = new Map<string, string>();
+  for (const family of groupSpeciesFamilies(catalogSpecies)) {
+    const tokens = new Set<string>();
+    for (const entry of family) {
+      tokens.add(speciesDisplayName(entry, entry.name));
+      if (entry.name) tokens.add(entry.name);
+      if (entry.officialName) tokens.add(entry.officialName);
+      if (entry.form) tokens.add(entry.form);
+      if (entry.number) tokens.add(entry.number);
+    }
+    const text = [...tokens].join(' ').toLowerCase();
+    for (const entry of family) {
+      index.set(chainKeyOf(entry, entry.gameId), text);
+    }
   }
-  return new Map(
-    [...byChain.entries()].map(([key, set]) => [key, [...set].join(' ').toLowerCase()]),
-  );
+  return index;
 }
 
 /**

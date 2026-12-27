@@ -538,6 +538,46 @@ describe('buildChainSearchIndex（进化链全员搜索）', () => {
     const index = buildChainSearchIndex(solo);
     expect(index.get('solo:9001')).toContain('独行兽');
   });
+
+  test('同 eggGameId 但不同 evolutionId 的分支形态合并成同一搜索家族', () => {
+    const branch: SpeciesEntry[] = [
+      { key: 'a', gameId: 1, name: '加油海葵', officialName: '加油海葵', number: '360', evolutionId: 'evo_a', eggGameId: 1, eggGroups: [2] },
+      { key: 'b', gameId: 2, name: '加油蟹', form: '两只海葵的样子', number: '361', evolutionId: 'evo_b', eggGameId: 1, eggGroups: [2] },
+      { key: 'c', gameId: 3, name: '加油蟹', form: '单只海葵的样子', officialName: '加油蟹_单只海葵的样子', number: '361', evolutionId: 'evo_c', eggGameId: 1, eggGroups: [2] },
+    ];
+    const index = buildChainSearchIndex(branch);
+    for (const key of ['evo_a', 'evo_b', 'evo_c']) {
+      const text = index.get(key) ?? '';
+      expect(text).toContain('加油海葵');
+      expect(text).toContain('加油蟹');
+      expect(text).toContain('两只海葵的样子');
+      expect(text).toContain('单只海葵的样子');
+      expect(text).toContain('加油蟹_单只海葵的样子');
+      expect(text).toContain('360');
+      expect(text).toContain('361');
+    }
+  });
+
+  test('真实数据回归：搜加油蟹/加油海葵命中同蛋全族，搜抹茶布丁命中果冻', () => {
+    const index = buildChainSearchIndex(realSpecies);
+    const textByGameId = (gameId: number): string => {
+      const entry = realSpecies.find((item) => item.gameId === gameId);
+      expect(entry).toBeDefined();
+      return index.get(chainKeyOf(entry, gameId)) ?? '';
+    };
+    for (const gameId of [3659, 3660, 3743]) {
+      const text = textByGameId(gameId);
+      expect(text).toContain('加油蟹');
+      expect(text).toContain('加油海葵');
+      expect(text).toContain('两只海葵的样子');
+      expect(text).toContain('单只海葵的样子');
+      expect(text).toContain('360');
+      expect(text).toContain('361');
+    }
+    const jelly = textByGameId(3118);
+    expect(jelly).toContain('果冻');
+    expect(jelly).toContain('抹茶布丁');
+  });
 });
 
 describe('chainKeyOf（取精灵所属进化链的键）', () => {

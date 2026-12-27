@@ -258,25 +258,51 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
     expect(result[673]).toBe(POKEDEX_ENTRIES[673]);
   });
 
-  test('搜索 喵：匹配名称/形态/官方名，命中 5 条且含三种形态的喵喵', () => {
+  test('搜索 喵：按同进化链/同蛋家族聚合，命中 14 条', () => {
     const result = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, query: '喵' }, () => 0);
-    expect(result).toHaveLength(5);
-    for (const entry of result) {
-      expect([entry.name, entry.form, entry.officialName].some((value) => value.includes('喵'))).toBe(
-        true,
-      );
-    }
-    // 先按编号、同编号保持数据顺序
+    expect(result).toHaveLength(14);
+    // 先按编号、同编号保持数据顺序；同链的魔力猫、化蝶等也随家族命中
     expect(result.map((entry) => entry.key)).toEqual([
       'pet_000001',
       'pet_000715',
       'pet_000022',
       'pet_000716',
+      'pet_000007',
+      'pet_000717',
+      'pet_000536',
+      'pet_000593',
+      'pet_000122',
+      'pet_000123',
+      'pet_000124',
+      'pet_000371',
       'pet_000372',
+      'pet_000373',
     ]);
-    const formOnly = result.find((entry) => entry.name === '化蝶');
+    expect(result.find((entry) => entry.key === 'pet_000007')?.name).toBe('魔力猫');
+    const formOnly = result.find((entry) => entry.key === 'pet_000372');
+    expect(formOnly?.name).toBe('化蝶');
     expect(formOnly?.form).toBe('喵喵的样子');
     expect(formOnly?.number).toBe('034');
+  });
+
+  test('搜索 加油蟹 / 加油海葵：同蛋家族三形态全部命中', () => {
+    const expectedKeys = ['pet_000486', 'pet_000487', 'pet_000514'];
+    for (const query of ['加油蟹', '加油海葵']) {
+      const result = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, query }, () => 0);
+      expect(result.map((entry) => entry.key)).toEqual(expectedKeys);
+      expect(result.map((entry) => entry.name)).toEqual(['加油海葵', '加油蟹', '加油蟹']);
+    }
+  });
+
+  test('搜索 抹茶布丁：同蛋家族命中果冻等全部形态', () => {
+    const result = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, query: '抹茶布丁' }, () => 0);
+    expect(result.map((entry) => entry.key)).toEqual([
+      'pet_000107',
+      'pet_000413',
+      'pet_000414',
+      'pet_000415',
+    ]);
+    expect(result.find((entry) => entry.key === 'pet_000107')?.name).toBe('果冻');
   });
 
   test('搜索去掉首尾空格；纯空格等于不搜索', () => {
@@ -291,20 +317,30 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
     expect(spaces).toHaveLength(674);
   });
 
-  test('搜索编号 002 命中编号为 002 的两个喵喵形态', () => {
+  test('搜索编号 002 命中同家族编号 002~004 的 8 个形态', () => {
     const result = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, query: '002' }, () => 0);
-    expect(result.map((entry) => entry.key)).toEqual(['pet_000001', 'pet_000715']);
-    expect(result.every((entry) => entry.number === '002')).toBe(true);
+    expect(result.map((entry) => entry.key)).toEqual([
+      'pet_000001',
+      'pet_000715',
+      'pet_000022',
+      'pet_000716',
+      'pet_000007',
+      'pet_000717',
+      'pet_000536',
+      'pet_000593',
+    ]);
   });
 
-  test('搜索形态 本来的样子 只命中带该形态的 38 条', () => {
+  test('搜索形态 本来的样子 命中包含该形态的家族 56 条', () => {
     const result = filterPokedex(
       POKEDEX_ENTRIES,
       { ...DEFAULT_POKEDEX_FILTERS, query: '本来的样子' },
       () => 0,
     );
-    expect(result).toHaveLength(38);
-    expect(result.every((entry) => entry.form === '本来的样子')).toBe(true);
+    expect(result).toHaveLength(56);
+    expect(result.some((entry) => entry.key === 'pet_000001' && entry.form === '本来的样子')).toBe(true);
+    // 同家族里形态不同的成员也随家族命中（板板壳_蜕皮时的样子 与 板板壳_本来的样子 同族）
+    expect(result.some((entry) => entry.key === 'pet_000409' && entry.form === '蜕皮时的样子')).toBe(true);
   });
 
   test('系别单选 草系：95 条且每条都含草系', () => {
