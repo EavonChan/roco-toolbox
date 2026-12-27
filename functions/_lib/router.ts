@@ -52,6 +52,7 @@ import {
   handleSetup,
   handleSignup,
 } from './auth';
+import { handleBotPointsUser } from './botPoints';
 import { handleCollectionGroups } from './collectionGroups';
 import { handleEggBotBridge } from './eggBotBridge';
 import { handleEvent, handleStats } from './events';
@@ -123,6 +124,10 @@ export async function route(request: Request, env: Env): Promise<Response> {
   }
   if (pathname === '/api/points' || pathname.startsWith('/api/points/')) {
     return handlePoints(request, env, origin);
+  }
+  // 小阿布 QQ 群积分：绑定码 / 绑定查看与解除（需登录；机器人桥接在 /api/egg-bot/ 下）
+  if (pathname === '/api/bot-points' || pathname.startsWith('/api/bot-points/')) {
+    return handleBotPointsUser(request, env, origin);
   }
 
   return fail('没有这个接口', 404, origin);

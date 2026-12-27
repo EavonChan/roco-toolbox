@@ -11,6 +11,7 @@
  * （chuanwo / unlabeled / medal / unavailable），前端按 reason 出提示。
  */
 import { authenticate, type Env, json, readJson, timingSafeEqual } from '../util';
+import { mergeBotPointsLedger } from '../botPoints';
 import {
   MarketError,
   type MarketErrorCode,
@@ -309,7 +310,8 @@ export async function handlePoints(
       return ok(origin, { points: await readPoints(env.DB, accountId) });
     }
     if (rest.length === 1 && rest[0] === 'ledger' && method === 'GET') {
-      return ok(origin, { ledger: await readLedger(env.DB, accountId) });
+      const ledger = await readLedger(env.DB, accountId);
+      return ok(origin, { ledger: await mergeBotPointsLedger(env.DB, accountId, ledger) });
     }
     if (rest.length === 1 && rest[0] === 'signin' && method === 'POST') {
       const result = await signIn(env.DB, accountId);

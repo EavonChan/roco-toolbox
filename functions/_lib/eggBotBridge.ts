@@ -8,6 +8,7 @@ import type { IngestedHomeEgg } from '../../src/shared/eggPatrolStock';
 import { reminderCurrent, type ReminderPayload } from './eggReminders';
 import { exchangeNotificationCurrent, type ExchangeNotificationPayload } from './eggExchangeNotifications';
 import { marketNotificationCurrent } from './market/events';
+import { handleEggBotPointsAction } from './botPoints';
 import { type Env, json, newToken, newRecoveryCode, sha256Hex, rateLimit } from './util';
 
 type Row = Record<string, unknown>;
@@ -84,10 +85,16 @@ export async function handleEggBotBridge(request: Request, env: Env, now = Date.
   const provided = request.headers.get('Authorization') ?? '';
   if (!secret || secret.length < 24 || await sha256Hex(provided) !== await sha256Hex(`Bearer ${secret}`)) return invalid(401, '机器人凭据无效');
   if (request.method !== 'POST') return invalid(405, '不支持的请求');
-  const action = new URL(request.url).pathname.split('/').at(-1);
+  const { pathname } = new URL(request.url);
+  const action = pathname.split('/').at(-1);
   // 家园场景整包（蛋 + 家园宠物）比普通动作大得多，单独放宽到 1MB
   const input = await body(request, action === 'ingest' ? 1024 * 1024 : 8192);
   if (!input) return invalid(400, '参数无效');
+  // 小阿布 QQ 群积分桥接（2026-12-27）：/api/egg-bot/points/{bind,balance,charge,refund}
+  if (pathname.startsWith('/api/egg-bot/points/')) {
+    const result = await handleEggBotPointsAction(action ?? '', input, env, now);
+    return json(result.body, result.status, null);
+  }
   if (action === 'tick') {
     const force = input.force === true || input.force === '1';
     // 强刷只在内测部署生效（正式部署 CF_PAGES_BRANCH=main）
