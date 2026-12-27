@@ -947,3 +947,40 @@ UPDATE egg_matching_groups
  WHERE json_valid(state_json)
    AND json_type(state_json, '$.eggs') = 'array';
 -- <<< egg-state-split (2026-12-18)
+
+-- >>> qq-bot-points (2026-12-27)
+-- 小阿布 QQ 群积分桥接（T-20261227-15）：纯增量新表，绝不改既有 points_ledger 的 CHECK。
+CREATE TABLE IF NOT EXISTS qq_bot_bind_codes (
+  code_hash   TEXT PRIMARY KEY,
+  account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  expires_at  INTEGER NOT NULL,
+  consumed_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS qq_bot_user_bindings (
+  qq_user_id  TEXT PRIMARY KEY,
+  account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  qq_group_id TEXT NOT NULL DEFAULT '',
+  bot_id      TEXT NOT NULL DEFAULT '',
+  bound_at    INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_qq_bot_user_bindings_account
+  ON qq_bot_user_bindings(account_id);
+
+CREATE TABLE IF NOT EXISTS qq_bot_points_events (
+  request_id    TEXT PRIMARY KEY,
+  account_id    TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  qq_user_id    TEXT NOT NULL,
+  qq_group_id   TEXT NOT NULL DEFAULT '',
+  command       TEXT NOT NULL,
+  detail        TEXT NOT NULL DEFAULT '',
+  amount        INTEGER NOT NULL CHECK(amount > 0),
+  status        TEXT NOT NULL CHECK(status IN ('charged', 'refunded')),
+  refunded_at   INTEGER,
+  refund_reason TEXT,
+  created_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_qq_bot_points_events_account_created
+  ON qq_bot_points_events(account_id, created_at DESC);
+-- <<< qq-bot-points (2026-12-27)
