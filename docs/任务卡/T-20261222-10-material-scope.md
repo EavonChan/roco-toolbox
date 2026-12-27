@@ -2,7 +2,7 @@
 id: T-20261222-10
 title: 材质修订落地（3 材质 + 19 类表面可选加入 + 精灵卡默认不加入）
 type: L
-state: review
+state: done
 priority: P0
 owner: lead
 executor: impl-material-scope（D7 登记子代理）
@@ -62,3 +62,5 @@ next_check: 2026-12-22
 - **教程弹窗**：`src/ui/TourOverlay.tsx` 取消全屏遮罩点击关闭；遮罩改为四块 `tour-backdrop-pane` 留出聚焦矩形，点击 pane 不关闭也不穿透，点击聚焦区域命中底层控件，Esc / 卡片内按钮仍可操作。聚焦矩形不虚化；毛玻璃与液态玻璃下四块遮罩 `backdrop-filter: blur(4px)`，材质「无」时不虚化。
 - **验证**：`npx vitest run src/ui/theme src/ui/primitives/ModalSurface.motion.test.tsx src/ui/profile/sections/SettingsSection.test.tsx src/ui/profile/sections/SettingsSection.motionComponents.test.tsx src/ui/TourOverlay.test.tsx` → 8 files 128/128 pass；`src/App.test.tsx src/ui/tour.anchors.test.ts src/ui/tour.test.ts src/App.motion.test.tsx` → 4 files 49/49 pass；`npx tsc --noEmit -p tsconfig.app.json` exit 0；`node tools/lint-copy.mjs` exit 0（存量 8、新增 0）。Playwright 390×844 实测弹窗 scrim glass/blur `blur(4px)`、none `none`、三档 panel 均纯白；教程外部点击/聚焦点命中、pane 排列与虚化见 `tmp/verify-latest.log`，截图 `tmp/latest-*.png`。
 - 仍未 commit/push/打包/发版；临时验证服务仅本地。
+
+> 2026-12-27 经用户确认归档收口（对应代码均已合入测试/正式分支）。

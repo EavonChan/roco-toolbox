@@ -2,7 +2,7 @@
 id: T-20261222-12
 title: 材质与动效体系（5 材质 × 3 动效档 + 弹窗一律居中）
 type: L
-state: review
+state: done
 priority: P0
 owner: lead
 executor: impl-theme / impl-modals / impl-motion / impl-expand（D7 登记子代理并行实现）
@@ -78,3 +78,5 @@ next_check: 2026-12-22
 ## 流程摩擦
 - 本机 worktree 使用 sparse-checkout，`docs/任务卡`、`docs/流程`、`docs/验收` 默认未检出；本轮已 `git sparse-checkout add` 补齐，记录备查。
 - `git fetch origin` 因 schannel `SEC_E_NO_CREDENTIALS` 失败，基线用本地 `origin/test@64f5903f0`；推送/上传待凭据恢复。
+
+> 2026-12-27 经用户确认归档收口（对应代码均已合入测试/正式分支）。

@@ -15,7 +15,7 @@ function subscribe(channel, callback) {
 contextBridge.exposeInMainWorld('whale', {
   getSnapshot: () => ipcRenderer.invoke('usage:get'),
   getWorkstation: () => ipcRenderer.invoke('workstation:get'),
-  getBoard: () => ipcRenderer.invoke('board:get'),
+  getBoard: (opts) => ipcRenderer.invoke('board:get', opts),
   setBoardMode: (open) => ipcRenderer.invoke('board:mode', Boolean(open)),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),

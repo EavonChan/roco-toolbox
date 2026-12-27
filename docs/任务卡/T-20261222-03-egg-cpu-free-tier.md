@@ -2,7 +2,7 @@
 id: T-20261222-03
 title: 正式服 P0：免费 Workers 10ms CPU 内优化 egg-matching 读取与 stock-sync/backfill 写入
 type: M
-state: review
+state: done
 priority: P0
 owner: lead
 executor: egg-cpu-opt（独立可见实现会话 session-c14e6cc5-b467-4697-bea2-d82538c2d115）
@@ -88,3 +88,5 @@ next_check: 2026-12-23
 - release worktree 全量验证：tsc 0、functions 19/153、全量前端 305/2984 /2 skipped、lint 新增 0；生产构建（无 annotator）`dist/assets/index-B39SsRPd.js` 1,412,868 B sha256 `09b4bb522db13cc988e909c0e79ef671df9c4cc6fc9bb4e93d1dc13033f6f7f0`；gate `--branch main --expect-commit 6f40c1da... --receipt ...` 与 dry-run 通过；CF production deployment `a068f986-eecd-4a02-93ad-925bf6813a54`。CF `https://roco-toolbox.pages.dev/` + HK `https://xbzs.fun/` 回读同引用 `index-B39SsRPd.js`、bytes/hash 与本地一致、health 200；`/android/version.json`/`version-18.json` 仍 1.6.4(49) 未动；未打包 APK/PC、未改清单/下载站；回执 `docs/汇报/回执-正式站发版-2026-12-23-T03.md`。
 - **线上验证状态**：发布后对 deployment `a068f986-eecd-4a02-93ad-925bf6813a54` 进行只读 tail，已捕获 bot `POST /api/egg-bot/tick`（cpuTime 14–23ms，outcome ok，200）、`/api/egg-bot/claim`（2–9ms ok）及 `/api/health`/401 探针（1–4ms ok），**截至 08:47 尚无真实 `GET /api/egg-matching` 或 stock-sync 请求样本；不预先宣称 CPU/503 已恢复**，任务卡保持 `state=review`，待 tail/用户实测补齐；若后续出现 exceededCpu/503，按回执回滚目标 `84cfecf0`（`index-ClYDkwEH.js`）处理并回报。
 - **tail 真实样本（08:50–08:53 第二轮）**：正式站 55 次 invocation 全部 HTTP 200、outcome=ok，无 exceededCpu/503；其中真实用户 `GET /api/collection-groups/<id>/egg-matching` ×5 均 200/ok，cpuTime **27/28/16/22/17 ms**（高于 <10ms 目标/本地≤7ms；但不再被 CPU 超限截断，已恢复可用）；tick×2 cpu16/12ms ok、claim×1 cpu3 ok；detail/version/demands/tasks/manual-pairs/market listings/orders/points/ledger/event 等 44 次均 200/ok。首轮 14 次 + 第二轮 55 次 = 正式 69 次全 ok；test tail 3 次全 ok。回执 `docs/汇报/回执-正式站发版-2026-12-23-T03.md`。**结论：503 现象本轮未见、读取可用；CPU <10ms 目标未达，T-03 卡保持 review，不宣称根治**；后续优化方向：上线 test 已验证的 T-04 分页/轻量写（需另行授权正式发布）或继续优化读路径；tick 仍为全量热点。
+
+> 2026-12-27 经用户确认归档收口（对应代码均已合入测试/正式分支）。

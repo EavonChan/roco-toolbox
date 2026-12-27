@@ -2,7 +2,7 @@
 id: T-20261222-14
 title: 精灵卡与配窝卡消费材质
 type: M
-state: review
+state: done
 priority: P0
 owner: lead
 executor: impl-pet-material（D7 登记子代理）
@@ -51,3 +51,5 @@ next_check: 2026-12-22
 
 ## 停止条件
 需要改验收断言 / 需要改色板布局或 JSX / 需要新依赖或发版 → 停并回报 lead。
+
+> 2026-12-27 经用户确认归档收口（对应代码均已合入测试/正式分支）。

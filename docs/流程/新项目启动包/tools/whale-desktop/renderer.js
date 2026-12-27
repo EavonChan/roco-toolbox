@@ -31,6 +31,7 @@
     bfDone: $('bfDone'),
     bfAheadCard: $('bfAheadCard'),
     bfAhead: $('bfAhead'),
+    bfAheadSub: $('bfAheadSub'),
     bfCost: $('bfCost'),
     bfDay: $('bfDay'),
     bfRoleList: $('bfRoleList'),
@@ -40,6 +41,7 @@
     sbLeadSlot: $('sbLeadSlot'),
     sbWorkerList: $('sbWorkerList'),
     btnBoard: $('btnBoard'),
+    btnBoardScale: $('btnBoardScale'),
     btnBoardRefresh: $('btnBoardRefresh'),
     btnBoardClose: $('btnBoardClose'),
     sbDecBadge: $('sbDecBadge'),
@@ -257,11 +259,14 @@
     '<svg viewBox="0 0 24 24"><path fill="#38bdf8" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>',
   ];
 
-  let settings = { muted: false, pinned: true, side: 'right' };
+  let settings = { muted: false, pinned: true, side: 'right', boardScale: 'normal' };
   let bubbleOpen = false;
   let boardOpen = false;
   let boardTab = 'workers';
   let relTeamExpanded = false;
+  let boardRefreshing = false;
+  let latestReleaseCopyCmd = '';
+  let latestReleaseBtnLabel = '复制发版口令';
   let fullSessionMode = false;
   let expandedSlot = null;
   const showAllSlots = new Set();
@@ -351,8 +356,14 @@
     if (!next) return;
     settings = { ...settings, ...next };
     const isLeft = settings.side === 'left';
+    const isLarge = settings.boardScale === 'large';
     els.stage.classList.toggle('side-left', isLeft);
     els.stage.classList.toggle('side-right', !isLeft);
+    els.stage.classList.toggle('size-large', isLarge);
+    if (els.btnBoardScale) {
+      els.btnBoardScale.textContent = isLarge ? '标准' : '放大';
+      els.btnBoardScale.classList.toggle('active', isLarge);
+    }
     if (settings.muted) stopAllSfx();
   }
 
@@ -835,21 +846,44 @@
     const doneMustCount = mustList.filter((it) => checkedSet.has(it.id)).length;
     const remainMust = Math.max(0, mustList.length - doneMustCount);
     const allReady = mustList.length > 0 && remainMust === 0;
+    const manifestTotal = mustList.length + teamList.length;
+    const aheadCommits = dailyBrief.aheadRelease;
+
+    const checkedTitles = mustList.filter((it) => checkedSet.has(it.id)).map((it) => it.title);
+    const uncheckedTitles = mustList.filter((it) => !checkedSet.has(it.id)).map((it) => it.title);
+
+    if (!mustList.length) {
+      latestReleaseBtnLabel = '暂无发版项';
+      latestReleaseCopyCmd = '星星，目前发版单还没有待发项，帮我核对一下测试站状态~';
+    } else if (allReady) {
+      latestReleaseBtnLabel = '复制全量发版';
+      latestReleaseCopyCmd = `星星，发版单全部 ${mustList.length} 项我都确认没问题了，把当前测试站全量发到正式站吧！`;
+    } else if (doneMustCount > 0) {
+      latestReleaseBtnLabel = `复制已选 (${doneMustCount}/${mustList.length})`;
+      latestReleaseCopyCmd = `星星，发版单我先确认了这 ${doneMustCount} 项可以发正式：【${checkedTitles.join('、')}】；以下 ${remainMust} 项先不要带上：【${uncheckedTitles.join('、')}】，请只挑已确认的改动发正式！`;
+    } else {
+      latestReleaseBtnLabel = '先勾选确认项';
+      latestReleaseCopyCmd = '星星，发版单我还没勾选完，先别发正式，我想先看：';
+    }
+    if (els.btnCopyRelease && !els.btnCopyRelease.classList.contains('sb-copy-tip')) {
+      els.btnCopyRelease.textContent = latestReleaseBtnLabel;
+    }
 
     els.sbRelDot.textContent = String(remainMust);
     els.sbRelDot.classList.toggle('hidden', remainMust === 0);
 
     els.relBanner.classList.toggle('ready', allReady);
     els.relBanner.classList.toggle('pending', !allReady);
+    const commitNote = aheadCommits != null ? `（打包自 ${aheadCommits} 次代码提交）` : '';
     if (!mustList.length) {
       els.relStatusTitle.textContent = '暂无待发正式清单';
       els.relStatusSub.textContent = '测试站目前与正式站基本一致~';
     } else if (allReady) {
       els.relStatusTitle.textContent = '🟢 发版单全绿，可以发正式啦！';
-      els.relStatusSub.textContent = `你已确认全部 ${mustList.length} 项 · 团队 ${teamList.length} 项也已把关`;
+      els.relStatusSub.textContent = `共 ${manifestTotal} 项功能${commitNote} · 你已全勾，团队 ${teamList.length} 项已验`;
     } else {
       els.relStatusTitle.textContent = `🟡 还差 ${remainMust} 项等你点头`;
-      els.relStatusSub.textContent = `其余 ${teamList.length} 项底层优化团队已帮你验完~`;
+      els.relStatusSub.textContent = `共 ${manifestTotal} 项功能${commitNote} · 团队 ${teamList.length} 项已验`;
     }
 
     els.relMustBadge.textContent = `${doneMustCount}/${mustList.length}`;
@@ -923,17 +957,25 @@
       els.relTeamList.appendChild(row);
     }
 
-    // 3. 渲染「战报」标签页（按角色分块，去掉 SHA 与代码前缀）
+    // 3. 渲染「战报」标签页（按角色分块，与发版单数量口径完全对齐）
     els.bfDone.textContent = grandTotal + ' 项';
     if (els.bfDoneCard) {
       els.bfDoneCard.title = `小助手交付 ${delegatedDone} 项 + 星星亲手 ${leadDone} 项（派活率 ${delegateRate}%）`;
     }
-    els.bfAhead.textContent = dailyBrief.aheadRelease != null ? (dailyBrief.aheadRelease + ' 项') : '--';
-    if (els.bfAheadCard && dailyBrief.aheadRelease != null) {
-      const docsDiff = Math.max(0, Number(dailyBrief.aheadTotal || 0) - Number(dailyBrief.aheadRelease || 0));
-      els.bfAheadCard.title = docsDiff > 0
-        ? `仅统计会影响正式站的前后端改动共 ${dailyBrief.aheadRelease} 项（已排除 ${docsDiff} 笔纯文档/小鲸鱼工具提交）`
-        : `测试站领先正式站的前后端改动共 ${dailyBrief.aheadRelease} 项`;
+    if (manifestTotal > 0) {
+      els.bfAhead.textContent = manifestTotal + ' 项功能';
+      if (els.bfAheadSub) {
+        els.bfAheadSub.textContent = aheadCommits != null ? `共 ${aheadCommits} 次提交` : '';
+      }
+    } else {
+      els.bfAhead.textContent = aheadCommits != null ? (aheadCommits + ' 笔') : '--';
+      if (els.bfAheadSub) els.bfAheadSub.textContent = '';
+    }
+    if (els.bfAheadCard && aheadCommits != null) {
+      const docsDiff = Math.max(0, Number(dailyBrief.aheadTotal || 0) - Number(aheadCommits || 0));
+      els.bfAheadCard.title = manifestTotal > 0
+        ? `发版单已归类为 ${manifestTotal} 项功能（${mustList.length} 项等你确认 + ${teamList.length} 项团队已验），底层对应 ${aheadCommits} 次前后端代码提交（已排除 ${docsDiff} 笔文档/小鲸鱼提交）`
+        : `仅统计会影响正式站的前后端改动共 ${aheadCommits} 项`;
     }
     const t = data.today;
     els.bfCost.textContent = t ? ('$' + Number(t.costUsd || 0).toFixed(2)) : '$--';
@@ -1062,12 +1104,36 @@
     els.sbBill.textContent = t ? `今日 $${Number(t.costUsd || 0).toFixed(2)}` : '今日 $--';
   }
 
-  async function refreshBoard() {
-    if (!api || typeof api.getBoard !== 'function') return;
+  async function refreshBoard(force = false) {
+    if (!api || typeof api.getBoard !== 'function' || boardRefreshing) return;
+    boardRefreshing = true;
+    const btn = els.btnBoardRefresh;
+    if (force && btn) {
+      btn.classList.remove('ok-flash');
+      btn.classList.add('spinning');
+      btn.textContent = '↻';
+    }
     try {
-      const data = await api.getBoard();
+      const data = await api.getBoard({ force });
       if (data) renderBoard(data);
-    } catch {}
+      if (force && btn) {
+        playSfx(els.sfxBubbleFlip, 0.45);
+        btn.classList.remove('spinning');
+        btn.classList.add('ok-flash');
+        btn.textContent = '✓';
+        setTimeout(() => {
+          btn.classList.remove('ok-flash');
+          btn.textContent = '↻';
+        }, 900);
+      }
+    } catch {
+      if (force && btn) {
+        btn.classList.remove('spinning');
+        btn.textContent = '↻';
+      }
+    } finally {
+      boardRefreshing = false;
+    }
   }
 
   async function setBoardOpen(open) {
@@ -1119,26 +1185,36 @@
 
     els.wsTitle.textContent = active > 0
       ? '干活中 ' + active + '/' + total
-      : '6 位小助手 · 摸鱼中~';
+      : '全员摸鱼中~';
 
     els.wsPills.textContent = '';
     for (const w of WORKERS) {
       const busy = occupiedMap.has(w.slot);
       const pill = document.createElement('span');
       pill.className = 'ws-pill ' + (busy ? 'busy' : 'idle');
-      pill.textContent = w.name.slice(0, 1);
       pill.title = w.name + '（' + w.role + ' · ' + (busy ? '干活中' : '摸鱼中~') + '）';
+      const img = document.createElement('img');
+      img.src = w.avatar;
+      img.alt = w.name;
+      img.draggable = false;
+      const dot = document.createElement('span');
+      dot.className = 'ws-pill-dot';
+      pill.appendChild(img);
+      pill.appendChild(dot);
       els.wsPills.appendChild(pill);
     }
 
     if (ws.ok === false) {
-      els.wsDetail.textContent = '未找到工位状态文件';
+      els.wsDetail.textContent = '未连接工位';
+      els.wsDetail.classList.remove('hidden');
     } else if (active === 0) {
-      els.wsDetail.textContent = '糯糯、芙芙等 6 位都在摸鱼中~';
+      els.wsDetail.textContent = '';
+      els.wsDetail.classList.add('hidden');
     } else {
-      const parts = occupied.slice(0, 2).map((s) => slotLabel(s.slot) + (s.task ? '·' + s.task : ''));
-      const more = occupied.length > 2 ? ' 等' + occupied.length + '位' : '';
-      els.wsDetail.textContent = parts.join(' / ') + more;
+      const first = occupied[0];
+      const more = occupied.length > 1 ? ` 等${occupied.length}位` : '';
+      els.wsDetail.textContent = slotLabel(first.slot) + (first.task ? ' · ' + first.task : ' 干活中') + more;
+      els.wsDetail.classList.remove('hidden');
     }
 
     return occupiedMap;
@@ -1542,8 +1618,16 @@
   }
   if (els.btnCopyRelease) {
     els.btnCopyRelease.addEventListener('click', () => {
-      const cmd = '星星，发版单我确认没问题了，把当前测试站发到正式站吧！';
-      copyWithFlash(cmd, els.btnCopyRelease, '复制发版口令');
+      copyWithFlash(latestReleaseCopyCmd, els.btnCopyRelease, latestReleaseBtnLabel);
+    });
+  }
+  if (els.btnBoardScale) {
+    els.btnBoardScale.addEventListener('click', async () => {
+      if (!api || typeof api.setSetting !== 'function') return;
+      const next = settings.boardScale === 'large' ? 'normal' : 'large';
+      playSfx(els.sfxBubbleFlip, 0.5);
+      const updated = await api.setSetting('boardScale', next);
+      applySettings(updated);
     });
   }
   els.btnSessionMode.addEventListener('click', () => {
@@ -1551,7 +1635,7 @@
     if (lastBoardData) renderBoard(lastBoardData);
   });
   els.btnBoardClose.addEventListener('click', () => setBoardOpen(false));
-  els.btnBoardRefresh.addEventListener('click', () => refreshBoard());
+  els.btnBoardRefresh.addEventListener('click', () => refreshBoard(true));
 
   els.whale.addEventListener('click', (e) => {
     if (e.target.closest('#btnBoard')) return;

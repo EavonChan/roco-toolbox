@@ -2,7 +2,7 @@
 id: T-20261222-13
 title: 材质应用到全站卡片与控件
 type: M
-state: running
+state: done
 priority: P0
 owner: lead
 executor: impl-material-all（D7 登记子代理）
@@ -52,3 +52,5 @@ next_check: 2026-12-22
 
 ## 停止条件
 需要改验收断言 / 需要改色板布局 / 需要新依赖或发版 → 停并回报 lead。
+
+> 2026-12-27 经用户确认归档收口（对应代码均已合入测试/正式分支）。

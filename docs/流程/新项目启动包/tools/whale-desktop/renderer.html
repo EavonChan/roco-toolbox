@@ -26,7 +26,8 @@
             <button id="tabBrief" class="sb-tab" type="button" role="tab">战报</button>
           </div>
           <div class="sb-actions">
-            <button id="btnBoardRefresh" class="sb-icon-btn" type="button" title="刷新工作台">↻</button>
+            <button id="btnBoardScale" class="sb-icon-btn sb-scale-btn" type="button" title="切换放大版 / 标准版工作台">放大</button>
+            <button id="btnBoardRefresh" class="sb-icon-btn" type="button" title="立即强制刷新全部数据">↻</button>
             <button id="btnBoardClose" class="sb-icon-btn" type="button" title="收起工作台">×</button>
           </div>
         </header>
@@ -100,6 +101,7 @@
             <div id="bfAheadCard" class="brief-kpi">
               <div class="brief-kpi-label">待发正式</div>
               <div id="bfAhead" class="brief-kpi-val">-- 项</div>
+              <div id="bfAheadSub" class="brief-kpi-sub"></div>
             </div>
             <div class="brief-kpi">
               <div class="brief-kpi-label">今日花费</div>

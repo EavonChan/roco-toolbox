@@ -5,8 +5,8 @@ const path = require('path');
 const fs = require('fs');
 const usage = require('./usage.cjs');
 
-const WIN_W = 420;
-const WIN_H = 610;
+const SIZE_NORMAL = { w: 420, h: 610 };
+const SIZE_LARGE = { w: 560, h: 760 };
 const EDGE_MARGIN = 6;
 
 let win = null;
@@ -17,7 +17,11 @@ let dragOrigin = null;
 let saveTimer = null;
 let lastIgnoreMouse = null;
 
-let settings = { muted: false, pinned: true, side: 'right', x: null, y: null };
+let settings = { muted: false, pinned: true, side: 'right', boardScale: 'normal', x: null, y: null };
+
+function curSize() {
+  return settings.boardScale === 'large' ? SIZE_LARGE : SIZE_NORMAL;
+}
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -37,6 +41,7 @@ function loadSettings() {
   settings.muted = Boolean(settings.muted);
   settings.pinned = settings.pinned !== false;
   settings.side = settings.side === 'left' ? 'left' : 'right';
+  settings.boardScale = settings.boardScale === 'large' ? 'large' : 'normal';
   if (!Number.isFinite(settings.x)) settings.x = null;
   if (!Number.isFinite(settings.y)) settings.y = null;
 }
@@ -54,7 +59,12 @@ function saveSettings() {
 }
 
 function publicSettings() {
-  return { muted: settings.muted, pinned: settings.pinned, side: settings.side };
+  return {
+    muted: settings.muted,
+    pinned: settings.pinned,
+    side: settings.side,
+    boardScale: settings.boardScale,
+  };
 }
 
 function pushSettings() {
@@ -67,25 +77,27 @@ function pushSettings() {
 
 function savedPositionOnScreen() {
   if (settings.x === null || settings.y === null) return false;
+  const sz = curSize();
   return screen.getAllDisplays().some(({ workArea: wa }) => (
-    settings.x + WIN_W > wa.x + 60 &&
+    settings.x + sz.w > wa.x + 60 &&
     settings.x < wa.x + wa.width - 60 &&
-    settings.y + WIN_H > wa.y + 60 &&
+    settings.y + sz.h > wa.y + 60 &&
     settings.y < wa.y + wa.height - 60
   ));
 }
 
 function initialBounds() {
+  const sz = curSize();
   if (savedPositionOnScreen()) {
-    return { x: Math.round(settings.x), y: Math.round(settings.y), width: WIN_W, height: WIN_H };
+    return { x: Math.round(settings.x), y: Math.round(settings.y), width: sz.w, height: sz.h };
   }
   const wa = screen.getPrimaryDisplay().workArea;
   settings.side = 'right';
   return {
-    x: Math.round(wa.x + wa.width - WIN_W - EDGE_MARGIN),
-    y: Math.round(wa.y + wa.height - WIN_H - EDGE_MARGIN),
-    width: WIN_W,
-    height: WIN_H,
+    x: Math.round(wa.x + wa.width - sz.w - EDGE_MARGIN),
+    y: Math.round(wa.y + wa.height - sz.h - EDGE_MARGIN),
+    width: sz.w,
+    height: sz.h,
   };
 }
 
@@ -164,19 +176,42 @@ function createWindow() {
 function clampToScreen() {
   if (!win || win.isDestroyed()) return;
   const b = win.getBounds();
+  const sz = curSize();
   const { wa } = syncSideFromBounds(b);
   const minX = wa.x + EDGE_MARGIN;
-  const maxX = Math.max(minX, wa.x + wa.width - WIN_W - EDGE_MARGIN);
+  const maxX = Math.max(minX, wa.x + wa.width - sz.w - EDGE_MARGIN);
   const minY = wa.y + EDGE_MARGIN;
-  const maxY = Math.max(minY, wa.y + wa.height - WIN_H - EDGE_MARGIN);
+  const maxY = Math.max(minY, wa.y + wa.height - sz.h - EDGE_MARGIN);
   const x = Math.min(maxX, Math.max(minX, b.x));
   const y = Math.min(maxY, Math.max(minY, b.y));
-  win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIN_W, height: WIN_H });
+  win.setBounds({ x: Math.round(x), y: Math.round(y), width: sz.w, height: sz.h });
   const nb = win.getBounds();
   settings.x = nb.x;
   settings.y = nb.y;
   clearTimeout(saveTimer);
   writeSettingsNow();
+}
+
+function applyBoardScale(scale) {
+  const next = scale === 'large' ? 'large' : 'normal';
+  if (settings.boardScale === next) return publicSettings();
+  const prevBounds = (win && !win.isDestroyed()) ? win.getBounds() : null;
+  settings.boardScale = next;
+  const sz = curSize();
+  if (win && !win.isDestroyed() && prevBounds) {
+    // 锚定小鲸鱼所在底角，面板往内上方平滑扩开，小鲸鱼纹丝不动
+    const newX = settings.side === 'left'
+      ? prevBounds.x
+      : prevBounds.x + (prevBounds.width - sz.w);
+    const newY = prevBounds.y + (prevBounds.height - sz.h);
+    win.setBounds({ x: Math.round(newX), y: Math.round(newY), width: sz.w, height: sz.h });
+    clampToScreen();
+  } else {
+    saveSettings();
+  }
+  pushSettings();
+  updateTrayMenu();
+  return publicSettings();
 }
 
 function setBoardMode(open) {
@@ -211,6 +246,14 @@ function buildMenu() {
       click: () => { refreshAndPush(); },
     },
     { type: 'separator' },
+    {
+      label: '放大版工作台',
+      type: 'checkbox',
+      checked: settings.boardScale === 'large',
+      click: (item) => {
+        applyBoardScale(item.checked ? 'large' : 'normal');
+      },
+    },
     {
       label: '置顶显示',
       type: 'checkbox',
@@ -311,12 +354,13 @@ ipcMain.handle('workstation:get', () => {
   }
 });
 
-ipcMain.handle('board:get', async () => {
+ipcMain.handle('board:get', async (_event, opts) => {
   try {
+    const force = Boolean(opts && opts.force);
     const [snap, sessionsBySlot, dailyBrief] = await Promise.all([
       usage.getSnapshot(),
-      usage.readWorkerSessions(),
-      usage.readDailyBrief(),
+      usage.readWorkerSessions(undefined, { force }),
+      usage.readDailyBrief(undefined, { force }),
     ]);
     const workbench = usage.readWorkbenchSummary();
     const fullStats = usage.readWorkerStatsFull();
@@ -349,6 +393,8 @@ ipcMain.handle('settings:set', (_event, key, value) => {
     if (win && !win.isDestroyed()) win.setAlwaysOnTop(settings.pinned, 'floating');
   } else if (key === 'side') {
     settings.side = value === 'left' ? 'left' : 'right';
+  } else if (key === 'boardScale') {
+    return applyBoardScale(value);
   }
   saveSettings();
   pushSettings();
@@ -394,10 +440,11 @@ ipcMain.handle('drag:start', () => {
 
 ipcMain.handle('drag:move', () => {
   if (!win || win.isDestroyed() || !dragOrigin) return;
+  const sz = curSize();
   const cur = screen.getCursorScreenPoint();
   const x = Math.round(dragOrigin.winX + (cur.x - dragOrigin.cursorX));
   const y = Math.round(dragOrigin.winY + (cur.y - dragOrigin.cursorY));
-  win.setBounds({ x, y, width: WIN_W, height: WIN_H });
+  win.setBounds({ x, y, width: sz.w, height: sz.h });
 });
 
 ipcMain.handle('drag:end', () => {
