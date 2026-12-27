@@ -34,6 +34,13 @@ const openTab = async (page: Page, name: string) => {
   }).toPass({ timeout: 15000 });
 };
 
+const expandNewImport = async (page: Page) => {
+  const toggle = page.getByTestId('import-result-dismiss');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+};
+
 test('看板首页展示两块进度卡与署名', async ({ page }) => {
   await page.goto('/');
   // 无数据时默认落在「导入数据」页，这里切到看板看进度卡
@@ -183,6 +190,7 @@ test('导入报告：性格不在目标池的合格公也会被列出', async ({
 
   const card = page.getByTestId('import-result');
   await expect(card).toBeVisible();
+  await expandNewImport(page);
   // 「满分小婉 · 懒散」的公：懒散不在任何目标性格池里，但必须出现在「新增种公」
   const stud = card.getByTestId('import-result-stud').first();
   await expect(stud).toContainText('梦游');
@@ -275,6 +283,7 @@ test.describe('本次导入新增', () => {
 
     const card = page.getByTestId('import-result');
     await expect(card).toBeVisible();
+    await expandNewImport(page);
 
     // 按账号分组：一份数据只有一个账号块
     const accounts = card.getByTestId('import-result-account');
@@ -302,12 +311,14 @@ test.describe('本次导入新增', () => {
     await importFixtures(page, ['src/domain/__fixtures__/backup-sample.json']);
     // 入库后停在「我的」；「本次新增」卡片在看板
     await openTab(page, '看板');
+    await expandNewImport(page);
     await expect(page.getByTestId('import-result-stud').first()).toBeVisible();
 
     // 再走一次采集入库（同一份数据），回看板看结果
     await openTab(page, '我的');
     await importFixtures(page, ['src/domain/__fixtures__/backup-sample.json']);
     await openTab(page, '看板');
+    await expandNewImport(page);
     await expect(page.getByTestId('import-result-empty')).toBeVisible();
     await expect(page.getByTestId('import-result-stud')).toHaveCount(0);
   });
@@ -319,17 +330,19 @@ test.describe('本次导入新增', () => {
     await openTab(page, '看板');
     await expect(page.getByTestId('import-result')).toBeVisible();
 
-    // 收起：只隐藏正文
+    await expandNewImport(page);
+    await expect(page.getByTestId('import-result-stud').first()).toBeVisible();
+    // 收起后正文留在 DOM 供折叠过渡使用，用户看不到明细。
     await page.getByTestId('import-result-dismiss').click();
     await expect(page.getByTestId('import-result-dismiss')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('import-result-stud')).toHaveCount(0);
+    await expect(page.getByTestId('import-result-stud').first()).toBeHidden();
 
     // 切到别的页签再回看板：仍保持收起（以前展开态在组件里，回来会自己弹开）
     await openTab(page, '收集');
     await page.getByTestId('collection-kind-studs').click();
     await openTab(page, '看板');
     await expect(page.getByTestId('import-result-dismiss')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('import-result-stud')).toHaveCount(0);
+    await expect(page.getByTestId('import-result-stud').first()).toBeHidden();
 
     // 再展开：内容回来
     await page.getByTestId('import-result-dismiss').click();
