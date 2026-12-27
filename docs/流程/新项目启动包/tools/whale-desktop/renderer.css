@@ -23,8 +23,8 @@ body {
 
 .stage {
   position: relative;
-  width: 340px;
-  height: 316px;
+  width: 336px;
+  height: 286px;
   background: transparent;
 }
 
@@ -34,10 +34,10 @@ body {
 
 .whale {
   position: absolute;
-  bottom: 2px;
-  right: 8px;
-  width: 162px;
-  height: 162px;
+  bottom: 0;
+  right: 6px;
+  width: 156px;
+  height: 156px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -48,7 +48,7 @@ body {
 }
 
 .stage.side-left .whale {
-  transform: translateX(-162px);
+  transform: translateX(-168px);
 }
 
 .whale:active {
@@ -56,8 +56,8 @@ body {
 }
 
 .whale-motion {
-  width: 162px;
-  height: 162px;
+  width: 156px;
+  height: 156px;
   transform-origin: 50% 88%;
   will-change: transform;
   pointer-events: none;
@@ -65,8 +65,8 @@ body {
 
 .whale img {
   display: block;
-  width: 162px;
-  height: 162px;
+  width: 156px;
+  height: 156px;
   object-fit: contain;
   pointer-events: none;
   -webkit-user-drag: none;
@@ -174,12 +174,16 @@ body {
 
 .bubble-pop {
   position: absolute;
-  top: 4px;
-  left: 8px;
-  width: 320px;
-  height: 218px;
+  top: 0;
+  left: 20px;
+  width: 314px;
+  height: 214px;
   pointer-events: none;
   z-index: 2;
+}
+
+.stage.side-left .bubble-pop {
+  left: 2px;
 }
 
 .bubble-tails {
@@ -377,24 +381,31 @@ body {
   border-color: #bbf7d0;
 }
 
+.b-notice-tag.blocked {
+  color: #c2410c;
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
 .b-notice-text {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 800;
   color: #465d9c;
-  line-height: 1.35;
+  line-height: 1.32;
   word-break: break-word;
 }
 
 .b-notice-sub {
-  margin-top: 4px;
+  margin-top: 3px;
   max-width: 100%;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
-  color: #7e94c7;
-  line-height: 1.25;
-  white-space: nowrap;
+  color: #6f86bc;
+  line-height: 1.28;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* 背面：工位状态 */

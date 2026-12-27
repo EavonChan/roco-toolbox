@@ -15,6 +15,7 @@ const path = require('path');
 const USAGE_URL = 'https://opencode.ai/zen/go/v1/usage';
 const EXPORT_URL = 'https://opencode.ai/console/api/v2/usage/export?range=7d';
 const DEFAULT_STATE_PATH = path.resolve(__dirname, '..', '_wt-state.json');
+const DEFAULT_EVENTS_PATH = path.resolve(__dirname, '..', '_whale-events.json');
 const DEFAULT_TIMEOUT_MS = 15000;
 
 /* ------------------------------------------------------------------ */
@@ -496,6 +497,26 @@ function readWorkstationState(statePath, opts = {}) {
   }
 }
 
+function readLatestEvent(eventsPath, opts = {}) {
+  const file = eventsPath || opts.eventsPath || process.env.WHALE_EVENTS_PATH || DEFAULT_EVENTS_PATH;
+  try {
+    const text = stripBom(fs.readFileSync(file, 'utf8'));
+    const raw = JSON.parse(text);
+    const ev = raw && typeof raw === 'object' ? (raw.latest || raw) : null;
+    if (!ev || typeof ev !== 'object' || !ev.id) return null;
+    return {
+      id: String(ev.id),
+      type: String(ev.type || 'info'),
+      slot: String(ev.slot || ''),
+      title: String(ev.title || ''),
+      result: String(ev.result || ''),
+      at: String(ev.at || ''),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* 聚合快照（供 Electron 主进程 / 自测使用）                             */
 /* ------------------------------------------------------------------ */
@@ -507,12 +528,14 @@ async function getSnapshot(opts = {}) {
     key ? fetchTodayUsage(key, opts) : Promise.resolve(null),
   ]);
   const workstation = readWorkstationState(opts.statePath, opts);
+  const latestEvent = readLatestEvent(opts.eventsPath, opts);
   return {
     updatedAt: new Date().toISOString(),
     hasKey: Boolean(key),
     usage,
     today,
     workstation,
+    latestEvent,
   };
 }
 
@@ -520,6 +543,7 @@ module.exports = {
   USAGE_URL,
   EXPORT_URL,
   DEFAULT_STATE_PATH,
+  DEFAULT_EVENTS_PATH,
   stripBom,
   parseAuthKey,
   getAuthKey,
@@ -533,5 +557,6 @@ module.exports = {
   fetchTodayUsage,
   summarizeWorkstation,
   readWorkstationState,
+  readLatestEvent,
   getSnapshot,
 };

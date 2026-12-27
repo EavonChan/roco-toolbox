@@ -28,9 +28,24 @@
   };
 
   const USAGE_POLL_MS = 60000;
-  const WS_POLL_MS = 10000;
+  const WS_POLL_MS = 5000;
   const RANDOM_MIN_MS = 180000; // 3 分钟
   const RANDOM_MAX_MS = 360000; // 6 分钟
+
+  /* 6 个工位的日系软萌昵称映射（底层仍用 slot-1..6，界面全部用昵称） */
+  const SLOT_NAMES = {
+    'slot-1': '糯糯',
+    'slot-2': '芙芙',
+    'slot-3': '柔柔',
+    'slot-4': '月月',
+    'slot-5': '妙妙',
+    'slot-6': '奈奈',
+  };
+
+  function slotLabel(slot) {
+    const key = String(slot || '').trim();
+    return SLOT_NAMES[key] || key || '小助手';
+  }
 
   /* ---------------------------------------------------------------- */
   /* 趣味台词库（融合原版经典梗 + 本地工位协作梗）                        */
@@ -78,10 +93,14 @@
   let refreshing = false;
   let lastSnapshot = null;
   let prevOccupiedMap = null;
+  let lastEventId = null;
+  let lastEventAt = 0;
+  let eventBootstrapped = false;
   let lastQuoteIdx = -1;
   let lastPetIdx = -1;
 
   let noticeTimer = null;
+  let noticeHovering = false;
   let randomTimer = null;
   let petTimer = null;
   let squishTimer = null;
@@ -197,24 +216,91 @@
       const busy = occupiedMap.has(slotName);
       const pill = document.createElement('span');
       pill.className = 'ws-pill ' + (busy ? 'busy' : 'idle');
-      pill.textContent = String(i);
+      const nick = slotLabel(slotName);
+      pill.textContent = nick.slice(0, 1);
+      pill.title = nick + (busy ? '（忙碌中）' : '（待命中）');
       els.wsPills.appendChild(pill);
     }
 
     if (ws.ok === false) {
       els.wsDetail.textContent = '未找到工位状态文件';
     } else if (active === 0) {
-      els.wsDetail.textContent = total + ' 个工位全部待命中';
+      els.wsDetail.textContent = '糯糯、芙芙等 ' + total + ' 位小助手待命中';
     } else {
-      const parts = occupied.slice(0, 2).map((s) => s.slot + (s.task ? ' ' + s.task : ''));
-      const more = occupied.length > 2 ? ' 等' + occupied.length + '项' : '';
-      els.wsDetail.textContent = parts.join(' · ') + more;
+      const parts = occupied.slice(0, 2).map((s) => slotLabel(s.slot) + (s.task ? '·' + s.task : ''));
+      const more = occupied.length > 2 ? ' 等' + occupied.length + '位' : '';
+      els.wsDetail.textContent = parts.join(' / ') + more;
     }
 
     return occupiedMap;
   }
 
-  function detectWorkstationEvents(ws, occupiedMap) {
+  function handleWorkflowEvent(ev) {
+    if (!ev || !ev.id) {
+      eventBootstrapped = true;
+      return false;
+    }
+    if (!eventBootstrapped) {
+      eventBootstrapped = true;
+      lastEventId = ev.id;
+      return false;
+    }
+    if (ev.id === lastEventId) return false;
+    lastEventId = ev.id;
+    lastEventAt = Date.now();
+
+    const who = slotLabel(ev.slot);
+    const title = ev.title || '新任务';
+    const result = ev.result || '';
+
+    if (ev.type === 'blocked') {
+      playSfx(els.sfxBubbleOpen, 0.65);
+      showNotice({
+        tag: who + ' 等你拍板',
+        tagTone: 'blocked',
+        text: title,
+        sub: result || '回对话选一下方案就能继续咯~',
+        durationMs: 15000,
+      });
+      return true;
+    }
+
+    if (ev.type === 'done') {
+      playSfx(els.sfxOrb, 0.6);
+      showNotice({
+        tag: who + ' 搞定啦',
+        tagTone: 'done',
+        text: title,
+        sub: result || '已经合入测试分支，等你安排下一步~',
+        durationMs: 15000,
+      });
+      return true;
+    }
+
+    if (ev.type === 'start') {
+      playSfx(els.sfxBubbleOpen, 0.6);
+      showNotice({
+        tag: who + ' 开工啦',
+        tagTone: 'start',
+        text: title,
+        sub: result || '做好了马上叫你哦~',
+        durationMs: 15000,
+      });
+      return true;
+    }
+
+    playSfx(els.sfxBubbleOpen, 0.55);
+    showNotice({
+      tag: who,
+      tagTone: 'start',
+      text: title,
+      sub: result,
+      durationMs: 15000,
+    });
+    return true;
+  }
+
+  function detectWorkstationEvents(ws, occupiedMap, skipNotice) {
     if (!ws || ws.ok === false) return;
     if (prevOccupiedMap === null) {
       prevOccupiedMap = occupiedMap;
@@ -230,48 +316,50 @@
       if (!prevOccupiedMap.has(slot)) started.push(curItem);
     }
     prevOccupiedMap = occupiedMap;
+    // 若最近 30 秒内已由精准事件播报过，则只更新工位圆点，不再重复弹兜底气泡
+    if (skipNotice || (Date.now() - lastEventAt < 30000)) return;
 
     if (finished.length > 0) {
-      playSfx(els.sfxOrb, 0.55);
+      playSfx(els.sfxOrb, 0.6);
       const total = Number(ws.slotCount) || 6;
       if (occupiedMap.size === 0 && finished.length > 1) {
         showNotice({
-          tag: '全员收工',
-          tagDone: true,
-          text: total + ' 个工位全部干完活啦！',
-          sub: '可以去验收成果咯~',
-          durationMs: 8000,
+          tag: '全员收工啦',
+          tagTone: 'done',
+          text: total + ' 位小助手全部完成咯~',
+          sub: '成果都准备好啦，快去看看吧！',
+          durationMs: 15000,
         });
       } else {
         const first = finished[0];
         const label = finished.length > 1
-          ? finished.map((x) => x.slot).slice(0, 2).join('、') + ' 等 ' + finished.length + ' 个工位'
-          : first.slot;
-        const sub = first.task ? '任务「' + first.task + '」已释放，快去验收~' : '活干完啦，快去验收吧~';
+          ? finished.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + finished.length + ' 位'
+          : slotLabel(first.slot);
+        const text = first.task ? '「' + first.task + '」搞定咯~' : label + ' 干完活啦~';
         showNotice({
-          tag: '工位收工',
-          tagDone: true,
-          text: label + ' 干完活收工啦！',
-          sub,
-          durationMs: 8000,
+          tag: label + ' 搞定啦',
+          tagTone: 'done',
+          text,
+          sub: '已经归还工位，可以去验收啦！',
+          durationMs: 15000,
         });
       }
       return;
     }
 
     if (started.length > 0) {
-      playSfx(els.sfxBubbleOpen, 0.55);
+      playSfx(els.sfxBubbleOpen, 0.6);
       const first = started[0];
       const label = started.length > 1
-        ? started.map((x) => x.slot).slice(0, 2).join('、') + ' 等 ' + started.length + ' 个工位'
-        : first.slot;
-      const sub = first.task ? '正在处理「' + first.task + '」' : '已领活开始干活~';
+        ? started.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + started.length + ' 位'
+        : slotLabel(first.slot);
+      const text = first.task ? '正在做：' + first.task : label + ' 领到新任务啦~';
       showNotice({
-        tag: '工位开工',
-        tagDone: false,
-        text: label + ' 领活开工啦，冲鸭！',
-        sub,
-        durationMs: 6500,
+        tag: label + ' 开工啦',
+        tagTone: 'start',
+        text,
+        sub: '做好了马上叫你哦~',
+        durationMs: 15000,
       });
     }
   }
@@ -297,7 +385,8 @@
 
     const ws = snap.workstation || { activeCount: 0, slotCount: 6, idleCount: 6, occupied: [], ok: false };
     const occupiedMap = renderWorkstation(ws);
-    detectWorkstationEvents(ws, occupiedMap);
+    const handledByEvent = handleWorkflowEvent(snap.latestEvent);
+    detectWorkstationEvents(ws, occupiedMap, handledByEvent);
   }
 
   /* ---------------------------------------------------------------- */
@@ -312,7 +401,19 @@
     els.frontQuota.classList.remove('hidden');
   }
 
-  function showNotice({ tag = '', tagDone = false, text = '', sub = '', durationMs = 6000 }) {
+  function armNoticeAutoClose(ms) {
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
+    if (!noticeMode || noticeHovering) return;
+    noticeTimer = setTimeout(() => {
+      noticeTimer = null;
+      if (noticeMode && !noticeHovering) {
+        setBubbleOpen(false);
+      }
+    }, ms);
+  }
+
+  function showNotice({ tag = '', tagTone = 'start', text = '', sub = '', durationMs = 15000 }) {
     clearTimeout(noticeTimer);
     noticeMode = true;
     flipped = false;
@@ -323,7 +424,8 @@
 
     if (tag) {
       els.noticeTag.textContent = tag;
-      els.noticeTag.classList.toggle('done', Boolean(tagDone));
+      els.noticeTag.classList.toggle('done', tagTone === 'done');
+      els.noticeTag.classList.toggle('blocked', tagTone === 'blocked');
       els.noticeTag.classList.remove('hidden');
     } else {
       els.noticeTag.classList.add('hidden');
@@ -342,12 +444,7 @@
     els.bubblePop.classList.add('open');
     els.bubblePop.setAttribute('aria-hidden', 'false');
 
-    noticeTimer = setTimeout(() => {
-      noticeTimer = null;
-      if (noticeMode) {
-        setBubbleOpen(false);
-      }
-    }, durationMs);
+    armNoticeAutoClose(durationMs);
   }
 
   function setBubbleOpen(open) {
@@ -497,11 +594,13 @@
   async function pollWorkstationOnly() {
     if (!api || typeof api.getWorkstation !== 'function') return;
     try {
-      const ws = await api.getWorkstation();
-      if (!ws) return;
+      const res = await api.getWorkstation();
+      if (!res) return;
+      const ws = res.workstation || res;
       if (lastSnapshot) lastSnapshot.workstation = ws;
       const occupiedMap = renderWorkstation(ws);
-      detectWorkstationEvents(ws, occupiedMap);
+      const handledByEvent = handleWorkflowEvent(res.latestEvent);
+      detectWorkstationEvents(ws, occupiedMap, handledByEvent);
     } catch {}
   }
 
@@ -538,6 +637,19 @@
     clearTimeout(singleClickTimer);
     singleClickTimer = null;
     if (api) api.showMenu();
+  });
+
+  els.bubbleCard.addEventListener('pointerenter', () => {
+    if (!bubbleOpen || !noticeMode) return;
+    noticeHovering = true;
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
+  });
+
+  els.bubbleCard.addEventListener('pointerleave', () => {
+    if (!noticeHovering) return;
+    noticeHovering = false;
+    if (bubbleOpen && noticeMode) armNoticeAutoClose(4000);
   });
 
   els.bubbleCard.addEventListener('click', (e) => {

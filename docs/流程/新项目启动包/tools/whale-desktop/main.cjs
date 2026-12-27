@@ -5,8 +5,8 @@ const path = require('path');
 const fs = require('fs');
 const usage = require('./usage.cjs');
 
-const WIN_W = 340;
-const WIN_H = 316;
+const WIN_W = 336;
+const WIN_H = 286;
 const EDGE_MARGIN = 6;
 
 let win = null;
@@ -144,6 +144,13 @@ function createWindow() {
       updateTrayMenu();
     }
   });
+  win.on('moved', () => {
+    if (!win || win.isDestroyed() || dragOrigin) return;
+    const nb = win.getBounds();
+    settings.x = nb.x;
+    settings.y = nb.y;
+    saveSettings();
+  });
   win.on('show', updateTrayMenu);
   win.on('hide', updateTrayMenu);
 
@@ -166,7 +173,8 @@ function snapToEdge() {
   const nb = win.getBounds();
   settings.x = nb.x;
   settings.y = nb.y;
-  saveSettings();
+  clearTimeout(saveTimer);
+  writeSettingsNow();
 }
 
 /* ------------------------------------------------------------------ */
@@ -275,7 +283,10 @@ ipcMain.handle('usage:get', async () => {
 
 ipcMain.handle('workstation:get', () => {
   try {
-    return usage.readWorkstationState();
+    return {
+      workstation: usage.readWorkstationState(),
+      latestEvent: usage.readLatestEvent(),
+    };
   } catch {
     return null;
   }
