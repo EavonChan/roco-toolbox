@@ -4,7 +4,8 @@ import type { OwnedPet } from './types';
 /**
  * 珍稀精灵刷新日历（2026-12-26 用户口径）：
  * - 炫彩：非棱镜球、野外捕捉（自己世界 / 他人世界）的炫彩精灵，视为大世界刷新的珍稀精灵，自动进入日历；
- * - 异色：不自动入历，只保留玩家自己手动添加的记录（采集记录里的异色不再自动列成候选，刷取的不算）。
+ * - 异色：不自动入历；玩家可在「从采集记录选择」里勾选野外捕捉的异色加入，或「手动选日期添加」。
+ *   抓包字段无法区分「大世界自然生成」与「刷取保底」，候选全列、由玩家自行判断（2026-12-27 用户确认恢复全部野外异色候选）。
  * 本文件只做纯函数，不碰存储与界面。
  *
  * 账号归属（2026-12-26 用户口径）：抓在「他人世界」的野外精灵，刷新属于**世界主人**，
@@ -167,6 +168,81 @@ export function autoRareEvents(snapshots: readonly AccountSnapshot[]): RareEvent
     }
   }
   return out.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+}
+
+/** 「从采集记录选择」的候选：野外捕捉 + 异色（非自动入历的纯炫彩不列）。 */
+export interface WildShinyCandidate {
+  key: string;
+  /** 归属账号（他人世界归世界主人） */
+  account: string;
+  /** 捕捉者账号（仅他人世界且与世界主人不同才有） */
+  catcher?: string;
+  petName: string;
+  speciesId: number;
+  occurredAt: string;
+  date: string;
+  time: string;
+  kind: RareColorKind;
+  /** 棱镜球附带炫彩（异色仍只显示「异色」，备注提示） */
+  prismColorful?: boolean;
+  nature?: string;
+  level?: number;
+  location?: string;
+  sourceLabel?: string;
+  ballLabel?: string;
+  isPrismBall: boolean;
+}
+
+export function listWildShinyCandidates(snapshots: readonly AccountSnapshot[]): WildShinyCandidate[] {
+  const out: WildShinyCandidate[] = [];
+  for (const snap of snapshots) {
+    for (const pet of snap.pets ?? []) {
+      if (!isWildSource(pet) || !pet.isShiny) continue;
+      if (isAutoRarePet(pet)) continue;
+      const bj = beijingDateTime(pet.obtainedAt ?? '');
+      if (!bj) continue;
+      const { account: owner, catcher } = worldAccountOf(snap.accountName, pet);
+      const isPrismBall = isPrismBallName(pet.acquisitionBallName);
+      out.push({
+        key: captureKeyOf(snap.accountName, pet),
+        account: owner,
+        ...(catcher ? { catcher } : {}),
+        petName: pet.name,
+        speciesId: pet.gameId,
+        occurredAt: pet.obtainedAt!,
+        date: bj.date,
+        time: bj.time,
+        kind: '异色',
+        ...(pet.isColorful && isPrismBall ? { prismColorful: true } : {}),
+        nature: pet.nature || undefined,
+        level: pet.acquisitionLevel,
+        location: pet.acquisitionLocationName || undefined,
+        sourceLabel: pet.sourceType || undefined,
+        ballLabel: pet.acquisitionBallName || undefined,
+        isPrismBall,
+      });
+    }
+  }
+  return out.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+}
+
+export function pickedEntryOf(candidate: WildShinyCandidate, id: string): RareManualEntry {
+  return {
+    id,
+    account: candidate.account,
+    petName: candidate.petName,
+    speciesId: candidate.speciesId,
+    occurredAt: candidate.occurredAt,
+    linkedCaptureId: candidate.key,
+    ...(candidate.catcher ? { catcher: candidate.catcher } : {}),
+    kind: candidate.kind,
+    ...(candidate.prismColorful ? { prismColorful: true } : {}),
+    nature: candidate.nature,
+    level: candidate.level,
+    location: candidate.location,
+    sourceLabel: candidate.sourceLabel,
+    ballLabel: candidate.ballLabel,
+  };
 }
 
 export function eventOfManualEntry(entry: RareManualEntry): RareEvent | null {

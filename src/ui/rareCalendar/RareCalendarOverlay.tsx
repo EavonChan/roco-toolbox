@@ -4,7 +4,9 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import {
   beijingDateTime,
   beijingToIso,
+  listWildShinyCandidates,
   mergeRareEvents,
+  pickedEntryOf,
   type RareColorKind,
   type RareEvent,
 } from '../../domain/rareCalendar';
@@ -62,11 +64,12 @@ export interface RareCalendarOverlayProps {
  * - 月份卡片左右滑动 / ‹ › 翻页；
  * - 「快速浏览」列出所有出现过珍稀精灵的日期，点一下直接跳到那个月并打开当天；
  * - 顶部账号图例按账号着色（可点筛选）；
- * - 「＋ 记录异色」：手动选日期 + 精灵（只记玩家自己确认的大世界异色；采集记录不再列异色候选）。
+ * - 「＋ 记录异色」：可从采集记录勾选野外异色，或手动选日期 + 精灵（抓包无法区分自然刷新/刷取，候选全列由玩家判断）。
  */
 export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOverlayProps) {
   const entries = useManualEntries();
   const eventsAll = useMemo(() => mergeRareEvents(snapshots, entries), [snapshots, entries]);
+  const candidates = useMemo(() => listWildShinyCandidates(snapshots), [snapshots]);
 
   const accounts = useMemo(() => {
     const set = new Set<string>();
@@ -86,6 +89,9 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [addTab, setAddTab] = useState<'pick' | 'manual'>('pick');
+  const [pickQuery, setPickQuery] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [mDate, setMDate] = useState(today);
   const [mTime, setMTime] = useState('');
   const [mAccount, setMAccount] = useState(accounts[0] ?? '');
@@ -182,6 +188,41 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
 
   // ---- 速览 ----
   const quickList = [...visibleEvents].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+
+  // ---- 添加异色：采集候选 ----
+  const addedCaptureKeys = new Set(entries.map((e) => e.linkedCaptureId).filter((x): x is string => Boolean(x)));
+  const q = pickQuery.trim().toLowerCase();
+  const filteredCandidates = q
+    ? candidates.filter((c) => `${c.petName} ${c.account} ${c.nature ?? ''} ${c.location ?? ''} ${c.date}`.toLowerCase().includes(q))
+    : candidates;
+  const shownCandidates = filteredCandidates.slice(0, 120);
+
+  const togglePick = (key: string) => {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const submitPicked = () => {
+    const chosen = candidates.filter((c) => picked.has(c.key) && !addedCaptureKeys.has(c.key));
+    if (chosen.length === 0) return;
+    const newEntries = chosen.map((c) => pickedEntryOf(c, newRareEntryId('picked')));
+    addManualEntries(newEntries);
+    const latest = [...newEntries].sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1))[0];
+    setPicked(new Set());
+    setPickQuery('');
+    setAddOpen(false);
+    if (latest) {
+      const bj = beijingDateTime(latest.occurredAt);
+      if (bj) {
+        jumpToMonth(bj.date.slice(0, 7));
+        setSelectedDate(bj.date);
+      }
+    }
+  };
 
   const submitManual = () => {
     const petName = mPet.trim();
@@ -458,17 +499,102 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
         onClose={() => setAddOpen(false)}
         testId="rare-add-sheet"
         footer={
-          <button
-            type="button"
-            onClick={submitManual}
-            className="min-h-11 w-full rounded-full bg-[#2b2723] text-sm font-bold text-white"
-          >
-            添加到日历
-          </button>
+          addTab === 'pick' ? (
+            <button
+              type="button"
+              disabled={picked.size === 0}
+              onClick={submitPicked}
+              className="min-h-11 w-full rounded-full bg-[#2b2723] text-sm font-bold text-white disabled:opacity-35"
+            >
+              加入日历（{picked.size}）
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={submitManual}
+              className="min-h-11 w-full rounded-full bg-[#2b2723] text-sm font-bold text-white"
+            >
+              添加到日历
+            </button>
+          )
         }
       >
         <div className="px-4 pb-4 pt-3">
-<div className="space-y-2.5">
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-[#f1ece2] p-1">
+            <button
+              type="button"
+              onClick={() => setAddTab('pick')}
+              data-testid="rare-add-tab-pick"
+              className={`min-h-8 rounded-full text-xs font-bold ${addTab === 'pick' ? 'bg-white text-[#2b2723] shadow-sm' : 'text-[#8a8175]'}`}
+            >
+              从采集记录选择
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddTab('manual')}
+              data-testid="rare-add-tab-manual"
+              className={`min-h-8 rounded-full text-xs font-bold ${addTab === 'manual' ? 'bg-white text-[#2b2723] shadow-sm' : 'text-[#8a8175]'}`}
+            >
+              手动选日期添加
+            </button>
+          </div>
+
+          {addTab === 'pick' ? (
+            <>
+              <input
+                value={pickQuery}
+                onChange={(e) => setPickQuery(e.target.value)}
+                placeholder="搜索精灵 / 账号 / 性格 / 地点 / 日期"
+                className="mb-2 min-h-10 w-full rounded-xl border border-[#e8e0d2] bg-[#fffdf8] px-3 text-sm outline-none focus:border-[#c9b892]"
+                data-testid="rare-pick-search"
+              />
+              {candidates.length === 0 ? (
+                <div className="py-6 text-center text-xs leading-5 text-ink-muted">
+                  当前导入的数据里没有「野外捕捉的异色」可选。
+                </div>
+              ) : shownCandidates.length === 0 ? (
+                <div className="py-6 text-center text-xs text-ink-muted">没有匹配的精灵</div>
+              ) : (
+                <div className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-0.5" data-testid="rare-pick-list">
+                  {shownCandidates.map((c) => {
+                    const color = accountColor(c.account, accounts);
+                    const added = addedCaptureKeys.has(c.key);
+                    const on = picked.has(c.key);
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        disabled={added}
+                        onClick={() => togglePick(c.key)}
+                        className={`flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                          added ? 'border-[#efe8dc] opacity-45' : on ? 'border-[#2b2723] bg-[#fffdf8]' : 'border-[#efe8dc] bg-[#fffdf8]'
+                        }`}
+                        data-testid={`rare-pick-${c.date}-${c.petName}`}
+                      >
+                        <span className={`flex size-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-bold ${on ? 'border-[#2b2723] bg-[#2b2723] text-white' : 'border-[#cfc4b0] text-transparent'}`}>{on ? '✓' : ''}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-extrabold">{c.petName}</span>
+                            <KindBadge kind={c.kind} />
+                            {c.isPrismBall ? <span className="rounded-full bg-[#f3e8ff] px-1.5 py-px text-[10px] font-bold text-[#7c3aed]">{c.prismColorful ? '棱镜球·附带炫彩' : '棱镜球'}</span> : null}
+                            {added ? <span className="text-[11px] font-semibold text-[#8a8175]">已记录</span> : null}
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11.5px] text-[#6d6559]">
+                            <span style={{ color }} className="font-bold">{c.account}</span>
+                            {c.catcher ? <span className="text-[#9a9081]">（{c.catcher}捕捉）</span> : null} · {c.date} {c.time.slice(0, 5)} · {c.location || '地点未知'} · {c.ballLabel || '球未知'}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {filteredCandidates.length > shownCandidates.length ? (
+                    <div className="py-1 text-center text-[11px] text-ink-muted">仅显示前 {shownCandidates.length} 条（共 {filteredCandidates.length}），用搜索缩小范围</div>
+                  ) : null}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="space-y-2.5">
               <label className="block text-xs font-semibold text-[#6d6559]">
                 日期（北京时间）
                 <input type="date" value={mDate} onChange={(e) => setMDate(e.target.value)} data-testid="rare-manual-date" className="mt-1 min-h-10 w-full rounded-xl border border-[#e8e0d2] bg-[#fffdf8] px-3 text-sm font-normal text-[#2b2723]" />
@@ -504,6 +630,7 @@ export function RareCalendarOverlay({ open, onClose, snapshots }: RareCalendarOv
               {formError ? <div className="text-xs font-semibold text-[#a1493a]" data-testid="rare-manual-error">{formError}</div> : null}
               <p className="text-[11px] leading-5 text-ink-muted">只记录你自己确认的大世界异色；手动记录只存在本机，用来记日期，不会影响导入的图鉴数据。</p>
             </div>
+          )}
         </div>
       </ModalSurface>
     </>
