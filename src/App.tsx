@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { AcceptanceNav } from './ui/dev/AcceptancePanel';
 import { installFlushOnHide, platform, track } from './api/analytics';
 import { CHANGELOG, markChangelogSeen, pendingChangelog, readChangelogSeen } from './data/changelog';
 import { refreshApp } from './pwa/hardRefresh';
@@ -78,6 +79,11 @@ export const MAIN_TAB_ORDER: readonly AppPage[] = [
   'profile',
 ];
 
+const LazyAcceptancePanel =
+  import.meta.env.VITE_ACCEPTANCE_PANEL === '1'
+    ? lazy(() => import('./ui/dev/AcceptancePanel'))
+    : null;
+
 export type NavDirection = 'forward' | 'backward';
 
 /** 主导航序号；nearby 归 profile，未知页返回 -1。 */
@@ -135,6 +141,26 @@ export default function App() {
     else if (!(next.page === 'profile' && next.profileSection === 'data')) profileScrollY.current = null;
     setNavigation((latest) => resolveNavigation(latest, intent));
   }, []);
+  const openAcceptanceTarget = useCallback((nav: AcceptanceNav) => {
+    if (nav.page === 'profile') {
+      navigate({ type: 'open-profile', section: 'data' });
+    } else if (nav.page === 'home') {
+      navigate({ type: 'tab', page: 'home' });
+    } else if (nav.page === 'dashboard') {
+      navigate({ type: 'tab', page: 'dashboard' });
+    } else if (nav.page === 'collection') {
+      navigate({
+        type: 'open-collection',
+        location: nav.collectionTab === 'pokedex' ? { kind: 'pokedex' } : { kind: 'inventory' },
+      });
+    } else if (nav.groupsView === 'eggs') {
+      navigate({ type: 'open-egg-stock' });
+    } else if (nav.groupsView === 'shelf') {
+      navigate({ type: 'open-market', view: 'mine' });
+    } else {
+      navigate({ type: 'open-market', view: 'browse' });
+    }
+  }, [navigate]);
   const importOutcome = useImportOutcome();
   // 安卓壳悬浮面板推送：应用级，跟随采集状态而不是跟随「附近」页
   useNearbyOverlayPush();
@@ -407,6 +433,11 @@ export default function App() {
         >
           正在保存导入的数据…
         </div>
+      ) : null}
+      {LazyAcceptancePanel ? (
+        <Suspense fallback={null}>
+          <LazyAcceptancePanel onNavigate={openAcceptanceTarget} />
+        </Suspense>
       ) : null}
     </>
   );
