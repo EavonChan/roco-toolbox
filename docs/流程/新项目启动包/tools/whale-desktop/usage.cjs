@@ -11,6 +11,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFile } = require('child_process');
 
 const USAGE_URL = 'https://opencode.ai/zen/go/v1/usage';
 const EXPORT_URL = 'https://opencode.ai/console/api/v2/usage/export?range=7d';
@@ -579,6 +580,59 @@ function readWorkbenchSummary(projectDir, opts = {}) {
   };
 }
 
+let sessionsCache = { at: 0, bySlot: {} };
+
+/**
+ * 异步读取本地 opencode 热会话列表并按工位（slot-1..6）归类，缓存 20 秒避免频繁拉起子进程。
+ */
+function readWorkerSessions(projectDir, opts = {}) {
+  const now = Date.now();
+  if (!opts.force && now - sessionsCache.at < 20000) {
+    return Promise.resolve(sessionsCache.bySlot);
+  }
+  const cwd = projectDir || opts.projectDir || process.env.WHALE_PROJECT_DIR || DEFAULT_PROJECT_DIR;
+  return new Promise((resolve) => {
+    const cmd = process.platform === 'win32' ? 'opencode.cmd' : 'opencode';
+    try {
+      execFile(
+        cmd,
+        ['session', 'list', '--format', 'json', '-n', '40'],
+        { cwd, timeout: 6000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
+        (err, stdout) => {
+          if (err || !stdout) {
+            resolve(sessionsCache.bySlot);
+            return;
+          }
+          try {
+            const start = stdout.indexOf('[');
+            const list = JSON.parse(start >= 0 ? stdout.slice(start) : stdout);
+            const bySlot = {};
+            for (const item of Array.isArray(list) ? list : []) {
+              const dir = String(item && item.directory ? item.directory : '');
+              const m = dir.match(/[\\/](slot-\d+)$/i);
+              if (!m) continue;
+              const slotKey = m[1].toLowerCase();
+              if (!bySlot[slotKey]) bySlot[slotKey] = [];
+              if (bySlot[slotKey].length >= 5) continue;
+              bySlot[slotKey].push({
+                id: String(item.id || ''),
+                title: String(item.title || '(未命名会话)').trim(),
+                updated: Number(item.updated || item.created || 0),
+              });
+            }
+            sessionsCache = { at: Date.now(), bySlot };
+            resolve(bySlot);
+          } catch {
+            resolve(sessionsCache.bySlot);
+          }
+        },
+      );
+    } catch {
+      resolve(sessionsCache.bySlot);
+    }
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* 聚合快照（供 Electron 主进程 / 自测使用）                             */
 /* ------------------------------------------------------------------ */
@@ -622,5 +676,6 @@ module.exports = {
   readWorkstationState,
   readLatestEvent,
   readWorkbenchSummary,
+  readWorkerSessions,
   getSnapshot,
 };

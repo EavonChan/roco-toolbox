@@ -7,8 +7,8 @@ const usage = require('./usage.cjs');
 
 const WIN_W = 336;
 const WIN_H = 286;
-const BOARD_W = 388;
-const BOARD_H = 548;
+const BOARD_W = 420;
+const BOARD_H = 610;
 const EDGE_MARGIN = 6;
 
 let win = null;
@@ -347,9 +347,12 @@ ipcMain.handle('workstation:get', () => {
 
 ipcMain.handle('board:get', async () => {
   try {
-    const snap = await usage.getSnapshot();
+    const [snap, sessionsBySlot] = await Promise.all([
+      usage.getSnapshot(),
+      usage.readWorkerSessions(),
+    ]);
     const workbench = usage.readWorkbenchSummary();
-    return { ...snap, workbench };
+    return { ...snap, workbench, sessionsBySlot };
   } catch {
     return null;
   }

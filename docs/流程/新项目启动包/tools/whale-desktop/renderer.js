@@ -7,13 +7,17 @@
   const els = {
     stage: $('stage'),
     signBoard: $('signBoard'),
+    tabWorkers: $('tabWorkers'),
+    tabTodos: $('tabTodos'),
+    paneWorkers: $('paneWorkers'),
+    paneTodos: $('paneTodos'),
+    sbDecDot: $('sbDecDot'),
+    sbWorkerList: $('sbWorkerList'),
     btnBoard: $('btnBoard'),
     btnBoardRefresh: $('btnBoardRefresh'),
     btnBoardClose: $('btnBoardClose'),
     sbDecBadge: $('sbDecBadge'),
     sbDecList: $('sbDecList'),
-    sbWsBadge: $('sbWsBadge'),
-    sbSlotGrid: $('sbSlotGrid'),
     sbTaskBadge: $('sbTaskBadge'),
     sbTaskList: $('sbTaskList'),
     sbQuota: $('sbQuota'),
@@ -26,7 +30,6 @@
     noticeText: $('noticeText'),
     noticeSub: $('noticeSub'),
     whale: $('whaleWrap'),
-    whaleImg: $('whaleImg'),
     petParticles: $('petParticles'),
     q5h: $('q5h'),
     qWeek: $('qWeek'),
@@ -44,21 +47,83 @@
   const WS_POLL_MS = 5000;
   const RANDOM_MIN_MS = 180000;
   const RANDOM_MAX_MS = 360000;
-  const IMG_IDLE = 'assets/DSniang1.png';
-  const IMG_HOLD = 'assets/DSniang-hold.png';
 
-  const SLOT_NAMES = {
-    'slot-1': '糯糯',
-    'slot-2': '芙芙',
-    'slot-3': '柔柔',
-    'slot-4': '月月',
-    'slot-5': '妙妙',
-    'slot-6': '奈奈',
-  };
+  /* 6 位小助手均衡分工、人设、专属配色与 Q 版头像 */
+  const WORKERS = [
+    {
+      slot: 'slot-1',
+      name: '糯糯',
+      role: '后端·数据',
+      avatar: 'assets/avatar-slot-1.png',
+      persona: '认真严谨的小管家，专管 D1 数据库、云同步、接口性能和机器人桥接，最讨厌慢查询和 500 报错。',
+      bg: '#eef4ff',
+      pillBg: '#eff6ff',
+      pillFg: '#1d4ed8',
+      pillBd: '#bfdbfe',
+    },
+    {
+      slot: 'slot-2',
+      name: '芙芙',
+      role: '集市·积分',
+      avatar: 'assets/avatar-slot-2.png',
+      persona: '精打细算的小掌柜，专管集市交易、货架、订单流程和积分经济，反应快又会算账。',
+      bg: '#fffbeb',
+      pillBg: '#fef3c7',
+      pillFg: '#b45309',
+      pillBd: '#fde68a',
+    },
+    {
+      slot: 'slot-3',
+      name: '柔柔',
+      role: '蛋仓·家园',
+      avatar: 'assets/avatar-slot-3.png',
+      persona: '温柔细心的养蛋能手，专管蛋仓标注、家园配窝和精灵收集核心逻辑。',
+      bg: '#fdf2f8',
+      pillBg: '#fce7f3',
+      pillFg: '#be185d',
+      pillBd: '#fbcfe8',
+    },
+    {
+      slot: 'slot-4',
+      name: '月月',
+      role: '视觉·交互',
+      avatar: 'assets/avatar-slot-4.png',
+      persona: '爱美挑剔的细节控，专管页面视觉排版、图鉴、日历、动效和多屏适配，容不得半像素错位。',
+      bg: '#f5f3ff',
+      pillBg: '#ede9fe',
+      pillFg: '#6d28d9',
+      pillBd: '#ddd6fe',
+    },
+    {
+      slot: 'slot-5',
+      name: '妙妙',
+      role: '体验·提速',
+      avatar: 'assets/avatar-slot-5.png',
+      persona: '鬼点子多的小发明家，专管首屏瘦身、缓存提速、小鲸鱼悬浮窗和顺手的自动化工具。',
+      bg: '#ecfeff',
+      pillBg: '#cffafe',
+      pillFg: '#0e7490',
+      pillBd: '#a5f3fc',
+    },
+    {
+      slot: 'slot-6',
+      name: '奈奈',
+      role: '测试·质检',
+      avatar: 'assets/avatar-slot-6.png',
+      persona: '元气满满的质检小队长，专管测试补齐、疑难排查、死代码清理与全仓巡检。',
+      bg: '#fff7ed',
+      pillBg: '#ffedd5',
+      pillFg: '#c2410c',
+      pillBd: '#fed7aa',
+    },
+  ];
+
+  const WORKER_BY_SLOT = new Map(WORKERS.map((w) => [w.slot, w]));
 
   function slotLabel(slot) {
     const key = String(slot || '').trim();
-    return SLOT_NAMES[key] || key || '小助手';
+    const w = WORKER_BY_SLOT.get(key);
+    return w ? w.name : (key || '小助手');
   }
 
   const IDLE_QUOTES = [
@@ -95,6 +160,8 @@
   let settings = { muted: false, pinned: true, side: 'right' };
   let bubbleOpen = false;
   let boardOpen = false;
+  let boardTab = 'workers';
+  let expandedSlot = null;
   let noticeMode = false;
   let flipped = false;
   let refreshing = false;
@@ -152,7 +219,7 @@
   function isInteractiveTarget(target) {
     if (!target || typeof target.closest !== 'function') return false;
     if (target.closest('#whaleWrap')) return true;
-    if (boardOpen && target.closest('#signBoard')) return true;
+    if (boardOpen && target.closest('.sign-board')) return true;
     if (!boardOpen && bubbleOpen && target.closest('.bubble-hit')) return true;
     return false;
   }
@@ -184,17 +251,159 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* 举牌子工作台                                                       */
+  /* 超大漫画思考白板工作台                                             */
   /* ---------------------------------------------------------------- */
+
+  function formatAgo(ms) {
+    if (!ms || !Number.isFinite(ms)) return '';
+    const diff = Math.max(0, Date.now() - ms);
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return '刚刚';
+    if (mins < 60) return mins + '分钟前';
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return hours + '小时前';
+    return Math.floor(hours / 24) + '天前';
+  }
+
+  function setBoardTab(tab) {
+    boardTab = tab === 'todos' ? 'todos' : 'workers';
+    els.tabWorkers.classList.toggle('active', boardTab === 'workers');
+    els.tabTodos.classList.toggle('active', boardTab === 'todos');
+    els.paneWorkers.classList.toggle('hidden', boardTab !== 'workers');
+    els.paneTodos.classList.toggle('hidden', boardTab !== 'todos');
+  }
 
   function renderBoard(data) {
     if (!data) return;
     const wb = data.workbench || { decisions: [], tasks: [] };
+    const ws = data.workstation || { occupied: [] };
+    const sessionsBySlot = data.sessionsBySlot || {};
+    const busyMap = new Map((ws.occupied || []).map((s) => [s.slot, s]));
 
-    // 等你拍板
+    // 1. 渲染 6 位小助手精致单行卡片
+    els.sbWorkerList.textContent = '';
+    for (const w of WORKERS) {
+      const busyItem = busyMap.get(w.slot);
+      const sessions = Array.isArray(sessionsBySlot[w.slot]) ? sessionsBySlot[w.slot] : [];
+      const isExpanded = expandedSlot === w.slot;
+
+      const card = document.createElement('div');
+      card.className = 'worker-card' + (busyItem ? ' busy' : '') + (isExpanded ? ' expanded' : '');
+      card.style.setProperty('--w-bg', w.bg);
+      card.style.setProperty('--w-pill-bg', w.pillBg);
+      card.style.setProperty('--w-pill-fg', w.pillFg);
+      card.style.setProperty('--w-pill-bd', w.pillBd);
+
+      const row = document.createElement('div');
+      row.className = 'worker-row';
+      row.addEventListener('click', () => {
+        expandedSlot = expandedSlot === w.slot ? null : w.slot;
+        renderBoard(data);
+      });
+
+      const avWrap = document.createElement('div');
+      avWrap.className = 'w-avatar-wrap';
+      const av = document.createElement('div');
+      av.className = 'w-avatar';
+      const img = document.createElement('img');
+      img.src = w.avatar;
+      img.alt = w.name;
+      img.draggable = false;
+      av.appendChild(img);
+      const dot = document.createElement('span');
+      dot.className = 'w-status-dot';
+      avWrap.appendChild(av);
+      avWrap.appendChild(dot);
+
+      const main = document.createElement('div');
+      main.className = 'w-main';
+      const top = document.createElement('div');
+      top.className = 'w-top';
+      const nm = document.createElement('span');
+      nm.className = 'w-name';
+      nm.textContent = w.name;
+      const rl = document.createElement('span');
+      rl.className = 'w-role';
+      rl.textContent = w.role;
+      top.appendChild(nm);
+      top.appendChild(rl);
+
+      const st = document.createElement('div');
+      st.className = 'w-state';
+      st.textContent = busyItem ? ('正在做：' + (busyItem.task || '处理任务中')) : '摸鱼中~';
+      st.title = st.textContent;
+      main.appendChild(top);
+      main.appendChild(st);
+
+      const sp = document.createElement('span');
+      sp.className = 'w-sess-pill' + (sessions.length ? ' has' : '');
+      const spText = document.createElement('span');
+      spText.textContent = sessions.length + ' 会话';
+      const chev = document.createElement('span');
+      chev.className = 'w-chevron';
+      chev.textContent = '▾';
+      sp.appendChild(spText);
+      sp.appendChild(chev);
+
+      row.appendChild(avWrap);
+      row.appendChild(main);
+      row.appendChild(sp);
+      card.appendChild(row);
+
+      // 展开抽屉：人设 + 真实热会话列表
+      const drawer = document.createElement('div');
+      drawer.className = 'w-drawer';
+
+      const persona = document.createElement('div');
+      persona.className = 'w-persona';
+      persona.textContent = '“' + w.persona + '”';
+      drawer.appendChild(persona);
+
+      if (sessions.length) {
+        const sList = document.createElement('div');
+        sList.className = 'w-sessions';
+        for (const sess of sessions.slice(0, 4)) {
+          const item = document.createElement('div');
+          item.className = 'w-sess-item';
+          item.title = '点击复制会话 ID：' + sess.id;
+          item.addEventListener('click', (e) => {
+            e.stopPropagation();
+            try {
+              navigator.clipboard.writeText(sess.id);
+              const old = timeEl.textContent;
+              timeEl.textContent = '已复制ID';
+              setTimeout(() => { timeEl.textContent = old; }, 1200);
+            } catch {}
+          });
+          const titleEl = document.createElement('span');
+          titleEl.className = 'w-sess-title';
+          titleEl.textContent = '• ' + sess.title;
+          const timeEl = document.createElement('span');
+          timeEl.className = 'w-sess-time';
+          timeEl.textContent = formatAgo(sess.updated);
+          item.appendChild(titleEl);
+          item.appendChild(timeEl);
+          sList.appendChild(item);
+        }
+        drawer.appendChild(sList);
+      } else {
+        const empty = document.createElement('div');
+        empty.className = 'w-sess-empty';
+        empty.textContent = '还没有热会话，派活后会自动记在这里~';
+        drawer.appendChild(empty);
+      }
+
+      card.appendChild(drawer);
+      els.sbWorkerList.appendChild(card);
+    }
+
+    // 2. 渲染「待办」标签页
     const decs = Array.isArray(wb.decisions) ? wb.decisions : [];
     els.sbDecBadge.textContent = String(decs.length);
     els.sbDecBadge.className = 'sb-badge ' + (decs.length ? 'warn' : 'ok');
+    els.sbDecDot.textContent = String(decs.length);
+    els.sbDecDot.classList.toggle('hidden', decs.length === 0);
+
     els.sbDecList.textContent = '';
     if (!decs.length) {
       const e = document.createElement('div');
@@ -219,30 +428,6 @@
       }
     }
 
-    // 6 位小助手（严格等宽 2x3，空闲显示「摸鱼中~」）
-    const ws = data.workstation || { occupied: [] };
-    const map = new Map((ws.occupied || []).map((s) => [s.slot, s]));
-    els.sbWsBadge.textContent = map.size ? map.size + ' 位干活中' : '都在摸鱼~';
-    els.sbWsBadge.className = 'sb-badge ' + (map.size ? '' : 'ok');
-    els.sbSlotGrid.textContent = '';
-    for (let i = 1; i <= 6; i++) {
-      const key = 'slot-' + i;
-      const item = map.get(key);
-      const card = document.createElement('div');
-      card.className = 'sb-slot' + (item ? ' busy' : '');
-      const nm = document.createElement('div');
-      nm.className = 'sb-slot-name';
-      nm.textContent = slotLabel(key);
-      const st = document.createElement('div');
-      st.className = 'sb-slot-st';
-      st.textContent = item ? (item.task || '干活中') : '摸鱼中~';
-      st.title = st.textContent;
-      card.appendChild(nm);
-      card.appendChild(st);
-      els.sbSlotGrid.appendChild(card);
-    }
-
-    // 活跃任务卡
     const tasks = Array.isArray(wb.tasks) ? wb.tasks : [];
     els.sbTaskBadge.textContent = String(tasks.length);
     els.sbTaskList.textContent = '';
@@ -252,7 +437,7 @@
       e.textContent = '暂无未关闭任务卡';
       els.sbTaskList.appendChild(e);
     } else {
-      for (const task of tasks.slice(0, 6)) {
+      for (const task of tasks.slice(0, 8)) {
         const row = document.createElement('div');
         row.className = 'sb-row sb-task-row';
         const left = document.createElement('span');
@@ -268,7 +453,7 @@
       }
     }
 
-    // 底部额度
+    // 3. 底部额度
     const u = data.usage;
     els.sbQuota.textContent = u
       ? `5h ${fmtPct(u.fiveHour)} · 周 ${fmtPct(u.week)} · 月 ${fmtPct(u.month)}`
@@ -295,21 +480,19 @@
       els.stage.classList.add('board-mode');
       els.signBoard.classList.remove('hidden');
       els.signBoard.setAttribute('aria-hidden', 'false');
-      els.whaleImg.src = IMG_HOLD;
       playSfx(els.sfxBubbleOpen, 0.6);
       refreshBoard();
     } else {
       els.signBoard.classList.add('hidden');
       els.signBoard.setAttribute('aria-hidden', 'true');
       els.stage.classList.remove('board-mode');
-      els.whaleImg.src = IMG_IDLE;
       await api.setBoardMode(false);
       playSfx(els.sfxBubbleFlip, 0.55);
     }
   }
 
   /* ---------------------------------------------------------------- */
-  /* 额度 / 账单 / 工位渲染                                             */
+  /* 额度 / 账单 / 气泡背面工位渲染                                      */
   /* ---------------------------------------------------------------- */
 
   function fmtPct(v) {
@@ -342,21 +525,19 @@
       : '6 位小助手 · 摸鱼中~';
 
     els.wsPills.textContent = '';
-    for (let i = 1; i <= total; i++) {
-      const slotName = 'slot-' + i;
-      const busy = occupiedMap.has(slotName);
+    for (const w of WORKERS) {
+      const busy = occupiedMap.has(w.slot);
       const pill = document.createElement('span');
       pill.className = 'ws-pill ' + (busy ? 'busy' : 'idle');
-      const nick = slotLabel(slotName);
-      pill.textContent = nick.slice(0, 1);
-      pill.title = nick + (busy ? '（干活中）' : '（摸鱼中~）');
+      pill.textContent = w.name.slice(0, 1);
+      pill.title = w.name + '（' + w.role + ' · ' + (busy ? '干活中' : '摸鱼中~') + '）';
       els.wsPills.appendChild(pill);
     }
 
     if (ws.ok === false) {
       els.wsDetail.textContent = '未找到工位状态文件';
     } else if (active === 0) {
-      els.wsDetail.textContent = '糯糯、芙芙等 ' + total + ' 位都在摸鱼中~';
+      els.wsDetail.textContent = '糯糯、芙芙等 6 位都在摸鱼中~';
     } else {
       const parts = occupied.slice(0, 2).map((s) => slotLabel(s.slot) + (s.task ? '·' + s.task : ''));
       const more = occupied.length > 2 ? ' 等' + occupied.length + '位' : '';
@@ -696,9 +877,11 @@
 
   els.btnBoard.addEventListener('click', (e) => {
     e.stopPropagation();
-    setBoardOpen(true);
+    setBoardOpen(!boardOpen);
   });
 
+  els.tabWorkers.addEventListener('click', () => setBoardTab('workers'));
+  els.tabTodos.addEventListener('click', () => setBoardTab('todos'));
   els.btnBoardClose.addEventListener('click', () => setBoardOpen(false));
   els.btnBoardRefresh.addEventListener('click', () => refreshBoard());
 
@@ -768,7 +951,7 @@
   });
 
   /* ---------------------------------------------------------------- */
-  /* 拖拽移动（主进程 getCursorScreenPoint + setBounds 全 DPI 跟手）    */
+  /* 拖拽移动                                                          */
   /* ---------------------------------------------------------------- */
 
   els.whale.addEventListener('pointerdown', (e) => {

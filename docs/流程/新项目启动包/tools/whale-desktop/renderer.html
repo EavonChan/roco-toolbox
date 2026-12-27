@@ -9,49 +9,58 @@
 </head>
 <body>
   <div id="stage" class="stage side-right">
-    <!-- 举牌子工作台面板（点工作台图标展开，架在小鲸鱼举起的小手上） -->
-    <section id="signBoard" class="sign-board hidden" aria-hidden="true">
-      <header class="sb-head">
-        <div class="sb-title">
-          <span class="sb-dot"></span>
-          <span>小鲸鱼工作台</span>
-        </div>
-        <div class="sb-actions">
-          <button id="btnBoardRefresh" class="sb-icon-btn" type="button" title="刷新工作台">↻</button>
-          <button id="btnBoardClose" class="sb-icon-btn" type="button" title="收起工作台">×</button>
-        </div>
-      </header>
-
-      <div class="sb-body">
-        <div class="sb-sec">
-          <div class="sb-sec-hd">
-            <span>等你拍板</span>
-            <span id="sbDecBadge" class="sb-badge ok">0</span>
+    <!-- 超大漫画思考白板工作台（点工作台图标展开，下方带思考小圆尾巴指向原图小鲸鱼娘） -->
+    <section id="signBoard" class="sign-board-wrap hidden" aria-hidden="true">
+      <div class="sign-board">
+        <header class="sb-head">
+          <div class="sb-tabs" role="tablist">
+            <button id="tabWorkers" class="sb-tab active" type="button" role="tab">小助手</button>
+            <button id="tabTodos" class="sb-tab" type="button" role="tab">
+              <span>待办</span>
+              <span id="sbDecDot" class="sb-tab-dot hidden">0</span>
+            </button>
           </div>
-          <div id="sbDecList" class="sb-list"></div>
-        </div>
-
-        <div class="sb-sec">
-          <div class="sb-sec-hd">
-            <span>6 位小助手</span>
-            <span id="sbWsBadge" class="sb-badge ok">都在摸鱼~</span>
+          <div class="sb-actions">
+            <button id="btnBoardRefresh" class="sb-icon-btn" type="button" title="刷新工作台">↻</button>
+            <button id="btnBoardClose" class="sb-icon-btn" type="button" title="收起工作台">×</button>
           </div>
-          <div id="sbSlotGrid" class="sb-grid6"></div>
+        </header>
+
+        <!-- 标签 1：6 位小助手单行卡片 + 点击展开人设与热会话 -->
+        <div id="paneWorkers" class="sb-body">
+          <div id="sbWorkerList" class="worker-list"></div>
         </div>
 
-        <div class="sb-sec">
-          <div class="sb-sec-hd">
-            <span>活跃任务卡</span>
-            <span id="sbTaskBadge" class="sb-badge">0</span>
+        <!-- 标签 2：等你拍板 + 活跃任务卡 -->
+        <div id="paneTodos" class="sb-body hidden">
+          <div class="sb-sec">
+            <div class="sb-sec-hd">
+              <span>等你拍板</span>
+              <span id="sbDecBadge" class="sb-badge ok">0</span>
+            </div>
+            <div id="sbDecList" class="sb-list"></div>
           </div>
-          <div id="sbTaskList" class="sb-list"></div>
+
+          <div class="sb-sec">
+            <div class="sb-sec-hd">
+              <span>活跃任务卡</span>
+              <span id="sbTaskBadge" class="sb-badge">0</span>
+            </div>
+            <div id="sbTaskList" class="sb-list"></div>
+          </div>
         </div>
+
+        <footer class="sb-foot">
+          <span id="sbQuota">OpenCode Go --</span>
+          <span id="sbBill">今日 $--</span>
+        </footer>
       </div>
 
-      <footer class="sb-foot">
-        <span id="sbQuota">OpenCode Go --</span>
-        <span id="sbBill">今日 $--</span>
-      </footer>
+      <!-- 漫画思考小圆尾巴（连接白板与右下角/左下角原图小鲸鱼娘） -->
+      <svg class="sb-tails" viewBox="0 0 404 72" aria-hidden="true">
+        <ellipse cx="222" cy="22" rx="14" ry="9.5" fill="#FFFFFF" stroke="#203170" stroke-width="4.2"/>
+        <ellipse cx="258" cy="52" rx="9" ry="6.2" fill="#FFFFFF" stroke="#203170" stroke-width="4"/>
+      </svg>
     </section>
 
     <!-- 漫画思考气泡（平时收起，点小鲸鱼展开，点气泡 3D 翻面） -->
@@ -62,7 +71,7 @@
       </svg>
 
       <div class="bubble-scene">
-        <div id="bubbleCard" class="bubble-card" title="点击翻面查看工位 / 额度">
+        <div id="bubbleCard" class="bubble-card" title="点击翻面查看小助手 / 额度">
           <div class="bubble-face bubble-front">
             <svg class="bubble-shape-svg" viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
               <path class="bubble-hit" fill="#FFFFFF" stroke="#203170" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"
@@ -111,7 +120,7 @@
       </div>
     </div>
 
-    <!-- 小鲸鱼娘本体（鼠标放上去时头顶右上角浮出工作台图标） -->
+    <!-- 100% 原图小鲸鱼娘本体（全程保持胖嘟嘟呆萌大头不走样） -->
     <div id="whaleWrap" class="whale" title="单击：展开/收起气泡 · 双击：摸头 · 拖动：移位 · 右键：菜单">
       <button id="btnBoard" class="board-trigger" type="button" title="打开工作台" aria-label="打开工作台">
         <svg viewBox="0 0 24 24" aria-hidden="true">
