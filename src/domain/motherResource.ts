@@ -101,7 +101,7 @@ export function buildMotherResource(input: BuildMotherResourceInput): MotherReso
     /**
      * 2026-11-27 隐蔽坑：`accountKeyOf()` 在 `gameId <= 0` 时退化成 `name:<账号名>`，
      * 而机器人 ingest 查的是 `uid:<数字>`。真发布出去 = 界面显示「已发布」、
-     * 机器人永远报「这个 UID 还没绑定到小组成员」。这里直接拒绝，并告诉用户怎么补。
+     * 机器人却查不到这个号的归属、无法同步蛋仓。这里直接拒绝，并告诉用户怎么补。
      */
     const snapshot = snapshotsByKey.get(key);
     if (snapshot && !(snapshot.gameId > 0)) {

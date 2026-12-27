@@ -182,11 +182,53 @@ describe('egg-bot ingest（状态拆表后）', () => {
       1000,
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    const body = await response.json() as { ok: boolean; code: string; error: string };
+    expect(body).toMatchObject({
       ok: false,
       code: 'uid-unbound',
-      error: expect.stringContaining('绑定'),
+      error: '这个游戏号还没同步到你的小布助手账号',
     });
+    expect(body.error).not.toContain('小组');
+    db.close();
+  });
+
+  test('小组下线：UID 只在其它旧组有记录，也能同步（不再要求是本组成员）', async () => {
+    const db = await openSeededDb();
+    db.prepare(
+      `INSERT INTO mother_group_accounts
+       (group_id, game_account_key, member_account_id, account_name, source_exported_at, egg_game_ids)
+       VALUES ('g-other', 'uid:400004', 'acc-other', '路人阿丙', '2026-12-07T00:00:00.000Z', '[]')`,
+    ).run();
+    const response = await handleEggBotBridge(
+      ingestRequest({ ...payload, uid: '400004' }),
+      envFor(db),
+      1000,
+    );
+    expect(await response.json()).toMatchObject({ ok: true, written: 1, seen: 1 });
+    const row = db
+      .prepare("SELECT account_id FROM egg_matching_group_eggs WHERE group_id = 'g1' AND egg_id LIKE '[\"uid:400004\",%'")
+      .get() as { account_id: string } | undefined;
+    expect(row?.account_id).toBe('acc-other');
+    db.close();
+  });
+
+  test('账号资源表里有归属的 UID 可直接同步（不依赖旧组成员表）', async () => {
+    const db = await openSeededDb();
+    db.prepare(
+      `INSERT INTO account_resources
+       (game_account_key, owner_account_id, account_name, source_exported_at, egg_game_ids, lines_json, source_group_id, source_published_at, updated_at)
+       VALUES ('uid:400005', 'acc-buyer', '买家阿乙', '2026-12-07T00:00:00.000Z', '[]', NULL, NULL, NULL, ?)`,
+    ).run(NOW);
+    const response = await handleEggBotBridge(
+      ingestRequest({ ...payload, uid: '400005' }),
+      envFor(db),
+      1000,
+    );
+    expect(await response.json()).toMatchObject({ ok: true, written: 1, seen: 1 });
+    const row = db
+      .prepare("SELECT account_id FROM egg_matching_group_eggs WHERE group_id = 'g1' AND egg_id LIKE '[\"uid:400005\",%'")
+      .get() as { account_id: string } | undefined;
+    expect(row?.account_id).toBe('acc-buyer');
     db.close();
   });
 
