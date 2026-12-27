@@ -1358,9 +1358,11 @@
     if (finished.length > 0) {
       playSfx(els.sfxOrb, 0.6);
       const first = finished[0];
-      const label = finished.length > 1
-        ? finished.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + finished.length + ' 位'
-        : slotLabel(first.slot);
+      const label = finished.length === 1
+        ? slotLabel(first.slot)
+        : finished.length === 2
+          ? finished.map((x) => slotLabel(x.slot)).join('、')
+          : slotLabel(first.slot) + '等' + finished.length + '位';
       const doneLine = finished.length === 1
         ? pickPersonaLine(first.slot, 'done', { task: first.task || '任务' })
         : '';
@@ -1377,9 +1379,11 @@
     if (started.length > 0) {
       playSfx(els.sfxBubbleOpen, 0.6);
       const first = started[0];
-      const label = started.length > 1
-        ? started.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + started.length + ' 位'
-        : slotLabel(first.slot);
+      const label = started.length === 1
+        ? slotLabel(first.slot)
+        : started.length === 2
+          ? started.map((x) => slotLabel(x.slot)).join('、')
+          : slotLabel(first.slot) + '等' + started.length + '位';
       const startLine = started.length === 1
         ? pickPersonaLine(first.slot, 'start', { task: first.task || '新任务' })
         : '';
