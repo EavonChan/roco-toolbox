@@ -592,12 +592,16 @@ function readWorkerSessions(projectDir, opts = {}) {
   }
   const cwd = projectDir || opts.projectDir || process.env.WHALE_PROJECT_DIR || DEFAULT_PROJECT_DIR;
   return new Promise((resolve) => {
-    const cmd = process.platform === 'win32' ? 'opencode.cmd' : 'opencode';
+    const isWin = process.platform === 'win32';
+    const file = isWin ? 'cmd.exe' : 'opencode';
+    const args = isWin
+      ? ['/d', '/s', '/c', 'opencode session list --format json -n 40']
+      : ['session', 'list', '--format', 'json', '-n', '40'];
     try {
       execFile(
-        cmd,
-        ['session', 'list', '--format', 'json', '-n', '40'],
-        { cwd, timeout: 6000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
+        file,
+        args,
+        { cwd, timeout: 8000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
         (err, stdout) => {
           if (err || !stdout) {
             resolve(sessionsCache.bySlot);
