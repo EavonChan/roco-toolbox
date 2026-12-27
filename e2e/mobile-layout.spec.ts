@@ -1,5 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { importFixtures } from './helpers/importFixture';
+
+/**
+ * 等待页面转场入场动画（roco-page-in*，时长 --mo-tab）结束再量布局，
+ * 避免把入场瞬间的 translateX(±12px) 误判为稳态横向溢出。
+ */
+async function waitForPageTransition(page: Page) {
+  await page.locator('.roco-page-in').first().evaluate(async (el) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    for (;;) {
+      const running = el.getAnimations().filter((a) => a.playState === 'running');
+      if (running.length === 0) return;
+      await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+    }
+  });
+}
 
 /**
  * 移动端布局守卫：真机上最容易出问题的是「横向溢出」和「主按钮被压扁/半截可见」。
@@ -22,6 +37,7 @@ for (const viewport of MOBILE_VIEWPORTS) {
 
     for (const tab of ['看板', '家园', '收集', '换蛋', '我的']) {
       await page.getByRole('button', { name: tab, exact: true }).click();
+      await waitForPageTransition(page);
       const overflow = await page.evaluate(() => {
         const doc = document.scrollingElement as HTMLElement;
         return doc.scrollWidth - doc.clientWidth;
@@ -40,6 +56,7 @@ for (const viewport of MOBILE_VIEWPORTS) {
     await expect(page.getByTestId('import-input')).toHaveCount(0);
     // 2026-11-29 Phase 1.5：不再有「还没有数据」大虚线块，无数据也常驻卡片
     await expect(page.getByTestId('profile-collect-card')).toContainText('暂无采集记录');
+    await waitForPageTransition(page);
 
     const overflow = await page.evaluate(() => {
       const doc = document.scrollingElement as HTMLElement;
