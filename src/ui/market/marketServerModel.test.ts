@@ -91,6 +91,37 @@ test('合并服务端蛋：同 id 用上架快照，本地独有的蛋保留', (
   expect(merged[1].id).toBe('egg-2');
 });
 
+test('合并服务端蛋：历史 cancelled / completed 订单不把本地已下架蛋标回在售', () => {
+  const local = [{ ...snapshot, id: 'egg-1', accountId: 'me', listed: false } as never];
+  const merged = mergeServerEggs(local, [], [
+    order({ id: 'o1', eggKey: 'egg-1', status: 'cancelled', cancelledAt: 300 }),
+    order({ id: 'o2', eggKey: 'egg-1', status: 'completed', completedAt: 400 }),
+  ]);
+  expect(merged).toHaveLength(1);
+  expect(merged[0]).toMatchObject({ id: 'egg-1', accountId: 'me', listed: false });
+});
+
+test('合并服务端蛋：历史订单补全本地缺少的蛋时 listed:false；进行中订单补全才 listed:true', () => {
+  const orders = [
+    order({ id: 'o1', eggKey: 'egg-cancelled', status: 'cancelled', cancelledAt: 300 }),
+    order({ id: 'o2', eggKey: 'egg-completed', status: 'completed', completedAt: 400 }),
+    order({ id: 'o3', eggKey: 'egg-settling', status: 'settling' }),
+    order({ id: 'o4', eggKey: 'egg-shipped', status: 'shipped', shippedAt: 500 }),
+  ];
+  const merged = mergeServerEggs([], [], orders);
+  const byId = new Map(merged.map((egg) => [egg.id, egg]));
+  expect(byId.get('egg-cancelled')?.listed).toBe(false);
+  expect(byId.get('egg-completed')?.listed).toBe(false);
+  expect(byId.get('egg-settling')?.listed).toBe(true);
+  expect(byId.get('egg-shipped')?.listed).toBe(true);
+});
+
+test('合并服务端蛋：有进行中订单且本地已存在同 id 时仍保留本地真实状态', () => {
+  const local = [{ ...snapshot, id: 'egg-1', accountId: 'me', listed: false } as never];
+  const merged = mergeServerEggs(local, [], [order({ status: 'settling' })]);
+  expect(merged[0]).toMatchObject({ id: 'egg-1', accountId: 'me', listed: false });
+});
+
 test('服务端订单状态映射：settling→placed、shipped→delivered、completed→done、cancelled→cancelled', () => {
   expect(serverOrderToDomain(order()).status).toBe('placed');
   expect(serverOrderToDomain(order({ status: 'shipped', shippedAt: 3 })).status).toBe('delivered');
@@ -134,9 +165,29 @@ test('服务端快照 → MarketData：价格 / 订单 / 积分 / serverMode', (
   }, 'me');
   expect(data.serverMode).toBe(true);
   expect(data.points).toEqual({ available: 120, settling: 40 });
-  expect(data.prices['egg-1']).toEqual({ price: 40, at: 200 });
+  expect(data.prices['egg-1']).toEqual({ price: 40, at: 100 });
   expect(data.orders[0].eggId).toBe('egg-1');
   expect(data.ledger[0]).toMatchObject({ reason: 'init', accountId: 'me' });
+});
+
+test('服务端快照价格：只回填进行中订单且不覆盖 listings；取消 / 完成订单不回填价格', () => {
+  const data = serverMarketData({
+    listings: [listing({ eggKey: 'egg-listed', price: 40, createdAt: 100 })],
+    orders: [
+      order({ id: 'o1', eggKey: 'egg-listed', status: 'settling', price: 45, createdAt: 200 }),
+      order({ id: 'o2', eggKey: 'egg-settling', status: 'settling', price: 50, createdAt: 300 }),
+      order({ id: 'o3', eggKey: 'egg-shipped', status: 'shipped', price: 55, createdAt: 400 }),
+      order({ id: 'o4', eggKey: 'egg-completed', status: 'completed', price: 60, createdAt: 500 }),
+      order({ id: 'o5', eggKey: 'egg-cancelled', status: 'cancelled', price: 65, createdAt: 600 }),
+    ],
+    points: { available: 0, settling: 0 },
+    ledger: [],
+  }, 'me');
+  expect(data.prices['egg-listed']).toEqual({ price: 40, at: 100 });
+  expect(data.prices['egg-settling']).toEqual({ price: 50, at: 300 });
+  expect(data.prices['egg-shipped']).toEqual({ price: 55, at: 400 });
+  expect(data.prices['egg-completed']).toBeUndefined();
+  expect(data.prices['egg-cancelled']).toBeUndefined();
 });
 
 test('红点：卖家 settling 待发货；买家 settling / shipped 待确认', () => {

@@ -35,12 +35,17 @@ export function serverEggOf(listing: MarketListing): WorkflowEgg | null {
   return serverEggFromSnapshot(listing.eggSnapshot, listing.eggKey, listing.accountId, listing.sellerName);
 }
 
+/** 进行中的订单：上架记录已不在 `/listings`，但仍需回填价格 / 快照。 */
+const isOngoingOrderStatus = (status: MarketOrderView['status']): boolean =>
+  status === 'settling' || status === 'shipped';
+
 /** 上架记录 / 订单里的蛋快照 → 蛋；`eggKey` + 卖家账号由外层补。 */
 export function serverEggFromSnapshot(
   snapshot: unknown,
   eggKey: string,
   accountId: string,
   sellerName?: string | null,
+  listed = true,
 ): WorkflowEgg | null {
   const raw = snapshot;
   if (!isObject(raw)) return null;
@@ -66,7 +71,7 @@ export function serverEggFromSnapshot(
     confidence: raw.confidence === 'manual' || raw.confidence === 'system' ? raw.confidence : 'unknown',
     kind: raw.kind === 'shiny' || raw.kind === 'special' ? raw.kind : 'ordinary',
     status: 'available',
-    listed: true,
+    listed,
     location: 'bag',
     labelSource: raw.labelSource === 'manual' || raw.labelSource === 'system' ? raw.labelSource : 'unknown',
   };
@@ -87,12 +92,26 @@ export function mergeServerEggs(
     if (egg) patched.set(egg.id, egg);
   }
   // 已下单的上架记录不再出现在 /listings，但订单列表还要用它显示蛋名 / 蛋图。
-  for (const order of orders ?? []) {
-    if (!order.eggKey || patched.has(order.eggKey)) continue;
-    const egg = serverEggFromSnapshot(order.eggSnapshot, order.eggKey, order.sellerAccountId, order.sellerName);
-    if (egg) patched.set(egg.id, egg);
-  }
+  // 订单只补本地缺少的蛋：本地有同 id 时保留真实状态（尤其下架后不能被历史订单标回在售）。
   const localEggs = local ?? [];
+  const localIds = new Set(localEggs.map((egg) => egg.id));
+  const orderEggs = new Map<string, { egg: WorkflowEgg; ongoing: boolean }>();
+  for (const order of orders ?? []) {
+    const eggKey = order.eggKey;
+    if (!eggKey || patched.has(eggKey) || localIds.has(eggKey)) continue;
+    const ongoing = isOngoingOrderStatus(order.status);
+    const existing = orderEggs.get(eggKey);
+    if (existing?.ongoing && !ongoing) continue;
+    const egg = serverEggFromSnapshot(
+      order.eggSnapshot,
+      eggKey,
+      order.sellerAccountId,
+      order.sellerName,
+      ongoing,
+    );
+    if (egg) orderEggs.set(eggKey, { egg, ongoing });
+  }
+  for (const { egg } of orderEggs.values()) patched.set(egg.id, egg);
   const seen = new Set<string>();
   const result: WorkflowEgg[] = [];
   for (const egg of localEggs) {
@@ -164,8 +183,10 @@ export function serverMarketData(snapshot: ServerMarketSnapshot, accountId: stri
     prices[listing.eggKey] = { price: listing.price, at: listing.createdAt };
   }
   // 上架记录进入 ordered 后不再出现在 GET /listings，但我的货架仍要知道它已被下单。
+  // 只有进行中订单回填价格；已取消 / 已完成的历史订单不能把已下架的蛋标回在售。
   for (const order of snapshot.orders ?? []) {
-    if (!order.eggKey) continue;
+    if (!order.eggKey || !isOngoingOrderStatus(order.status)) continue;
+    if (prices[order.eggKey] != null) continue;
     prices[order.eggKey] = { price: order.price, at: order.createdAt };
   }
   return {
