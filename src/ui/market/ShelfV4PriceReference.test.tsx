@@ -225,7 +225,7 @@ describe('ShelfV4 批量上架弹层 · 成交参考 + 当前在售（只读）'
     expect(screen.getByTestId('price-input')).toHaveValue(55);
     fireEvent.click(screen.getByTestId('price-confirm'));
     await waitFor(() => expect(actions.list).toHaveBeenCalledTimes(1));
-    expect(actions.list).toHaveBeenCalledWith(eggOf('w2'), 55, { kind: 'points', note: '' });
+    expect(actions.list).toHaveBeenCalledWith(eggOf('w2'), 55, { kind: 'points', note: '', skipRefresh: true });
   });
 
   test('样本 <3：显示「近期成交少，仅供参考」；无数据仍显示「暂无成交」', () => {

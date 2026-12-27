@@ -611,7 +611,7 @@ test.each(['points', 'free'] as const)('%s 批量重试保留上架方式与备�
   expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w2', 'w3']);
   for (const [, amount, options] of listImpl.mock.calls) {
     expect(amount).toBe(price);
-    expect(options).toEqual({ kind, note });
+    expect(options).toEqual({ kind, note, skipRefresh: true });
   }
   expect(screen.getByRole('status')).toHaveTextContent(
     kind === 'free' ? '已上架 3 颗，免费赠送' : '已上架 3 颗，售价 45 分',

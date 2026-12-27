@@ -88,8 +88,10 @@ export interface MarketActions {
   list: (
     egg: WorkflowEgg,
     price: number,
-    options?: { kind?: 'points' | 'free'; note?: string },
+    options?: { kind?: 'points' | 'free'; note?: string; skipRefresh?: boolean },
   ) => Promise<void>;
+  /** 批量动作后统一刷新一次共享集市快照（配合 `list(..., { skipRefresh: true })`）。 */
+  refresh?: () => Promise<void>;
   reprice: (egg: WorkflowEgg, price: number, note?: string) => Promise<void>;
   unlist: (egg: WorkflowEgg) => Promise<void>;
   buy: (
@@ -133,6 +135,9 @@ export interface MarketPageProps {
   embedded?: boolean;
   /** 首次挂载时落在哪个二级视图（从「我的」页货架 / 订单入口直达时用，2026-12-07）。 */
   initialTab?: MarketTab;
+  /** 受控二级视图：换蛋页直接传当前子视图，不靠 key 重建组件。 */
+  tab?: MarketTab;
+  onTabChange?: (tab: MarketTab) => void;
   /**
    * 卡面额外展示数据（按蛋 id）：目前只有声音分贝。
    * 不传 = 卡面分贝写「—」；蛋高 / 蛋重 / 亲本仍从蛋仓的 `heightCm` / `weightGrams` / `parents` 取。
@@ -220,6 +225,8 @@ export function MarketPage({
   busy,
   embedded = false,
   initialTab,
+  tab: activeTab,
+  onTabChange,
   eggDetails,
   onChange,
   onOpenEggDetail,
@@ -237,7 +244,12 @@ export function MarketPage({
   const sideMode = embedded && landscape;
   const sideFiltersRef = useRef<HTMLElement>(null);
   useCollapsibleRailPanel(sideFiltersRef);
-  const [tab, setTab] = useState<MarketTab>(initialTab ?? 'browse');
+  const [localTab, setLocalTab] = useState<MarketTab>(initialTab ?? 'browse');
+  const tab = activeTab ?? localTab;
+  const setTab = (next: MarketTab): void => {
+    if (activeTab === undefined) setLocalTab(next);
+    onTabChange?.(next);
+  };
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   /** 换蛋页集市：浏览 / 货架 / 订单 / 展开组卡弹窗都只给首屏卡片 stagger */
   const browseStaggerRef = useFirstScreenStagger<HTMLDivElement>(`browse|${tab}`);
@@ -276,6 +288,9 @@ export function MarketPage({
   /** 货架 / 订单上方的搜索词（2026-12-08） */
   const [shelfQuery, setShelfQuery] = useState('');
   const [ordersQuery, setOrdersQuery] = useState('');
+  const [shelfV4Query, setShelfV4Query] = useState('');
+  const [shelfV4Filter, setShelfV4Filter] = useState<'all' | 'green' | 'self'>('all');
+  const [shelfV4View, setShelfV4View] = useState<'onsale' | 'warehouse'>('onsale');
   /** 订单筛选：全部 / 待确定（placed）/ 待交付（delivered）/ 已完成（done）/ 已取消（cancelled）（2026-12-08 / 12-09） */
   const [orderFilter, setOrderFilter] = useState<'all' | 'placed' | 'delivered' | 'done' | 'cancelled'>('all');
   /** 2026-12-23 待办分组：待我送出 / 等买家确认 / 申诉争议，再点同一项恢复全部。 */
@@ -1487,6 +1502,12 @@ export function MarketPage({
       onGoStock={onGoStock}
       serverBlocked={shelfServerBlocked}
       onRefreshServer={server?.onRetry}
+      view={shelfV4View}
+      onViewChange={setShelfV4View}
+      searchQuery={shelfV4Query}
+      onSearchQueryChange={setShelfV4Query}
+      warehouseFilter={shelfV4Filter}
+      onWarehouseFilterChange={setShelfV4Filter}
     />
   );
   const panelNode = tab === 'browse'
@@ -1515,94 +1536,17 @@ export function MarketPage({
       ? activeOrder.status === 'placed'
       : activeOrder.status === 'placed' || activeOrder.status === 'delivered');
 
-  if (buyerP1 && tab === 'browse') {
-    return (
-      <section
-        className={embedded ? 'flex min-w-0 flex-col' : CARD}
-        data-testid="market-page"
-        data-embedded={embedded ? 'true' : undefined}
-      >
-        {embedded ? null : (
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <h2 className="text-[17px] font-semibold leading-6 text-slate-900">集市</h2>
-              <p className="text-[11px] leading-4 text-slate-500">全服 · 不分组 · 只做上架与购买</p>
-            </div>
-          </div>
-        )}
-        {server?.unauthorized ? (
-          <p data-testid="market-login-hint" className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
-            登录后才能同步集市与积分；下面是本机演示数据。
-          </p>
-        ) : null}
-        {server?.loading ? (
-          <p data-testid="market-loading" className="mt-2 text-[11px] text-slate-500">正在读取集市…</p>
-        ) : null}
-        {server?.error ? (
-          <div role="alert" data-testid="market-server-error" className="mt-2 flex items-center justify-between rounded-lg bg-rose-50 px-2 py-1 text-[11px] text-rose-700">
-            <span>集市读取失败：{server.error}</span>
-            {server.onRetry ? (
-              <Button size="sm" variant="text" onClick={server.onRetry}>重试</Button>
-            ) : null}
-          </div>
-        ) : null}
-        {embedded ? null : (
-          <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
-            {TABS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                data-testid={item.testId}
-                onClick={() => {
-                  setTab(item.id);
-                  setError('');
-                  setNotice('');
-                }}
-                className={`min-h-[30px] flex-1 rounded-lg border px-1 text-[12px] ${
-                  tab === item.id
-                    ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
-                    : 'border-transparent bg-slate-100 text-slate-500'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        )}
-        <MarketBuyerP1
-          data={data}
-          eggs={eggs}
-          me={me}
-          now={now}
-          available={available}
-          settling={settling}
-          signed={signed}
-          loggedIn={loggedIn}
-          busy={actionBusy}
-          actions={actions ? { buy: actions.buy, signIn: actions.signIn } : undefined}
-        />
-      </section>
-    );
-  }
-
-  return (
-    <section
-      className={embedded ? 'flex min-w-0 flex-col' : CARD}
-      data-testid="market-page"
-      data-embedded={embedded ? 'true' : undefined}
-    >
-      {embedded ? null : (
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[17px] font-semibold leading-6 text-slate-900">集市</h2>
-            <p className="text-[11px] leading-4 text-slate-500">全服 · 不分组 · 只做上架与购买</p>
-          </div>
-        </div>
-      )}
-      {!sideMode && tab === 'browse' ? balanceRow : null}
-
+  const p1Active = buyerP1 && tab === 'browse';
+  const marketHeader = embedded ? null : (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[17px] font-semibold leading-6 text-slate-900">集市</h2>
+        <p className="text-[11px] leading-4 text-slate-500">全服 · 不分组 · 只做上架与购买</p>
+      </div>
+    </div>
+  );
+  const serverNotices = (
+    <>
       {server?.unauthorized ? (
         <p data-testid="market-login-hint" className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
           登录后才能同步集市与积分；下面是本机演示数据。
@@ -1619,32 +1563,63 @@ export function MarketPage({
           ) : null}
         </div>
       ) : null}
+    </>
+  );
+  const marketTabs = embedded ? null : (
+    <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
+      {TABS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="tab"
+          aria-selected={tab === item.id}
+          data-testid={item.testId}
+          onClick={() => {
+            setTab(item.id);
+            setError('');
+            setNotice('');
+          }}
+          className={`min-h-[30px] flex-1 rounded-lg border px-1 text-[12px] ${
+            tab === item.id
+              ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
+              : 'border-transparent bg-slate-100 text-slate-500'
+          }`}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+  const buyerP1Node = buyerP1 ? (
+    <div key="market-buyer-p1" style={{ display: p1Active ? 'contents' : 'none' }}>
+      <MarketBuyerP1
+        data={data}
+        eggs={eggs}
+        me={me}
+        now={now}
+        available={available}
+        settling={settling}
+        signed={signed}
+        loggedIn={loggedIn}
+        busy={actionBusy}
+        actions={actions ? { buy: actions.buy, signIn: actions.signIn } : undefined}
+      />
+    </div>
+  ) : null;
 
-      {embedded ? null : (
-        <div className="mt-2 flex gap-1.5" role="tablist" aria-label="集市分区">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              data-testid={item.testId}
-              onClick={() => {
-                setTab(item.id);
-                setError('');
-                setNotice('');
-              }}
-              className={`min-h-[30px] flex-1 rounded-lg border px-1 text-[12px] ${
-                tab === item.id
-                  ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-700'
-                  : 'border-transparent bg-slate-100 text-slate-500'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
+  return (
+    <section
+      className={embedded ? 'flex min-w-0 flex-col' : CARD}
+      data-testid="market-page"
+      data-embedded={embedded ? 'true' : undefined}
+    >
+      {marketHeader}
+      {!buyerP1 && !sideMode && tab === 'browse' ? balanceRow : null}
+      {serverNotices}
+      {marketTabs}
+      {buyerP1Node}
+      {p1Active ? null : (
+        <>
 
       {!sideMode && tab === 'browse' ? browseFiltersNode : null}
 
@@ -2040,6 +2015,8 @@ export function MarketPage({
           </div>
         </ModalSurface>
       ) : null}
+        </>
+      )}
     </section>
   );
 }

@@ -45,6 +45,12 @@ export interface ShelfV4Props {
   onGoStock?: () => void;
   serverBlocked?: 'unauthorized' | 'error' | null;
   onRefreshServer?: () => void;
+  view?: ShelfView;
+  onViewChange?: (view: ShelfView) => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (value: string) => void;
+  warehouseFilter?: WarehouseFilter;
+  onWarehouseFilterChange?: (value: WarehouseFilter) => void;
 }
 
 type ShelfView = 'onsale' | 'warehouse';
@@ -372,10 +378,31 @@ export function ShelfV4({
   onGoStock,
   serverBlocked,
   onRefreshServer,
+  view: controlledView,
+  onViewChange,
+  searchQuery,
+  onSearchQueryChange,
+  warehouseFilter,
+  onWarehouseFilterChange,
 }: ShelfV4Props) {
-  const [view, setView] = useState<ShelfView>('onsale');
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<WarehouseFilter>('all');
+  const [internalView, setInternalView] = useState<ShelfView>('onsale');
+  const view = controlledView ?? internalView;
+  const setView = (next: ShelfView): void => {
+    if (controlledView === undefined) setInternalView(next);
+    onViewChange?.(next);
+  };
+  const [internalQuery, setInternalQuery] = useState('');
+  const query = searchQuery ?? internalQuery;
+  const setQuery = (next: string): void => {
+    if (searchQuery === undefined) setInternalQuery(next);
+    onSearchQueryChange?.(next);
+  };
+  const [internalFilter, setInternalFilter] = useState<WarehouseFilter>('all');
+  const filter = warehouseFilter ?? internalFilter;
+  const setFilter = (next: WarehouseFilter): void => {
+    if (warehouseFilter === undefined) setInternalFilter(next);
+    onWarehouseFilterChange?.(next);
+  };
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [detailId, setDetailId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);
@@ -674,7 +701,7 @@ export function ShelfV4({
       }
       try {
         if (actions) {
-          await actions.list(egg, price, { kind, note });
+          await actions.list(egg, price, { kind, note, skipRefresh: true });
         } else {
           // 仅在未被服务端阻断的演示环境写入，成功后再更新本地价格和备注。
           const priced = kind === 'free'
@@ -697,6 +724,13 @@ export function ShelfV4({
       if (!actions) onChange(next);
       if (kind === 'points') rememberPrices(succeeded.map((id) => ({ id, price })));
       rememberNotes(succeeded.map((id) => ({ id, note })));
+      if (actions?.refresh) {
+        try {
+          await actions.refresh();
+        } catch {
+          // 统一刷新失败不回退已成功的逐颗结果。
+        }
+      }
     }
     return rows;
   };

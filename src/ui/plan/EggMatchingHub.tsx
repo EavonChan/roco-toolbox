@@ -769,12 +769,13 @@ export function EggMatchingHub({
             testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
           >
             <MarketPane
-              key={`market-${marketTab}`}
               eggs={stockState.eggs}
               me={me}
               busy={api.busy}
               sideCollapsed={swapRail.collapsed}
+              tab={marketTab}
               initialTab={marketTab}
+              onTabChange={setMarketTab}
               shelfV4={marketTab === 'mine'}
               onGoOrders={() => openMarket('orders')}
               onGoStock={() => setPage('stock')}
@@ -809,12 +810,13 @@ export function EggMatchingHub({
       ) : tab === 'market' ? (
         <>
           <MarketPane
-            key={`market-${marketTab}`}
             eggs={stockState.eggs}
             me={me}
             busy={api.busy}
             sideCollapsed={swapRail.collapsed}
+            tab={marketTab}
             initialTab={marketTab}
+            onTabChange={setMarketTab}
             shelfV4={marketTab === 'mine'}
             onGoOrders={() => openMarket('orders')}
             onGoStock={() => setPage('stock')}
