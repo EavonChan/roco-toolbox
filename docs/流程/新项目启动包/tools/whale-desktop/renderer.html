@@ -9,25 +9,66 @@
 </head>
 <body>
   <div id="stage" class="stage side-right">
-    <!-- 漫画思考气泡（默认收起，点小鲸鱼展开，点气泡 3D 翻面） -->
+    <!-- 举牌子工作台面板（点工作台图标展开，架在小鲸鱼举起的小手上） -->
+    <section id="signBoard" class="sign-board hidden" aria-hidden="true">
+      <header class="sb-head">
+        <div class="sb-title">
+          <span class="sb-dot"></span>
+          <span>小鲸鱼工作台</span>
+        </div>
+        <div class="sb-actions">
+          <button id="btnBoardRefresh" class="sb-icon-btn" type="button" title="刷新工作台">↻</button>
+          <button id="btnBoardClose" class="sb-icon-btn" type="button" title="收起工作台">×</button>
+        </div>
+      </header>
+
+      <div class="sb-body">
+        <div class="sb-sec">
+          <div class="sb-sec-hd">
+            <span>等你拍板</span>
+            <span id="sbDecBadge" class="sb-badge ok">0</span>
+          </div>
+          <div id="sbDecList" class="sb-list"></div>
+        </div>
+
+        <div class="sb-sec">
+          <div class="sb-sec-hd">
+            <span>6 位小助手</span>
+            <span id="sbWsBadge" class="sb-badge ok">都在摸鱼~</span>
+          </div>
+          <div id="sbSlotGrid" class="sb-grid6"></div>
+        </div>
+
+        <div class="sb-sec">
+          <div class="sb-sec-hd">
+            <span>活跃任务卡</span>
+            <span id="sbTaskBadge" class="sb-badge">0</span>
+          </div>
+          <div id="sbTaskList" class="sb-list"></div>
+        </div>
+      </div>
+
+      <footer class="sb-foot">
+        <span id="sbQuota">OpenCode Go --</span>
+        <span id="sbBill">今日 $--</span>
+      </footer>
+    </section>
+
+    <!-- 漫画思考气泡（平时收起，点小鲸鱼展开，点气泡 3D 翻面） -->
     <div id="bubblePop" class="bubble-pop" aria-hidden="true">
-      <!-- 两个小圆思考尾巴 -->
       <svg class="bubble-tails" viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <ellipse class="tail-b1" cx="352" cy="561" rx="37.5" ry="26" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>
         <ellipse class="tail-b2" cx="442" cy="646" rx="24.5" ry="18" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>
       </svg>
 
-      <!-- 大椭圆 3D 翻面舞台 -->
       <div class="bubble-scene">
         <div id="bubbleCard" class="bubble-card" title="点击翻面查看工位 / 额度">
-          <!-- 正面：OpenCode Go 额度 / 随机语录 / 工作流播报 -->
           <div class="bubble-face bubble-front">
             <svg class="bubble-shape-svg" viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
               <path class="bubble-hit" fill="#FFFFFF" stroke="#203170" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"
                 d="M 827 248 A 373 232 0 1 0 81 246 A 373 232 0 0 0 301 465 A 57 32 10 0 0 413 484 A 373 232 0 0 0 827 248 Z"/>
             </svg>
 
-            <!-- 正常视图：OpenCode Go 额度 -->
             <div id="frontQuota" class="bubble-content">
               <div class="b-title">OpenCode Go</div>
               <div id="quotaLine" class="b-quota">
@@ -44,7 +85,6 @@
               </div>
             </div>
 
-            <!-- 趣味台词 / 工位动态播报视图 -->
             <div id="frontNotice" class="bubble-content bubble-notice hidden">
               <div id="noticeTag" class="b-notice-tag hidden"></div>
               <div id="noticeText" class="b-notice-text"></div>
@@ -52,16 +92,15 @@
             </div>
           </div>
 
-          <!-- 背面：本地工位运作情况 -->
           <div class="bubble-face bubble-back">
             <svg class="bubble-shape-svg" viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
               <path class="bubble-hit" fill="#FFFFFF" stroke="#203170" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"
                 d="M 827 248 A 373 232 0 1 0 81 246 A 373 232 0 0 0 301 465 A 57 32 10 0 0 413 484 A 373 232 0 0 0 827 248 Z"/>
             </svg>
             <div class="bubble-content">
-              <div id="wsTitle" class="b-title">本地工位</div>
+              <div id="wsTitle" class="b-title">6 位小助手</div>
               <div id="wsPills" class="ws-pills"></div>
-              <div id="wsDetail" class="b-ws-detail">读取工位中…</div>
+              <div id="wsDetail" class="b-ws-detail">读取中…</div>
               <div class="b-dots" aria-hidden="true">
                 <span class="b-dot"></span>
                 <span class="b-dot active"></span>
@@ -72,8 +111,14 @@
       </div>
     </div>
 
-    <!-- 小鲸鱼娘本体（内层控制左右镜像，中层控制 Q 弹摸头，外层控制左右贴边） -->
+    <!-- 小鲸鱼娘本体（鼠标放上去时头顶右上角浮出工作台图标） -->
     <div id="whaleWrap" class="whale" title="单击：展开/收起气泡 · 双击：摸头 · 拖动：移位 · 右键：菜单">
+      <button id="btnBoard" class="board-trigger" type="button" title="打开工作台" aria-label="打开工作台">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <path d="M8 9h8M8 13h5M8 17h3" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+        </svg>
+      </button>
       <div id="petParticles" class="pet-particles" aria-hidden="true"></div>
       <div id="whaleMotion" class="whale-motion">
         <img id="whaleImg" src="assets/DSniang1.png" alt="小鲸鱼娘" draggable="false">

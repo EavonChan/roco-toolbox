@@ -7,12 +7,15 @@ const usage = require('./usage.cjs');
 
 const WIN_W = 336;
 const WIN_H = 286;
+const BOARD_W = 388;
+const BOARD_H = 548;
 const EDGE_MARGIN = 6;
 
 let win = null;
-let boardWin = null;
 let tray = null;
 let isQuitting = false;
+let boardOpen = false;
+let savedCompactBounds = null;
 let dragOrigin = null;
 let saveTimer = null;
 let lastIgnoreMouse = null;
@@ -146,7 +149,7 @@ function createWindow() {
     }
   });
   win.on('moved', () => {
-    if (!win || win.isDestroyed() || dragOrigin) return;
+    if (!win || win.isDestroyed() || dragOrigin || boardOpen) return;
     const nb = win.getBounds();
     settings.x = nb.x;
     settings.y = nb.y;
@@ -161,53 +164,61 @@ function createWindow() {
   });
 }
 
+function currentSize() {
+  return boardOpen ? { width: BOARD_W, height: BOARD_H } : { width: WIN_W, height: WIN_H };
+}
+
 function clampToScreen() {
   if (!win || win.isDestroyed()) return;
   const b = win.getBounds();
+  const { width, height } = currentSize();
   const { wa } = syncSideFromBounds(b);
   const minX = wa.x + EDGE_MARGIN;
-  const maxX = Math.max(minX, wa.x + wa.width - WIN_W - EDGE_MARGIN);
+  const maxX = Math.max(minX, wa.x + wa.width - width - EDGE_MARGIN);
   const minY = wa.y + EDGE_MARGIN;
-  const maxY = Math.max(minY, wa.y + wa.height - WIN_H - EDGE_MARGIN);
+  const maxY = Math.max(minY, wa.y + wa.height - height - EDGE_MARGIN);
   const x = Math.min(maxX, Math.max(minX, b.x));
   const y = Math.min(maxY, Math.max(minY, b.y));
-  win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIN_W, height: WIN_H });
-  const nb = win.getBounds();
-  settings.x = nb.x;
-  settings.y = nb.y;
-  clearTimeout(saveTimer);
-  writeSettingsNow();
+  win.setBounds({ x: Math.round(x), y: Math.round(y), width, height });
+  if (!boardOpen) {
+    const nb = win.getBounds();
+    settings.x = nb.x;
+    settings.y = nb.y;
+    clearTimeout(saveTimer);
+    writeSettingsNow();
+  }
 }
 
-function openBoardWindow() {
-  if (boardWin && !boardWin.isDestroyed()) {
-    boardWin.show();
-    boardWin.focus();
-    return;
+function setBoardMode(open) {
+  if (!win || win.isDestroyed()) return false;
+  const next = Boolean(open);
+  if (boardOpen === next) return boardOpen;
+  const b = win.getBounds();
+  const wa = screen.getDisplayMatching(b).workArea;
+
+  if (next) {
+    savedCompactBounds = { x: b.x, y: b.y, width: WIN_W, height: WIN_H };
+    boardOpen = true;
+    // 底边保持对齐，水平按当前左右侧自然展开不越界
+    const targetBottom = b.y + WIN_H;
+    let x = settings.side === 'left' ? b.x : (b.x + WIN_W - BOARD_W);
+    let y = targetBottom - BOARD_H;
+    x = Math.max(wa.x + EDGE_MARGIN, Math.min(wa.x + wa.width - BOARD_W - EDGE_MARGIN, x));
+    y = Math.max(wa.y + EDGE_MARGIN, Math.min(wa.y + wa.height - BOARD_H - EDGE_MARGIN, y));
+    win.setBounds({ x: Math.round(x), y: Math.round(y), width: BOARD_W, height: BOARD_H });
+  } else {
+    boardOpen = false;
+    const base = savedCompactBounds || {
+      x: settings.side === 'left' ? b.x : (b.x + BOARD_W - WIN_W),
+      y: b.y + BOARD_H - WIN_H,
+    };
+    const x = Math.max(wa.x + EDGE_MARGIN, Math.min(wa.x + wa.width - WIN_W - EDGE_MARGIN, base.x));
+    const y = Math.max(wa.y + EDGE_MARGIN, Math.min(wa.y + wa.height - WIN_H - EDGE_MARGIN, base.y));
+    win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIN_W, height: WIN_H });
+    savedCompactBounds = null;
   }
-  boardWin = new BrowserWindow({
-    width: 410,
-    height: 540,
-    minWidth: 360,
-    minHeight: 420,
-    resizable: true,
-    alwaysOnTop: false,
-    autoHideMenuBar: true,
-    backgroundColor: '#f8fafc',
-    title: '小鲸鱼 · 工作台待办',
-    icon: path.join(__dirname, 'icon.png'),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      spellcheck: false,
-    },
-  });
-  boardWin.loadFile(path.join(__dirname, 'board.html'));
-  boardWin.on('closed', () => {
-    boardWin = null;
-  });
+  updateTrayMenu();
+  return boardOpen;
 }
 
 /* ------------------------------------------------------------------ */
@@ -218,8 +229,12 @@ function buildMenu() {
   const visible = Boolean(win && !win.isDestroyed() && win.isVisible());
   return Menu.buildFromTemplate([
     {
-      label: '打开工作台待办',
-      click: openBoardWindow,
+      label: boardOpen ? '收起工作台' : '打开工作台',
+      click: () => {
+        if (!win || win.isDestroyed()) return;
+        if (!win.isVisible()) win.show();
+        win.webContents.send('board:toggle');
+      },
     },
     { type: 'separator' },
     {
@@ -340,7 +355,7 @@ ipcMain.handle('board:get', async () => {
   }
 });
 
-ipcMain.on('board:open', () => openBoardWindow());
+ipcMain.handle('board:mode', (_event, open) => setBoardMode(open));
 
 ipcMain.handle('settings:get', () => publicSettings());
 
@@ -398,11 +413,10 @@ ipcMain.handle('drag:start', () => {
 ipcMain.handle('drag:move', () => {
   if (!win || win.isDestroyed() || !dragOrigin) return;
   const cur = screen.getCursorScreenPoint();
+  const { width, height } = currentSize();
   const x = Math.round(dragOrigin.winX + (cur.x - dragOrigin.cursorX));
   const y = Math.round(dragOrigin.winY + (cur.y - dragOrigin.cursorY));
-  // 显式使用 setBounds 钉死宽高，彻底避免 Windows 125%/150%/200% 缩放下拖动变形或漂移；
-  // 拖动过程中不中途镜像翻转，松手后再贴边平滑转身。
-  win.setBounds({ x, y, width: WIN_W, height: WIN_H });
+  win.setBounds({ x, y, width, height });
 });
 
 ipcMain.handle('drag:end', () => {

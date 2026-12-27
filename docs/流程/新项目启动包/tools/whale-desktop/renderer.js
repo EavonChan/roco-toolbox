@@ -6,6 +6,18 @@
 
   const els = {
     stage: $('stage'),
+    signBoard: $('signBoard'),
+    btnBoard: $('btnBoard'),
+    btnBoardRefresh: $('btnBoardRefresh'),
+    btnBoardClose: $('btnBoardClose'),
+    sbDecBadge: $('sbDecBadge'),
+    sbDecList: $('sbDecList'),
+    sbWsBadge: $('sbWsBadge'),
+    sbSlotGrid: $('sbSlotGrid'),
+    sbTaskBadge: $('sbTaskBadge'),
+    sbTaskList: $('sbTaskList'),
+    sbQuota: $('sbQuota'),
+    sbBill: $('sbBill'),
     bubblePop: $('bubblePop'),
     bubbleCard: $('bubbleCard'),
     frontQuota: $('frontQuota'),
@@ -14,6 +26,7 @@
     noticeText: $('noticeText'),
     noticeSub: $('noticeSub'),
     whale: $('whaleWrap'),
+    whaleImg: $('whaleImg'),
     petParticles: $('petParticles'),
     q5h: $('q5h'),
     qWeek: $('qWeek'),
@@ -29,10 +42,11 @@
 
   const USAGE_POLL_MS = 60000;
   const WS_POLL_MS = 5000;
-  const RANDOM_MIN_MS = 180000; // 3 分钟
-  const RANDOM_MAX_MS = 360000; // 6 分钟
+  const RANDOM_MIN_MS = 180000;
+  const RANDOM_MAX_MS = 360000;
+  const IMG_IDLE = 'assets/DSniang1.png';
+  const IMG_HOLD = 'assets/DSniang-hold.png';
 
-  /* 6 个工位的日系软萌昵称映射（底层仍用 slot-1..6，界面全部用昵称） */
   const SLOT_NAMES = {
     'slot-1': '糯糯',
     'slot-2': '芙芙',
@@ -46,10 +60,6 @@
     const key = String(slot || '').trim();
     return SLOT_NAMES[key] || key || '小助手';
   }
-
-  /* ---------------------------------------------------------------- */
-  /* 趣味台词库（融合原版经典梗 + 本地工位协作梗）                        */
-  /* ---------------------------------------------------------------- */
 
   const IDLE_QUOTES = [
     '用户很生气，发现大部分文献是我自己编造的！',
@@ -76,18 +86,15 @@
   ];
 
   const PARTICLE_SVGS = [
-    // 小爱心
     '<svg viewBox="0 0 24 24"><path fill="#f472b6" d="M12 20.5s-7.5-4.7-9.4-9C1.1 8.1 3.3 4.8 6.8 4.8c2 0 3.7 1.1 5.2 2.8 1.5-1.7 3.2-2.8 5.2-2.8 3.5 0 5.7 3.3 4.2 6.7-1.9 4.3-9.4 9-9.4 9z"/></svg>',
-    // 四角星
     '<svg viewBox="0 0 24 24"><path fill="#60a5fa" d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>',
-    // 浅紫小爱心
     '<svg viewBox="0 0 24 24"><path fill="#a78bfa" d="M12 20.5s-7.5-4.7-9.4-9C1.1 8.1 3.3 4.8 6.8 4.8c2 0 3.7 1.1 5.2 2.8 1.5-1.7 3.2-2.8 5.2-2.8 3.5 0 5.7 3.3 4.2 6.7-1.9 4.3-9.4 9-9.4 9z"/></svg>',
-    // 小音符
     '<svg viewBox="0 0 24 24"><path fill="#38bdf8" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>',
   ];
 
   let settings = { muted: false, pinned: true, side: 'right' };
   let bubbleOpen = false;
+  let boardOpen = false;
   let noticeMode = false;
   let flipped = false;
   let refreshing = false;
@@ -126,9 +133,7 @@
 
   function stopAllSfx() {
     for (const el of [els.sfxBubbleOpen, els.sfxBubbleFlip, els.sfxOrb]) {
-      try {
-        el.pause();
-      } catch {}
+      try { el.pause(); } catch {}
     }
   }
 
@@ -147,7 +152,8 @@
   function isInteractiveTarget(target) {
     if (!target || typeof target.closest !== 'function') return false;
     if (target.closest('#whaleWrap')) return true;
-    if (bubbleOpen && target.closest('.bubble-hit')) return true;
+    if (boardOpen && target.closest('#signBoard')) return true;
+    if (!boardOpen && bubbleOpen && target.closest('.bubble-hit')) return true;
     return false;
   }
 
@@ -175,6 +181,131 @@
     els.stage.classList.toggle('side-left', isLeft);
     els.stage.classList.toggle('side-right', !isLeft);
     if (settings.muted) stopAllSfx();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 举牌子工作台                                                       */
+  /* ---------------------------------------------------------------- */
+
+  function renderBoard(data) {
+    if (!data) return;
+    const wb = data.workbench || { decisions: [], tasks: [] };
+
+    // 等你拍板
+    const decs = Array.isArray(wb.decisions) ? wb.decisions : [];
+    els.sbDecBadge.textContent = String(decs.length);
+    els.sbDecBadge.className = 'sb-badge ' + (decs.length ? 'warn' : 'ok');
+    els.sbDecList.textContent = '';
+    if (!decs.length) {
+      const e = document.createElement('div');
+      e.className = 'sb-empty';
+      e.textContent = '目前没有要拍板的事，安心摸鱼~';
+      els.sbDecList.appendChild(e);
+    } else {
+      for (const d of decs) {
+        const row = document.createElement('div');
+        row.className = 'sb-row decision';
+        const t = document.createElement('div');
+        t.className = 'sb-dec-title';
+        t.textContent = (d.id ? d.id + ' · ' : '') + (d.title || '');
+        row.appendChild(t);
+        if (d.hint) {
+          const h = document.createElement('div');
+          h.className = 'sb-dec-hint';
+          h.textContent = '推荐：' + d.hint;
+          row.appendChild(h);
+        }
+        els.sbDecList.appendChild(row);
+      }
+    }
+
+    // 6 位小助手（严格等宽 2x3，空闲显示「摸鱼中~」）
+    const ws = data.workstation || { occupied: [] };
+    const map = new Map((ws.occupied || []).map((s) => [s.slot, s]));
+    els.sbWsBadge.textContent = map.size ? map.size + ' 位干活中' : '都在摸鱼~';
+    els.sbWsBadge.className = 'sb-badge ' + (map.size ? '' : 'ok');
+    els.sbSlotGrid.textContent = '';
+    for (let i = 1; i <= 6; i++) {
+      const key = 'slot-' + i;
+      const item = map.get(key);
+      const card = document.createElement('div');
+      card.className = 'sb-slot' + (item ? ' busy' : '');
+      const nm = document.createElement('div');
+      nm.className = 'sb-slot-name';
+      nm.textContent = slotLabel(key);
+      const st = document.createElement('div');
+      st.className = 'sb-slot-st';
+      st.textContent = item ? (item.task || '干活中') : '摸鱼中~';
+      st.title = st.textContent;
+      card.appendChild(nm);
+      card.appendChild(st);
+      els.sbSlotGrid.appendChild(card);
+    }
+
+    // 活跃任务卡
+    const tasks = Array.isArray(wb.tasks) ? wb.tasks : [];
+    els.sbTaskBadge.textContent = String(tasks.length);
+    els.sbTaskList.textContent = '';
+    if (!tasks.length) {
+      const e = document.createElement('div');
+      e.className = 'sb-empty';
+      e.textContent = '暂无未关闭任务卡';
+      els.sbTaskList.appendChild(e);
+    } else {
+      for (const task of tasks.slice(0, 6)) {
+        const row = document.createElement('div');
+        row.className = 'sb-row sb-task-row';
+        const left = document.createElement('span');
+        left.className = 'sb-task-title';
+        left.textContent = task.title;
+        left.title = task.title;
+        const right = document.createElement('span');
+        right.className = 'sb-task-st';
+        right.textContent = task.status;
+        row.appendChild(left);
+        row.appendChild(right);
+        els.sbTaskList.appendChild(row);
+      }
+    }
+
+    // 底部额度
+    const u = data.usage;
+    els.sbQuota.textContent = u
+      ? `5h ${fmtPct(u.fiveHour)} · 周 ${fmtPct(u.week)} · 月 ${fmtPct(u.month)}`
+      : 'OpenCode Go --';
+    const t = data.today;
+    els.sbBill.textContent = t ? `今日 $${Number(t.costUsd || 0).toFixed(2)}` : '今日 $--';
+  }
+
+  async function refreshBoard() {
+    if (!api || typeof api.getBoard !== 'function') return;
+    try {
+      const data = await api.getBoard();
+      if (data) renderBoard(data);
+    } catch {}
+  }
+
+  async function setBoardOpen(open) {
+    const next = Boolean(open);
+    if (boardOpen === next) return;
+    boardOpen = next;
+    if (boardOpen) {
+      setBubbleOpen(false);
+      await api.setBoardMode(true);
+      els.stage.classList.add('board-mode');
+      els.signBoard.classList.remove('hidden');
+      els.signBoard.setAttribute('aria-hidden', 'false');
+      els.whaleImg.src = IMG_HOLD;
+      playSfx(els.sfxBubbleOpen, 0.6);
+      refreshBoard();
+    } else {
+      els.signBoard.classList.add('hidden');
+      els.signBoard.setAttribute('aria-hidden', 'true');
+      els.stage.classList.remove('board-mode');
+      els.whaleImg.src = IMG_IDLE;
+      await api.setBoardMode(false);
+      playSfx(els.sfxBubbleFlip, 0.55);
+    }
   }
 
   /* ---------------------------------------------------------------- */
@@ -207,8 +338,8 @@
     }
 
     els.wsTitle.textContent = active > 0
-      ? '工位运行中 ' + active + '/' + total
-      : '本地工位 · 全空闲';
+      ? '干活中 ' + active + '/' + total
+      : '6 位小助手 · 摸鱼中~';
 
     els.wsPills.textContent = '';
     for (let i = 1; i <= total; i++) {
@@ -218,14 +349,14 @@
       pill.className = 'ws-pill ' + (busy ? 'busy' : 'idle');
       const nick = slotLabel(slotName);
       pill.textContent = nick.slice(0, 1);
-      pill.title = nick + (busy ? '（忙碌中）' : '（待命中）');
+      pill.title = nick + (busy ? '（干活中）' : '（摸鱼中~）');
       els.wsPills.appendChild(pill);
     }
 
     if (ws.ok === false) {
       els.wsDetail.textContent = '未找到工位状态文件';
     } else if (active === 0) {
-      els.wsDetail.textContent = '糯糯、芙芙等 ' + total + ' 位小助手待命中';
+      els.wsDetail.textContent = '糯糯、芙芙等 ' + total + ' 位都在摸鱼中~';
     } else {
       const parts = occupied.slice(0, 2).map((s) => slotLabel(s.slot) + (s.task ? '·' + s.task : ''));
       const more = occupied.length > 2 ? ' 等' + occupied.length + '位' : '';
@@ -248,6 +379,10 @@
     if (ev.id === lastEventId) return false;
     lastEventId = ev.id;
     lastEventAt = Date.now();
+    if (boardOpen) {
+      refreshBoard();
+      return true;
+    }
 
     const who = slotLabel(ev.slot);
     const title = ev.title || '新任务';
@@ -255,48 +390,21 @@
 
     if (ev.type === 'blocked') {
       playSfx(els.sfxBubbleOpen, 0.65);
-      showNotice({
-        tag: who + ' 等你拍板',
-        tagTone: 'blocked',
-        text: title,
-        sub: result || '回对话选一下方案就能继续咯~',
-        durationMs: 15000,
-      });
+      showNotice({ tag: who + ' 等你拍板', tagTone: 'blocked', text: title, sub: result || '回对话选一下方案就能继续咯~', durationMs: 15000 });
       return true;
     }
-
     if (ev.type === 'done') {
       playSfx(els.sfxOrb, 0.6);
-      showNotice({
-        tag: who + ' 搞定啦',
-        tagTone: 'done',
-        text: title,
-        sub: result || '已经合入测试分支，等你安排下一步~',
-        durationMs: 15000,
-      });
+      showNotice({ tag: who + ' 搞定啦', tagTone: 'done', text: title, sub: result || '已合入测试分支，等你安排下一步~', durationMs: 15000 });
       return true;
     }
-
     if (ev.type === 'start') {
       playSfx(els.sfxBubbleOpen, 0.6);
-      showNotice({
-        tag: who + ' 开工啦',
-        tagTone: 'start',
-        text: title,
-        sub: result || '做好了马上叫你哦~',
-        durationMs: 15000,
-      });
+      showNotice({ tag: who + ' 开工啦', tagTone: 'start', text: title, sub: result || '做好了马上叫你哦~', durationMs: 15000 });
       return true;
     }
-
     playSfx(els.sfxBubbleOpen, 0.55);
-    showNotice({
-      tag: who,
-      tagTone: 'start',
-      text: title,
-      sub: result,
-      durationMs: 15000,
-    });
+    showNotice({ tag: who, tagTone: 'start', text: title, sub: result, durationMs: 15000 });
     return true;
   }
 
@@ -306,7 +414,6 @@
       prevOccupiedMap = occupiedMap;
       return;
     }
-
     const finished = [];
     for (const [slot, prevItem] of prevOccupiedMap.entries()) {
       if (!occupiedMap.has(slot)) finished.push(prevItem);
@@ -316,48 +423,37 @@
       if (!prevOccupiedMap.has(slot)) started.push(curItem);
     }
     prevOccupiedMap = occupiedMap;
-    // 若最近 30 秒内已由精准事件播报过，则只更新工位圆点，不再重复弹兜底气泡
+    if (boardOpen) {
+      if (finished.length || started.length) refreshBoard();
+      return;
+    }
     if (skipNotice || (Date.now() - lastEventAt < 30000)) return;
 
     if (finished.length > 0) {
       playSfx(els.sfxOrb, 0.6);
-      const total = Number(ws.slotCount) || 6;
-      if (occupiedMap.size === 0 && finished.length > 1) {
-        showNotice({
-          tag: '全员收工啦',
-          tagTone: 'done',
-          text: total + ' 位小助手全部完成咯~',
-          sub: '成果都准备好啦，快去看看吧！',
-          durationMs: 15000,
-        });
-      } else {
-        const first = finished[0];
-        const label = finished.length > 1
-          ? finished.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + finished.length + ' 位'
-          : slotLabel(first.slot);
-        const text = first.task ? '「' + first.task + '」搞定咯~' : label + ' 干完活啦~';
-        showNotice({
-          tag: label + ' 搞定啦',
-          tagTone: 'done',
-          text,
-          sub: '已经归还工位，可以去验收啦！',
-          durationMs: 15000,
-        });
-      }
+      const first = finished[0];
+      const label = finished.length > 1
+        ? finished.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + finished.length + ' 位'
+        : slotLabel(first.slot);
+      showNotice({
+        tag: label + ' 搞定啦',
+        tagTone: 'done',
+        text: first.task ? '「' + first.task + '」搞定咯~' : label + ' 干完活啦~',
+        sub: '已经归还工位，可以去验收啦！',
+        durationMs: 15000,
+      });
       return;
     }
-
     if (started.length > 0) {
       playSfx(els.sfxBubbleOpen, 0.6);
       const first = started[0];
       const label = started.length > 1
         ? started.map((x) => slotLabel(x.slot)).slice(0, 2).join('、') + ' 等 ' + started.length + ' 位'
         : slotLabel(first.slot);
-      const text = first.task ? '正在做：' + first.task : label + ' 领到新任务啦~';
       showNotice({
         tag: label + ' 开工啦',
         tagTone: 'start',
-        text,
+        text: first.task ? '正在做：' + first.task : label + ' 领到新任务啦~',
         sub: '做好了马上叫你哦~',
         durationMs: 15000,
       });
@@ -390,7 +486,7 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* 气泡模式：正常（额度/工位） vs 趣味播报                             */
+  /* 气泡模式                                                          */
   /* ---------------------------------------------------------------- */
 
   function clearNoticeMode() {
@@ -407,18 +503,16 @@
     if (!noticeMode || noticeHovering) return;
     noticeTimer = setTimeout(() => {
       noticeTimer = null;
-      if (noticeMode && !noticeHovering) {
-        setBubbleOpen(false);
-      }
+      if (noticeMode && !noticeHovering) setBubbleOpen(false);
     }, ms);
   }
 
   function showNotice({ tag = '', tagTone = 'start', text = '', sub = '', durationMs = 15000 }) {
+    if (boardOpen) return;
     clearTimeout(noticeTimer);
     noticeMode = true;
     flipped = false;
     els.bubbleCard.classList.remove('is-flipped');
-
     els.frontQuota.classList.add('hidden');
     els.frontNotice.classList.remove('hidden');
 
@@ -432,7 +526,6 @@
     }
 
     els.noticeText.textContent = text;
-
     if (sub) {
       els.noticeSub.textContent = sub;
       els.noticeSub.classList.remove('hidden');
@@ -443,7 +536,6 @@
     bubbleOpen = true;
     els.bubblePop.classList.add('open');
     els.bubblePop.setAttribute('aria-hidden', 'false');
-
     armNoticeAutoClose(durationMs);
   }
 
@@ -470,7 +562,6 @@
   function toggleFlip() {
     if (!bubbleOpen) return;
     if (noticeMode) {
-      // 在播报气泡上点一下：立刻切到正常额度视图，取消自动收起
       clearNoticeMode();
       playSfx(els.sfxBubbleFlip, 0.55);
       refreshUsage();
@@ -483,7 +574,7 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* 随机事件（待机时偶发自言自语）                                      */
+  /* 随机事件与摸头                                                     */
   /* ---------------------------------------------------------------- */
 
   function pickRandomQuote() {
@@ -491,10 +582,9 @@
     const ws = lastSnapshot && lastSnapshot.workstation;
     if (ws && ws.ok) {
       if (ws.activeCount > 0) {
-        pool.push('有 ' + ws.activeCount + ' 个工位正在奋力搬砖，我先监工~');
-        pool.push('工位火力全开中，让我偷摸会儿鱼~');
+        pool.push('有 ' + ws.activeCount + ' 位小助手正在奋力干活，我先监工~');
       } else {
-        pool.push((ws.slotCount || 6) + ' 个工位都闲着呢，老板不派点活吗？');
+        pool.push('6 位小助手全在摸鱼中~ 老板不派点活吗？');
       }
     }
     const t = lastSnapshot && lastSnapshot.today;
@@ -511,17 +601,13 @@
     clearTimeout(randomTimer);
     const delay = RANDOM_MIN_MS + Math.floor(Math.random() * (RANDOM_MAX_MS - RANDOM_MIN_MS));
     randomTimer = setTimeout(() => {
-      if (!bubbleOpen && !drag) {
+      if (!bubbleOpen && !boardOpen && !drag) {
         playSfx(els.sfxBubbleOpen, 0.45);
         showNotice({ text: pickRandomQuote(), durationMs: 6000 });
       }
       scheduleNextRandomEvent();
     }, delay);
   }
-
-  /* ---------------------------------------------------------------- */
-  /* 二次元高清 Q 弹摸头 + 飘散矢量粒子                                  */
-  /* ---------------------------------------------------------------- */
 
   function squishWhale() {
     clearTimeout(squishTimer);
@@ -562,7 +648,7 @@
     spawnPetParticles();
     playSfx(els.sfxBubbleOpen, 0.65);
 
-    if (!bubbleOpen || noticeMode) {
+    if (!boardOpen && (!bubbleOpen || noticeMode)) {
       let idx = Math.floor(Math.random() * PET_QUOTES.length);
       if (idx === lastPetIdx && PET_QUOTES.length > 1) idx = (idx + 1) % PET_QUOTES.length;
       lastPetIdx = idx;
@@ -608,24 +694,34 @@
   /* 事件绑定                                                          */
   /* ---------------------------------------------------------------- */
 
+  els.btnBoard.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setBoardOpen(true);
+  });
+
+  els.btnBoardClose.addEventListener('click', () => setBoardOpen(false));
+  els.btnBoardRefresh.addEventListener('click', () => refreshBoard());
+
   els.whale.addEventListener('click', (e) => {
+    if (e.target.closest('#btnBoard')) return;
     clearTimeout(singleClickTimer);
     singleClickTimer = null;
     if (e.detail > 1) return;
     singleClickTimer = setTimeout(() => {
       singleClickTimer = null;
+      if (boardOpen) {
+        setBoardOpen(false);
+        return;
+      }
       squishWhale();
       playSfx(bubbleOpen ? els.sfxBubbleFlip : els.sfxBubbleOpen, 0.65);
-      if (bubbleOpen && noticeMode) {
-        // 如果当前是播报气泡，单击小鲸鱼直接收回
-        setBubbleOpen(false);
-      } else {
-        setBubbleOpen(!bubbleOpen);
-      }
+      if (bubbleOpen && noticeMode) setBubbleOpen(false);
+      else setBubbleOpen(!bubbleOpen);
     }, 190);
   });
 
   els.whale.addEventListener('dblclick', (e) => {
+    if (e.target.closest('#btnBoard')) return;
     e.preventDefault();
     clearTimeout(singleClickTimer);
     singleClickTimer = null;
@@ -665,19 +761,21 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && bubbleOpen) setBubbleOpen(false);
+    if (e.key === 'Escape') {
+      if (boardOpen) setBoardOpen(false);
+      else if (bubbleOpen) setBubbleOpen(false);
+    }
   });
 
   /* ---------------------------------------------------------------- */
-  /* 拖拽移动（松手自动贴左右边并平滑翻转朝向）                          */
+  /* 拖拽移动（主进程 getCursorScreenPoint + setBounds 全 DPI 跟手）    */
   /* ---------------------------------------------------------------- */
 
   els.whale.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    if (e.target.closest('#btnBoard')) return;
     drag = { sx: e.clientX, sy: e.clientY, pointerId: e.pointerId, moved: false };
-    try {
-      els.whale.setPointerCapture(e.pointerId);
-    } catch {}
+    try { els.whale.setPointerCapture(e.pointerId); } catch {}
     setIgnore(false);
     api.dragStart();
   });
@@ -721,6 +819,7 @@
   if (api) {
     api.onSettings(applySettings);
     api.onSnapshot(applySnapshot);
+    api.onBoardToggle(() => setBoardOpen(!boardOpen));
   }
 
   (async () => {

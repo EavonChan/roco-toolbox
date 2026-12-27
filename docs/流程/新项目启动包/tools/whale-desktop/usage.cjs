@@ -524,17 +524,26 @@ function readWorkbenchSummary(projectDir, opts = {}) {
   const tasks = [];
   let statusLine = '';
 
-  // 1. 解析 docs/待决策.md 中的 open 条目
+  // 1. 解析 docs/待决策.md 表格中真正 status = open 的条目（忽略 ## 说明）
   try {
     const raw = stripBom(fs.readFileSync(path.join(root, 'docs', '待决策.md'), 'utf8'));
-    const blocks = raw.split(/^##\s+/m).slice(1);
-    for (const block of blocks) {
-      const lines = block.split(/\r?\n/);
-      const heading = (lines[0] || '').trim();
-      const isOpen = /\bopen\b|待拍板|待决定/i.test(block) && !/状态[:：]\s*(resolved|closed|done|已解决|已关闭|已定)/i.test(block);
-      if (heading && isOpen) {
-        decisions.push({ title: heading.replace(/^#+\s*/, '').slice(0, 80) });
-      }
+    const lines = raw.split(/\r?\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('|')) continue;
+      const cells = trimmed.split('|').slice(1, -1).map((c) => c.trim());
+      if (cells.length < 7) continue;
+      const id = cells[0];
+      const status = cells[cells.length - 1];
+      if (!/^Q-\d{8}-\d+$/i.test(id)) continue;
+      if (!/^open\b/i.test(status)) continue;
+      const question = (cells[2] || '').replace(/\*\*/g, '').trim();
+      const firstOption = (cells[3] || '').split('/')[0].replace(/\*\*/g, '').trim();
+      decisions.push({
+        id,
+        title: question.slice(0, 72),
+        hint: firstOption.slice(0, 60),
+      });
     }
   } catch {}
 
