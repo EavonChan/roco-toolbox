@@ -124,8 +124,8 @@ function failureCodeOf(failure: unknown): { code?: string; reason?: string } {
 /** 业务校验失败给可操作指引；未知错误原样保留服务端/蛋仓报错。 */
 function listFailureGuidance(failure: unknown, text: string): string | null {
   const { code, reason } = failureCodeOf(failure);
-  if (code === 'FREE_LISTING_LIMIT' || /免费.*(上限|最多)|最多\s*3\s*条免费/.test(text)) {
-    return '免费挂单已达 3 条上限，可改用积分出售或先下架旧免费单';
+  if (code === 'FREE_LISTING_LIMIT' || /免费.*(上限|最多)|最多\s*\d+\s*条免费/.test(text)) {
+    return '免费挂单已达 20 条上限，可改用积分出售或先下架旧免费单';
   }
   if (code === 'EGG_ALREADY_LISTED' || /已经在售|已被下单|已上架/.test(text)) {
     return '这颗蛋已在售，请刷新在售列表后确认';

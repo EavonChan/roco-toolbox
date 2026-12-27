@@ -227,11 +227,11 @@ describe('挂单说明 / kind / 免费上限', () => {
     db.close();
   });
 
-  test('免费挂单最多 3 条 active；下架后可再上；付费不受此限', async () => {
+  test('免费挂单最多 20 条 active；下架后可再上；付费不受此限', async () => {
     const db = openMarketDb();
     const d1 = asD1(db);
     const ids: string[] = [];
-    for (let i = 0; i < 3; i += 1) ids.push((await freeListing(db)).id);
+    for (let i = 0; i < 20; i += 1) ids.push((await freeListing(db)).id);
     expect(await errorCode(freeListing(db))).toBe('FREE_LISTING_LIMIT');
     await cancelListing(d1, 'acc-seller', ids[0]!, NOW);
     await expect(freeListing(db)).resolves.toMatchObject({ kind: 'free' });
@@ -376,10 +376,9 @@ describe('0 积分免费赠送全链路', () => {
     db.close();
   });
 
-  test('免费单可 settling 直接确认；不能领自己的；买家/卖家进行中上限 2 笔', async () => {
+  test('免费单可 settling 直接确认；不能领自己的；买家同时最多 5 笔进行中', async () => {
     const db = openMarketDb();
     insertAccount(db, 'acc-buyer2', '买家阿丙');
-    insertAccount(db, 'acc-buyer3', '买家阿丁');
     const d1 = asD1(db);
     // 不能领自己的免费挂单
     const own = await freeListing(db);
@@ -390,28 +389,46 @@ describe('0 积分免费赠送全链路', () => {
     ).toBe('CANNOT_BUY_OWN');
     await cancelListing(d1, 'acc-seller', own.id, NOW);
 
-    // 买家同时最多 2 笔进行中免费单
-    const l1 = await freeListing(db);
-    const l2 = await freeListing(db);
-    const l3 = await freeListing(db);
-    await placeOrder(d1, { buyerAccountId: 'acc-buyer', listingId: l1.id, buyerRole: '角色', now: NOW });
-    await placeOrder(d1, { buyerAccountId: 'acc-buyer', listingId: l2.id, buyerRole: '角色', now: NOW });
+    // 买家同时最多 5 笔进行中免费单
+    const listings = [];
+    for (let i = 0; i < 6; i += 1) listings.push(await freeListing(db));
+    for (let i = 0; i < 5; i += 1) {
+      await placeOrder(d1, {
+        buyerAccountId: 'acc-buyer',
+        listingId: listings[i]!.id,
+        buyerRole: '角色',
+        now: NOW,
+      });
+    }
     expect(
       await errorCode(
-        placeOrder(d1, { buyerAccountId: 'acc-buyer', listingId: l3.id, buyerRole: '角色', now: NOW }),
+        placeOrder(d1, {
+          buyerAccountId: 'acc-buyer',
+          listingId: listings[5]!.id,
+          buyerRole: '角色',
+          now: NOW,
+        }),
       ),
     ).toBe('FREE_ORDER_LIMIT');
-    // 另一个买家可以领（但卖家侧已有 2 笔进行中 → 也受上限约束）
-    expect(
-      await errorCode(
-        placeOrder(d1, { buyerAccountId: 'acc-buyer2', listingId: l3.id, buyerRole: '角色', now: NOW }),
-      ),
-    ).toBe('FREE_ORDER_LIMIT');
+    // 另一个买家可以领（卖家侧 5 笔进行中 < 20）
+    await expect(
+      placeOrder(d1, {
+        buyerAccountId: 'acc-buyer2',
+        listingId: listings[5]!.id,
+        buyerRole: '角色',
+        now: NOW,
+      }),
+    ).resolves.toMatchObject({ order: { kind: 'free', status: 'settling' } });
     // 买家取消一笔后恢复
     const mine = await listOrders(d1, 'acc-buyer');
     await cancelOrder(d1, 'acc-buyer', mine[0]!.id, NOW + HOUR);
     await expect(
-      placeOrder(d1, { buyerAccountId: 'acc-buyer2', listingId: l3.id, buyerRole: '角色', now: NOW + HOUR }),
+      placeOrder(d1, {
+        buyerAccountId: 'acc-buyer',
+        listingId: listings[0]!.id,
+        buyerRole: '角色',
+        now: NOW + HOUR,
+      }),
     ).resolves.toMatchObject({ order: { kind: 'free', status: 'settling' } });
 
     // settling 直接确认免费单
@@ -421,30 +438,99 @@ describe('0 积分免费赠送全链路', () => {
     db.close();
   });
 
-  test('免费单同账号跨角色合计上限：买 1 + 卖 1 后不能再买/卖第 2 笔', async () => {
+  test('卖家免费单可被多人同时领取（超过 2 笔），进行中最多 20 笔封顶', async () => {
+    const db = openMarketDb();
+    const buyers = ['acc-buyer', 'acc-buyer2', 'acc-buyer3', 'acc-buyer4'];
+    for (const id of buyers) insertAccount(db, id, id);
+    insertAccount(db, 'acc-buyer5', '买家阿戊');
+    const d1 = asD1(db);
+    // 卖家挂 20 颗免费蛋，4 个买家各领 5 笔 → 卖家侧共 20 笔进行中
+    const listings = [];
+    for (let i = 0; i < 20; i += 1) listings.push(await freeListing(db));
+    for (let b = 0; b < buyers.length; b += 1) {
+      for (let j = 0; j < 5; j += 1) {
+        await placeOrder(d1, {
+          buyerAccountId: buyers[b]!,
+          listingId: listings[b * 5 + j]!.id,
+          buyerRole: '角色',
+          now: NOW,
+        });
+      }
+    }
+    // 订单占用后挂单不再是 active，可再挂一颗；新买家来领 → 卖家已达 20 笔封顶
+    const extra = await freeListing(db);
+    let blocked: unknown;
+    try {
+      await placeOrder(d1, {
+        buyerAccountId: 'acc-buyer5',
+        listingId: extra.id,
+        buyerRole: '角色',
+        now: NOW,
+      });
+    } catch (error) {
+      blocked = error;
+    }
+    expect(blocked).toBeInstanceOf(MarketError);
+    expect((blocked as MarketError).code).toBe('FREE_ORDER_LIMIT');
+    expect((blocked as MarketError).message).toMatch(/20.*赠送/);
+    db.close();
+  });
+
+  test('买家/卖家上限分开计数：跨角色不合并，各按自己一侧封顶', async () => {
     const db = openMarketDb();
     insertAccount(db, 'acc-buyer2', '买家阿丁');
+    insertAccount(db, 'acc-buyer3', '买家阿戊');
     const d1 = asD1(db);
-    // acc-buyer 先买 1 笔（作为买家进行中 1）
-    const buyOne = await freeListing(db);
-    await placeOrder(d1, { buyerAccountId: 'acc-buyer', listingId: buyOne.id, buyerRole: '角色', now: NOW });
-    // acc-buyer 再卖 1 笔（作为卖家进行中 1）→ 跨角色合计 2
-    const sellOne = await freeListing(db, { accountId: 'acc-buyer' });
-    await placeOrder(d1, { buyerAccountId: 'acc-buyer2', listingId: sellOne.id, buyerRole: '角色', now: NOW });
-    // 再作为买家领第 2 笔 → 合计已达 2，拒绝
-    const buyTwo = await freeListing(db);
-    expect(
-      await errorCode(
-        placeOrder(d1, { buyerAccountId: 'acc-buyer', listingId: buyTwo.id, buyerRole: '角色', now: NOW }),
-      ),
-    ).toBe('FREE_ORDER_LIMIT');
-    // 再作为卖家出第 2 笔 → 同样拒绝
-    const sellTwo = await freeListing(db, { accountId: 'acc-buyer' });
-    expect(
-      await errorCode(
-        placeOrder(d1, { buyerAccountId: 'acc-buyer2', listingId: sellTwo.id, buyerRole: '角色', now: NOW }),
-      ),
-    ).toBe('FREE_ORDER_LIMIT');
+    // acc-buyer 作为卖家已有 3 笔进行中
+    const sellListings = [];
+    for (let i = 0; i < 3; i += 1) sellListings.push(await freeListing(db, { accountId: 'acc-buyer' }));
+    for (const item of sellListings) {
+      await placeOrder(d1, {
+        buyerAccountId: 'acc-buyer2',
+        listingId: item.id,
+        buyerRole: '角色',
+        now: NOW,
+      });
+    }
+    // 同一账号 acc-buyer 作为买家仍可领满 5 笔（不与卖家 3 笔合并）
+    const buyListings = [];
+    for (let i = 0; i < 5; i += 1) buyListings.push(await freeListing(db));
+    for (const item of buyListings) {
+      await expect(
+        placeOrder(d1, {
+          buyerAccountId: 'acc-buyer',
+          listingId: item.id,
+          buyerRole: '角色',
+          now: NOW,
+        }),
+      ).resolves.toMatchObject({ order: { kind: 'free', status: 'settling' } });
+    }
+    // 第 6 笔才触达买家上限
+    const sixth = await freeListing(db);
+    let blocked: unknown;
+    try {
+      await placeOrder(d1, {
+        buyerAccountId: 'acc-buyer',
+        listingId: sixth.id,
+        buyerRole: '角色',
+        now: NOW,
+      });
+    } catch (error) {
+      blocked = error;
+    }
+    expect(blocked).toBeInstanceOf(MarketError);
+    expect((blocked as MarketError).code).toBe('FREE_ORDER_LIMIT');
+    expect((blocked as MarketError).message).toMatch(/5.*领取/);
+    // 卖家侧仍可继续接单（3 + 1 < 20）
+    const sellExtra = await freeListing(db, { accountId: 'acc-buyer' });
+    await expect(
+      placeOrder(d1, {
+        buyerAccountId: 'acc-buyer3',
+        listingId: sellExtra.id,
+        buyerRole: '角色',
+        now: NOW,
+      }),
+    ).resolves.toMatchObject({ order: { kind: 'free', status: 'settling' } });
     db.close();
   });
 

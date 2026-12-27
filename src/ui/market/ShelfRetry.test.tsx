@@ -331,7 +331,7 @@ test('业务校验失败给出可操作指引，并继续上架其余合法蛋',
       throw new MarketApiError(409, 'LISTING_BLOCKED', '这颗蛋还没标注，先标注性格 / 体型 / 声音', 'unlabeled');
     }
     if (egg.id === 'w2') {
-      throw new MarketApiError(409, 'FREE_LISTING_LIMIT', '每人同时最多 3 条免费赠送挂单，请先下架或等成交');
+      throw new MarketApiError(409, 'FREE_LISTING_LIMIT', '每人同时最多 20 条免费赠送挂单，请先下架或等成交');
     }
     return undefined;
   });
@@ -341,7 +341,7 @@ test('业务校验失败给出可操作指引，并继续上架其余合法蛋',
 
   expect(listedIds(listImpl)).toEqual(['w1', 'w2', 'w3']);
   expect(screen.getByTestId('price-result-w1')).toHaveTextContent('请先在蛋仓补齐性格/体型/声音标注后再上架');
-  expect(screen.getByTestId('price-result-w2')).toHaveTextContent('免费挂单已达 3 条上限，可改用积分出售或先下架旧免费单');
+  expect(screen.getByTestId('price-result-w2')).toHaveTextContent('免费挂单已达 20 条上限，可改用积分出售或先下架旧免费单');
   expect(screen.getByTestId('price-result-w3')).toHaveAttribute('data-status', 'success');
   expect(screen.getByTestId('price-error')).toHaveTextContent('已成功上架 1 颗，2 颗未能上架（见下方原因与处理建议）');
 });
