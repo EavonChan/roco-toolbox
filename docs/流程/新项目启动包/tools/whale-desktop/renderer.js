@@ -9,8 +9,16 @@
     signBoard: $('signBoard'),
     tabWorkers: $('tabWorkers'),
     tabTodos: $('tabTodos'),
+    tabBrief: $('tabBrief'),
     paneWorkers: $('paneWorkers'),
     paneTodos: $('paneTodos'),
+    paneBrief: $('paneBrief'),
+    btnSessionMode: $('btnSessionMode'),
+    bfDone: $('bfDone'),
+    bfAhead: $('bfAhead'),
+    bfCost: $('bfCost'),
+    bfDay: $('bfDay'),
+    bfCommitList: $('bfCommitList'),
     sbDecDot: $('sbDecDot'),
     sbBalanceTotal: $('sbBalanceTotal'),
     sbBalanceBar: $('sbBalanceBar'),
@@ -170,7 +178,10 @@
   let bubbleOpen = false;
   let boardOpen = false;
   let boardTab = 'workers';
+  let fullSessionMode = false;
   let expandedSlot = null;
+  const showAllSlots = new Set();
+  let lastBoardData = null;
   let noticeMode = false;
   let flipped = false;
   let refreshing = false;
@@ -277,27 +288,34 @@
   }
 
   function setBoardTab(tab) {
-    boardTab = tab === 'todos' ? 'todos' : 'workers';
+    boardTab = tab === 'todos' ? 'todos' : tab === 'brief' ? 'brief' : 'workers';
     els.tabWorkers.classList.toggle('active', boardTab === 'workers');
     els.tabTodos.classList.toggle('active', boardTab === 'todos');
+    els.tabBrief.classList.toggle('active', boardTab === 'brief');
     els.paneWorkers.classList.toggle('hidden', boardTab !== 'workers');
     els.paneTodos.classList.toggle('hidden', boardTab !== 'todos');
+    els.paneBrief.classList.toggle('hidden', boardTab !== 'brief');
   }
 
   function renderBoard(data) {
     if (!data) return;
+    lastBoardData = data;
     const wb = data.workbench || { decisions: [], tasks: [] };
     const ws = data.workstation || { occupied: [] };
     const sessionsBySlot = data.sessionsBySlot || {};
     const workerStats = data.workerStats || {};
+    const dailyBrief = data.dailyBrief || { day: '', commits: [], aheadRelease: null };
     const busyMap = new Map((ws.occupied || []).map((s) => [s.slot, s]));
+
+    els.btnSessionMode.textContent = fullSessionMode ? '完整版' : '简洁版';
+    els.btnSessionMode.classList.toggle('full', fullSessionMode);
 
     // 0. 渲染顶部近期交付分布均衡条
     let totalDone = 0;
     for (const w of WORKERS) {
       totalDone += Number((workerStats[w.slot] && workerStats[w.slot].done) || 0);
     }
-    els.sbBalanceTotal.textContent = '共 ' + totalDone + ' 项交付';
+    els.sbBalanceTotal.textContent = totalDone + ' 项';
     els.sbBalanceBar.textContent = '';
     if (totalDone > 0) {
       for (const w of WORKERS) {
@@ -402,19 +420,12 @@
       if (sessions.length) {
         const sList = document.createElement('div');
         sList.className = 'w-sessions';
-        for (const sess of sessions.slice(0, 4)) {
+        const showAll = fullSessionMode || showAllSlots.has(w.slot);
+        const visibleSessions = showAll ? sessions : sessions.slice(0, 3);
+        for (const sess of visibleSessions) {
           const item = document.createElement('div');
           item.className = 'w-sess-item';
-          item.title = '点击复制会话 ID：' + sess.id;
-          item.addEventListener('click', (e) => {
-            e.stopPropagation();
-            try {
-              navigator.clipboard.writeText(sess.id);
-              const old = timeEl.textContent;
-              timeEl.textContent = '已复制ID';
-              setTimeout(() => { timeEl.textContent = old; }, 1200);
-            } catch {}
-          });
+          item.title = '点击直接复制续接口令发给主控（' + sess.id + '）';
           const titleEl = document.createElement('span');
           titleEl.className = 'w-sess-title';
           titleEl.textContent = sess.title;
@@ -424,12 +435,33 @@
           const timeEl = document.createElement('span');
           timeEl.className = 'w-sess-time';
           timeEl.textContent = formatAgo(sess.updated);
+          item.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const cmd = `让${w.name}接着「${sess.title}」(${sess.id})继续改：`;
+            try {
+              navigator.clipboard.writeText(cmd);
+              const old = timeEl.textContent;
+              timeEl.textContent = '已复制口令';
+              setTimeout(() => { timeEl.textContent = old; }, 1400);
+            } catch {}
+          });
           item.appendChild(tagEl);
           item.appendChild(titleEl);
           item.appendChild(timeEl);
           sList.appendChild(item);
         }
         drawer.appendChild(sList);
+        if (!showAll && sessions.length > 3) {
+          const more = document.createElement('div');
+          more.className = 'w-sess-more';
+          more.textContent = '展开全部 ' + sessions.length + ' 条会话 ▾';
+          more.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showAllSlots.add(w.slot);
+            renderBoard(data);
+          });
+          drawer.appendChild(more);
+        }
       } else {
         const empty = document.createElement('div');
         empty.className = 'w-sess-empty';
@@ -497,12 +529,41 @@
       }
     }
 
-    // 3. 底部额度
+    // 3. 渲染「战报」标签页
+    els.bfDone.textContent = totalDone + ' 项';
+    els.bfAhead.textContent = dailyBrief.aheadRelease != null ? (dailyBrief.aheadRelease + ' 笔') : '--';
+    const t = data.today;
+    els.bfCost.textContent = t ? ('$' + Number(t.costUsd || 0).toFixed(2)) : '$--';
+    els.bfDay.textContent = dailyBrief.day || '今日';
+    els.bfCommitList.textContent = '';
+    const commits = Array.isArray(dailyBrief.commits) ? dailyBrief.commits : [];
+    if (!commits.length) {
+      const e = document.createElement('div');
+      e.className = 'sb-empty';
+      e.textContent = '今天还没有新的提交记录~';
+      els.bfCommitList.appendChild(e);
+    } else {
+      for (const c of commits.slice(0, 10)) {
+        const row = document.createElement('div');
+        row.className = 'sb-row bf-commit';
+        const sha = document.createElement('span');
+        sha.className = 'bf-sha';
+        sha.textContent = c.sha;
+        const msg = document.createElement('span');
+        msg.className = 'bf-msg';
+        msg.textContent = c.msg;
+        msg.title = c.msg;
+        row.appendChild(sha);
+        row.appendChild(msg);
+        els.bfCommitList.appendChild(row);
+      }
+    }
+
+    // 4. 底部额度
     const u = data.usage;
     els.sbQuota.textContent = u
       ? `5h ${fmtPct(u.fiveHour)} · 周 ${fmtPct(u.week)} · 月 ${fmtPct(u.month)}`
       : 'OpenCode Go --';
-    const t = data.today;
     els.sbBill.textContent = t ? `今日 $${Number(t.costUsd || 0).toFixed(2)}` : '今日 $--';
   }
 
@@ -824,11 +885,29 @@
   function pickRandomQuote() {
     const pool = IDLE_QUOTES.slice();
     const ws = lastSnapshot && lastSnapshot.workstation;
+    const stats = lastBoardData && lastBoardData.workerStats;
     if (ws && ws.ok) {
-      if (ws.activeCount > 0) {
-        pool.push('有 ' + ws.activeCount + ' 位小助手正在奋力干活，我先监工~');
+      const occ = Array.isArray(ws.occupied) ? ws.occupied : [];
+      if (occ.length > 0) {
+        const busyOne = occ[Math.floor(Math.random() * occ.length)];
+        const name = slotLabel(busyOne.slot);
+        pool.push('嘘… ' + name + '正在认真处理「' + (busyOne.task || '新任务') + '」，别打扰她~');
+        pool.push('有 ' + occ.length + ' 位小助手正在奋力干活，我先帮老板监工~');
       } else {
-        pool.push('6 位小助手全在摸鱼中~ 老板不派点活吗？');
+        pool.push('6 位小助手排排坐全在摸鱼中~ 老板不给她们找点活吗？');
+      }
+    }
+    if (stats) {
+      const slackers = WORKERS.filter((w) => !((stats[w.slot] && stats[w.slot].done) > 0));
+      if (slackers.length > 0) {
+        const names = slackers.slice(0, 2).map((w) => w.name).join('和');
+        pool.push('偷偷告诉你，' + names + '今天一直在摸鱼，一颗星还没拿到呢~');
+      }
+      const sorted = WORKERS.slice().sort((a, b) => ((stats[b.slot]?.done || 0) - (stats[a.slot]?.done || 0)));
+      const topW = sorted[0];
+      const topDone = stats[topW.slot]?.done || 0;
+      if (topDone >= 2) {
+        pool.push(topW.name + '今天已经拿了 ' + topDone + ' 颗星啦，真勤快呀~');
       }
     }
     const t = lastSnapshot && lastSnapshot.today;
@@ -945,6 +1024,11 @@
 
   els.tabWorkers.addEventListener('click', () => setBoardTab('workers'));
   els.tabTodos.addEventListener('click', () => setBoardTab('todos'));
+  els.tabBrief.addEventListener('click', () => setBoardTab('brief'));
+  els.btnSessionMode.addEventListener('click', () => {
+    fullSessionMode = !fullSessionMode;
+    if (lastBoardData) renderBoard(lastBoardData);
+  });
   els.btnBoardClose.addEventListener('click', () => setBoardOpen(false));
   els.btnBoardRefresh.addEventListener('click', () => refreshBoard());
 

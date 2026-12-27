@@ -312,13 +312,14 @@ ipcMain.handle('workstation:get', () => {
 
 ipcMain.handle('board:get', async () => {
   try {
-    const [snap, sessionsBySlot] = await Promise.all([
+    const [snap, sessionsBySlot, dailyBrief] = await Promise.all([
       usage.getSnapshot(),
       usage.readWorkerSessions(),
+      usage.readDailyBrief(),
     ]);
     const workbench = usage.readWorkbenchSummary();
     const workerStats = usage.readWorkerStats();
-    return { ...snap, workbench, sessionsBySlot, workerStats };
+    return { ...snap, workbench, sessionsBySlot, workerStats, dailyBrief };
   } catch {
     return null;
   }

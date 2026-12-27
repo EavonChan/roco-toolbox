@@ -373,6 +373,99 @@ body {
   color: #7c8fb5;
 }
 
+.mode-toggle {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid #c7d6f2;
+  background: #ffffff;
+  color: #465d9c;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mode-toggle:hover {
+  border-color: #203170;
+  color: #203170;
+}
+
+.mode-toggle.full {
+  background: #203170;
+  border-color: #203170;
+  color: #ffffff;
+}
+
+.w-sess-more {
+  margin-top: 4px;
+  padding: 3px 0;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #465d9c;
+  background: #f1f5ff;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.w-sess-more:hover {
+  background: #e2ecff;
+}
+
+.brief-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.brief-kpi {
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: #f5f8ff;
+  border: 1px solid #e2ebfb;
+  text-align: center;
+}
+
+.brief-kpi-label {
+  font-size: 10.5px;
+  color: #7c8fb5;
+  font-weight: 600;
+}
+
+.brief-kpi-val {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #203170;
+  font-variant-numeric: tabular-nums;
+}
+
+.bf-commit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.bf-sha {
+  flex: none;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+  color: #536ba9;
+  background: #eef3fc;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.bf-msg {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #334155;
+  font-weight: 600;
+}
+
 .balance-bar {
   display: flex;
   height: 7px;

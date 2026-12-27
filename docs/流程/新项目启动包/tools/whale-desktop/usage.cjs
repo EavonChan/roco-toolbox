@@ -632,7 +632,6 @@ function readWorkerSessions(projectDir, opts = {}) {
             const list = JSON.parse(start >= 0 ? stdout.slice(start) : stdout);
             const bySlot = {};
             const nowMs = Date.now();
-            const SEVEN_DAYS = 7 * 24 * 3600 * 1000;
             const ONE_DAY = 24 * 3600 * 1000;
             for (const item of Array.isArray(list) ? list : []) {
               const dir = String(item && item.directory ? item.directory : '');
@@ -640,9 +639,8 @@ function readWorkerSessions(projectDir, opts = {}) {
               if (!m) continue;
               const slotKey = m[1].toLowerCase();
               const updated = Number(item.updated || item.created || 0);
-              if (updated && nowMs - updated > SEVEN_DAYS) continue; // 超过 7 天自动收纳
               if (!bySlot[slotKey]) bySlot[slotKey] = [];
-              if (bySlot[slotKey].length >= 3) continue; // 每人最多保留 3 条最近会话
+              if (bySlot[slotKey].length >= 20) continue; // 保留最多 20 条，由前端简洁/完整开关控制展示
               bySlot[slotKey].push({
                 id: String(item.id || ''),
                 title: cleanSessionTitle(item.title),
@@ -660,6 +658,51 @@ function readWorkerSessions(projectDir, opts = {}) {
     } catch {
       resolve(sessionsCache.bySlot);
     }
+  });
+}
+
+let briefCache = { at: 0, data: null };
+
+/**
+ * 读取今日战报：今日提交亮点 + 测试站领先正式站提交数（缓存 30 秒）。
+ */
+function readDailyBrief(projectDir, opts = {}) {
+  const now = Date.now();
+  if (!opts.force && briefCache.data && now - briefCache.at < 30000) {
+    return Promise.resolve(briefCache.data);
+  }
+  const cwd = projectDir || opts.projectDir || process.env.WHALE_PROJECT_DIR || DEFAULT_PROJECT_DIR;
+  return new Promise((resolve) => {
+    const todayStr = new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD 本地日期
+    execFile(
+      'git',
+      ['log', '--no-merges', '--since', todayStr + ' 00:00:00', '--format=%h|%s', '-n', '15'],
+      { cwd, timeout: 4000, windowsHide: true },
+      (err1, out1) => {
+        const commits = [];
+        if (!err1 && out1) {
+          for (const line of out1.split(/\r?\n/)) {
+            const idx = line.indexOf('|');
+            if (idx <= 0) continue;
+            const sha = line.slice(0, idx).trim();
+            const msg = line.slice(idx + 1).trim();
+            if (!msg) continue;
+            commits.push({ sha, msg });
+          }
+        }
+        execFile(
+          'git',
+          ['rev-list', '--count', '--no-merges', 'origin/release..HEAD'],
+          { cwd, timeout: 4000, windowsHide: true },
+          (err2, out2) => {
+            const aheadRelease = !err2 && out2 ? (parseInt(out2.trim(), 10) || 0) : null;
+            const data = { day: todayStr, commits, aheadRelease };
+            briefCache = { at: Date.now(), data };
+            resolve(data);
+          },
+        );
+      },
+    );
   });
 }
 
@@ -709,5 +752,6 @@ module.exports = {
   readWorkbenchSummary,
   readWorkerStats,
   readWorkerSessions,
+  readDailyBrief,
   getSnapshot,
 };

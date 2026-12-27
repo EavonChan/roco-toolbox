@@ -19,6 +19,7 @@
               <span>待办</span>
               <span id="sbDecDot" class="sb-tab-dot hidden">0</span>
             </button>
+            <button id="tabBrief" class="sb-tab" type="button" role="tab">战报</button>
           </div>
           <div class="sb-actions">
             <button id="btnBoardRefresh" class="sb-icon-btn" type="button" title="刷新工作台">↻</button>
@@ -26,12 +27,12 @@
           </div>
         </header>
 
-        <!-- 标签 1：分工均衡条 + 6 位小助手单行卡片 + 点击展开人设与热会话 -->
+        <!-- 标签 1：分工均衡条 + 简洁/完整开关 + 6 位小助手单行卡片 -->
         <div id="paneWorkers" class="sb-body">
           <div id="sbBalance" class="balance-box">
             <div class="balance-hd">
-              <span>近期交付分布</span>
-              <span id="sbBalanceTotal" class="balance-total">共 0 项</span>
+              <span>近期交付分布 · <span id="sbBalanceTotal" class="balance-total">0 项</span></span>
+              <button id="btnSessionMode" class="mode-toggle" type="button" title="切换会话列表展示模式">简洁版</button>
             </div>
             <div id="sbBalanceBar" class="balance-bar"></div>
           </div>
@@ -54,6 +55,31 @@
               <span id="sbTaskBadge" class="sb-badge">0</span>
             </div>
             <div id="sbTaskList" class="sb-list"></div>
+          </div>
+        </div>
+
+        <!-- 标签 3：今日战报 -->
+        <div id="paneBrief" class="sb-body hidden">
+          <div class="brief-cards">
+            <div class="brief-kpi">
+              <div class="brief-kpi-label">今日交付</div>
+              <div id="bfDone" class="brief-kpi-val">0 项</div>
+            </div>
+            <div class="brief-kpi">
+              <div class="brief-kpi-label">待发正式</div>
+              <div id="bfAhead" class="brief-kpi-val">-- 笔</div>
+            </div>
+            <div class="brief-kpi">
+              <div class="brief-kpi-label">今日花费</div>
+              <div id="bfCost" class="brief-kpi-val">$--</div>
+            </div>
+          </div>
+          <div class="sb-sec">
+            <div class="sb-sec-hd">
+              <span>今日提交亮点</span>
+              <span id="bfDay" class="sb-badge">--</span>
+            </div>
+            <div id="bfCommitList" class="sb-list"></div>
           </div>
         </div>
 
