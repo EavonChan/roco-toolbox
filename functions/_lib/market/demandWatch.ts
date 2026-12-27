@@ -375,21 +375,46 @@ export async function demandAlertNotificationCurrent(
   if (!alert) return false;
   const watch = await db
     .prepare(
-      `SELECT demander_account_id, budget_points FROM market_demand_watches
+      `SELECT demander_account_id, egg_game_id, natures_json, body, voice, green_nest, budget_points
+         FROM market_demand_watches
         WHERE demand_id = ? AND active = 1 AND notify_enabled = 1`,
     )
     .bind(payload.demandId)
-    .first<{ demander_account_id: string; budget_points: number | null }>();
+    .first<{
+      demander_account_id: string;
+      egg_game_id: number;
+      natures_json: string;
+      body: string;
+      voice: string;
+      green_nest: number;
+      budget_points: number | null;
+    }>();
   if (!watch || watch.demander_account_id !== alert.demander_account_id) return false;
   if (watch.budget_points != null && payload.price > watch.budget_points) return false;
   const listing = await db
-    .prepare('SELECT account_id, price, kind, status FROM market_listings WHERE id = ?')
+    .prepare('SELECT account_id, price, kind, status, egg_snapshot FROM market_listings WHERE id = ?')
     .bind(payload.listingId)
-    .first<{ account_id: string; price: number; kind: string; status: string }>();
+    .first<{
+      account_id: string;
+      price: number;
+      kind: string;
+      status: string;
+      egg_snapshot: string | null;
+    }>();
   if (!listing || listing.status !== 'active') return false;
   if (listing.price !== payload.price) return false;
   if (listing.account_id === watch.demander_account_id) return false;
-  return true;
+  const snapshot = recordOf(listing.egg_snapshot);
+  if (!snapshot) return false;
+  return watchMatchesSnapshot(
+    watch,
+    snapshot,
+    {
+      accountId: listing.account_id,
+      price: listing.price,
+      kind: listing.kind === 'free' ? 'free' : 'points',
+    },
+  );
 }
 
 function watchSignature(demand: EggDemand | undefined): string {

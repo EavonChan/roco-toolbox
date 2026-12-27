@@ -183,8 +183,15 @@ export async function runEggPatrol(env: Env, now: number, fetcher: typeof fetch 
       // 临时 home/info 失败/配额跳过/rc 上报后，旧 cache 里同 petId 的有效三维与缺失 mutationName 仍保留。
       applyStoredParentDetails(scene, cache.scene_json);
       const homeScene = homeSceneJson(scene, 'patrol');
-      statements.push(env.DB.prepare(`UPDATE egg_patrol_cache SET scene_json=COALESCE(?,scene_json),task_keys_json=?,success_at=?,next_at=?,lease_until=0,pending_task_id=NULL,status='ok'
-        WHERE uid=? AND lease_token=?`).bind(homeScene, JSON.stringify(latestTasks.map(patrolTaskKey)), now, now + INTERVAL, cache.uid, lease));
+      statements.push(env.DB.prepare(`UPDATE egg_patrol_cache SET scene_json=CASE
+          WHEN ? IS NOT NULL
+           AND CASE WHEN json_valid(scene_json)
+                    THEN COALESCE(CAST(json_extract(scene_json, '$.capturedAt') AS REAL), 0)
+                    ELSE 0 END < ?
+          THEN ? ELSE scene_json END,
+        task_keys_json=?,success_at=?,next_at=?,lease_until=0,pending_task_id=NULL,status='ok'
+        WHERE uid=? AND lease_token=?`)
+        .bind(homeScene, scene.capturedAt, homeScene, JSON.stringify(latestTasks.map(patrolTaskKey)), now, now + INTERVAL, cache.uid, lease));
       const results = await env.DB.batch(statements);
       count.queued += notificationIndexes.reduce((sum, index) => sum + results[index].meta.changes, 0);
       /**

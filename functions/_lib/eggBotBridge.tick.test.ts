@@ -567,6 +567,39 @@ describe('runEggPatrol 额外调 1 次 home/info 补齐远程三维（T-20261226
     });
   });
 
+  test('较旧 capturedAt 的巡查 scene 后到，不覆盖已有较新缓存', async () => {
+    const db = database(stateJsonWith(0));
+    const newer = JSON.stringify({
+      capturedAt: TIME + 60_000,
+      source: 'rc-ingest',
+      pairs: [{
+        mother: { petId: '64299', individualBonuses: [{ name: '生命', value: 10 }], mutationName: '异色' },
+        fathers: [{ petId: '64037', individualBonuses: [{ name: '物攻', value: 5 }], mutationName: '炫彩' }],
+      }],
+      eggs: [],
+    });
+    db.sql.prepare('INSERT INTO egg_patrol_cache(uid,next_at,scene_json) VALUES(?,?,?)').run('293143', 0, newer);
+    const calls: FetchCall[] = [];
+    const fetcher = recordedFetch(calls, () => Response.json(pairScene(['egg1'])));
+
+    const response = await handleEggBotBridge(tickRequest(), db.env, TIME, fetcher);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, queried: 1, queued: 1 });
+    const stored = readCachedScene(db);
+    expect(stored?.capturedAt).toBe(TIME + 60_000);
+    expect(stored?.pairs[0].mother).toMatchObject({
+      petId: '64299',
+      individualBonuses: [{ name: '生命', value: 10 }],
+      mutationName: '异色',
+    });
+    expect(stored?.pairs[0].fathers[0]).toMatchObject({
+      petId: '64037',
+      individualBonuses: [{ name: '物攻', value: 5 }],
+      mutationName: '炫彩',
+    });
+    db.sql.close();
+  });
+
   test('配额耗尽：一次上游都不调，保持原有 quota skip 行为', async () => {
     const db = database(stateJsonWith(0));
     db.sql.prepare('INSERT INTO egg_patrol_quota(day,used) VALUES(?,?)').run(DAY, 100);

@@ -321,4 +321,21 @@ describe('rc ingest 不冲掉 home/info 已补齐的三维（T-20261226-11）', 
     expect(storedScene(db, '999999')?.capturedAt).toBe(NOW + 3000);
     db.close();
   });
+
+  test('较旧 capturedAt 后到不覆盖已有较新缓存', async () => {
+    const db = openFullDb();
+    const uid = '100001';
+    const newer = parsePatrolScene(goodPairScene('mother-new', 'father-new'), NOW + 60_000);
+    expect(await saveIngestedHomePairs(asD1(db), uid, newer)).toBe(true);
+    const older = parsePatrolScene(goodPairScene('mother-old', 'father-old'), NOW);
+    expect(await saveIngestedHomePairs(asD1(db), uid, older)).toBe(false);
+    const stored = storedScene(db) as {
+      capturedAt: number;
+      pairs: Array<{ mother: Record<string, unknown>; fathers: Array<Record<string, unknown>> }>;
+    };
+    expect(stored.capturedAt).toBe(NOW + 60_000);
+    expect(stored.pairs[0].mother.petId).toBe('mother-new');
+    expect(stored.pairs[0].fathers[0].petId).toBe('father-new');
+    db.close();
+  });
 });

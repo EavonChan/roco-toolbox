@@ -52,17 +52,39 @@ export async function saveIngestedHomePairs(
     cachedSceneJson = null;
   }
   applyStoredParentDetails(scene, cachedSceneJson);
+  const existingCapturedAt = capturedAtOfSceneJson(cachedSceneJson);
+  if (existingCapturedAt !== null && scene.capturedAt <= existingCapturedAt) return false;
   const sceneJson = homeSceneJson(scene, 'rc-ingest');
   if (!sceneJson) return false;
-  await db
+  const result = await db
     .prepare(
       `INSERT INTO egg_patrol_cache (uid, scene_json)
        VALUES (?, ?)
-       ON CONFLICT(uid) DO UPDATE SET scene_json = excluded.scene_json`,
+       ON CONFLICT(uid) DO UPDATE SET scene_json = excluded.scene_json
+       WHERE CASE WHEN json_valid(egg_patrol_cache.scene_json)
+                  THEN COALESCE(CAST(json_extract(egg_patrol_cache.scene_json, '$.capturedAt') AS REAL), 0)
+                  ELSE 0 END
+           < CASE WHEN json_valid(excluded.scene_json)
+                  THEN COALESCE(CAST(json_extract(excluded.scene_json, '$.capturedAt') AS REAL), 0)
+                  ELSE 0 END`,
     )
     .bind(uid, sceneJson)
     .run();
-  return true;
+  return (result.meta.changes ?? 0) > 0;
+}
+
+function capturedAtOfSceneJson(raw: string | null): number | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isObject(parsed)) return null;
+    const capturedAt = parsed.capturedAt;
+    return typeof capturedAt === 'number' && Number.isFinite(capturedAt) && capturedAt > 0
+      ? capturedAt
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseStoredScene(raw: string | null): PatrolScene | null {
