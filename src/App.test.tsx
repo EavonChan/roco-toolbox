@@ -58,11 +58,11 @@ describe('App', () => {
     expect(screen.getByTestId('app-refresh')).toHaveTextContent('刷新');
   });
 
-  test('重开应用回到上次停留的页签（关后台不会掉回导入页）', () => {
+  test('重开应用回到上次停留的页签（关后台不会掉回导入页）', async () => {
     presetFirstRunSeen();
     window.localStorage.setItem('roco.lastTab', 'swap');
     render(<App />);
-    expect(screen.getByTestId('collection-groups')).toBeTruthy();
+    expect(await screen.findByTestId('collection-groups', {}, { timeout: 10000 })).toBeTruthy();
   });
 
   test('壳把采集内容注入时自动切到「我的」（否则分享会被静默搁置）', async () => {
@@ -72,11 +72,15 @@ describe('App', () => {
 
     render(<App />);
     // 2026-10-25：导入后不再自动跳看板，首次打开也停在「我的」
-    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeDefined());
+    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeDefined(), {
+      timeout: 10000,
+    });
 
     fireEvent(window, new Event('roco-share'));
 
-    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeDefined());
+    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeDefined(), {
+      timeout: 10000,
+    });
     // 文件导入 UI 已删除；分享消费改由首页级的 captureIngest 监听接管
     expect(screen.queryByTestId('import-input')).toBeNull();
   });
@@ -90,7 +94,7 @@ describe('App', () => {
 
     render(<App />);
     // 2026-12-08 S35 小组下线：换蛋页不再引导去「我的 · 小组」
-    const hint = screen.getByTestId('group-feed-hint');
+    const hint = await screen.findByTestId('group-feed-hint');
     expect(hint).toHaveTextContent('集市 · 蛋仓');
     expect(screen.queryByTestId('group-login-hint')).toBeNull();
     fireEvent.click(screen.getByTestId('group-go-profile'));

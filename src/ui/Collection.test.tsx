@@ -204,14 +204,14 @@ describe('Collection（收集）', () => {
     });
   });
 
-  test('图鉴视图：顶部图鉴卡高亮，渲染 Pokedex 并把导航意图透传出去', () => {
+  test('图鉴视图：顶部图鉴卡高亮，渲染 Pokedex 并把导航意图透传出去', async () => {
     const onNavigate = vi.fn();
     render(<Collection location={{ kind: 'pokedex' }} onNavigate={onNavigate} />);
     const pokedexTab = screen.getByTestId('collection-kind-pokedex');
     expect(pokedexTab).toHaveTextContent('图鉴');
     expect(pokedexTab).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('collection-kind-inventory')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByTestId('stub-pokedex')).toBeInTheDocument();
+    expect(await screen.findByTestId('stub-pokedex')).toBeInTheDocument();
     expect(screen.queryByTestId('stub-mother-view')).toBeNull();
     expect(screen.queryByTestId('stub-mypets')).toBeNull();
     expect(screen.getByTestId('collection-kinds').children[0]).toBe(screen.getByTestId('account-filter'));

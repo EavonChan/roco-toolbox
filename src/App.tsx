@@ -19,15 +19,12 @@ import {
   type TourStep,
 } from './ui/tour';
 import { Dashboard } from './ui/Dashboard';
-import { HomeLand } from './ui/Home';
 import { saveHomeView } from './ui/homeView';
 import { Collection } from './ui/Collection';
-import { CollectionGroups } from './ui/CollectionGroups';
 import { BattleHudOrb } from './ui/BattleHudOrb';
 import { isDesktopShell } from './collector/nativeCollector';
 import { PageErrorBoundary } from './ui/PageErrorBoundary';
 import { useNearbyOverlayPush } from './nearby/useNearbyOverlayPush';
-import { Profile } from './ui/Profile';
 import { TabNav } from './ui/TabNav';
 import {
   eggStockPending,
@@ -83,6 +80,12 @@ const LazyAcceptancePanel =
   import.meta.env.VITE_ACCEPTANCE_PANEL === '1'
     ? lazy(() => import('./ui/dev/AcceptancePanel'))
     : null;
+
+const LazyHomeLand = lazy(() => import('./ui/Home').then((m) => ({ default: m.HomeLand })));
+const LazyCollectionGroups = lazy(() =>
+  import('./ui/CollectionGroups').then((m) => ({ default: m.CollectionGroups })),
+);
+const LazyProfile = lazy(() => import('./ui/Profile').then((m) => ({ default: m.Profile })));
 
 export type NavDirection = 'forward' | 'backward';
 
@@ -365,49 +368,51 @@ export default function App() {
             key 用 navigation.page，切页才会重播；data-nav-dir 供 index.css 决定
             forward（序号变大）/ backward（序号变小）的位移方向。顶部标题 / 页签 / 悬浮球 / 导入提示都在这层外面。 */}
         <div key={navigation.page} className="roco-page-in" data-nav-dir={navDir}>
-          {navigation.page === 'dashboard' ? (
-            <Dashboard onNavigate={navigate} />
-          ) : navigation.page === 'home' ? (
-            <HomeLand
-              onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
-              onGoAccount={() => navigate({ type: 'open-profile', section: 'identity' })}
-            />
-          ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
-            <Profile
-              section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}
-              dataView={navigation.page === 'nearby' ? 'nearby' : 'import'}
-              onNavigate={navigate}
-              onStartTour={startTour}
-            />
-          ) : navigation.page === 'groups' ? (
-            <CollectionGroups
-              onNavigate={navigate}
-              marketView={navigation.marketView}
-              openEggStock={eggStockPending(navigation)}
-              openPlanDraft={planOpenPending(navigation)}
-              onPlanOpened={() =>
-                navigate({ type: 'consume-plan-open', revision: navigation.planOpenRevision })
-              }
-              onEggStockOpened={() =>
-                navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
-              }
-              // 从「我的 → 蛋仓」进来时，蛋仓的「返回」要回「我的」（2026-11-25 U3）；
-              // 普通从换蛋页进蛋仓不传，仍是回换蛋页。
-              onEggStockBack={
-                navigation.eggStockFromProfile
-                  ? () => navigate({ type: 'tab', page: 'profile' })
-                  : undefined
-              }
-            />
-          ) : (
-            <Collection
-              location={collection}
-              onNavigate={navigate}
-              expandedGroupId={expandedGroupId}
-              onToggleGroup={setExpandedGroupId}
-              tourActive={Boolean(tour)}
-            />
-          )}
+          <Suspense fallback={null}>
+            {navigation.page === 'dashboard' ? (
+              <Dashboard onNavigate={navigate} />
+            ) : navigation.page === 'home' ? (
+              <LazyHomeLand
+                onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
+                onGoAccount={() => navigate({ type: 'open-profile', section: 'identity' })}
+              />
+            ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
+              <LazyProfile
+                section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}
+                dataView={navigation.page === 'nearby' ? 'nearby' : 'import'}
+                onNavigate={navigate}
+                onStartTour={startTour}
+              />
+            ) : navigation.page === 'groups' ? (
+              <LazyCollectionGroups
+                onNavigate={navigate}
+                marketView={navigation.marketView}
+                openEggStock={eggStockPending(navigation)}
+                openPlanDraft={planOpenPending(navigation)}
+                onPlanOpened={() =>
+                  navigate({ type: 'consume-plan-open', revision: navigation.planOpenRevision })
+                }
+                onEggStockOpened={() =>
+                  navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })
+                }
+                // 从「我的 → 蛋仓」进来时，蛋仓的「返回」要回「我的」（2026-11-25 U3）；
+                // 普通从换蛋页进蛋仓不传，仍是回换蛋页。
+                onEggStockBack={
+                  navigation.eggStockFromProfile
+                    ? () => navigate({ type: 'tab', page: 'profile' })
+                    : undefined
+                }
+              />
+            ) : (
+              <Collection
+                location={collection}
+                onNavigate={navigate}
+                expandedGroupId={expandedGroupId}
+                onToggleGroup={setExpandedGroupId}
+                tourActive={Boolean(tour)}
+              />
+            )}
+          </Suspense>
         </div>
       </PageErrorBoundary>
       {changelog.length > 0 ? <ChangelogModal entries={changelog} onClose={closeChangelog} /> : null}
