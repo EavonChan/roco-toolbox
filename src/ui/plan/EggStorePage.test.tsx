@@ -2464,6 +2464,33 @@ test('T-20261226-07 A3/A8：旧规则误标的活动蛋打开详情不再显示�
     .toHaveAttribute('alt', '小不点');
 });
 
+test('RV-163：无 birthRecordId 的旧系统标注活动蛋同样自愈，问题25蛋重推算体型奖牌保持', () => {
+  const legacyParents = parentsOf(parent('legacy-m', 3004), [parent('legacy-f', 3002)]);
+  const legacyActivity = specialEgg('legacy-activity-norecord', {
+    specialCategory: 'activity',
+    provenance: 'unknown',
+    nature: '平和', body: '大块头', voice: '+100', greenNest: true,
+    parents: legacyParents,
+    labelSource: 'system', confidence: 'system',
+    weightGrams: 917,
+  });
+  renderSpecialPage({
+    ...emptyEggWorkflow(),
+    eggs: [legacyActivity],
+  });
+  const listCard = cardOf('legacy-activity-norecord');
+  expect(within(listCard).getByTestId('egg-body-medal')).toHaveAttribute('alt', '小不点');
+  expect(within(listCard).getByTestId('egg-body-medal')).toHaveAttribute('src', '/ui/medals/1002.png');
+  fireEvent.click(listCard);
+  expect(screen.getByTestId('egg-detail')).toBeTruthy();
+  expect(screen.queryByTestId('egg-detail-parents')).toBeNull();
+  expect(screen.queryByTestId('egg-detail-parent')).toBeNull();
+  expect(screen.getByTestId('egg-detail-label-source')).toHaveTextContent('标注来源：未标注');
+  expect(screen.getByTestId('egg-detail-label-source')).not.toHaveTextContent('系统标注');
+  expect(within(screen.getByTestId('egg-detail-mini-card')).getByTestId('egg-body-medal'))
+    .toHaveAttribute('alt', '小不点');
+});
+
 test('T-20261226-07 A2b/A4：家园自产异色蛋（self-bred）系统标注/亲本照常显示，不被误清', () => {
   const shinyParents = parentsOf(parent('shiny-m', 3001), [parent('shiny-f', 3004)]);
   const homeShiny = egg('home-shiny', {

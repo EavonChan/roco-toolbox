@@ -18,7 +18,9 @@ const BONUS_FIELDS = [
   ['special_defense', '魔防'],
   ['speed', '速度'],
 ] as const;
-const BONUS_ORDER = new Map(BONUS_FIELDS.map(([, name], index) => [name, index]));
+const BONUS_ORDER: ReadonlyMap<string, number> = new Map(
+  BONUS_FIELDS.map(([, name], index) => [name, index] as const),
+);
 const MAX_BONUSES = 3;
 export const HOME_INFO_WAIT_MS = 20000;
 // home/info 按 wait_ms 长轮询：fetch 超时必须覆盖整个等待窗口（再留 5 秒网络余量），

@@ -3,8 +3,8 @@ import type { EggParentInfo } from './eggMatching';
 import { emptyEggWorkflow, type EggWorkflowState, type WorkflowEgg } from './eggWorkflow';
 import type { BirthRecord } from './birthLog';
 import {
-  autoLabelEggs, batchLabelEggs, batchLabelScope, chuanwoOfParents, inferLabelsFromParents, labelEggManually,
-  needsNoPendingLabel, pendingLabelEggIds,
+  autoLabelEggs, batchLabelEggs, batchLabelScope, chuanwoOfParents, healAutoLabeledActivityEggs,
+  inferLabelsFromParents, isAutoMislabeledActivityEgg, labelEggManually, needsNoPendingLabel, pendingLabelEggIds,
 } from './eggLabeling';
 
 const parent = (id: string, over: Partial<EggParentInfo> = {}): EggParentInfo => ({
@@ -498,6 +498,53 @@ describe('T-20261226-07 活动蛋不自动标注 + 旧误标自愈（2026-12-26 
     expect(healed.state.eggs[0].parents).toBeUndefined();
     expect(healed.state.eggs[0].birthRecordId).toBeUndefined();
     expect(healed.state.birthLog?.[0].matchedEggId).toBeUndefined();
+  });
+
+  test('S3c RV-163 无 birthRecordId 的旧系统标注活动蛋也自愈：清值/亲本/来源并保持幂等', () => {
+    const legacyNoRecord = activityEggOf('activity-no-record', {
+      nature: '平和', body: '大块头', voice: '+100', greenNest: true, chuanwo: true,
+      parents: activityParents, labelSource: 'system', confidence: 'system',
+    });
+    expect(isAutoMislabeledActivityEgg(legacyNoRecord)).toBe(true);
+    const healed = healAutoLabeledActivityEggs(stateOf([legacyNoRecord]));
+    expect(healed.eggs[0]).toMatchObject({
+      labelSource: 'unknown', confidence: 'unknown', nature: '', body: 'unknown', voice: 'unknown',
+    });
+    expect(healed.eggs[0].parents).toBeUndefined();
+    expect(healed.eggs[0].birthRecordId).toBeUndefined();
+    expect(healed.eggs[0].greenNest).toBeUndefined();
+    expect(healed.eggs[0].chuanwo).toBeUndefined();
+
+    const state = stateOf([legacyNoRecord], [activityRecord()]);
+    const result = autoLabelEggs(state, 'a', 'uid:1');
+    expect(result.labeled).toBe(0);
+    expect(result.pending).toBe(0);
+    expect(result.chuanwo).toBe(0);
+    const egg = result.state.eggs.find(item => item.id === 'activity-no-record');
+    expect(egg).toMatchObject({ labelSource: 'unknown', confidence: 'unknown', nature: '', body: 'unknown', voice: 'unknown' });
+    expect(egg?.parents).toBeUndefined();
+    expect(egg?.birthRecordId).toBeUndefined();
+    expect(result.state.birthLog?.[0].matchedEggId).toBeUndefined();
+  });
+
+  test('S4b RV-163 无 birthRecordId 也不误清自产活动蛋与异色蛋', () => {
+    const selfActivity = activityEggOf('self-activity', {
+      provenance: 'self-bred', nature: '平和', body: '大块头', voice: '+100',
+      parents: activityParents, labelSource: 'system', confidence: 'system',
+    });
+    const shiny = eggOf('shiny-activity', {
+      kind: 'shiny', specialCategory: 'shiny', provenance: 'external',
+      nature: '平和', body: '大块头', voice: '+100', labelSource: 'system', confidence: 'system',
+    });
+    expect(isAutoMislabeledActivityEgg(selfActivity)).toBe(false);
+    expect(isAutoMislabeledActivityEgg(shiny)).toBe(false);
+    const state = stateOf([selfActivity, shiny]);
+    expect(healAutoLabeledActivityEggs(state)).toBe(state);
+    const result = autoLabelEggs(state, 'a', 'uid:1');
+    expect(result.state).toBe(state);
+    expect(result.labeled).toBe(0);
+    expect(result.state.eggs.find(item => item.id === 'self-activity')).toEqual(selfActivity);
+    expect(result.state.eggs.find(item => item.id === 'shiny-activity')).toEqual(shiny);
   });
 
   test('S3b 旧误标活动蛋释放记录后，同物种自产普通蛋可在同一次自动标注里认领该记录', () => {

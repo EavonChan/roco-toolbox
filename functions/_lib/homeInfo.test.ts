@@ -178,7 +178,7 @@ describe('home/info → PatrolScene parents：只按 petId 精确贴、mutation 
     expect(scene.pairs[0].fathers[0].mutationName).toBe('炫彩');
     expect(scene.pairs[0].fathers[1].individualBonuses).toBeUndefined();
     expect(scene.pairs[0].fathers[1].mutationName).toBeUndefined();
-    expect(scene.eggs[0].mother.individualBonuses).toEqual([{ name: '物攻', value: 5 }]);
+    expect(scene.eggs[0].mother!.individualBonuses).toEqual([{ name: '物攻', value: 5 }]);
     // 同一个 petId 出现在 eggs 的 father 上也要补齐（即使对象不是同一个引用）。
     expect(scene.eggs[0].fathers[0].individualBonuses).toEqual([
       { name: '生命', value: 10 },
@@ -215,7 +215,7 @@ describe('旧 scene_json 合并（临时 home/info 失败 / rc 覆盖时保留�
     expect(scene.pairs[0].mother.mutationName).toBe('普通');
     expect(scene.pairs[0].fathers[0].individualBonuses).toEqual([{ name: '速度', value: 8 }]);
     expect(scene.pairs[0].fathers[0].mutationName).toBeUndefined();
-    expect(scene.eggs[0].mother.individualBonuses).toEqual([{ name: '魔攻', value: 4 }]);
+    expect(scene.eggs[0].mother!.individualBonuses).toEqual([{ name: '魔攻', value: 4 }]);
   });
 
   test('坏旧 JSON / 非对象 / 非数组 pairs 不抛且当无旧值；坏项被清洗', () => {
