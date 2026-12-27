@@ -27,7 +27,7 @@
           </div>
         </header>
 
-        <!-- 标签 1：分工均衡条 + 简洁/完整开关 + 6 位小助手单行卡片 -->
+        <!-- 标签 1：分工均衡条 + 简洁/完整开关 + 主控星星 + 6 位小助手单行卡片 -->
         <div id="paneWorkers" class="sb-body">
           <div id="sbBalance" class="balance-box">
             <div class="balance-hd">
@@ -36,6 +36,7 @@
             </div>
             <div id="sbBalanceBar" class="balance-bar"></div>
           </div>
+          <div id="sbLeadSlot"></div>
           <div id="sbWorkerList" class="worker-list"></div>
         </div>
 
@@ -58,16 +59,16 @@
           </div>
         </div>
 
-        <!-- 标签 3：今日战报 -->
+        <!-- 标签 3：今日战报（按角色分块） -->
         <div id="paneBrief" class="sb-body hidden">
           <div class="brief-cards">
-            <div class="brief-kpi">
+            <div id="bfDoneCard" class="brief-kpi">
               <div class="brief-kpi-label">今日交付</div>
               <div id="bfDone" class="brief-kpi-val">0 项</div>
             </div>
-            <div class="brief-kpi">
+            <div id="bfAheadCard" class="brief-kpi">
               <div class="brief-kpi-label">待发正式</div>
-              <div id="bfAhead" class="brief-kpi-val">-- 笔</div>
+              <div id="bfAhead" class="brief-kpi-val">-- 项</div>
             </div>
             <div class="brief-kpi">
               <div class="brief-kpi-label">今日花费</div>
@@ -76,10 +77,10 @@
           </div>
           <div class="sb-sec">
             <div class="sb-sec-hd">
-              <span>今日提交亮点</span>
+              <span>角色今日战报</span>
               <span id="bfDay" class="sb-badge">--</span>
             </div>
-            <div id="bfCommitList" class="sb-list"></div>
+            <div id="bfRoleList" class="bf-role-list"></div>
           </div>
         </div>
 

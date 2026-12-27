@@ -318,8 +318,15 @@ ipcMain.handle('board:get', async () => {
       usage.readDailyBrief(),
     ]);
     const workbench = usage.readWorkbenchSummary();
-    const workerStats = usage.readWorkerStats();
-    return { ...snap, workbench, sessionsBySlot, workerStats, dailyBrief };
+    const fullStats = usage.readWorkerStatsFull();
+    return {
+      ...snap,
+      workbench,
+      sessionsBySlot,
+      workerStats: fullStats.workers,
+      leadStats: fullStats.lead,
+      dailyBrief,
+    };
   } catch {
     return null;
   }

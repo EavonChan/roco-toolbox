@@ -15,10 +15,10 @@ const { execFile } = require('child_process');
 
 const USAGE_URL = 'https://opencode.ai/zen/go/v1/usage';
 const EXPORT_URL = 'https://opencode.ai/console/api/v2/usage/export?range=7d';
-const DEFAULT_STATE_PATH = path.resolve(__dirname, '..', '_wt-state.json');
-const DEFAULT_EVENTS_PATH = path.resolve(__dirname, '..', '_whale-events.json');
-const DEFAULT_STATS_PATH = path.resolve(__dirname, '..', '_worker-stats.json');
-const DEFAULT_PROJECT_DIR = path.resolve(__dirname, '..', 'lead');
+const DEFAULT_STATE_PATH = 'D:\\roco-build\\_wt-state.json';
+const DEFAULT_EVENTS_PATH = 'D:\\roco-build\\_whale-events.json';
+const DEFAULT_STATS_PATH = 'D:\\roco-build\\_worker-stats.json';
+const DEFAULT_PROJECT_DIR = 'D:\\roco-build\\lead';
 const DEFAULT_TIMEOUT_MS = 15000;
 
 /* ------------------------------------------------------------------ */
@@ -591,6 +591,20 @@ function readWorkerStats(statsPath, opts = {}) {
   }
 }
 
+function readWorkerStatsFull(statsPath, opts = {}) {
+  const file = statsPath || opts.statsPath || process.env.WHALE_STATS_PATH || DEFAULT_STATS_PATH;
+  try {
+    const raw = JSON.parse(stripBom(fs.readFileSync(file, 'utf8')));
+    if (!raw || typeof raw !== 'object') return { lead: null, workers: {} };
+    return {
+      lead: raw.lead && typeof raw.lead === 'object' ? raw.lead : null,
+      workers: raw.workers && typeof raw.workers === 'object' ? raw.workers : {},
+    };
+  } catch {
+    return { lead: null, workers: {} };
+  }
+}
+
 let sessionsCache = { at: 0, bySlot: {} };
 
 /** 清洗会话标题：去掉过长路径前缀，限制长度让人一眼看懂在改什么 */
@@ -692,13 +706,21 @@ function readDailyBrief(projectDir, opts = {}) {
         }
         execFile(
           'git',
-          ['rev-list', '--count', '--no-merges', 'origin/release..HEAD'],
+          ['rev-list', '--count', '--no-merges', 'origin/release..HEAD', '--', 'src/', 'functions/', 'index.html', 'public/'],
           { cwd, timeout: 4000, windowsHide: true },
           (err2, out2) => {
             const aheadRelease = !err2 && out2 ? (parseInt(out2.trim(), 10) || 0) : null;
-            const data = { day: todayStr, commits, aheadRelease };
-            briefCache = { at: Date.now(), data };
-            resolve(data);
+            execFile(
+              'git',
+              ['rev-list', '--count', '--no-merges', 'origin/release..HEAD'],
+              { cwd, timeout: 4000, windowsHide: true },
+              (err3, out3) => {
+                const aheadTotal = !err3 && out3 ? (parseInt(out3.trim(), 10) || 0) : aheadRelease;
+                const data = { day: todayStr, commits, aheadRelease, aheadTotal };
+                briefCache = { at: Date.now(), data };
+                resolve(data);
+              },
+            );
           },
         );
       },
@@ -751,6 +773,7 @@ module.exports = {
   readLatestEvent,
   readWorkbenchSummary,
   readWorkerStats,
+  readWorkerStatsFull,
   readWorkerSessions,
   readDailyBrief,
   getSnapshot,

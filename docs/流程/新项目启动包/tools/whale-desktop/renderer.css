@@ -440,30 +440,197 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.bf-commit {
+.bf-role-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bf-role-card {
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: #fbfdff;
+  border: 1.5px solid #e4ecf8;
+  overflow: hidden;
+}
+
+.bf-role-card.is-lead {
+  background: linear-gradient(135deg, #f5f3ff 0%, #eef4ff 60%, #fdf2f8 100%);
+  border-color: #c4b5fd;
+}
+
+.bf-role-hd {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 7px;
+  margin-bottom: 5px;
 }
 
-.bf-sha {
+.bf-role-av {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
   flex: none;
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
+  display: block;
+  filter: drop-shadow(0 1px 1.5px rgba(32, 49, 112, 0.12));
+}
+
+.bf-role-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #203170;
+}
+
+.bf-role-tag {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 16px;
+  background: var(--w-pill-bg, #eff6ff);
+  color: var(--w-pill-fg, #2563eb);
+  border: 1px solid var(--w-pill-bd, #bfdbfe);
+}
+
+.bf-role-cnt {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 800;
   color: #536ba9;
   background: #eef3fc;
-  padding: 1px 5px;
-  border-radius: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
 }
 
-.bf-msg {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.bf-role-card.is-lead .bf-role-cnt {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.bf-role-items {
+  margin: 0;
+  padding: 0 0 0 2px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bf-role-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.42;
   color: #334155;
-  font-weight: 600;
+  word-break: break-word;
+}
+
+.bf-role-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--w-dot, #60a5fa);
+}
+
+.bf-foot-note {
+  margin-top: 2px;
+  text-align: center;
+  font-size: 10.5px;
+  color: #7c8fb5;
+}
+
+/* 星星（主控·总管）专属星光头卡 */
+.lead-card {
+  border-radius: 15px;
+  border: 1.5px solid #b8b8fa;
+  background: linear-gradient(135deg, #f5f3ff 0%, #eef4ff 55%, #fdf2f8 100%);
+  box-shadow: 0 3px 12px rgba(109, 40, 217, 0.08);
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.lead-card:hover {
+  border-color: #8b5cf6;
+  box-shadow: 0 4px 14px rgba(109, 40, 217, 0.13);
+}
+
+.lead-card .worker-row {
+  padding: 6px 9px;
+}
+
+.lead-card .w-avatar-wrap,
+.lead-card .w-avatar,
+.lead-card .w-avatar img {
+  width: 48px;
+  height: 48px;
+}
+
+.lead-star-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6, #ec4899);
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
+  font-size: 9px;
+  line-height: 12px;
+  text-align: center;
+  font-weight: 800;
+}
+
+.lead-rate {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.lead-rate.good {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.lead-rate.warn {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.lead-ratio-wrap {
+  margin-top: 7px;
+}
+
+.lead-ratio-hd {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #5b4b8a;
+  margin-bottom: 4px;
+}
+
+.lead-ratio-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+  gap: 1.5px;
+}
+
+.lead-ratio-seg.delegated {
+  background: linear-gradient(90deg, #60a5fa, #34d399);
+}
+
+.lead-ratio-seg.self {
+  background: linear-gradient(90deg, #a78bfa, #f472b6);
 }
 
 .balance-bar {

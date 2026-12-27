@@ -14,14 +14,17 @@
     paneTodos: $('paneTodos'),
     paneBrief: $('paneBrief'),
     btnSessionMode: $('btnSessionMode'),
+    bfDoneCard: $('bfDoneCard'),
     bfDone: $('bfDone'),
+    bfAheadCard: $('bfAheadCard'),
     bfAhead: $('bfAhead'),
     bfCost: $('bfCost'),
     bfDay: $('bfDay'),
-    bfCommitList: $('bfCommitList'),
+    bfRoleList: $('bfRoleList'),
     sbDecDot: $('sbDecDot'),
     sbBalanceTotal: $('sbBalanceTotal'),
     sbBalanceBar: $('sbBalanceBar'),
+    sbLeadSlot: $('sbLeadSlot'),
     sbWorkerList: $('sbWorkerList'),
     btnBoard: $('btnBoard'),
     btnBoardRefresh: $('btnBoardRefresh'),
@@ -58,6 +61,20 @@
   const STUCK_ALERT_MS = 15 * 60 * 1000; // 忙碌超过 15 分钟提醒检查是否卡住
   const RANDOM_MIN_MS = 180000;
   const RANDOM_MAX_MS = 360000;
+
+  /* 主控「星星」（猫耳星官 · 总管）与 6 位小助手 */
+  const LEAD_AGENT = {
+    slot: 'lead',
+    name: '星星',
+    role: '✦ 主控·总管',
+    avatar: 'assets/avatar-lead.png',
+    persona: '我是星星，项目总管兼猫耳星官 ✦ 专职拆任务、派活、复验把关和合并发布，时刻监督自己好好派活、不抢小助手的活干！',
+    bg: '#f5f3ff',
+    bar: '#8b5cf6',
+    pillBg: '#ede9fe',
+    pillFg: '#6d28d9',
+    pillBd: '#c4b5fd',
+  };
 
   /* 6 位小助手均衡分工、人设、专属配色与 Q 版头像 */
   const WORKERS = [
@@ -304,30 +321,186 @@
     const ws = data.workstation || { occupied: [] };
     const sessionsBySlot = data.sessionsBySlot || {};
     const workerStats = data.workerStats || {};
-    const dailyBrief = data.dailyBrief || { day: '', commits: [], aheadRelease: null };
+    const leadStats = data.leadStats || null;
+    const dailyBrief = data.dailyBrief || { day: '', commits: [], aheadRelease: null, aheadTotal: null };
     const busyMap = new Map((ws.occupied || []).map((s) => [s.slot, s]));
 
     els.btnSessionMode.textContent = fullSessionMode ? '完整版' : '简洁版';
     els.btnSessionMode.classList.toggle('full', fullSessionMode);
 
-    // 0. 渲染顶部近期交付分布均衡条
-    let totalDone = 0;
+    // 0. 渲染顶部近期交付分布均衡条（含主控星星与 6 位小助手，直观看到派活率）
+    let delegatedDone = 0;
     for (const w of WORKERS) {
-      totalDone += Number((workerStats[w.slot] && workerStats[w.slot].done) || 0);
+      delegatedDone += Number((workerStats[w.slot] && workerStats[w.slot].done) || 0);
     }
-    els.sbBalanceTotal.textContent = totalDone + ' 项';
+    const leadDone = Number((leadStats && leadStats.done) || 0);
+    const grandTotal = delegatedDone + leadDone;
+    const delegateRate = grandTotal > 0 ? Math.round((delegatedDone / grandTotal) * 100) : 100;
+
+    els.sbBalanceTotal.textContent = grandTotal > 0
+      ? `共 ${grandTotal} 项 · 派活率 ${delegateRate}%`
+      : '0 项';
     els.sbBalanceBar.textContent = '';
-    if (totalDone > 0) {
+    if (grandTotal > 0) {
+      if (leadDone > 0) {
+        const lSeg = document.createElement('div');
+        lSeg.className = 'balance-seg';
+        lSeg.style.width = ((leadDone / grandTotal) * 100).toFixed(1) + '%';
+        lSeg.style.background = LEAD_AGENT.bar;
+        lSeg.title = `${LEAD_AGENT.name}（亲自动手）：${leadDone} 项`;
+        els.sbBalanceBar.appendChild(lSeg);
+      }
       for (const w of WORKERS) {
         const count = Number((workerStats[w.slot] && workerStats[w.slot].done) || 0);
         if (!count) continue;
         const seg = document.createElement('div');
         seg.className = 'balance-seg';
-        seg.style.width = ((count / totalDone) * 100).toFixed(1) + '%';
+        seg.style.width = ((count / grandTotal) * 100).toFixed(1) + '%';
         seg.style.background = w.bar;
         seg.title = w.name + '（' + w.role + '）：已完成 ' + count + ' 项';
         els.sbBalanceBar.appendChild(seg);
       }
+    }
+
+    // 0.5 渲染主控「星星」专属星光头卡
+    els.sbLeadSlot.textContent = '';
+    {
+      const isLeadExp = expandedSlot === 'lead';
+      const leadItems = Array.isArray(leadStats && leadStats.items) ? leadStats.items : [];
+      const goodDelegation = delegateRate >= 65;
+
+      const card = document.createElement('div');
+      card.className = 'lead-card worker-card' + (isLeadExp ? ' expanded' : '');
+      card.style.setProperty('--w-bg', LEAD_AGENT.bg);
+      card.style.setProperty('--w-pill-bg', LEAD_AGENT.pillBg);
+      card.style.setProperty('--w-pill-fg', LEAD_AGENT.pillFg);
+      card.style.setProperty('--w-pill-bd', LEAD_AGENT.pillBd);
+
+      const row = document.createElement('div');
+      row.className = 'worker-row';
+      row.addEventListener('click', () => {
+        expandedSlot = expandedSlot === 'lead' ? null : 'lead';
+        renderBoard(data);
+      });
+
+      const avWrap = document.createElement('div');
+      avWrap.className = 'w-avatar-wrap';
+      const av = document.createElement('div');
+      av.className = 'w-avatar';
+      const img = document.createElement('img');
+      img.src = LEAD_AGENT.avatar;
+      img.alt = LEAD_AGENT.name;
+      img.draggable = false;
+      av.appendChild(img);
+      const starDot = document.createElement('span');
+      starDot.className = 'lead-star-dot';
+      starDot.textContent = '✦';
+      avWrap.appendChild(av);
+      avWrap.appendChild(starDot);
+
+      const main = document.createElement('div');
+      main.className = 'w-main';
+      const top = document.createElement('div');
+      top.className = 'w-top';
+      const nm = document.createElement('span');
+      nm.className = 'w-name';
+      nm.textContent = LEAD_AGENT.name;
+      const rl = document.createElement('span');
+      rl.className = 'w-role';
+      rl.textContent = LEAD_AGENT.role;
+      const rt = document.createElement('span');
+      rt.className = 'lead-rate ' + (goodDelegation ? 'good' : 'warn');
+      rt.textContent = `派活 ${delegateRate}%`;
+      rt.title = goodDelegation
+        ? '派活比例健康，没有把活都自己扛~'
+        : '亲自动手偏多啦，记得多拆给小助手做！';
+      top.appendChild(nm);
+      top.appendChild(rl);
+      top.appendChild(rt);
+
+      const st = document.createElement('div');
+      st.className = 'w-state';
+      const busyCount = (ws.occupied || []).length;
+      if (busyCount > 0) {
+        st.textContent = `盯梢中：${busyCount} 位小助手干活中 · 派 ${delegatedDone} / 亲手 ${leadDone}`;
+      } else if (goodDelegation) {
+        st.textContent = `乖乖派活中~ 派 ${delegatedDone} 项 · 亲手 ${leadDone} 项`;
+      } else {
+        st.textContent = `亲手干有点多啦（${leadDone} 项），下次多派给小助手~`;
+      }
+      st.title = st.textContent;
+      main.appendChild(top);
+      main.appendChild(st);
+
+      const sp = document.createElement('span');
+      sp.className = 'w-sess-pill has';
+      const spText = document.createElement('span');
+      spText.textContent = `亲手 ${leadDone}`;
+      const chev = document.createElement('span');
+      chev.className = 'w-chevron';
+      chev.textContent = '▾';
+      sp.appendChild(spText);
+      sp.appendChild(chev);
+
+      row.appendChild(avWrap);
+      row.appendChild(main);
+      row.appendChild(sp);
+      card.appendChild(row);
+
+      const drawer = document.createElement('div');
+      drawer.className = 'w-drawer';
+      const persona = document.createElement('div');
+      persona.className = 'w-persona';
+      persona.textContent = '“' + LEAD_AGENT.persona + '”';
+      drawer.appendChild(persona);
+
+      if (grandTotal > 0) {
+        const ratioWrap = document.createElement('div');
+        ratioWrap.className = 'lead-ratio-wrap';
+        const rHd = document.createElement('div');
+        rHd.className = 'lead-ratio-hd';
+        const s1 = document.createElement('span');
+        s1.textContent = `派给小助手 ${delegatedDone} 项 (${delegateRate}%)`;
+        const s2 = document.createElement('span');
+        s2.textContent = `亲自动手 ${leadDone} 项 (${100 - delegateRate}%)`;
+        rHd.appendChild(s1);
+        rHd.appendChild(s2);
+        const rBar = document.createElement('div');
+        rBar.className = 'lead-ratio-bar';
+        const segD = document.createElement('div');
+        segD.className = 'lead-ratio-seg delegated';
+        segD.style.width = delegateRate + '%';
+        const segS = document.createElement('div');
+        segS.className = 'lead-ratio-seg self';
+        segS.style.width = (100 - delegateRate) + '%';
+        rBar.appendChild(segD);
+        rBar.appendChild(segS);
+        ratioWrap.appendChild(rHd);
+        ratioWrap.appendChild(rBar);
+        drawer.appendChild(ratioWrap);
+      }
+
+      if (leadItems.length) {
+        const ul = document.createElement('ul');
+        ul.className = 'bf-role-items';
+        ul.style.marginTop = '7px';
+        for (const it of leadItems.slice(0, 6)) {
+          const li = document.createElement('li');
+          li.className = 'bf-role-item';
+          const d = document.createElement('span');
+          d.className = 'bf-role-dot';
+          d.style.setProperty('--w-dot', LEAD_AGENT.bar);
+          const txt = document.createElement('span');
+          txt.textContent = typeof it === 'string' ? it : (it.text || '');
+          li.appendChild(d);
+          li.appendChild(txt);
+          ul.appendChild(li);
+        }
+        drawer.appendChild(ul);
+      }
+
+      card.appendChild(drawer);
+      els.sbLeadSlot.appendChild(card);
     }
 
     // 1. 渲染 6 位小助手精致单行卡片
@@ -529,33 +702,134 @@
       }
     }
 
-    // 3. 渲染「战报」标签页
-    els.bfDone.textContent = totalDone + ' 项';
-    els.bfAhead.textContent = dailyBrief.aheadRelease != null ? (dailyBrief.aheadRelease + ' 笔') : '--';
+    // 3. 渲染「战报」标签页（按角色分块，去掉 SHA 与代码前缀）
+    els.bfDone.textContent = grandTotal + ' 项';
+    if (els.bfDoneCard) {
+      els.bfDoneCard.title = `小助手交付 ${delegatedDone} 项 + 星星亲手 ${leadDone} 项（派活率 ${delegateRate}%）`;
+    }
+    els.bfAhead.textContent = dailyBrief.aheadRelease != null ? (dailyBrief.aheadRelease + ' 项') : '--';
+    if (els.bfAheadCard && dailyBrief.aheadRelease != null) {
+      const docsDiff = Math.max(0, Number(dailyBrief.aheadTotal || 0) - Number(dailyBrief.aheadRelease || 0));
+      els.bfAheadCard.title = docsDiff > 0
+        ? `仅统计会影响正式站的前后端改动共 ${dailyBrief.aheadRelease} 项（已排除 ${docsDiff} 笔纯文档/小鲸鱼工具提交）`
+        : `测试站领先正式站的前后端改动共 ${dailyBrief.aheadRelease} 项`;
+    }
     const t = data.today;
     els.bfCost.textContent = t ? ('$' + Number(t.costUsd || 0).toFixed(2)) : '$--';
-    els.bfDay.textContent = dailyBrief.day || '今日';
-    els.bfCommitList.textContent = '';
-    const commits = Array.isArray(dailyBrief.commits) ? dailyBrief.commits : [];
-    if (!commits.length) {
-      const e = document.createElement('div');
-      e.className = 'sb-empty';
-      e.textContent = '今天还没有新的提交记录~';
-      els.bfCommitList.appendChild(e);
+    const todayKey = dailyBrief.day || new Date().toLocaleDateString('sv-SE');
+    els.bfDay.textContent = todayKey;
+
+    els.bfRoleList.textContent = '';
+    const roleBlocks = [];
+    const pickItems = (entry) => {
+      if (!entry) return [];
+      const arr = Array.isArray(entry.items) ? entry.items : [];
+      const todayOnes = arr
+        .filter((it) => !it.day || it.day === todayKey)
+        .map((it) => (typeof it === 'string' ? it : String(it.text || '').trim()))
+        .filter(Boolean);
+      if (todayOnes.length) return todayOnes;
+      if (entry.lastTask) return [String(entry.lastTask)];
+      return [];
+    };
+
+    const leadTodayItems = pickItems(leadStats);
+    if (leadTodayItems.length) {
+      roleBlocks.push({ agent: LEAD_AGENT, isLead: true, items: leadTodayItems });
+    }
+    const workerBlocks = [];
+    const idleNames = [];
+    for (const w of WORKERS) {
+      const items = pickItems(workerStats[w.slot]);
+      if (items.length) {
+        workerBlocks.push({ agent: w, isLead: false, items });
+      } else {
+        idleNames.push(w.name);
+      }
+    }
+    workerBlocks.sort((a, b) => b.items.length - a.items.length);
+    roleBlocks.push(...workerBlocks);
+
+    if (roleBlocks.length) {
+      for (const blk of roleBlocks) {
+        const ag = blk.agent;
+        const card = document.createElement('div');
+        card.className = 'bf-role-card' + (blk.isLead ? ' is-lead' : '');
+        card.style.setProperty('--w-pill-bg', ag.pillBg);
+        card.style.setProperty('--w-pill-fg', ag.pillFg);
+        card.style.setProperty('--w-pill-bd', ag.pillBd);
+        card.style.setProperty('--w-dot', ag.bar);
+
+        const hd = document.createElement('div');
+        hd.className = 'bf-role-hd';
+        const av = document.createElement('img');
+        av.className = 'bf-role-av';
+        av.src = ag.avatar;
+        av.alt = ag.name;
+        av.draggable = false;
+        const nm = document.createElement('span');
+        nm.className = 'bf-role-name';
+        nm.textContent = ag.name;
+        const tg = document.createElement('span');
+        tg.className = 'bf-role-tag';
+        tg.textContent = ag.role;
+        const cnt = document.createElement('span');
+        cnt.className = 'bf-role-cnt';
+        cnt.textContent = blk.items.length + ' 项';
+        hd.appendChild(av);
+        hd.appendChild(nm);
+        hd.appendChild(tg);
+        hd.appendChild(cnt);
+        card.appendChild(hd);
+
+        const ul = document.createElement('ul');
+        ul.className = 'bf-role-items';
+        for (const text of blk.items) {
+          const li = document.createElement('li');
+          li.className = 'bf-role-item';
+          const dot = document.createElement('span');
+          dot.className = 'bf-role-dot';
+          const sp = document.createElement('span');
+          sp.textContent = text;
+          li.appendChild(dot);
+          li.appendChild(sp);
+          ul.appendChild(li);
+        }
+        card.appendChild(ul);
+        els.bfRoleList.appendChild(card);
+      }
+      const note = document.createElement('div');
+      note.className = 'bf-foot-note';
+      note.textContent = idleNames.length
+        ? `今日暂未领活：${idleNames.join('、')}`
+        : '全员 7 人今天都有战果，干得漂亮~';
+      els.bfRoleList.appendChild(note);
     } else {
-      for (const c of commits.slice(0, 10)) {
-        const row = document.createElement('div');
-        row.className = 'sb-row bf-commit';
-        const sha = document.createElement('span');
-        sha.className = 'bf-sha';
-        sha.textContent = c.sha;
-        const msg = document.createElement('span');
-        msg.className = 'bf-msg';
-        msg.textContent = c.msg;
-        msg.title = c.msg;
-        row.appendChild(sha);
-        row.appendChild(msg);
-        els.bfCommitList.appendChild(row);
+      // 兜底：尚无角色账本时，展示清洗后的今日提交（去掉 SHA 和英文前缀）
+      const commits = Array.isArray(dailyBrief.commits) ? dailyBrief.commits : [];
+      if (!commits.length) {
+        const e = document.createElement('div');
+        e.className = 'sb-empty';
+        e.textContent = '今天还没有新的交付记录~';
+        els.bfRoleList.appendChild(e);
+      } else {
+        const card = document.createElement('div');
+        card.className = 'bf-role-card';
+        const ul = document.createElement('ul');
+        ul.className = 'bf-role-items';
+        for (const c of commits.slice(0, 10)) {
+          const li = document.createElement('li');
+          li.className = 'bf-role-item';
+          const dot = document.createElement('span');
+          dot.className = 'bf-role-dot';
+          const sp = document.createElement('span');
+          sp.textContent = String(c.msg || '').replace(/^[a-z]+(?:\([^)]*\))?:\s*/i, '');
+          li.appendChild(dot);
+          li.appendChild(sp);
+          ul.appendChild(li);
+        }
+        card.appendChild(ul);
+        els.bfRoleList.appendChild(card);
       }
     }
 
