@@ -4,9 +4,9 @@
  "license": "CC BY-SA 4.0（游戏素材不适用）",
  "dataVersion": "s5-2026-12-03",
  "fetchedAt": "2026-12-17T16:29:08.567Z",
- "petCountDeclared": 674,
- "petCountParsed": 674,
- "breedableCount": 617,
+ "petCountDeclared": 685,
+ "petCountParsed": 685,
+ "breedableCount": 627,
  "eggGroups": {
   "1": "未发现",
   "2": "巨灵组",
@@ -61298,6 +61298,628 @@
    ],
    "weight": "90.5~110KG",
    "key": "pet_000723"
+  },
+  {
+   "id": "pet_000724",
+   "key": "pet_000724",
+   "game_id": 3831,
+   "name": "涟漪白发路路",
+   "title": "涟漪白发路路",
+   "number": "497",
+   "stage": 1,
+   "is_lord_evolution": false,
+   "types": [
+    "草系",
+    "水系"
+   ],
+   "class": "自然类精灵",
+   "description": "热衷于观察游泳的洛克们，渐渐开始模仿他们。洛克戴着泳镜，它便捡来洛克遗落的泳镜戴上。洛克抱着泳圈，它便给自己和蛋抱来泳圈套上。白​发路​路在水中扑腾久了，毛发中的芳香气息混进了水池，随着水波与涟漪扩散开来。",
+   "has_shiny": false,
+   "height": "0.94~1.35M",
+   "weight": "19~25KG",
+   "egg_group": [
+    1
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "stats": {
+    "hp": 100,
+    "atk": 108,
+    "def": 109,
+    "spa": 116,
+    "spd": 131,
+    "spe": 105
+   },
+   "evolution_id": "magicbook_family_360",
+   "move_type": "地面",
+   "handbook_id": "magicbook_497",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/3831/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000725",
+   "key": "pet_000725",
+   "game_id": 3907,
+   "name": "点点",
+   "form": "泡沫的样子",
+   "title": "点点（泡沫的样子）",
+   "number": "410",
+   "stage": 1,
+   "is_lord_evolution": false,
+   "types": [
+    "萌系"
+   ],
+   "class": "自然类精灵",
+   "description": "如果谈到玩水的话，那必须在清澈的水中！点点在毛发中涂满小泡泡，乘着浮力轻松地漂在水上，认真清除水池中的污渍。下水游泳前，一定要注意水质，保护健康哦！",
+   "has_shiny": false,
+   "height": "0.41~0.55M",
+   "weight": "2.91~3.89KG",
+   "egg_group": [
+    6,
+    7
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 1019,
+    "mini_max": 1030,
+    "huge_min": 1545,
+    "max": 1556,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 105,
+    "atk": 52,
+    "def": 55,
+    "spa": 100,
+    "spd": 93,
+    "spe": 80
+   },
+   "evolution_id": "magicbook_family_401",
+   "move_type": "地面",
+   "handbook_id": "magicbook_410",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/3907/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000726",
+   "key": "pet_000726",
+   "game_id": 3908,
+   "name": "珀尔鼬",
+   "form": "泡沫的样子",
+   "title": "珀尔鼬（泡沫的样子）",
+   "number": "411",
+   "stage": 2,
+   "is_lord_evolution": false,
+   "types": [
+    "萌系"
+   ],
+   "class": "自然类精灵",
+   "description": "肩膀和前臂的毛发中存储着清洁泡泡，在见到水中的污渍时它们释放出来。随着泡泡自动汇聚，脏东西们随之聚在一起，珀尔鼬便将它们一网打尽。良好的水质需要大家一起维护，人人有责！",
+   "has_shiny": false,
+   "height": "0.71~1.01M",
+   "weight": "10.3~17.1KG",
+   "egg_group": [
+    6,
+    7
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 1019,
+    "mini_max": 1030,
+    "huge_min": 1545,
+    "max": 1556,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 131,
+    "atk": 65,
+    "def": 69,
+    "spa": 124,
+    "spd": 117,
+    "spe": 100
+   },
+   "evolution_id": "magicbook_family_401",
+   "move_type": "地面",
+   "handbook_id": "magicbook_411",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/3908/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000727",
+   "key": "pet_000727",
+   "game_id": 3909,
+   "name": "风铃鲨",
+   "form": "冲浪的样子",
+   "title": "风铃鲨（冲浪的样子）",
+   "number": "108",
+   "stage": 1,
+   "is_lord_evolution": false,
+   "types": [
+    "水系",
+    "翼系"
+   ],
+   "class": "自然类精灵",
+   "description": "轻飘飘的精灵，可以在浅水区见到它们。身体的薄膜中有一层空腔，能够利用浮力浮在水面上。初学游泳的小洛克们都离不开它，是学习游泳时保障安全的好伙伴。",
+   "has_shiny": false,
+   "height": "0.41~0.59M",
+   "weight": "13.07~16.8KG",
+   "egg_group": [
+    13,
+    5
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 4575,
+    "mini_max": 4618,
+    "huge_min": 6677,
+    "max": 6720,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 54,
+    "atk": 59,
+    "def": 63,
+    "spa": 59,
+    "spd": 63,
+    "spe": 75
+   },
+   "evolution_id": "magicbook_family_402",
+   "move_type": "浮游",
+   "handbook_id": "magicbook_108",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/3909/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000728",
+   "key": "pet_000728",
+   "game_id": 3910,
+   "name": "蓝蝶鲨",
+   "form": "冲浪的样子",
+   "title": "蓝蝶鲨（冲浪的样子）",
+   "number": "109",
+   "stage": 2,
+   "is_lord_evolution": false,
+   "types": [
+    "水系",
+    "翼系"
+   ],
+   "class": "自然类精灵",
+   "description": "身体的两侧伸出了双翼，白色的边缘有些粗糙，摩擦力很大，便于学习游泳的小洛克们抓住。常在深水区与潜水区间巡逻，若是见到任何呛水的生物，会尽职尽责地赶赴现场，提供帮助。",
+   "has_shiny": false,
+   "height": "0.81~1.16M",
+   "weight": "34.82~48.6KG",
+   "egg_group": [
+    13,
+    5
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 4575,
+    "mini_max": 4618,
+    "huge_min": 6677,
+    "max": 6720,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 72,
+    "atk": 78,
+    "def": 84,
+    "spa": 78,
+    "spd": 84,
+    "spe": 100
+   },
+   "evolution_id": "magicbook_family_402",
+   "move_type": "浮游",
+   "handbook_id": "magicbook_109",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/3910/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000729",
+   "key": "pet_000729",
+   "game_id": 3911,
+   "name": "彩蝶鲨",
+   "form": "冲浪的样子",
+   "title": "彩蝶鲨（冲浪的样子）",
+   "number": "110",
+   "stage": 3,
+   "is_lord_evolution": false,
+   "types": [
+    "水系",
+    "翼系"
+   ],
+   "class": "自然类精灵",
+   "description": "张开的双翼非常轻盈，能够借助水流与风力的推力。它们会在水与天的交界处，如同冲浪一般前行。富有挑战精神的小洛克们，快快站在彩蝶鲨背上学习冲浪，但一定要记得——安全第一！",
+   "has_shiny": false,
+   "height": "1.18~1.68M",
+   "weight": "80.5~96.5KG",
+   "egg_group": [
+    13,
+    5
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 4575,
+    "mini_max": 4618,
+    "huge_min": 6677,
+    "max": 6720,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 90,
+    "atk": 98,
+    "def": 105,
+    "spa": 98,
+    "spd": 105,
+    "spe": 125
+   },
+   "evolution_id": "magicbook_family_402",
+   "move_type": "浮游",
+   "handbook_id": "magicbook_110",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/3911/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000730",
+   "key": "pet_000730",
+   "game_id": 5076,
+   "name": "神谕鲨",
+   "form": "冲浪的样子",
+   "title": "神谕鲨（冲浪的样子）",
+   "number": "110",
+   "stage": 4,
+   "is_lord_evolution": true,
+   "types": [
+    "水系",
+    "翼系"
+   ],
+   "class": "自然类精灵",
+   "description": "暴雨时，它将雨水储藏在身体中；干旱降至，它在半空挥舞翼膜，水分升空化作雾墙，再聚成雨云。“这一路上，跌跌撞撞，有时快乐，有时候感伤，可是它依然坚强，哪怕真的没有尽头，它都愿意继续前行。”",
+   "has_shiny": false,
+   "height": "1.79~2.26M",
+   "weight": "107.6~165.5KG",
+   "egg_group": [
+    13,
+    5
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 4575,
+    "mini_max": 4618,
+    "huge_min": 6677,
+    "max": 6720,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 90,
+    "atk": 98,
+    "def": 105,
+    "spa": 98,
+    "spd": 105,
+    "spe": 125
+   },
+   "evolution_id": "magicbook_family_402",
+   "move_type": "浮游",
+   "handbook_id": "magicbook_110",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/5076/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000731",
+   "key": "pet_000731",
+   "game_id": 5078,
+   "name": "叶冕魔力猫",
+   "form": "陪伴阿布的样子",
+   "title": "叶冕魔力猫（陪伴阿布的样子）",
+   "number": "004",
+   "stage": 4,
+   "is_lord_evolution": true,
+   "types": [
+    "草系"
+   ],
+   "class": "植物类精灵",
+   "description": "“每天尽情地吃可可果，和喜欢的小洛克一起冒险，是很开心的生活。”",
+   "has_shiny": false,
+   "height": "2.4~3M",
+   "weight": "246~315KG",
+   "egg_group": [
+    6,
+    9
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 1267,
+    "mini_max": 1278,
+    "huge_min": 1829,
+    "max": 1840,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 108,
+    "atk": 127,
+    "def": 81,
+    "spa": 127,
+    "spd": 151,
+    "spe": 55
+   },
+   "evolution_id": "dc5e_466f057a406e99",
+   "move_type": "步行",
+   "handbook_id": "magicbook_004",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/5078/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000732",
+   "key": "pet_000732",
+   "game_id": 5079,
+   "name": "圣水守护",
+   "form": "陪伴阿布的样子",
+   "title": "圣水守护（陪伴阿布的样子）",
+   "number": "010",
+   "stage": 4,
+   "is_lord_evolution": true,
+   "types": [
+    "水系"
+   ],
+   "class": "自然类精灵",
+   "description": "“无论是云中落下的一滴水，还是湖面中微风吹起的一道涟漪，都有她的身影。”",
+   "has_shiny": false,
+   "height": "1.72~1.94M",
+   "weight": "137~172KG",
+   "egg_group": [
+    12
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 998,
+    "mini_max": 1005,
+    "huge_min": 1353,
+    "max": 1360,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 125,
+    "atk": 67,
+    "def": 104,
+    "spa": 141,
+    "spd": 145,
+    "spe": 85
+   },
+   "evolution_id": "dc5e_2bd319f55138ed",
+   "move_type": "浮游",
+   "handbook_id": "magicbook_010",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/5079/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000733",
+   "key": "pet_000733",
+   "game_id": 5080,
+   "name": "烈火战神",
+   "form": "陪伴阿布的样子",
+   "title": "烈火战神（陪伴阿布的样子）",
+   "number": "007",
+   "stage": 4,
+   "is_lord_evolution": true,
+   "types": [
+    "火系"
+   ],
+   "class": "自然类精灵",
+   "description": "“在磨练中成长，在烈火中重生，用意志在战斗，用生命在燃烧，永远的火神。”",
+   "has_shiny": false,
+   "height": "2.47~3.01M",
+   "weight": "183~267KG",
+   "egg_group": [
+    12,
+    2
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 2660,
+    "mini_max": 2675,
+    "huge_min": 3385,
+    "max": 3400,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 117,
+    "atk": 175,
+    "def": 94,
+    "spa": 84,
+    "spd": 72,
+    "spe": 130
+   },
+   "evolution_id": "dc5e_52c6d742fe5919",
+   "move_type": "地面",
+   "handbook_id": "magicbook_007",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/5080/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
+  },
+  {
+   "id": "pet_000734",
+   "key": "pet_000734",
+   "game_id": 5081,
+   "name": "武斗酷猫",
+   "form": "陪伴阿布的样子",
+   "title": "武斗酷猫（陪伴阿布的样子）",
+   "number": "004",
+   "stage": 4,
+   "is_lord_evolution": true,
+   "types": [
+    "草系"
+   ],
+   "class": "自然类精灵",
+   "description": "叶脉——可有一个开端？\n枝桠——是否不断新生？\n一切关于生命的力量不断疯长，草的精灵以另一种身份与洛克重逢。",
+   "has_shiny": false,
+   "height": "1.48~1.75M",
+   "weight": "65~97KG",
+   "egg_group": [
+    6,
+    9
+   ],
+   "gender_ratio": {
+    "male": 5,
+    "female": 5
+   },
+   "egg_size": {
+    "min": 1267,
+    "mini_max": 1278,
+    "huge_min": 1829,
+    "max": 1840,
+    "unit": "g"
+   },
+   "stats": {
+    "hp": 126,
+    "atk": 134,
+    "def": 110,
+    "spa": 57,
+    "spd": 80,
+    "spe": 135
+   },
+   "evolution_id": "dc5e_466f057a406e99",
+   "move_type": "步行",
+   "handbook_id": "magicbook_004",
+   "image": {
+    "head": "https://wegame.shallow.ink/api/v1/resources/wiki/assets/pets/5081/icon.png",
+    "illustration": "",
+    "egg": "",
+    "fruits": []
+   },
+   "ecology": {
+    "activities": [],
+    "eggs": [],
+    "fruits": []
+   },
+   "siblings": []
   }
  ]
 }

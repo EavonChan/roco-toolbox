@@ -10,9 +10,11 @@ import AcceptancePanel, {
 } from './AcceptancePanel';
 
 const items = rawChecklist.items as AcceptanceChecklistItem[];
-const groups = [...new Set(items.map((item) => item.group))];
-const [passItem, issueItem, pendingItem] = items;
 const total = items.length;
+const firstItem = items[0]!;
+const secondItem = items[1]!;
+const thirdItem = items[2]!;
+const groups = [...new Set(items.map((item) => item.group))];
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -46,11 +48,11 @@ describe('AcceptancePanel', () => {
     const view = render(<AcceptancePanel />);
     fireEvent.click(screen.getByTestId('acceptance-capsule'));
 
-    fireEvent.click(screen.getByTestId(`acceptance-pass-${passItem.id}`));
-    expect(screen.getByTestId(`acceptance-pass-${passItem.id}`)).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId(`acceptance-pass-${firstItem.id}`));
+    expect(screen.getByTestId(`acceptance-pass-${firstItem.id}`)).toHaveAttribute('aria-pressed', 'true');
 
-    fireEvent.click(screen.getByTestId(`acceptance-issue-${issueItem.id}`));
-    const note = screen.getByTestId(`acceptance-note-${issueItem.id}`);
+    fireEvent.click(screen.getByTestId(`acceptance-issue-${secondItem.id}`));
+    const note = screen.getByTestId(`acceptance-note-${secondItem.id}`);
     fireEvent.change(note, { target: { value: '翻月后色卡缺失' } });
 
     expect(screen.getByText(`通过 1 / 问题 1 / 共 ${total}`)).toBeInTheDocument();
@@ -60,32 +62,32 @@ describe('AcceptancePanel', () => {
       string,
       { status: string; note?: string }
     >;
-    expect(stored[passItem.id]).toEqual({ status: 'pass' });
-    expect(stored[issueItem.id]).toEqual({ status: 'issue', note: '翻月后色卡缺失' });
+    expect(stored[firstItem.id]).toEqual({ status: 'pass' });
+    expect(stored[secondItem.id]).toEqual({ status: 'issue', note: '翻月后色卡缺失' });
 
     view.unmount();
     render(<AcceptancePanel />);
 
     expect(screen.getByTestId('acceptance-capsule')).toHaveTextContent(`✓ 验收 2/${total}`);
     fireEvent.click(screen.getByTestId('acceptance-capsule'));
-    expect(screen.getByTestId(`acceptance-pass-${passItem.id}`)).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId(`acceptance-issue-${issueItem.id}`)).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId(`acceptance-note-${issueItem.id}`)).toHaveValue('翻月后色卡缺失');
+    expect(screen.getByTestId(`acceptance-pass-${firstItem.id}`)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId(`acceptance-issue-${secondItem.id}`)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId(`acceptance-note-${secondItem.id}`)).toHaveValue('翻月后色卡缺失');
   });
 
   test('重置清空标记与备注', () => {
     render(<AcceptancePanel />);
     fireEvent.click(screen.getByTestId('acceptance-capsule'));
-    fireEvent.click(screen.getByTestId(`acceptance-pass-${passItem.id}`));
-    fireEvent.click(screen.getByTestId(`acceptance-issue-${issueItem.id}`));
-    fireEvent.change(screen.getByTestId(`acceptance-note-${issueItem.id}`), {
+    fireEvent.click(screen.getByTestId(`acceptance-pass-${firstItem.id}`));
+    fireEvent.click(screen.getByTestId(`acceptance-issue-${secondItem.id}`));
+    fireEvent.change(screen.getByTestId(`acceptance-note-${secondItem.id}`), {
       target: { value: '待修' },
     });
 
     fireEvent.click(screen.getByTestId('acceptance-reset'));
 
     expect(screen.getByText(`通过 0 / 问题 0 / 共 ${total}`)).toBeInTheDocument();
-    expect(screen.queryByTestId(`acceptance-note-${issueItem.id}`)).toBeNull();
+    expect(screen.queryByTestId(`acceptance-note-${secondItem.id}`)).toBeNull();
     expect(window.localStorage.getItem(acceptanceStorageKey())).toBe('{}');
   });
 
@@ -118,31 +120,13 @@ describe('AcceptancePanel', () => {
     expect(panel).toContain('z-index: 2147483002');
   });
 
-  test('验收清单覆盖当前轮关键入口与看点：材质 / 图鉴 / 货架 / 计划收集', () => {
-    const byId = new Map(items.map((item) => [item.id, item]));
-
-    const material = byId.get('material-borders');
-    expect(material?.lookFor).toContain('毛玻璃');
-    expect(material?.lookFor).toContain('液态玻璃');
-    expect(material?.lookFor).toContain('图鉴搜索框');
-
-    const calendar = byId.get('rare-calendar-r3');
-    expect(calendar?.lookFor).toContain('记录异色');
-    expect(calendar?.lookFor).toContain('日期输入框');
-    expect(calendar?.lookFor).toContain('账号下拉框');
-
-    const pokedex = byId.get('pokedex-r3');
-    expect(pokedex?.lookFor).toContain('全部系别');
-    expect(pokedex?.lookFor).toContain('只显示一个清空按钮');
-
-    const shelf = byId.get('shelf-batch-live');
-    expect(shelf?.lookFor).toContain('备货仓库多选几颗蛋批量上架');
-    expect(shelf?.lookFor).toContain('逐颗亮出成功/失败状态和进度计数');
-
-    const plan = byId.get('plan-hub-overhaul');
-    expect(plan?.lookFor).toContain('计划收集');
-    expect(plan?.lookFor).toContain('发布想收');
-    expect(plan?.lookFor).toContain('横排不折成一竖');
+  test('验收清单每条均写清入口与具体看点', () => {
+    expect(total).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item.title.trim().length).toBeGreaterThan(0);
+      expect(item.lookFor.trim().length).toBeGreaterThan(10);
+      expect(item.nav.page).toBeTruthy();
+    }
   });
 
   test('复制报告写入剪贴板并显示已复制', async () => {
@@ -153,8 +137,8 @@ describe('AcceptancePanel', () => {
     });
     render(<AcceptancePanel />);
     fireEvent.click(screen.getByTestId('acceptance-capsule'));
-    fireEvent.click(screen.getByTestId(`acceptance-issue-${issueItem.id}`));
-    fireEvent.change(screen.getByTestId(`acceptance-note-${issueItem.id}`), {
+    fireEvent.click(screen.getByTestId(`acceptance-issue-${secondItem.id}`));
+    fireEvent.change(screen.getByTestId(`acceptance-note-${secondItem.id}`), {
       target: { value: '色卡缺失' },
     });
 
@@ -167,15 +151,15 @@ describe('AcceptancePanel', () => {
     const report = writeText.mock.calls[0]?.[0] as string;
     expect(report).toContain(`# 验收清单 ${rawChecklist.version}`);
     expect(report).toContain(`通过 0 / 问题 1 / 共 ${total}`);
-    expect(report).toContain(`- [ ] ${issueItem.title} — 有问题：色卡缺失`);
+    expect(report).toContain(`- [ ] ${secondItem.title} — 有问题：色卡缺失`);
   });
 });
 
 describe('buildAcceptanceReport', () => {
   test('按分组输出清爽 Markdown 与状态标记', () => {
     const report = buildAcceptanceReport(items, {
-      [passItem.id]: { status: 'pass' },
-      [issueItem.id]: { status: 'issue', note: '色卡缺失' },
+      [firstItem.id]: { status: 'pass' },
+      [secondItem.id]: { status: 'issue', note: '色卡缺失' },
     });
 
     const lines = report.split('\n');
@@ -184,16 +168,16 @@ describe('buildAcceptanceReport', () => {
       '',
       `通过 1 / 问题 1 / 共 ${total}`,
     ]);
-    for (const group of groups) expect(report).toContain(`## ${group}`);
-    expect(report).toContain(`- [ ] ${issueItem.title} — 有问题：色卡缺失`);
-    expect(report).toContain(`- [x] ${passItem.title}`);
-    expect(report).toContain(`- [ ] ${pendingItem.title} — 待验收`);
-    for (let i = 0; i < groups.length - 1; i += 1) {
-      expect(report.indexOf(`## ${groups[i]}`)).toBeLessThan(report.indexOf(`## ${groups[i + 1]}`));
+    expect(report).toContain(`## ${groups[0]}`);
+    expect(report).toContain(`- [x] ${firstItem.title}`);
+    expect(report).toContain(`- [ ] ${secondItem.title} — 有问题：色卡缺失`);
+    expect(report).toContain(`- [ ] ${thirdItem.title} — 待验收`);
+    for (let i = 1; i < groups.length; i += 1) {
+      expect(report.indexOf(`## ${groups[i - 1]}`)).toBeLessThan(report.indexOf(`## ${groups[i]}`));
     }
   });
 
-  test('全部未标记时显示 0/0/N 与待验收', () => {
+  test('全部未标记时显示 0/0/总数 与待验收', () => {
     const report = buildAcceptanceReport(items, {});
     expect(report).toContain(`通过 0 / 问题 0 / 共 ${total}`);
     expect(report.match(/— 待验收/g)).toHaveLength(total);

@@ -1,4 +1,5 @@
 import { type CSSProperties, useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { track } from '../api/analytics';
 import { eggGroupNames, species } from '../data/catalog';
 import skillIcons from '../data/skill-icons.json';
 import eggIconUrls from '../data/eggIconUrls.json';
@@ -466,7 +467,7 @@ function PokedexSkillsPanel({ speciesKey }: { speciesKey: string }) {
                 共 {skillSet.total} 个
               </span>
             </div>
-            <input type="search" data-testid="skill-query" aria-label="搜索技能"
+            <input type="text" role="searchbox" data-testid="skill-query" aria-label="搜索技能"
               value={query} onChange={event => setQuery(event.target.value)}
               placeholder="搜索技能名、系别或效果" />
             <div
@@ -919,6 +920,8 @@ export function Pokedex({ onNavigate, onDetailChange }: PokedexProps) {
   const openCard = (key: string) => {
     listScroll.current = { y: window.scrollY, top: scrollRef.current?.scrollTop ?? 0 };
     setSelectedKey(key);
+    const entry = POKEDEX_ENTRIES.find((item) => item.key === key);
+    if (entry) track('pokedex_detail_open', { number: entry.number });
   };
   useLayoutEffect(() => {
     const pos = selectedKey ? { y: 0, top: 0 } : listScroll.current;
@@ -1045,7 +1048,8 @@ export function Pokedex({ onNavigate, onDetailChange }: PokedexProps) {
       <div className="pokedex-search-row search flex items-center gap-2">
         <div className="pokedex-search-box relative min-w-0 flex-1">
           <input
-            type="search"
+            type="text"
+            role="searchbox"
             data-testid="pokedex-search"
             aria-label="搜索图鉴"
             value={filters.query}

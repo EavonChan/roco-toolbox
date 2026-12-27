@@ -38,7 +38,8 @@ export function SearchField({
       <div ref={barRef} className="relative sbe-bar">
         <input
           id={id}
-          type="search"
+          type="text"
+          role="searchbox"
           value={value}
           onChange={(event) => onValueChange(event.target.value)}
           onFocus={expand}

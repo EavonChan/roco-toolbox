@@ -18,14 +18,17 @@ test('inline 编辑：只显示八大性格、一行四个，没有更多性格�
   expect(core.querySelectorAll('button').length).toBe(8);
 });
 
-test('体型 / 声音改成奖牌按钮，不再用下拉选择', () => {
+test('体型 / 声音合并在同一奖牌要求区块，不再拆成两张卡片或下拉选择', () => {
   render(<EggDemandEditor inline demand={demand} busy={false} onSave={vi.fn()} onClose={() => {}} />);
-  expect(screen.getByRole('button', { name: '大块头' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: '婉转声' })).toBeTruthy();
+  const medals = screen.getByTestId('demand-editor-medals');
+  expect(within(medals).getByTestId('demand-editor-body')).toBeTruthy();
+  expect(within(medals).getByTestId('demand-editor-voice')).toBeTruthy();
+  expect(within(medals).getByRole('button', { name: '大块头' })).toBeTruthy();
+  expect(within(medals).getByRole('button', { name: '婉转声' })).toBeTruthy();
   expect(screen.queryByLabelText('体型')).toBeNull();
   expect(screen.queryByLabelText('声音')).toBeNull();
-  expect(screen.getByText('体型奖牌')).toBeTruthy();
-  expect(screen.getByText('声音奖牌')).toBeTruthy();
+  expect(within(medals).getByText('体型奖牌')).toBeTruthy();
+  expect(within(medals).getByText('声音奖牌')).toBeTruthy();
 });
 
 test('新建需求：搜索（家族别名 / 编号）→ 点选精灵 → 选性格与奖牌 → 发布', async () => {
@@ -45,14 +48,20 @@ test('新建需求：搜索（家族别名 / 编号）→ 点选精灵 → 选�
   );
   const options = screen.getByTestId('demand-species-options');
   expect(options.className).toContain('overflow-y-auto');
+  expect(options.className).toContain('grid-cols-2');
   expect(within(screen.getByTestId('demand-species-option-3104')).getByTestId('pet-avatar')).toBeTruthy();
   const search = screen.getByTestId('demand-species-select');
-  expect(search).toHaveAttribute('type', 'search');
+  expect(search).toHaveAttribute('type', 'text');
+  expect(screen.queryByTestId('demand-species-query-clear')).toBeNull();
 
-  // 同进化链/同蛋家族任一形态名都能搜到基础物种选项。
+  // 同进化链/同蛋家族任一形态名都能搜到基础物种选项，非空时出现单叉清空按钮。
   fireEvent.change(search, { target: { value: '布是皇' } });
   expect(screen.getByTestId('demand-species-option-3103')).toBeTruthy();
   expect(screen.queryByTestId('demand-species-option-3104')).toBeNull();
+  fireEvent.click(screen.getByTestId('demand-species-query-clear'));
+  expect(search).toHaveValue('');
+  expect(screen.queryByTestId('demand-species-query-clear')).toBeNull();
+  expect(screen.getByTestId('demand-species-option-3104')).toBeTruthy();
 
   // 编号搜索命中目标与同家族别名。
   fireEvent.change(search, { target: { value: '028' } });
@@ -102,7 +111,7 @@ test('新建需求：清除已选物种后回到候选列表，未选物种不�
   expect(screen.getByRole('button', { name: /发布需求/ })).toBeDisabled();
 });
 
-test('底部操作栏响应式换行，按钮不竖排折行', () => {
+test('底部操作栏五按钮单行不换行、不竖排折行', () => {
   render(
     <EggDemandEditor
       inline
@@ -110,14 +119,15 @@ test('底部操作栏响应式换行，按钮不竖排折行', () => {
       busy={false}
       onSave={vi.fn()}
       onClose={() => {}}
-      extraActions={<button type="button" className="shrink-0 whitespace-nowrap">去集市筛选</button>}
+      leadingActions={<button type="button" className="shrink-0 whitespace-nowrap !px-1.5 !text-[11px]">撤回</button>}
+      extraActions={<button type="button" className="shrink-0 whitespace-nowrap !px-1.5 !text-[11px]">去集市筛选</button>}
     />,
   );
   const bar = screen.getByTestId('demand-editor-actions');
-  expect(bar.className).toContain('flex-wrap');
+  expect(bar.className).toContain('flex-nowrap');
   expect(bar.className).not.toContain('-ml-');
-  for (const name of ['去集市筛选', '取消', '保存调整', '+0条需求']) {
-    const button = screen.getByRole('button', { name });
+  for (const name of ['撤回', '去集市筛选', '+0条需求', '取消', '保存调整']) {
+    const button = within(bar).getByRole('button', { name });
     expect(button.className).toContain('whitespace-nowrap');
     expect(button.className).toContain('shrink-0');
   }

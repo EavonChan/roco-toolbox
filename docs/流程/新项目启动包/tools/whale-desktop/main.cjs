@@ -4,6 +4,7 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, shell } = 
 const path = require('path');
 const fs = require('fs');
 const usage = require('./usage.cjs');
+const historyArchive = require('./history.cjs');
 
 const WIN_W = 560;
 const WIN_H = 760;
@@ -420,6 +421,16 @@ ipcMain.handle('board:get', async (_event, opts) => {
     };
   } catch {
     return null;
+  }
+});
+
+ipcMain.handle('brief:open-history', async (_event, day) => {
+  try {
+    const filePath = await historyArchive.generateHistoryHtml(day);
+    await shell.openPath(filePath);
+    return { ok: true, path: filePath };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 });
 

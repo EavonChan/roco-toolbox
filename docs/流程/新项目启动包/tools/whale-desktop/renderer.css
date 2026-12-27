@@ -663,6 +663,115 @@ body {
   color: #7c8fb5;
 }
 
+.brief-kpi.clickable {
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.brief-kpi.clickable:hover {
+  border-color: #93b4f6;
+  background: #edf4ff;
+}
+
+.bf-hist-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.bf-hist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bf-hist-row {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e4ecf8;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bf-hist-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bf-hist-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bf-hist-day {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  color: #203170;
+  font-variant-numeric: tabular-nums;
+}
+
+.bf-hist-cnt {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: var(--fs-tag);
+  font-weight: 800;
+}
+
+.bf-hist-link {
+  flex: none;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: var(--fs-sub);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bf-hist-link:hover {
+  text-decoration: underline;
+  color: #1d4ed8;
+}
+
+.bf-hist-summary {
+  font-size: var(--fs-sub);
+  color: #64748b;
+  line-height: 1.38;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bf-hist-all-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px dashed #9db7eb;
+  background: #f4f8ff;
+  color: #203170;
+  font-family: inherit;
+  font-size: var(--fs-sub);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.bf-hist-all-btn:hover {
+  background: #e6f0ff;
+  border-color: #203170;
+}
+
 /* 星星（主控·总管）专属星光头卡 */
 .lead-card {
   border-radius: 15px;
@@ -1552,6 +1661,165 @@ body {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.b-notice-actions {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed #dce6fa;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.b-n-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #c7d6f2;
+  background: #f4f8ff;
+  color: #203170;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.b-n-btn:hover {
+  background: #e4eeff;
+  border-color: #203170;
+}
+
+.b-n-btn.primary {
+  background: #203170;
+  border-color: #203170;
+  color: #ffffff;
+}
+
+.b-n-btn.primary:hover {
+  background: #334ba3;
+}
+
+.b-n-btn.copied {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+.b-n-btn.close {
+  padding: 3px 8px;
+  color: #64748b;
+  background: #ffffff;
+}
+
+.b-n-btn.close:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+/* ================================================================== */
+/* 自适应漫画气泡模式（长回执 / 开工 / 搞定通知：不截断文字，自动撑开） */
+/* ================================================================== */
+.bubble-pop.adaptive-mode {
+  bottom: 92px;
+  right: 12px;
+  width: auto;
+  height: auto;
+  min-width: 268px;
+  max-width: 408px;
+  padding-bottom: 58px;
+}
+
+.stage.side-left .bubble-pop.adaptive-mode {
+  right: auto;
+  left: 12px;
+}
+
+.bubble-pop.adaptive-mode .bubble-tails {
+  top: auto;
+  bottom: 0;
+  left: auto;
+  right: 12px;
+  width: 220px;
+  height: 62px;
+}
+
+.stage.side-left .bubble-pop.adaptive-mode .bubble-tails {
+  right: auto;
+  left: 12px;
+}
+
+.bubble-pop.adaptive-mode .bubble-scene,
+.bubble-pop.adaptive-mode .bubble-card,
+.bubble-pop.adaptive-mode .bubble-face.bubble-front {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+}
+
+.bubble-pop.adaptive-mode .bubble-face.bubble-back,
+.bubble-pop.adaptive-mode .bubble-front .bubble-shape-svg {
+  display: none;
+}
+
+.bubble-pop.adaptive-mode .bubble-notice {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: auto;
+  max-width: 408px;
+  min-width: 268px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 13px 16px 11px;
+  background: #ffffff;
+  border: 3.5px solid #203170;
+  border-radius: 26px;
+  box-shadow: 0 10px 26px rgba(32, 49, 112, 0.16);
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: left;
+  align-items: stretch;
+}
+
+.bubble-pop.adaptive-mode .bubble-notice::-webkit-scrollbar {
+  width: 5px;
+}
+
+.bubble-pop.adaptive-mode .bubble-notice::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.bubble-pop.adaptive-mode .b-notice-head {
+  justify-content: flex-start;
+  margin-bottom: 6px;
+}
+
+.bubble-pop.adaptive-mode .b-notice-text {
+  font-size: 14px;
+  line-height: 1.45;
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  text-align: left;
+}
+
+.bubble-pop.adaptive-mode .b-notice-sub {
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #4b6199;
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  text-align: left;
 }
 
 .ws-pills { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 4px; }

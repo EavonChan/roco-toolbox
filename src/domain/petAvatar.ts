@@ -1,5 +1,10 @@
+import petIconOverrides from '../data/petIconOverrides.json';
+
 /** 腾讯官方素材 CDN（资源清单取自蛋神助手 1.2.8 的 official-resources manifest） */
 const OFFICIAL_CDN_ROOT = 'https://game.gtimg.cn/images/rocom/rocodata';
+
+/** 魔法书补录的新形态：官方 CDN 还没有图，普通头像优先用魔法书 icon，避免破图/白图。 */
+const iconOverrides: Record<string, string> = petIconOverrides;
 
 /** 头像档位：普通 / 异色（炫彩是游戏内染色，官方素材里没有单独的炫彩立绘） */
 export type PetAvatarVariant = 'normal' | 'shiny';
@@ -18,6 +23,10 @@ export function petAvatarUrl(
   variant: PetAvatarVariant = 'normal',
 ): string | null {
   if (gameId == null || !Number.isInteger(gameId) || gameId <= 0) return null;
+  if (variant === 'normal') {
+    const override = iconOverrides[String(gameId)];
+    if (override) return override;
+  }
   const file = variant === 'shiny' ? 'icon_yise.png' : 'icon.png';
   return `${OFFICIAL_CDN_ROOT}/jingling/${gameId}/${file}`;
 }

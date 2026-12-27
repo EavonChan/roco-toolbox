@@ -117,15 +117,116 @@ function eggGuideText(entry:EggGuideEntry):string {
   return `大块头 ${kg(entry.big)}–${kg(entry.max)}（${entry.ranges} 档）`;
 }
 
+const EGG_ART_RETRY_DELAYS_MS = [800, 2500] as const;
+const loadedSpecialUrls = new Set<string>();
+const specialUrlListeners = new Set<(url: string) => void>();
+
+function markSpecialEggUrlLoaded(url: string): void {
+  loadedSpecialUrls.add(url);
+  for (const listener of specialUrlListeners) listener(url);
+}
+
 export function EggArt({ eggGameId, name, size=43, kind='ordinary', itemConfId }: {
   eggGameId:number; name:string; size?:number; kind?:WorkflowEgg['kind']; itemConfId?:number;
 }) {
   const [failed,setFailed]=useState<string[]>([]);
-  useEffect(()=>{setFailed([]);},[eggGameId,kind,itemConfId]);
+  const retryTimersRef=useRef<Map<string,ReturnType<typeof setTimeout>[]>>(new Map());
+  const activeProbesRef=useRef<Map<HTMLImageElement,string>>(new Map());
+  const retriedUrlsRef=useRef<Set<string>>(new Set());
+
+  const clearRetryFor=(targetUrl:string)=>{
+    const timers=retryTimersRef.current.get(targetUrl);
+    if(timers){
+      for(const timer of timers)clearTimeout(timer);
+      retryTimersRef.current.delete(targetUrl);
+    }
+    for(const [probe,probeUrl] of activeProbesRef.current){
+      if(probeUrl===targetUrl){
+        probe.onload=null;
+        probe.onerror=null;
+        activeProbesRef.current.delete(probe);
+      }
+    }
+  };
+
+  const clearAllRetries=()=>{
+    for(const timers of retryTimersRef.current.values()){
+      for(const timer of timers)clearTimeout(timer);
+    }
+    retryTimersRef.current.clear();
+    for(const probe of activeProbesRef.current.keys()){
+      probe.onload=null;
+      probe.onerror=null;
+    }
+    activeProbesRef.current.clear();
+  };
+
+  useEffect(()=>{
+    setFailed([]);
+    retriedUrlsRef.current.clear();
+    return ()=>{clearAllRetries();};
+  },[eggGameId,kind,itemConfId]);
+
+  useEffect(()=>{
+    if(kind==='ordinary')return;
+    const onSpecialLoaded=(loadedUrl:string)=>{
+      clearRetryFor(loadedUrl);
+      setFailed(values=>values.includes(loadedUrl)&&loadedSpecialUrls.has(loadedUrl)
+        ? values.filter(value=>value!==loadedUrl)
+        : values);
+    };
+    specialUrlListeners.add(onSpecialLoaded);
+    return ()=>{specialUrlListeners.delete(onSpecialLoaded);};
+  },[kind]);
+
   const ordinary=(eggIconUrls as Record<string,string>)[eggGameId];
   const url=eggArtCandidates(kind,itemConfId,ordinary).find(value=>!failed.includes(value));
-  const fail=()=>{const current=url;if(current)setFailed(values=>values.includes(current)?values:[...values,current]);};
-  return url ? <img src={url} alt={name+'的蛋'} onError={fail} width={size} height={size} className="shrink-0 object-contain"/> : <span role="img" aria-label={name+'的蛋（暂无图片）'} style={{width:size,height:size}} className="inline-flex shrink-0 items-center justify-center text-[10px] text-slate-400">暂无蛋图</span>;
+  const isSpecialUrl=(value:string)=>kind!=='ordinary'&&value!==ordinary;
+
+  const scheduleSpecialRetry=(targetUrl:string)=>{
+    if(typeof Image==='undefined')return;
+    if(retriedUrlsRef.current.has(targetUrl)||retryTimersRef.current.has(targetUrl))return;
+    retriedUrlsRef.current.add(targetUrl);
+    const timers:ReturnType<typeof setTimeout>[]=[];
+    const runProbe=(attemptIndex:number)=>{
+      const probe=new Image();
+      activeProbesRef.current.set(probe,targetUrl);
+      probe.referrerPolicy='no-referrer';
+      probe.onload=()=>{
+        activeProbesRef.current.delete(probe);
+        clearRetryFor(targetUrl);
+        markSpecialEggUrlLoaded(targetUrl);
+      };
+      probe.onerror=()=>{
+        activeProbesRef.current.delete(probe);
+        if(attemptIndex===EGG_ART_RETRY_DELAYS_MS.length-1){
+          retryTimersRef.current.delete(targetUrl);
+        }
+      };
+      probe.src=targetUrl;
+    };
+    for(let i=0;i<EGG_ART_RETRY_DELAYS_MS.length;i+=1){
+      timers.push(setTimeout(()=>runProbe(i),EGG_ART_RETRY_DELAYS_MS[i]));
+    }
+    retryTimersRef.current.set(targetUrl,timers);
+  };
+
+  const handleLoad=()=>{
+    const current=url;
+    if(!current||!isSpecialUrl(current))return;
+    retriedUrlsRef.current.delete(current);
+    clearRetryFor(current);
+    markSpecialEggUrlLoaded(current);
+  };
+
+  const fail=()=>{
+    const current=url;
+    if(!current)return;
+    setFailed(values=>values.includes(current)?values:[...values,current]);
+    if(isSpecialUrl(current))scheduleSpecialRetry(current);
+  };
+
+  return url ? <img src={url} alt={name+'的蛋'} loading="lazy" decoding="async" referrerPolicy="no-referrer" onLoad={handleLoad} onError={fail} width={size} height={size} className="shrink-0 object-contain"/> : <span role="img" aria-label={name+'的蛋（暂无图片）'} style={{width:size,height:size}} className="inline-flex shrink-0 items-center justify-center text-[10px] text-slate-400">暂无蛋图</span>;
 }
 export function EggMedals({body,voice}:{body:string;voice:string}) {
   return <span className="inline-flex items-center justify-center gap-0.5">{[[body,bodyMedalIconByLabel(body)],[voice,voiceMedalIconByLabel(voice)]].map(([label,src],i)=>src?<img key={i} src={src} alt={label??''} className="size-4 object-contain"/>:null)}</span>;

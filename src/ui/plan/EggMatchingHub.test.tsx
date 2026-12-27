@@ -59,14 +59,44 @@ test('uses approved hub levels and species names, with stock as a utility entry'
   expect(screen.getByRole('button', { name: '撤回' })).toBeTruthy();
   expect(screen.queryByText('去旧需求中心')).toBeNull();
   expect(screen.getAllByRole('img',{name:'大块头'}).length).toBeGreaterThan(1);
+  const detailCard = screen.getByTestId('demand-detail-card');
+  expect(detailCard.className).not.toContain('w-[95px]');
   const actionsBar = screen.getByTestId('demand-editor-actions');
-  expect(actionsBar.className).toContain('flex-wrap');
+  expect(actionsBar.className).toContain('flex-nowrap');
   expect(actionsBar.className).not.toContain('-ml-');
-  for (const label of ['撤回', '去集市筛选', '取消', '保存调整']) {
-    const button = screen.getByRole('button', { name: label });
+  for (const label of ['撤回', '去集市筛选', '+2条需求', '取消', '保存调整']) {
+    const button = within(actionsBar).getByRole('button', { name: label });
     expect(button.className).toContain('whitespace-nowrap');
     expect(button.className).toContain('shrink-0');
   }
+});
+
+test('发布想收物种列表剔除不可孵蛋精灵（如银月狼王 / 迪莫），仅保留可孵基础物种并两列排布', () => {
+  render(
+    <EggMatchingHub
+      {...props}
+      species={[
+        { gameId: 3227, eggGameId: 3227, name: '菊花梨', key: '3227', number: '001', eggGroups: [2] },
+        { gameId: 3103, eggGameId: 3103, name: '布是石', key: '3103', number: '027', eggGroups: [11, 2] },
+        { gameId: 3999, eggGameId: 3103, name: '布是皇', key: '3999', number: '029', eggGroups: [11, 2] },
+        { gameId: 4001, eggGameId: null, name: '银月狼王', key: '4001', number: '901', eggGroups: [1] },
+        { gameId: 4002, eggGameId: 4002, name: '迪莫', key: '4002', number: '902', eggGroups: [1] },
+      ]}
+    />,
+  );
+  fireEvent.click(screen.getByTestId('egg-hub-publish-demand'));
+  const options = screen.getByTestId('demand-species-options');
+  expect(options.className).toContain('grid-cols-2');
+  expect(within(options).getByTestId('demand-species-option-3227')).toBeTruthy();
+  expect(within(options).getByTestId('demand-species-option-3103')).toBeTruthy();
+  expect(within(options).queryByTestId('demand-species-option-3999')).toBeNull();
+  expect(within(options).queryByTestId('demand-species-option-4001')).toBeNull();
+  expect(within(options).queryByTestId('demand-species-option-4002')).toBeNull();
+  expect(within(options).queryByText('银月狼王')).toBeNull();
+  expect(within(options).queryByText('迪莫')).toBeNull();
+  const medals = screen.getByTestId('demand-editor-medals');
+  expect(within(medals).getByTestId('demand-editor-body')).toBeTruthy();
+  expect(within(medals).getByTestId('demand-editor-voice')).toBeTruthy();
 });
 
 test('EC1d：主列表空态只剩「去计划添加」按钮，点它调用 onGoPlan', () => {

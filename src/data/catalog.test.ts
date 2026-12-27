@@ -44,6 +44,10 @@ describe('图鉴数据', () => {
       '火花',
       '焰火',
       '火神',
+      '叶冕魔力猫',
+      '圣水守护',
+      '烈火战神',
+      '武斗酷猫',
     ]);
     const base = species.find((entry) => entry.name === '云梦豚');
     expect(base?.maleCapable).toBe(true);
