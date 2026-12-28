@@ -35,7 +35,6 @@ import {
   type PokedexSortDirection,
   type PokedexSortKey,
 } from '../domain/pokedex';
-import type { NavigationIntent } from './navigation';
 import { EggGroupTile } from './primitives/EggGroupTile';
 import { FilterAccordion } from './FilterAccordion';
 import { PetAvatar } from './PetAvatar';
@@ -49,7 +48,6 @@ import { getMyPetsCardLabel } from './myPetsFilterStore';
 
 export interface PokedexProps {
   onDetailChange?: (open: boolean) => void;
-  onNavigate: (intent: NavigationIntent) => void;
 }
 
 /** 首屏卡片数；滚到底部哨兵进入预加载区后每次再露出 48 张。 */
@@ -506,37 +504,39 @@ function PokedexSkillsPanel({ speciesKey }: { speciesKey: string }) {
                     key={`${skill.group}-${skill.id}-${skill.blood ?? ''}-${skill.level ?? ''}-${index}`}
                     data-testid={`pokedex-skill-${skill.id}`}
                     data-skill-group={skill.group}
-                    className="skill pokedex-skill-card min-w-0 rounded-lg border border-slate-100 bg-slate-50/70 p-2.5"
+                    className="skill pokedex-skill-card min-w-0"
                   >
-                    <div className="flex items-start gap-2">
+                    <div className="pokedex-skill-head">
                       <SkillIcon
                         key={skill.id}
                         file={skill.icon}
                         name={skill.name}
                         category={skill.category}
                         testId={`pokedex-skill-icon-${skill.id}`}
-                        className="h-10 w-10 rounded-xl"
+                        className="pokedex-skill-icon h-10 w-10 rounded-xl"
                       />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <strong className="text-sm font-semibold text-slate-800">{skill.name}</strong>
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-slate-500">
+                      <div className="pokedex-skill-meta min-w-0 flex-1">
+                        <div className="pokedex-skill-title-row">
+                          <strong className="pokedex-skill-name text-sm font-semibold text-slate-800">
+                            {skill.name}
+                          </strong>
                           {skill.element ? (
                             <span
                               data-testid={`pokedex-skill-element-${skill.id}`}
-                              className="inline-flex items-center gap-0.5 rounded bg-emerald-50 py-0.5 pl-0.5 pr-1.5 text-emerald-700"
+                              className="pokedex-skill-pill pokedex-skill-element inline-flex items-center gap-0.5 rounded-md bg-emerald-50 py-0.5 pl-1 pr-1.5 text-emerald-700"
                             >
                               <PokedexTypeIcon type={skill.element} />
                               <span>{skill.element}</span>
                             </span>
                           ) : null}
-                          <span>{skillSourceLine(skill)}</span>
+                          <span className="pokedex-skill-pill pokedex-skill-source inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-500">
+                            {skillSourceLine(skill)}
+                          </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-meta">
+                        <div className="pokedex-skill-stats">
                           <span
                             data-testid={`pokedex-skill-category-${skill.id}`}
-                            className="inline-flex shrink-0 items-center gap-1 text-meta text-slate-500"
+                            className="inline-flex shrink-0 items-center gap-1 text-slate-600"
                           >
                             <SkillIcon
                               key={`${skill.id}-category`}
@@ -549,14 +549,14 @@ function PokedexSkillsPanel({ speciesKey }: { speciesKey: string }) {
                             <span>{skill.category}</span>
                           </span>
                           {skill.power !== null ? (
-                            <span className="inline-flex items-center gap-0.5">
+                            <span className="inline-flex items-center gap-0.5 text-slate-500">
                               威力 <strong className="font-semibold text-slate-700">{skill.power}</strong>
                             </span>
                           ) : null}
                           {skill.energy !== null ? (
                             <span
                               data-testid={`pokedex-skill-energy-${skill.id}`}
-                              className="inline-flex items-center gap-0.5"
+                              className="inline-flex items-center gap-0.5 text-slate-500"
                             >
                               <SkillIcon
                                 key={`${skill.id}-energy`}
@@ -572,9 +572,9 @@ function PokedexSkillsPanel({ speciesKey }: { speciesKey: string }) {
                             </span>
                           ) : null}
                         </div>
-                        <p className="mt-1 text-meta leading-5 text-slate-600">{skill.desc}</p>
                       </div>
                     </div>
+                    <p className="pokedex-skill-desc text-meta text-slate-600">{skill.desc}</p>
                   </li>
                 ))}
               </ul>
@@ -592,22 +592,6 @@ function PokedexSkillsPanel({ speciesKey }: { speciesKey: string }) {
   );
 }
 
-function EggWeightCheck({ range }: {range: NonNullable<PokedexEntry['eggSize']>}) {
-  const [weight, setWeight] = useState('');
-  const grams = Math.round(Number(weight) * 1000);
-  const result = !weight ? '' : !/^\d+(\.\d{1,3})?$/.test(weight) ? '请输入至多三位小数'
-    : grams < range.min || grams > range.max ? '超出范围'
-    : grams <= range.miniMax ? '小不点'
-    : grams >= range.hugeMin ? '大块头' : '普通区间';
-  return (
-    <div className="row">
-      <label>蛋重 <input data-testid="kg" inputMode="decimal" placeholder="输入重量"
-        value={weight} onChange={event => setWeight(event.target.value)} /> kg</label>
-      <strong data-testid="tier" aria-live="polite">{result}</strong>
-    </div>
-  );
-}
-
 const STAT_COLORS = ['#ec937d','#f2ae54','#65bd96','#9282df','#64a6e4','#34b6be'];
 
 function PokedexDetail({
@@ -617,7 +601,6 @@ function PokedexDetail({
   entry,
   ownedPets,
   onBack,
-  onNavigate,
 }: {
   entry: PokedexEntry;
   results: PokedexEntry[];
@@ -625,7 +608,6 @@ function PokedexDetail({
   onSelect: (key: string) => void;
   ownedPets: OwnedPet[];
   onBack: () => void;
-  onNavigate: (intent: NavigationIntent) => void;
 }) {
   const position = results.indexOf(entry);
   const forms = POKEDEX_ENTRIES.filter(other => other.number === entry.number);
@@ -800,7 +782,6 @@ function PokedexDetail({
                     )}
                   </div>
                 </div>
-                {eggSize && <EggWeightCheck key={entry.key} range={eggSize} />}
               </DetailSection>
 
               <section
@@ -845,25 +826,6 @@ function PokedexDetail({
                   </p>
                 )}
               </section>
-
-              <section className="pokedex-detail-actions pair">
-                <button
-                  type="button"
-                  data-testid="pokedex-go-nest"
-                  onClick={() => onNavigate({ type: 'tab', page: 'dashboard' })}
-                  className="primary min-h-[44px] rounded-xl bg-emerald-500 px-3 text-sm font-medium text-white shadow-sm"
-                >
-                  去配窝
-                </button>
-                <button
-                  type="button"
-                  data-testid="pokedex-go-groups"
-                  onClick={() => onNavigate({ type: 'tab', page: 'groups' })}
-                  className="min-h-[44px] rounded-xl border border-emerald-500 bg-white px-3 text-sm font-medium text-emerald-700 shadow-sm"
-                >
-                  看能换什么
-                </button>
-              </section>
             </>
           ) : (
             <PokedexSkillsPanel key={entry.key} speciesKey={entry.key} />
@@ -877,7 +839,7 @@ function PokedexDetail({
 }
 
 /** 收集 · 图鉴：685 个形态的搜索 / 常驻筛选 / 详情。 */
-export function Pokedex({ onNavigate, onDetailChange }: PokedexProps) {
+export function Pokedex({ onDetailChange }: PokedexProps) {
   const { owned } = useOwnedPets();
   const { excluded } = useAccountFilter();
   const [expanded, setExpanded] = useState(false);
@@ -1332,7 +1294,6 @@ export function Pokedex({ onNavigate, onDetailChange }: PokedexProps) {
             entry={selectedEntry}
             ownedPets={selectedOwnedPets}
             onBack={() => setSelectedKey(null)}
-            onNavigate={onNavigate}
           />
         </div>
       ) : showRail ? (

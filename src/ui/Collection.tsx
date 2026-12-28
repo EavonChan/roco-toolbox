@@ -483,7 +483,7 @@ export function Collection({
           )}
         </>
       ) : location.kind === 'pokedex' ? (
-        <Suspense fallback={<div className="panel-loading">加载图鉴中…</div>}><Pokedex onNavigate={onNavigate} onDetailChange={setPokedexDetail} /></Suspense>
+        <Suspense fallback={<div className="panel-loading">加载图鉴中…</div>}><Pokedex onDetailChange={setPokedexDetail} /></Suspense>
       ) : (
         <>
           <MyPets
