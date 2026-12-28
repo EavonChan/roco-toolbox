@@ -2284,6 +2284,7 @@ body:has(main[data-testid='dashboard-page']) {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+.roco-page-stage[data-transitioning='true'] { overflow-x: clip; }
 .roco-page-in { animation: roco-page-in var(--mo-tab) ease-out backwards; }
 .roco-page-in[data-nav-dir='forward'] { animation-name: roco-page-in-forward; }
 .roco-page-in[data-nav-dir='backward'] { animation-name: roco-page-in-backward; }
