@@ -94,9 +94,7 @@ function pet(partial: Partial<OwnedPet>): OwnedPet {
 }
 
 function setup() {
-  const onNavigate = vi.fn();
-  render(<Pokedex onNavigate={onNavigate} />);
-  return { onNavigate };
+  render(<Pokedex />);
 }
 
 const search = () => screen.getByTestId('pokedex-search');
@@ -637,11 +635,10 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
   });
   test('S1-8 详情页：精灵页展示当前精灵数据，我的精灵在蛋数据下方；技能页展示特性与技能及对应图标', async () => {
     hoisted.owned = [pet({ form: '本来的样子' })];
-    const { onNavigate } = setup();
+    setup();
     fireEvent.click(card('pet_000001'));
     const detail = screen.getByTestId('pokedex-detail');
     expect(screen.queryByTestId('pokedex-list')).toBeNull();
-    expect(onNavigate).not.toHaveBeenCalled();
 
     const tag = (id: string) => within(detail).getByTestId(id);
     expect(detail).toHaveTextContent('喵喵');
@@ -876,20 +873,19 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
     expect(ownedCards).toHaveLength(1);
     expect(within(ownedCards[0]).getByTestId('pet-card-name')).toHaveTextContent('喵喵');
 
-    // 动作按钮存在
-    expect(tag('pokedex-go-nest')).toHaveTextContent('去配窝');
-    expect(tag('pokedex-go-groups')).toHaveTextContent('看能换什么');
+    // 底部跨页跳离按钮已移除
+    expect(within(detail).queryByTestId('pokedex-go-nest')).toBeNull();
+    expect(within(detail).queryByTestId('pokedex-go-groups')).toBeNull();
 
-    // 精灵页主栏顺序：当前精灵身份 → 种族值 → 蛋数据（繁殖）→ 我的精灵 → 动作按钮
+    // 精灵页主栏顺序：当前精灵身份 → 种族值 → 蛋数据（繁殖）→ 我的精灵
     const main = tag('pokedex-detail-main');
     const identity = detailGrid.querySelector<HTMLElement>('.pokedex-detail-identity');
     const breedingNode = tag('pokedex-egg-size').closest('section');
-    const actions = tag('pokedex-go-nest').closest('section');
     expect(detailGrid).toContainElement(identity);
     expect(main).toContainElement(statsSection);
-    for (const [index, child] of [identity, statsSection, breedingNode, petsPanel, actions].entries()) {
+    for (const [index, child] of [identity, statsSection, breedingNode, petsPanel].entries()) {
       expect(child).toBeInTheDocument();
-      const next = [statsSection, breedingNode, petsPanel, actions][index];
+      const next = [statsSection, breedingNode, petsPanel][index];
       if (next) expect(child!.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
 
@@ -921,8 +917,12 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
         .map((button) => button.textContent?.trim()),
     ).toEqual(['全部 52', '自学 16', '技能石 18', '血脉 18']);
 
-    // 首个技能：图标、系别图标、分类图标、能耗图标、威力与描述齐全
+    // 首个技能：图标、系别图标、分类图标、能耗图标、威力与描述齐全；头部与全宽描述分层排布
     const firstSkill = within(skillsPanel).getByTestId('pokedex-skill-skill_000247');
+    expect(firstSkill.querySelector('.pokedex-skill-head')).toBeTruthy();
+    expect(firstSkill.querySelector(':scope > .pokedex-skill-desc')).toHaveTextContent(
+      '造成物伤，自己回复1能量。',
+    );
     expect(firstSkill).toHaveAttribute('data-skill-group', 'native');
     expect(firstSkill).toHaveTextContent('抓挠');
     expect(firstSkill).toHaveTextContent('物攻');
@@ -1186,14 +1186,13 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
     expect(screen.queryByTestId('pokedex-ecology-owned-pets')).toBeNull();
   });
 
-  test('S1-9 详情动作：去配窝 → dashboard；看能换什么 → groups', () => {
-    const { onNavigate } = setup();
+  test('S1-9 详情页不再展示底部「去配窝 / 看能换什么」跨页跳转按钮', () => {
+    setup();
     fireEvent.click(card('pet_000004'));
-    fireEvent.click(screen.getByTestId('pokedex-go-nest'));
-    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'tab', page: 'dashboard' });
-    fireEvent.click(screen.getByTestId('pokedex-go-groups'));
-    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'tab', page: 'groups' });
-    expect(onNavigate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('pokedex-go-nest')).toBeNull();
+    expect(screen.queryByTestId('pokedex-go-groups')).toBeNull();
+    expect(screen.queryByRole('button', { name: '去配窝' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '看能换什么' })).toBeNull();
   });
 
   test('S1-10 懒加载分页：48 起步，哨兵每次触发 +48，直到 685 全部可见且无重复', () => {
@@ -1257,7 +1256,8 @@ describe('S1 有数据：拥有状态 / 搜索 / 筛选 / 详情 / 分页', () =
     expect(within(detail).getByTestId('pokedex-pets-empty')).toHaveTextContent('背包里还没有这条进化链的精灵');
     expect(within(detail).getByTestId('pokedex-gender-ratio')).not.toHaveTextContent('暂无收录');
     expect(within(detail).getByTestId('pokedex-egg-groups')).not.toHaveTextContent('暂无收录');
-    expect(within(detail).getByTestId('pokedex-go-nest')).toBeTruthy();
+    expect(within(detail).queryByTestId('pokedex-go-nest')).toBeNull();
+    expect(within(detail).queryByTestId('pokedex-go-groups')).toBeNull();
     // 切到技能页签：真实特性/技能与种族值共存，精灵面板隐藏
     const petsTab = within(detail).getByTestId('pokedex-detail-tab-pets');
     const skillsTab = within(detail).getByTestId('pokedex-detail-tab-skills');
@@ -1700,7 +1700,7 @@ describe('筛选区瓦片（系别带图标去系字 / 蛋组 / 性格复用）'
     expect(screen.getByTestId('pokedex-load-sentinel')).toHaveAttribute('data-remaining', '637');
   });
   test('S1-17 详情返回后：两枚瓦片摘要与浮窗选项选中态保持', () => {
-    const { onNavigate } = setup();
+    setup();
     const entry = POKEDEX_ENTRIES.find((e) => e.key === 'pet_000001')!;
     const eggGroupId = entry.eggGroups[0];
     const groupName = POKEDEX_EGG_GROUPS.find((g) => g.id === eggGroupId)!.name;
@@ -1738,7 +1738,6 @@ describe('筛选区瓦片（系别带图标去系字 / 蛋组 / 性格复用）'
     expect(cards().map((el) => el.getAttribute('data-testid'))).toEqual(
       expected.map((e) => `pokedex-card-${e.key}`),
     );
-    expect(onNavigate).not.toHaveBeenCalled();
   });
   test('S1-18 浮窗点外关闭：系别 / 蛋组', async () => {
     setup();
@@ -2205,7 +2204,7 @@ describe('反向断言', () => {
   });
 
   test('反向-4 打开详情再返回：搜索词、系别筛选、阶数筛选、分页位置全部保留', () => {
-    const { onNavigate } = setup();
+    setup();
     triggerLazyLoad();
     expect(cards()).toHaveLength(96);
 
@@ -2243,7 +2242,6 @@ describe('反向断言', () => {
     expect(screen.queryByTestId('pokedex-egg-option-all')).toBeNull();
     expect(screen.getByTestId('pokedex-egg-options')).toBeTruthy();
     expect(cardKeys()).toEqual(expected.map((entry) => entry.key));
-    expect(onNavigate).not.toHaveBeenCalled();
   });
 });
 
@@ -2626,14 +2624,17 @@ describe('T-20261227-05 图鉴确认稿', () => {
       expect(card(entry.key)).toHaveTextContent(new RegExp('速度\\s*' + entry.stats!.spe));
     }
   });
-  test('喵喵蛋重判定包含端点且越界单独标注', () => {
+  test('孵蛋资料不再渲染蛋重输入判定区，保留蛋图与小不点/大块头区间', () => {
     setup();
     fireEvent.click(card('pet_000001'));
-    const kg = screen.getByTestId('kg');
-    for (const [value, result] of [['1.267','小不点'], ['1.840','大块头'], ['1.500','普通区间'], ['1.841','超出范围']]) {
-      fireEvent.change(kg, {target:{value}});
-      expect(screen.getByTestId('tier')).toHaveTextContent(result);
-    }
+    expect(screen.queryByTestId('kg')).toBeNull();
+    expect(screen.queryByTestId('tier')).toBeNull();
+    expect(screen.getByTestId('pokedex-egg-size-icon')).toBeInTheDocument();
+    expect(screen.getByTestId('pokedex-egg-recommended-natures')).toHaveTextContent('急躁');
+    expect(screen.getByTestId('pokedex-egg-groups')).toHaveTextContent('动物组、拟人组');
+    expect(screen.getByTestId('pokedex-gender-ratio')).toHaveTextContent('公 50% · 母 50%');
+    expect(screen.getByTestId('pokedex-egg-size-mini')).toHaveTextContent('1.267 ~ 1.278 kg');
+    expect(screen.getByTestId('pokedex-egg-size-huge')).toHaveTextContent('1.829 ~ 1.840 kg');
   });
   test('形态与前后切换，技能页保留身份、按来源与效果检索', async () => {
     setup();

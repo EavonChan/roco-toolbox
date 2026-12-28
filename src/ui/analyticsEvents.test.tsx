@@ -191,7 +191,7 @@ describe('功能级使用埋点（12 事件 + 2 漏报修复）', () => {
   });
 
   test('图鉴点开详情上报 pokedex_detail_open { number }', () => {
-    render(<Pokedex onNavigate={vi.fn()} />);
+    render(<Pokedex />);
     const cards = screen.getAllByTestId(/^pokedex-card-/);
     fireEvent.click(cards[0]!);
     expect(trackSpy).toHaveBeenCalledWith(

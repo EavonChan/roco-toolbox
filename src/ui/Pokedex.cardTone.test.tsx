@@ -8,7 +8,7 @@ vi.mock('./accountFilterStore', () => ({ useAccountFilter: () => ({ excluded: ne
 afterEach(cleanup);
 
 test('only collected forms use full-card tone without a checkmark', () => {
-  render(<Pokedex onNavigate={() => {}} />);
+  render(<Pokedex />);
   const card = screen.getByTestId('pokedex-card-pet_000001');
   expect(card.textContent).not.toContain('✓');
   expect(card).toHaveAttribute('data-owned','true');

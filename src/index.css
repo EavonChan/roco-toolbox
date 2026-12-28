@@ -5796,7 +5796,7 @@ main.dex {
   box-shadow: var(--dex-cast);
   min-width: 0;
 }
-.dex :is(.bar button, .panel button, .tags button, .forms button, .content > .pair button, input, select) {
+.dex :is(.bar button, .panel button, .tags button, .forms button, input, select) {
   border-radius: 10px;
   border: 1px solid var(--dex-line);
   min-width: 0;
@@ -6082,25 +6082,79 @@ main.dex {
 .dex .stat b { text-align: right; }
 .dex .stat div, .dex .stat i { display: block; height: 8px; border-radius: 8px; background: var(--dex-mist); }
 .dex .breed > * + * { margin-top: 10px; }
-.dex .breed input { width: 95px; }
 .dex .breed .pokedex-egg-size-tier { min-height: 44px; }
-.dex .breed .row { flex-wrap: wrap; }
 .dex .breed [data-testid="pokedex-egg-size-icon"] { width: 24%; height: auto; max-width: 105px; }
 .dex .breed [data-testid="pokedex-breeding-meta"] > span { white-space: normal; }
 .dex .breed [data-testid$="-range"] { white-space: normal; overflow-wrap: anywhere; }
-.dex .content > .pair button { flex: 1; min-height: 42px; }
-.dex .content > .pair :is(.primary, [data-testid="pokedex-go-nest"]) { color: var(--dex-paper); background: var(--dex-green); border-color: var(--dex-green); }
 .dex .pokedex-skill-list { gap: 0; }
-.dex .pokedex-skill-card { padding: 12px 0; border-width: 1px 0 0; border-radius: 0; border-color: var(--dex-line); background: transparent; }
+.dex .pokedex-skill-card {
+  padding: 9px 0;
+  border-top: 1px solid var(--dex-line);
+  border-radius: 0;
+  background: transparent;
+}
+.dex .pokedex-skill-card:first-child { padding-top: 6px; border-top: 0; }
+.dex .pokedex-skill-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dex .pokedex-skill-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+.dex .pokedex-skill-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.dex .pokedex-skill-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.dex .pokedex-skill-name {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+.dex .pokedex-skill-pill {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.dex .pokedex-skill-element .pokedex-type-icon {
+  width: 14px;
+  height: 14px;
+}
+.dex .pokedex-skill-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
 /* 类别与能耗素材用白色线稿，底色固定，避免浅色画风下丢失轮廓。 */
 .dex .skill img:is([data-testid^="pokedex-skill-category-icon-"], [data-testid^="pokedex-skill-energy-icon-"]) {
   background-color: #41556b;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1rem;
+  height: 1rem;
   padding: 2px;
   border-radius: 50%;
 }
-.dex .pokedex-skill-card p { line-height: 1.7; font-size: 0.8125rem; }
+.dex .pokedex-skill-desc {
+  margin-top: 6px;
+  line-height: 1.55;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
 .dex [data-testid="pokedex-skill-groups"] { gap: 3px; margin-block: 7px; }
 .dex [data-testid="pokedex-skill-groups"] > button { padding: 4px 2px; min-height: 33px; flex: 1; white-space: nowrap; border-radius: 9px; }
 .dex [data-testid="pokedex-skill-groups"] > [aria-pressed="true"] { background: var(--dex-tint); color: var(--dex-green); border-color: rgb(var(--p-emerald-200)); box-shadow: none; }
@@ -6121,6 +6175,13 @@ main.dex {
   .dex .mini { padding: 11px; }
   .dex .summary h2 { font-size: 1.4375rem; }
   .dex :is(.identity, .content > section:not(.pair), .pokedex-detail-skills > section) { padding: 18px; }
+  .dex .pokedex-skill-meta {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
 }
 @container pokedex (max-width: 350px) {
   .dex .mini :is(.pokedex-card-no, small) { font-size: 10px; }

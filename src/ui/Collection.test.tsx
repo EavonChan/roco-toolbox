@@ -76,13 +76,7 @@ vi.mock('./useOwnedPets', () => ({
   useOwnedPets: () => ({ owned: [], all: [], accounts: ['账号甲', '账号乙'] }),
 }));
 vi.mock('./Pokedex', () => ({
-  Pokedex: ({ onNavigate }: { onNavigate: (intent: unknown) => void }) => (
-    <div data-testid="stub-pokedex">
-      <button type="button" onClick={() => onNavigate({ type: 'tab', page: 'dashboard' })}>
-        图鉴去配窝
-      </button>
-    </div>
-  ),
+  Pokedex: () => <div data-testid="stub-pokedex" />,
 }));
 
 const originalMatchMedia = window.matchMedia;
@@ -231,7 +225,7 @@ describe('Collection（收集）', () => {
     });
   });
 
-  test('图鉴视图：顶部图鉴卡高亮，渲染 Pokedex 并把导航意图透传出去', async () => {
+  test('图鉴视图：顶部图鉴卡高亮，渲染 Pokedex 且不渲染其他子视图', async () => {
     const onNavigate = vi.fn();
     render(<Collection location={{ kind: 'pokedex' }} onNavigate={onNavigate} />);
     const pokedexTab = screen.getByTestId('collection-kind-pokedex');
@@ -242,9 +236,6 @@ describe('Collection（收集）', () => {
     expect(screen.queryByTestId('stub-mother-view')).toBeNull();
     expect(screen.queryByTestId('stub-mypets')).toBeNull();
     expect(screen.getByTestId('collection-kinds').children[0]).toBe(screen.getByTestId('account-filter'));
-
-    fireEvent.click(screen.getByRole('button', { name: '图鉴去配窝' }));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'tab', page: 'dashboard' });
   });
 
   test('仿真背包收起筛选只隐藏筛选栏，仿真页和顶部 / 分页保留', () => {
