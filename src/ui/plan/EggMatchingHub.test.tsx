@@ -128,7 +128,7 @@ test('EC1d：主列表空态只剩「去计划添加」按钮，点它调用 onG
   }
 });
 
-test('换蛋页「赐福」入口：点击后显示赐福公共池，不再显示计划收集内容', async () => {
+test('换蛋页「赐福」入口：点击后显示赐福，不再显示计划收集内容', async () => {
   render(<EggMatchingHub {...props} />);
   fireEvent.click(screen.getByTestId('egg-hub-tab-blessing'));
   expect(await screen.findByTestId('blessing-pane')).toBeTruthy();

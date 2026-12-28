@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { asD1, openSqliteDatabase, type SqliteDatabase } from './testing/sqliteD1';
-import { handleBlessings } from './blessings';
+import { BLESSING_EXCLUDED_SPECIES, handleBlessings } from './blessings';
 import { sha256Hex, type Env } from './util';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -115,7 +115,7 @@ describe('blessings migration / schema', () => {
   });
 });
 
-describe('GET /api/blessings：公共池浏览', () => {
+describe('GET /api/blessings：赐福列表浏览', () => {
   let ctx: TestDb;
   beforeEach(async () => { ctx = await openDb(); });
 
@@ -173,12 +173,18 @@ describe('POST /api/blessings：发布', () => {
     expect(countRows(ctx.db)).toBe(0);
   });
 
-  test('传说精灵 / 通行证精灵整条链拒绝写入', async () => {
+  test('传说 / 通行证 / 典藏等不能生蛋的特殊精灵整条链拒绝写入', async () => {
+    expect(BLESSING_EXCLUDED_SPECIES.size).toBe(60);
     for (const species of [
       { speciesId: 3397, speciesName: '圣羽翼王' }, // 传说：里奥 → 灵羽勇士 → 圣羽翼王
       { speciesId: 3180, speciesName: '小帕尔' }, // 传说：小帕尔 → 帕尔萨斯 → 龙息帕尔
       { speciesId: 3246, speciesName: '绒仙子' }, // 通行证：绒绒 → 小绒茧 → 绒仙子
       { speciesId: 3719, speciesName: '离心舞者' }, // 通行证：足尖元件 → 离心舞者
+      { speciesId: 3004, speciesName: '迪莫' }, // 典藏：迪莫 → 圣光迪莫
+      { speciesId: 5028, speciesName: '圣水迪莫' }, // 典藏：迪莫系
+      { speciesId: 3620, speciesName: '学院呱呱' }, // 特殊：学院呱呱
+      { speciesId: 3168, speciesName: '阿布' }, // 典藏：阿布 → 超能阿布
+      { speciesId: 5068, speciesName: '超能阿布' }, // 典藏：阿布系
     ]) {
       const res = await call(ctx.env, 'POST', '/api/blessings', {
         token: TOKEN_A,

@@ -7,10 +7,13 @@ import {
   blessablePetsOf,
   blessingCostOf,
   blessingNatureOptions,
+  blessingSpeciesOptionLabel,
   blessingSpeciesOptions,
   filterBlessings,
   formatBlessingBonuses,
   isBlessExcluded,
+  searchBlessingSpecies,
+  speciesHasShiny,
   toBlessingPublishInput,
   type BlessingItem,
 } from './blessing';
@@ -69,24 +72,36 @@ describe('赐福消耗与目标（异色 3 个 / 普通 1 个）', () => {
   });
 });
 
-describe('传说精灵 / 通行证精灵排除（整条进化链）', () => {
-  test('传说链与通行证链全部排除，普通精灵不排除', () => {
-    expect(BLESSING_EXCLUDED_SPECIES.size).toBe(41);
-    // 传说：圣羽翼王 / 里奥 / 小帕尔 / 龙息帕尔 / 凡雀 / 加益 / 黑化加尔
-    for (const id of [3397, 3395, 3180, 3182, 3392, 3231, 3233]) expect(isBlessExcluded(id)).toBe(true);
-    // 通行证：绒仙子 / 绒绒 / 离心舞者 / 足尖元件 / 疾光千兽 / 犀角鸟
-    for (const id of [3246, 3244, 3719, 3718, 3311, 3309]) expect(isBlessExcluded(id)).toBe(true);
-    // 普通：月牙雪熊 / 可爱猿 / 帽兜娃娃
-    for (const id of [3457, 3083, 3122]) expect(isBlessExcluded(id)).toBe(false);
+describe('不能生蛋的特殊精灵排除：传说 / 通行证 / 典藏（整条进化链）', () => {
+  test('传说链、通行证链、迪莫/呱呱/阿布等收藏精灵全部排除，普通精灵不排除', () => {
+    expect(BLESSING_EXCLUDED_SPECIES.size).toBe(60);
+    // 传说：圣羽翼王 / 里奥 / 小帕尔 / 龙息帕尔 / 凡雀 / 加益 / 加尔 / 黑化加尔
+    for (const id of [3397, 3395, 3180, 3182, 3392, 3231, 3232, 3233]) expect(isBlessExcluded(id)).toBe(true);
+    // 通行证：绒仙子 / 绒绒 / 离心舞者 / 足尖元件 / 疾光千兽 / 犀角鸟 / 辉光幕机
+    for (const id of [3246, 3244, 3719, 3718, 3311, 3309, 3734]) expect(isBlessExcluded(id)).toBe(true);
+    // 典藏/特殊：迪莫系 / 学院呱呱 / 阿布系 / 冥古龙 / 琉璃君主
+    for (const id of [3004, 5025, 5028, 3620, 3168, 5068, 3798, 5066]) expect(isBlessExcluded(id)).toBe(true);
+    // 普通可生蛋：月牙雪熊 / 帽兜娃娃 / 阿米亚特 / 星尘虫
+    for (const id of [3457, 3122, 3014, 3398]) expect(isBlessExcluded(id)).toBe(false);
   });
 
-  test('blessablePetsOf 剔除传说/通行证、无名条目，并保留特长与三维', () => {
+  test('图鉴里没有异色形态的物种不显示「原色」（speciesHasShiny）', () => {
+    expect(speciesHasShiny(3457)).toBe(true); // 月牙雪熊 有异色
+    expect(speciesHasShiny(3320)).toBe(true); // 粉耳星兔 有异色
+    expect(speciesHasShiny(3014)).toBe(false); // 阿米亚特 无异色
+    expect(speciesHasShiny(3398)).toBe(false); // 星尘虫 无异色
+  });
+
+  test('blessablePetsOf 剔除传说/通行证/典藏、无名条目，并保留特长与三维', () => {
     const pets = blessablePetsOf([
       snap('哈基米', [
         pet({ captureId: 'c1', specialityId: 402, specialityText: '同乘', individualBonuses: [{ name: '物攻', value: 10 }] }),
         pet({ captureId: 'c2', name: '绒仙子', gameId: 3246 }), // 通行证 → 排除
         pet({ captureId: 'c3', name: '圣羽翼王', gameId: 3397 }), // 传说 → 排除
         pet({ captureId: 'c4', name: '' }), // 无名 → 排除
+        pet({ captureId: 'c6', name: '迪莫', gameId: 3004 }), // 典藏 → 排除
+        pet({ captureId: 'c7', name: '阿布', gameId: 3168 }), // 典藏 → 排除
+        pet({ captureId: 'c8', name: '学院呱呱', gameId: 3620 }), // 特殊 → 排除
       ]),
       snap('千度月', [pet({ captureId: 'c5', account: '千度月', isShiny: false, nature: '固执', specialityId: 401, specialityText: '疾行' })]),
     ]);
@@ -185,5 +200,38 @@ describe('筛选：性格 / 特长 / 精灵（按外观区分）', () => {
   test('三维格式化：物攻+8 · 速度+10；空为 —', () => {
     expect(formatBlessingBonuses([{ name: '物攻', value: 8 }, { name: '速度', value: 10 }])).toBe('物攻+8 · 速度+10');
     expect(formatBlessingBonuses([])).toBe('—');
+  });
+
+  test('精灵筛选的模糊搜索：中文片段 / 拼音 / 首字母 / 同音错字', () => {
+    const options = blessingSpeciesOptions([
+      item({ id: 'x1', speciesId: 3457, speciesName: '月牙雪熊', isShiny: true }),
+      item({ id: 'x2', speciesId: 3457, speciesName: '月牙雪熊', isShiny: false }),
+      item({ id: 'x3', speciesId: 3122, speciesName: '帽兜娃娃', isShiny: false }),
+      item({ id: 'x4', speciesId: 3014, speciesName: '阿米亚特', isShiny: false }),
+    ]);
+    // 中文片段
+    expect(searchBlessingSpecies(options, '月牙').map((o) => o.key)).toEqual(['3457:s', '3457:n']);
+    expect(searchBlessingSpecies(options, '雪熊').map((o) => o.key)).toEqual(['3457:s', '3457:n']);
+    expect(searchBlessingSpecies(options, '米亚').map((o) => o.key)).toEqual(['3014:n']);
+    // 拼音全拼 / 首字母
+    expect(searchBlessingSpecies(options, 'yueya').map((o) => o.key)).toEqual(['3457:s', '3457:n']);
+    expect(searchBlessingSpecies(options, 'yx').map((o) => o.key)).toEqual(['3457:s', '3457:n']);
+    expect(searchBlessingSpecies(options, 'mdww').map((o) => o.key)).toEqual(['3122:n']);
+    // 同音错字：毛豆 → 帽兜
+    expect(searchBlessingSpecies(options, '毛豆').map((o) => o.key)).toEqual(['3122:n']);
+    // 搜不到
+    expect(searchBlessingSpecies(options, '喷火龙')).toEqual([]);
+  });
+
+  test('精灵筛选项文案：有异色的物种带（异色）/（原色），没有异色的只写名字', () => {
+    const options = blessingSpeciesOptions([
+      item({ id: 'y1', speciesId: 3457, speciesName: '月牙雪熊', isShiny: true }),
+      item({ id: 'y2', speciesId: 3457, speciesName: '月牙雪熊', isShiny: false }),
+      item({ id: 'y3', speciesId: 3014, speciesName: '阿米亚特', isShiny: false }),
+    ]);
+    const byKey = new Map(options.map((o) => [o.key, o]));
+    expect(blessingSpeciesOptionLabel(byKey.get('3457:s')!)).toBe('月牙雪熊（异色）');
+    expect(blessingSpeciesOptionLabel(byKey.get('3457:n')!)).toBe('月牙雪熊（原色）');
+    expect(blessingSpeciesOptionLabel(byKey.get('3014:n')!)).toBe('阿米亚特');
   });
 });

@@ -10,11 +10,13 @@ import {
   blessingHasNoSpeciality,
   blessingNatureOptions,
   blessingSpecialityOptions,
-  blessingSpeciesFilterLabel,
+  blessingSpeciesOptionLabel,
   blessingSpeciesOptions,
   filterBlessings,
   formatBlessingBonuses,
   NO_SPECIALITY,
+  searchBlessingSpecies,
+  speciesHasShiny,
   type BlessingFilter,
   type BlessingItem,
 } from '../../domain/blessing';
@@ -42,8 +44,8 @@ const formatDate = (ts: number): string => {
 /**
  * 精灵赐福（换蛋页子页，2026-12-28）。
  *
- * - 浏览云端公共池：所有登录账号手动发布的「可赐福精灵」互相可见；
- * - 筛选：性格 / 特长 / 精灵——精灵筛选项带对应头像（异色用异色头像、原色用原色头像）；
+ * - 浏览所有登录账号手动发布的「可赐福精灵」，互相可见；
+ * - 筛选：性格 / 特长 / 精灵——精灵筛选是输入框（模糊搜索），候选项带对应头像（异色用异色头像、原色用原色头像）；
  * - 发布：自己从本机采集里挑精灵并发布；发布时才可见，可下架；
  * - 手动改性格：抓包分辨不出是否用道具改过，发布者手动改后自动标「使用道具修改」。
  */
@@ -55,7 +57,8 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   const [filterNature, setFilterNature] = useState('');
   const [filterSpeciality, setFilterSpeciality] = useState('');
   const [filterSpecies, setFilterSpecies] = useState('');
-  const [speciesOpen, setSpeciesOpen] = useState(false);
+  const [speciesQuery, setSpeciesQuery] = useState('');
+  const [speciesSuggestOpen, setSpeciesSuggestOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [editing, setEditing] = useState<BlessingItem | null>(null);
   const [editDraft, setEditDraft] = useState('');
@@ -91,11 +94,19 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
     species: filterSpecies,
   };
   const visibleItems = useMemo(() => filterBlessings(items, filter), [items, filterNature, filterSpeciality, filterSpecies]);
-  const hasFilter = Boolean(filterNature || filterSpeciality || filterSpecies);
+  const speciesSuggestions = useMemo(() => searchBlessingSpecies(speciesOptions, speciesQuery).slice(0, 8), [speciesOptions, speciesQuery]);
+  const hasFilter = Boolean(filterNature || filterSpeciality || filterSpecies || speciesQuery.trim());
   const clearFilters = () => {
     setFilterNature('');
     setFilterSpeciality('');
     setFilterSpecies('');
+    setSpeciesQuery('');
+    setSpeciesSuggestOpen(false);
+  };
+  const pickSpecies = (option: (typeof speciesOptions)[number]) => {
+    setFilterSpecies(option.key);
+    setSpeciesQuery(blessingSpeciesOptionLabel(option));
+    setSpeciesSuggestOpen(false);
   };
 
   const onPublished = (published: BlessingItem[]) => {
@@ -148,14 +159,14 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   return (
     <section className="space-y-2.5" data-testid="blessing-pane">
       <div className="rounded-2xl border border-line bg-surface p-3 shadow-card" data-testid="blessing-rules">
-        <h3 className="text-sm font-extrabold text-ink-strong">精灵赐福 · 公共池</h3>
+        <h3 className="text-sm font-extrabold text-ink-strong">精灵赐福</h3>
         <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11.5px] leading-5 text-ink-soft">
           <li>赐福会复制精灵的<b className="text-ink-strong">性格、三维（个体资质种类）、特长</b>。</li>
           <li>
             <b className="text-ink-strong">异色精灵</b>可赐福异色蛋，每次消耗 <b className="text-ink-strong">3 个祝福项坠</b>；
             <b className="text-ink-strong">普通精灵</b>只能赐福普通蛋，每次 <b className="text-ink-strong">1 个</b>，不能赐福异色蛋。
           </li>
-          <li>传说精灵、通行证精灵不能赐福，已自动排除。</li>
+          <li>传说、通行证、典藏等不能生蛋的特殊精灵不能赐福，已自动排除。</li>
           <li>可赐福精灵需要自己手动发布后别人才看得见；性格用道具改过的，改性格后自动标注「使用道具修改」。</li>
         </ul>
       </div>
@@ -181,7 +192,7 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
 
       {!me ? (
         <div className="rounded-xl bg-surface-sunken px-3 py-2 text-[11.5px] leading-5 text-ink-soft" data-testid="blessing-login-hint">
-          未登录：可以先浏览公共池；登录小布账号后才能发布、改性格与下架。
+          未登录：可以先浏览可赐福精灵；登录小布账号后才能发布、改性格与下架。
         </div>
       ) : null}
       {error ? (
@@ -203,16 +214,55 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
             共 {items.length} 只 · 我的发布 {mineItems.length} 只
           </span>
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSpeciesOpen(true)}
+        <div className="relative mt-2">
+          <input
+            value={speciesQuery}
+            onChange={(e) => { setSpeciesQuery(e.target.value); setFilterSpecies(''); setSpeciesSuggestOpen(true); }}
+            onFocus={() => setSpeciesSuggestOpen(true)}
+            placeholder="搜索精灵（支持模糊搜索，如 月牙 / yueya / 毛豆）"
+            aria-label="搜索精灵"
             data-testid="blessing-filter-species"
-            className={`col-span-2 flex min-h-10 items-center justify-between gap-2 rounded-xl border px-2.5 text-left text-xs font-semibold ${filterSpecies ? 'border-accent-line bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-strong'}`}
-          >
-            <span className="truncate">精灵：{blessingSpeciesFilterLabel(speciesOptions, filterSpecies)}</span>
-            <span aria-hidden className="text-ink-muted">▾</span>
-          </button>
+            className={`min-h-10 w-full rounded-xl border px-3 pr-8 text-xs font-semibold outline-none focus:border-accent ${filterSpecies ? 'border-accent-line bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-strong'}`}
+          />
+          {speciesQuery ? (
+            <button
+              type="button"
+              onClick={() => { setSpeciesQuery(''); setFilterSpecies(''); setSpeciesSuggestOpen(false); }}
+              aria-label="清空精灵搜索"
+              data-testid="blessing-filter-species-clear"
+              className="absolute right-1 top-0.5 flex size-9 items-center justify-center text-base text-ink-muted"
+            >
+              ×
+            </button>
+          ) : null}
+          {speciesSuggestOpen && speciesQuery.trim() ? (
+            <div className="mt-1.5 max-h-60 space-y-0.5 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-card" data-testid="blessing-species-suggestions">
+              {speciesSuggestions.length === 0 ? (
+                <p className="px-2 py-3 text-center text-[11.5px] text-ink-muted" data-testid="blessing-species-no-match">
+                  没有匹配的已发布精灵
+                </p>
+              ) : speciesSuggestions.map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  onClick={() => pickSpecies(option)}
+                  data-testid={`blessing-species-suggestion-${option.key}`}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left active:bg-surface-sunken"
+                >
+                  <PetAvatar gameId={option.speciesId} name={option.speciesName} shiny={option.isShiny} size={24} />
+                  <span className="min-w-0 flex-1 truncate text-xs font-bold text-ink-strong">{option.speciesName}</span>
+                  {option.isShiny ? (
+                    <span className="shrink-0 rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-bold text-accent-strong">异色</span>
+                  ) : speciesHasShiny(option.speciesId) ? (
+                    <span className="shrink-0 rounded-full bg-surface-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted">原色</span>
+                  ) : null}
+                  <span className="shrink-0 text-[11px] tabular-nums text-ink-muted">{option.count} 条</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
           <select
             value={filterNature}
             onChange={(e) => setFilterNature(e.target.value)}
@@ -275,9 +325,11 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-sm font-extrabold text-ink-strong">{item.speciesName}</span>
-                      <span className={`rounded-full px-1.5 py-px text-[10px] font-bold ${item.isShiny ? 'bg-accent-soft text-accent-strong' : 'bg-surface-sunken text-ink-muted'}`}>
-                        {item.isShiny ? '异色' : '原色'}
-                      </span>
+                      {item.isShiny ? (
+                        <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-bold text-accent-strong">异色</span>
+                      ) : speciesHasShiny(item.speciesId) ? (
+                        <span className="rounded-full bg-surface-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted">原色</span>
+                      ) : null}
                       <span className={`rounded-full px-1.5 py-px text-[10px] font-bold ${item.isShiny ? 'bg-[var(--color-info-soft)] text-[var(--color-info)]' : 'bg-surface-sunken text-ink-soft'}`} data-testid={`blessing-cost-${item.id}`}>
                         {cost.label}
                       </span>
@@ -332,47 +384,6 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
           })}
         </div>
       )}
-
-      {/* 筛选精灵：每一项带上对应外观头像（异色 / 原色） */}
-      <ModalSurface
-        open={speciesOpen}
-        title="筛选精灵"
-        placement="sheet"
-        size="lg"
-        onClose={() => setSpeciesOpen(false)}
-        testId="blessing-species-sheet"
-      >
-        <div className="space-y-1.5 px-4 pb-5 pt-3" data-testid="blessing-species-options">
-          <button
-            type="button"
-            onClick={() => { setFilterSpecies(''); setSpeciesOpen(false); }}
-            data-testid="blessing-species-option-all"
-            className={`flex min-h-11 w-full items-center justify-between rounded-xl border px-3 text-left text-sm font-bold ${filterSpecies === '' ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-strong'}`}
-          >
-            全部精灵
-            <span className="text-xs font-normal text-ink-muted">{items.length} 条</span>
-          </button>
-          {speciesOptions.map((option) => {
-            const on = filterSpecies === option.key;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => { setFilterSpecies(option.key); setSpeciesOpen(false); }}
-                data-testid={`blessing-species-option-${option.key}`}
-                className={`flex min-h-12 w-full items-center gap-2.5 rounded-xl border px-2.5 text-left ${on ? 'border-accent bg-accent-soft' : 'border-line bg-surface'} active:bg-surface-sunken`}
-              >
-                <PetAvatar gameId={option.speciesId} name={option.speciesName} shiny={option.isShiny} size={36} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-extrabold text-ink-strong">{option.speciesName}</span>
-                  <span className="block text-[11px] text-ink-muted">{option.isShiny ? '异色头像 · 异色' : '原色头像 · 原色'}</span>
-                </span>
-                <span className="shrink-0 text-xs font-semibold tabular-nums text-ink-soft">{option.count} 条</span>
-              </button>
-            );
-          })}
-        </div>
-      </ModalSurface>
 
       {/* 手动改性格（仅自己发布的）：改完自动标「使用道具修改」 */}
       <ModalSurface

@@ -454,7 +454,7 @@ export function EggMatchingHub({
     </button>
   );
   // 2026-12-18 SWAP2：五个入口合并进同一个 RailNav（用户确认「五个同级」）。
-  // 2026-12-28：末尾加第 6 个入口「赐福」（云端公共池：可赐福精灵发布 / 筛选 / 手动改性格）。
+  // 2026-12-28：末尾加第 6 个入口「赐福」（云端云端清单：可赐福精灵发布 / 筛选 / 手动改性格）。
   // 顺序与 activeIndex（0~5）/竖屏 navRow 一致：计划收集 ｜ 集市 ｜ 蛋仓 ｜ 货架 ｜ 订单 ｜ 赐福。
   const railContent = (
     <div data-testid="egg-hub-entries">

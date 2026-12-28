@@ -64,8 +64,9 @@ const ITEMS: BlessingItem[] = [
     id: 'b3',
     ownerId: 'acc-b',
     petKey: 'k3',
-    speciesId: 3083,
-    speciesName: '可爱猿',
+    // 阿米亚特：图鉴里没有异色形态 → 不显示「原色」
+    speciesId: 3014,
+    speciesName: '阿米亚特',
     isShiny: false,
     nature: '固执',
     speciality: '',
@@ -110,6 +111,8 @@ const SNAPSHOTS: AccountSnapshot[] = [{
   pets: [
     ownedPet(),
     ownedPet({ gameId: 3397, name: '圣羽翼王', captureId: 'capture_7033299_10', specialityId: undefined, specialityText: '' }),
+    // 阿米亚特：可生蛋、没有异色形态（不显示「原色」）
+    ownedPet({ gameId: 3014, name: '阿米亚特', captureId: 'capture_7033299_11', isShiny: false, nature: '调皮', specialityId: 502, specialityText: '无畏', individualBonuses: [{ name: '物攻', value: 9 }] }),
   ],
 }];
 
@@ -124,10 +127,11 @@ const renderPane = async () => {
   await screen.findByTestId('blessing-list');
 };
 
-describe('精灵赐福公共池', () => {
-  test('列表：展示性格/三维/特长/发布者、异色与普通消耗、使用道具修改标注', async () => {
+describe('精灵赐福', () => {
+  test('列表：展示性格/三维/特长/发布者、异色与普通消耗、使用道具修改标注；无异色物种不显示原色', async () => {
     await renderPane();
     expect(screen.getByTestId('blessing-count')).toHaveTextContent('共 4 只 · 我的发布 1 只');
+    expect(screen.getByTestId('blessing-rules')).not.toHaveTextContent('公共池');
 
     const shiny = screen.getByTestId('blessing-item-b1');
     expect(shiny).toHaveTextContent('月牙雪熊');
@@ -152,13 +156,16 @@ describe('精灵赐福公共池', () => {
     expect(edited).toHaveTextContent('急躁');
     expect(within(edited).getByTestId('blessing-nature-by-item-b4')).toHaveTextContent('使用道具修改');
 
-    // 无特长显示「无」，三维为空显示 —
-    const noSpecial = screen.getByTestId('blessing-item-b3');
-    expect(noSpecial).toHaveTextContent('特长：无');
-    expect(noSpecial).toHaveTextContent('三维：—');
+    // 阿米亚特没有异色形态：不显示「原色」，只显示可赐福普通蛋；无特长 / 空三维照常
+    const noShiny = screen.getByTestId('blessing-item-b3');
+    expect(noShiny).toHaveTextContent('阿米亚特');
+    expect(noShiny).not.toHaveTextContent('原色');
+    expect(within(noShiny).getByTestId('blessing-cost-b3')).toHaveTextContent('可赐福普通蛋 · 1 个祝福项坠');
+    expect(noShiny).toHaveTextContent('特长：无');
+    expect(noShiny).toHaveTextContent('三维：—');
   });
 
-  test('筛选：性格、特长、精灵（精灵筛选项按 异色/原色 分开并各带对应头像）', async () => {
+  test('筛选：性格、特长、精灵输入框（模糊搜索、头像区分异色/原色、不写「异色头像」）', async () => {
     await renderPane();
 
     // 性格筛选
@@ -177,28 +184,51 @@ describe('精灵赐福公共池', () => {
     expect(screen.queryByTestId('blessing-item-b2')).toBeNull();
     fireEvent.click(screen.getByTestId('blessing-filter-clear'));
 
-    // 精灵筛选：打开选择弹层，异色 / 原色各一条，头像分别是异色图与原色图
-    fireEvent.click(screen.getByTestId('blessing-filter-species'));
-    const options = await screen.findByTestId('blessing-species-options');
-    const shinyOption = within(options).getByTestId('blessing-species-option-3457:s');
-    const normalOption = within(options).getByTestId('blessing-species-option-3457:n');
-    expect(shinyOption).toHaveTextContent('月牙雪熊');
-    expect(shinyOption).toHaveTextContent('异色');
-    expect(normalOption).toHaveTextContent('原色');
-    expect(within(shinyOption).getByTestId('pet-avatar').getAttribute('src')).toBe(petAvatarUrl(3457, 'shiny'));
-    expect(within(normalOption).getByTestId('pet-avatar').getAttribute('src')).toBe(petAvatarUrl(3457, 'normal'));
-    expect(within(shinyOption).getByTestId('pet-avatar').getAttribute('src')).toContain('icon_yise.png');
-    expect(within(normalOption).getByTestId('pet-avatar').getAttribute('src')).not.toContain('icon_yise.png');
+    // 精灵筛选是输入框（不是弹层列表按钮）
+    const input = screen.getByTestId('blessing-filter-species');
+    expect(input.tagName).toBe('INPUT');
+    expect(screen.queryByTestId('blessing-species-sheet')).toBeNull();
+    expect(screen.queryByTestId('blessing-species-options')).toBeNull();
 
-    // 只筛「月牙雪熊 · 异色」
-    fireEvent.click(shinyOption);
-    await waitFor(() => expect(screen.queryByTestId('blessing-species-sheet')).toBeNull());
+    // 中文模糊：月牙 → 月牙雪熊 异色 / 原色两条，各带对应头像，且不出现「异色头像」字样
+    fireEvent.change(input, { target: { value: '月牙' } });
+    const suggestions = screen.getByTestId('blessing-species-suggestions');
+    expect(suggestions.textContent).not.toContain('异色头像');
+    expect(suggestions.textContent).not.toContain('原色头像');
+    const shinySug = within(suggestions).getByTestId('blessing-species-suggestion-3457:s');
+    const normalSug = within(suggestions).getByTestId('blessing-species-suggestion-3457:n');
+    expect(within(shinySug).getByTestId('pet-avatar').getAttribute('src')).toBe(petAvatarUrl(3457, 'shiny'));
+    expect(within(normalSug).getByTestId('pet-avatar').getAttribute('src')).toBe(petAvatarUrl(3457, 'normal'));
+    expect(within(shinySug).getByTestId('pet-avatar').getAttribute('src')).toContain('icon_yise.png');
+    expect(within(normalSug).getByTestId('pet-avatar').getAttribute('src')).not.toContain('icon_yise.png');
+
+    fireEvent.click(shinySug);
+    expect(input).toHaveValue('月牙雪熊（异色）');
     expect(screen.getByTestId('blessing-item-b1')).toBeTruthy();
     expect(screen.queryByTestId('blessing-item-b2')).toBeNull();
     expect(screen.queryByTestId('blessing-item-b3')).toBeNull();
-    expect(screen.getByTestId('blessing-filter-species')).toHaveTextContent('月牙雪熊（异色）');
 
-    // 筛选无结果：月牙雪熊·异色里没有固执性格
+    // 清除后再输：拼音首字母 amyt → 阿米亚特（没有异色形态 → 不出现「原色」标签）
+    fireEvent.click(screen.getByTestId('blessing-filter-species-clear'));
+    expect(input).toHaveValue('');
+    expect(screen.getByTestId('blessing-item-b2')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'amyt' } });
+    const sug2 = screen.getByTestId('blessing-species-suggestions');
+    const amyt = within(sug2).getByTestId('blessing-species-suggestion-3014:n');
+    expect(amyt).toHaveTextContent('阿米亚特');
+    expect(amyt).not.toHaveTextContent('原色');
+
+    // 拼音全拼 yueya
+    fireEvent.change(input, { target: { value: 'yueya' } });
+    expect(within(screen.getByTestId('blessing-species-suggestions')).getByTestId('blessing-species-suggestion-3457:s')).toBeTruthy();
+
+    // 搜不到给提示
+    fireEvent.change(input, { target: { value: '喷火龙' } });
+    expect(screen.getByTestId('blessing-species-no-match')).toHaveTextContent('没有匹配的已发布精灵');
+
+    // 选中 月牙雪熊（异色）+ 性格固执 → 无结果
+    fireEvent.change(input, { target: { value: '月牙' } });
+    fireEvent.click(within(screen.getByTestId('blessing-species-suggestions')).getByTestId('blessing-species-suggestion-3457:s'));
     fireEvent.change(screen.getByTestId('blessing-filter-nature'), { target: { value: '固执' } });
     expect(screen.getByTestId('blessing-no-match')).toBeTruthy();
   });
@@ -238,7 +268,7 @@ describe('精灵赐福公共池', () => {
     expect(screen.getByTestId('blessing-count')).toHaveTextContent('共 3 只 · 我的发布 0 只');
   });
 
-  test('发布：只列可赐福精灵（传说已排除），发布前可手动改性格并随请求标注使用道具修改', async () => {
+  test('发布弹层：异色/普通切换、特长与性格筛选、无异色物种不显示原色；手动改性格随请求标注使用道具修改', async () => {
     const created = item({
       id: 'new-1',
       ownerId: 'acc-a',
@@ -260,31 +290,61 @@ describe('精灵赐福公共池', () => {
 
     fireEvent.click(screen.getByTestId('blessing-publish-open'));
     const sheet = await screen.findByTestId('blessing-publish-sheet');
-    const key = '哈基米:capture_7033299_9';
-    const row = within(sheet).getByTestId(`blessing-publish-pet-${key}`);
+    const bearKey = '哈基米:capture_7033299_9';
+    const amytKey = '哈基米:capture_7033299_11';
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${bearKey}`)).toBeTruthy();
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${amytKey}`)).toBeTruthy();
+    // 传说精灵（圣羽翼王）不出现
+    expect(sheet).not.toHaveTextContent('圣羽翼王');
+    // 阿米亚特没有异色形态：不显示「原色」
+    expect(within(sheet).getByTestId(`blessing-publish-pet-${amytKey}`)).not.toHaveTextContent('原色');
+    expect(within(sheet).getByTestId(`blessing-publish-pet-${bearKey}`)).toHaveTextContent('异色');
+
+    // 外观筛选：普通只留阿米亚特；异色只留月牙雪熊
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-tab-normal'));
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${amytKey}`)).toBeTruthy();
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${bearKey}`)).toBeNull();
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-tab-shiny'));
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${bearKey}`)).toBeTruthy();
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${amytKey}`)).toBeNull();
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-tab-all'));
+
+    // 特长筛选：同乘 → 只有月牙雪熊；再叠性格调皮 → 无结果；换特长无畏 → 阿米亚特
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '同乘' } });
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${bearKey}`)).toBeTruthy();
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${amytKey}`)).toBeNull();
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-nature'), { target: { value: '调皮' } });
+    expect(within(sheet).getByTestId('blessing-publish-no-match')).toBeTruthy();
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '无畏' } });
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${amytKey}`)).toBeTruthy();
+    expect(within(sheet).queryByTestId(`blessing-publish-pet-${bearKey}`)).toBeNull();
+    // 清空筛选
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '' } });
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-nature'), { target: { value: '' } });
+
+    // 搜索并选一只月牙雪熊
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-search'), { target: { value: '月牙雪熊' } });
+    const row = within(sheet).getByTestId(`blessing-publish-pet-${bearKey}`);
     expect(row).toHaveTextContent('月牙雪熊');
     expect(row).toHaveTextContent('异色');
     expect(row).toHaveTextContent('同乘');
     expect(row).toHaveTextContent('物攻+10 · 速度+9');
     expect(row).toHaveTextContent('可赐福异色蛋 · 3 个祝福项坠');
-    // 传说精灵（圣羽翼王）不出现
-    expect(sheet).not.toHaveTextContent('圣羽翼王');
-    // 已经发布过的本月牙雪熊（b1 是别人发布，不算；仅自己的 k2 不在快照里）→ 可选
-    fireEvent.click(within(row).getByTestId(`blessing-publish-check-${key}`));
-    expect(within(row).getByTestId(`blessing-publish-nature-${key}`)).toHaveTextContent('勇敢');
+    fireEvent.click(within(row).getByTestId(`blessing-publish-check-${bearKey}`));
+    expect(within(row).getByTestId(`blessing-publish-nature-${bearKey}`)).toHaveTextContent('勇敢');
 
     // 手动改性格为固执
-    fireEvent.click(within(row).getByTestId(`blessing-publish-edit-${key}`));
+    fireEvent.click(within(row).getByTestId(`blessing-publish-edit-${bearKey}`));
     fireEvent.change(within(row).getByTestId('blessing-publish-nature-select'), { target: { value: '固执' } });
     fireEvent.click(within(row).getByTestId('blessing-publish-nature-save'));
-    expect(within(row).getByTestId(`blessing-publish-nature-${key}`)).toHaveTextContent('固执');
-    expect(within(row).getByTestId(`blessing-publish-by-item-${key}`)).toHaveTextContent('使用道具修改');
+    expect(within(row).getByTestId(`blessing-publish-nature-${bearKey}`)).toHaveTextContent('固执');
+    expect(within(row).getByTestId(`blessing-publish-by-item-${bearKey}`)).toHaveTextContent('使用道具修改');
     expect(row).toHaveTextContent('抓包：勇敢');
 
     fireEvent.click(screen.getByTestId('blessing-publish-submit'));
     await waitFor(() => expect(mockPublish).toHaveBeenCalledTimes(1));
     expect(mockPublish).toHaveBeenCalledWith([expect.objectContaining({
-      petKey: key,
+      petKey: bearKey,
       gameAccount: '哈基米',
       speciesId: 3457,
       speciesName: '月牙雪熊',

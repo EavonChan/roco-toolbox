@@ -2,7 +2,7 @@ import { authFetch } from './session';
 import type { BlessingItem, BlessingPublishInput } from '../domain/blessing';
 
 /**
- * 精灵赐福公共池 API（2026-12-28，服务端 `functions/_lib/blessings.ts`）。
+ * 精灵赐福 API（2026-12-28，服务端 `functions/_lib/blessings.ts`）。
  *
  * - GET 列表：登录可选；带登录令牌时每条返回 `mine`；
  * - POST 发布 / PATCH 改性格 / DELETE 下架：必须登录（发布者只能动自己的）。

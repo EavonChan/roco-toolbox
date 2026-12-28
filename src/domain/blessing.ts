@@ -1,4 +1,6 @@
 import { allNatureNames } from '../data/catalog';
+import { SPECIES_CHAR_PINYIN } from '../data/rareShinySpecies';
+import { POKEDEX_ENTRIES } from './pokedex';
 import type { AccountSnapshot } from './parseBackup';
 import type { OwnedPet } from './types';
 
@@ -8,9 +10,9 @@ import type { OwnedPet } from './types';
  * 用户口径：
  * - 异色精灵可以赐福异色蛋，一次消耗 3 个祝福项坠；普通精灵只能赐福普通蛋，一次 1 个，不能赐福异色蛋；
  * - 赐福复制：性格、三维（个体资质种类）、特长；
- * - 传说精灵、通行证精灵不能赐福，统计与发布时整条进化链排除；
+ * - 传说、通行证、典藏等不能生蛋的特殊精灵不能赐福（蛋尺寸为空 / 蛋组只有 1 的 60 个物种整条链排除）；
  * - 抓包分辨不出性格是否用道具改过：发布时允许手动改性格，改了自动标注「使用道具修改」；
- * - 可赐福精灵只由发布者手动发出（云端公共池），不同登录账号发布的互相可见。
+ * - 可赐福精灵只由发布者手动发出（云端云端清单），不同登录账号发布的互相可见。
  */
 
 export interface BlessingBonus {
@@ -76,18 +78,37 @@ export interface BlessablePet {
 }
 
 /**
- * 不能赐福的物种（整条进化链，共 41 个）。与 `functions/_lib/blessings.ts` 同一份名单，改动两边同步：
- * - 传说（来自传说挑战）：诅咒狼灵/新月狼灵/银月狼王、小帕尔/帕尔萨斯/龙息帕尔、里奥/灵羽勇士/圣羽翼王、
- *   凡雀/紫翎鹰/凡鹰、加灵/加益、黑化加尔；
+ * 不能赐福的物种（不能生蛋的特殊精灵，共 60 个；与 `functions/_lib/blessings.ts` 同一份名单，改动两边同步）。
+ * 判定来源：`data/pets.json` 里没有蛋重尺寸（`egg_size` 为空）的物种——传说挑战、通行证、迪莫、学院呱呱、阿布等典藏特殊精灵：
+ * - 传说：诅咒狼灵/新月狼灵/银月狼王、小帕尔/帕尔萨斯/龙息帕尔、里奥/灵羽勇士/圣羽翼王、
+ *   凡雀/紫翎鹰/凡鹰、加灵/加益、加尔/黑化加尔；
  * - 通行证：绒绒/小绒茧/绒仙子、犀角鸟/光纤兽/疾光千兽、小雪人/雪怪、爆焰仔/爆焰喷喷、
  *   咬咬小子/胡桃王子、足尖元件/离心舞者、热团团/焰米龙/圣凯布米龙、新月鹭/月辉鹭/月使鹭纳、
- *   地银链/地底银鳞/地绡银龙、沉金兽/龙头金/龙嵴金脉。
+ *   地银链/地底银鳞/地绡银龙、沉金兽/龙头金/龙嵴金脉；
+ * - 典藏/特殊：迪莫/圣光迪莫/圣草迪莫/圣火迪莫/圣水迪莫、学院呱呱、阿布/超能阿布、
+ *   钨丝贝贝/辉光幕机/机幕方舟、睡铃雪影娃娃、果实立方人、小冥龙/冥古龙、琉璃君主/圣冠布鲁斯、涟漪白发路路。
  */
 export const BLESSING_EXCLUDED_SPECIES: ReadonlySet<number> = new Set([
-  3761, 3762, 3763, 3180, 3181, 3182, 3395, 3396, 3397, 3392, 3393, 3394, 3230, 3231, 3233,
-  3244, 3245, 3246, 3309, 3310, 3311, 3531, 3532, 3572, 3573, 3710, 3711, 3718, 3719,
-  3574, 3575, 3576, 3764, 3765, 3766, 3799, 3800, 3801, 3802, 3803, 3804,
+  // 迪莫系 / 学院呱呱 / 阿布系
+  3004, 5025, 5026, 5027, 5028, 3620, 3168, 5068,
+  // 传说链
+  3180, 3181, 3182, 3230, 3231, 3232, 3233, 3392, 3393, 3394, 3395, 3396, 3397, 3761, 3762, 3763,
+  // 通行证链
+  3244, 3245, 3246, 3309, 3310, 3311, 3531, 3532, 3572, 3573, 3574, 3575, 3576, 3710, 3711, 3718, 3719,
+  3764, 3765, 3766, 3799, 3800, 3801, 3802, 3803, 3804,
+  // 其它不能生蛋的特殊/典藏精灵
+  3733, 3734, 3735, 3746, 3796, 3797, 3798, 3831, 5066, 5067,
 ]);
+
+/** 图鉴里没有异色形态的物种（如 阿布 / 阿米亚特 / 星尘虫）：这类精灵不显示「原色」标签。 */
+const NO_SHINY_SPECIES: ReadonlySet<number> = new Set(
+  POKEDEX_ENTRIES.filter((entry) => !entry.hasShiny && entry.gameId > 0).map((entry) => entry.gameId),
+);
+
+/** 物种是否有异色形态；图鉴未收录的物种按「有」处理，避免误隐藏。 */
+export function speciesHasShiny(speciesId: number): boolean {
+  return !NO_SHINY_SPECIES.has(speciesId);
+}
 
 /** 特长筛选的展示顺序（前 9 个是游戏里已有的；其它/未收录的排在后面）。 */
 export const BLESSING_SPECIALITY_ORDER = [
@@ -241,7 +262,7 @@ export function blessingSpeciesOptions(items: readonly BlessingItem[]): Blessing
   return [...map.values()].sort((a, b) => (
     b.count - a.count
     || a.speciesName.localeCompare(b.speciesName, 'zh-Hans-CN')
-    || Number(a.isShiny) - Number(b.isShiny)
+    || Number(b.isShiny) - Number(a.isShiny)
   ));
 }
 
@@ -269,5 +290,68 @@ export function blessingHasNoSpeciality(items: readonly BlessingItem[]): boolean
 export function blessingSpeciesFilterLabel(options: readonly BlessingSpeciesOption[], key: string): string {
   const found = options.find((option) => option.key === key);
   if (!found) return '全部精灵';
-  return `${found.speciesName}（${found.isShiny ? '异色' : '原色'}）`;
+  return blessingSpeciesOptionLabel(found);
+}
+
+const pinyinSyllables = (text: string): string[] => {
+  const out: string[] = [];
+  for (const ch of text.toLowerCase()) {
+    if (SPECIES_CHAR_PINYIN[ch]) out.push(SPECIES_CHAR_PINYIN[ch]);
+    else if (/[a-z0-9]/.test(ch)) out.push(ch);
+  }
+  return out;
+};
+
+/** 精灵名模糊匹配打分：越小越准，99 = 不匹配（支持中文片段、拼音全拼/首字母、同音字如 毛豆→帽兜、子序列）。 */
+export function fuzzySpeciesScore(name: string, rawQuery: string): number {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return 0;
+  const n = name.toLowerCase();
+  if (n === q) return 1;
+  if (n.startsWith(q)) return 5;
+  if (n.includes(q)) return 10;
+  const syl = pinyinSyllables(name);
+  const full = syl.join('');
+  const initials = syl.map((s) => s[0] || '').join('');
+  if (/^[a-z0-9]+$/.test(q)) {
+    if (initials === q) return 12;
+    if (initials.startsWith(q)) return 14;
+    if (full.startsWith(q)) return 16;
+    if (full.includes(q)) return 18;
+    if (q.length >= 2 && initials.includes(q)) return 24;
+  } else {
+    const qSyl = pinyinSyllables(q);
+    const qFull = qSyl.join('');
+    if (qFull && qFull !== q) {
+      if (full.startsWith(qFull)) return 15;
+      if (full.includes(qFull)) return 17;
+    }
+  }
+  let cursor = 0;
+  for (const ch of n) {
+    if (ch === q[cursor]) cursor += 1;
+    if (cursor === q.length) return 40;
+  }
+  return 99;
+}
+
+/** 在已发布精灵的物种选项里模糊搜索（名字 / 拼音 / 首字母 / 同音字，按相关度与条数排序）。 */
+export function searchBlessingSpecies(options: readonly BlessingSpeciesOption[], query: string): BlessingSpeciesOption[] {
+  if (!query.trim()) return [...options];
+  return options
+    .map((option) => ({ option, score: fuzzySpeciesScore(option.speciesName, query) }))
+    .filter((entry) => entry.score < 99)
+    .sort((a, b) => (
+      a.score - b.score
+      || b.option.count - a.option.count
+      || a.option.speciesName.localeCompare(b.option.speciesName, 'zh-Hans-CN')
+      || Number(b.option.isShiny) - Number(a.option.isShiny)
+    ))
+    .map((entry) => entry.option);
+}
+
+/** 物种筛选项的显示名：有异色的物种带「（异色）/（原色）」，没有异色的物种只写名字。 */
+export function blessingSpeciesOptionLabel(option: Pick<BlessingSpeciesOption, 'speciesId' | 'speciesName' | 'isShiny'>): string {
+  if (!speciesHasShiny(option.speciesId)) return option.speciesName;
+  return `${option.speciesName}（${option.isShiny ? '异色' : '原色'}）`;
 }

@@ -49,7 +49,7 @@ export function CollectionGroups({
 }: CollectionGroupsProps) {
   const { snapshots } = useSnapshots();
   const hook = useCollectionGroups({ snapshots, species, catalogVersion: CATALOG_VERSION });
-  /** 没有蛋仓作用域（未入组 / 未同步）时也能从换蛋页进入「精灵赐福」公共池（2026-12-28）。 */
+  /** 没有蛋仓作用域（未入组 / 未同步）时也能在换蛋页内切到「精灵赐福」页签（2026-12-28，不跳新页面）。 */
   const [blessingFallbackOpen, setBlessingFallbackOpen] = useState(false);
   const inGroup = hook.pageMode === 'group' && hook.currentGroup != null;
   /** 作用域还在读取：显示加载态，不先闪空落点。 */
@@ -106,28 +106,43 @@ export function CollectionGroups({
             })
           }
         />
-      ) : blessingFallbackOpen ? (
-        <div data-testid="group-blessing-fallback">
-          <div className="mb-2 flex items-center justify-between gap-2">
+      ) : (
+        <div className="space-y-2" data-testid="group-fallback-tabs">
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="换蛋功能">
             <button
               type="button"
+              role="tab"
+              aria-selected={!blessingFallbackOpen}
+              aria-pressed={!blessingFallbackOpen}
               onClick={() => setBlessingFallbackOpen(false)}
-              data-testid="group-blessing-back"
-              className="min-h-9 rounded-full border border-line bg-surface px-3 text-xs font-bold text-ink-soft active:bg-surface-sunken"
+              data-testid="group-tab-egg"
+              className={`min-h-[38px] rounded-xl border px-4 text-sm font-semibold transition-colors ${!blessingFallbackOpen ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-soft active:bg-surface-sunken'}`}
             >
-              ‹ 返回换蛋
+              换蛋
             </button>
-            <span className="text-sm font-extrabold text-ink-strong">精灵赐福</span>
-            <span className="w-[72px]" aria-hidden />
+            <button
+              type="button"
+              role="tab"
+              aria-selected={blessingFallbackOpen}
+              aria-pressed={blessingFallbackOpen}
+              onClick={() => setBlessingFallbackOpen(true)}
+              data-testid="group-open-blessing"
+              className={`min-h-[38px] rounded-xl border px-4 text-sm font-semibold transition-colors ${blessingFallbackOpen ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-soft active:bg-surface-sunken'}`}
+            >
+              精灵赐福
+            </button>
           </div>
-          <BlessingPane me={hook.accountId ?? ''} snapshots={snapshots} />
+          {blessingFallbackOpen ? (
+            <div data-testid="group-blessing-fallback">
+              <BlessingPane me={hook.accountId ?? ''} snapshots={snapshots} />
+            </div>
+          ) : (
+            <EggHubIntro
+              loggedIn={hook.accountId != null}
+              onGoData={() => onNavigate?.({ type: 'open-profile', section: 'data' })}
+            />
+          )}
         </div>
-      ) : (
-        <EggHubIntro
-          loggedIn={hook.accountId != null}
-          onGoData={() => onNavigate?.({ type: 'open-profile', section: 'data' })}
-          onOpenBlessing={() => setBlessingFallbackOpen(true)}
-        />
       )}
     </section>
   );
@@ -140,11 +155,9 @@ export function CollectionGroups({
 function EggHubIntro({
   loggedIn,
   onGoData,
-  onOpenBlessing,
 }: {
   loggedIn: boolean;
   onGoData: () => void;
-  onOpenBlessing?: () => void;
 }) {
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm" data-testid="group-feed-hint">
@@ -163,16 +176,6 @@ function EggHubIntro({
       >
         {loggedIn ? '去我的 · 游戏数据' : '去登录 / 同步'}
       </button>
-      {onOpenBlessing ? (
-        <button
-          type="button"
-          onClick={onOpenBlessing}
-          data-testid="group-open-blessing"
-          className="mt-2 min-h-[36px] w-full rounded-lg border border-line bg-surface text-sm font-semibold text-accent-strong active:bg-surface-sunken"
-        >
-          精灵赐福（公共池）
-        </button>
-      ) : null}
     </div>
   );
 }

@@ -3,9 +3,11 @@ import { allNatureNames } from '../../data/catalog';
 import { publishBlessings } from '../../api/blessings';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import {
+  BLESSING_SPECIALITY_ORDER,
   blessablePetsOf,
   blessingCostOf,
   formatBlessingBonuses,
+  speciesHasShiny,
   toBlessingPublishInput,
   type BlessablePet,
   type BlessingItem,
@@ -35,7 +37,7 @@ const MAX_SHOWN = 100;
 /**
  * 「发布可赐福精灵」弹层（2026-12-28）。
  *
- * - 来源：本机已导入的采集快照，自动排除传说 / 通行证精灵；
+ * - 来源：本机已导入的采集快照，自动排除传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
  * - 选一只精灵后可手动「改性格」（抓包分辨不出是否用道具改过），改完自动标「使用道具修改」；
  * - 发布后所有登录用户都能看到；同一只重复发布 = 更新原条目。
  */
@@ -47,7 +49,9 @@ export function BlessingPublishSheet({
   onPublished,
 }: BlessingPublishSheetProps) {
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'all' | 'shiny' | 'special'>('all');
+  const [appearance, setAppearance] = useState<'all' | 'shiny' | 'normal'>('all');
+  const [specialityFilter, setSpecialityFilter] = useState('');
+  const [natureFilter, setNatureFilter] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [overrides, setOverrides] = useState<Map<string, NatureOverride>>(() => new Map());
   const [editKey, setEditKey] = useState<string | null>(null);
@@ -58,7 +62,9 @@ export function BlessingPublishSheet({
   useEffect(() => {
     if (!open) return;
     setQuery('');
-    setTab('all');
+    setAppearance('all');
+    setSpecialityFilter('');
+    setNatureFilter('');
     setSelected(new Set());
     setOverrides(new Map());
     setEditKey(null);
@@ -72,12 +78,22 @@ export function BlessingPublishSheet({
     [snapshots, existingKeys],
   );
 
+  const shinyCount = useMemo(() => eligible.filter((pet) => pet.isShiny).length, [eligible]);
+  const specialityOptions = useMemo(() => {
+    const present = new Set(eligible.map((pet) => pet.speciality).filter(Boolean));
+    const ordered = BLESSING_SPECIALITY_ORDER.filter((name) => present.has(name));
+    const extra = [...present].filter((name) => !BLESSING_SPECIALITY_ORDER.includes(name)).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+    return [...ordered, ...extra];
+  }, [eligible]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return eligible
       .filter((pet) => {
-        if (tab === 'shiny' && !pet.isShiny) return false;
-        if (tab === 'special' && !pet.speciality) return false;
+        if (appearance === 'shiny' && !pet.isShiny) return false;
+        if (appearance === 'normal' && pet.isShiny) return false;
+        if (specialityFilter && pet.speciality !== specialityFilter) return false;
+        if (natureFilter && pet.nature !== natureFilter) return false;
         if (!q) return true;
         return `${pet.name} ${pet.account} ${pet.nature} ${pet.speciality}`.toLowerCase().includes(q);
       })
@@ -87,7 +103,7 @@ export function BlessingPublishSheet({
         || a.account.localeCompare(b.account, 'zh-Hans-CN')
         || a.petKey.localeCompare(b.petKey)
       ));
-  }, [eligible, query, tab]);
+  }, [eligible, query, appearance, specialityFilter, natureFilter]);
 
   const shown = filtered.slice(0, MAX_SHOWN);
 
@@ -164,7 +180,7 @@ export function BlessingPublishSheet({
     >
       <div className="px-4 pb-4 pt-3">
         <p className="text-[11.5px] leading-5 text-ink-soft">
-          只列本机采集到的可赐福精灵（已排除传说精灵与通行证精灵）。<b>发布后所有登录用户可见</b>，可随时在列表里改性格或下架。
+          只列本机采集到的可赐福精灵（已排除传说、通行证、典藏等不能生蛋的特殊精灵）。<b>发布后所有登录用户可见</b>，可随时在列表里改性格或下架。
           性格用道具改过的，点「改性格」手动改好，会自动标注「使用道具修改」。
         </p>
 
@@ -179,19 +195,42 @@ export function BlessingPublishSheet({
         <div className="mt-2 grid grid-cols-3 gap-1 rounded-full bg-surface-sunken p-1" data-testid="blessing-publish-tabs">
           {([
             ['all', `全部 ${eligible.length}`],
-            ['shiny', '仅异色'],
-            ['special', '有特长'],
+            ['shiny', `异色 ${shinyCount}`],
+            ['normal', `普通 ${eligible.length - shinyCount}`],
           ] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"
-              onClick={() => setTab(value)}
+              onClick={() => setAppearance(value)}
               data-testid={`blessing-publish-tab-${value}`}
-              className={`min-h-8 rounded-full text-xs font-bold ${tab === value ? 'bg-surface text-ink-strong shadow-sm' : 'text-ink-muted'}`}
+              className={`min-h-8 rounded-full text-xs font-bold ${appearance === value ? 'bg-surface text-ink-strong shadow-sm' : 'text-ink-muted'}`}
             >
               {label}
             </button>
           ))}
+        </div>
+
+        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+          <select
+            value={specialityFilter}
+            onChange={(e) => setSpecialityFilter(e.target.value)}
+            aria-label="筛选特长"
+            data-testid="blessing-publish-filter-speciality"
+            className={`min-h-10 w-full rounded-xl border px-2 text-xs font-semibold ${specialityFilter ? 'border-accent-line bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-strong'}`}
+          >
+            <option value="">全部特长</option>
+            {specialityOptions.map((speciality) => <option key={speciality} value={speciality}>{speciality}</option>)}
+          </select>
+          <select
+            value={natureFilter}
+            onChange={(e) => setNatureFilter(e.target.value)}
+            aria-label="筛选性格"
+            data-testid="blessing-publish-filter-nature"
+            className={`min-h-10 w-full rounded-xl border px-2 text-xs font-semibold ${natureFilter ? 'border-accent-line bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-strong'}`}
+          >
+            <option value="">全部性格</option>
+            {allNatureNames.map((nature) => <option key={nature} value={nature}>{nature}</option>)}
+          </select>
         </div>
 
         {error ? (
@@ -200,7 +239,7 @@ export function BlessingPublishSheet({
 
         {eligible.length === 0 ? (
           <div className="py-8 text-center text-xs leading-5 text-ink-muted" data-testid="blessing-publish-empty">
-            没有可发布的精灵：已导入的账号里没有可赐福精灵（传说 / 通行证已排除），或者都已经发布过了。
+            没有可发布的精灵：已导入的账号里没有可赐福精灵（传说 / 通行证 / 典藏等不能生蛋的特殊精灵已排除），或者都已经发布过了。
           </div>
         ) : shown.length === 0 ? (
           <div className="py-8 text-center text-xs text-ink-muted" data-testid="blessing-publish-no-match">没有匹配的精灵，换个词或切换筛选试试</div>
@@ -233,9 +272,11 @@ export function BlessingPublishSheet({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-sm font-extrabold text-ink-strong">{pet.name}</span>
-                        <span className={`rounded-full px-1.5 py-px text-[10px] font-bold ${pet.isShiny ? 'bg-accent-soft text-accent-strong' : 'bg-surface-sunken text-ink-muted'}`}>
-                          {pet.isShiny ? '异色' : '原色'}
-                        </span>
+                        {pet.isShiny ? (
+                          <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-bold text-accent-strong">异色</span>
+                        ) : speciesHasShiny(pet.speciesId) ? (
+                          <span className="rounded-full bg-surface-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted">原色</span>
+                        ) : null}
                         <span className="text-[10px] font-semibold text-ink-faint">{cost.label}</span>
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-soft">
