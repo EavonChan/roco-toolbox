@@ -1,0 +1,354 @@
+/**
+ * 精灵赐福 · 公共池（2026-12-28）
+ *
+ * 规则（用户口径）：
+ * - 异色精灵可赐福异色蛋，一次 3 个祝福项坠；普通精灵只能赐福普通蛋，一次 1 个，不能赐福异色蛋；
+ * - 赐福复制：性格、三维（个体资质种类）、特长；
+ * - 传说精灵、通行证精灵不能赐福（客户端自动剔除 + 服务端拒绝写入）；
+ * - 可赐福精灵只由发布者手动发出，未发布不可见；发布后所有登录用户互相可见；
+ * - 抓包分辨不出性格是否用道具改过：发布者手动改性格后落 `nature_by_item=1`（「使用道具修改」）。
+ *
+ * 路由：
+ *   GET    /api/blessings        公共池列表（登录可选；带登录时返回 mine）
+ *   POST   /api/blessings        发布可赐福精灵（需登录，批量 1..20）
+ *   PATCH  /api/blessings/:id    手动改性格并标注「使用道具修改」（仅发布者）
+ *   DELETE /api/blessings/:id    下架（仅发布者）
+ */
+import { authenticate, clientIp, fail, json, newId, rateLimit, readJson, type Env } from './util';
+
+export interface BlessingBonus {
+  name: string;
+  value: number;
+}
+
+export interface BlessingItem {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  petKey: string;
+  gameAccount: string;
+  speciesId: number;
+  speciesName: string;
+  isShiny: boolean;
+  nature: string;
+  natureByItem: boolean;
+  speciality: string;
+  specialityId: number | null;
+  bonuses: BlessingBonus[];
+  note: string;
+  createdAt: number;
+  updatedAt: number;
+  mine: boolean;
+}
+
+/** 30 种性格（与前端 catalog 的 natureNamesById 一致）。 */
+export const BLESSING_NATURES = new Set([
+  '大胆', '固执', '调皮', '勇敢', '逞强', '稳重', '天真', '懒散', '悠闲', '坦率',
+  '聪明', '专注', '偏执', '冷静', '理性', '警惕', '温顺', '害羞', '慎重', '焦虑',
+  '胆小', '急躁', '开朗', '莽撞', '热情', '沉默', '忧郁', '平和', '粗心', '踏实',
+]);
+
+/**
+ * 不能赐福的物种（整条进化链）。与前端 `src/domain/blessing.ts` 同一份名单，改动两边同步：
+ * - 传说：诅咒狼灵/新月狼灵/银月狼王、小帕尔/帕尔萨斯/龙息帕尔、里奥/灵羽勇士/圣羽翼王、
+ *   凡雀/紫翎鹰/凡鹰、加灵/加益、黑化加尔；
+ * - 通行证：绒绒/小绒茧/绒仙子、犀角鸟/光纤兽/疾光千兽、小雪人/雪怪、爆焰仔/爆焰喷喷、
+ *   咬咬小子/胡桃王子、足尖元件/离心舞者、热团团/焰米龙/圣凯布米龙、新月鹭/月辉鹭/月使鹭纳、
+ *   地银链/地底银鳞/地绡银龙、沉金兽/龙头金/龙嵴金脉。
+ */
+export const BLESSING_EXCLUDED_SPECIES: ReadonlySet<number> = new Set([
+  3761, 3762, 3763, 3180, 3181, 3182, 3395, 3396, 3397, 3392, 3393, 3394, 3230, 3231, 3233,
+  3244, 3245, 3246, 3309, 3310, 3311, 3531, 3532, 3572, 3573, 3710, 3711, 3718, 3719,
+  3574, 3575, 3576, 3764, 3765, 3766, 3799, 3800, 3801, 3802, 3803, 3804,
+]);
+
+const BONUS_NAMES = new Set(['生命', '物攻', '魔攻', '物防', '魔防', '速度']);
+const MAX_ITEMS_PER_PUBLISH = 20;
+const MAX_LIST = 500;
+
+export type BlessingErrorCode =
+  | 'UNAUTHENTICATED'
+  | 'INVALID_INPUT'
+  | 'SPECIES_NOT_BLESSABLE'
+  | 'NOT_FOUND'
+  | 'NOT_OWNER'
+  | 'RATE_LIMITED';
+
+export class BlessingError extends Error {
+  constructor(readonly code: BlessingErrorCode, message: string) {
+    super(message);
+    this.name = 'BlessingError';
+  }
+}
+
+interface BlessingRow {
+  id: string;
+  owner_id: string;
+  owner_username?: string | null;
+  pet_key: string;
+  game_account: string;
+  species_id: number;
+  species_name: string;
+  is_shiny: number;
+  nature: string;
+  nature_by_item: number;
+  speciality: string;
+  speciality_id: number | null;
+  bonuses_json: string;
+  note: string;
+  created_at: number;
+  updated_at: number;
+}
+
+const toItem = (row: BlessingRow, viewerId: string | null): BlessingItem => {
+  let bonuses: BlessingBonus[] = [];
+  try {
+    const parsed = JSON.parse(row.bonuses_json || '[]');
+    if (Array.isArray(parsed)) {
+      bonuses = parsed
+        .filter((entry): entry is { name: string; value: number } => (
+          entry && typeof entry.name === 'string' && typeof entry.value === 'number'
+        ))
+        .slice(0, 3)
+        .map((entry) => ({ name: entry.name, value: entry.value }));
+    }
+  } catch {
+    bonuses = [];
+  }
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    ownerName: row.owner_username || '小布玩家',
+    petKey: row.pet_key,
+    gameAccount: row.game_account,
+    speciesId: row.species_id,
+    speciesName: row.species_name,
+    isShiny: row.is_shiny === 1,
+    nature: row.nature,
+    natureByItem: row.nature_by_item === 1,
+    speciality: row.speciality,
+    specialityId: row.speciality_id,
+    bonuses,
+    note: row.note,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    mine: viewerId != null && row.owner_id === viewerId,
+  };
+};
+
+const text = (value: unknown, max: number): string =>
+  typeof value === 'string' ? value.trim().slice(0, max) : '';
+
+const readBonuses = (value: unknown): BlessingBonus[] => {
+  if (!Array.isArray(value)) return [];
+  const out: BlessingBonus[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const entry = raw as { name?: unknown; value?: unknown };
+    if (typeof entry.name !== 'string' || !BONUS_NAMES.has(entry.name)) continue;
+    const value = Number(entry.value);
+    if (!Number.isFinite(value)) continue;
+    out.push({ name: entry.name, value: Math.max(0, Math.min(999, Math.round(value))) });
+    if (out.length >= 3) break;
+  }
+  return out;
+};
+
+interface PublishInput {
+  petKey: string;
+  gameAccount: string;
+  speciesId: number;
+  speciesName: string;
+  isShiny: boolean;
+  nature: string;
+  natureByItem: boolean;
+  speciality: string;
+  specialityId: number | null;
+  bonuses: BlessingBonus[];
+  note: string;
+}
+
+const parsePublishItem = (raw: unknown): PublishInput => {
+  if (!raw || typeof raw !== 'object') throw new BlessingError('INVALID_INPUT', '发布内容格式不正确');
+  const input = raw as Record<string, unknown>;
+  const petKey = text(input.petKey, 160);
+  if (!petKey) throw new BlessingError('INVALID_INPUT', '缺少精灵标识 petKey');
+  const speciesId = Number(input.speciesId);
+  if (!Number.isInteger(speciesId) || speciesId <= 0 || speciesId > 9_999_999) {
+    throw new BlessingError('INVALID_INPUT', '精灵物种编号不正确');
+  }
+  if (BLESSING_EXCLUDED_SPECIES.has(speciesId)) {
+    throw new BlessingError('SPECIES_NOT_BLESSABLE', '传说精灵和通行证精灵不能赐福');
+  }
+  const speciesName = text(input.speciesName, 40);
+  if (!speciesName) throw new BlessingError('INVALID_INPUT', '缺少精灵名称');
+  const nature = text(input.nature, 8);
+  if (!BLESSING_NATURES.has(nature)) throw new BlessingError('INVALID_INPUT', '性格不在 30 种性格内');
+  const speciality = text(input.speciality, 12);
+  const specialityRaw = Number(input.specialityId);
+  const specialityId = Number.isInteger(specialityRaw) && specialityRaw > 1 ? specialityRaw : null;
+  return {
+    petKey,
+    gameAccount: text(input.gameAccount, 40),
+    speciesId,
+    speciesName,
+    isShiny: input.isShiny === true,
+    nature,
+    natureByItem: input.natureByItem === true,
+    speciality,
+    specialityId,
+    bonuses: readBonuses(input.bonuses),
+    note: text(input.note, 80),
+  };
+};
+
+const STATUS: Record<BlessingErrorCode, number> = {
+  UNAUTHENTICATED: 401,
+  INVALID_INPUT: 400,
+  SPECIES_NOT_BLESSABLE: 400,
+  NOT_FOUND: 404,
+  NOT_OWNER: 403,
+  RATE_LIMITED: 429,
+};
+
+const ok = (origin: string | null, data: Record<string, unknown>): Response => {
+  const response = json({ ok: true, ...data }, 200, origin);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+};
+
+const errorResponse = (origin: string | null, error: unknown): Response => {
+  if (error instanceof BlessingError) {
+    const response = json({ ok: false, code: error.code, error: error.message }, STATUS[error.code] ?? 500, origin);
+    response.headers.set('Cache-Control', 'no-store');
+    return response;
+  }
+  console.error('blessings:', error);
+  return fail('服务器出错了', 500, origin);
+};
+
+const segmentsOf = (request: Request): string[] =>
+  new URL(request.url).pathname.split('/').filter(Boolean).slice(2);
+
+const selectRows = async (
+  env: Env,
+  where: string,
+  binds: unknown[],
+): Promise<BlessingRow[]> => {
+  const result = await env.DB.prepare(
+    `SELECT b.*, a.username AS owner_username FROM blessings b
+     LEFT JOIN accounts a ON a.id = b.owner_id
+     WHERE ${where} ORDER BY b.created_at DESC, b.id DESC`,
+  ).bind(...binds).all<BlessingRow>();
+  return result.results ?? [];
+};
+
+export async function handleBlessings(
+  request: Request,
+  env: Env,
+  origin: string | null,
+): Promise<Response> {
+  try {
+    const method = request.method.toUpperCase();
+    const rest = segmentsOf(request);
+
+    if (rest.length === 0 && method === 'GET') {
+      const viewerId = await authenticate(request, env);
+      const rows = await selectRows(env, '1 = 1', []);
+      return ok(origin, { items: rows.slice(0, MAX_LIST).map((row) => toItem(row, viewerId)) });
+    }
+
+    if (rest.length === 0 && method === 'POST') {
+      const accountId = await authenticate(request, env);
+      if (!accountId) throw new BlessingError('UNAUTHENTICATED', '请先登录');
+      if (!(await rateLimit(env, `blessings:publish:${clientIp(request)}`, 60, 3_600_000))) {
+        throw new BlessingError('RATE_LIMITED', '发布太频繁了，稍后再试');
+      }
+      const body = await readJson<{ items?: unknown }>(request);
+      if (!body || !Array.isArray(body.items) || body.items.length === 0) {
+        throw new BlessingError('INVALID_INPUT', '请至少选择一只可赐福精灵');
+      }
+      if (body.items.length > MAX_ITEMS_PER_PUBLISH) {
+        throw new BlessingError('INVALID_INPUT', `一次最多发布 ${MAX_ITEMS_PER_PUBLISH} 只精灵`);
+      }
+      const parsed = new Map<string, PublishInput>();
+      for (const raw of body.items) {
+        const item = parsePublishItem(raw);
+        parsed.set(item.petKey, item);
+      }
+      const now = Date.now();
+      const statements = [...parsed.values()].map((item) => env.DB.prepare(
+        `INSERT INTO blessings (
+           id, owner_id, pet_key, game_account, species_id, species_name, is_shiny, nature,
+           nature_by_item, speciality, speciality_id, bonuses_json, note, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(owner_id, pet_key) DO UPDATE SET
+           game_account = excluded.game_account,
+           species_id = excluded.species_id,
+           species_name = excluded.species_name,
+           is_shiny = excluded.is_shiny,
+           nature = excluded.nature,
+           nature_by_item = excluded.nature_by_item,
+           speciality = excluded.speciality,
+           speciality_id = excluded.speciality_id,
+           bonuses_json = excluded.bonuses_json,
+           note = excluded.note,
+           updated_at = excluded.updated_at`,
+      ).bind(
+        newId(),
+        accountId,
+        item.petKey,
+        item.gameAccount,
+        item.speciesId,
+        item.speciesName,
+        item.isShiny ? 1 : 0,
+        item.nature,
+        item.natureByItem ? 1 : 0,
+        item.speciality,
+        item.specialityId,
+        JSON.stringify(item.bonuses),
+        item.note,
+        now,
+        now,
+      ));
+      await env.DB.batch(statements);
+      const keys = [...parsed.keys()];
+      const placeholders = keys.map(() => '?').join(', ');
+      const rows = await selectRows(env, `b.owner_id = ? AND b.pet_key IN (${placeholders})`, [accountId, ...keys]);
+      return ok(origin, { items: rows.map((row) => toItem(row, accountId)) });
+    }
+
+    if (rest.length === 1) {
+      const id = rest[0];
+      const accountId = await authenticate(request, env);
+      const rows = await selectRows(env, 'b.id = ?', [id]);
+      const row = rows[0];
+      if (method === 'PATCH') {
+        if (!accountId) throw new BlessingError('UNAUTHENTICATED', '请先登录');
+        if (!row) throw new BlessingError('NOT_FOUND', '这条赐福精灵不存在或已下架');
+        if (row.owner_id !== accountId) throw new BlessingError('NOT_OWNER', '只能修改自己发布的精灵');
+        const body = await readJson<{ nature?: unknown }>(request);
+        const nature = text(body?.nature, 8);
+        if (!BLESSING_NATURES.has(nature)) throw new BlessingError('INVALID_INPUT', '性格不在 30 种性格内');
+        const now = Date.now();
+        await env.DB.prepare(
+          'UPDATE blessings SET nature = ?, nature_by_item = 1, updated_at = ? WHERE id = ? AND owner_id = ?',
+        ).bind(nature, now, id, accountId).run();
+        const updated = await selectRows(env, 'b.id = ?', [id]);
+        return ok(origin, { item: toItem(updated[0], accountId) });
+      }
+      if (method === 'DELETE') {
+        if (!accountId) throw new BlessingError('UNAUTHENTICATED', '请先登录');
+        if (!row) throw new BlessingError('NOT_FOUND', '这条赐福精灵不存在或已下架');
+        if (row.owner_id !== accountId) throw new BlessingError('NOT_OWNER', '只能下架自己发布的精灵');
+        await env.DB.prepare('DELETE FROM blessings WHERE id = ? AND owner_id = ?').bind(id, accountId).run();
+        return ok(origin, { id });
+      }
+      throw new BlessingError('INVALID_INPUT', '不支持的请求方法');
+    }
+
+    throw new BlessingError('NOT_FOUND', '没有这个接口');
+  } catch (error) {
+    return errorResponse(origin, error);
+  }
+}

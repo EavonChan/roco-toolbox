@@ -94,6 +94,8 @@ const sanitizePet = (value: unknown, accountName: string): OwnedPet | undefined 
     partnerName: asOptionalString(item.partnerName),
     partnerGameId: asOptionalNumber(item.partnerGameId),
     evolutionEvents: evolutionEventsOfItem(item),
+    specialityId: asOptionalNumber(item.specialityId),
+    specialityText: asOptionalString(item.specialityText),
     isShiny: asBoolean(item.isShiny),
     isColorful: item.isColorful === true,
     colorfulParticle: asOptionalString(item.colorfulParticle),
@@ -322,7 +324,7 @@ const retainBonusFields = (preferred: OwnedPet, fallback: OwnedPet): OwnedPet =>
     ...(individualBonuses ? { individualBonuses } : {}),
   };
   // 「共同冒险的经历」同理：新快照没带（老客户端/旧备份）就保留本机已有的（2026-12-26）。
-  const adventureKeys = ['rawFields', 'obtainedAt', 'sourceType', 'sourceTypeId', 'acquisitionLevel', 'acquisitionLocationName', 'acquisitionBallName', 'coCaptured', 'worldOwnerName', 'worldOwnerGameId', 'partnerName', 'partnerGameId', 'colorfulParticle', 'colorfulColorNo', 'colorfulColor', 'colorfulCardKey', 'colorfulCardImage', 'evolutionEvents'] as const;
+  const adventureKeys = ['rawFields', 'obtainedAt', 'sourceType', 'sourceTypeId', 'acquisitionLevel', 'acquisitionLocationName', 'acquisitionBallName', 'coCaptured', 'worldOwnerName', 'worldOwnerGameId', 'partnerName', 'partnerGameId', 'colorfulParticle', 'colorfulColorNo', 'colorfulColor', 'colorfulCardKey', 'colorfulCardImage', 'evolutionEvents', 'specialityId', 'specialityText'] as const;
   for (const key of adventureKeys) {
     if (merged[key] === undefined && fallback[key] !== undefined) {
       (merged as unknown as Record<string, unknown>)[key] = fallback[key];

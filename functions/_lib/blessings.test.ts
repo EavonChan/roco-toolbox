@@ -1,0 +1,282 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { asD1, openSqliteDatabase, type SqliteDatabase } from './testing/sqliteD1';
+import { handleBlessings } from './blessings';
+import { sha256Hex, type Env } from './util';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const MIGRATION_SQL = readFileSync(path.resolve(here, '../migrations/2026-12-28-blessings.sql'), 'utf8');
+const FULL_SCHEMA_SQL = readFileSync(path.resolve(here, '../schema.sql'), 'utf8');
+
+const TOKEN_A = 'token-a';
+const TOKEN_B = 'token-b';
+
+interface TestDb {
+  db: SqliteDatabase;
+  env: Env;
+}
+
+async function openDb(): Promise<TestDb> {
+  const db = openSqliteDatabase();
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec(`
+    CREATE TABLE accounts (
+      id TEXT PRIMARY KEY,
+      username TEXT
+    );
+    CREATE TABLE tokens (
+      token_hash TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      last_used_at INTEGER
+    );
+  `);
+  db.exec(MIGRATION_SQL);
+  db.prepare('INSERT INTO accounts (id, username) VALUES (?, ?)').run('acc-a', '阿甲');
+  db.prepare('INSERT INTO accounts (id, username) VALUES (?, ?)').run('acc-b', null);
+  const token = db.prepare(
+    'INSERT INTO tokens (token_hash, account_id, created_at, last_used_at) VALUES (?, ?, ?, ?)',
+  );
+  token.run(await sha256Hex(TOKEN_A), 'acc-a', 1, null);
+  token.run(await sha256Hex(TOKEN_B), 'acc-b', 1, null);
+  return { db, env: { DB: asD1(db) } as Env };
+}
+
+const pet = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  petKey: 'uid:7033299:capture_7033299_1',
+  gameAccount: '哈基米',
+  speciesId: 3457,
+  speciesName: '月牙雪熊',
+  isShiny: true,
+  nature: '固执',
+  natureByItem: false,
+  speciality: '同乘',
+  specialityId: 402,
+  bonuses: [{ name: '物攻', value: 10 }, { name: '生命', value: 8 }, { name: '速度', value: 9 }],
+  note: '',
+  ...over,
+});
+
+const call = async (
+  env: Env,
+  method: string,
+  pathname: string,
+  options: { token?: string; body?: unknown } = {},
+): Promise<{ status: number; data: Record<string, unknown> }> => {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  const request = new Request(`https://example.test${pathname}`, {
+    method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  const response = await handleBlessings(request, env, null);
+  const data = (await response.json()) as Record<string, unknown>;
+  return { status: response.status, data };
+};
+
+const countRows = (db: SqliteDatabase): number =>
+  Number(db.prepare('SELECT COUNT(*) AS n FROM blessings').get()?.n ?? 0);
+
+const blockOf = (sql: string): string => {
+  const startMarker = '-- >>> blessings (2026-12-28)';
+  const endMarker = '-- <<< blessings (2026-12-28)';
+  const normalized = sql.replace(/\r\n/g, '\n');
+  const start = normalized.indexOf(startMarker);
+  const end = normalized.indexOf(endMarker);
+  if (start < 0 || end < 0 || end < start) throw new Error('blessings 区块缺失');
+  return normalized.slice(start, end + endMarker.length);
+};
+
+describe('blessings migration / schema', () => {
+  test('migration 可重复执行并建出表与索引', () => {
+    const db = openSqliteDatabase();
+    db.exec('CREATE TABLE accounts (id TEXT PRIMARY KEY, username TEXT);');
+    expect(() => db.exec(MIGRATION_SQL)).not.toThrow();
+    expect(() => db.exec(MIGRATION_SQL)).not.toThrow();
+    const names = db
+      .prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY name")
+      .all()
+      .map((row) => String(row.name));
+    expect(names).toEqual(expect.arrayContaining([
+      'blessings',
+      'uniq_blessings_owner_pet',
+      'idx_blessings_created',
+      'idx_blessings_species',
+    ]));
+    db.close();
+  });
+
+  test('schema.sql 的 blessings 区块与 migration 逐字一致', () => {
+    expect(blockOf(FULL_SCHEMA_SQL)).toBe(blockOf(MIGRATION_SQL));
+  });
+});
+
+describe('GET /api/blessings：公共池浏览', () => {
+  let ctx: TestDb;
+  beforeEach(async () => { ctx = await openDb(); });
+
+  test('空池返回空数组（未登录也能浏览）', async () => {
+    const res = await call(ctx.env, 'GET', '/api/blessings');
+    expect(res.status).toBe(200);
+    expect(res.data).toEqual({ ok: true, items: [] });
+  });
+
+  test('发布后所有账号互相可见，自己的带 mine=true，发布者昵称来自登录账号', async () => {
+    const pub = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_A,
+      body: { items: [pet(), pet({ petKey: 'uid:7033299:capture_7033299_2', nature: '勇敢', isShiny: false, speciesId: 3457 })] },
+    });
+    expect(pub.status).toBe(200);
+    expect((pub.data.items as unknown[]).length).toBe(2);
+
+    // 另一个登录账号看到同一条，mine=false
+    const seenByB = await call(ctx.env, 'GET', '/api/blessings', { token: TOKEN_B });
+    const itemsB = seenByB.data.items as Array<Record<string, unknown>>;
+    expect(itemsB).toHaveLength(2);
+    expect(itemsB.every((item) => item.mine === false)).toBe(true);
+    expect(itemsB.some((item) => item.ownerName === '阿甲' && item.nature === '固执' && item.speciality === '同乘')).toBe(true);
+
+    // 发布者自己看到 mine=true；未登录看到 mine=false；没写 username 时回落「小布玩家」
+    const seenByA = await call(ctx.env, 'GET', '/api/blessings', { token: TOKEN_A });
+    expect((seenByA.data.items as Array<Record<string, unknown>>).every((item) => item.mine === true)).toBe(true);
+    const anon = await call(ctx.env, 'GET', '/api/blessings');
+    expect((anon.data.items as Array<Record<string, unknown>>).every((item) => item.mine === false)).toBe(true);
+    const byB = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_B,
+      body: { items: [pet({ petKey: 'b-1', speciesId: 3083, speciesName: '可爱猿' })] },
+    });
+    expect(byB.status).toBe(200);
+    const all = await call(ctx.env, 'GET', '/api/blessings');
+    expect((all.data.items as Array<Record<string, unknown>>).some((item) => item.ownerName === '小布玩家')).toBe(true);
+  });
+});
+
+describe('POST /api/blessings：发布', () => {
+  let ctx: TestDb;
+  beforeEach(async () => { ctx = await openDb(); });
+
+  test('未登录 401；空数组 / 超过 20 只 / 非法性格 400', async () => {
+    expect((await call(ctx.env, 'POST', '/api/blessings', { body: { items: [pet()] } })).status).toBe(401);
+    expect((await call(ctx.env, 'POST', '/api/blessings', { token: TOKEN_A, body: { items: [] } })).status).toBe(400);
+    const many = Array.from({ length: 21 }, (_, i) => pet({ petKey: `k-${i}` }));
+    expect((await call(ctx.env, 'POST', '/api/blessings', { token: TOKEN_A, body: { items: many } })).status).toBe(400);
+    const badNature = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_A,
+      body: { items: [pet({ nature: '暴躁' })] },
+    });
+    expect(badNature.status).toBe(400);
+    expect(badNature.data.code).toBe('INVALID_INPUT');
+    expect(countRows(ctx.db)).toBe(0);
+  });
+
+  test('传说精灵 / 通行证精灵整条链拒绝写入', async () => {
+    for (const species of [
+      { speciesId: 3397, speciesName: '圣羽翼王' }, // 传说：里奥 → 灵羽勇士 → 圣羽翼王
+      { speciesId: 3180, speciesName: '小帕尔' }, // 传说：小帕尔 → 帕尔萨斯 → 龙息帕尔
+      { speciesId: 3246, speciesName: '绒仙子' }, // 通行证：绒绒 → 小绒茧 → 绒仙子
+      { speciesId: 3719, speciesName: '离心舞者' }, // 通行证：足尖元件 → 离心舞者
+    ]) {
+      const res = await call(ctx.env, 'POST', '/api/blessings', {
+        token: TOKEN_A,
+        body: { items: [pet({ petKey: `ex-${species.speciesId}`, ...species })] },
+      });
+      expect(res.status).toBe(400);
+      expect(res.data.code).toBe('SPECIES_NOT_BLESSABLE');
+    }
+    expect(countRows(ctx.db)).toBe(0);
+  });
+
+  test('额外字段清洗：三维只留合法的最多三项、备注裁到 80 字、natureByItem 透传', async () => {
+    const res = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_A,
+      body: {
+        items: [pet({
+          bonuses: [
+            { name: '物攻', value: 8.6 },
+            { name: '乱写', value: 5 },
+            { name: '生命', value: -3 },
+            { name: '速度', value: 2000 },
+            { name: '魔攻', value: 7 },
+          ],
+          note: '备'.repeat(120),
+          natureByItem: true,
+        })],
+      },
+    });
+    expect(res.status).toBe(200);
+    const item = (res.data.items as Array<Record<string, unknown>>)[0];
+    expect(item.bonuses).toEqual([
+      { name: '物攻', value: 9 },
+      { name: '生命', value: 0 },
+      { name: '速度', value: 999 },
+    ]);
+    expect(String(item.note)).toHaveLength(80);
+    expect(item.natureByItem).toBe(true);
+  });
+
+  test('同一账号同一只精灵重复发布 = 更新原条目，不产生两条', async () => {
+    await call(ctx.env, 'POST', '/api/blessings', { token: TOKEN_A, body: { items: [pet({ nature: '勇敢' })] } });
+    expect(countRows(ctx.db)).toBe(1);
+    const again = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_A,
+      body: { items: [pet({ nature: '固执', natureByItem: true })] },
+    });
+    expect(again.status).toBe(200);
+    expect(countRows(ctx.db)).toBe(1);
+    const list = await call(ctx.env, 'GET', '/api/blessings');
+    const items = list.data.items as Array<Record<string, unknown>>;
+    expect(items).toHaveLength(1);
+    expect(items[0].nature).toBe('固执');
+    expect(items[0].natureByItem).toBe(true);
+  });
+});
+
+describe('PATCH / DELETE /api/blessings/:id：改性格与下架', () => {
+  let ctx: TestDb;
+  let idA: string;
+  beforeEach(async () => {
+    ctx = await openDb();
+    const res = await call(ctx.env, 'POST', '/api/blessings', { token: TOKEN_A, body: { items: [pet()] } });
+    idA = String((res.data.items as Array<Record<string, unknown>>)[0].id);
+  });
+
+  test('改性格：仅发布者可改，改完 natureByItem 自动置为 true', async () => {
+    expect((await call(ctx.env, 'PATCH', `/api/blessings/${idA}`, { body: { nature: '大胆' } })).status).toBe(401);
+    expect((await call(ctx.env, 'PATCH', `/api/blessings/${idA}`, { token: TOKEN_B, body: { nature: '大胆' } })).status).toBe(403);
+    const bad = await call(ctx.env, 'PATCH', `/api/blessings/${idA}`, { token: TOKEN_A, body: { nature: '不存在' } });
+    expect(bad.status).toBe(400);
+    const ok = await call(ctx.env, 'PATCH', `/api/blessings/${idA}`, { token: TOKEN_A, body: { nature: '大胆' } });
+    expect(ok.status).toBe(200);
+    const item = ok.data.item as Record<string, unknown>;
+    expect(item.nature).toBe('大胆');
+    expect(item.natureByItem).toBe(true);
+    expect(item.mine).toBe(true);
+    // 列表里也同步生效，其他账号能看到
+    const list = await call(ctx.env, 'GET', '/api/blessings', { token: TOKEN_B });
+    const row = (list.data.items as Array<Record<string, unknown>>)[0];
+    expect(row.nature).toBe('大胆');
+    expect(row.natureByItem).toBe(true);
+  });
+
+  test('下架：仅发布者可删，删后列表不可见；不存在 404', async () => {
+    expect((await call(ctx.env, 'DELETE', `/api/blessings/${idA}`)).status).toBe(401);
+    expect((await call(ctx.env, 'DELETE', `/api/blessings/${idA}`, { token: TOKEN_B })).status).toBe(403);
+    const ok = await call(ctx.env, 'DELETE', `/api/blessings/${idA}`, { token: TOKEN_A });
+    expect(ok.status).toBe(200);
+    expect(countRows(ctx.db)).toBe(0);
+    const missing = await call(ctx.env, 'DELETE', `/api/blessings/${idA}`, { token: TOKEN_A });
+    expect(missing.status).toBe(404);
+    expect(missing.data.code).toBe('NOT_FOUND');
+    const list = await call(ctx.env, 'GET', '/api/blessings');
+    expect(list.data.items).toEqual([]);
+  });
+
+  test('注销账号级联删除其发布的赐福精灵', async () => {
+    ctx.db.prepare('DELETE FROM accounts WHERE id = ?').run('acc-a');
+    expect(countRows(ctx.db)).toBe(0);
+  });
+});
