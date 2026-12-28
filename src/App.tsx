@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AcceptanceNav } from './ui/dev/AcceptancePanel';
 import { installFlushOnHide, platform, track } from './api/analytics';
 import { CHANGELOG, markChangelogSeen, pendingChangelog, readChangelogSeen } from './data/changelog';
@@ -100,6 +100,62 @@ export function navDirection(prev: AppPage, next: AppPage): NavDirection {
   const from = mainTabIndex(prev);
   const to = mainTabIndex(next);
   return from >= 0 && to >= 0 && to < from ? 'backward' : 'forward';
+}
+
+/**
+ * 页面方向转场舞台（2026-12-29）：
+ * `roco-page-in-forward/backward` 在入场瞬间会施加 ±12px 横向位移，未裁切时会在
+ * 320/375/390/1280 视口撑出 12px 横向溢出。这里只在动画运行期间给外层挂
+ * `overflow-x: clip`，动画结束立即移除，避免掩盖稳态横向溢出，也不破坏 `position: sticky`。
+ */
+function PageTransitionStage({
+  pageKey,
+  navDir,
+  children,
+}: {
+  pageKey: string;
+  navDir: NavDirection;
+  children: ReactNode;
+}) {
+  const [transitioning, setTransitioning] = useState(true);
+  const innerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el || typeof el.getAnimations !== 'function') {
+      setTransitioning(false);
+      return;
+    }
+    const running = el
+      .getAnimations()
+      .filter((anim) => anim.playState === 'running');
+    if (running.length === 0) {
+      setTransitioning(false);
+      return;
+    }
+    let cancelled = false;
+    void Promise.all(running.map((anim) => anim.finished.catch(() => undefined))).then(() => {
+      if (!cancelled) setTransitioning(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pageKey]);
+
+  return (
+    <div className="roco-page-stage" data-transitioning={transitioning ? 'true' : undefined}>
+      <div
+        ref={innerRef}
+        className="roco-page-in"
+        data-nav-dir={navDir}
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget) setTransitioning(false);
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
@@ -368,7 +424,7 @@ export default function App() {
         {/* 页面切换动画（2026-12-10 用户确认；2026-12-22 加方向转场）：只包路由内容。
             key 用 navigation.page，切页才会重播；data-nav-dir 供 index.css 决定
             forward（序号变大）/ backward（序号变小）的位移方向。顶部标题 / 页签 / 悬浮球 / 导入提示都在这层外面。 */}
-        <div key={navigation.page} className="roco-page-in" data-nav-dir={navDir}>
+        <PageTransitionStage key={navigation.page} pageKey={navigation.page} navDir={navDir}>
           <Suspense fallback={null}>
             {navigation.page === 'dashboard' ? (
               <Dashboard onNavigate={navigate} />
@@ -414,7 +470,7 @@ export default function App() {
               />
             )}
           </Suspense>
-        </div>
+        </PageTransitionStage>
       </PageErrorBoundary>
       {changelog.length > 0 ? <ChangelogModal entries={changelog} onClose={closeChangelog} /> : null}
       {/* 首启自动走「先导入一次」主线；其余分段在第一次进入对应页时弹，顶部「教程」重播当前页 */}

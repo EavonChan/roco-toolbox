@@ -162,14 +162,14 @@ test('当前模式：看板开关切到追双牌，全程序跟着换', async ({
   // 2026-11-22：精灵库那个「按代表档位查看」次入口已下线（MotherGradeInventory 没有挂载点了），
   // 这里只验模式切换本身；奖牌标签不带「满分」前缀由 MotherCriteriaMedals 单测覆盖。
 
-  // 覆盖度页显示当前模式
+  // 覆盖度页显示当前模式（现行标签为「双牌」）
   await openTab(page, '收集');
   await page.getByTestId('collection-kind-studs').click();
-  await expect(page.getByTestId('coverage-mode')).toContainText('追双牌');
+  await expect(page.getByTestId('coverage-mode')).toContainText('双牌');
 
   // 刷新后模式还在（持久化在本机）；页签也留在原处（关后台回来不丢位置）
   await page.reload();
-  await expect(page.getByTestId('coverage-mode')).toContainText('追双牌');
+  await expect(page.getByTestId('coverage-mode')).toContainText('双牌');
   await openTab(page, '看板');
   await expect(page.getByTestId('target-mode-medal')).toHaveAttribute('aria-pressed', 'true');
 });
@@ -319,20 +319,25 @@ test.describe('本次导入新增', () => {
     await openTab(page, '看板');
     await expect(page.getByTestId('import-result')).toBeVisible();
 
-    // 收起：只隐藏正文
+    // 收起：ANIM2 常驻 DOM 折叠，只隐藏正文（data-open="false" + aria-hidden="true"）
+    const collapseBody = page.locator('[data-testid="import-result"] .roco-collapse-body');
     await page.getByTestId('import-result-dismiss').click();
     await expect(page.getByTestId('import-result-dismiss')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('import-result-stud')).toHaveCount(0);
+    await expect(collapseBody).toHaveAttribute('data-open', 'false');
+    await expect(collapseBody).toHaveAttribute('aria-hidden', 'true');
 
     // 切到别的页签再回看板：仍保持收起（以前展开态在组件里，回来会自己弹开）
     await openTab(page, '收集');
     await page.getByTestId('collection-kind-studs').click();
     await openTab(page, '看板');
     await expect(page.getByTestId('import-result-dismiss')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('import-result-stud')).toHaveCount(0);
+    await expect(collapseBody).toHaveAttribute('data-open', 'false');
+    await expect(collapseBody).toHaveAttribute('aria-hidden', 'true');
 
     // 再展开：内容回来
     await page.getByTestId('import-result-dismiss').click();
+    await expect(collapseBody).toHaveAttribute('data-open', 'true');
+    await expect(collapseBody).toHaveAttribute('aria-hidden', 'false');
     await expect(page.getByTestId('import-result-stud').first()).toBeVisible();
   });
 });
