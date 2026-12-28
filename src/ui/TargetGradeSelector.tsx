@@ -80,26 +80,24 @@ export function TargetGradeSelector({
               }}
               ref={selected ? setActiveEl : undefined}
               data-testid={`${testIdPrefix}-single-${medal}`}
-              className={`relative z-10 flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1 text-[10px] leading-none ${
+              className={`relative z-10 flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-lg px-0.5 pb-1 pt-2.5 text-[10px] leading-none ${
                 selected ? 'font-semibold text-emerald-700' : 'text-slate-600'
               }`}
             >
-              <span className="relative inline-flex">
-                {icon ? (
-                  <img src={icon} alt="" title={medal} className="h-5 w-5 object-contain" />
-                ) : (
-                  <span className="flex h-5 items-center text-[10px] text-slate-500">{medal}</span>
-                )}
-                {count != null ? (
-                  <span
-                    data-testid={`${testIdPrefix}-count-${medal}`}
-                    aria-label={`${medal} ${count} 只`}
-                    className="absolute -right-1.5 -top-1.5 min-w-[14px] rounded-full bg-slate-700 px-1 text-center text-[8px] font-semibold leading-[13px] text-white"
-                  >
-                    {count}
-                  </span>
-                ) : null}
-              </span>
+              {count != null ? (
+                <span
+                  data-testid={`${testIdPrefix}-count-${medal}`}
+                  aria-label={`${medal} ${count} 只`}
+                  className="pointer-events-none absolute right-0.5 top-0.5 min-w-[14px] rounded-full bg-slate-700 px-1 text-center text-[8px] font-semibold leading-[13px] text-white"
+                >
+                  {count}
+                </span>
+              ) : null}
+              {icon ? (
+                <img src={icon} alt="" title={medal} className="h-5 w-5 object-contain" />
+              ) : (
+                <span className="flex h-5 items-center text-[10px] text-slate-500">{medal}</span>
+              )}
               <span className="whitespace-nowrap">{medal}</span>
             </button>
           );
@@ -140,37 +138,35 @@ export function TargetGradeSelector({
             onClick={() => onSelect(grade)}
             ref={selected ? setActiveEl : undefined}
             data-testid={`${testIdPrefix}-grade-${grade}`}
-            className={`relative z-10 flex min-h-[64px] flex-col items-center justify-center rounded-lg px-0.5 py-1 text-[10px] leading-tight ${
+            className={`relative z-10 flex min-h-[64px] flex-col items-center justify-center rounded-lg px-0.5 pb-1 pt-2.5 text-[10px] leading-tight ${
               selected ? 'font-medium text-emerald-700' : 'text-slate-600'
             }`}
           >
-            <span className="relative inline-flex">
-              <span className="flex items-center gap-0.5">
-                {bodyIcon ? (
-                  <img src={bodyIcon} alt="" title={body} className="h-5 w-5 object-contain" />
-                ) : (
-                  <span className="text-[10px] text-slate-500">{body}</span>
-                )}
-                {voiceIcon ? (
-                  <img
-                    src={voiceIcon}
-                    alt=""
-                    title={mode === 'perfect' ? `${voice} ${voiceTarget}` : voice}
-                    className="h-5 w-5 object-contain"
-                  />
-                ) : (
-                  <span className="text-[10px] text-slate-500">{voice}</span>
-                )}
+            {count != null ? (
+              <span
+                data-testid={`${testIdPrefix}-count-${grade}`}
+                aria-label={`${grade} ${count} 只`}
+                className="pointer-events-none absolute right-0.5 top-0.5 min-w-[14px] rounded-full bg-slate-700 px-1 text-center text-[8px] font-semibold leading-[13px] text-white"
+              >
+                {count}
               </span>
-              {count != null ? (
-                <span
-                  data-testid={`${testIdPrefix}-count-${grade}`}
-                  aria-label={`${grade} ${count} 只`}
-                  className="absolute -right-1.5 -top-1.5 min-w-[14px] rounded-full bg-slate-700 px-1 text-center text-[8px] font-semibold leading-[13px] text-white"
-                >
-                  {count}
-                </span>
-              ) : null}
+            ) : null}
+            <span className="flex items-center gap-0.5">
+              {bodyIcon ? (
+                <img src={bodyIcon} alt="" title={body} className="h-5 w-5 object-contain" />
+              ) : (
+                <span className="text-[10px] text-slate-500">{body}</span>
+              )}
+              {voiceIcon ? (
+                <img
+                  src={voiceIcon}
+                  alt=""
+                  title={mode === 'perfect' ? `${voice} ${voiceTarget}` : voice}
+                  className="h-5 w-5 object-contain"
+                />
+              ) : (
+                <span className="text-[10px] text-slate-500">{voice}</span>
+              )}
             </span>
             <span className="mt-1 flex flex-col">
               <span>{body}</span>
