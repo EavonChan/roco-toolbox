@@ -29,7 +29,11 @@ describe('MotherCriteriaMedals', () => {
     expect(screen.getByTestId('mother-criteria-count-大婉')).toHaveTextContent('3');
     expect(screen.getByTestId('mother-criteria-count-大粗')).toHaveTextContent('0');
     expect(screen.getByTestId('mother-criteria-count-小婉')).toHaveTextContent('1');
-    expect(screen.getByTestId('mother-criteria-count-小粗')).toHaveTextContent('2');
+    const xiaocuBadge = screen.getByTestId('mother-criteria-count-小粗');
+    expect(xiaocuBadge).toHaveTextContent('2');
+    // 数字角标锚定在奖牌按钮右上角（不紧贴图标遮挡奖牌主体）
+    expect(xiaocuBadge.parentElement).toBe(screen.getByTestId('mother-criteria-grade-小粗'));
+    expect(xiaocuBadge).toHaveClass('right-0.5', 'top-0.5');
 
     // 异色按钮与目标模式分段同处一行（同一 flex 容器的直接子元素）
     const modeGroup = screen.getByRole('group', { name: '母本达标模式' });
