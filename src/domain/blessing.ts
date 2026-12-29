@@ -173,6 +173,8 @@ export function blessablePetsOf(snapshots: readonly AccountSnapshot[]): Blessabl
       if (map.has(petKey)) continue;
       const specialityText = (pet.specialityText ?? '').trim();
       const speciality = specialityText === '无' ? '' : specialityText;
+      // 2026-12-29：只允许发布带特长的精灵（一次全选上千只会把手机卡爆，也避免无特长精灵刷屏）
+      if (!speciality) continue;
       const specialityId = typeof pet.specialityId === 'number' && pet.specialityId > 1 ? pet.specialityId : null;
       map.set(petKey, {
         petKey,

@@ -122,14 +122,18 @@ describe('不能生蛋的特殊精灵排除：传说 / 通行证 / 典藏（整�
     expect(pets[1]).toMatchObject({ isShiny: false, nature: '固执', speciality: '疾行', specialityId: 401 });
   });
 
-  test('特长为「无」视为无特长（空字符串 + null）', () => {
-    const [plain] = blessablePetsOf([snap('哈基米', [pet({ specialityId: 1, specialityText: '无' })])]);
-    expect(plain.speciality).toBe('');
-    expect(plain.specialityId).toBeNull();
+  test('只能发布带特长的精灵：特长为「无」或空的直接被排除', () => {
+    const pets = blessablePetsOf([snap('哈基米', [
+      pet({ captureId: 'c1', specialityId: 1, specialityText: '无' }),
+      pet({ captureId: 'c2', specialityText: '', specialityId: undefined }),
+      pet({ captureId: 'c3', specialityId: 402, specialityText: '同乘' }),
+    ])]);
+    expect(pets.map((p) => p.petKey)).toEqual(['哈基米:c3']);
+    expect(pets[0]).toMatchObject({ speciality: '同乘', specialityId: 402 });
   });
 
   test('老备份没有 captureId 时生成稳定的 petKey（同输入同 key）', () => {
-    const legacy = pet({ captureId: undefined, boxGroup: '盒子01', boxNumber: 1, slotOrder: 8 });
+    const legacy = pet({ captureId: undefined, boxGroup: '盒子01', boxNumber: 1, slotOrder: 8, specialityId: 402, specialityText: '同乘' });
     const a = blessablePetsOf([snap('哈基米', [legacy])]);
     const b = blessablePetsOf([snap('哈基米', [legacy])]);
     expect(a[0].petKey).toBe(b[0].petKey);

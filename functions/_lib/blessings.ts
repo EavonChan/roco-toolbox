@@ -203,6 +203,7 @@ const parsePublishItem = (raw: unknown): PublishInput => {
   const nature = text(input.nature, 8);
   if (!BLESSING_NATURES.has(nature)) throw new BlessingError('INVALID_INPUT', '性格不在 30 种性格内');
   const speciality = text(input.speciality, 12);
+  if (!speciality) throw new BlessingError('INVALID_INPUT', '只能发布带有特长的精灵');
   const specialityRaw = Number(input.specialityId);
   const specialityId = Number.isInteger(specialityRaw) && specialityRaw > 1 ? specialityRaw : null;
   return {

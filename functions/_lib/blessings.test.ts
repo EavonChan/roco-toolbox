@@ -173,6 +173,19 @@ describe('POST /api/blessings：发布', () => {
     expect(countRows(ctx.db)).toBe(0);
   });
 
+  test('没有特长的精灵不能发布（只能发布带特长的精灵）', async () => {
+    for (const speciality of ['', '   ', '无'.slice(0, 0)]) {
+      const res = await call(ctx.env, 'POST', '/api/blessings', {
+        token: TOKEN_A,
+        body: { items: [pet({ speciality, specialityId: null })] },
+      });
+      expect(res.status).toBe(400);
+      expect(res.data.code).toBe('INVALID_INPUT');
+      expect(String(res.data.error)).toContain('特长');
+    }
+    expect(countRows(ctx.db)).toBe(0);
+  });
+
   test('传说 / 通行证 / 典藏等不能生蛋的特殊精灵整条链拒绝写入', async () => {
     expect(BLESSING_EXCLUDED_SPECIES.size).toBe(60);
     for (const species of [

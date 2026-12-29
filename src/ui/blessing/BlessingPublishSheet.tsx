@@ -39,9 +39,9 @@ const PUBLISH_CHUNK = 100;
 /**
  * 「发布可赐福精灵」弹层（2026-12-28）。
  *
- * - 来源：本机已导入的采集快照，自动排除传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
+ * - 来源：本机已导入的采集快照，只列带特长的精灵（2026-12-29，避免一次全选上千只把手机卡爆），并自动排除传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
  * - 选一只精灵后可手动「改性格」（抓包分辨不出是否用道具改过），改完自动标「使用道具修改」；
- * - 列表上方显示「当前筛选 X 只 / 已选 Y 只」，并提供「全选全部」「只选带特长」两种全选（范围 = 当前筛选结果）；
+ * - 列表上方显示「当前筛选 X 只 / 已选 Y 只」，提供「全选（N）」选中当前筛选结果（全部都是带特长的精灵）；
  * - 发布后所有登录用户都能看到；同一只重复发布 = 更新原条目。
  */
 export function BlessingPublishSheet({
@@ -111,20 +111,14 @@ export function BlessingPublishSheet({
   }, [eligible, query, appearance, specialityFilter, natureFilter]);
 
   const shown = filtered.slice(0, MAX_SHOWN);
-  const filteredWithSpeciality = useMemo(
-    () => filtered.filter((pet) => Boolean(pet.speciality)).length,
-    [filtered],
-  );
 
-  const selectMany = (pets: readonly BlessablePet[]) => {
+  const selectAllFiltered = () => {
     setSelected((prev) => {
       const next = new Set(prev);
-      for (const pet of pets) next.add(pet.petKey);
+      for (const pet of filtered) next.add(pet.petKey);
       return next;
     });
   };
-  const selectAllFiltered = () => selectMany(filtered);
-  const selectSpecialityFiltered = () => selectMany(filtered.filter((pet) => Boolean(pet.speciality)));
   const clearSelected = () => setSelected(new Set());
 
   const toggle = (key: string) => {
@@ -217,7 +211,7 @@ export function BlessingPublishSheet({
     >
       <div className="px-4 pb-4 pt-3">
         <p className="text-[11.5px] leading-5 text-ink-soft">
-          只列本机采集到的可赐福精灵（已排除传说、通行证、典藏等不能生蛋的特殊精灵）。<b>发布后所有登录用户可见</b>，可随时在列表里改性格或下架。
+          只列本机采集到、<b>带特长的可赐福精灵</b>（已排除传说、通行证、典藏等不能生蛋的特殊精灵）。<b>发布后所有登录用户可见</b>，可随时在列表里改性格或下架。
           性格用道具改过的，点「改性格」手动改好，会自动标注「使用道具修改」。
         </p>
 
@@ -291,26 +285,15 @@ export function BlessingPublishSheet({
                 ) : null}
               </span>
             </div>
-            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                disabled={filtered.length === 0}
-                onClick={selectAllFiltered}
-                data-testid="blessing-publish-select-all"
-                className="min-h-9 rounded-lg border border-line bg-surface px-2 text-xs font-bold text-ink-strong active:bg-surface-sunken disabled:opacity-35"
-              >
-                全选全部（{filtered.length}）
-              </button>
-              <button
-                type="button"
-                disabled={filteredWithSpeciality === 0}
-                onClick={selectSpecialityFiltered}
-                data-testid="blessing-publish-select-speciality"
-                className="min-h-9 rounded-lg border border-line bg-surface px-2 text-xs font-bold text-ink-strong active:bg-surface-sunken disabled:opacity-35"
-              >
-                只选带特长（{filteredWithSpeciality}）
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={filtered.length === 0}
+              onClick={selectAllFiltered}
+              data-testid="blessing-publish-select-all"
+              className="mt-1.5 min-h-9 w-full rounded-lg border border-line bg-surface px-2 text-xs font-bold text-ink-strong active:bg-surface-sunken disabled:opacity-35"
+            >
+              全选当前筛选（{filtered.length}）
+            </button>
           </div>
         ) : null}
 
@@ -320,7 +303,7 @@ export function BlessingPublishSheet({
 
         {eligible.length === 0 ? (
           <div className="py-8 text-center text-xs leading-5 text-ink-muted" data-testid="blessing-publish-empty">
-            没有可发布的精灵：已导入的账号里没有可赐福精灵（传说 / 通行证 / 典藏等不能生蛋的特殊精灵已排除），或者都已经发布过了。
+            没有可发布的精灵：已导入的账号里没有带特长的可赐福精灵（传说 / 通行证 / 典藏等不能生蛋的特殊精灵已排除），或者都已经发布过了。
           </div>
         ) : shown.length === 0 ? (
           <div className="py-8 text-center text-xs text-ink-muted" data-testid="blessing-publish-no-match">没有匹配的精灵，换个词或切换筛选试试</div>
