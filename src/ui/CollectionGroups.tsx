@@ -94,7 +94,7 @@ export function CollectionGroups({
           openStock={openEggStock}
           onStockOpened={onEggStockOpened}
           onStockBack={onEggStockBack}
-          stockBackLabel={onEggStockBack ? '返回我的' : undefined}
+          stockBackLabel={onEggStockBack ? '返回首页' : undefined}
           onGoPlan={() =>
             onNavigate?.({
               type: 'open-collection',

@@ -60,20 +60,19 @@ const PAGE_NAMES: Record<AppPage, string> = {
   home: '家园页',
   collection: '收集页',
   groups: '换蛋页',
-  profile: '我的页',
-  nearby: '我的页',
+  profile: '首页',
+  nearby: '首页',
 };
 
 /**
- * 主导航页签顺序（与 TabNav 的 TABS、navigation.ts 的 AppPage 声明顺序一致）。
- * 「附近」不再是独立页签，挂在「我的 · 游戏数据」下，归 profile 不参与排序。
+ * 主导航页签顺序（2026-12-29 收敛为 4 主 Tab：首页 / 看板 / 收集 / 换蛋）。
+ * 「附近」与「家园」不再是独立顶栏页签，由首页直达，归 profile 不参与主导航排序。
  */
 export const MAIN_TAB_ORDER: readonly AppPage[] = [
+  'profile',
   'dashboard',
-  'home',
   'collection',
   'groups',
-  'profile',
 ];
 
 const LazyAcceptancePanel =
@@ -89,9 +88,9 @@ const LazyProfile = lazy(() => import('./ui/Profile').then((m) => ({ default: m.
 
 export type NavDirection = 'forward' | 'backward';
 
-/** 主导航序号；nearby 归 profile，未知页返回 -1。 */
+/** 主导航序号；nearby / home 归 profile，未知页返回 -1。 */
 function mainTabIndex(page: AppPage): number {
-  const normalized: AppPage = page === 'nearby' ? 'profile' : page;
+  const normalized: AppPage = page === 'nearby' || page === 'home' ? 'profile' : page;
   return MAIN_TAB_ORDER.indexOf(normalized);
 }
 
@@ -230,8 +229,9 @@ export default function App() {
   useHideOnScrollHeader(headerRef, { enabled: !landscape && hideHeaderOn });
   // 点击涟漪等全站级动效（按组件开关实时生效）。
   useGlobalMotionEffects();
-  // 「附近」不再是独立页签：它挂在「我的 · 游戏数据」下，顶栏高亮算作「我的」。
-  const activeTab = navigation.page === 'nearby' ? 'profile' : navigation.page;
+  // 「附近」与「家园」不再是独立页签：由首页进入，顶栏高亮算作「首页」。
+  const activeTab =
+    navigation.page === 'nearby' || navigation.page === 'home' ? 'profile' : navigation.page;
   /** 手动刷新按钮的忙碌态（真正刷新会让页面重载，这里只防连点） */
   const [refreshing, setRefreshing] = useState(false);
   const { snapshots, loaded, refreshError, refreshedAt } = useSnapshots();
@@ -429,10 +429,22 @@ export default function App() {
             {navigation.page === 'dashboard' ? (
               <Dashboard onNavigate={navigate} />
             ) : navigation.page === 'home' ? (
-              <LazyHomeLand
-                onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
-                onGoAccount={() => navigate({ type: 'open-profile', section: 'identity' })}
-              />
+              <div>
+                <div className="mx-auto max-w-2xl px-4 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate({ type: 'tab', page: 'profile' })}
+                    data-testid="home-back-to-profile"
+                    className="flex min-h-[40px] items-center gap-1 rounded-tile px-1.5 text-left text-body font-medium text-accent-strong transition-colors active:bg-surface-sunken"
+                  >
+                    ← 返回首页
+                  </button>
+                </div>
+                <LazyHomeLand
+                  onGoImport={() => navigate({ type: 'open-profile', section: 'data' })}
+                  onGoAccount={() => navigate({ type: 'open-profile', section: 'identity' })}
+                />
+              </div>
             ) : navigation.page === 'profile' || navigation.page === 'nearby' ? (
               <LazyProfile
                 section={navigation.page === 'nearby' ? 'data' : navigation.profileSection}

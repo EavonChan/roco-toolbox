@@ -1,36 +1,37 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { ProfileHome } from './ProfileHome';
-import { PROFILE_ACTIVE, PROFILE_CARDS_V3 } from './recipes';
+import { PROFILE_ACTIVE, PROFILE_WORKBENCH_V4 } from './recipes';
 import { makeCtx } from './testContext';
 import type { SectionDef } from './types';
 
-/**
- * 配方层（2026-11-28，2026-11-29 我的页 Phase 1.5 按原型 v2 收敛）：
- * 页面 = 区块数组。这里验证三件事：默认配方顺序（身份 → 四入口 → 采集/附近 → 设置）、
- * 无数据时四块照常渲染（卡片不再被 when 藏起来）、删块/换配方不炸。
- */
-afterEach(cleanup);
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
-describe('「我的」页配方', () => {
-  test('有数据：顺序是 身份 → 四入口 → 采集/附近 → 设置', () => {
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+describe('首页工作台配方', () => {
+  test('有数据：顺序是 身份 → 实时工作台 → 常用功能宫格 → 工具与设置宫格', () => {
     render(<ProfileHome ctx={makeCtx()} />);
 
     const home = screen.getByTestId('profile-home');
-    expect(home.getAttribute('data-sections')).toBe('identity,quick-entries,collect-nearby,rare-calendar,settings');
-    expect(screen.getByTestId('profile-egg-card')).toBeTruthy();
+    expect(home.getAttribute('data-sections')).toBe(
+      'identity,status-widget,common-grid,tools-grid',
+    );
+    expect(screen.getByTestId('identity-shortcuts')).toBeTruthy();
     expect(screen.getByTestId('profile-entry-points')).toBeTruthy();
-    expect(screen.getByTestId('profile-shelf-card')).toBeTruthy();
-    expect(screen.getByTestId('profile-order-card')).toBeTruthy();
+    expect(screen.getByTestId('home-status-widget')).toBeTruthy();
+    expect(screen.getByTestId('home-common-grid')).toBeTruthy();
+    expect(screen.getByTestId('home-tools-grid')).toBeTruthy();
     expect(screen.queryByTestId('profile-group-card')).toBeNull();
-    expect(screen.getByTestId('profile-collect-card')).toBeTruthy();
-    expect(screen.getByTestId('profile-nearby-card')).toBeTruthy();
-    expect(screen.queryByTestId('profile-todos')).toBeNull();
-    expect(screen.getByTestId('profile-quick-entries')).toBeTruthy();
     expect(screen.queryByTestId('profile-new-user')).toBeNull();
   });
 
-  test('没有数据：四块照常渲染（原型恒显示），不再有「还没有数据」大虚线块', () => {
+  test('没有数据：四块照常渲染，不出现「还没有数据」大虚线块', () => {
     render(
       <ProfileHome
         ctx={makeCtx({
@@ -43,18 +44,63 @@ describe('「我的」页配方', () => {
     );
 
     expect(screen.getByTestId('profile-home').getAttribute('data-sections')).toBe(
-      'identity,quick-entries,collect-nearby,rare-calendar,settings',
+      'identity,status-widget,common-grid,tools-grid',
     );
-    expect(screen.getByTestId('profile-egg-card')).toHaveTextContent('共有 0 · 待标注 0');
+    expect(screen.getByTestId('home-stat-pets')).toHaveTextContent('0');
+    expect(screen.getByTestId('home-stat-eggs')).toHaveTextContent('蛋仓库存0待标注 0');
     expect(screen.queryByText('我的小组')).toBeNull();
-    expect(screen.getByTestId('profile-collect-card')).toHaveTextContent('暂无采集记录');
-    expect(screen.getByTestId('profile-nearby-count')).toHaveTextContent('0');
     expect(screen.queryByTestId('profile-new-user')).toBeNull();
     expect(screen.queryByTestId('profile-new-user-empty')).toBeNull();
-    // 没有旧的两张独立卡
     expect(screen.queryByTestId('profile-sync-block')).toBeNull();
     expect(screen.queryByText('本机采集')).toBeNull();
     expect(screen.queryByText('私有同步')).toBeNull();
+  });
+
+  test('常用功能 8 格支持自定义排序并持久化到 localStorage，支持恢复默认', () => {
+    const first = render(<ProfileHome ctx={makeCtx()} />);
+    const grid = screen.getByTestId('home-common-grid');
+    const initialIds = within(grid)
+      .getAllByRole('button')
+      .map((btn) => btn.getAttribute('data-grid-id'));
+    expect(initialIds).toEqual([
+      'pokedex',
+      'inventory',
+      'rare-calendar',
+      'egg-stock',
+      'market',
+      'dashboard',
+      'mothers',
+      'nearby',
+    ]);
+
+    // 进入排序模式并互换第 1 项与第 4 项
+    fireEvent.click(screen.getByTestId('home-grid-sort-toggle'));
+    fireEvent.click(screen.getByTestId('home-grid-tile-pokedex'));
+    fireEvent.click(screen.getByTestId('home-grid-tile-egg-stock'));
+    fireEvent.click(screen.getByTestId('home-grid-sort-toggle'));
+
+    const swappedIds = within(screen.getByTestId('home-common-grid'))
+      .getAllByRole('button')
+      .map((btn) => btn.getAttribute('data-grid-id'));
+    expect(swappedIds[0]).toBe('egg-stock');
+    expect(swappedIds[3]).toBe('pokedex');
+
+    // 重新挂载仍保留顺序
+    first.unmount();
+    render(<ProfileHome ctx={makeCtx()} />);
+    const persistedIds = within(screen.getByTestId('home-common-grid'))
+      .getAllByRole('button')
+      .map((btn) => btn.getAttribute('data-grid-id'));
+    expect(persistedIds[0]).toBe('egg-stock');
+    expect(persistedIds[3]).toBe('pokedex');
+
+    // 恢复默认
+    fireEvent.click(screen.getByTestId('home-grid-sort-toggle'));
+    fireEvent.click(screen.getByTestId('home-grid-reset'));
+    const resetIds = within(screen.getByTestId('home-common-grid'))
+      .getAllByRole('button')
+      .map((btn) => btn.getAttribute('data-grid-id'));
+    expect(resetIds).toEqual(initialIds);
   });
 
   test('区块 when=false 时不渲染、不占高度', () => {
@@ -76,16 +122,15 @@ describe('「我的」页配方', () => {
     expect(screen.getByTestId('profile-home')).toBeTruthy();
   });
 
-  test('PROFILE_ACTIVE 指向卡片版；四个区块都没有 when（无数据也渲染）', () => {
-    expect(PROFILE_ACTIVE).toBe(PROFILE_CARDS_V3);
-    expect(PROFILE_CARDS_V3.map((section) => section.id)).toEqual([
+  test('PROFILE_ACTIVE 指向工作台版；四个区块都没有 when（无数据也渲染）', () => {
+    expect(PROFILE_ACTIVE).toBe(PROFILE_WORKBENCH_V4);
+    expect(PROFILE_WORKBENCH_V4.map((section) => section.id)).toEqual([
       'identity',
-      'quick-entries',
-      'collect-nearby',
-      'rare-calendar',
-      'settings',
+      'status-widget',
+      'common-grid',
+      'tools-grid',
     ]);
-    for (const section of PROFILE_CARDS_V3) {
+    for (const section of PROFILE_WORKBENCH_V4) {
       expect(typeof section.id).toBe('string');
       expect(typeof section.render).toBe('function');
       expect(section.when).toBeUndefined();
@@ -93,8 +138,8 @@ describe('「我的」页配方', () => {
   });
 
   test('删掉任意一个区块，页面仍渲染（可回退的最低保证）', () => {
-    for (const drop of PROFILE_CARDS_V3) {
-      const recipe = PROFILE_CARDS_V3.filter((section) => section.id !== drop.id);
+    for (const drop of PROFILE_WORKBENCH_V4) {
+      const recipe = PROFILE_WORKBENCH_V4.filter((section) => section.id !== drop.id);
       const { unmount } = render(<ProfileHome ctx={makeCtx()} recipe={recipe} />);
       expect(screen.getByTestId('profile-home')).toBeTruthy();
       unmount();
