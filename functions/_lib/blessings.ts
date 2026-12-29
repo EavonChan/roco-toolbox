@@ -72,7 +72,7 @@ export const BLESSING_EXCLUDED_SPECIES: ReadonlySet<number> = new Set([
 ]);
 
 const BONUS_NAMES = new Set(['生命', '物攻', '魔攻', '物防', '魔防', '速度']);
-const MAX_ITEMS_PER_PUBLISH = 20;
+const MAX_ITEMS_PER_PUBLISH = 100;
 const MAX_LIST = 500;
 
 export type BlessingErrorCode =
@@ -270,7 +270,7 @@ export async function handleBlessings(
     if (rest.length === 0 && method === 'POST') {
       const accountId = await authenticate(request, env);
       if (!accountId) throw new BlessingError('UNAUTHENTICATED', '请先登录');
-      if (!(await rateLimit(env, `blessings:publish:${clientIp(request)}`, 60, 3_600_000))) {
+      if (!(await rateLimit(env, `blessings:publish:${clientIp(request)}`, 120, 3_600_000))) {
         throw new BlessingError('RATE_LIMITED', '发布太频繁了，稍后再试');
       }
       const body = await readJson<{ items?: unknown }>(request);

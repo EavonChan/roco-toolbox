@@ -113,6 +113,8 @@ const SNAPSHOTS: AccountSnapshot[] = [{
     ownedPet({ gameId: 3397, name: '圣羽翼王', captureId: 'capture_7033299_10', specialityId: undefined, specialityText: '' }),
     // 阿米亚特：可生蛋、没有异色形态（不显示「原色」）
     ownedPet({ gameId: 3014, name: '阿米亚特', captureId: 'capture_7033299_11', isShiny: false, nature: '调皮', specialityId: 502, specialityText: '无畏', individualBonuses: [{ name: '物攻', value: 9 }] }),
+    // 无特长精灵：用于验证「只选带特长」与数量统计
+    ownedPet({ gameId: 3122, name: '帽兜娃娃', captureId: 'capture_7033299_12', isShiny: false, nature: '大胆', specialityId: 1, specialityText: '', individualBonuses: [] }),
   ],
 }];
 
@@ -360,6 +362,46 @@ describe('精灵赐福', () => {
     await waitFor(() => expect(screen.queryByTestId('blessing-publish-sheet')).toBeNull());
     expect(screen.getByTestId('blessing-notice')).toHaveTextContent('已发布 1 只可赐福精灵');
     expect(screen.getByTestId('blessing-count')).toHaveTextContent('共 5 只 · 我的发布 2 只');
+  });
+
+  test('发布弹层：筛选后同步显示待选数量，支持「全选全部」「只选带特长」与清空', async () => {
+    await renderPane();
+    fireEvent.click(screen.getByTestId('blessing-publish-open'));
+    const sheet = await screen.findByTestId('blessing-publish-sheet');
+
+    // 未筛选：3 只可选，其中 2 只有特长
+    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('3');
+    expect(within(sheet).getByTestId('blessing-publish-count')).not.toHaveTextContent('可选共');
+    expect(within(sheet).getByTestId('blessing-publish-select-all')).toHaveTextContent('全选全部（3）');
+    expect(within(sheet).getByTestId('blessing-publish-select-speciality')).toHaveTextContent('只选带特长（2）');
+    expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('0');
+
+    // 按特长筛选「同乘」→ 待选 1 只，并显示可选总数
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '同乘' } });
+    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('1');
+    expect(within(sheet).getByTestId('blessing-publish-count')).toHaveTextContent('可选共 3 只');
+    expect(within(sheet).getByTestId('blessing-publish-select-all')).toHaveTextContent('全选全部（1）');
+
+    // 只选带特长：选中当前筛选里带特长的 1 只，底部提交按钮同步
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-select-speciality'));
+    expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（1）');
+
+    // 搜索无特长精灵「帽兜」→ 待选 1 只，只选带特长按钮禁用（0 只带特长）
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '' } });
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-search'), { target: { value: '帽兜' } });
+    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('1');
+    expect(within(sheet).getByTestId('blessing-publish-select-speciality')).toBeDisabled();
+    expect(within(sheet).getByTestId('blessing-publish-select-all')).toHaveTextContent('全选全部（1）');
+
+    // 清空搜索后全选全部：3 只全部选中；清空按钮归零
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-search'), { target: { value: '' } });
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-select-all'));
+    expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('3');
+    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（3）');
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-select-clear'));
+    expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('0');
+    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（0）');
   });
 
   test('S0 空池：提示还没有人发布，并给发布入口', async () => {

@@ -159,10 +159,10 @@ describe('POST /api/blessings：发布', () => {
   let ctx: TestDb;
   beforeEach(async () => { ctx = await openDb(); });
 
-  test('未登录 401；空数组 / 超过 20 只 / 非法性格 400', async () => {
+  test('未登录 401；空数组 / 超过 100 只 / 非法性格 400', async () => {
     expect((await call(ctx.env, 'POST', '/api/blessings', { body: { items: [pet()] } })).status).toBe(401);
     expect((await call(ctx.env, 'POST', '/api/blessings', { token: TOKEN_A, body: { items: [] } })).status).toBe(400);
-    const many = Array.from({ length: 21 }, (_, i) => pet({ petKey: `k-${i}` }));
+    const many = Array.from({ length: 101 }, (_, i) => pet({ petKey: `k-${i}` }));
     expect((await call(ctx.env, 'POST', '/api/blessings', { token: TOKEN_A, body: { items: many } })).status).toBe(400);
     const badNature = await call(ctx.env, 'POST', '/api/blessings', {
       token: TOKEN_A,

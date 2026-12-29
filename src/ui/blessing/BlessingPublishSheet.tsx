@@ -33,12 +33,15 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : '操作失败，请稍后再试';
 
 const MAX_SHOWN = 100;
+/** 单次请求上限（与后端 MAX_ITEMS_PER_PUBLISH 一致），全选时按此分批提交 */
+const PUBLISH_CHUNK = 100;
 
 /**
  * 「发布可赐福精灵」弹层（2026-12-28）。
  *
  * - 来源：本机已导入的采集快照，自动排除传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
  * - 选一只精灵后可手动「改性格」（抓包分辨不出是否用道具改过），改完自动标「使用道具修改」；
+ * - 列表上方显示「当前筛选 X 只 / 已选 Y 只」，并提供「全选全部」「只选带特长」两种全选（范围 = 当前筛选结果）；
  * - 发布后所有登录用户都能看到；同一只重复发布 = 更新原条目。
  */
 export function BlessingPublishSheet({
@@ -57,6 +60,7 @@ export function BlessingPublishSheet({
   const [editKey, setEditKey] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<string>('');
   const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -70,6 +74,7 @@ export function BlessingPublishSheet({
     setEditKey(null);
     setEditDraft('');
     setSaving(false);
+    setProgress('');
     setError('');
   }, [open]);
 
@@ -106,6 +111,21 @@ export function BlessingPublishSheet({
   }, [eligible, query, appearance, specialityFilter, natureFilter]);
 
   const shown = filtered.slice(0, MAX_SHOWN);
+  const filteredWithSpeciality = useMemo(
+    () => filtered.filter((pet) => Boolean(pet.speciality)).length,
+    [filtered],
+  );
+
+  const selectMany = (pets: readonly BlessablePet[]) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const pet of pets) next.add(pet.petKey);
+      return next;
+    });
+  };
+  const selectAllFiltered = () => selectMany(filtered);
+  const selectSpecialityFiltered = () => selectMany(filtered.filter((pet) => Boolean(pet.speciality)));
+  const clearSelected = () => setSelected(new Set());
 
   const toggle = (key: string) => {
     setSelected((prev) => {
@@ -144,17 +164,34 @@ export function BlessingPublishSheet({
     if (chosen.length === 0 || saving) return;
     setSaving(true);
     setError('');
+    const payload = chosen.map((pet) => {
+      const override = overrides.get(pet.petKey);
+      return toBlessingPublishInput(override ? { ...pet, nature: override.nature, natureByItem: override.natureByItem } : pet);
+    });
+    const published: BlessingItem[] = [];
+    setProgress(`0/${payload.length}`);
     try {
-      const payload = chosen.map((pet) => {
-        const override = overrides.get(pet.petKey);
-        return toBlessingPublishInput(override ? { ...pet, nature: override.nature, natureByItem: override.natureByItem } : pet);
-      });
-      const published = await publishBlessings(payload);
+      for (let i = 0; i < payload.length; i += PUBLISH_CHUNK) {
+        const part = await publishBlessings(payload.slice(i, i + PUBLISH_CHUNK));
+        published.push(...part);
+        setProgress(`${published.length}/${payload.length}`);
+      }
       onPublished(published);
     } catch (err) {
-      setError(messageOf(err));
+      // 分批发布中途失败：已成功的先并入列表，避免重复发布；剩余未成功的保留可重试
+      if (published.length > 0) {
+        setSelected((prev) => {
+          const next = new Set(prev);
+          for (const item of published) next.delete(item.petKey);
+          return next;
+        });
+        onPublished(published);
+      } else {
+        setError(messageOf(err));
+      }
     } finally {
       setSaving(false);
+      setProgress('');
     }
   };
 
@@ -174,7 +211,7 @@ export function BlessingPublishSheet({
           data-testid="blessing-publish-submit"
           className="min-h-11 w-full rounded-full bg-ink-strong text-sm font-bold text-surface disabled:opacity-35"
         >
-          {saving ? '发布中…' : `发布所选（${selected.size}）`}
+          {saving ? (progress ? `发布中 ${progress}` : '发布中…') : `发布所选（${selected.size}）`}
         </button>
       )}
     >
@@ -232,6 +269,50 @@ export function BlessingPublishSheet({
             {allNatureNames.map((nature) => <option key={nature} value={nature}>{nature}</option>)}
           </select>
         </div>
+
+        {eligible.length > 0 ? (
+          <div className="mt-2 rounded-xl border border-line bg-surface px-2.5 py-2" data-testid="blessing-publish-selectbar">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11.5px] text-ink-soft">
+              <span data-testid="blessing-publish-count">
+                当前筛选 <b className="text-ink-strong" data-testid="blessing-publish-filtered-count">{filtered.length}</b> 只
+                {filtered.length !== eligible.length ? <span className="text-ink-muted">（可选共 {eligible.length} 只）</span> : null}
+              </span>
+              <span>
+                已选 <b className="text-ink-strong" data-testid="blessing-publish-selected-count">{selected.size}</b> 只
+                {selected.size > 0 ? (
+                  <button
+                    type="button"
+                    onClick={clearSelected}
+                    data-testid="blessing-publish-select-clear"
+                    className="ml-1.5 min-h-6 font-bold text-accent-strong"
+                  >
+                    清空
+                  </button>
+                ) : null}
+              </span>
+            </div>
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={filtered.length === 0}
+                onClick={selectAllFiltered}
+                data-testid="blessing-publish-select-all"
+                className="min-h-9 rounded-lg border border-line bg-surface px-2 text-xs font-bold text-ink-strong active:bg-surface-sunken disabled:opacity-35"
+              >
+                全选全部（{filtered.length}）
+              </button>
+              <button
+                type="button"
+                disabled={filteredWithSpeciality === 0}
+                onClick={selectSpecialityFiltered}
+                data-testid="blessing-publish-select-speciality"
+                className="min-h-9 rounded-lg border border-line bg-surface px-2 text-xs font-bold text-ink-strong active:bg-surface-sunken disabled:opacity-35"
+              >
+                只选带特长（{filteredWithSpeciality}）
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {error ? (
           <div className="mt-2 text-xs font-semibold text-danger-strong" data-testid="blessing-publish-error">{error}</div>
