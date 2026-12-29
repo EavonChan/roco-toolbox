@@ -3,6 +3,7 @@ import { allNatureNames } from '../../data/catalog';
 import {
   deleteBlessing,
   fetchBlessings,
+  revokeBlessings,
   updateBlessingNature,
 } from '../../api/blessings';
 import {
@@ -24,6 +25,7 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { PetAvatar } from '../PetAvatar';
 import { BlessingPublishSheet } from './BlessingPublishSheet';
+import { popUndoBatch, pushUndoBatch, readUndoBatches, undoStorageKey } from './undoStore';
 
 export interface BlessingPaneProps {
   /** 当前登录的小布账号 id（切换账号时重新拉列表） */
@@ -33,6 +35,15 @@ export interface BlessingPaneProps {
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : '操作失败，请稍后再试';
+
+/** 批量撤回单次请求上限（与后端 MAX_REVOKE_PER_REQUEST 一致） */
+const REVOKE_CHUNK = 500;
+
+const chunksOf = <T,>(list: readonly T[], size: number): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+};
 
 const formatDate = (ts: number): string => {
   const date = new Date(ts);
@@ -47,7 +58,8 @@ const formatDate = (ts: number): string => {
  * - 浏览所有登录账号手动发布的「可赐福精灵」，互相可见；
  * - 筛选：性格 / 特长 / 精灵——精灵筛选是输入框（模糊搜索），候选项带对应头像（异色用异色头像、原色用原色头像）；
  * - 发布：自己从本机采集里挑精灵并发布；发布时才可见，可下架；
- * - 手动改性格：抓包分辨不出是否用道具改过，发布者手动改后自动标「使用道具修改」。
+ * - 手动改性格：抓包分辨不出是否用道具改过，发布者手动改后自动标「使用道具修改」；
+ * - 批量撤回（2026-12-29）：可勾选自己发布的精灵批量撤回，也可「回退上一步」一次撤回上次发布的那一批。
  */
 export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   const [items, setItems] = useState<BlessingItem[]>([]);
@@ -64,7 +76,12 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   const [editDraft, setEditDraft] = useState('');
   const [editBusy, setEditBusy] = useState(false);
   const [rowBusy, setRowBusy] = useState('');
+  const [selectMode, setSelectMode] = useState(false);
+  const [pickedIds, setPickedIds] = useState<Set<string>>(() => new Set());
+  const [bulkAction, setBulkAction] = useState<'' | 'undo' | 'revoke'>('');
+  const [undoStack, setUndoStack] = useState<string[][]>([]);
   const seqRef = useRef(0);
+  const undoKey = undoStorageKey(me);
 
   const load = useCallback(async () => {
     const seq = ++seqRef.current;
@@ -81,12 +98,24 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   }, []);
 
   useEffect(() => { void load(); }, [load, me]);
+  useEffect(() => {
+    setUndoStack(readUndoBatches(undoKey));
+    setSelectMode(false);
+    setPickedIds(new Set());
+  }, [undoKey]);
 
   const natureOptions = useMemo(() => blessingNatureOptions(items), [items]);
   const specialityOptions = useMemo(() => blessingSpecialityOptions(items), [items]);
   const speciesOptions = useMemo(() => blessingSpeciesOptions(items), [items]);
   const hasNoSpeciality = useMemo(() => blessingHasNoSpeciality(items), [items]);
   const mineItems = useMemo(() => items.filter((item) => item.mine), [items]);
+  const mineIds = useMemo(() => new Set(mineItems.map((item) => item.id)), [mineItems]);
+  const effectivePicked = useMemo(
+    () => new Set([...pickedIds].filter((id) => mineIds.has(id))),
+    [pickedIds, mineIds],
+  );
+  const lastBatch = undoStack.length > 0 ? undoStack[undoStack.length - 1] : null;
+  const undoIds = lastBatch ? lastBatch.filter((id) => mineIds.has(id)) : [];
   const existingKeys = useMemo(() => new Set(mineItems.map((item) => item.petKey)), [mineItems]);
   const filter: BlessingFilter = {
     nature: filterNature,
@@ -115,6 +144,7 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
       for (const item of published) map.set(item.id, item);
       return [...map.values()].sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
     });
+    setUndoStack(pushUndoBatch(undoKey, published.map((item) => item.id)));
     setPublishOpen(false);
     setNotice(`已发布 ${published.length} 只可赐福精灵，其他人现在能看到了`);
   };
@@ -142,18 +172,80 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   };
 
   const remove = async (item: BlessingItem) => {
-    if (rowBusy) return;
+    if (rowBusy || bulkAction) return;
     setRowBusy(item.id);
     setError('');
     try {
       await deleteBlessing(item.id);
       setItems((prev) => prev.filter((row) => row.id !== item.id));
+      setPickedIds((prev) => {
+        if (!prev.has(item.id)) return prev;
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
       setNotice(`已下架「${item.speciesName}」`);
     } catch (err) {
       setError(messageOf(err));
     } finally {
       setRowBusy('');
     }
+  };
+
+  const pickToggle = (id: string) => {
+    setPickedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const toggleSelectMode = () => {
+    setSelectMode((prev) => !prev);
+    setPickedIds(new Set());
+    setNotice('');
+  };
+  const selectAllMine = () => setPickedIds(new Set(mineItems.map((item) => item.id)));
+  const clearPicked = () => setPickedIds(new Set());
+
+  /** 撤回一批自己发布的精灵；全部成功才从列表移除，失败保留可重试 */
+  const revokeMany = async (ids: string[]): Promise<boolean> => {
+    try {
+      for (const chunk of chunksOf(ids, REVOKE_CHUNK)) {
+        await revokeBlessings(chunk);
+      }
+      const removed = new Set(ids);
+      setItems((prev) => prev.filter((row) => !removed.has(row.id)));
+      setPickedIds((prev) => new Set([...prev].filter((id) => !removed.has(id))));
+      return true;
+    } catch (err) {
+      setError(messageOf(err));
+      return false;
+    }
+  };
+
+  const revokePicked = async () => {
+    const ids = mineItems.filter((item) => effectivePicked.has(item.id)).map((item) => item.id);
+    if (ids.length === 0 || bulkAction !== '' || rowBusy) return;
+    setBulkAction('revoke');
+    setError('');
+    const ok = await revokeMany(ids);
+    setBulkAction('');
+    if (ok) {
+      setNotice(`已撤回所选 ${ids.length} 只可赐福精灵`);
+      if (ids.length >= mineItems.length) setSelectMode(false);
+    }
+  };
+
+  const undoLastPublish = async () => {
+    if (undoIds.length === 0 || bulkAction !== '' || rowBusy) return;
+    const ids = [...undoIds];
+    setBulkAction('undo');
+    setError('');
+    const ok = await revokeMany(ids);
+    if (ok) setUndoStack(popUndoBatch(undoKey));
+    setBulkAction('');
+    if (ok) setNotice(`已回退上一步：撤回上次发布的 ${ids.length} 只可赐福精灵`);
   };
 
   return (
@@ -189,6 +281,77 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
           刷新
         </button>
       </div>
+
+      {mineItems.length > 0 ? (
+        <div className="rounded-2xl border border-line bg-surface p-2.5 shadow-card" data-testid="blessing-mine-bar">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-ink-strong" data-testid="blessing-mine-count">
+              我的发布 <b>{mineItems.length}</b> 只
+            </span>
+            <div className="flex items-center gap-1.5">
+              {undoIds.length > 0 ? (
+                <button
+                  type="button"
+                  disabled={bulkAction !== '' || rowBusy !== ''}
+                  onClick={() => void undoLastPublish()}
+                  data-testid="blessing-undo-last"
+                  className="min-h-8 rounded-full border border-line bg-surface px-3 text-[11px] font-bold text-accent-strong active:bg-surface-sunken disabled:opacity-40"
+                >
+                  {bulkAction === 'undo' ? '回退中…' : `回退上一步（${undoIds.length}）`}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                disabled={bulkAction !== '' || rowBusy !== ''}
+                aria-pressed={selectMode}
+                onClick={toggleSelectMode}
+                data-testid="blessing-select-mode"
+                className={`min-h-8 rounded-full border px-3 text-[11px] font-bold active:bg-surface-sunken disabled:opacity-40 ${selectMode ? 'border-danger-line bg-danger-soft text-danger' : 'border-line bg-surface text-ink-soft'}`}
+              >
+                {selectMode ? '退出批量' : '批量撤回'}
+              </button>
+            </div>
+          </div>
+          {selectMode ? (
+            <div className="mt-2 rounded-xl bg-surface-sunken p-2" data-testid="blessing-bulk-panel">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11.5px] text-ink-soft">
+                <span>
+                  已选 <b className="text-ink-strong" data-testid="blessing-picked-count">{effectivePicked.size}</b> 只 / 共 {mineItems.length} 只
+                </span>
+                <span className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={selectAllMine}
+                    data-testid="blessing-pick-all"
+                    className="min-h-7 font-bold text-accent-strong"
+                  >
+                    全选
+                  </button>
+                  {effectivePicked.size > 0 ? (
+                    <button
+                      type="button"
+                      onClick={clearPicked}
+                      data-testid="blessing-pick-clear"
+                      className="min-h-7 font-bold text-ink-soft"
+                    >
+                      清空
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={effectivePicked.size === 0 || bulkAction !== '' || rowBusy !== ''}
+                onClick={() => void revokePicked()}
+                data-testid="blessing-revoke-picked"
+                className="mt-1.5 min-h-9 w-full rounded-full border border-danger-line bg-danger-soft text-xs font-bold text-danger active:opacity-80 disabled:opacity-40"
+              >
+                {bulkAction === 'revoke' ? '撤回中…' : `撤回所选（${effectivePicked.size}）`}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {!me ? (
         <div className="rounded-xl bg-surface-sunken px-3 py-2 text-[11.5px] leading-5 text-ink-soft" data-testid="blessing-login-hint">
@@ -321,6 +484,19 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
                 className="rounded-2xl border border-line bg-surface p-2.5 shadow-card"
               >
                 <div className="flex items-start gap-2.5">
+                  {selectMode && item.mine ? (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={effectivePicked.has(item.id)}
+                      aria-label={`选择撤回 ${item.speciesName}`}
+                      onClick={() => pickToggle(item.id)}
+                      data-testid={`blessing-pick-${item.id}`}
+                      className={`mt-1 flex size-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-bold ${effectivePicked.has(item.id) ? 'border-danger-line bg-danger-soft text-danger' : 'border-line-strong text-transparent'}`}
+                    >
+                      {effectivePicked.has(item.id) ? '✓' : ''}
+                    </button>
+                  ) : null}
                   <PetAvatar gameId={item.speciesId} name={item.speciesName} shiny={item.isShiny} size={44} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">

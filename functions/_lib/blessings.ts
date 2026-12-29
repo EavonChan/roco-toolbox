@@ -73,7 +73,16 @@ export const BLESSING_EXCLUDED_SPECIES: ReadonlySet<number> = new Set([
 
 const BONUS_NAMES = new Set(['生命', '物攻', '魔攻', '物防', '魔防', '速度']);
 const MAX_ITEMS_PER_PUBLISH = 100;
+const MAX_REVOKE_PER_REQUEST = 500;
 const MAX_LIST = 500;
+/** D1 单条语句最多 100 个绑定参数：IN (...) 分批查/删，每批 50 个键 */
+const KEY_CHUNK = 50;
+
+const chunked = <T,>(list: readonly T[], size: number): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+};
 
 export type BlessingErrorCode =
   | 'UNAUTHENTICATED'
@@ -322,9 +331,40 @@ export async function handleBlessings(
       ));
       await env.DB.batch(statements);
       const keys = [...parsed.keys()];
-      const placeholders = keys.map(() => '?').join(', ');
-      const rows = await selectRows(env, `b.owner_id = ? AND b.pet_key IN (${placeholders})`, [accountId, ...keys]);
+      const rows: BlessingRow[] = [];
+      for (const chunk of chunked(keys, KEY_CHUNK)) {
+        const placeholders = chunk.map(() => '?').join(', ');
+        rows.push(...await selectRows(env, `b.owner_id = ? AND b.pet_key IN (${placeholders})`, [accountId, ...chunk]));
+      }
       return ok(origin, { items: rows.map((row) => toItem(row, accountId)) });
+    }
+
+    // 批量撤回自己发布的精灵（2026-12-29）：只能删自己的，按 owner_id + id 批量删
+    if (rest.length === 1 && rest[0] === 'revoke') {
+      if (method !== 'POST') throw new BlessingError('INVALID_INPUT', '不支持的请求方法');
+      const accountId = await authenticate(request, env);
+      if (!accountId) throw new BlessingError('UNAUTHENTICATED', '请先登录');
+      if (!(await rateLimit(env, `blessings:revoke:${clientIp(request)}`, 120, 3_600_000))) {
+        throw new BlessingError('RATE_LIMITED', '撤回太频繁了，稍后再试');
+      }
+      const body = await readJson<{ ids?: unknown }>(request);
+      if (!body || !Array.isArray(body.ids)) {
+        throw new BlessingError('INVALID_INPUT', '请先选择要撤回的精灵');
+      }
+      const ids = [...new Set(body.ids.map((value) => text(value, 64)).filter(Boolean))];
+      if (ids.length === 0) throw new BlessingError('INVALID_INPUT', '请先选择要撤回的精灵');
+      if (ids.length > MAX_REVOKE_PER_REQUEST) {
+        throw new BlessingError('INVALID_INPUT', `一次最多撤回 ${MAX_REVOKE_PER_REQUEST} 只精灵`);
+      }
+      let removed = 0;
+      for (const chunk of chunked(ids, KEY_CHUNK)) {
+        const placeholders = chunk.map(() => '?').join(', ');
+        const result = await env.DB.prepare(
+          `DELETE FROM blessings WHERE owner_id = ? AND id IN (${placeholders})`,
+        ).bind(accountId, ...chunk).run();
+        removed += Number(result.meta?.changes ?? 0);
+      }
+      return ok(origin, { removed, ids });
     }
 
     if (rest.length === 1) {

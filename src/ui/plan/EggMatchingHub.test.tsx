@@ -17,6 +17,7 @@ vi.mock('../../api/blessings', () => ({
   publishBlessings: vi.fn().mockResolvedValue([]),
   updateBlessingNature: vi.fn(),
   deleteBlessing: vi.fn(),
+  revokeBlessings: vi.fn(),
 }));
 const props = { groupId: 'g', viewerAccountId: 'a', species: [{ gameId: 3227, eggGameId: 3227, name: '菊花梨',
   key: '3227', number: '1', eggGroups: [2] }], snapshots: [] };

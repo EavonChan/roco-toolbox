@@ -286,3 +286,65 @@ describe('PATCH / DELETE /api/blessings/:id：改性格与下架', () => {
     expect(countRows(ctx.db)).toBe(0);
   });
 });
+
+describe('POST /api/blessings/revoke：批量撤回', () => {
+  let ctx: TestDb;
+  let idsByKey: Record<string, string> = {};
+  let idB = '';
+  beforeEach(async () => {
+    ctx = await openDb();
+    const pubA = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_A,
+      body: {
+        items: [
+          pet({ petKey: 'a-1' }),
+          pet({ petKey: 'a-2', speciesId: 3083, speciesName: '可爱猿' }),
+          pet({ petKey: 'a-3', speciesId: 3122, speciesName: '帽兜娃娃' }),
+        ],
+      },
+    });
+    idsByKey = Object.fromEntries(
+      (pubA.data.items as Array<Record<string, unknown>>).map((item) => [String(item.petKey), String(item.id)]),
+    );
+    const pubB = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_B,
+      body: { items: [pet({ petKey: 'b-1' })] },
+    });
+    idB = String((pubB.data.items as Array<Record<string, unknown>>)[0].id);
+  });
+
+  test('只能撤回自己的：别人的 id 忽略；返回实际删除数量；剩余条目保留', async () => {
+    const res = await call(ctx.env, 'POST', '/api/blessings/revoke', {
+      token: TOKEN_A,
+      body: { ids: [idsByKey['a-1'], idsByKey['a-2'], idB] },
+    });
+    expect(res.status).toBe(200);
+    expect(res.data.removed).toBe(2);
+    expect(countRows(ctx.db)).toBe(2);
+    const left = await call(ctx.env, 'GET', '/api/blessings');
+    const keys = (left.data.items as Array<Record<string, unknown>>).map((item) => item.petKey).sort();
+    expect(keys).toEqual(['a-3', 'b-1']);
+  });
+
+  test('重复 id 去重；已删或不存在的 id 不计入 removed', async () => {
+    const res = await call(ctx.env, 'POST', '/api/blessings/revoke', {
+      token: TOKEN_A,
+      body: { ids: [idsByKey['a-3'], idsByKey['a-3'], 'no-such-id'] },
+    });
+    expect(res.status).toBe(200);
+    expect(res.data.removed).toBe(1);
+    expect(countRows(ctx.db)).toBe(3);
+  });
+
+  test('未登录 401；空 / 非数组 / 超过 500 个 400；GET 方法 400', async () => {
+    expect((await call(ctx.env, 'POST', '/api/blessings/revoke', { body: { ids: [idsByKey['a-1']] } })).status).toBe(401);
+    expect((await call(ctx.env, 'POST', '/api/blessings/revoke', { token: TOKEN_A, body: { ids: [] } })).status).toBe(400);
+    expect((await call(ctx.env, 'POST', '/api/blessings/revoke', { token: TOKEN_A, body: { ids: 'x' } })).status).toBe(400);
+    const tooMany = Array.from({ length: 501 }, (_, i) => `id-${i}`);
+    const over = await call(ctx.env, 'POST', '/api/blessings/revoke', { token: TOKEN_A, body: { ids: tooMany } });
+    expect(over.status).toBe(400);
+    expect(over.data.code).toBe('INVALID_INPUT');
+    expect((await call(ctx.env, 'GET', '/api/blessings/revoke', { token: TOKEN_A })).status).toBe(400);
+    expect(countRows(ctx.db)).toBe(4);
+  });
+});

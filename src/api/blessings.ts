@@ -5,7 +5,7 @@ import type { BlessingItem, BlessingPublishInput } from '../domain/blessing';
  * 精灵赐福 API（2026-12-28，服务端 `functions/_lib/blessings.ts`）。
  *
  * - GET 列表：登录可选；带登录令牌时每条返回 `mine`；
- * - POST 发布 / PATCH 改性格 / DELETE 下架：必须登录（发布者只能动自己的）。
+ * - POST 发布 / PATCH 改性格 / DELETE 下架 / POST revoke 批量撤回：必须登录（发布者只能动自己的）。
  */
 export class BlessingsApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -73,4 +73,10 @@ export async function updateBlessingNature(id: string, nature: string): Promise<
 /** DELETE /api/blessings/:id：下架自己发布的精灵。 */
 export async function deleteBlessing(id: string): Promise<void> {
   await request<{ id: string }>(`/api/blessings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** POST /api/blessings/revoke：批量撤回自己发布的精灵（一次最多 500 个 id），返回服务端实际删除数量。 */
+export async function revokeBlessings(ids: string[]): Promise<number> {
+  const data = await request<{ removed?: number }>('/api/blessings/revoke', json('POST', { ids }));
+  return typeof data.removed === 'number' ? data.removed : 0;
 }

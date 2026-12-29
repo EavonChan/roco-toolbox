@@ -8,6 +8,7 @@ import {
   deleteBlessing,
   fetchBlessings,
   publishBlessings,
+  revokeBlessings,
   updateBlessingNature,
 } from '../../api/blessings';
 import { BlessingPane } from './BlessingPane';
@@ -17,12 +18,14 @@ vi.mock('../../api/blessings', () => ({
   publishBlessings: vi.fn(),
   updateBlessingNature: vi.fn(),
   deleteBlessing: vi.fn(),
+  revokeBlessings: vi.fn(),
 }));
 
 const mockFetch = vi.mocked(fetchBlessings);
 const mockPublish = vi.mocked(publishBlessings);
 const mockUpdate = vi.mocked(updateBlessingNature);
 const mockDelete = vi.mocked(deleteBlessing);
+const mockRevoke = vi.mocked(revokeBlessings);
 
 const item = (over: Partial<BlessingItem> = {}): BlessingItem => ({
   id: 'b1',
@@ -120,6 +123,7 @@ const SNAPSHOTS: AccountSnapshot[] = [{
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   mockFetch.mockResolvedValue(ITEMS);
 });
 afterEach(cleanup);
@@ -362,6 +366,8 @@ describe('精灵赐福', () => {
     await waitFor(() => expect(screen.queryByTestId('blessing-publish-sheet')).toBeNull());
     expect(screen.getByTestId('blessing-notice')).toHaveTextContent('已发布 1 只可赐福精灵');
     expect(screen.getByTestId('blessing-count')).toHaveTextContent('共 5 只 · 我的发布 2 只');
+    // 刚发布的这一批进「回退上一步」栈
+    expect(screen.getByTestId('blessing-undo-last')).toHaveTextContent('回退上一步（1）');
   });
 
   test('发布弹层：筛选后同步显示待选数量，支持「全选全部」「只选带特长」与清空', async () => {
@@ -402,6 +408,69 @@ describe('精灵赐福', () => {
     fireEvent.click(within(sheet).getByTestId('blessing-publish-select-clear'));
     expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('0');
     expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（0）');
+  });
+
+  test('批量撤回：勾选自己发布的精灵，全选/清空/撤回所选；别人的没有勾选框', async () => {
+    mockFetch.mockResolvedValue([
+      item({ id: 'm1', mine: true, petKey: 'mk1' }),
+      item({ id: 'm2', mine: true, petKey: 'mk2', speciesId: 2600, speciesName: '恶魔狼' }),
+      item({ id: 'o1', mine: false, petKey: 'ok1' }),
+    ]);
+    mockRevoke.mockResolvedValue(2);
+    render(<BlessingPane me="acc-a" snapshots={SNAPSHOTS} />);
+    expect(await screen.findByTestId('blessing-mine-bar')).toBeTruthy();
+    expect(screen.getByTestId('blessing-mine-count')).toHaveTextContent('2');
+
+    fireEvent.click(screen.getByTestId('blessing-select-mode'));
+    expect(screen.getByTestId('blessing-bulk-panel')).toBeTruthy();
+    expect(screen.getByTestId('blessing-pick-m1')).toBeTruthy();
+    expect(screen.getByTestId('blessing-pick-m2')).toBeTruthy();
+    // 别人发布的没有勾选框
+    expect(screen.queryByTestId('blessing-pick-o1')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('blessing-pick-m1'));
+    expect(screen.getByTestId('blessing-picked-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('blessing-revoke-picked')).toHaveTextContent('撤回所选（1）');
+
+    fireEvent.click(screen.getByTestId('blessing-pick-all'));
+    expect(screen.getByTestId('blessing-picked-count')).toHaveTextContent('2');
+    fireEvent.click(screen.getByTestId('blessing-pick-clear'));
+    expect(screen.getByTestId('blessing-picked-count')).toHaveTextContent('0');
+    expect(screen.getByTestId('blessing-revoke-picked')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('blessing-pick-all'));
+    fireEvent.click(screen.getByTestId('blessing-revoke-picked'));
+    await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith(['m1', 'm2']));
+    await waitFor(() => expect(screen.queryByTestId('blessing-item-m1')).toBeNull());
+    expect(screen.queryByTestId('blessing-item-m2')).toBeNull();
+    expect(screen.getByTestId('blessing-item-o1')).toBeTruthy();
+    expect(screen.queryByTestId('blessing-mine-bar')).toBeNull();
+    expect(screen.getByTestId('blessing-notice')).toHaveTextContent('已撤回所选 2 只');
+  });
+
+  test('回退上一步：撤回上次发布的那一批，再点继续回退更早一批', async () => {
+    localStorage.setItem('roco.blessing.undo.acc-a', JSON.stringify([['m2'], ['m1']]));
+    mockFetch.mockResolvedValue([
+      item({ id: 'm1', mine: true, petKey: 'mk1' }),
+      item({ id: 'm2', mine: true, petKey: 'mk2' }),
+      item({ id: 'o1', mine: false, petKey: 'ok1' }),
+    ]);
+    mockRevoke.mockResolvedValue(1);
+    render(<BlessingPane me="acc-a" snapshots={SNAPSHOTS} />);
+    const undoBtn = await screen.findByTestId('blessing-undo-last');
+    expect(undoBtn).toHaveTextContent('回退上一步（1）');
+
+    fireEvent.click(undoBtn);
+    await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith(['m1']));
+    await waitFor(() => expect(screen.queryByTestId('blessing-item-m1')).toBeNull());
+    expect(screen.getByTestId('blessing-item-m2')).toBeTruthy();
+    expect(screen.getByTestId('blessing-notice')).toHaveTextContent('已回退上一步：撤回上次发布的 1 只');
+
+    // 栈顶已弹出，剩下更早一批 m2
+    await waitFor(() => expect(screen.getByTestId('blessing-undo-last')).toHaveTextContent('回退上一步（1）'));
+    fireEvent.click(screen.getByTestId('blessing-undo-last'));
+    await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith(['m2']));
+    await waitFor(() => expect(screen.queryByTestId('blessing-mine-bar')).toBeNull());
   });
 
   test('S0 空池：提示还没有人发布，并给发布入口', async () => {

@@ -45,6 +45,7 @@
  *   POST /api/blessings                 发布可赐福精灵（需登录）
  *   PATCH /api/blessings/:id            手动改性格并标注「使用道具修改」（仅发布者）
  *   DELETE /api/blessings/:id           下架可赐福精灵（仅发布者）
+ *   POST /api/blessings/revoke          批量撤回自己发布的精灵（仅发布者，最多 500/次）
  */
 import {
   handleChangePassword,
