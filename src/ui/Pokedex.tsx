@@ -45,6 +45,7 @@ import { useLandscape } from './useWideLandscape';
 import { useCollapsibleRailContext, useCollapsibleRailPanel } from './primitives/collapsibleRail';
 import { PortraitPetCard } from './PetList';
 import { getMyPetsCardLabel } from './myPetsFilterStore';
+import { useBackStackEntry } from './historyBackStack';
 
 export interface PokedexProps {
   onDetailChange?: (open: boolean) => void;
@@ -981,6 +982,7 @@ export function Pokedex({ onDetailChange }: PokedexProps) {
   const landscape = useLandscape();
   const railSlide = useCollapsibleRailContext();
   const isList = selectedEntry === null;
+  useBackStackEntry(!isList, () => setSelectedKey(null), 'pokedex-detail');
   useEffect(() => {
     if (isList) return;
     onDetailChange?.(true);

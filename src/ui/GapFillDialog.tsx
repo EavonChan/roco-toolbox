@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useBackStackEntry } from './historyBackStack';
 import { useLockBodyScroll } from './primitives/useLockBodyScroll';
 import {
   bodyMedalIcon,
@@ -354,6 +355,8 @@ export function GapFillDialog({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [target, onClose]);
+
+  useBackStackEntry(target !== null, onClose, 'gap-fill');
 
   if (!target) return null;
 
