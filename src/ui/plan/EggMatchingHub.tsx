@@ -8,6 +8,7 @@ import { speciesDisplayName } from '../../domain/speciesName';
 import { emptyEggWorkflow } from '../../shared/eggWorkflow';
 import { PetAvatar } from '../PetAvatar';
 import { ModalSurface } from '../primitives/ModalSurface';
+import { BlessingPane } from '../blessing/BlessingPane';
 import { EmptyState } from '../EmptyState';
 import { Button } from '../primitives/Button';
 import { SearchField } from '../primitives/SearchField';
@@ -124,7 +125,7 @@ export function EggMatchingHub({
   const landscape = useLandscape();
   const swapRail = useRailCollapsed(SWAP_RAIL_KEY);
   // 从「我的」的货架 / 订单入口进来时直接落在集市（2026-12-07）
-  const [tab, setTab] = useState<'mine' | 'market'>(marketView ? 'market' : 'mine');
+  const [tab, setTab] = useState<'mine' | 'market' | 'blessing'>(marketView ? 'market' : 'mine');
   const [marketTab, setMarketTab] = useState<'browse' | 'mine' | 'orders'>(marketView ?? 'browse');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<'stock' | null>(null);
@@ -453,10 +454,8 @@ export function EggMatchingHub({
     </button>
   );
   // 2026-12-18 SWAP2：五个入口合并进同一个 RailNav（用户确认「五个同级」）。
-  // 原先「换蛋视图」（计划收集/集市）与「换蛋入口」（蛋仓/货架/订单）是两个 RailNav，
-  // 各自渲染选中态，中间还多一条分组线 → 用户看到「五个不是同级」的跳。
-  // 顺序与 activeIndex（0~4）/竖屏 navRow 一致：计划收集 ｜ 集市 ｜ 蛋仓 ｜ 货架 ｜ 订单。
-  // 每项的 active / onClick / title / testId / count 角标原样保留，行为不变。
+  // 2026-12-28：末尾加第 6 个入口「赐福」（云端云端清单：可赐福精灵发布 / 筛选 / 手动改性格）。
+  // 顺序与 activeIndex（0~5）/竖屏 navRow 一致：计划收集 ｜ 集市 ｜ 蛋仓 ｜ 货架 ｜ 订单 ｜ 赐福。
   const railContent = (
     <div data-testid="egg-hub-entries">
       <RailNav label="换蛋入口">
@@ -511,6 +510,18 @@ export function EggMatchingHub({
           订单
           <b className="rail-nav-count">{orderCount}</b>
         </RailNavItem>
+        <RailNavItem
+          active={!page && tab === 'blessing'}
+          title="精灵赐福"
+          testId="egg-hub-tab-blessing"
+          onClick={() => {
+            setPage(null);
+            setTab('blessing');
+            setQuery('');
+          }}
+        >
+          赐福
+        </RailNavItem>
       </RailNav>
     </div>
   );
@@ -523,25 +534,27 @@ export function EggMatchingHub({
       className="text-left [&_input]:text-left"
     />
   );
-  // 2026-12-08 用户标注（425 宽）：五个入口合并为一行；蛋仓屏不再单独有返回/标题
-  // 标签口径（用户 07:5x 明确）：计划收集 ｜ 集市 ｜ 蛋仓 ｜ 货架 ｜ 订单
-  /** 2026-12-10：选中底色改由滑块提供，这里只算滑块该停在第几格（0~4）。 */
+  // 2026-12-08 用户标注（425 宽）：入口合并为一行；2026-12-28 追加第 6 个「赐福」。
+  // 标签口径：计划收集 ｜ 集市 ｜ 蛋仓 ｜ 货架 ｜ 订单 ｜ 赐福
+  /** 2026-12-10：选中底色改由滑块提供，这里只算滑块该停在第几格（0~5）。 */
   const activeIndex = page === 'stock'
     ? 2
-    : tab === 'market' && !page
-      ? marketTab === 'mine'
-        ? 3
-        : marketTab === 'orders'
-          ? 4
-          : 1
-      : 0;
+    : tab === 'blessing'
+      ? 5
+      : tab === 'market' && !page
+        ? marketTab === 'mine'
+          ? 3
+          : marketTab === 'orders'
+            ? 4
+            : 1
+        : 0;
   const navRow = (
-    <div className="relative grid min-w-0 grid-cols-5 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-nav">
-      {/* 2026-12-10：选中底色滑块，随 activeIndex 平移；五个按钮在它上面（z-10）。 */}
+    <div className="relative grid min-w-0 grid-cols-6 overflow-hidden rounded-lg border border-slate-200 bg-white text-[11px]" data-testid="egg-hub-nav">
+      {/* 2026-12-10：选中底色滑块，随 activeIndex 平移；按钮在它上面（z-10）。 */}
       <span
         aria-hidden="true"
         data-testid="egg-hub-slider"
-        className="pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-md bg-emerald-50 transition-transform duration-200 ease-out motion-reduce:transition-none"
+        className="pointer-events-none absolute inset-y-0 left-0 w-1/6 rounded-md bg-emerald-50 transition-transform duration-200 ease-out motion-reduce:transition-none"
         style={{ transform: `translateX(${activeIndex * 100}%)` }}
       />
       <button
@@ -584,7 +597,23 @@ export function EggMatchingHub({
       {navEntry('订单', orderCount, () => {
         setPage(null);
         openMarket('orders');
-      }, 'egg-hub-entry-orders', tab === 'market' && !page && marketTab === 'orders', true)}
+      }, 'egg-hub-entry-orders', tab === 'market' && !page && marketTab === 'orders')}
+      <button
+        type="button"
+        aria-pressed={tab === 'blessing' && !page}
+        data-testid="egg-hub-tab-blessing"
+        onClick={() => {
+          setPage(null);
+          setTab('blessing');
+          setQuery('');
+        }}
+        className={
+          'relative z-10 flex min-h-[38px] items-center justify-center whitespace-nowrap px-0.5 ' +
+          (tab === 'blessing' && !page ? 'font-semibold text-emerald-700' : 'text-slate-500')
+        }
+      >
+        赐福
+      </button>
     </div>
   );
   // 计划收集：搜索 + 去计划添加；集市有自己的搜索/筛选，不共用这一行。
@@ -836,8 +865,9 @@ export function EggMatchingHub({
       {/* 2026-12-10：导航行只渲染一次，放在所有分支外。之前它被嵌进三个分支，切页签会卸载重建，
           滑块 transition 不触发（只有集市/货架/订单有动画，计划收集/蛋仓直接跳）。 */}
       {landscape ? null : <div className="flex flex-col gap-1.5">{navRow}</div>}
+      {!page && tab === 'blessing' ? <BlessingPane me={me} snapshots={snapshots} /> : null}
       {/* 2026-12-09 用户口径：蛋仓就是 tab，任何入口进来都不再显示「‹ 返回 + 标题」 */}
-      {page ? null : landscape ? (
+      {page || tab === 'blessing' ? null : landscape ? (
         tab === 'market' ? (
           <RailLayout
             collapsed={swapRail.collapsed}

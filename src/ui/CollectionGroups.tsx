@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { CATALOG_VERSION, species } from '../data/catalog';
+import { BlessingPane } from './blessing/BlessingPane';
 import type { MarketView } from './navigation';
 import type { NavigationIntent } from './navigation';
 import { GroupPlanHub } from './plan/GroupPlanHub';
@@ -47,6 +49,8 @@ export function CollectionGroups({
 }: CollectionGroupsProps) {
   const { snapshots } = useSnapshots();
   const hook = useCollectionGroups({ snapshots, species, catalogVersion: CATALOG_VERSION });
+  /** 没有蛋仓作用域（未入组 / 未同步）时也能在换蛋页内切到「精灵赐福」页签（2026-12-28，不跳新页面）。 */
+  const [blessingFallbackOpen, setBlessingFallbackOpen] = useState(false);
   const inGroup = hook.pageMode === 'group' && hook.currentGroup != null;
   /** 作用域还在读取：显示加载态，不先闪空落点。 */
   const groupLoading =
@@ -103,10 +107,42 @@ export function CollectionGroups({
           }
         />
       ) : (
-        <EggHubIntro
-          loggedIn={hook.accountId != null}
-          onGoData={() => onNavigate?.({ type: 'open-profile', section: 'data' })}
-        />
+        <div className="space-y-2" data-testid="group-fallback-tabs">
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="换蛋功能">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!blessingFallbackOpen}
+              aria-pressed={!blessingFallbackOpen}
+              onClick={() => setBlessingFallbackOpen(false)}
+              data-testid="group-tab-egg"
+              className={`min-h-[38px] rounded-xl border px-4 text-sm font-semibold transition-colors ${!blessingFallbackOpen ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-soft active:bg-surface-sunken'}`}
+            >
+              换蛋
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={blessingFallbackOpen}
+              aria-pressed={blessingFallbackOpen}
+              onClick={() => setBlessingFallbackOpen(true)}
+              data-testid="group-open-blessing"
+              className={`min-h-[38px] rounded-xl border px-4 text-sm font-semibold transition-colors ${blessingFallbackOpen ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-soft active:bg-surface-sunken'}`}
+            >
+              精灵赐福
+            </button>
+          </div>
+          {blessingFallbackOpen ? (
+            <div data-testid="group-blessing-fallback">
+              <BlessingPane me={hook.accountId ?? ''} snapshots={snapshots} />
+            </div>
+          ) : (
+            <EggHubIntro
+              loggedIn={hook.accountId != null}
+              onGoData={() => onNavigate?.({ type: 'open-profile', section: 'data' })}
+            />
+          )}
+        </div>
       )}
     </section>
   );
@@ -116,7 +152,13 @@ export function CollectionGroups({
  * 换蛋页落点卡（2026-12-08）：没有可用的蛋仓作用域时，只说明「去哪把数据弄进来」。
  * 不再出现「小组 / 去我的 · 小组 / 组内广场」的字样。
  */
-function EggHubIntro({ loggedIn, onGoData }: { loggedIn: boolean; onGoData: () => void }) {
+function EggHubIntro({
+  loggedIn,
+  onGoData,
+}: {
+  loggedIn: boolean;
+  onGoData: () => void;
+}) {
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm" data-testid="group-feed-hint">
       <p className="text-sm font-medium text-slate-800">集市 · 蛋仓</p>

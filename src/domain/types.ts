@@ -142,6 +142,9 @@ export interface OwnedPet {
   partnerName?: string;
   partnerGameId?: number;
   evolutionEvents?: PetEvolutionEvent[];
+  /** 特长（2026-12-28）：抓包 field 82；id > 1 才有，如 402=同乘 / 401=疾行 / 101=奇袭 */
+  specialityId?: number;
+  specialityText?: string;
   isShiny: boolean;
   /** 炫彩（2026-10-05 直接从导入内容读取：备份 JSON 里同为平铺字段 isColorful，采集器导出就有） */
   isColorful?: boolean;

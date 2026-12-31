@@ -41,6 +41,11 @@
  *   POST /api/points/signin             每日签到 +50（需登录，当日幂等）
  *   GET  /api/points/rewards            积分过渡礼包 / 新手里程碑 / 轻量周期任务进度与自动发放（需登录）
  *   POST /api/points/rewards/claim      幂等检查并发放当前可领积分奖励（需登录）
+ *   GET  /api/blessings                 精灵赐福公共池列表（登录可选，带登录返回 mine）
+ *   POST /api/blessings                 发布可赐福精灵（需登录）
+ *   PATCH /api/blessings/:id            手动改性格并标注「使用道具修改」（仅发布者）
+ *   DELETE /api/blessings/:id           下架可赐福精灵（仅发布者）
+ *   POST /api/blessings/revoke          批量撤回自己发布的精灵（仅发布者，最多 500/次）
  */
 import {
   handleChangePassword,
@@ -54,6 +59,7 @@ import {
   handleSetup,
   handleSignup,
 } from './auth';
+import { handleBlessings } from './blessings';
 import { handleBotPointsUser } from './botPoints';
 import { handleCollectionGroups } from './collectionGroups';
 import { handleEggBotBridge } from './eggBotBridge';
@@ -120,6 +126,11 @@ async function routeInner(request: Request, env: Env, origin: string | null): Pr
   // 手动配对（2026-12-13）：待标注「＋ 手动指定父母」跨设备同步，全部需登录
   if (pathname === '/api/manual-pairs' || pathname.startsWith('/api/manual-pairs/')) {
     return handleManualPairs(request, env, origin);
+  }
+
+  // 精灵赐福公共池（2026-12-28）：发布/改性格/下架需登录，浏览可选登录
+  if (pathname === '/api/blessings' || pathname.startsWith('/api/blessings/')) {
+    return handleBlessings(request, env, origin);
   }
 
   // 集市一期：挂单 / 订单 / 积分（全部需登录，权限在 handler 内判定）
