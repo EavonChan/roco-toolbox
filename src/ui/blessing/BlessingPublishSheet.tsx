@@ -4,6 +4,7 @@ import { publishBlessings } from '../../api/blessings';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import {
   BLESSING_SPECIALITY_ORDER,
+  NO_SPECIALITY,
   blessablePetsOf,
   blessingCostOf,
   formatBlessingBonuses,
@@ -34,6 +35,7 @@ interface NatureOverride {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : '操作失败，请稍后再试';
 
+const HAS_SPECIALITY = '__has__';
 const MAX_SHOWN = 100;
 /** 单次请求上限（与后端 MAX_ITEMS_PER_PUBLISH 一致），全选时按此分批提交 */
 const PUBLISH_CHUNK = 100;
@@ -41,10 +43,8 @@ const PUBLISH_CHUNK = 100;
 /**
  * 「发布可赐福精灵」弹层（2026-12-28）。
  *
- * - 来源：本机已导入的采集快照，只列带特长的精灵（2026-12-29，避免一次全选上千只把手机卡爆），并自动排除传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
- * - 选一只精灵后可手动「改性格」（抓包分辨不出是否用道具改过），改完自动标「使用道具修改」；
- * - 列表上方显示「当前筛选 X 只 / 已选 Y 只」，提供「全选（N）」选中当前筛选结果（全部都是带特长的精灵）；
- * - 发布后所有登录用户都能看到；同一只重复发布 = 更新原条目；
+ * - 来源：本机已导入的采集快照，支持带特长与无特长/老快照精灵，并自动排除传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
+ * - 两步流程：选择精灵 → 发布前核对性格（防呆确认用道具改过性格的已手动修正）→ 确认发布；
  * - 选中的精灵可「导出图片」（2026-12-31）：按账号分组、账号内异色/原色分开，每条带头像/性格/三维/特长。
  */
 export function BlessingPublishSheet({
@@ -54,7 +54,9 @@ export function BlessingPublishSheet({
   onClose,
   onPublished,
 }: BlessingPublishSheetProps) {
+  const [step, setStep] = useState<'select' | 'confirm'>('select');
   const [query, setQuery] = useState('');
+  const [confirmQuery, setConfirmQuery] = useState('');
   const [appearance, setAppearance] = useState<'all' | 'shiny' | 'normal'>('all');
   const [specialityFilter, setSpecialityFilter] = useState('');
   const [natureFilter, setNatureFilter] = useState('');
@@ -62,6 +64,7 @@ export function BlessingPublishSheet({
   const [overrides, setOverrides] = useState<Map<string, NatureOverride>>(() => new Map());
   const [editKey, setEditKey] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<string>('');
+  const [natureConfirmed, setNatureConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
@@ -70,7 +73,9 @@ export function BlessingPublishSheet({
 
   useEffect(() => {
     if (!open) return;
+    setStep('select');
     setQuery('');
+    setConfirmQuery('');
     setAppearance('all');
     setSpecialityFilter('');
     setNatureFilter('');
@@ -78,6 +83,7 @@ export function BlessingPublishSheet({
     setOverrides(new Map());
     setEditKey(null);
     setEditDraft('');
+    setNatureConfirmed(false);
     setSaving(false);
     setProgress('');
     setError('');
@@ -91,6 +97,8 @@ export function BlessingPublishSheet({
   );
 
   const shinyCount = useMemo(() => eligible.filter((pet) => pet.isShiny).length, [eligible]);
+  const hasWithSpeciality = useMemo(() => eligible.some((pet) => Boolean(pet.speciality)), [eligible]);
+  const hasWithoutSpeciality = useMemo(() => eligible.some((pet) => !pet.speciality), [eligible]);
   const specialityOptions = useMemo(() => {
     const present = new Set(eligible.map((pet) => pet.speciality).filter(Boolean));
     const ordered = BLESSING_SPECIALITY_ORDER.filter((name) => present.has(name));
@@ -104,13 +112,20 @@ export function BlessingPublishSheet({
       .filter((pet) => {
         if (appearance === 'shiny' && !pet.isShiny) return false;
         if (appearance === 'normal' && pet.isShiny) return false;
-        if (specialityFilter && pet.speciality !== specialityFilter) return false;
+        if (specialityFilter === HAS_SPECIALITY) {
+          if (!pet.speciality) return false;
+        } else if (specialityFilter === NO_SPECIALITY) {
+          if (pet.speciality) return false;
+        } else if (specialityFilter && pet.speciality !== specialityFilter) {
+          return false;
+        }
         if (natureFilter && pet.nature !== natureFilter) return false;
         if (!q) return true;
         return `${pet.name} ${pet.account} ${pet.nature} ${pet.speciality}`.toLowerCase().includes(q);
       })
       .sort((a, b) => (
         Number(Boolean(b.speciality)) - Number(Boolean(a.speciality))
+        || Number(b.isShiny) - Number(a.isShiny)
         || a.name.localeCompare(b.name, 'zh-Hans-CN')
         || a.account.localeCompare(b.account, 'zh-Hans-CN')
         || a.petKey.localeCompare(b.petKey)
@@ -210,7 +225,7 @@ export function BlessingPublishSheet({
 
   const submit = async () => {
     const chosen = eligible.filter((pet) => selected.has(pet.petKey));
-    if (chosen.length === 0 || saving) return;
+    if (chosen.length === 0 || saving || !natureConfirmed) return;
     setSaving(true);
     setError('');
     const payload = chosen.map((pet) => {
@@ -245,6 +260,40 @@ export function BlessingPublishSheet({
       setProgress('');
     }
   };
+
+  const goConfirmStep = () => {
+    if (selected.size === 0 || saving || exportBusy) return;
+    setEditKey(null);
+    setEditDraft('');
+    setConfirmQuery('');
+    setNatureConfirmed(false);
+    setError('');
+    setStep('confirm');
+  };
+
+  const backToSelect = () => {
+    if (saving) return;
+    setEditKey(null);
+    setEditDraft('');
+    setError('');
+    setStep('select');
+  };
+
+  const chosenList = useMemo(() => {
+    const byKey = new Map(eligible.map((pet) => [pet.petKey, pet]));
+    return [...selected]
+      .map((key) => byKey.get(key))
+      .filter((pet): pet is BlessablePet => Boolean(pet));
+  }, [eligible, selected]);
+
+  const confirmFiltered = useMemo(() => {
+    const q = confirmQuery.trim().toLowerCase();
+    if (!q) return chosenList;
+    return chosenList.filter((pet) => {
+      const effective = overrides.get(pet.petKey)?.nature ?? pet.nature;
+      return `${pet.name} ${pet.account} ${effective} ${pet.speciality}`.toLowerCase().includes(q);
+    });
+  }, [chosenList, confirmQuery, overrides]);
 
   if (poster) {
     return (
@@ -291,6 +340,159 @@ export function BlessingPublishSheet({
     );
   }
 
+  if (step === 'confirm') {
+    return (
+      <ModalSurface
+        open={open}
+        title="发布前核对性格"
+        placement="sheet"
+        size="lg"
+        onClose={onClose}
+        testId="blessing-publish-sheet"
+        footer={(
+          <div className="space-y-2.5">
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-line bg-surface-sunken px-3 py-2 text-xs leading-5 text-ink-strong">
+              <input
+                type="checkbox"
+                checked={natureConfirmed}
+                onChange={(e) => setNatureConfirmed(e.target.checked)}
+                data-testid="blessing-nature-confirm-checkbox"
+                className="mt-0.5 size-4 shrink-0 accent-ink-strong"
+              />
+              <span>我已确认：所选精灵均为游戏内真实性格（用道具改过的已手动修正）</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={backToSelect}
+                data-testid="blessing-publish-back"
+                className="min-h-11 shrink-0 rounded-full border border-line bg-surface px-4 text-sm font-bold text-ink-strong active:bg-surface-sunken disabled:opacity-35"
+              >
+                返回重选
+              </button>
+              <button
+                type="button"
+                disabled={!natureConfirmed || chosenList.length === 0 || saving}
+                onClick={() => void submit()}
+                data-testid="blessing-publish-submit"
+                className="min-h-11 flex-1 rounded-full bg-ink-strong text-sm font-bold text-surface disabled:opacity-35"
+              >
+                {saving ? (progress ? `发布中 ${progress}` : '发布中…') : `确认发布（${chosenList.length}）`}
+              </button>
+            </div>
+          </div>
+        )}
+      >
+        <div className="px-4 pb-4 pt-3" data-testid="blessing-publish-confirm-step">
+          <div className="rounded-xl border border-accent-line bg-accent-soft px-3 py-2 text-xs font-semibold leading-5 text-accent-strong">
+            抓包无法识别性格是否用道具改过，请先核对以下精灵的真实性格，有改过的点右侧「改性格」修正：
+          </div>
+
+          <input
+            value={confirmQuery}
+            onChange={(e) => setConfirmQuery(e.target.value)}
+            placeholder={`在已选的 ${chosenList.length} 只中快速搜索`}
+            data-testid="blessing-confirm-search"
+            className="mt-2.5 min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink-strong outline-none focus:border-accent"
+          />
+
+          {error ? (
+            <div className="mt-2 text-xs font-semibold text-danger-strong" data-testid="blessing-publish-error">{error}</div>
+          ) : null}
+
+          {confirmFiltered.length === 0 ? (
+            <div className="py-8 text-center text-xs text-ink-muted">没有匹配的已选精灵</div>
+          ) : (
+            <div className="mt-2 max-h-[42vh] space-y-1.5 overflow-y-auto pr-0.5" data-testid="blessing-confirm-list">
+              {confirmFiltered.map((pet) => {
+                const effective = effectiveNature(pet);
+                const editing = editKey === pet.petKey;
+                return (
+                  <div
+                    key={pet.petKey}
+                    data-testid={`blessing-confirm-pet-${pet.petKey}`}
+                    className="rounded-xl border border-line bg-surface p-2"
+                  >
+                    <div className="flex items-start gap-2">
+                      <PetAvatar gameId={pet.speciesId} name={pet.name} shiny={pet.isShiny} size={40} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-extrabold text-ink-strong">{pet.name}</span>
+                          {pet.isShiny ? (
+                            <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-bold text-accent-strong">异色</span>
+                          ) : speciesHasShiny(pet.speciesId) ? (
+                            <span className="rounded-full bg-surface-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted">原色</span>
+                          ) : null}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-ink-soft">
+                          <span>
+                            性格：<b className="text-ink-strong" data-testid={`blessing-confirm-nature-${pet.petKey}`}>{effective.nature || '—'}</b>
+                          </span>
+                          {effective.natureByItem ? (
+                            <span className="rounded-full bg-[var(--color-info-soft)] px-1.5 py-px text-[10px] font-bold text-[var(--color-info)]" data-testid={`blessing-confirm-by-item-${pet.petKey}`}>
+                              使用道具修改
+                            </span>
+                          ) : null}
+                          {effective.natureByItem && pet.originalNature && effective.nature !== pet.originalNature ? (
+                            <span className="text-[10px] text-ink-faint">抓包：{pet.originalNature}</span>
+                          ) : null}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-ink-muted">
+                          <span>特长：<b className="font-semibold text-ink-soft">{pet.speciality || '无'}</b></span>
+                          <span>三维：<b className="font-semibold text-ink-soft">{formatBlessingBonuses(pet.bonuses)}</b></span>
+                          <span>{pet.account}</span>
+                        </div>
+                      </div>
+                      {!editing ? (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(pet)}
+                          data-testid={`blessing-confirm-edit-${pet.petKey}`}
+                          className="min-h-8 shrink-0 rounded-full border border-line px-2.5 text-[11px] font-bold text-accent-strong active:bg-surface-sunken"
+                        >
+                          改性格
+                        </button>
+                      ) : null}
+                    </div>
+                    {editing ? (
+                      <div className="mt-2 flex items-center gap-1.5 rounded-lg bg-surface-sunken p-1.5">
+                        <select
+                          value={editDraft}
+                          onChange={(e) => setEditDraft(e.target.value)}
+                          data-testid="blessing-publish-nature-select"
+                          className="min-h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-xs text-ink-strong"
+                        >
+                          {allNatureNames.map((nature) => <option key={nature} value={nature}>{nature}</option>)}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => saveEdit(pet)}
+                          data-testid="blessing-publish-nature-save"
+                          className="min-h-9 rounded-lg bg-ink-strong px-2.5 text-xs font-bold text-surface"
+                        >
+                          确定
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setEditKey(null); setEditDraft(''); }}
+                          data-testid="blessing-publish-nature-cancel"
+                          className="min-h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-soft"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </ModalSurface>
+    );
+  }
+
   return (
     <ModalSurface
       open={open}
@@ -313,27 +515,22 @@ export function BlessingPublishSheet({
           <button
             type="button"
             disabled={selected.size === 0 || saving || exportBusy}
-            onClick={() => void submit()}
-            data-testid="blessing-publish-submit"
+            onClick={goConfirmStep}
+            data-testid="blessing-publish-next"
             className="min-h-11 flex-1 rounded-full bg-ink-strong text-sm font-bold text-surface disabled:opacity-35"
           >
-            {saving ? (progress ? `发布中 ${progress}` : '发布中…') : `发布所选（${selected.size}）`}
+            {`下一步：核对性格（${selected.size}）`}
           </button>
         </div>
       )}
     >
       <div className="px-4 pb-4 pt-3">
-        <p className="text-[11.5px] leading-5 text-ink-soft">
-          只列本机采集到、<b>带特长的可赐福精灵</b>（已排除传说、通行证、典藏等不能生蛋的特殊精灵）。<b>发布内容为玩家自报，所有登录用户可见</b>，可随时在列表里改性格或下架。
-          性格用道具改过的，点「改性格」手动改好，会自动标注「使用道具修改」。
-        </p>
-
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="搜索精灵 / 账号 / 性格 / 特长"
           data-testid="blessing-publish-search"
-          className="mt-2.5 min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink-strong outline-none focus:border-accent"
+          className="min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink-strong outline-none focus:border-accent"
         />
 
         <div className="mt-2 grid grid-cols-3 gap-1 rounded-full bg-surface-sunken p-1" data-testid="blessing-publish-tabs">
@@ -363,7 +560,9 @@ export function BlessingPublishSheet({
             className={`min-h-10 w-full rounded-xl border px-2 text-xs font-semibold ${specialityFilter ? 'border-accent-line bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-strong'}`}
           >
             <option value="">全部特长</option>
+            {hasWithSpeciality ? <option value={HAS_SPECIALITY}>仅看带特长</option> : null}
             {specialityOptions.map((speciality) => <option key={speciality} value={speciality}>{speciality}</option>)}
+            {hasWithoutSpeciality ? <option value={NO_SPECIALITY}>无特长</option> : null}
           </select>
           <select
             value={natureFilter}
@@ -416,7 +615,9 @@ export function BlessingPublishSheet({
 
         {eligible.length === 0 ? (
           <div className="py-8 text-center text-xs leading-5 text-ink-muted" data-testid="blessing-publish-empty">
-            没有可发布的精灵：已导入的账号里没有带特长的可赐福精灵（传说 / 通行证 / 典藏等不能生蛋的特殊精灵已排除），或者都已经发布过了。
+            {snapshots.length === 0
+              ? '本机还没有采集数据，请先去首页/我的导入采集快照'
+              : '已采集的可赐福精灵均已发布，或均属于不可生蛋的特殊精灵'}
           </div>
         ) : shown.length === 0 ? (
           <div className="py-8 text-center text-xs text-ink-muted" data-testid="blessing-publish-no-match">没有匹配的精灵，换个词或切换筛选试试</div>

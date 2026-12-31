@@ -26,6 +26,8 @@ import type { AccountSnapshot } from '../../domain/parseBackup';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { PetAvatar } from '../PetAvatar';
 import { BlessingPublishSheet } from './BlessingPublishSheet';
+import { buildPosterGroups, posterDateStamp } from './poster';
+import { renderBlessingPosterPng } from './posterCanvas';
 import { popUndoBatch, pushUndoBatch, readUndoBatches, undoStorageKey } from './undoStore';
 
 export interface BlessingPaneProps {
@@ -72,6 +74,7 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   const [filterSpecies, setFilterSpecies] = useState('');
   const [speciesQuery, setSpeciesQuery] = useState('');
   const [speciesSuggestOpen, setSpeciesSuggestOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [editing, setEditing] = useState<BlessingItem | null>(null);
   const [editDraft, setEditDraft] = useState('');
@@ -81,6 +84,8 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   const [pickedIds, setPickedIds] = useState<Set<string>>(() => new Set());
   const [bulkAction, setBulkAction] = useState<'' | 'undo' | 'revoke'>('');
   const [undoStack, setUndoStack] = useState<string[][]>([]);
+  const [minePosterBusy, setMinePosterBusy] = useState(false);
+  const [minePoster, setMinePoster] = useState<{ dataUrl: string; count: number; accounts: number } | null>(null);
   const seqRef = useRef(0);
   const undoKey = undoStorageKey(me);
 
@@ -113,6 +118,15 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
   const speciesOptions = useMemo(() => blessingSpeciesOptions(items), [items]);
   const hasNoSpeciality = useMemo(() => blessingHasNoSpeciality(items), [items]);
   const mineItems = useMemo(() => items.filter((item) => item.mine), [items]);
+  const uidByAccount = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const snap of snapshots) {
+      if (snap.accountName && snap.gameId > 0 && !map.has(snap.accountName)) {
+        map.set(snap.accountName, String(snap.gameId));
+      }
+    }
+    return map;
+  }, [snapshots]);
   const mineIds = useMemo(() => new Set(mineItems.map((item) => item.id)), [mineItems]);
   const effectivePicked = useMemo(
     () => new Set([...pickedIds].filter((id) => mineIds.has(id))),
@@ -254,19 +268,57 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
     if (ok) setNotice(`已回退上一步：撤回上次发布的 ${ids.length} 只可赐福精灵`);
   };
 
+  const exportMinePoster = async () => {
+    if (minePosterBusy || bulkAction !== '' || rowBusy !== '' || mineItems.length === 0) return;
+    setMinePosterBusy(true);
+    setError('');
+    try {
+      const groups = buildPosterGroups(mineItems.map((item) => ({
+        account: item.gameAccount || item.ownerName,
+        uid: uidByAccount.get(item.gameAccount) ?? '',
+        speciesId: item.speciesId,
+        name: canonicalBlessingSpeciesName(item.speciesId, item.speciesName),
+        isShiny: item.isShiny,
+        nature: item.nature,
+        speciality: item.speciality,
+        bonuses: item.bonuses,
+      })));
+      const dataUrl = await renderBlessingPosterPng(groups, { date: new Date() });
+      setMinePoster({ dataUrl, count: mineItems.length, accounts: groups.length });
+    } catch (err) {
+      setError(`生成分享图失败：${messageOf(err)}`);
+    } finally {
+      setMinePosterBusy(false);
+    }
+  };
+
+  const downloadMinePoster = () => {
+    if (!minePoster) return;
+    const link = document.createElement('a');
+    link.href = minePoster.dataUrl;
+    link.download = `我的可赐福精灵-${posterDateStamp(new Date())}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
   return (
     <section className="space-y-2.5" data-testid="blessing-pane">
-      <div className="rounded-2xl border border-line bg-surface p-3 shadow-card" data-testid="blessing-rules">
-        <h3 className="text-sm font-extrabold text-ink-strong">精灵赐福</h3>
-        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11.5px] leading-5 text-ink-soft">
-          <li>赐福会复制精灵的<b className="text-ink-strong">性格、三维（个体资质种类）、特长</b>。</li>
-          <li>
-            <b className="text-ink-strong">异色精灵</b>可赐福异色蛋，每次消耗 <b className="text-ink-strong">3 个祝福项坠</b>；
-            <b className="text-ink-strong">普通精灵</b>只能赐福普通蛋，每次 <b className="text-ink-strong">1 个</b>，不能赐福异色蛋。
-          </li>
-          <li>传说、通行证、典藏等不能生蛋的特殊精灵不能赐福，已自动排除。</li>
-          <li>列表内容由玩家手动自报发布，赐福前请与对方在游戏内核对实际属性；性格用道具改过的，改性格后自动标注「使用道具修改」。</li>
-        </ul>
+      <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-line bg-surface px-3 py-2.5 shadow-card" data-testid="blessing-rules">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-extrabold text-ink-strong">精灵赐福</h3>
+          <p className="mt-0.5 truncate text-[11px] text-ink-soft">
+            复制性格 / 三维 / 特长 · 异色 3 项坠 / 普通 1 项坠
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setRulesOpen(true)}
+          data-testid="blessing-rules-open"
+          className="min-h-8 shrink-0 rounded-full border border-line bg-surface-sunken px-3 text-[11px] font-bold text-ink-strong active:opacity-80"
+        >
+          玩法说明
+        </button>
       </div>
 
       <div className="flex items-center gap-2">
@@ -302,7 +354,16 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
             <span className="text-xs font-extrabold text-ink-strong" data-testid="blessing-mine-count">
               我的发布 <b>{mineItems.length}</b> 只
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={minePosterBusy || bulkAction !== '' || rowBusy !== ''}
+                onClick={() => void exportMinePoster()}
+                data-testid="blessing-export-mine-poster"
+                className="min-h-8 rounded-full border border-line bg-surface px-3 text-[11px] font-bold text-ink-strong active:bg-surface-sunken disabled:opacity-40"
+              >
+                {minePosterBusy ? '生成中…' : '导出分享图'}
+              </button>
               {undoIds.length > 0 ? (
                 <button
                   type="button"
@@ -618,6 +679,91 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
             </label>
             <p className="text-[11px] leading-5 text-ink-muted">
               保存后列表和筛选都会按新性格显示，并自动备注「使用道具修改」。
+            </p>
+          </div>
+        ) : null}
+      </ModalSurface>
+
+      {/* 玩法说明弹窗（新老玩家统一收纳） */}
+      <ModalSurface
+        open={rulesOpen}
+        title="精灵赐福玩法说明"
+        placement="sheet"
+        size="md"
+        onClose={() => setRulesOpen(false)}
+        testId="blessing-rules-modal"
+        footer={(
+          <button
+            type="button"
+            onClick={() => setRulesOpen(false)}
+            data-testid="blessing-rules-close"
+            className="min-h-11 w-full rounded-full bg-ink-strong text-sm font-bold text-surface"
+          >
+            知道了
+          </button>
+        )}
+      >
+        <ol className="space-y-2.5 px-4 pb-4 pt-3 text-xs leading-5 text-ink-soft">
+          <li className="rounded-xl bg-surface-sunken p-2.5">
+            <div className="font-extrabold text-ink-strong">1. 赐福效果</div>
+            <p className="mt-1">赐福会复制精灵的<b className="text-ink-strong">性格、三维（个体资质种类）与特长</b>。</p>
+          </li>
+          <li className="rounded-xl bg-surface-sunken p-2.5">
+            <div className="font-extrabold text-ink-strong">2. 消耗与限制</div>
+            <p className="mt-1">
+              <b className="text-ink-strong">异色精灵</b>可赐福异色蛋，每次消耗 <b className="text-ink-strong">3 个祝福项坠</b>；
+              <b className="text-ink-strong">普通精灵</b>仅可赐福普通蛋，每次 <b className="text-ink-strong">1 个祝福项坠</b>，不能赐福异色蛋。
+              传说、通行证、典藏等不可生蛋的特殊精灵已自动排除。
+            </p>
+          </li>
+          <li className="rounded-xl bg-surface-sunken p-2.5">
+            <div className="font-extrabold text-ink-strong">3. 自报互助与防错</div>
+            <p className="mt-1">
+              列表由玩家手动自报发布，赐福前请在游戏内与对方核对实际属性。抓包无法识别性格是否用道具改过，用道具改过性格的请在发布流程或列表中手动修正，系统会自动标注「使用道具修改」。
+            </p>
+          </li>
+        </ol>
+      </ModalSurface>
+
+      {/* 我的发布 · 导出分享图预览 */}
+      <ModalSurface
+        open={minePoster != null}
+        title="我的可赐福精灵分享图"
+        placement="sheet"
+        size="lg"
+        onClose={() => setMinePoster(null)}
+        testId="blessing-mine-poster-sheet"
+        footer={(
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMinePoster(null)}
+              data-testid="blessing-mine-poster-close"
+              className="min-h-11 shrink-0 rounded-full border border-line bg-surface px-4 text-sm font-bold text-ink-strong active:bg-surface-sunken"
+            >
+              关闭
+            </button>
+            <button
+              type="button"
+              onClick={downloadMinePoster}
+              data-testid="blessing-mine-poster-download"
+              className="min-h-11 flex-1 rounded-full bg-ink-strong text-sm font-bold text-surface active:opacity-80"
+            >
+              保存图片
+            </button>
+          </div>
+        )}
+      >
+        {minePoster ? (
+          <div className="px-4 pb-4 pt-3">
+            <img
+              src={minePoster.dataUrl}
+              alt="我的可赐福精灵分享图"
+              data-testid="blessing-mine-poster-preview"
+              className="w-full rounded-xl border border-line"
+            />
+            <p className="mt-2 text-center text-[11.5px] leading-5 text-ink-muted" data-testid="blessing-mine-poster-hint">
+              共 {minePoster.count} 只 · {minePoster.accounts} 个账号 · 按账号分组，异色 / 原色分开。长按图片可保存到相册，或点「保存图片」下载 PNG。
             </p>
           </div>
         ) : null}

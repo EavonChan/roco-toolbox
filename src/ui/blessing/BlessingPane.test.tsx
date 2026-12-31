@@ -352,6 +352,19 @@ describe('精灵赐福', () => {
     expect(within(row).getByTestId(`blessing-publish-by-item-${bearKey}`)).toHaveTextContent('使用道具修改');
     expect(row).toHaveTextContent('抓包：勇敢');
 
+    // 进入发布前性格防呆核对步：未勾选确认前禁止提交
+    fireEvent.click(screen.getByTestId('blessing-publish-next'));
+    const confirmStep = await screen.findByTestId('blessing-publish-confirm-step');
+    expect(confirmStep).toHaveTextContent('抓包无法识别性格是否用道具改过');
+    expect(within(confirmStep).getByTestId(`blessing-confirm-nature-${bearKey}`)).toHaveTextContent('固执');
+    expect(within(confirmStep).getByTestId(`blessing-confirm-by-item-${bearKey}`)).toHaveTextContent('使用道具修改');
+    expect(screen.getByTestId('blessing-publish-submit')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('blessing-publish-submit'));
+    expect(mockPublish).not.toHaveBeenCalled();
+
+    // 勾选确认后解锁提交
+    fireEvent.click(screen.getByTestId('blessing-nature-confirm-checkbox'));
+    expect(screen.getByTestId('blessing-publish-submit')).not.toBeDisabled();
     fireEvent.click(screen.getByTestId('blessing-publish-submit'));
     await waitFor(() => expect(mockPublish).toHaveBeenCalledTimes(1));
     expect(mockPublish).toHaveBeenCalledWith([expect.objectContaining({
@@ -375,30 +388,49 @@ describe('精灵赐福', () => {
     expect(screen.getByTestId('blessing-undo-last')).toHaveTextContent('回退上一步（1）');
   });
 
-  test('发布弹层：只列带特长的精灵；显示待选数量，支持全选当前筛选与清空（不再有「全选全部」）', async () => {
-    await renderPane();
+  test('发布弹层：支持无特长与老快照精灵、特长筛选含仅看带特长/无特长、支持全选当前筛选与清空', async () => {
+    const snapshotsWithLegacy: AccountSnapshot[] = [{
+      accountName: '哈基米',
+      gameId: 7033299,
+      exportedAt: '2026-12-28T00:00:00.000Z',
+      importedAt: '2026-12-28T00:00:00.000Z',
+      eggs: [],
+      pets: [
+        ownedPet(),
+        ownedPet({ gameId: 3397, name: '圣羽翼王', captureId: 'capture_7033299_10', specialityId: undefined, specialityText: '' }),
+        ownedPet({ gameId: 3014, name: '阿米亚特', captureId: 'capture_7033299_11', isShiny: false, nature: '调皮', specialityId: 502, specialityText: '无畏', individualBonuses: [{ name: '物攻', value: 9 }] }),
+        // 老快照无特长精灵
+        ownedPet({ gameId: 3083, name: '可爱猿', captureId: 'capture_7033299_12', isShiny: false, nature: '大胆', specialityId: undefined, specialityText: '' }),
+      ],
+    }];
+    render(<BlessingPane me="acc-a" snapshots={snapshotsWithLegacy} />);
+    await screen.findByTestId('blessing-list');
     fireEvent.click(screen.getByTestId('blessing-publish-open'));
     const sheet = await screen.findByTestId('blessing-publish-sheet');
 
-    // 只列带特长的 2 只（月牙雪熊 同乘、阿米亚特 无畏）；传说与无特长精灵不出现
-    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('2');
+    // 共 3 只（月牙雪熊 同乘、阿米亚特 无畏、可爱猿 无特长）；传说精灵不出现
+    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('3');
     expect(within(sheet).getByTestId('blessing-publish-count')).not.toHaveTextContent('可选共');
-    const selectAll = within(sheet).getByTestId('blessing-publish-select-all');
-    expect(selectAll).toHaveTextContent('全选当前筛选（2）');
-    // 已删除「全选全部」以外的第二个全选按钮
-    expect(within(sheet).queryByTestId('blessing-publish-select-speciality')).toBeNull();
+    expect(within(sheet).getByTestId('blessing-publish-select-all')).toHaveTextContent('全选当前筛选（3）');
     expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('0');
 
-    // 按特长筛选「同乘」→ 待选 1 只，并显示可选总数
+    // 仅看带特长 → 2 只；无特长 → 1 只（可爱猿）
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '__has__' } });
+    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('2');
+    expect(within(sheet).getByTestId('blessing-publish-count')).toHaveTextContent('可选共 3 只');
+    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '__none__' } });
+    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('1');
+    expect(within(sheet).getByTestId('blessing-publish-pet-哈基米:capture_7033299_12')).toHaveTextContent('可爱猿');
+
+    // 按特长筛选「同乘」→ 待选 1 只
     fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '同乘' } });
     expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('1');
-    expect(within(sheet).getByTestId('blessing-publish-count')).toHaveTextContent('可选共 2 只');
     expect(within(sheet).getByTestId('blessing-publish-select-all')).toHaveTextContent('全选当前筛选（1）');
 
-    // 全选当前筛选：只选中筛出来的 1 只，底部提交按钮同步
+    // 全选当前筛选：只选中筛出来的 1 只，底部按钮同步
     fireEvent.click(within(sheet).getByTestId('blessing-publish-select-all'));
     expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('1');
-    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（1）');
+    expect(screen.getByTestId('blessing-publish-next')).toHaveTextContent('下一步：核对性格（1）');
 
     // 换成搜索「阿米」并全选：累加选中第 2 只
     fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '' } });
@@ -406,7 +438,7 @@ describe('精灵赐福', () => {
     expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('1');
     fireEvent.click(within(sheet).getByTestId('blessing-publish-select-all'));
     expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('2');
-    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（2）');
+    expect(screen.getByTestId('blessing-publish-next')).toHaveTextContent('下一步：核对性格（2）');
 
     // 搜不到 → 0 只，全选按钮禁用
     fireEvent.change(within(sheet).getByTestId('blessing-publish-search'), { target: { value: '喷火龙' } });
@@ -417,7 +449,7 @@ describe('精灵赐福', () => {
     // 清空已选 → 归零
     fireEvent.click(within(sheet).getByTestId('blessing-publish-select-clear'));
     expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('0');
-    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（0）');
+    expect(screen.getByTestId('blessing-publish-next')).toHaveTextContent('下一步：核对性格（0）');
   });
 
   test('批量撤回：勾选自己发布的精灵，全选/清空/撤回所选；别人的没有勾选框', async () => {
@@ -546,22 +578,129 @@ describe('精灵赐福', () => {
     // 返回选择：选择仍然保留
     fireEvent.click(screen.getByTestId('blessing-poster-back'));
     expect(await screen.findByTestId('blessing-publish-sheet')).toBeTruthy();
-    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（3）');
+    expect(screen.getByTestId('blessing-publish-next')).toHaveTextContent('下一步：核对性格（3）');
     expect(screen.getByTestId('blessing-poster-export')).toHaveTextContent('导出图片（3）');
   });
 
-  test('S0 空池：提示还没有人发布，并给发布入口', async () => {
+  test('主列表「我的发布」操作条可直接导出分享图并弹窗预览', async () => {
+    await renderPane();
+    const exportBtn = screen.getByTestId('blessing-export-mine-poster');
+    expect(exportBtn).toHaveTextContent('导出分享图');
+    fireEvent.click(exportBtn);
+    await waitFor(() => expect(mockPoster).toHaveBeenCalledTimes(1));
+    const groups = mockPoster.mock.calls[0][0];
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ seq: 1, account: '哈基米', uid: '7033299', total: 1 });
+    expect(groups[0].normal.map((p) => p.name)).toEqual(['月牙雪熊']);
+    const preview = await screen.findByTestId('blessing-mine-poster-preview');
+    expect(preview.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(screen.getByTestId('blessing-mine-poster-hint')).toHaveTextContent('共 1 只 · 1 个账号');
+    expect(screen.getByTestId('blessing-mine-poster-download')).toHaveTextContent('保存图片');
+    fireEvent.click(screen.getByTestId('blessing-mine-poster-close'));
+    await waitFor(() => expect(screen.queryByTestId('blessing-mine-poster-sheet')).toBeNull());
+  });
+
+  test('S0 空池与空态区分：无快照提示先导入，有快照但无可选精灵提示均已发布或不可生蛋', async () => {
     mockFetch.mockResolvedValue([]);
     render(<BlessingPane me="acc-a" snapshots={[]} />);
     expect(await screen.findByTestId('blessing-empty')).toHaveTextContent('还没有人发布可赐福精灵');
-    expect(screen.getByTestId('blessing-publish-open')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('blessing-publish-open'));
+    expect(await screen.findByTestId('blessing-publish-empty')).toHaveTextContent('本机还没有采集数据，请先去首页/我的导入采集快照');
+    cleanup();
+
+    const onlyExcluded: AccountSnapshot[] = [{
+      accountName: '哈基米',
+      gameId: 7033299,
+      exportedAt: '2026-12-28T00:00:00.000Z',
+      importedAt: '2026-12-28T00:00:00.000Z',
+      eggs: [],
+      pets: [ownedPet({ gameId: 3397, name: '圣羽翼王', captureId: 'cap-ex' })],
+    }];
+    render(<BlessingPane me="acc-a" snapshots={onlyExcluded} />);
+    await screen.findByTestId('blessing-empty');
+    fireEvent.click(screen.getByTestId('blessing-publish-open'));
+    expect(await screen.findByTestId('blessing-publish-empty')).toHaveTextContent('已采集的可赐福精灵均已发布，或均属于不可生蛋的特殊精灵');
   });
 
-  test('RV-188：规则与发布弹层明确提示为玩家自报发布', async () => {
+  test('规则精简顶栏 + 玩法说明弹窗：统一收纳赐福效果、消耗限制与自报防错说明', async () => {
     await renderPane();
-    expect(screen.getByTestId('blessing-rules')).toHaveTextContent('手动自报发布');
+    const rulesBar = screen.getByTestId('blessing-rules');
+    expect(rulesBar).toHaveTextContent('精灵赐福');
+    expect(rulesBar).toHaveTextContent('复制性格 / 三维 / 特长 · 异色 3 项坠 / 普通 1 项坠');
+    expect(screen.queryByTestId('blessing-rules-modal')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('blessing-rules-open'));
+    const modal = await screen.findByTestId('blessing-rules-modal');
+    expect(modal).toHaveTextContent('赐福效果');
+    expect(modal).toHaveTextContent('消耗与限制');
+    expect(modal).toHaveTextContent('自报互助与防错');
+    expect(modal).toHaveTextContent('手动自报发布');
+
+    fireEvent.click(screen.getByTestId('blessing-rules-close'));
+    await waitFor(() => expect(screen.queryByTestId('blessing-rules-modal')).toBeNull());
+  });
+
+  test('发布前性格防呆确认步：支持返回重选、步内内联改性格，勾选后成功发布无特长精灵', async () => {
+    const legacySnapshots: AccountSnapshot[] = [{
+      accountName: '哈基米',
+      gameId: 7033299,
+      exportedAt: '2026-12-28T00:00:00.000Z',
+      importedAt: '2026-12-28T00:00:00.000Z',
+      eggs: [],
+      pets: [
+        ownedPet({ gameId: 3083, name: '可爱猿', captureId: 'cap-legacy-1', isShiny: false, nature: '大胆', specialityId: undefined, specialityText: '' }),
+      ],
+    }];
+    mockPublish.mockResolvedValue([
+      item({
+        id: 'legacy-pub-1',
+        ownerId: 'acc-a',
+        petKey: '哈基米:cap-legacy-1',
+        speciesId: 3083,
+        speciesName: '可爱猿',
+        isShiny: false,
+        nature: '开朗',
+        natureByItem: true,
+        speciality: '',
+        specialityId: null,
+        mine: true,
+      }),
+    ]);
+    render(<BlessingPane me="acc-a" snapshots={legacySnapshots} />);
+    await screen.findByTestId('blessing-list');
     fireEvent.click(screen.getByTestId('blessing-publish-open'));
-    expect(await screen.findByTestId('blessing-publish-sheet')).toHaveTextContent('玩家自报');
+    const sheet = await screen.findByTestId('blessing-publish-sheet');
+    const key = '哈基米:cap-legacy-1';
+    fireEvent.click(within(sheet).getByTestId(`blessing-publish-check-${key}`));
+    fireEvent.click(screen.getByTestId('blessing-publish-next'));
+
+    const confirmStep = await screen.findByTestId('blessing-publish-confirm-step');
+    // 在核对步直接内联改性格
+    fireEvent.click(within(confirmStep).getByTestId(`blessing-confirm-edit-${key}`));
+    fireEvent.change(within(confirmStep).getByTestId('blessing-publish-nature-select'), { target: { value: '开朗' } });
+    fireEvent.click(within(confirmStep).getByTestId('blessing-publish-nature-save'));
+    expect(within(confirmStep).getByTestId(`blessing-confirm-nature-${key}`)).toHaveTextContent('开朗');
+    expect(within(confirmStep).getByTestId(`blessing-confirm-by-item-${key}`)).toHaveTextContent('使用道具修改');
+
+    // 点返回重选再进核对步，已选与改过的性格保留
+    fireEvent.click(screen.getByTestId('blessing-publish-back'));
+    expect(await screen.findByTestId('blessing-publish-list')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('blessing-publish-next'));
+    expect(await screen.findByTestId('blessing-publish-confirm-step')).toBeTruthy();
+    expect(screen.getByTestId('blessing-publish-submit')).toBeDisabled();
+
+    // 勾选确认并发布
+    fireEvent.click(screen.getByTestId('blessing-nature-confirm-checkbox'));
+    fireEvent.click(screen.getByTestId('blessing-publish-submit'));
+    await waitFor(() => expect(mockPublish).toHaveBeenCalledWith([expect.objectContaining({
+      petKey: key,
+      speciesId: 3083,
+      speciesName: '可爱猿',
+      nature: '开朗',
+      natureByItem: true,
+      speciality: '',
+      specialityId: null,
+    })]));
   });
 
   test('RV-189：未登录时禁用发布按钮，不进入选精灵发布流程', async () => {
@@ -609,12 +748,14 @@ describe('精灵赐福', () => {
     fireEvent.click(within(sheet).getByTestId('blessing-publish-select-all'));
     expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('120');
 
+    fireEvent.click(screen.getByTestId('blessing-publish-next'));
+    await screen.findByTestId('blessing-publish-confirm-step');
+    fireEvent.click(screen.getByTestId('blessing-nature-confirm-checkbox'));
     fireEvent.click(screen.getByTestId('blessing-publish-submit'));
-    const errEl = await within(sheet).findByTestId('blessing-publish-error');
+    const errEl = await screen.findByTestId('blessing-publish-error');
     expect(errEl).toHaveTextContent('已成功 100 只，剩余 20 只失败：服务繁忙，请稍后再试');
     // 弹层未关闭，且保留剩余 20 只未成功的选中项
     expect(screen.getByTestId('blessing-publish-sheet')).toBeTruthy();
-    expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('20');
-    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（20）');
+    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('确认发布（20）');
   });
 });

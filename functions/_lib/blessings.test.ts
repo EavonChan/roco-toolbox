@@ -223,17 +223,28 @@ describe('POST /api/blessings：发布', () => {
     expect(countRows(ctx.db)).toBe(0);
   });
 
-  test('没有特长的精灵不能发布（只能发布带特长的精灵）', async () => {
-    for (const speciality of ['', '   ', '无']) {
+  test('无特长与老快照精灵允许发布（空串/无统一归一化为空）；超长或含非法符号的特长拒绝', async () => {
+    for (const [idx, speciality] of ['', '   ', '无'].entries()) {
       const res = await call(ctx.env, 'POST', '/api/blessings', {
         token: TOKEN_A,
-        body: { items: [pet({ speciality, specialityId: null })] },
+        body: { items: [pet({ petKey: `no-spec-${idx}`, speciality, specialityId: 402 })] },
+      });
+      expect(res.status).toBe(200);
+      const created = (res.data.items as Array<Record<string, unknown>>)[0];
+      expect(created.speciality).toBe('');
+      expect(created.specialityId).toBeNull();
+    }
+    expect(countRows(ctx.db)).toBe(3);
+
+    for (const badSpeciality of ['特'.repeat(13), '<同乘>']) {
+      const res = await call(ctx.env, 'POST', '/api/blessings', {
+        token: TOKEN_A,
+        body: { items: [pet({ petKey: 'bad-spec', speciality: badSpeciality })] },
       });
       expect(res.status).toBe(400);
       expect(res.data.code).toBe('INVALID_INPUT');
-      expect(String(res.data.error)).toContain('特长');
     }
-    expect(countRows(ctx.db)).toBe(0);
+    expect(countRows(ctx.db)).toBe(3);
   });
 
   test('RV-188：speciesName 等关键字段做规范化与长度/字符合法性校验，三维去重', async () => {

@@ -98,7 +98,7 @@ describe('不能生蛋的特殊精灵排除：传说 / 通行证 / 典藏（整�
         pet({ captureId: 'c1', specialityId: 402, specialityText: '同乘', individualBonuses: [{ name: '物攻', value: 10 }] }),
         pet({ captureId: 'c2', name: '绒仙子', gameId: 3246 }), // 通行证 → 排除
         pet({ captureId: 'c3', name: '圣羽翼王', gameId: 3397 }), // 传说 → 排除
-        pet({ captureId: 'c4', name: '' }), // 无名 → 排除
+        pet({ captureId: 'c4', gameId: 999999, name: '' }), // 图鉴无收录且无名 → 排除
         pet({ captureId: 'c6', name: '迪莫', gameId: 3004 }), // 典藏 → 排除
         pet({ captureId: 'c7', name: '阿布', gameId: 3168 }), // 典藏 → 排除
         pet({ captureId: 'c8', name: '学院呱呱', gameId: 3620 }), // 特殊 → 排除
@@ -122,14 +122,18 @@ describe('不能生蛋的特殊精灵排除：传说 / 通行证 / 典藏（整�
     expect(pets[1]).toMatchObject({ isShiny: false, nature: '固执', speciality: '疾行', specialityId: 401 });
   });
 
-  test('只能发布带特长的精灵：特长为「无」或空的直接被排除', () => {
+  test('无特长与老快照精灵均可发布：特长为「无」或空时归一化为空字符串与 null specialityId', () => {
     const pets = blessablePetsOf([snap('哈基米', [
       pet({ captureId: 'c1', specialityId: 1, specialityText: '无' }),
       pet({ captureId: 'c2', specialityText: '', specialityId: undefined }),
       pet({ captureId: 'c3', specialityId: 402, specialityText: '同乘' }),
+      pet({ captureId: 'c4', specialityText: undefined, specialityId: 402 }),
     ])]);
-    expect(pets.map((p) => p.petKey)).toEqual(['哈基米:c3']);
-    expect(pets[0]).toMatchObject({ speciality: '同乘', specialityId: 402 });
+    expect(pets.map((p) => p.petKey)).toEqual(['哈基米:c1', '哈基米:c2', '哈基米:c3', '哈基米:c4']);
+    expect(pets[0]).toMatchObject({ speciality: '', specialityId: null });
+    expect(pets[1]).toMatchObject({ speciality: '', specialityId: null });
+    expect(pets[2]).toMatchObject({ speciality: '同乘', specialityId: 402 });
+    expect(pets[3]).toMatchObject({ speciality: '', specialityId: null });
   });
 
   test('老备份没有 captureId 时生成稳定的 petKey（同输入同 key）', () => {
