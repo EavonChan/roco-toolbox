@@ -27,6 +27,7 @@ import { PageErrorBoundary } from './ui/PageErrorBoundary';
 import { useNearbyOverlayPush } from './nearby/useNearbyOverlayPush';
 import { TabNav } from './ui/TabNav';
 import {
+  blessingOpenPending,
   eggStockPending,
   focusPending,
   initialNavigation,
@@ -469,8 +470,12 @@ export default function App() {
                 marketView={navigation.marketView}
                 openEggStock={eggStockPending(navigation)}
                 openPlanDraft={planOpenPending(navigation)}
+                openBlessing={blessingOpenPending(navigation)}
                 onPlanOpened={() =>
                   navigate({ type: 'consume-plan-open', revision: navigation.planOpenRevision })
+                }
+                onBlessingOpened={() =>
+                  navigate({ type: 'consume-blessing-open', revision: navigation.blessingOpenRevision })
                 }
                 onEggStockOpened={() =>
                   navigate({ type: 'consume-egg-stock', revision: navigation.eggStockRevision })

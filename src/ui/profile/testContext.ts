@@ -46,6 +46,7 @@ export function makeCtx(overrides: Partial<ProfilePageContext> = {}): ProfilePag
     onGoDashboard: vi.fn(),
     onGoCollection: vi.fn(),
     onGoMarket: vi.fn(),
+    onGoBlessing: vi.fn(),
     onGoHome: vi.fn(),
     onOpenAbout: vi.fn(),
     hasAppUpdate: false,
