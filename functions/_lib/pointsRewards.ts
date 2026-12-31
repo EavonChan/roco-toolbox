@@ -34,34 +34,46 @@ export const WEEKLY_SIGNIN5_DELTA = 80;
 export const WEEKLY_SIGNIN5_TARGET = 5;
 export const WEEKLY_TRADE_DELTA = 20;
 export const WEEKLY_TRADE_WEEKLY_CAP = 3;
+export const INVITE_MIRROR_SYNC_DELTA = 150;
+export const INVITE_MIRROR_BIND_BOT_DELTA = 100;
+export const INVITE_MIRROR_GOAL_DELTA = 50;
+export const INVITE_MIRROR_MARKET_DELTA = 100;
+export const INVITE_MIRROR_FULL_BONUS_DELTA = 100;
 export const INVITE_INVITER_DELTA =
-  ONBOARD_SYNC_DELTA + ONBOARD_BIND_BOT_DELTA + ONBOARD_GOAL_DELTA + ONBOARD_MARKET_DELTA;
-export const INVITE_INVITEE_DELTA = 50;
-export const INVITE_REWARD_CAP = 10;
+  INVITE_MIRROR_SYNC_DELTA +
+  INVITE_MIRROR_BIND_BOT_DELTA +
+  INVITE_MIRROR_GOAL_DELTA +
+  INVITE_MIRROR_MARKET_DELTA +
+  INVITE_MIRROR_FULL_BONUS_DELTA;
+export const INVITE_INVITEE_DELTA = 100;
+/** 老带新邀请人数不设上限（null 表示无上限）。 */
+export const INVITE_REWARD_CAP: number | null = null;
 export const INVITE_NEW_ACCOUNT_WINDOW_MS = 7 * DAY_MS;
 
 const INVITE_MIRROR_MILESTONES = [
   {
     rewardType: 'onboard_sync',
-    delta: ONBOARD_SYNC_DELTA,
+    delta: INVITE_MIRROR_SYNC_DELTA,
     label: '老带新 · 好友完成首次采集同步',
   },
   {
     rewardType: 'onboard_bind_bot',
-    delta: ONBOARD_BIND_BOT_DELTA,
+    delta: INVITE_MIRROR_BIND_BOT_DELTA,
     label: '老带新 · 好友完成首次绑定小阿布',
   },
   {
     rewardType: 'onboard_goal',
-    delta: ONBOARD_GOAL_DELTA,
+    delta: INVITE_MIRROR_GOAL_DELTA,
     label: '老带新 · 好友完成首次设定目标',
   },
   {
     rewardType: 'onboard_market',
-    delta: ONBOARD_MARKET_DELTA,
+    delta: INVITE_MIRROR_MARKET_DELTA,
     label: '老带新 · 好友完成首次集市上架/成交',
   },
 ] as const;
+
+const INVITE_MIRROR_FULL_BONUS_LABEL = '老带新 · 好友完成全部新手任务满贯奖';
 
 const INVITE_MIRROR_REWARD_TYPES_SQL = INVITE_MIRROR_MILESTONES.map(
   (item) => `'${item.rewardType}'`,
@@ -91,7 +103,7 @@ export interface GrantedRewardItem {
 export interface PointsInviteSummary {
   myCode: string | null;
   invitedCount: number;
-  maxInvites: number;
+  maxInvites: number | null;
   inviterDelta: number;
   inviteeDelta: number;
   totalEarned: number;
@@ -547,7 +559,7 @@ function computeEligibility(facts: AccountRewardFacts, now: number): Eligibility
   };
 }
 
-async function listCappedInvitees(
+async function listInviteesForInviter(
   db: D1Database,
   inviterAccountId: string,
 ): Promise<Array<{ invitee_account_id: string; status: string }>> {
@@ -556,10 +568,8 @@ async function listCappedInvitees(
     `SELECT invitee_account_id, status
        FROM points_invite_claims
       WHERE inviter_account_id = ?
-      ORDER BY created_at ASC, invitee_account_id ASC
-      LIMIT ?`,
+      ORDER BY created_at ASC, invitee_account_id ASC`,
     inviterAccountId,
-    INVITE_REWARD_CAP,
   );
 }
 
@@ -724,7 +734,7 @@ export async function evaluateAndGrantRewards(
     );
   }
 
-  // 老带新路径 A（受邀人视角）：受邀新人完成首同步领 +50 见面礼；每完成 1 项新手里程碑，前 10 名名额内的邀请人同步得同额积分
+  // 老带新路径 A（受邀人视角）：受邀新人完成首同步领 +100 见面礼；每完成 1 项新手里程碑，邀请人同步得对应返利，4 项全完成再加 +100 满贯奖（不设人数上限）
   if (facts.inviteInviterId) {
     const inviterId = facts.inviteInviterId;
     if (facts.hasNonEmptySnapshot) {
@@ -736,32 +746,38 @@ export async function evaluateAndGrantRewards(
       );
     }
 
-    const cappedInvitees = await listCappedInvitees(db, inviterId);
-    const inCap = cappedInvitees.some((row) => row.invitee_account_id === accountId);
-    let mirroredAny = false;
-    if (inCap) {
-      const inviteeMilestones = await safeAll<{ reward_type: string }>(
-        db,
-        `SELECT reward_type
-           FROM points_reward_grants
-          WHERE account_id = ?
-            AND reward_type IN (${INVITE_MIRROR_REWARD_TYPES_SQL})`,
-        accountId,
-      );
-      const earnedTypes = new Set(inviteeMilestones.map((row) => row.reward_type));
-      for (const milestone of INVITE_MIRROR_MILESTONES) {
-        if (!earnedTypes.has(milestone.rewardType)) continue;
-        const mirrorRes = await grantReward(db, {
-          grantKey: `invite:mirror:${milestone.rewardType}:${inviterId}:${accountId}`,
-          accountId: inviterId,
-          rewardType: 'invite_mirror',
-          delta: milestone.delta,
-          label: milestone.label,
-          now,
-        });
-        if (mirrorRes.granted) mirroredAny = true;
-      }
-      if (earnedTypes.size > 0) mirroredAny = true;
+    const inviteeMilestones = await safeAll<{ reward_type: string }>(
+      db,
+      `SELECT reward_type
+         FROM points_reward_grants
+        WHERE account_id = ?
+          AND reward_type IN (${INVITE_MIRROR_REWARD_TYPES_SQL})`,
+      accountId,
+    );
+    const earnedTypes = new Set(inviteeMilestones.map((row) => row.reward_type));
+    let mirroredAny = earnedTypes.size > 0;
+    for (const milestone of INVITE_MIRROR_MILESTONES) {
+      if (!earnedTypes.has(milestone.rewardType)) continue;
+      const mirrorRes = await grantReward(db, {
+        grantKey: `invite:mirror:${milestone.rewardType}:${inviterId}:${accountId}`,
+        accountId: inviterId,
+        rewardType: 'invite_mirror',
+        delta: milestone.delta,
+        label: milestone.label,
+        now,
+      });
+      if (mirrorRes.granted) mirroredAny = true;
+    }
+    if (INVITE_MIRROR_MILESTONES.every((m) => earnedTypes.has(m.rewardType))) {
+      const fullRes = await grantReward(db, {
+        grantKey: `invite:mirror:full_bonus:${inviterId}:${accountId}`,
+        accountId: inviterId,
+        rewardType: 'invite_mirror',
+        delta: INVITE_MIRROR_FULL_BONUS_DELTA,
+        label: INVITE_MIRROR_FULL_BONUS_LABEL,
+        now,
+      });
+      if (fullRes.granted) mirroredAny = true;
     }
 
     if (facts.hasNonEmptySnapshot || mirroredAny) {
@@ -769,18 +785,18 @@ export async function evaluateAndGrantRewards(
     }
   }
 
-  // 老带新路径 B（邀请人视角兜底）：扫描前 10 名受邀人已完成的新手里程碑，补发尚未同步给邀请人的同享积分
-  const myCappedInvitees = await listCappedInvitees(db, accountId);
-  if (myCappedInvitees.length > 0) {
-    const inviteeIds = myCappedInvitees.map((row) => row.invitee_account_id);
-    const placeholders = inviteeIds.map(() => '?').join(', ');
+  // 老带新路径 B（邀请人视角兜底）：扫描名下全部受邀人已完成的新手里程碑，补发尚未同步给邀请人的返利与满贯奖
+  const myInvitees = await listInviteesForInviter(db, accountId);
+  if (myInvitees.length > 0) {
     const milestoneRows = await safeAll<{ account_id: string; reward_type: string }>(
       db,
-      `SELECT account_id, reward_type
-         FROM points_reward_grants
-        WHERE account_id IN (${placeholders})
-          AND reward_type IN (${INVITE_MIRROR_REWARD_TYPES_SQL})`,
-      ...inviteeIds,
+      `SELECT g.account_id, g.reward_type
+         FROM points_reward_grants g
+         INNER JOIN points_invite_claims c
+                 ON c.invitee_account_id = g.account_id
+        WHERE c.inviter_account_id = ?
+          AND g.reward_type IN (${INVITE_MIRROR_REWARD_TYPES_SQL})`,
+      accountId,
     );
 
     const byInvitee = new Map<string, Set<string>>();
@@ -793,7 +809,7 @@ export async function evaluateAndGrantRewards(
       set.add(row.reward_type);
     }
 
-    for (const invitee of myCappedInvitees) {
+    for (const invitee of myInvitees) {
       const earnedTypes = byInvitee.get(invitee.invitee_account_id);
       if (!earnedTypes || earnedTypes.size === 0) continue;
       for (const milestone of INVITE_MIRROR_MILESTONES) {
@@ -803,6 +819,14 @@ export async function evaluateAndGrantRewards(
           'invite_mirror',
           milestone.delta,
           milestone.label,
+        );
+      }
+      if (INVITE_MIRROR_MILESTONES.every((m) => earnedTypes.has(m.rewardType))) {
+        await tryGrant(
+          `invite:mirror:full_bonus:${accountId}:${invitee.invitee_account_id}`,
+          'invite_mirror',
+          INVITE_MIRROR_FULL_BONUS_DELTA,
+          INVITE_MIRROR_FULL_BONUS_LABEL,
         );
       }
       if (invitee.status === 'pending') {
@@ -1343,21 +1367,18 @@ export async function getPointsRewardsSummary(
     },
   ];
 
-  const [myInviteCode, myInviteClaim, cappedInvitees] = await Promise.all([
+  const [myInviteCode, myInviteClaim, myInvitees] = await Promise.all([
     ensureInviteCode(db, accountId, now),
     safeFirst<{ code: string; status: string }>(
       db,
       'SELECT code, status FROM points_invite_claims WHERE invitee_account_id = ?',
       accountId,
     ),
-    listCappedInvitees(db, accountId),
+    listInviteesForInviter(db, accountId),
   ]);
-  const rewardedInviteesCount = cappedInvitees.filter((row) => row.status === 'rewarded').length;
+  const rewardedInviteesCount = myInvitees.filter((row) => row.status === 'rewarded').length;
   const legacyInviterCount = accountGrants.filter((row) => row.reward_type === 'invite_inviter').length;
-  const invitedCount = Math.min(
-    Math.max(rewardedInviteesCount, legacyInviterCount),
-    INVITE_REWARD_CAP,
-  );
+  const invitedCount = Math.max(rewardedInviteesCount, legacyInviterCount);
   const totalEarned = accountGrants
     .filter((row) => row.reward_type === 'invite_mirror' || row.reward_type === 'invite_inviter')
     .reduce((sum, row) => sum + Number(row.delta ?? 0), 0);

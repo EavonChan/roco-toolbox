@@ -145,14 +145,14 @@ function InviteSection({
               data-testid="points-invite-earned"
               className="rounded-chip bg-accent-soft px-1.5 py-0.5 text-caption font-semibold text-accent-strong tabular-nums"
             >
-              累计 +{invite.totalEarned}
+              累计 +{invite.totalEarned} 分
             </span>
           ) : null}
           <span
             data-testid="points-invite-progress"
             className="rounded-chip bg-surface-sunken px-1.5 py-0.5 text-caption font-semibold text-ink-muted tabular-nums"
           >
-            已邀 {invite.invitedCount}/{invite.maxInvites}
+            已邀 {invite.invitedCount} 人
           </span>
         </div>
       </div>
@@ -179,7 +179,7 @@ function InviteSection({
         </div>
 
         <p data-testid="points-invite-desc" className="text-meta leading-relaxed text-ink-muted">
-          好友填码注册后，每完成 1 项新手任务，你同步得同额积分（单人最高 +{invite.inviterDelta} 分，最多 {invite.maxInvites} 人共 {(invite.inviterDelta * invite.maxInvites).toLocaleString('en-US')} 分；好友首同步另得 +{invite.inviteeDelta} 见面礼）
+          好友注册 7 天内填码，每完成 1 项新手任务你即得对应返利，4 项全完成额外加赠 +100 满贯奖（单人最高 +{invite.inviterDelta} 分，邀请人数不设上限！好友首同步另得 +{invite.inviteeDelta} 见面礼）
         </p>
 
         {invite.claimStatus === 'rewarded' ? (
