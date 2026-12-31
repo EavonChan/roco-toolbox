@@ -62,6 +62,8 @@ export interface BlessingPublishInput {
 export interface BlessablePet {
   petKey: string;
   account: string;
+  /** 账号游戏 UID（用于导出图片时标注「账号（UID）」） */
+  uid: string;
   speciesId: number;
   name: string;
   isShiny: boolean;
@@ -191,6 +193,7 @@ export function blessablePetsOf(snapshots: readonly AccountSnapshot[]): Blessabl
       map.set(petKey, {
         petKey,
         account: snap.accountName,
+        uid: snap.gameId > 0 ? String(snap.gameId) : '',
         speciesId,
         name,
         isShiny: pet.isShiny === true,

@@ -14,6 +14,8 @@ import {
 } from '../../domain/blessing';
 import { ModalSurface } from '../primitives/ModalSurface';
 import { PetAvatar } from '../PetAvatar';
+import { buildPosterGroups, posterDateStamp } from './poster';
+import { renderBlessingPosterPng } from './posterCanvas';
 
 export interface BlessingPublishSheetProps {
   open: boolean;
@@ -42,7 +44,8 @@ const PUBLISH_CHUNK = 100;
  * - 来源：本机已导入的采集快照，只列带特长的精灵（2026-12-29，避免一次全选上千只把手机卡爆），并自动排除传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
  * - 选一只精灵后可手动「改性格」（抓包分辨不出是否用道具改过），改完自动标「使用道具修改」；
  * - 列表上方显示「当前筛选 X 只 / 已选 Y 只」，提供「全选（N）」选中当前筛选结果（全部都是带特长的精灵）；
- * - 发布后所有登录用户都能看到；同一只重复发布 = 更新原条目。
+ * - 发布后所有登录用户都能看到；同一只重复发布 = 更新原条目；
+ * - 选中的精灵可「导出图片」（2026-12-31）：按账号分组、账号内异色/原色分开，每条带头像/性格/三维/特长。
  */
 export function BlessingPublishSheet({
   open,
@@ -62,6 +65,8 @@ export function BlessingPublishSheet({
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
+  const [exportBusy, setExportBusy] = useState(false);
+  const [poster, setPoster] = useState<{ dataUrl: string; count: number; accounts: number } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -76,6 +81,8 @@ export function BlessingPublishSheet({
     setSaving(false);
     setProgress('');
     setError('');
+    setExportBusy(false);
+    setPoster(null);
   }, [open]);
 
   const eligible = useMemo(
@@ -153,6 +160,54 @@ export function BlessingPublishSheet({
     setEditDraft('');
   };
 
+  /** 按勾选顺序取出精灵（同时决定导出图片里的账号顺序） */
+  const chosenPets = (): BlessablePet[] => {
+    const byKey = new Map(eligible.map((pet) => [pet.petKey, pet]));
+    return [...selected]
+      .map((key) => byKey.get(key))
+      .filter((pet): pet is BlessablePet => Boolean(pet));
+  };
+
+  /** 导出可赐福清单图片：按账号分组，账号内异色 / 原色分开（头像、性格、三维、特长） */
+  const exportPoster = async () => {
+    if (exportBusy || saving) return;
+    const pets = chosenPets();
+    if (pets.length === 0) return;
+    setExportBusy(true);
+    setError('');
+    try {
+      const groups = buildPosterGroups(pets.map((pet) => {
+        const effective = effectiveNature(pet);
+        return {
+          account: pet.account,
+          uid: pet.uid,
+          speciesId: pet.speciesId,
+          name: pet.name,
+          isShiny: pet.isShiny,
+          nature: effective.nature,
+          speciality: pet.speciality,
+          bonuses: pet.bonuses,
+        };
+      }));
+      const dataUrl = await renderBlessingPosterPng(groups, { date: new Date() });
+      setPoster({ dataUrl, count: pets.length, accounts: groups.length });
+    } catch (err) {
+      setError(`生成图片失败：${messageOf(err)}`);
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  const downloadPoster = () => {
+    if (!poster) return;
+    const link = document.createElement('a');
+    link.href = poster.dataUrl;
+    link.download = `可赐福精灵-${posterDateStamp(new Date())}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
   const submit = async () => {
     const chosen = eligible.filter((pet) => selected.has(pet.petKey));
     if (chosen.length === 0 || saving) return;
@@ -191,6 +246,51 @@ export function BlessingPublishSheet({
     }
   };
 
+  if (poster) {
+    return (
+      <ModalSurface
+        open={open}
+        title="可赐福精灵图片"
+        placement="sheet"
+        size="lg"
+        onClose={() => setPoster(null)}
+        testId="blessing-poster-sheet"
+        footer={(
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPoster(null)}
+              data-testid="blessing-poster-back"
+              className="min-h-11 shrink-0 rounded-full border border-line bg-surface px-4 text-sm font-bold text-ink-strong active:bg-surface-sunken"
+            >
+              返回选择
+            </button>
+            <button
+              type="button"
+              onClick={downloadPoster}
+              data-testid="blessing-poster-download"
+              className="min-h-11 flex-1 rounded-full bg-ink-strong text-sm font-bold text-surface active:opacity-80"
+            >
+              保存图片
+            </button>
+          </div>
+        )}
+      >
+        <div className="px-4 pb-4 pt-3">
+          <img
+            src={poster.dataUrl}
+            alt="可赐福精灵清单图片"
+            data-testid="blessing-poster-preview"
+            className="w-full rounded-xl border border-line"
+          />
+          <p className="mt-2 text-center text-[11.5px] leading-5 text-ink-muted" data-testid="blessing-poster-hint">
+            共 {poster.count} 只 · {poster.accounts} 个账号 · 按账号分组，异色 / 原色分开。长按图片可保存到相册，或点「保存图片」下载 PNG。
+          </p>
+        </div>
+      </ModalSurface>
+    );
+  }
+
   return (
     <ModalSurface
       open={open}
@@ -200,15 +300,26 @@ export function BlessingPublishSheet({
       onClose={onClose}
       testId="blessing-publish-sheet"
       footer={(
-        <button
-          type="button"
-          disabled={selected.size === 0 || saving}
-          onClick={() => void submit()}
-          data-testid="blessing-publish-submit"
-          className="min-h-11 w-full rounded-full bg-ink-strong text-sm font-bold text-surface disabled:opacity-35"
-        >
-          {saving ? (progress ? `发布中 ${progress}` : '发布中…') : `发布所选（${selected.size}）`}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={selected.size === 0 || saving || exportBusy}
+            onClick={() => void exportPoster()}
+            data-testid="blessing-poster-export"
+            className="min-h-11 shrink-0 rounded-full border border-line bg-surface px-4 text-sm font-bold text-ink-strong active:bg-surface-sunken disabled:opacity-35"
+          >
+            {exportBusy ? '生成中…' : `导出图片（${selected.size}）`}
+          </button>
+          <button
+            type="button"
+            disabled={selected.size === 0 || saving || exportBusy}
+            onClick={() => void submit()}
+            data-testid="blessing-publish-submit"
+            className="min-h-11 flex-1 rounded-full bg-ink-strong text-sm font-bold text-surface disabled:opacity-35"
+          >
+            {saving ? (progress ? `发布中 ${progress}` : '发布中…') : `发布所选（${selected.size}）`}
+          </button>
+        </div>
       )}
     >
       <div className="px-4 pb-4 pt-3">

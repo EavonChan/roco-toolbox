@@ -12,6 +12,11 @@ import {
   updateBlessingNature,
 } from '../../api/blessings';
 import { BlessingPane } from './BlessingPane';
+import { renderBlessingPosterPng } from './posterCanvas';
+
+vi.mock('./posterCanvas', () => ({
+  renderBlessingPosterPng: vi.fn(),
+}));
 
 vi.mock('../../api/blessings', () => ({
   fetchBlessings: vi.fn(),
@@ -26,6 +31,7 @@ const mockPublish = vi.mocked(publishBlessings);
 const mockUpdate = vi.mocked(updateBlessingNature);
 const mockDelete = vi.mocked(deleteBlessing);
 const mockRevoke = vi.mocked(revokeBlessings);
+const mockPoster = vi.mocked(renderBlessingPosterPng);
 
 const item = (over: Partial<BlessingItem> = {}): BlessingItem => ({
   id: 'b1',
@@ -123,6 +129,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   mockFetch.mockResolvedValue(ITEMS);
+  mockPoster.mockResolvedValue('data:image/png;base64,AAAA');
 });
 afterEach(cleanup);
 
@@ -474,6 +481,73 @@ describe('精灵赐福', () => {
     fireEvent.click(screen.getByTestId('blessing-undo-last'));
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith(['m2']));
     await waitFor(() => expect(screen.queryByTestId('blessing-mine-bar')).toBeNull());
+  });
+
+  test('导出图片：按勾选顺序分账号（带 UID）、账号内异色/原色分开，可预览并返回保留选择', async () => {
+    const snapshots: AccountSnapshot[] = [
+      {
+        accountName: '哈基米',
+        gameId: 7033299,
+        exportedAt: '2026-12-31T00:00:00.000Z',
+        importedAt: '2026-12-31T00:00:00.000Z',
+        eggs: [],
+        pets: [
+          ownedPet({ account: '哈基米', captureId: 'capture_7033299_9', name: '月牙雪熊', gameId: 3457, isShiny: true, nature: '勇敢', specialityId: 402, specialityText: '同乘' }),
+        ],
+      },
+      {
+        accountName: '千度月',
+        gameId: 8736494,
+        exportedAt: '2026-12-31T00:00:00.000Z',
+        importedAt: '2026-12-31T00:00:00.000Z',
+        eggs: [],
+        pets: [
+          ownedPet({ account: '千度月', captureId: 'capture_8736494_1', name: '月牙雪熊', gameId: 3457, isShiny: true, nature: '勇敢', specialityId: 402, specialityText: '同乘' }),
+          ownedPet({ account: '千度月', captureId: 'capture_8736494_2', name: '阿米亚特', gameId: 3014, isShiny: false, nature: '调皮', specialityId: 502, specialityText: '无畏', individualBonuses: [{ name: '物攻', value: 9 }] }),
+        ],
+      },
+    ];
+    render(<BlessingPane me="acc-a" snapshots={snapshots} />);
+    await screen.findByTestId('blessing-list');
+    fireEvent.click(screen.getByTestId('blessing-publish-open'));
+    const sheet = await screen.findByTestId('blessing-publish-sheet');
+
+    // 未选时导出按钮禁用
+    expect(within(sheet).getByTestId('blessing-poster-export')).toBeDisabled();
+
+    // 先勾千度月（异色 + 原色），再勾哈基米（异色）→ 决定账号顺序 1.千度月 2.哈基米
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-check-千度月:capture_8736494_1'));
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-check-千度月:capture_8736494_2'));
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-check-哈基米:capture_7033299_9'));
+    expect(within(sheet).getByTestId('blessing-poster-export')).toHaveTextContent('导出图片（3）');
+
+    fireEvent.click(within(sheet).getByTestId('blessing-poster-export'));
+    await waitFor(() => expect(mockPoster).toHaveBeenCalledTimes(1));
+    const groups = mockPoster.mock.calls[0][0];
+    expect(groups.map((g) => [g.seq, g.account, g.uid])).toEqual([
+      [1, '千度月', '8736494'],
+      [2, '哈基米', '7033299'],
+    ]);
+    expect(groups[0].shiny.map((p) => p.name)).toEqual(['月牙雪熊']);
+    expect(groups[0].normal.map((p) => p.name)).toEqual(['阿米亚特']);
+    expect(groups[0].total).toBe(2);
+    expect(groups[1].shiny.map((p) => p.name)).toEqual(['月牙雪熊']);
+    expect(groups[1].normal).toEqual([]);
+    expect(groups[1].total).toBe(1);
+    // 每条带性格 / 三维 / 特长
+    expect(groups[0].shiny[0]).toMatchObject({ nature: '勇敢', speciality: '同乘', bonuses: [{ name: '物攻', value: 10 }, { name: '速度', value: 9 }], isShiny: true });
+
+    // 图片预览 + 保存按钮
+    const img = await screen.findByTestId('blessing-poster-preview');
+    expect(img.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(screen.getByTestId('blessing-poster-hint')).toHaveTextContent('共 3 只 · 2 个账号');
+    expect(screen.getByTestId('blessing-poster-download')).toHaveTextContent('保存图片');
+
+    // 返回选择：选择仍然保留
+    fireEvent.click(screen.getByTestId('blessing-poster-back'));
+    expect(await screen.findByTestId('blessing-publish-sheet')).toBeTruthy();
+    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（3）');
+    expect(screen.getByTestId('blessing-poster-export')).toHaveTextContent('导出图片（3）');
   });
 
   test('S0 空池：提示还没有人发布，并给发布入口', async () => {
