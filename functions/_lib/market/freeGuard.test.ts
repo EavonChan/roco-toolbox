@@ -14,6 +14,7 @@ import {
   FREE_ORDER_RATE_LIMIT_MESSAGE,
   FREE_ORDER_RATE_LIMIT_PER_DAY,
   FREE_ORDER_RATE_LIMIT_PER_HOUR,
+  consumeMarketFreeRateLimit,
 } from './freeGuard';
 import {
   FREE_LISTING_LIMIT,
@@ -830,6 +831,67 @@ describe('AC-FG-06 原子并发与频控异常失败开放', () => {
       count: FREE_ORDER_RATE_LIMIT_PER_HOUR,
     });
     db2.close();
+  });
+
+  test('跨窗口乱序并发写：迟到的旧窗口请求不会把新 window_start 或 count 覆盖回退（RV-174）', async () => {
+    const db = openGuardDb();
+    const d1 = asD1(db);
+    const accountId = 'acc-out-of-order-window';
+    const nextDay = BJ_DAY_START + DAY;
+    const stalePrevWindow = nextDay - 1_000; // 同时落在前一个小时窗口与前一个北京日窗口
+
+    // 新窗口先写入 3 次。
+    for (let i = 0; i < 3; i += 1) {
+      expect(await consumeMarketFreeRateLimit(d1, 'order', accountId, nextDay + i * 100)).toBe('ok');
+    }
+    expect(rateRow(db, `market:free-order:${accountId}:hour`)).toEqual({
+      window_start: nextDay,
+      count: 3,
+    });
+    expect(rateRow(db, `market:free-order:${accountId}:day`)).toEqual({
+      window_start: nextDay,
+      count: 3,
+    });
+
+    // 迟到的旧窗口请求并发到达：不能回退 window_start，也不能把新窗口 count 重置或递增。
+    await Promise.all([
+      consumeMarketFreeRateLimit(d1, 'order', accountId, stalePrevWindow),
+      consumeMarketFreeRateLimit(d1, 'order', accountId, stalePrevWindow - 500),
+    ]);
+    expect(rateRow(db, `market:free-order:${accountId}:hour`)).toEqual({
+      window_start: nextDay,
+      count: 3,
+    });
+    expect(rateRow(db, `market:free-order:${accountId}:day`)).toEqual({
+      window_start: nextDay,
+      count: 3,
+    });
+
+    // 新窗口继续写入 3 次达到小时上限 6 次，第 7 次被拦截（未因旧窗口乱序而重置计数）。
+    for (let i = 0; i < FREE_ORDER_RATE_LIMIT_PER_HOUR - 3; i += 1) {
+      expect(await consumeMarketFreeRateLimit(d1, 'order', accountId, nextDay + 10_000 + i * 100)).toBe('ok');
+    }
+    expect(await consumeMarketFreeRateLimit(d1, 'order', accountId, nextDay + 20_000)).toBe('hour');
+    expect(rateRow(db, `market:free-order:${accountId}:hour`)).toEqual({
+      window_start: nextDay,
+      count: FREE_ORDER_RATE_LIMIT_PER_HOUR + 1,
+    });
+    expect(rateRow(db, `market:free-order:${accountId}:day`)).toEqual({
+      window_start: nextDay,
+      count: FREE_ORDER_RATE_LIMIT_PER_HOUR,
+    });
+
+    // 满额后再来迟到旧窗口写：仍保持新窗口与超限计数，不会被重置放行。
+    expect(await consumeMarketFreeRateLimit(d1, 'order', accountId, stalePrevWindow)).toBe('hour');
+    expect(rateRow(db, `market:free-order:${accountId}:hour`)).toEqual({
+      window_start: nextDay,
+      count: FREE_ORDER_RATE_LIMIT_PER_HOUR + 1,
+    });
+    expect(rateRow(db, `market:free-order:${accountId}:day`)).toEqual({
+      window_start: nextDay,
+      count: FREE_ORDER_RATE_LIMIT_PER_HOUR,
+    });
+    db.close();
   });
 });
 
