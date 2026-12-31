@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
  * 只看 index.css（jsdom 不解析 @media/orientation），真实浏览器由 Playwright 复核。
  */
 const rawCss = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+const css = rawCss.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
 
 function keyframes(name: string): string {
   const match = new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(css);
