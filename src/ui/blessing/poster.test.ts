@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { layoutPoster } from './posterCanvas';
 import {
   buildPosterGroups,
   posterAccountLabel,
@@ -60,6 +61,34 @@ describe('导出图片的分组模型', () => {
     expect(groups[0].shiny).toHaveLength(2);
     expect(groups[0].normal).toHaveLength(0);
     expect(groups[1].account).toBe('千度月');
+  });
+
+  test('双列排版：每行 2 张卡；奇数只时最后一只独占整行（撑满宽度，右侧不留空）', () => {
+    const groups = buildPosterGroups([
+      pet({ account: '千度月', name: 'A', isShiny: true }),
+      pet({ account: '千度月', name: 'B', isShiny: true }),
+      pet({ account: '千度月', name: 'C', isShiny: true }),
+      pet({ account: '千度月', name: 'D', isShiny: false }),
+    ]);
+    const layout = layoutPoster(groups);
+    const shinySection = layout.groups[0].sections.find((sec) => sec.kind === 'shiny')!;
+    expect(shinySection.rows.map((row) => row.pet.name)).toEqual(['A', 'B', 'C']);
+    // 第一行两张并排（同一 y、x 不同、宽度相同）
+    expect(shinySection.rows[0].y).toBe(shinySection.rows[1].y);
+    expect(shinySection.rows[1].x).toBeGreaterThan(shinySection.rows[0].x);
+    expect(shinySection.rows[1].w).toBe(shinySection.rows[0].w);
+    // 第二行落单的 C 回到左列起点，并占整行宽度（两张卡 + 列间距）
+    expect(shinySection.rows[2].y).toBeGreaterThan(shinySection.rows[0].y);
+    expect(shinySection.rows[2].x).toBe(shinySection.rows[0].x);
+    expect(shinySection.rows[2].w).toBeCloseTo(shinySection.rows[0].w * 2 + (shinySection.rows[1].x - shinySection.rows[0].x - shinySection.rows[0].w));
+    // 原色组只有 1 只：独占整行
+    const normalSection = layout.groups[0].sections.find((sec) => sec.kind === 'normal')!;
+    expect(normalSection.rows).toHaveLength(1);
+    expect(normalSection.rows[0].w).toBeCloseTo(shinySection.rows[2].w);
+    expect(layout.height).toBeGreaterThan(300);
+    // 底部预留群二维码区块（198 高 + 底部小字）
+    expect(layout.qrY).toBeGreaterThan(normalSection.rows[0].y);
+    expect(layout.height - layout.qrY).toBeGreaterThanOrEqual(198);
   });
 
   test('文件名日期戳为 YYYYMMDD', () => {
