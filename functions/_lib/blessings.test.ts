@@ -223,28 +223,56 @@ describe('POST /api/blessings：发布', () => {
     expect(countRows(ctx.db)).toBe(0);
   });
 
-  test('无特长与老快照精灵允许发布（空串/无统一归一化为空）；超长或含非法符号的特长拒绝', async () => {
+  test('门槛口径：异色无特长与普通带特长允许发布，普通无特长拒绝；超长或含非法符号的特长拒绝', async () => {
+    // 异色无特长（空串 / 空白 / 「无」）→ 允许，统一归一化为空与 null
     for (const [idx, speciality] of ['', '   ', '无'].entries()) {
       const res = await call(ctx.env, 'POST', '/api/blessings', {
         token: TOKEN_A,
-        body: { items: [pet({ petKey: `no-spec-${idx}`, speciality, specialityId: 402 })] },
+        body: { items: [pet({ petKey: `shiny-no-spec-${idx}`, isShiny: true, speciality, specialityId: 402 })] },
       });
       expect(res.status).toBe(200);
       const created = (res.data.items as Array<Record<string, unknown>>)[0];
+      expect(created.isShiny).toBe(true);
       expect(created.speciality).toBe('');
       expect(created.specialityId).toBeNull();
     }
-    expect(countRows(ctx.db)).toBe(3);
 
-    for (const badSpeciality of ['特'.repeat(13), '<同乘>']) {
+    // 普通带特长 → 允许
+    const normalWithSpec = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_A,
+      body: { items: [pet({ petKey: 'normal-with-spec', isShiny: false, speciality: '疾行', specialityId: 401 })] },
+    });
+    expect(normalWithSpec.status).toBe(200);
+    expect((normalWithSpec.data.items as Array<Record<string, unknown>>)[0]).toMatchObject({
+      isShiny: false,
+      speciality: '疾行',
+      specialityId: 401,
+    });
+    expect(countRows(ctx.db)).toBe(4);
+
+    // 普通无特长（空串 / 空白 / 「无」）→ 400 INVALID_INPUT
+    for (const [idx, speciality] of ['', '   ', '无'].entries()) {
       const res = await call(ctx.env, 'POST', '/api/blessings', {
         token: TOKEN_A,
-        body: { items: [pet({ petKey: 'bad-spec', speciality: badSpeciality })] },
+        body: { items: [pet({ petKey: `normal-no-spec-${idx}`, isShiny: false, speciality, specialityId: 402 })] },
       });
       expect(res.status).toBe(400);
       expect(res.data.code).toBe('INVALID_INPUT');
+      expect(res.data.error).toBe('普通精灵需带有合法特长才能发布（异色精灵无特长也可发布）');
     }
-    expect(countRows(ctx.db)).toBe(3);
+
+    // 超长或含非法符号的特长（异色与普通均拒绝）
+    for (const badSpeciality of ['特'.repeat(13), '<同乘>']) {
+      for (const isShiny of [true, false]) {
+        const res = await call(ctx.env, 'POST', '/api/blessings', {
+          token: TOKEN_A,
+          body: { items: [pet({ petKey: `bad-spec-${String(isShiny)}`, isShiny, speciality: badSpeciality })] },
+        });
+        expect(res.status).toBe(400);
+        expect(res.data.code).toBe('INVALID_INPUT');
+      }
+    }
+    expect(countRows(ctx.db)).toBe(4);
   });
 
   test('RV-188：speciesName 等关键字段做规范化与长度/字符合法性校验，三维去重', async () => {

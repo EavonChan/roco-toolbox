@@ -713,7 +713,7 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
             <p className="mt-1">
               <b className="text-ink-strong">异色精灵</b>可赐福异色蛋，每次消耗 <b className="text-ink-strong">3 个祝福项坠</b>；
               <b className="text-ink-strong">普通精灵</b>仅可赐福普通蛋，每次 <b className="text-ink-strong">1 个祝福项坠</b>，不能赐福异色蛋。
-              传说、通行证、典藏等不可生蛋的特殊精灵已自动排除。
+              仅支持发布异色精灵或带特长的普通精灵（普通无特长及不可生蛋的传说/通行证/典藏已自动排除）。
             </p>
           </li>
           <li className="rounded-xl bg-surface-sunken p-2.5">

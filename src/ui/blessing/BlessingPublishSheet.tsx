@@ -43,7 +43,7 @@ const PUBLISH_CHUNK = 100;
 /**
  * 「发布可赐福精灵」弹层（2026-12-28）。
  *
- * - 来源：本机已导入的采集快照，支持带特长与无特长/老快照精灵，并自动排除传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
+ * - 来源：本机已导入的采集快照，支持异色精灵（含无特长）与带特长的普通精灵，并自动排除普通无特长及传说 / 通行证 / 典藏等不能生蛋的特殊精灵；
  * - 两步流程：选择精灵 → 发布前核对性格（防呆确认用道具改过性格的已手动修正）→ 确认发布；
  * - 选中的精灵可「导出图片」（2026-12-31）：按账号分组、账号内异色/原色分开，每条带头像/性格/三维/特长。
  */
@@ -94,6 +94,11 @@ export function BlessingPublishSheet({
   const eligible = useMemo(
     () => blessablePetsOf(snapshots).filter((pet) => !existingKeys.has(pet.petKey)),
     [snapshots, existingKeys],
+  );
+  const missingSpecialityField = useMemo(
+    () => snapshots.some((s) => s.pets.length > 0)
+      && !snapshots.some((s) => s.pets.some((p) => Boolean((p.specialityText ?? '').trim()))),
+    [snapshots],
   );
 
   const shinyCount = useMemo(() => eligible.filter((pet) => pet.isShiny).length, [eligible]);
@@ -609,6 +614,15 @@ export function BlessingPublishSheet({
           </div>
         ) : null}
 
+        {missingSpecialityField ? (
+          <div
+            className="mt-2 rounded-xl border border-line bg-surface-sunken px-3 py-2 text-[11.5px] leading-5 text-ink-soft"
+            data-testid="blessing-old-snapshot-hint"
+          >
+            当前快照未含特长字段，已显示异色精灵；重新采集导入后可同步显示带特长的普通精灵
+          </div>
+        ) : null}
+
         {error ? (
           <div className="mt-2 text-xs font-semibold text-danger-strong" data-testid="blessing-publish-error">{error}</div>
         ) : null}
@@ -617,7 +631,7 @@ export function BlessingPublishSheet({
           <div className="py-8 text-center text-xs leading-5 text-ink-muted" data-testid="blessing-publish-empty">
             {snapshots.length === 0
               ? '本机还没有采集数据，请先去首页/我的导入采集快照'
-              : '已采集的可赐福精灵均已发布，或均属于不可生蛋的特殊精灵'}
+              : '当前仅支持发布异色精灵或带特长的普通精灵（或已采集的可发布精灵均已发布）'}
           </div>
         ) : shown.length === 0 ? (
           <div className="py-8 text-center text-xs text-ink-muted" data-testid="blessing-publish-no-match">没有匹配的精灵，换个词或切换筛选试试</div>

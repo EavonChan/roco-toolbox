@@ -172,7 +172,7 @@ const petKeyOf = (account: string, pet: OwnedPet): string => {
 };
 
 /**
- * 本机快照 → 可发布的可赐福精灵（自动剔除传说 / 通行证整条进化链）。
+ * 本机快照 → 可发布的可赐福精灵（允许任意异色精灵与带特长的普通精灵；自动剔除普通无特长及传说 / 通行证 / 典藏等不可生蛋物种）。
  * 老备份没有 captureId 时用 物种+盒子+槽位+获得时间+名字 生成稳定 key。
  */
 export function blessablePetsOf(snapshots: readonly AccountSnapshot[]): BlessablePet[] {
@@ -183,10 +183,12 @@ export function blessablePetsOf(snapshots: readonly AccountSnapshot[]): Blessabl
       if (speciesId <= 0 || isBlessExcluded(speciesId)) continue;
       const name = canonicalBlessingSpeciesName(speciesId, pet.name ?? '');
       if (!name) continue;
-      const petKey = petKeyOf(snap.accountName, pet);
-      if (map.has(petKey)) continue;
+      const isShiny = pet.isShiny === true;
       const specialityText = (pet.specialityText ?? '').trim();
       const speciality = specialityText === '无' ? '' : specialityText;
+      if (!isShiny && !speciality) continue;
+      const petKey = petKeyOf(snap.accountName, pet);
+      if (map.has(petKey)) continue;
       const specialityId = speciality && typeof pet.specialityId === 'number' && pet.specialityId > 1
         ? pet.specialityId
         : null;
@@ -196,7 +198,7 @@ export function blessablePetsOf(snapshots: readonly AccountSnapshot[]): Blessabl
         uid: snap.gameId > 0 ? String(snap.gameId) : '',
         speciesId,
         name,
-        isShiny: pet.isShiny === true,
+        isShiny,
         originalNature: pet.nature ?? '',
         nature: pet.nature ?? '',
         natureByItem: false,

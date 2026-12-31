@@ -388,8 +388,8 @@ describe('精灵赐福', () => {
     expect(screen.getByTestId('blessing-undo-last')).toHaveTextContent('回退上一步（1）');
   });
 
-  test('发布弹层：支持无特长与老快照精灵、特长筛选含仅看带特长/无特长、支持全选当前筛选与清空', async () => {
-    const snapshotsWithLegacy: AccountSnapshot[] = [{
+  test('发布弹层：支持异色无特长与普通带特长、过滤普通无特长，特长筛选含仅看带特长/无特长、支持全选当前筛选与清空', async () => {
+    const snapshotsWithMixed: AccountSnapshot[] = [{
       accountName: '哈基米',
       gameId: 7033299,
       exportedAt: '2026-12-28T00:00:00.000Z',
@@ -399,22 +399,26 @@ describe('精灵赐福', () => {
         ownedPet(),
         ownedPet({ gameId: 3397, name: '圣羽翼王', captureId: 'capture_7033299_10', specialityId: undefined, specialityText: '' }),
         ownedPet({ gameId: 3014, name: '阿米亚特', captureId: 'capture_7033299_11', isShiny: false, nature: '调皮', specialityId: 502, specialityText: '无畏', individualBonuses: [{ name: '物攻', value: 9 }] }),
-        // 老快照无特长精灵
-        ownedPet({ gameId: 3083, name: '可爱猿', captureId: 'capture_7033299_12', isShiny: false, nature: '大胆', specialityId: undefined, specialityText: '' }),
+        // 异色无特长 → 允许展示与发布
+        ownedPet({ gameId: 3083, name: '可爱猿', captureId: 'capture_7033299_12', isShiny: true, nature: '大胆', specialityId: undefined, specialityText: '' }),
+        // 普通无特长 → 自动过滤不展示
+        ownedPet({ gameId: 3122, name: '帽兜娃娃', captureId: 'capture_7033299_13', isShiny: false, nature: '大胆', specialityId: undefined, specialityText: '' }),
       ],
     }];
-    render(<BlessingPane me="acc-a" snapshots={snapshotsWithLegacy} />);
+    render(<BlessingPane me="acc-a" snapshots={snapshotsWithMixed} />);
     await screen.findByTestId('blessing-list');
     fireEvent.click(screen.getByTestId('blessing-publish-open'));
     const sheet = await screen.findByTestId('blessing-publish-sheet');
 
-    // 共 3 只（月牙雪熊 同乘、阿米亚特 无畏、可爱猿 无特长）；传说精灵不出现
+    // 共 3 只（月牙雪熊 异色同乘、阿米亚特 普通无畏、可爱猿 异色无特长）；传说精灵与普通无特长（帽兜娃娃）不出现
     expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('3');
+    expect(within(sheet).queryByTestId('blessing-old-snapshot-hint')).toBeNull();
+    expect(sheet).not.toHaveTextContent('帽兜娃娃');
     expect(within(sheet).getByTestId('blessing-publish-count')).not.toHaveTextContent('可选共');
     expect(within(sheet).getByTestId('blessing-publish-select-all')).toHaveTextContent('全选当前筛选（3）');
     expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('0');
 
-    // 仅看带特长 → 2 只；无特长 → 1 只（可爱猿）
+    // 仅看带特长 → 2 只；无特长 → 1 只（异色可爱猿）
     fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '__has__' } });
     expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('2');
     expect(within(sheet).getByTestId('blessing-publish-count')).toHaveTextContent('可选共 3 只');
@@ -600,29 +604,33 @@ describe('精灵赐福', () => {
     await waitFor(() => expect(screen.queryByTestId('blessing-mine-poster-sheet')).toBeNull());
   });
 
-  test('S0 空池与空态区分：无快照提示先导入，有快照但无可选精灵提示均已发布或不可生蛋', async () => {
+  test('S0 空池与空态区分：无快照提示先导入，有快照但无可发布精灵提示门槛口径', async () => {
     mockFetch.mockResolvedValue([]);
     render(<BlessingPane me="acc-a" snapshots={[]} />);
     expect(await screen.findByTestId('blessing-empty')).toHaveTextContent('还没有人发布可赐福精灵');
     fireEvent.click(screen.getByTestId('blessing-publish-open'));
     expect(await screen.findByTestId('blessing-publish-empty')).toHaveTextContent('本机还没有采集数据，请先去首页/我的导入采集快照');
+    expect(screen.queryByTestId('blessing-old-snapshot-hint')).toBeNull();
     cleanup();
 
-    const onlyExcluded: AccountSnapshot[] = [{
+    const onlyExcludedOrNormalNoSpec: AccountSnapshot[] = [{
       accountName: '哈基米',
       gameId: 7033299,
       exportedAt: '2026-12-28T00:00:00.000Z',
       importedAt: '2026-12-28T00:00:00.000Z',
       eggs: [],
-      pets: [ownedPet({ gameId: 3397, name: '圣羽翼王', captureId: 'cap-ex' })],
+      pets: [
+        ownedPet({ gameId: 3397, name: '圣羽翼王', captureId: 'cap-ex' }),
+        ownedPet({ gameId: 3083, name: '可爱猿', captureId: 'cap-norm-none', isShiny: false, specialityId: undefined, specialityText: '' }),
+      ],
     }];
-    render(<BlessingPane me="acc-a" snapshots={onlyExcluded} />);
+    render(<BlessingPane me="acc-a" snapshots={onlyExcludedOrNormalNoSpec} />);
     await screen.findByTestId('blessing-empty');
     fireEvent.click(screen.getByTestId('blessing-publish-open'));
-    expect(await screen.findByTestId('blessing-publish-empty')).toHaveTextContent('已采集的可赐福精灵均已发布，或均属于不可生蛋的特殊精灵');
+    expect(await screen.findByTestId('blessing-publish-empty')).toHaveTextContent('当前仅支持发布异色精灵或带特长的普通精灵（或已采集的可发布精灵均已发布）');
   });
 
-  test('规则精简顶栏 + 玩法说明弹窗：统一收纳赐福效果、消耗限制与自报防错说明', async () => {
+  test('规则精简顶栏 + 玩法说明弹窗：统一收纳赐福效果、消耗限制（含发布门槛）与自报防错说明', async () => {
     await renderPane();
     const rulesBar = screen.getByTestId('blessing-rules');
     expect(rulesBar).toHaveTextContent('精灵赐福');
@@ -633,6 +641,7 @@ describe('精灵赐福', () => {
     const modal = await screen.findByTestId('blessing-rules-modal');
     expect(modal).toHaveTextContent('赐福效果');
     expect(modal).toHaveTextContent('消耗与限制');
+    expect(modal).toHaveTextContent('仅支持发布异色精灵或带特长的普通精灵（普通无特长及不可生蛋的传说/通行证/典藏已自动排除）');
     expect(modal).toHaveTextContent('自报互助与防错');
     expect(modal).toHaveTextContent('手动自报发布');
 
@@ -640,7 +649,7 @@ describe('精灵赐福', () => {
     await waitFor(() => expect(screen.queryByTestId('blessing-rules-modal')).toBeNull());
   });
 
-  test('发布前性格防呆确认步：支持返回重选、步内内联改性格，勾选后成功发布无特长精灵', async () => {
+  test('发布前性格防呆确认步：旧快照缺少特长字段时展示温和提示，异色无特长可返回重选、内联改性格并成功发布', async () => {
     const legacySnapshots: AccountSnapshot[] = [{
       accountName: '哈基米',
       gameId: 7033299,
@@ -648,7 +657,8 @@ describe('精灵赐福', () => {
       importedAt: '2026-12-28T00:00:00.000Z',
       eggs: [],
       pets: [
-        ownedPet({ gameId: 3083, name: '可爱猿', captureId: 'cap-legacy-1', isShiny: false, nature: '大胆', specialityId: undefined, specialityText: '' }),
+        ownedPet({ gameId: 3083, name: '可爱猿', captureId: 'cap-legacy-1', isShiny: true, nature: '大胆', specialityId: undefined, specialityText: '' }),
+        ownedPet({ gameId: 3122, name: '帽兜娃娃', captureId: 'cap-legacy-2', isShiny: false, nature: '固执', specialityId: undefined, specialityText: '' }),
       ],
     }];
     mockPublish.mockResolvedValue([
@@ -658,7 +668,7 @@ describe('精灵赐福', () => {
         petKey: '哈基米:cap-legacy-1',
         speciesId: 3083,
         speciesName: '可爱猿',
-        isShiny: false,
+        isShiny: true,
         nature: '开朗',
         natureByItem: true,
         speciality: '',
@@ -670,6 +680,10 @@ describe('精灵赐福', () => {
     await screen.findByTestId('blessing-list');
     fireEvent.click(screen.getByTestId('blessing-publish-open'));
     const sheet = await screen.findByTestId('blessing-publish-sheet');
+    expect(within(sheet).getByTestId('blessing-old-snapshot-hint')).toHaveTextContent(
+      '当前快照未含特长字段，已显示异色精灵；重新采集导入后可同步显示带特长的普通精灵',
+    );
+    expect(sheet).not.toHaveTextContent('帽兜娃娃');
     const key = '哈基米:cap-legacy-1';
     fireEvent.click(within(sheet).getByTestId(`blessing-publish-check-${key}`));
     fireEvent.click(screen.getByTestId('blessing-publish-next'));
@@ -696,6 +710,7 @@ describe('精灵赐福', () => {
       petKey: key,
       speciesId: 3083,
       speciesName: '可爱猿',
+      isShiny: true,
       nature: '开朗',
       natureByItem: true,
       speciality: '',

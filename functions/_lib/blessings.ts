@@ -217,8 +217,12 @@ const parsePublishItem = (raw: unknown): PublishInput => {
   }
   const nature = text(input.nature, 8);
   if (!BLESSING_NATURES.has(nature)) throw new BlessingError('INVALID_INPUT', '性格不在 30 种性格内');
+  const isShiny = input.isShiny === true;
   const rawSpeciality = strictText(input.speciality);
   const speciality = rawSpeciality === '无' ? '' : rawSpeciality;
+  if (!isShiny && !speciality) {
+    throw new BlessingError('INVALID_INPUT', '普通精灵需带有合法特长才能发布（异色精灵无特长也可发布）');
+  }
   if (speciality && (speciality.length > MAX_SPECIALITY_LEN || INVALID_SPECIES_CHARS_RE.test(speciality))) {
     throw new BlessingError('INVALID_INPUT', `特长需为 1–${MAX_SPECIALITY_LEN} 字且不含特殊符号`);
   }
@@ -229,7 +233,7 @@ const parsePublishItem = (raw: unknown): PublishInput => {
     gameAccount: text(input.gameAccount, 40),
     speciesId,
     speciesName,
-    isShiny: input.isShiny === true,
+    isShiny,
     nature,
     natureByItem: input.natureByItem === true,
     speciality,

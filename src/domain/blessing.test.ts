@@ -122,18 +122,26 @@ describe('不能生蛋的特殊精灵排除：传说 / 通行证 / 典藏（整�
     expect(pets[1]).toMatchObject({ isShiny: false, nature: '固执', speciality: '疾行', specialityId: 401 });
   });
 
-  test('无特长与老快照精灵均可发布：特长为「无」或空时归一化为空字符串与 null specialityId', () => {
+  test('门槛口径：异色无特长与普通带特长保留，普通无特长自动过滤；异色特长为「无」或空时归一化为空字符串与 null specialityId', () => {
     const pets = blessablePetsOf([snap('哈基米', [
-      pet({ captureId: 'c1', specialityId: 1, specialityText: '无' }),
-      pet({ captureId: 'c2', specialityText: '', specialityId: undefined }),
-      pet({ captureId: 'c3', specialityId: 402, specialityText: '同乘' }),
-      pet({ captureId: 'c4', specialityText: undefined, specialityId: 402 }),
+      // 异色无特长 / 老快照 → 保留并归一化为空串与 null
+      pet({ captureId: 'c1', isShiny: true, specialityId: 1, specialityText: '无' }),
+      pet({ captureId: 'c2', isShiny: true, specialityText: '', specialityId: undefined }),
+      pet({ captureId: 'c3', isShiny: true, specialityId: 402, specialityText: '同乘' }),
+      pet({ captureId: 'c4', isShiny: true, specialityText: undefined, specialityId: 402 }),
+      // 普通带特长 → 保留
+      pet({ captureId: 'c5', isShiny: false, specialityId: 401, specialityText: '疾行' }),
+      // 普通无特长 → 过滤
+      pet({ captureId: 'c6', isShiny: false, specialityId: 1, specialityText: '无' }),
+      pet({ captureId: 'c7', isShiny: false, specialityText: '', specialityId: undefined }),
+      pet({ captureId: 'c8', isShiny: false, specialityText: undefined, specialityId: 402 }),
     ])]);
-    expect(pets.map((p) => p.petKey)).toEqual(['哈基米:c1', '哈基米:c2', '哈基米:c3', '哈基米:c4']);
-    expect(pets[0]).toMatchObject({ speciality: '', specialityId: null });
-    expect(pets[1]).toMatchObject({ speciality: '', specialityId: null });
-    expect(pets[2]).toMatchObject({ speciality: '同乘', specialityId: 402 });
-    expect(pets[3]).toMatchObject({ speciality: '', specialityId: null });
+    expect(pets.map((p) => p.petKey)).toEqual(['哈基米:c1', '哈基米:c2', '哈基米:c3', '哈基米:c4', '哈基米:c5']);
+    expect(pets[0]).toMatchObject({ isShiny: true, speciality: '', specialityId: null });
+    expect(pets[1]).toMatchObject({ isShiny: true, speciality: '', specialityId: null });
+    expect(pets[2]).toMatchObject({ isShiny: true, speciality: '同乘', specialityId: 402 });
+    expect(pets[3]).toMatchObject({ isShiny: true, speciality: '', specialityId: null });
+    expect(pets[4]).toMatchObject({ isShiny: false, speciality: '疾行', specialityId: 401 });
   });
 
   test('老备份没有 captureId 时生成稳定的 petKey（同输入同 key）', () => {
