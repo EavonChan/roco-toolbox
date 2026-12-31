@@ -14,6 +14,7 @@
  *   PATCH  /api/blessings/:id    手动改性格并标注「使用道具修改」（仅发布者）
  *   DELETE /api/blessings/:id    下架（仅发布者）
  */
+import { evaluateAndGrantRewards } from './pointsRewards';
 import { authenticate, clientIp, fail, json, newId, rateLimit, readJson, type Env } from './util';
 
 export interface BlessingBonus {
@@ -413,6 +414,7 @@ export async function handleBlessings(
         now,
       ));
       await env.DB.batch(statements);
+      await evaluateAndGrantRewards(env.DB, accountId, now).catch(() => {});
       const keys = [...parsed.keys()];
       const rows: BlessingRow[] = [];
       for (const chunk of chunked(keys, KEY_CHUNK)) {

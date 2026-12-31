@@ -39,8 +39,9 @@
  *   GET  /api/points                    可用 / 结算中（需登录）
  *   GET  /api/points/ledger             积分流水（需登录）
  *   POST /api/points/signin             每日签到 +50（需登录，当日幂等）
- *   GET  /api/points/rewards            积分过渡礼包 / 新手里程碑 / 轻量周期任务进度与自动发放（需登录）
+ *   GET  /api/points/rewards            积分过渡礼包 / 新手里程碑 / 轻量周期任务与邀请进度（需登录）
  *   POST /api/points/rewards/claim      幂等检查并发放当前可领积分奖励（需登录）
+ *   POST /api/points/rewards/invite/claim 填写好友邀请码（注册 7 天内新号，需登录）
  *   GET  /api/blessings                 精灵赐福公共池列表（登录可选，带登录返回 mine）
  *   POST /api/blessings                 发布可赐福精灵（需登录）
  *   PATCH /api/blessings/:id            手动改性格并标注「使用道具修改」（仅发布者）
@@ -147,7 +148,8 @@ async function routeInner(request: Request, env: Env, origin: string | null): Pr
   }
   if (
     (pathname === '/api/points/rewards' && method === 'GET') ||
-    (pathname === '/api/points/rewards/claim' && method === 'POST')
+    (pathname === '/api/points/rewards/claim' && method === 'POST') ||
+    (pathname === '/api/points/rewards/invite/claim' && method === 'POST')
   ) {
     return handlePointsRewards(request, env, origin);
   }
