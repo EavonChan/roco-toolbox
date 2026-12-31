@@ -44,6 +44,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
+import androidx.annotation.RequiresApi;
 import androidx.core.content.FileProvider;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -119,6 +120,8 @@ public class MainActivity extends Activity {
     private static final int REQUEST_FILE_CHOOSER = 1001;
 
     private WebView webView;
+    /** API 33+ 预测性返回回调句柄（存为 Object，避免在 minSdk 23~32 上触碰新系统类校验）。 */
+    private Object backInvokedCallback;
     private CaptureController collector;
     /** 战斗采集悬浮球（系统级，浮在游戏上方；2026-11-08） */
     private BattleOverlayController battleOverlay;
@@ -311,6 +314,7 @@ public class MainActivity extends Activity {
         });
         configurePageWebView();
         setContentView(webView);
+        registerBackInvokedCallbackIfSupported();
         applySystemBarsForOrientation();
         handleShareIntent(getIntent());
         // 1.5.4 身份救援：正式站没有身份时，先尝试把测试站 origin 里仍然有效的登录态搬过来，
@@ -736,6 +740,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        unregisterBackInvokedCallbackIfSupported();
         liveTick.removeCallbacks(liveTickTask);
         liveTick.removeCallbacks(silentUpdateCheck);
         // Activity 没了就别再往页面里打保底刷新（2026-11-29 R8）
@@ -779,6 +784,7 @@ public class MainActivity extends Activity {
         // 重建：同一套接线 + 重设渲染优先级（新 WebView 默认是 BOUND）
         configurePageWebView();
         setContentView(webView);
+        registerBackInvokedCallbackIfSupported();
         applySystemBarsForOrientation();
         rendererBoosted = false;
         if (!pageVisible) applyRendererPriority(true);
@@ -802,6 +808,69 @@ public class MainActivity extends Activity {
             target.destroy();
         } catch (Exception ignored) {
             // 渲染进程已经死掉时这些调用可能抛错：忽略，视图本身随后会被 GC
+        }
+    }
+
+    /**
+     * 系统返回键 / 侧滑返回逐层拦截：
+     * 网页侧（src/ui/historyBackStack.ts）已把浮层与二级页压入浏览器历史栈，
+     * 只要 WebView 还能后退就交由 WebView 逐层关闭，避免直接 finish() 退出应用。
+     */
+    private boolean tryWebViewGoBack() {
+        return BackNavigationPolicy.handleBack(webView == null ? null : new BackNavigationPolicy.WebBackTarget() {
+            @Override
+            public boolean canGoBack() {
+                return webView != null && webView.canGoBack();
+            }
+
+            @Override
+            public void goBack() {
+                if (webView != null) {
+                    webView.goBack();
+                }
+            }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (tryWebViewGoBack()) return;
+        super.onBackPressed();
+    }
+
+    private void registerBackInvokedCallbackIfSupported() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backInvokedCallback = Api33BackCompat.register(this, () -> {
+                if (!tryWebViewGoBack()) {
+                    finish();
+                }
+            });
+        }
+    }
+
+    private void unregisterBackInvokedCallbackIfSupported() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backInvokedCallback != null) {
+            Api33BackCompat.unregister(this, backInvokedCallback);
+            backInvokedCallback = null;
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static final class Api33BackCompat {
+        private Api33BackCompat() {
+        }
+
+        static Object register(Activity activity, Runnable onBack) {
+            android.window.OnBackInvokedCallback callback = onBack::run;
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            return callback;
+        }
+
+        static void unregister(Activity activity, Object callback) {
+            activity.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(
+                (android.window.OnBackInvokedCallback) callback);
         }
     }
 
