@@ -24,6 +24,7 @@ import {
 } from '../../domain/blessing';
 import type { AccountSnapshot } from '../../domain/parseBackup';
 import { ModalSurface } from '../primitives/ModalSurface';
+import { OnlineStatusBadge } from '../OnlineStatusBadge';
 import { PetAvatar } from '../PetAvatar';
 import { BlessingPublishSheet } from './BlessingPublishSheet';
 import { buildPosterGroups, posterDateStamp } from './poster';
@@ -606,9 +607,16 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
                   <div className="mt-1.5 rounded-xl border border-line px-2.5 py-1.5 text-[11.5px] text-ink-soft">{item.note}</div>
                 ) : null}
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-faint">
-                  <span data-testid={`blessing-owner-${item.id}`}>
-                    发布者：{item.ownerName}{item.gameAccount ? ` · ${item.gameAccount}` : ''} · {formatDate(item.createdAt)}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span data-testid={`blessing-owner-${item.id}`}>
+                      发布者：{item.ownerName}{item.gameAccount ? ` · ${item.gameAccount}` : ''} · {formatDate(item.createdAt)}
+                    </span>
+                    <OnlineStatusBadge
+                      uid={item.gameUid || (item.mine ? uidByAccount.get(item.gameAccount) : null) || item.gameAccount}
+                      compact
+                      testId={`blessing-online-status-${item.id}`}
+                    />
+                  </div>
                   {item.mine ? (
                     <span className="flex items-center gap-1.5">
                       <button
