@@ -47,9 +47,9 @@ const miaomiao = byKey('pet_000001');
 const companionMiaomiao = byKey('pet_000715');
 
 describe('POKEDEX_ENTRIES：species 与 pets.json 合并', () => {
-  test('685 个形态条目、key 唯一、按编号升序', () => {
-    expect(POKEDEX_ENTRIES).toHaveLength(685);
-    expect(new Set(POKEDEX_ENTRIES.map((entry) => entry.key)).size).toBe(685);
+  test('783 个形态条目、key 唯一、按编号升序', () => {
+    expect(POKEDEX_ENTRIES).toHaveLength(783);
+    expect(new Set(POKEDEX_ENTRIES.map((entry) => entry.key)).size).toBe(783);
     const numbers = POKEDEX_ENTRIES.map((entry) => Number(entry.number));
     expect(numbers.every((value) => Number.isFinite(value))).toBe(true);
     for (let i = 1; i < numbers.length; i += 1) {
@@ -113,13 +113,18 @@ describe('POKEDEX_ENTRIES：species 与 pets.json 合并', () => {
     expect(miaomiao.ecology.eggs).toEqual([
       {
         name: '喵喵的蛋',
+        description: '经过孵化可以得到“黑白炫彩”外观、“了不起”天分的喵喵（本来的样子）。',
+        sources: [],
+      },
+      {
+        name: '喵喵的蛋',
         description:
           '参与活动「重逢契约」获得的珍贵精灵蛋，经过孵化可以得到“炫彩”外观、“了不起”天分、开朗的喵喵。',
         sources: ['参与活动「重逢契约」'],
         fixedNature: '开朗',
       },
     ]);
-    expect(miaomiao.ecology.activities.length).toBe(4);
+    expect(miaomiao.ecology.activities.length).toBe(5);
     expect(miaomiao.ecology.activities[0]).toEqual({
       name: '重逢契约-S2赛季回流活动',
       window: '2026-05-21 ~ 2026-07-31',
@@ -187,9 +192,9 @@ describe('派生筛选选项', () => {
     expect(canPairWithSelection(POKEDEX_TYPE_PARTNERS, '电系', [])).toBe(true);
 
     expect(POKEDEX_EGG_GROUP_PARTNERS.get('2')?.has('6')).toBe(true);
-    expect(POKEDEX_EGG_GROUP_PARTNERS.get('2')?.has('8')).toBe(false);
+    expect(POKEDEX_EGG_GROUP_PARTNERS.get('2')?.has('10')).toBe(false);
     expect(canPairWithSelection(POKEDEX_EGG_GROUP_PARTNERS, '6', ['2'])).toBe(true);
-    expect(canPairWithSelection(POKEDEX_EGG_GROUP_PARTNERS, '8', ['2'])).toBe(false);
+    expect(canPairWithSelection(POKEDEX_EGG_GROUP_PARTNERS, '10', ['2'])).toBe(false);
     expect(POKEDEX_DUAL_HIDDEN_EGG_GROUPS).toEqual(['1']);
   });
 
@@ -199,7 +204,7 @@ describe('派生筛选选项', () => {
       '火系',
     ]);
     expect(
-      sanitizeDualSelection([1, 2, 8, 6], POKEDEX_EGG_GROUP_PARTNERS, POKEDEX_DUAL_HIDDEN_EGG_GROUPS),
+      sanitizeDualSelection([1, 2, 10, 6], POKEDEX_EGG_GROUP_PARTNERS, POKEDEX_DUAL_HIDDEN_EGG_GROUPS),
     ).toEqual([2, 6]);
     expect(sanitizeDualSelection([1], POKEDEX_EGG_GROUP_PARTNERS, POKEDEX_DUAL_HIDDEN_EGG_GROUPS)).toEqual([]);
   });
@@ -364,9 +369,9 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
       shinyOnly: false,
     });
     const result = filterPokedex(POKEDEX_ENTRIES, DEFAULT_POKEDEX_FILTERS, () => 0);
-    expect(result).toHaveLength(685);
+    expect(result).toHaveLength(783);
     expect(result[0]).toBe(POKEDEX_ENTRIES[0]);
-    expect(result[684]).toBe(POKEDEX_ENTRIES[684]);
+    expect(result[782]).toBe(POKEDEX_ENTRIES[782]);
   });
 
   test('搜索 喵：按同进化链/同蛋家族聚合，命中 16 条', () => {
@@ -382,8 +387,8 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
       'pet_000717',
       'pet_000536',
       'pet_000593',
-      'pet_000731',
-      'pet_000734',
+      'pet_000802',
+      'pet_000805',
       'pet_000122',
       'pet_000123',
       'pet_000124',
@@ -406,7 +411,7 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
       { ...DEFAULT_POKEDEX_FILTERS, query: '    ' },
       () => 0,
     );
-    expect(spaces).toHaveLength(685);
+    expect(spaces).toHaveLength(783);
   });
 
   test('搜索编号 002 命中同家族编号 002~004 的 10 个形态', () => {
@@ -420,8 +425,8 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
       'pet_000717',
       'pet_000536',
       'pet_000593',
-      'pet_000731',
-      'pet_000734',
+      'pet_000802',
+      'pet_000805',
     ]);
   });
 
@@ -435,25 +440,25 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
     expect(result.some((entry) => entry.form === '本来的样子')).toBe(true);
   });
 
-  test('系别单选 草系：98 条且每条都含草系', () => {
+  test('系别单选 草系：112 条且每条都含草系', () => {
     const result = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, types: ['草系'] }, () => 0);
-    expect(result).toHaveLength(98);
+    expect(result).toHaveLength(112);
     expect(result.every((entry) => entry.types.includes('草系'))).toBe(true);
     expect(result.some((entry) => entry.key === 'pet_000001')).toBe(true);
   });
 
-  test('蛋组 2（巨灵组）：98 条且每条 eggGroups 含 2', () => {
+  test('蛋组 2（巨灵组）：118 条且每条 eggGroups 含 2', () => {
     const result = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, eggGroups: [2] }, () => 0);
-    expect(result).toHaveLength(98);
+    expect(result).toHaveLength(118);
     expect(result.every((entry) => entry.eggGroups.includes(2))).toBe(true);
   });
 
-  test('阶数 1 与 4 各自命中对应 stage 的条目（245 / 73）', () => {
+  test('阶数 1 与 4 各自命中对应 stage 的条目（283 / 79）', () => {
     const stage1 = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, stage: 1 }, () => 0);
-    expect(stage1).toHaveLength(245);
+    expect(stage1).toHaveLength(283);
     expect(stage1.every((entry) => entry.stage === 1)).toBe(true);
     const stage4 = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, stage: 4 }, () => 0);
-    expect(stage4).toHaveLength(73);
+    expect(stage4).toHaveLength(79);
     expect(stage4.every((entry) => entry.stage === 4)).toBe(true);
   });
 
@@ -461,7 +466,7 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
     expect(POKEDEX_NATURES).toContain('踏实');
     const result = filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, nature: '踏实' }, () => 0);
     expect(result.length).toBeGreaterThan(0);
-    expect(result.length).toBeLessThan(685);
+    expect(result.length).toBeLessThan(783);
     expect(result.every((entry) => natureMatches(entry, '踏实'))).toBe(true);
     expect(result.some((entry) => entry.key === 'pet_000001')).toBe(true);
     const without = POKEDEX_ENTRIES.find((entry) => !natureMatches(entry, '踏实'));
@@ -513,11 +518,11 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
       { ...DEFAULT_POKEDEX_FILTERS, owned: 'unowned' },
       lookup,
     );
-    expect(unowned).toHaveLength(683);
+    expect(unowned).toHaveLength(781);
     expect(unowned.some((entry) => entry.key === 'pet_000001')).toBe(false);
     expect(unowned.some((entry) => entry.key === 'pet_000715')).toBe(true);
     const all = filterPokedex(POKEDEX_ENTRIES, DEFAULT_POKEDEX_FILTERS, lookup);
-    expect(all).toHaveLength(685);
+    expect(all).toHaveLength(783);
   });
 
   test('多条件 AND：喵 + 草系 + 阶数 1 + 蛋组 6 + 已拥有；任一不满足即空', () => {
@@ -578,7 +583,7 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
       { ...DEFAULT_POKEDEX_FILTERS, types: ['草系', '火系'], typeMode: 'multi' },
       () => 0,
     );
-    expect(multi.length).toBeGreaterThan(98);
+    expect(multi.length).toBeGreaterThan(112);
     expect(multi.every((entry) => entry.types.includes('草系') || entry.types.includes('火系'))).toBe(true);
     expect(multi.some((entry) => entry.types.includes('草系'))).toBe(true);
     expect(multi.some((entry) => entry.types.includes('火系'))).toBe(true);
@@ -596,11 +601,11 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
       { ...DEFAULT_POKEDEX_FILTERS, types: ['草系'], typeMode: 'dual' },
       () => 0,
     );
-    expect(singleDual).toHaveLength(98);
+    expect(singleDual).toHaveLength(112);
     // 空数组 = 不限制，模式不影响结果
     expect(
       filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, types: [], typeMode: 'dual' }, () => 0),
-    ).toHaveLength(685);
+    ).toHaveLength(783);
   });
 
   test('蛋组多选取并集；双蛋组取交集；多选与双选都不改变原有其它筛选', () => {
@@ -609,7 +614,7 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
       { ...DEFAULT_POKEDEX_FILTERS, eggGroups: [2, 6], eggGroupMode: 'multi' },
       () => 0,
     );
-    expect(multi.length).toBeGreaterThan(98);
+    expect(multi.length).toBeGreaterThan(118);
     expect(multi.every((entry) => entry.eggGroups.includes(2) || entry.eggGroups.includes(6))).toBe(true);
 
     const dual = filterPokedex(
@@ -622,7 +627,7 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
 
     expect(
       filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, eggGroups: [], eggGroupMode: 'dual' }, () => 0),
-    ).toHaveLength(685);
+    ).toHaveLength(783);
   });
 
   test('反向：无匹配 → 空数组；非法/超长空白查询不崩溃', () => {
@@ -631,7 +636,7 @@ describe('filterPokedex：搜索 / 常驻筛选 / 高级筛选 / AND 组合', ()
     ).toEqual([]);
     expect(
       filterPokedex(POKEDEX_ENTRIES, { ...DEFAULT_POKEDEX_FILTERS, query: ' '.repeat(2000) }, () => 0),
-    ).toHaveLength(685);
+    ).toHaveLength(783);
     expect(filterPokedex([], DEFAULT_POKEDEX_FILTERS, () => 0)).toEqual([]);
   });
 });
@@ -641,13 +646,13 @@ describe('sortPokedex：编号与六维排序、正序倒序、缺失值与稳�
     const asc = sortPokedex(POKEDEX_ENTRIES, 'number', 'asc');
     expect(asc).toEqual([...POKEDEX_ENTRIES]);
     const desc = sortPokedex(POKEDEX_ENTRIES, 'number', 'desc');
-    expect(desc).toHaveLength(685);
+    expect(desc).toHaveLength(783);
     expect(desc.map((entry) => entry.key).slice(0, 5)).toEqual([
-      'pet_000724',
-      'pet_000713',
-      'pet_000712',
-      'pet_000711',
-      'pet_000710',
+      'pet_000695',
+      'pet_000694',
+      'pet_000749',
+      'pet_000748',
+      'pet_000747',
     ]);
     for (let i = 1; i < desc.length; i += 1) {
       expect(Number(desc[i - 1].number)).toBeGreaterThanOrEqual(Number(desc[i].number));
@@ -669,7 +674,7 @@ describe('sortPokedex：编号与六维排序、正序倒序、缺失值与稳�
 
   test('六维正序 / 倒序按数值排序；同值稳定；样例取值与预期一致', () => {
     const expectedAscTop: Record<string, string[]> = {
-      hp: ['pet_000122', 'pet_000196', 'pet_000123'],
+      hp: ['pet_000122', 'pet_000123', 'pet_000371'],
       atk: ['pet_000591', 'pet_000134', 'pet_000135'],
       def: ['pet_000050', 'pet_000204', 'pet_000051'],
       spa: ['pet_000240', 'pet_000081', 'pet_000384'],
@@ -678,17 +683,17 @@ describe('sortPokedex：编号与六维排序、正序倒序、缺失值与稳�
     };
     const expectedDescTop: Record<string, string[]> = {
       hp: ['pet_000402', 'pet_000635', 'pet_000401'],
-      atk: ['pet_000556', 'pet_000576', 'pet_000550'],
-      def: ['pet_000554', 'pet_000574', 'pet_000578'],
+      atk: ['pet_000576', 'pet_000556', 'pet_000550'],
+      def: ['pet_000574', 'pet_000578', 'pet_000554'],
       spa: ['pet_000535', 'pet_000331', 'pet_000555'],
       spd: ['pet_000554', 'pet_000430', 'pet_000524'],
-      spe: ['pet_000348', 'pet_000593', 'pet_000734'],
+      spe: ['pet_000348', 'pet_000593', 'pet_000805'],
     };
     for (const { key } of POKEDEX_STAT_LABELS) {
       const asc = sortPokedex(POKEDEX_ENTRIES, key, 'asc');
       const desc = sortPokedex(POKEDEX_ENTRIES, key, 'desc');
-      expect(asc).toHaveLength(685);
-      expect(desc).toHaveLength(685);
+      expect(asc).toHaveLength(783);
+      expect(desc).toHaveLength(783);
       expect(asc.slice(0, 3).map((entry) => entry.key)).toEqual(expectedAscTop[key]);
       expect(desc.slice(0, 3).map((entry) => entry.key)).toEqual(expectedDescTop[key]);
       for (let i = 1; i < asc.length; i += 1) {
