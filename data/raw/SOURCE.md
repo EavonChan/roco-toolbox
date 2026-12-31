@@ -6,14 +6,14 @@
 - 地址：https://wiki.biligame.com/nrc/
 - 站点声明：https://wiki.biligame.com/nrc/Project:%E7%AB%99%E7%82%B9%E5%A3%B0%E6%98%8E
 - 抓取方式：MediaWiki API（`api.php?action=parse&prop=wikitext`），非 HTML 爬取
-- 抓取时间：2026-12-18 00:29（UTC+8；`fetchedAt` = 2026-12-17T16:29:08.567Z）
-- 数据版本：`s5-2026-12-03`（wiki 自报 `current_version`）
+- 抓取时间：2026-12-31 23:06（UTC+8；`fetchedAt` = 2026-12-31T15:06:43.244Z）
+- 数据版本：`s6-2026-12-25-229`（wiki 自报 `current_version`）
 
 ## 抓取的数据模块
 
 | 本地文件 | 上游页面 | 内容 |
 |---|---|---|
-| `Catalog.lua` | `模块:Pets/EditableCatalog` | 674 只精灵：蛋组、性别比、蛋重阈值、种族值、属性、图鉴号等 |
+| `Catalog.lua` | `模块:Pets/EditableCatalog` | 779 只精灵（另保留 4 只魔法书陪伴阿布首领形态，合集共 783 只）：蛋组、性别比、蛋重阈值、种族值、属性、图鉴号等 |
 | `Config.lua` | `模块:Pets/EditableSettings` | 设置模块；刷新脚本读其 `Config` 子表（数据版本、图鉴数量、天赋池） |
 | `Index.lua` | `模块:Pets/EditableIndex` | 精灵索引 |
 | `LearningRoutes.lua` | `模块:Pets/EditableLearningRoutes` | 674 只精灵 → 各自学习表 routeId 的映射（2026-12-25 快照） |
