@@ -84,8 +84,9 @@ const SAMPLE_SUMMARY: PointsRewardsSummary = {
     myCode: 'ROCO2345',
     invitedCount: 2,
     maxInvites: 10,
-    inviterDelta: 80,
+    inviterDelta: 180,
     inviteeDelta: 50,
+    totalEarned: 230,
     canClaim: true,
     claimedCode: null,
     claimStatus: null,
@@ -205,6 +206,10 @@ describe('积分卡片 · 积分任务与过渡礼包弹窗', () => {
     expect(await screen.findByTestId('points-invite-section')).toBeInTheDocument();
     expect(screen.getByTestId('points-invite-my-code')).toHaveTextContent('ROCO2345');
     expect(screen.getByTestId('points-invite-progress')).toHaveTextContent('已邀 2/10');
+    expect(screen.getByTestId('points-invite-earned')).toHaveTextContent('累计 +230');
+    expect(screen.getByTestId('points-invite-desc')).toHaveTextContent(
+      '好友填码注册后，每完成 1 项新手任务，你同步得同额积分（单人最高 +180 分，最多 10 人共 1,800 分；好友首同步另得 +50 见面礼）',
+    );
 
     fireEvent.click(screen.getByTestId('points-invite-copy'));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('ROCO2345'));

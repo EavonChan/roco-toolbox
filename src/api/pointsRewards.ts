@@ -32,6 +32,7 @@ export interface PointsInviteSummary {
   maxInvites: number;
   inviterDelta: number;
   inviteeDelta: number;
+  totalEarned: number;
   canClaim: boolean;
   claimedCode: string | null;
   claimStatus: 'pending' | 'rewarded' | null;
@@ -96,8 +97,9 @@ async function request(path: string, init: RequestInit = {}): Promise<PointsRewa
         myCode: typeof inviteRaw.myCode === 'string' ? inviteRaw.myCode : null,
         invitedCount: typeof inviteRaw.invitedCount === 'number' ? inviteRaw.invitedCount : 0,
         maxInvites: typeof inviteRaw.maxInvites === 'number' ? inviteRaw.maxInvites : 10,
-        inviterDelta: typeof inviteRaw.inviterDelta === 'number' ? inviteRaw.inviterDelta : 80,
+        inviterDelta: typeof inviteRaw.inviterDelta === 'number' ? inviteRaw.inviterDelta : 180,
         inviteeDelta: typeof inviteRaw.inviteeDelta === 'number' ? inviteRaw.inviteeDelta : 50,
+        totalEarned: typeof inviteRaw.totalEarned === 'number' ? inviteRaw.totalEarned : 0,
         canClaim: inviteRaw.canClaim === true,
         claimedCode: typeof inviteRaw.claimedCode === 'string' ? inviteRaw.claimedCode : null,
         claimStatus:
