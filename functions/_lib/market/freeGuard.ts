@@ -64,7 +64,10 @@ export function marketFreeRateWindows(now: number): { hourStart: number; dayStar
 }
 
 /**
- * 一条 UPSERT 同时完成计数与窗口回绕（window_start 变了就从 1 重新计）。
+ * 一条 UPSERT 同时完成计数与窗口单调前进：
+ * - 新窗口（excluded.window_start > 现有值）：重置 count = 1 并推进 window_start；
+ * - 同窗口（excluded.window_start = 现有值）：count + 1；
+ * - 迟到的旧窗口写（excluded.window_start < 现有值）：保持现有 window_start 与 count 不回退。
  * 返回当前窗口计数是否仍未超过 limit；不使用「先读后写」，并发下不会丢计数。
  */
 async function bumpWindow(
@@ -77,9 +80,15 @@ async function bumpWindow(
     .prepare(
       `INSERT INTO rate_limits (bucket, window_start, count) VALUES (?, ?, 1)
        ON CONFLICT(bucket) DO UPDATE SET
-         count = CASE WHEN rate_limits.window_start = excluded.window_start
-                      THEN rate_limits.count + 1 ELSE 1 END,
-         window_start = excluded.window_start
+         count = CASE
+           WHEN excluded.window_start > rate_limits.window_start THEN 1
+           WHEN excluded.window_start = rate_limits.window_start THEN rate_limits.count + 1
+           ELSE rate_limits.count
+         END,
+         window_start = CASE
+           WHEN excluded.window_start > rate_limits.window_start THEN excluded.window_start
+           ELSE rate_limits.window_start
+         END
        RETURNING count`,
     )
     .bind(bucket, windowStart)
