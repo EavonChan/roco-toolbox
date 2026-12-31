@@ -56,7 +56,7 @@ describe('首页工作台配方', () => {
     expect(screen.queryByText('私有同步')).toBeNull();
   });
 
-  test('常用功能 8 格支持自定义排序并持久化到 localStorage，支持恢复默认', () => {
+  test('常用功能 9 格支持自定义排序并持久化到 localStorage，支持恢复默认', () => {
     const first = render(<ProfileHome ctx={makeCtx()} />);
     const grid = screen.getByTestId('home-common-grid');
     const initialIds = within(grid)
@@ -71,6 +71,7 @@ describe('首页工作台配方', () => {
       'dashboard',
       'mothers',
       'nearby',
+      'blessing',
     ]);
 
     // 进入排序模式并互换第 1 项与第 4 项

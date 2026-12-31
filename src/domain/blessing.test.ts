@@ -141,6 +141,24 @@ describe('不能生蛋的特殊精灵排除：传说 / 通行证 / 典藏（整�
     expect(a[0].petKey).toContain('盒子01');
   });
 
+  test('RV-185：玩家自定义昵称不混入物种名，按 speciesId 查权威图鉴名展示与搜索', () => {
+    const nicknamed = blessablePetsOf([
+      snap('哈基米', [
+        pet({ captureId: 'c-nick', gameId: 3457, name: '旺财', specialityId: 402, specialityText: '同乘' }),
+      ]),
+    ]);
+    expect(nicknamed).toHaveLength(1);
+    expect(nicknamed[0].name).toBe('月牙雪熊');
+    expect(toBlessingPublishInput(nicknamed[0]).speciesName).toBe('月牙雪熊');
+
+    const options = blessingSpeciesOptions([
+      item({ id: 'legacy-nick', speciesId: 3457, speciesName: '旺财', isShiny: true }),
+    ]);
+    expect(options[0].speciesName).toBe('月牙雪熊');
+    expect(searchBlessingSpecies(options, '月牙').map((o) => o.key)).toEqual(['3457:s']);
+    expect(searchBlessingSpecies(options, '旺财')).toEqual([]);
+  });
+
   test('toBlessingPublishInput 使用手动改后的性格并带 natureByItem', () => {
     const [bear] = blessablePetsOf([snap('哈基米', [pet({ specialityId: 402, specialityText: '同乘' })])]);
     const edited = { ...bear, nature: '固执', natureByItem: true };

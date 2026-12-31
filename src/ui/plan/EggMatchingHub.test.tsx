@@ -137,6 +137,41 @@ test('换蛋页「赐福」入口：点击后显示赐福，不再显示计划�
   expect(screen.queryByTestId('egg-hub-search-row')).toBeNull();
 });
 
+test('openBlessing：从首页直达换蛋 → 赐福并回调 onBlessingOpened', async () => {
+  const onBlessingOpened = vi.fn();
+  render(<EggMatchingHub {...props} openBlessing onBlessingOpened={onBlessingOpened} />);
+  expect(onBlessingOpened).toHaveBeenCalledTimes(1);
+  expect(await screen.findByTestId('blessing-pane')).toBeTruthy();
+});
+
+test('RV-183：横屏进入赐福后保留右侧 RailNav，可随时切回计划收集', async () => {
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('landscape'),
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  try {
+    render(<EggMatchingHub {...props} />);
+    const rail = screen.getByTestId('egg-hub-rail');
+    fireEvent.click(within(rail).getByTestId('egg-hub-tab-blessing'));
+    expect(await screen.findByTestId('blessing-pane')).toBeTruthy();
+    // 横屏右侧 RailNav 仍保留在页面中，且可切回计划收集
+    const railAfter = screen.getByTestId('egg-hub-rail');
+    expect(within(railAfter).getByTestId('egg-hub-tab-blessing')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(railAfter).getByTestId('egg-hub-tab-mine'));
+    expect(screen.queryByTestId('blessing-pane')).toBeNull();
+    expect(within(screen.getByTestId('egg-hub-main')).getByText('菊花梨')).toBeTruthy();
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
 test('竖屏搜索框与「去计划添加」在同一行', () => {
   render(<EggMatchingHub {...props} onGoPlan={() => {}} />);
   const row = screen.getByTestId('egg-hub-search-row');

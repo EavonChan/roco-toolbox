@@ -13,6 +13,7 @@ import {
   blessingSpecialityOptions,
   blessingSpeciesOptionLabel,
   blessingSpeciesOptions,
+  canonicalBlessingSpeciesName,
   filterBlessings,
   formatBlessingBonuses,
   NO_SPECIALITY,
@@ -103,6 +104,9 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
     setSelectMode(false);
     setPickedIds(new Set());
   }, [undoKey]);
+  useEffect(() => {
+    if (!me) setPublishOpen(false);
+  }, [me]);
 
   const natureOptions = useMemo(() => blessingNatureOptions(items), [items]);
   const specialityOptions = useMemo(() => blessingSpecialityOptions(items), [items]);
@@ -138,15 +142,17 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
     setSpeciesSuggestOpen(false);
   };
 
-  const onPublished = (published: BlessingItem[]) => {
+  const onPublished = (published: BlessingItem[], options?: { close?: boolean }) => {
     setItems((prev) => {
       const map = new Map(prev.map((item) => [item.id, item]));
       for (const item of published) map.set(item.id, item);
       return [...map.values()].sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
     });
     setUndoStack(pushUndoBatch(undoKey, published.map((item) => item.id)));
-    setPublishOpen(false);
-    setNotice(`已发布 ${published.length} 只可赐福精灵，其他人现在能看到了`);
+    if (options?.close !== false) {
+      setPublishOpen(false);
+      setNotice(`已发布 ${published.length} 只可赐福精灵，其他人现在能看到了`);
+    }
   };
 
   const openEdit = (item: BlessingItem) => {
@@ -259,18 +265,26 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
             <b className="text-ink-strong">普通精灵</b>只能赐福普通蛋，每次 <b className="text-ink-strong">1 个</b>，不能赐福异色蛋。
           </li>
           <li>传说、通行证、典藏等不能生蛋的特殊精灵不能赐福，已自动排除。</li>
-          <li>可赐福精灵需要自己手动发布后别人才看得见；性格用道具改过的，改性格后自动标注「使用道具修改」。</li>
+          <li>列表内容由玩家手动自报发布，赐福前请与对方在游戏内核对实际属性；性格用道具改过的，改性格后自动标注「使用道具修改」。</li>
         </ul>
       </div>
 
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => { setNotice(''); setPublishOpen(true); }}
+          disabled={!me}
+          onClick={() => {
+            if (!me) {
+              setNotice('请先登录小布账号后再发布可赐福精灵');
+              return;
+            }
+            setNotice('');
+            setPublishOpen(true);
+          }}
           data-testid="blessing-publish-open"
-          className="min-h-10 flex-1 rounded-full bg-ink-strong px-3 text-xs font-bold text-surface active:opacity-80"
+          className="min-h-10 flex-1 rounded-full bg-ink-strong px-3 text-xs font-bold text-surface active:opacity-80 disabled:opacity-40"
         >
-          ＋ 发布可赐福精灵
+          {me ? '＋ 发布可赐福精灵' : '登录后可发布可赐福精灵'}
         </button>
         <button
           type="button"
@@ -477,6 +491,7 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
         <div className="space-y-2" data-testid="blessing-list">
           {visibleItems.map((item) => {
             const cost = blessingCostOf(item.isShiny);
+            const displaySpeciesName = canonicalBlessingSpeciesName(item.speciesId, item.speciesName);
             return (
               <article
                 key={item.id}
@@ -489,7 +504,7 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
                       type="button"
                       role="checkbox"
                       aria-checked={effectivePicked.has(item.id)}
-                      aria-label={`选择撤回 ${item.speciesName}`}
+                      aria-label={`选择撤回 ${displaySpeciesName}`}
                       onClick={() => pickToggle(item.id)}
                       data-testid={`blessing-pick-${item.id}`}
                       className={`mt-1 flex size-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-bold ${effectivePicked.has(item.id) ? 'border-danger-line bg-danger-soft text-danger' : 'border-line-strong text-transparent'}`}
@@ -497,10 +512,10 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
                       {effectivePicked.has(item.id) ? '✓' : ''}
                     </button>
                   ) : null}
-                  <PetAvatar gameId={item.speciesId} name={item.speciesName} shiny={item.isShiny} size={44} />
+                  <PetAvatar gameId={item.speciesId} name={displaySpeciesName} shiny={item.isShiny} size={44} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-extrabold text-ink-strong">{item.speciesName}</span>
+                      <span className="text-sm font-extrabold text-ink-strong">{displaySpeciesName}</span>
                       {item.isShiny ? (
                         <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-bold text-accent-strong">异色</span>
                       ) : speciesHasShiny(item.speciesId) ? (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CATALOG_VERSION, species } from '../data/catalog';
 import { BlessingPane } from './blessing/BlessingPane';
 import type { MarketView } from './navigation';
@@ -14,6 +14,9 @@ export interface CollectionGroupsProps {
   /** 2026-12-23 M3：缺口卡片「发布想收」→ 打开计划收集的新需求编辑器（物种走 demandDraftIntent）。 */
   openPlanDraft?: boolean;
   onPlanOpened?: () => void;
+  /** 2026-12-31：首页「精灵赐福」直达换蛋 → 赐福。 */
+  openBlessing?: boolean;
+  onBlessingOpened?: () => void;
   /** 「我的」页的蛋仓入口直达：打开换蛋页的蛋仓屏（2026-11-25 U2） */
   openEggStock?: boolean;
   onEggStockOpened?: () => void;
@@ -43,6 +46,8 @@ export function CollectionGroups({
   marketView = null,
   openPlanDraft = false,
   onPlanOpened,
+  openBlessing = false,
+  onBlessingOpened,
   openEggStock = false,
   onEggStockOpened,
   onEggStockBack,
@@ -55,6 +60,13 @@ export function CollectionGroups({
   /** 作用域还在读取：显示加载态，不先闪空落点。 */
   const groupLoading =
     hook.pageMode === 'group' && hook.currentGroup == null && hook.currentGroupId != null;
+  const blessingOpenedRef = useRef(onBlessingOpened);
+  blessingOpenedRef.current = onBlessingOpened;
+  useEffect(() => {
+    if (!openBlessing || groupLoading || inGroup) return;
+    setBlessingFallbackOpen(true);
+    blessingOpenedRef.current?.();
+  }, [openBlessing, groupLoading, inGroup]);
 
   return (
     <section
@@ -95,6 +107,8 @@ export function CollectionGroups({
           marketView={marketView}
           openPlanDraft={openPlanDraft}
           onPlanOpened={onPlanOpened}
+          openBlessing={openBlessing}
+          onBlessingOpened={onBlessingOpened}
           openStock={openEggStock}
           onStockOpened={onEggStockOpened}
           onStockBack={onEggStockBack}

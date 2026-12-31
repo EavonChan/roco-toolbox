@@ -482,4 +482,65 @@ describe('精灵赐福', () => {
     expect(await screen.findByTestId('blessing-empty')).toHaveTextContent('还没有人发布可赐福精灵');
     expect(screen.getByTestId('blessing-publish-open')).toBeTruthy();
   });
+
+  test('RV-188：规则与发布弹层明确提示为玩家自报发布', async () => {
+    await renderPane();
+    expect(screen.getByTestId('blessing-rules')).toHaveTextContent('手动自报发布');
+    fireEvent.click(screen.getByTestId('blessing-publish-open'));
+    expect(await screen.findByTestId('blessing-publish-sheet')).toHaveTextContent('玩家自报');
+  });
+
+  test('RV-189：未登录时禁用发布按钮，不进入选精灵发布流程', async () => {
+    render(<BlessingPane me="" snapshots={SNAPSHOTS} />);
+    await screen.findByTestId('blessing-list');
+    const openBtn = screen.getByTestId('blessing-publish-open');
+    expect(openBtn).toBeDisabled();
+    expect(screen.getByTestId('blessing-login-hint')).toHaveTextContent('登录小布账号后才能发布');
+    fireEvent.click(openBtn);
+    expect(screen.queryByTestId('blessing-publish-sheet')).toBeNull();
+  });
+
+  test('RV-184：分批发布中途失败时保留弹层与剩余选择，明确展示成功/失败数与原因', async () => {
+    const pets120: OwnedPet[] = Array.from({ length: 120 }, (_, i) => ownedPet({
+      captureId: `cap_${i + 1}`,
+      gameId: 3457,
+      name: '月牙雪熊',
+      specialityId: 402,
+      specialityText: '同乘',
+    }));
+    const bigSnapshots: AccountSnapshot[] = [{
+      accountName: '哈基米',
+      gameId: 7033299,
+      exportedAt: '2026-12-28T00:00:00.000Z',
+      importedAt: '2026-12-28T00:00:00.000Z',
+      eggs: [],
+      pets: pets120,
+    }];
+    mockFetch.mockResolvedValue([]);
+    mockPublish
+      .mockResolvedValueOnce(
+        Array.from({ length: 100 }, (_, i) => item({
+          id: `pub-${i + 1}`,
+          ownerId: 'acc-a',
+          petKey: `哈基米:cap_${i + 1}`,
+          mine: true,
+        })),
+      )
+      .mockRejectedValueOnce(new Error('服务繁忙，请稍后再试'));
+
+    render(<BlessingPane me="acc-a" snapshots={bigSnapshots} />);
+    await screen.findByTestId('blessing-empty');
+    fireEvent.click(screen.getByTestId('blessing-publish-open'));
+    const sheet = await screen.findByTestId('blessing-publish-sheet');
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-select-all'));
+    expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('120');
+
+    fireEvent.click(screen.getByTestId('blessing-publish-submit'));
+    const errEl = await within(sheet).findByTestId('blessing-publish-error');
+    expect(errEl).toHaveTextContent('已成功 100 只，剩余 20 只失败：服务繁忙，请稍后再试');
+    // 弹层未关闭，且保留剩余 20 只未成功的选中项
+    expect(screen.getByTestId('blessing-publish-sheet')).toBeTruthy();
+    expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('20');
+    expect(screen.getByTestId('blessing-publish-submit')).toHaveTextContent('发布所选（20）');
+  });
 });

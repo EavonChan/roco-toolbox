@@ -48,6 +48,8 @@ export interface ProfilePageContext {
   onGoCollection?: (location: CollectionLocation) => void;
   /** 常用宫格直达换蛋集市 */
   onGoMarket?: () => void;
+  /** 常用宫格直达换蛋 → 精灵赐福 */
+  onGoBlessing?: () => void;
   /** 工具宫格直达家园记录 */
   onGoHome?: () => void;
   /** 工具宫格打开「版本与关于」弹窗 */

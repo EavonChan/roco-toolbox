@@ -122,7 +122,57 @@ describe('GET /api/blessings：赐福列表浏览', () => {
   test('空池返回空数组（未登录也能浏览）', async () => {
     const res = await call(ctx.env, 'GET', '/api/blessings');
     expect(res.status).toBe(200);
-    expect(res.data).toEqual({ ok: true, items: [] });
+    expect(res.data).toEqual({
+      ok: true,
+      items: [],
+      mineItems: [],
+      hasMore: false,
+      nextOffset: null,
+    });
+  });
+
+  test('RV-186：公共池支持 SQL 过滤与 LIMIT/OFFSET 分页，mineItems 单独查全量不受分页截断', async () => {
+    // A 先发 2 只，随后 B 发 3 只（创建时间更新，会把 A 挤到公共池分页后面）
+    await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_A,
+      body: {
+        items: [
+          pet({ petKey: 'a-old-1', speciesId: 3457, speciesName: '月牙雪熊', nature: '固执', speciality: '同乘' }),
+          pet({ petKey: 'a-old-2', speciesId: 3083, speciesName: '可爱猿', isShiny: false, nature: '勇敢', speciality: '疾行' }),
+        ],
+      },
+    });
+    // 让 B 的时间戳明显更晚，确保排序在最前
+    ctx.db.prepare('UPDATE blessings SET created_at = 100 WHERE owner_id = ?').run('acc-a');
+    await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_B,
+      body: {
+        items: [
+          pet({ petKey: 'b-new-1', speciesId: 3122, speciesName: '帽兜娃娃', nature: '大胆', speciality: '奇袭' }),
+          pet({ petKey: 'b-new-2', speciesId: 3122, speciesName: '帽兜娃娃', nature: '大胆', speciality: '奇袭' }),
+          pet({ petKey: 'b-new-3', speciesId: 3122, speciesName: '帽兜娃娃', nature: '大胆', speciality: '奇袭' }),
+        ],
+      },
+    });
+
+    // limit=2 分页：公共池第一页只有 B 的 2 条，但 A 的 mineItems 仍有自己的全部 2 条
+    const page1 = await call(ctx.env, 'GET', '/api/blessings?limit=2&offset=0', { token: TOKEN_A });
+    expect(page1.status).toBe(200);
+    expect(page1.data.hasMore).toBe(true);
+    expect(page1.data.nextOffset).toBe(2);
+    expect((page1.data.items as Array<Record<string, unknown>>)).toHaveLength(2);
+    expect((page1.data.items as Array<Record<string, unknown>>).every((item) => item.ownerId === 'acc-b')).toBe(true);
+    const mineA = page1.data.mineItems as Array<Record<string, unknown>>;
+    expect(mineA).toHaveLength(2);
+    expect(mineA.every((item) => item.mine === true && item.ownerId === 'acc-a')).toBe(true);
+
+    // SQL 过滤参数：nature + isShiny + speciesId
+    const filtered = await call(ctx.env, 'GET', '/api/blessings?nature=勇敢&isShiny=0&speciesId=3083', { token: TOKEN_B });
+    expect(filtered.status).toBe(200);
+    expect(filtered.data.hasMore).toBe(false);
+    const fItems = filtered.data.items as Array<Record<string, unknown>>;
+    expect(fItems).toHaveLength(1);
+    expect(fItems[0].petKey).toBe('a-old-2');
   });
 
   test('发布后所有账号互相可见，自己的带 mine=true，发布者昵称来自登录账号', async () => {
@@ -174,7 +224,7 @@ describe('POST /api/blessings：发布', () => {
   });
 
   test('没有特长的精灵不能发布（只能发布带特长的精灵）', async () => {
-    for (const speciality of ['', '   ', '无'.slice(0, 0)]) {
+    for (const speciality of ['', '   ', '无']) {
       const res = await call(ctx.env, 'POST', '/api/blessings', {
         token: TOKEN_A,
         body: { items: [pet({ speciality, specialityId: null })] },
@@ -184,6 +234,37 @@ describe('POST /api/blessings：发布', () => {
       expect(String(res.data.error)).toContain('特长');
     }
     expect(countRows(ctx.db)).toBe(0);
+  });
+
+  test('RV-188：speciesName 等关键字段做规范化与长度/字符合法性校验，三维去重', async () => {
+    for (const badName of ['', '   ', '\u0000\u0007', '<script>', '熊'.repeat(31)]) {
+      const res = await call(ctx.env, 'POST', '/api/blessings', {
+        token: TOKEN_A,
+        body: { items: [pet({ speciesName: badName })] },
+      });
+      expect(res.status).toBe(400);
+      expect(res.data.code).toBe('INVALID_INPUT');
+    }
+    const clean = await call(ctx.env, 'POST', '/api/blessings', {
+      token: TOKEN_A,
+      body: {
+        items: [pet({
+          speciesName: '  月牙\t雪熊\n ',
+          bonuses: [
+            { name: '物攻', value: 10 },
+            { name: '物攻', value: 9 },
+            { name: '速度', value: 8 },
+          ],
+        })],
+      },
+    });
+    expect(clean.status).toBe(200);
+    const created = (clean.data.items as Array<Record<string, unknown>>)[0];
+    expect(created.speciesName).toBe('月牙雪熊');
+    expect(created.bonuses).toEqual([
+      { name: '物攻', value: 10 },
+      { name: '速度', value: 8 },
+    ]);
   });
 
   test('传说 / 通行证 / 典藏等不能生蛋的特殊精灵整条链拒绝写入', async () => {

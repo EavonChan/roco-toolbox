@@ -75,6 +75,10 @@ const BONUS_NAMES = new Set(['生命', '物攻', '魔攻', '物防', '魔防', '
 const MAX_ITEMS_PER_PUBLISH = 100;
 const MAX_REVOKE_PER_REQUEST = 500;
 const MAX_LIST = 500;
+const MAX_SPECIES_NAME_LEN = 30;
+const MAX_SPECIALITY_LEN = 12;
+const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/g;
+const INVALID_SPECIES_CHARS_RE = /[<>]/;
 /** D1 单条语句最多 100 个绑定参数：IN (...) 分批查/删，每批 50 个键 */
 const KEY_CHUNK = 50;
 
@@ -155,18 +159,27 @@ const toItem = (row: BlessingRow, viewerId: string | null): BlessingItem => {
 };
 
 const text = (value: unknown, max: number): string =>
-  typeof value === 'string' ? value.trim().slice(0, max) : '';
+  typeof value === 'string'
+    ? value.replace(CONTROL_CHARS_RE, '').replace(/\s+/g, ' ').trim().slice(0, max)
+    : '';
+
+const strictText = (value: unknown): string =>
+  typeof value === 'string'
+    ? value.replace(CONTROL_CHARS_RE, '').replace(/\s+/g, ' ').trim()
+    : '';
 
 const readBonuses = (value: unknown): BlessingBonus[] => {
   if (!Array.isArray(value)) return [];
   const out: BlessingBonus[] = [];
+  const seen = new Set<string>();
   for (const raw of value) {
     if (!raw || typeof raw !== 'object') continue;
     const entry = raw as { name?: unknown; value?: unknown };
-    if (typeof entry.name !== 'string' || !BONUS_NAMES.has(entry.name)) continue;
-    const value = Number(entry.value);
-    if (!Number.isFinite(value)) continue;
-    out.push({ name: entry.name, value: Math.max(0, Math.min(999, Math.round(value))) });
+    if (typeof entry.name !== 'string' || !BONUS_NAMES.has(entry.name) || seen.has(entry.name)) continue;
+    const num = Number(entry.value);
+    if (!Number.isFinite(num)) continue;
+    seen.add(entry.name);
+    out.push({ name: entry.name, value: Math.max(0, Math.min(999, Math.round(num))) });
     if (out.length >= 3) break;
   }
   return out;
@@ -198,12 +211,16 @@ const parsePublishItem = (raw: unknown): PublishInput => {
   if (BLESSING_EXCLUDED_SPECIES.has(speciesId)) {
     throw new BlessingError('SPECIES_NOT_BLESSABLE', '传说精灵和通行证精灵不能赐福');
   }
-  const speciesName = text(input.speciesName, 40);
-  if (!speciesName) throw new BlessingError('INVALID_INPUT', '缺少精灵名称');
+  const speciesName = strictText(input.speciesName);
+  if (!speciesName || speciesName.length > MAX_SPECIES_NAME_LEN || INVALID_SPECIES_CHARS_RE.test(speciesName)) {
+    throw new BlessingError('INVALID_INPUT', `精灵名称需为 1–${MAX_SPECIES_NAME_LEN} 字且不含特殊符号`);
+  }
   const nature = text(input.nature, 8);
   if (!BLESSING_NATURES.has(nature)) throw new BlessingError('INVALID_INPUT', '性格不在 30 种性格内');
-  const speciality = text(input.speciality, 12);
-  if (!speciality) throw new BlessingError('INVALID_INPUT', '只能发布带有特长的精灵');
+  const speciality = strictText(input.speciality);
+  if (!speciality || speciality === '无' || speciality.length > MAX_SPECIALITY_LEN || INVALID_SPECIES_CHARS_RE.test(speciality)) {
+    throw new BlessingError('INVALID_INPUT', '只能发布带有合法特长的精灵');
+  }
   const specialityRaw = Number(input.specialityId);
   const specialityId = Number.isInteger(specialityRaw) && specialityRaw > 1 ? specialityRaw : null;
   return {
@@ -253,13 +270,25 @@ const selectRows = async (
   env: Env,
   where: string,
   binds: unknown[],
+  options?: { limit?: number; offset?: number },
 ): Promise<BlessingRow[]> => {
+  const limitClause = options?.limit != null ? ' LIMIT ? OFFSET ?' : '';
+  const allBinds = options?.limit != null
+    ? [...binds, options.limit, options.offset ?? 0]
+    : binds;
   const result = await env.DB.prepare(
     `SELECT b.*, a.username AS owner_username FROM blessings b
      LEFT JOIN accounts a ON a.id = b.owner_id
-     WHERE ${where} ORDER BY b.created_at DESC, b.id DESC`,
-  ).bind(...binds).all<BlessingRow>();
+     WHERE ${where} ORDER BY b.created_at DESC, b.id DESC${limitClause}`,
+  ).bind(...allBinds).all<BlessingRow>();
   return result.results ?? [];
+};
+
+const parseBoundedInt = (raw: string | null, fallback: number, min: number, max: number): number => {
+  if (raw == null || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
 };
 
 export async function handleBlessings(
@@ -273,8 +302,56 @@ export async function handleBlessings(
 
     if (rest.length === 0 && method === 'GET') {
       const viewerId = await authenticate(request, env);
-      const rows = await selectRows(env, '1 = 1', []);
-      return ok(origin, { items: rows.slice(0, MAX_LIST).map((row) => toItem(row, viewerId)) });
+      const params = new URL(request.url).searchParams;
+      const limit = parseBoundedInt(params.get('limit'), MAX_LIST, 1, MAX_LIST);
+      const offset = parseBoundedInt(params.get('offset'), 0, 0, 100_000);
+      const conditions: string[] = ['1 = 1'];
+      const binds: unknown[] = [];
+
+      const nature = text(params.get('nature'), 8);
+      if (nature) {
+        conditions.push('b.nature = ?');
+        binds.push(nature);
+      }
+      const speciality = text(params.get('speciality'), MAX_SPECIALITY_LEN);
+      if (speciality === '__none__') {
+        conditions.push("b.speciality = ''");
+      } else if (speciality) {
+        conditions.push('b.speciality = ?');
+        binds.push(speciality);
+      }
+      const speciesIdRaw = params.get('speciesId');
+      if (speciesIdRaw != null && speciesIdRaw.trim() !== '') {
+        const speciesId = Number(speciesIdRaw);
+        if (Number.isInteger(speciesId) && speciesId > 0) {
+          conditions.push('b.species_id = ?');
+          binds.push(speciesId);
+        }
+      }
+      const isShinyRaw = params.get('isShiny');
+      if (isShinyRaw === '1' || isShinyRaw === 'true') {
+        conditions.push('b.is_shiny = 1');
+      } else if (isShinyRaw === '0' || isShinyRaw === 'false') {
+        conditions.push('b.is_shiny = 0');
+      }
+
+      const pageRows = await selectRows(env, conditions.join(' AND '), binds, {
+        limit: limit + 1,
+        offset,
+      });
+      const hasMore = pageRows.length > limit;
+      const items = pageRows.slice(0, limit).map((row) => toItem(row, viewerId));
+      const mineRows = viewerId != null
+        ? await selectRows(env, 'b.owner_id = ?', [viewerId])
+        : [];
+      const mineItems = mineRows.map((row) => toItem(row, viewerId));
+
+      return ok(origin, {
+        items,
+        mineItems,
+        hasMore,
+        nextOffset: hasMore ? offset + limit : null,
+      });
     }
 
     if (rest.length === 0 && method === 'POST') {

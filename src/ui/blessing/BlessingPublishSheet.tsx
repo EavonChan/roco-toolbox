@@ -21,7 +21,7 @@ export interface BlessingPublishSheetProps {
   /** 当前账号已经发布过的 petKey（发布过的从可选列表剔除，避免重复） */
   existingKeys: ReadonlySet<string>;
   onClose: () => void;
-  onPublished: (items: BlessingItem[]) => void;
+  onPublished: (items: BlessingItem[], options?: { close?: boolean }) => void;
 }
 
 interface NatureOverride {
@@ -170,16 +170,18 @@ export function BlessingPublishSheet({
         published.push(...part);
         setProgress(`${published.length}/${payload.length}`);
       }
-      onPublished(published);
+      onPublished(published, { close: true });
     } catch (err) {
-      // 分批发布中途失败：已成功的先并入列表，避免重复发布；剩余未成功的保留可重试
+      // 分批发布中途失败：已成功的先并入列表，保留弹层与未成功选择项并明确提示部分失败
+      const remaining = payload.length - published.length;
       if (published.length > 0) {
         setSelected((prev) => {
           const next = new Set(prev);
           for (const item of published) next.delete(item.petKey);
           return next;
         });
-        onPublished(published);
+        onPublished(published, { close: false });
+        setError(`已成功 ${published.length} 只，剩余 ${remaining} 只失败：${messageOf(err)}`);
       } else {
         setError(messageOf(err));
       }
@@ -211,7 +213,7 @@ export function BlessingPublishSheet({
     >
       <div className="px-4 pb-4 pt-3">
         <p className="text-[11.5px] leading-5 text-ink-soft">
-          只列本机采集到、<b>带特长的可赐福精灵</b>（已排除传说、通行证、典藏等不能生蛋的特殊精灵）。<b>发布后所有登录用户可见</b>，可随时在列表里改性格或下架。
+          只列本机采集到、<b>带特长的可赐福精灵</b>（已排除传说、通行证、典藏等不能生蛋的特殊精灵）。<b>发布内容为玩家自报，所有登录用户可见</b>，可随时在列表里改性格或下架。
           性格用道具改过的，点「改性格」手动改好，会自动标注「使用道具修改」。
         </p>
 

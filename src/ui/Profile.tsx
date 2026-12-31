@@ -164,6 +164,7 @@ export function Profile({
     onGoDashboard: () => onNavigate({ type: 'tab', page: 'dashboard' }),
     onGoCollection: (location) => onNavigate({ type: 'open-collection', location }),
     onGoMarket: () => onNavigate({ type: 'open-market', view: 'browse' }),
+    onGoBlessing: () => onNavigate({ type: 'open-blessing' }),
     onGoHome: () => onNavigate({ type: 'tab', page: 'home' }),
     onOpenAbout: () => setAboutOpen(true),
     hasAppUpdate: updateSupported && update.state === 'available',

@@ -1,8 +1,9 @@
-import { allNatureNames } from '../data/catalog';
+import { allNatureNames, species } from '../data/catalog';
 import { SPECIES_CHAR_PINYIN } from '../data/rareShinySpecies';
 import { POKEDEX_ENTRIES } from './pokedex';
 import type { AccountSnapshot } from './parseBackup';
-import type { OwnedPet } from './types';
+import { speciesDisplayName } from './speciesName';
+import type { OwnedPet, SpeciesEntry } from './types';
 
 /**
  * 精灵赐福（2026-12-28）
@@ -105,6 +106,17 @@ const NO_SHINY_SPECIES: ReadonlySet<number> = new Set(
   POKEDEX_ENTRIES.filter((entry) => !entry.hasShiny && entry.gameId > 0).map((entry) => entry.gameId),
 );
 
+/** 权威图鉴物种表（按 gameId 索引），避免把玩家自定义昵称混入物种名。 */
+const SPECIES_BY_GAME_ID: ReadonlyMap<number, SpeciesEntry> = new Map(
+  species.map((entry) => [entry.gameId, entry]),
+);
+
+/** 按 speciesId 取权威图鉴物种名；图鉴未收录时再回退到 fallback。 */
+export function canonicalBlessingSpeciesName(speciesId: number, fallback = ''): string {
+  const entry = SPECIES_BY_GAME_ID.get(speciesId);
+  return speciesDisplayName(entry, fallback.trim());
+}
+
 /** 物种是否有异色形态；图鉴未收录的物种按「有」处理，避免误隐藏。 */
 export function speciesHasShiny(speciesId: number): boolean {
   return !NO_SHINY_SPECIES.has(speciesId);
@@ -167,7 +179,7 @@ export function blessablePetsOf(snapshots: readonly AccountSnapshot[]): Blessabl
     for (const pet of snap.pets) {
       const speciesId = Number(pet.gameId) || 0;
       if (speciesId <= 0 || isBlessExcluded(speciesId)) continue;
-      const name = (pet.name ?? '').trim();
+      const name = canonicalBlessingSpeciesName(speciesId, pet.name ?? '');
       if (!name) continue;
       const petKey = petKeyOf(snap.accountName, pet);
       if (map.has(petKey)) continue;
@@ -255,7 +267,7 @@ export function blessingSpeciesOptions(items: readonly BlessingItem[]): Blessing
       map.set(key, {
         key,
         speciesId: item.speciesId,
-        speciesName: item.speciesName,
+        speciesName: canonicalBlessingSpeciesName(item.speciesId, item.speciesName),
         isShiny: item.isShiny,
         count: 1,
       });

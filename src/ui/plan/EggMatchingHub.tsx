@@ -93,6 +93,9 @@ export interface EggMatchingHubProps {
   /** 2026-12-23 M3：缺口/配窝卡片「发布想收」→ 打开计划收集的新需求编辑器。 */
   openPlanDraft?: boolean;
   onPlanOpened?: () => void;
+  /** 2026-12-31：首页「精灵赐福」快捷入口直达换蛋 → 赐福。 */
+  openBlessing?: boolean;
+  onBlessingOpened?: () => void;
 }
 
 const empty = 'rounded-xl border border-dashed border-line bg-surface-sunken px-3 py-6 text-center text-xs text-ink-muted';
@@ -115,6 +118,8 @@ export function EggMatchingHub({
   marketView = null,
   openPlanDraft = false,
   onPlanOpened,
+  openBlessing = false,
+  onBlessingOpened,
   onStockOpened,
   onStockBack,
   stockBackLabel,
@@ -129,15 +134,17 @@ export function EggMatchingHub({
   const [marketTab, setMarketTab] = useState<'browse' | 'mine' | 'orders'>(marketView ?? 'browse');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<'stock' | null>(null);
-  const currentSubview: 'plan' | 'market' | 'stock' | 'shelf' | 'orders' = page === 'stock'
+  const currentSubview: 'plan' | 'market' | 'stock' | 'shelf' | 'orders' | 'blessing' = page === 'stock'
     ? 'stock'
-    : tab === 'market'
-      ? marketTab === 'mine'
-        ? 'shelf'
-        : marketTab === 'orders'
-          ? 'orders'
-          : 'market'
-      : 'plan';
+    : tab === 'blessing'
+      ? 'blessing'
+      : tab === 'market'
+        ? marketTab === 'mine'
+          ? 'shelf'
+          : marketTab === 'orders'
+            ? 'orders'
+            : 'market'
+        : 'plan';
   const reportedSubviewRef = useRef<typeof currentSubview | null>(
     currentSubview === 'plan' ? 'plan' : null,
   );
@@ -203,6 +210,14 @@ export function EggMatchingHub({
     setPage('stock');
     stockOpenedRef.current?.();
   }, [openStock]);
+  const blessingOpenedRef = useRef(onBlessingOpened);
+  blessingOpenedRef.current = onBlessingOpened;
+  useEffect(() => {
+    if (!openBlessing) return;
+    setPage(null);
+    setTab('blessing');
+    blessingOpenedRef.current?.();
+  }, [openBlessing]);
   // 同一页内再点「货架 / 订单」时（marketView 变化）也要切回集市。
   useEffect(() => {
     if (!marketView) return;
@@ -865,10 +880,19 @@ export function EggMatchingHub({
       {/* 2026-12-10：导航行只渲染一次，放在所有分支外。之前它被嵌进三个分支，切页签会卸载重建，
           滑块 transition 不触发（只有集市/货架/订单有动画，计划收集/蛋仓直接跳）。 */}
       {landscape ? null : <div className="flex flex-col gap-1.5">{navRow}</div>}
-      {!page && tab === 'blessing' ? <BlessingPane me={me} snapshots={snapshots} /> : null}
       {/* 2026-12-09 用户口径：蛋仓就是 tab，任何入口进来都不再显示「‹ 返回 + 标题」 */}
-      {page || tab === 'blessing' ? null : landscape ? (
-        tab === 'market' ? (
+      {page ? null : landscape ? (
+        tab === 'blessing' ? (
+          <RailLayout
+            collapsed={swapRail.collapsed}
+            onCollapsedChange={swapRail.toggle}
+            className="egg-hub-blessing-layout"
+            aside={rail}
+            testIds={{ scope: 'egg-hub-scope', main: 'egg-hub-main' }}
+          >
+            <BlessingPane me={me} snapshots={snapshots} />
+          </RailLayout>
+        ) : tab === 'market' ? (
           <RailLayout
             collapsed={swapRail.collapsed}
             onCollapsedChange={swapRail.toggle}
@@ -915,6 +939,8 @@ export function EggMatchingHub({
             {completedList}
           </RailLayout>
         )
+      ) : tab === 'blessing' ? (
+        <BlessingPane me={me} snapshots={snapshots} />
       ) : tab === 'market' ? (
         <>
           <MarketPane

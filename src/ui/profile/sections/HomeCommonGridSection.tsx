@@ -104,8 +104,17 @@ function NearbyIcon() {
   );
 }
 
+function BlessingIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={SVG_CLS} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3.5l2.2 5.3 5.3 2.2-5.3 2.2L12 18.5l-2.2-5.3-5.3-2.2 5.3-2.2L12 3.5Z" />
+      <path d="M18.5 4.5v2.5M17.25 5.75h2.5" />
+    </svg>
+  );
+}
+
 /**
- * 首页「常用功能」4 列图标宫格（8 格，支持右上角「调整顺序」自定义排序并存 localStorage）。
+ * 首页「常用功能」4 列图标宫格（支持右上角「调整顺序」自定义排序并存 localStorage）。
  */
 export function HomeCommonGridSection({ ctx }: SectionProps) {
   const [order, setOrder] = useState<HomeCommonId[]>(() => readHomeGridOrder());
@@ -174,6 +183,12 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
       icon: <NearbyIcon />,
       badge: nearbyCount > 0 ? String(nearbyCount) : null,
       onClick: () => ctx.onGoNearby(),
+    },
+    blessing: {
+      id: 'blessing',
+      label: '精灵赐福',
+      icon: <BlessingIcon />,
+      onClick: () => ctx.onGoBlessing?.(),
     },
   };
 

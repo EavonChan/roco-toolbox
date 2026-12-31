@@ -49,10 +49,16 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-/** GET /api/blessings：所有已发布的可赐福精灵。 */
+/** GET /api/blessings：已发布的可赐福精灵（合并公共分页与当前账号全量发布，避免超 500 条截断自己的条目）。 */
 export async function fetchBlessings(): Promise<BlessingItem[]> {
-  const data = await request<{ items: BlessingItem[] }>('/api/blessings');
-  return Array.isArray(data.items) ? data.items : [];
+  const data = await request<{ items?: BlessingItem[]; mineItems?: BlessingItem[] }>('/api/blessings');
+  const pool = Array.isArray(data.items) ? data.items : [];
+  const mine = Array.isArray(data.mineItems) ? data.mineItems : [];
+  if (mine.length === 0) return pool;
+  const byId = new Map<string, BlessingItem>();
+  for (const item of pool) byId.set(item.id, item);
+  for (const item of mine) byId.set(item.id, item);
+  return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
 }
 
 /** POST /api/blessings：发布选中的可赐福精灵（重复发布同一只 = 更新原条目）。 */

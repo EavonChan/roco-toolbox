@@ -10,6 +10,7 @@ export type HomeCommonId =
   | 'rare-calendar'
   | 'egg-stock'
   | 'market'
+  | 'blessing'
   | 'dashboard'
   | 'mothers'
   | 'nearby';
@@ -23,6 +24,7 @@ export const DEFAULT_HOME_GRID_ORDER: readonly HomeCommonId[] = [
   'dashboard',
   'mothers',
   'nearby',
+  'blessing',
 ];
 
 const STORAGE_KEY = 'roco.homeGridOrder.v1';
