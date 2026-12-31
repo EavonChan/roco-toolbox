@@ -5368,25 +5368,30 @@ html:not([data-motion-off~='underline']):not([data-motion='off']) [data-testid='
 }
 
 /* —— 文字 · 文字扫光：标题上一道高光循环扫过（.roco-text-shimmer） —— */
+/* 双层背景 + no-repeat：底层 currentColor 铺满防止文字变透明，上层透明底高光带单次从左外侧
+   （140%）扫到右外侧（-40%）后在文字外短暂停顿，避免默认 repeat 的平铺副本卡在字中间。 */
 .roco-text-shimmer {
-  background-image: linear-gradient(
-    100deg,
-    currentColor 0%,
-    currentColor 38%,
-    color-mix(in srgb, currentColor 30%, white) 50%,
-    currentColor 62%,
-    currentColor 100%
-  );
-  background-size: 220% 100%;
-  background-position: 120% 0;
+  background-image:
+    linear-gradient(
+      100deg,
+      transparent 0%,
+      transparent 36%,
+      color-mix(in srgb, currentColor 25%, white) 50%,
+      transparent 64%,
+      transparent 100%
+    ),
+    linear-gradient(currentColor, currentColor);
+  background-size: 200% 100%, 100% 100%;
+  background-position: 140% 0, 0 0;
+  background-repeat: no-repeat, no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   animation: roco-text-shimmer 3.2s linear infinite;
 }
 @keyframes roco-text-shimmer {
-  0% { background-position: 120% 0; }
-  60%, 100% { background-position: -120% 0; }
+  0% { background-position: 140% 0, 0 0; }
+  65%, 100% { background-position: -40% 0, 0 0; }
 }
 html[data-motion-off~='textShimmer'] .roco-text-shimmer,
 html[data-motion='off'] .roco-text-shimmer {

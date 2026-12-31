@@ -2653,4 +2653,77 @@ describe('T-20261227-05 图鉴确认稿', () => {
     fireEvent.change(query,{target:{value:''}});
     expect(screen.getByTestId('pokedex-skill-list')).toBeInTheDocument();
   });
+
+  test('RV-169：竖屏列表往下滚动后进入详情自动滚回顶部，返回恢复原滚动位置与筛选态', () => {
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((...args: unknown[]) => {
+      const first = args[0];
+      if (typeof first === 'object' && first !== null && 'top' in first) {
+        Object.defineProperty(window, 'scrollY', {
+          value: (first as ScrollToOptions).top ?? 0,
+          configurable: true,
+        });
+      }
+    });
+    try {
+      setup();
+      typeQuery('喵');
+      Object.defineProperty(window, 'scrollY', { value: 960, configurable: true });
+
+      fireEvent.click(cards()[0]);
+      expect(screen.getByTestId('pokedex-detail')).toBeInTheDocument();
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 0, left: 0, behavior: 'auto' });
+      expect(window.scrollY).toBe(0);
+
+      // 详情内向下滚动后切换到下一只精灵，同样回到顶部且不覆盖列表记忆位置
+      Object.defineProperty(window, 'scrollY', { value: 420, configurable: true });
+      fireEvent.click(screen.getByTestId('next'));
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 0, left: 0, behavior: 'auto' });
+      expect(window.scrollY).toBe(0);
+
+      // 返回列表：恢复进入详情前的滚动位置与筛选词
+      fireEvent.click(screen.getByTestId('pokedex-detail-back'));
+      expect(screen.getByTestId('pokedex-list')).toBeInTheDocument();
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 960, left: 0, behavior: 'auto' });
+      expect(window.scrollY).toBe(960);
+      expect(search()).toHaveValue('喵');
+    } finally {
+      scrollToSpy.mockRestore();
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    }
+  });
+
+  test('RV-169：横屏 .collection-main 列表滚动后进入详情回顶部，返回恢复列表容器滚动位置', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('orientation: landscape') || query.includes('min-width'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }));
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    try {
+      setup();
+      const listContainer = document.querySelector('.pokedex-main.collection-main') as HTMLElement | null;
+      expect(listContainer).not.toBeNull();
+      listContainer!.scrollTop = 780;
+
+      fireEvent.click(cards()[0]);
+      const detailContainer = document.querySelector('.pokedex-main.sheet') as HTMLElement | null;
+      expect(detailContainer).not.toBeNull();
+      expect(detailContainer!.scrollTop).toBe(0);
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 0, left: 0, behavior: 'auto' });
+
+      fireEvent.click(screen.getByTestId('pokedex-detail-back'));
+      const restoredContainer = document.querySelector('.pokedex-main.collection-main') as HTMLElement | null;
+      expect(restoredContainer).not.toBeNull();
+      expect(restoredContainer!.scrollTop).toBe(780);
+    } finally {
+      scrollToSpy.mockRestore();
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });
