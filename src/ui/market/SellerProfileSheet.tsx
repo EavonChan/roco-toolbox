@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchSellerProfile, type SellerProfile } from '../../api/market';
+import { useBackStackEntry } from '../historyBackStack';
 import { marketErrorText } from './marketServerModel';
 import { ratingLabelOf, sellerTrustText } from './marketUpgradeModel';
 import './MarketBuyerP1.css';
@@ -48,6 +49,7 @@ export function SellerProfileSheet({ sellerId, sellerName, onClose }: SellerProf
   const sheetRef = useRef<HTMLElement>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  useBackStackEntry(true, onClose, 'seller-profile');
 
   useEffect(() => {
     let cancelled = false;

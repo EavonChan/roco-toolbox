@@ -50,6 +50,7 @@ import { useLandscape } from './ui/useWideLandscape';
 import { useTabViewTracking } from './ui/useTabViewTracking';
 import { SnapshotRefreshNotice } from './ui/SnapshotRefreshNotice';
 import { cleanupLegacyGroupStorage } from './ui/groupsLegacyCleanup';
+import { useBackStackEntry } from './ui/historyBackStack';
 
 /**
  * 页面级错误边界的兜底文案用页面名（2026-11-29 摘取 friend PR #24）。
@@ -232,6 +233,16 @@ export default function App() {
   // 「附近」与「家园」不再是独立页签：由首页进入，顶栏高亮算作「首页」。
   const activeTab =
     navigation.page === 'nearby' || navigation.page === 'home' ? 'profile' : navigation.page;
+  // 首页二级页（附近 / 家园 / 身份 / 积分）接入全局返回栈：侧滑或鼠标返回先回首页，不直接退出应用
+  const inProfileSubpage =
+    navigation.page === 'nearby' ||
+    navigation.page === 'home' ||
+    (navigation.page === 'profile' && navigation.profileSection !== 'data');
+  useBackStackEntry(
+    inProfileSubpage,
+    () => navigate({ type: 'open-profile', section: 'data' }),
+    'app-profile-subpage',
+  );
   /** 手动刷新按钮的忙碌态（真正刷新会让页面重载，这里只防连点） */
   const [refreshing, setRefreshing] = useState(false);
   const { snapshots, loaded, refreshError, refreshedAt } = useSnapshots();
