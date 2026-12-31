@@ -31,14 +31,14 @@ describe('首页工作台配方', () => {
     expect(screen.queryByTestId('profile-new-user')).toBeNull();
   });
 
-  test('没有数据：四块照常渲染，不出现「还没有数据」大虚线块', () => {
+  test('没有数据：四块照常渲染，不出现「还没有数据」大虚线块，核心常用显示空态副标题', () => {
     render(
       <ProfileHome
         ctx={makeCtx({
           snapshots: [],
           accountId: null,
           accountName: null,
-          todos: { ...makeCtx().todos, claims: 0, confirm: 0 },
+          todos: { ...makeCtx().todos, claims: 0, confirm: 0, eggTotal: 0, eggPending: 0, eggListed: 0 },
         })}
       />,
     );
@@ -46,8 +46,10 @@ describe('首页工作台配方', () => {
     expect(screen.getByTestId('profile-home').getAttribute('data-sections')).toBe(
       'identity,status-widget,common-grid,tools-grid',
     );
-    expect(screen.getByTestId('home-stat-pets')).toHaveTextContent('0');
-    expect(screen.getByTestId('home-stat-eggs')).toHaveTextContent('蛋仓库存0待标注 0');
+    expect(screen.queryByTestId('home-egg-market-card')).toBeNull();
+    expect(screen.getByTestId('home-grid-sub-inventory')).toHaveTextContent('待同步');
+    expect(screen.getByTestId('home-grid-sub-egg-stock')).toHaveTextContent('暂无蛋仓');
+    expect(screen.getByTestId('home-grid-sub-market')).toHaveTextContent('逛逛集市');
     expect(screen.queryByText('我的小组')).toBeNull();
     expect(screen.queryByTestId('profile-new-user')).toBeNull();
     expect(screen.queryByTestId('profile-new-user-empty')).toBeNull();
@@ -56,35 +58,32 @@ describe('首页工作台配方', () => {
     expect(screen.queryByText('私有同步')).toBeNull();
   });
 
-  test('常用功能 9 格支持自定义排序并持久化到 localStorage，支持恢复默认', () => {
+  test('核心常用 6 格支持自定义排序并持久化到 localStorage，支持恢复默认', () => {
     const first = render(<ProfileHome ctx={makeCtx()} />);
     const grid = screen.getByTestId('home-common-grid');
     const initialIds = within(grid)
       .getAllByRole('button')
       .map((btn) => btn.getAttribute('data-grid-id'));
     expect(initialIds).toEqual([
-      'pokedex',
       'inventory',
-      'rare-calendar',
       'egg-stock',
       'market',
       'dashboard',
+      'pokedex',
       'mothers',
-      'nearby',
-      'blessing',
     ]);
 
-    // 进入排序模式并互换第 1 项与第 4 项
+    // 进入排序模式并互换第 1 项与第 5 项
     fireEvent.click(screen.getByTestId('home-grid-sort-toggle'));
+    fireEvent.click(screen.getByTestId('home-grid-tile-inventory'));
     fireEvent.click(screen.getByTestId('home-grid-tile-pokedex'));
-    fireEvent.click(screen.getByTestId('home-grid-tile-egg-stock'));
     fireEvent.click(screen.getByTestId('home-grid-sort-toggle'));
 
     const swappedIds = within(screen.getByTestId('home-common-grid'))
       .getAllByRole('button')
       .map((btn) => btn.getAttribute('data-grid-id'));
-    expect(swappedIds[0]).toBe('egg-stock');
-    expect(swappedIds[3]).toBe('pokedex');
+    expect(swappedIds[0]).toBe('pokedex');
+    expect(swappedIds[4]).toBe('inventory');
 
     // 重新挂载仍保留顺序
     first.unmount();
@@ -92,8 +91,8 @@ describe('首页工作台配方', () => {
     const persistedIds = within(screen.getByTestId('home-common-grid'))
       .getAllByRole('button')
       .map((btn) => btn.getAttribute('data-grid-id'));
-    expect(persistedIds[0]).toBe('egg-stock');
-    expect(persistedIds[3]).toBe('pokedex');
+    expect(persistedIds[0]).toBe('pokedex');
+    expect(persistedIds[4]).toBe('inventory');
 
     // 恢复默认
     fireEvent.click(screen.getByTestId('home-grid-sort-toggle'));
@@ -147,43 +146,51 @@ describe('首页工作台配方', () => {
     }
   });
 
-  test('工作台剥离为「数据采集」与「蛋仓与集市」两张独立卡片，导航互不干扰', () => {
+  test('数据采集独立卡 + 核心常用/扩展玩法与工具设置边界清晰、零重复', () => {
     const onGoEggStock = vi.fn();
     const onGoMarket = vi.fn();
-    const onGoOrders = vi.fn();
     const onGoCollection = vi.fn();
+    const onGoBlessing = vi.fn();
+    const onGoHome = vi.fn();
     render(
       <ProfileHome
         ctx={makeCtx({
           onGoEggStock,
           onGoMarket,
-          onGoOrders,
           onGoCollection,
+          onGoBlessing,
+          onGoHome,
         })}
       />,
     );
 
     const collectCard = screen.getByTestId('profile-collect-card');
-    const eggMarketCard = screen.getByTestId('home-egg-market-card');
-
     expect(collectCard).toHaveTextContent('数据采集');
-    expect(eggMarketCard).toHaveTextContent('蛋仓与集市');
-    expect(collectCard.contains(eggMarketCard)).toBe(false);
-    expect(eggMarketCard.contains(collectCard)).toBe(false);
-    expect(within(collectCard).queryByTestId('home-status-pills')).toBeNull();
-    expect(within(eggMarketCard).getByTestId('home-status-pills')).toBeTruthy();
+    expect(screen.queryByTestId('home-egg-market-card')).toBeNull();
+    expect(screen.queryByTestId('home-status-pills')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('home-egg-market-stock'));
+    // 扩展玩法 4 格归属游戏功能区，工具与设置 6 格不含家园记录
+    const extraGrid = screen.getByTestId('home-extra-grid');
+    const toolsGrid = screen.getByTestId('home-tools-grid');
+    expect(within(extraGrid).getAllByRole('button')).toHaveLength(4);
+    expect(within(toolsGrid).getAllByRole('button')).toHaveLength(6);
+    expect(within(toolsGrid).queryByText('家园记录')).toBeNull();
+    expect(within(extraGrid).getByText('家园记录')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('home-grid-tile-egg-stock'));
     expect(onGoEggStock).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByTestId('home-egg-market-browse'));
+    fireEvent.click(screen.getByTestId('home-grid-tile-market'));
     expect(onGoMarket).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByTestId('home-stat-pets'));
+    fireEvent.click(screen.getByTestId('home-grid-tile-inventory'));
     expect(onGoCollection).toHaveBeenCalledWith({ kind: 'inventory' });
 
-    fireEvent.click(screen.getByTestId('home-stat-orders'));
-    expect(onGoOrders).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('home-extra-tile-blessing'));
+    expect(onGoBlessing).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('home-extra-tile-homeland'));
+    expect(onGoHome).toHaveBeenCalledTimes(1);
   });
 
   test('工具宫格「支持小布」打开弹窗，支持双渠道切换与图片缺失优雅降级', () => {

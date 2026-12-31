@@ -1,30 +1,24 @@
 /**
- * 首页「常用功能」4 列宫格的自定义顺序存储（localStorage）。
+ * 首页「核心常用」3×2 宫格的自定义顺序存储（localStorage）。
  *
- * 仅存 id 数组；读取时自动去重、过滤未知 id、补全新增的默认项，
+ * 仅存 id 数组；读取时自动去重、过滤已移出核心区的旧 id、补全新增的默认项，
  * 隐私模式或存储损坏时静默回退默认顺序。
  */
 export type HomeCommonId =
-  | 'pokedex'
   | 'inventory'
-  | 'rare-calendar'
   | 'egg-stock'
   | 'market'
-  | 'blessing'
   | 'dashboard'
-  | 'mothers'
-  | 'nearby';
+  | 'pokedex'
+  | 'mothers';
 
 export const DEFAULT_HOME_GRID_ORDER: readonly HomeCommonId[] = [
-  'pokedex',
   'inventory',
-  'rare-calendar',
   'egg-stock',
   'market',
   'dashboard',
+  'pokedex',
   'mothers',
-  'nearby',
-  'blessing',
 ];
 
 const STORAGE_KEY = 'roco.homeGridOrder.v1';

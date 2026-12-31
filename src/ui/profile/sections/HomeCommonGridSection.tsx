@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { species } from '../../../data/catalog';
 import { mergeRareEvents } from '../../../domain/rareCalendar';
 import { RareCalendarOverlay } from '../../rareCalendar/RareCalendarOverlay';
 import { useManualEntries } from '../../rareCalendar/rareManualStore';
@@ -9,15 +10,27 @@ import {
   swapHomeGridItems,
   type HomeCommonId,
 } from '../homeGridOrderStore';
+import { useProfilePoints } from '../points/useProfilePoints';
 import { useNearbyCardStats } from '../useNearbyCardStats';
 import type { SectionProps } from '../types';
 
-interface GridTileDef {
+interface CoreTileDef {
   id: HomeCommonId;
+  label: string;
+  subtitle: string;
+  icon: ReactNode;
+  badge?: string | null;
+  dot?: boolean;
+  dotLabel?: string;
+  onClick: () => void;
+}
+
+interface ExtraTileDef {
+  id: 'rare-calendar' | 'blessing' | 'nearby' | 'homeland';
   label: string;
   icon: ReactNode;
   badge?: string | null;
-  onClick: () => void;
+  onClick?: () => void;
 }
 
 const SVG_CLS = 'size-5';
@@ -113,8 +126,21 @@ function BlessingIcon() {
   );
 }
 
+function HomelandIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={SVG_CLS} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3.5 10.5L12 4l8.5 6.5" />
+      <path d="M5.5 9.5V19h13V9.5" />
+      <path d="M10 19v-5h4v5" />
+    </svg>
+  );
+}
+
 /**
- * 首页「常用功能」4 列图标宫格（支持右上角「调整顺序」自定义排序并存 localStorage）。
+ * 首页游戏功能区（2026-12-31 去重升级）：
+ * - 卡 1「核心常用」：3×2 带图标与实时状态副标题的高频核心入口，支持右上角「调整顺序」存 localStorage；
+ * - 卡 2「扩展玩法」：4×1 整齐排列的游戏扩展小功能（珍稀日历 / 精灵赐福 / 附近奇遇 / 家园记录），
+ *   与下方「工具与设置」（纯 App 系统项）边界清晰。
  */
 export function HomeCommonGridSection({ ctx }: SectionProps) {
   const [order, setOrder] = useState<HomeCommonId[]>(() => readHomeGridOrder());
@@ -122,6 +148,7 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
+  const points = useProfilePoints(ctx.accountId);
   const manualEntries = useManualEntries();
   const rareEvents = useMemo(
     () => mergeRareEvents(ctx.snapshots, manualEntries),
@@ -129,32 +156,44 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
   );
   const nearbyStats = useNearbyCardStats();
 
+  const totalPets = useMemo(
+    () => ctx.snapshots.reduce((sum, snap) => sum + snap.pets.length, 0),
+    [ctx.snapshots],
+  );
+  const eggTotal = ctx.todos.eggTotal ?? 0;
   const eggPending = ctx.todos.eggPending ?? 0;
+  const eggListed = ctx.todos.eggListed ?? 0;
+  const activeOrders = points.toShip + points.toConfirm;
   const nearbyCount = nearbyStats.pets;
 
-  const tileMap: Record<HomeCommonId, GridTileDef> = {
-    pokedex: {
-      id: 'pokedex',
-      label: '精灵图鉴',
-      icon: <PokedexIcon />,
-      onClick: () => ctx.onGoCollection?.({ kind: 'pokedex' }),
-    },
+  const inventorySubtitle = totalPets > 0 ? `已同步 ${totalPets} 只` : '待同步';
+  const eggStockSubtitle =
+    eggTotal > 0
+      ? eggPending > 0
+        ? `库存 ${eggTotal} · 待标 ${eggPending}`
+        : `库存 ${eggTotal} 颗`
+      : '暂无蛋仓';
+  const marketSubtitle =
+    eggListed > 0 && activeOrders > 0
+      ? `在售 ${eggListed} · 订单 ${activeOrders}`
+      : activeOrders > 0
+        ? `进行中 ${activeOrders} 单`
+        : eggListed > 0
+          ? `在售 ${eggListed} 颗`
+          : '逛逛集市';
+
+  const tileMap: Record<HomeCommonId, CoreTileDef> = {
     inventory: {
       id: 'inventory',
       label: '精灵背包',
+      subtitle: inventorySubtitle,
       icon: <InventoryIcon />,
       onClick: () => ctx.onGoCollection?.({ kind: 'inventory' }),
-    },
-    'rare-calendar': {
-      id: 'rare-calendar',
-      label: '珍稀日历',
-      icon: <CalendarIcon />,
-      badge: rareEvents.length > 0 ? String(rareEvents.length) : null,
-      onClick: () => setCalendarOpen(true),
     },
     'egg-stock': {
       id: 'egg-stock',
       label: '我的蛋仓',
+      subtitle: eggStockSubtitle,
       icon: <EggStockIcon />,
       badge: eggPending > 0 ? String(eggPending) : null,
       onClick: () => ctx.onGoEggStock(),
@@ -162,37 +201,65 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
     market: {
       id: 'market',
       label: '换蛋集市',
+      subtitle: marketSubtitle,
       icon: <MarketIcon />,
+      dot: activeOrders > 0,
+      dotLabel: activeOrders > 0 ? `${activeOrders} 笔待处理订单` : undefined,
       onClick: () => (ctx.onGoMarket ? ctx.onGoMarket() : ctx.onGoShelf()),
     },
     dashboard: {
       id: 'dashboard',
       label: '配窝看板',
+      subtitle: '查看配窝建议',
       icon: <DashboardIcon />,
       onClick: () => ctx.onGoDashboard?.(),
+    },
+    pokedex: {
+      id: 'pokedex',
+      label: '精灵图鉴',
+      subtitle: `${species.length} 形态`,
+      icon: <PokedexIcon />,
+      onClick: () => ctx.onGoCollection?.({ kind: 'pokedex' }),
     },
     mothers: {
       id: 'mothers',
       label: '母本种公',
+      subtitle: '收集与推荐',
       icon: <MothersIcon />,
       onClick: () => ctx.onGoCollection?.({ kind: 'mothers', status: 'missing' }),
     },
-    nearby: {
+  };
+
+  const extraTiles: readonly ExtraTileDef[] = [
+    {
+      id: 'rare-calendar',
+      label: '珍稀日历',
+      icon: <CalendarIcon />,
+      badge: rareEvents.length > 0 ? String(rareEvents.length) : null,
+      onClick: () => setCalendarOpen(true),
+    },
+    {
+      id: 'blessing',
+      label: '精灵赐福',
+      icon: <BlessingIcon />,
+      onClick: ctx.onGoBlessing,
+    },
+    {
       id: 'nearby',
       label: '附近奇遇',
       icon: <NearbyIcon />,
       badge: nearbyCount > 0 ? String(nearbyCount) : null,
-      onClick: () => ctx.onGoNearby(),
+      onClick: ctx.onGoNearby,
     },
-    blessing: {
-      id: 'blessing',
-      label: '精灵赐福',
-      icon: <BlessingIcon />,
-      onClick: () => ctx.onGoBlessing?.(),
+    {
+      id: 'homeland',
+      label: '家园记录',
+      icon: <HomelandIcon />,
+      onClick: ctx.onGoHome,
     },
-  };
+  ];
 
-  const handleTileClick = (index: number, tile: GridTileDef) => {
+  const handleTileClick = (index: number, tile: CoreTileDef) => {
     if (!editing) {
       tile.onClick();
       return;
@@ -229,13 +296,19 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
   };
 
   return (
-    <section data-section="common-grid" data-testid="home-common-grid-section">
+    <section
+      data-section="common-grid"
+      data-testid="home-common-grid-section"
+      className="flex flex-col gap-2.5"
+    >
+      {/* 卡 1：核心常用（3×2 带实时状态副标题图标卡片） */}
       <div
         data-kit="card"
+        data-testid="home-common-card"
         className="rounded-card border border-line bg-surface p-s3 shadow-card"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-body font-semibold text-ink-strong">常用功能</h2>
+          <h2 className="text-body font-semibold text-ink-strong">核心常用</h2>
           <div className="flex shrink-0 items-center gap-1.5">
             {editing ? (
               <button
@@ -277,7 +350,7 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
         <div
           data-testid="home-common-grid"
           data-editing={editing ? 'true' : 'false'}
-          className="mt-2.5 grid grid-cols-4 gap-2"
+          className="mt-2.5 grid grid-cols-3 gap-2"
         >
           {order.map((id, index) => {
             const tile = tileMap[id];
@@ -290,7 +363,7 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
                 data-grid-id={tile.id}
                 aria-pressed={editing ? selected : undefined}
                 onClick={() => handleTileClick(index, tile)}
-                className={`relative flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-tile border px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`relative flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-1 rounded-tile border px-1.5 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   selected
                     ? 'border-accent bg-accent-soft ring-2 ring-accent'
                     : editing
@@ -306,6 +379,13 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
                     {tile.badge}
                   </span>
                 ) : null}
+                {tile.dot && !tile.badge && !editing ? (
+                  <span
+                    data-testid={`home-grid-dot-${tile.id}`}
+                    aria-label={tile.dotLabel}
+                    className="absolute right-2 top-2 inline-block size-2 rounded-full bg-danger"
+                  />
+                ) : null}
                 {editing ? (
                   <span className="absolute right-1.5 top-1 text-[10px] font-semibold text-ink-muted tabular-nums">
                     {index + 1}
@@ -317,12 +397,57 @@ export function HomeCommonGridSection({ ctx }: SectionProps) {
                 >
                   {tile.icon}
                 </span>
-                <span className="w-full truncate text-[11px] font-medium leading-tight text-ink sm:text-xs">
+                <span className="w-full truncate text-xs font-semibold leading-tight text-ink-strong">
                   {tile.label}
+                </span>
+                <span
+                  data-testid={`home-grid-sub-${tile.id}`}
+                  className="w-full truncate text-[10px] leading-tight text-ink-muted tabular-nums"
+                >
+                  {tile.subtitle}
                 </span>
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* 卡 2：扩展玩法（4×1 整齐一行，归属游戏功能模块） */}
+      <div
+        data-kit="card"
+        data-testid="home-extra-card"
+        className="rounded-card border border-line bg-surface p-s3 shadow-card"
+      >
+        <h2 className="text-body font-semibold text-ink-strong">扩展玩法</h2>
+        <div className="mt-2.5 grid grid-cols-4 gap-2" data-testid="home-extra-grid">
+          {extraTiles.map((tile) => (
+            <button
+              key={tile.id}
+              type="button"
+              data-testid={`home-extra-tile-${tile.id}`}
+              onClick={tile.onClick}
+              disabled={!tile.onClick}
+              className="relative flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-tile border border-line-soft bg-surface-sunken/50 px-1 py-2 text-center transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
+            >
+              {tile.badge ? (
+                <span
+                  data-testid={`home-extra-badge-${tile.id}`}
+                  className="absolute right-1.5 top-1.5 inline-flex min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-[16px] text-on-accent tabular-nums"
+                >
+                  {tile.badge}
+                </span>
+              ) : null}
+              <span
+                aria-hidden
+                className="flex size-9 shrink-0 items-center justify-center rounded-tile bg-accent-soft text-accent-strong"
+              >
+                {tile.icon}
+              </span>
+              <span className="w-full truncate text-[11px] font-medium leading-tight text-ink sm:text-xs">
+                {tile.label}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
 

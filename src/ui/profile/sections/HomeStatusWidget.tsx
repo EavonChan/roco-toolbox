@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AccountSnapshot } from '../../../domain/parseBackup';
 import {
   collectorAction,
@@ -25,7 +25,6 @@ import {
 } from '../../../collector/captureHistoryStore';
 import { setCaptureFocus, useCaptureFocus } from '../../../collector/captureFocusStore';
 import { useNearbyCardStats } from '../useNearbyCardStats';
-import { useProfilePoints } from '../points/useProfilePoints';
 import {
   closeRowPanel,
   openRowPanel,
@@ -84,11 +83,9 @@ function syncRunWithShell(
 }
 
 /**
- * 首页中段 · 实时工作台（2026-12-31 职责剥离）：
- * - 拆分为两张轻量、职责分明的独立小卡片：
- *   1. 「数据采集」卡：单次采集 + 战斗/跑图持续采集切换 + 附近雷达/历史入口 + 卡下就地展开面板与壳状态对账；
- *   2. 「蛋仓与集市」卡：已同步精灵 / 蛋仓库存与待标注 / 集市进行中订单与在售数，点击直达对应功能页。
- * - 复用现有快照 / 蛋仓 / 集市订单数据，不新增多余网络请求。
+ * 首页中段 · 数据采集独立卡（2026-12-31 精简去重）：
+ * - 专注单次采集 + 战斗/跑图持续采集切换 + 附近雷达/历史入口 + 卡下就地展开面板与壳状态对账；
+ * - 精灵/蛋仓/集市等实时状态摘要已并入下方「核心常用」图标卡片，避免首页入口重复。
  */
 export function HomeStatusWidget({ ctx }: SectionProps) {
   const panels = useProfilePanels();
@@ -97,7 +94,6 @@ export function HomeStatusWidget({ ctx }: SectionProps) {
   const flow = useAutoImport();
   const focus = useCaptureFocus();
   const stats = useNearbyCardStats();
-  const points = useProfilePoints(ctx.accountId);
   const run = useCaptureRun();
   const liveRunning = run?.kind === 'live';
   const singleRunning = run?.kind === 'single';
@@ -128,15 +124,6 @@ export function HomeStatusWidget({ ctx }: SectionProps) {
           ? '已同步'
           : '待采集';
   const statusChip = collectStatus === '待采集' ? CHIP : CHIP_ON;
-
-  const totalPets = useMemo(
-    () => ctx.snapshots.reduce((sum, snap) => sum + snap.pets.length, 0),
-    [ctx.snapshots],
-  );
-  const eggTotal = ctx.todos.eggTotal ?? 0;
-  const eggPending = ctx.todos.eggPending ?? 0;
-  const eggListed = ctx.todos.eggListed ?? 0;
-  const activeOrders = points.toShip + points.toConfirm;
   const targets = ctx.todos.nearbyTargets;
 
   useEffect(() => {
@@ -337,9 +324,9 @@ export function HomeStatusWidget({ ctx }: SectionProps) {
     <section
       data-section="status-widget"
       data-testid="home-status-widget"
-      className="flex flex-col gap-2.5"
+      className="flex flex-col"
     >
-      {/* 卡 1：数据采集（单次采集 + 战斗/跑图持续采集 + 附近雷达/历史入口） */}
+      {/* 数据采集卡（单次采集 + 战斗/跑图持续采集 + 附近雷达/历史入口） */}
       <div>
         <div
           data-kit="card"
@@ -538,80 +525,6 @@ export function HomeStatusWidget({ ctx }: SectionProps) {
             ) : null}
           </div>
         ) : null}
-      </div>
-
-      {/* 卡 2：蛋仓与集市（精灵 / 蛋仓 / 订单动态与直达入口） */}
-      <div
-        data-kit="card"
-        data-testid="home-egg-market-card"
-        className="rounded-card border border-line bg-surface p-s3 shadow-card"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-body font-semibold text-ink-strong">蛋仓与集市</span>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              data-testid="home-egg-market-stock"
-              onClick={ctx.onGoEggStock}
-              className="inline-flex min-h-6 items-center rounded-sm text-caption text-ink-muted transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              去蛋仓 ›
-            </button>
-            {ctx.onGoMarket ? (
-              <button
-                type="button"
-                data-testid="home-egg-market-browse"
-                onClick={ctx.onGoMarket}
-                className="inline-flex min-h-6 items-center rounded-sm text-caption font-medium text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                逛集市 ›
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-3 gap-2" data-testid="home-status-pills">
-          <button
-            type="button"
-            onClick={() => ctx.onGoCollection?.({ kind: 'inventory' })}
-            data-testid="home-stat-pets"
-            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <span className="truncate text-caption text-ink-muted">已同步精灵</span>
-            <span className="mt-0.5 text-body font-bold text-ink-strong tabular-nums">
-              {totalPets}
-            </span>
-            <span className="truncate text-[10px] text-ink-muted">
-              {ctx.snapshots.length} 个角色
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={ctx.onGoEggStock}
-            data-testid="home-stat-eggs"
-            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <span className="truncate text-caption text-ink-muted">蛋仓库存</span>
-            <span className="mt-0.5 text-body font-bold text-ink-strong tabular-nums">
-              {eggTotal}
-            </span>
-            <span className="truncate text-[10px] text-ink-muted">待标注 {eggPending}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={ctx.onGoOrders}
-            data-testid="home-stat-orders"
-            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <span className="truncate text-caption text-ink-muted">进行中订单</span>
-            <span className="mt-0.5 text-body font-bold text-ink-strong tabular-nums">
-              {activeOrders}
-            </span>
-            <span className="truncate text-[10px] text-ink-muted">在售 {eggListed} 颗</span>
-          </button>
-        </div>
       </div>
     </section>
   );

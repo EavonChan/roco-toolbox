@@ -13,37 +13,58 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('首页常用功能宫格（含精灵赐福快捷入口与旧缓存兼容）', () => {
-  test('默认包含精灵赐福入口，点击触发 onGoBlessing', () => {
+describe('首页游戏功能区（核心常用 6 格 + 扩展玩法 4 格 + 旧缓存平滑迁移）', () => {
+  test('扩展玩法包含珍稀日历 / 精灵赐福 / 附近奇遇 / 家园记录，点击正确触发回调', () => {
     const onGoBlessing = vi.fn();
-    render(<HomeCommonGridSection ctx={makeCtx({ onGoBlessing })} />);
+    const onGoNearby = vi.fn();
+    const onGoHome = vi.fn();
+    render(<HomeCommonGridSection ctx={makeCtx({ onGoBlessing, onGoNearby, onGoHome })} />);
 
-    const tile = screen.getByTestId('home-grid-tile-blessing');
-    expect(tile).toHaveTextContent('精灵赐福');
-    fireEvent.click(tile);
+    const blessingTile = screen.getByTestId('home-extra-tile-blessing');
+    expect(blessingTile).toHaveTextContent('精灵赐福');
+    fireEvent.click(blessingTile);
     expect(onGoBlessing).toHaveBeenCalledTimes(1);
+
+    const nearbyTile = screen.getByTestId('home-extra-tile-nearby');
+    expect(nearbyTile).toHaveTextContent('附近奇遇');
+    fireEvent.click(nearbyTile);
+    expect(onGoNearby).toHaveBeenCalledTimes(1);
+
+    const homelandTile = screen.getByTestId('home-extra-tile-homeland');
+    expect(homelandTile).toHaveTextContent('家园记录');
+    fireEvent.click(homelandTile);
+    expect(onGoHome).toHaveBeenCalledTimes(1);
   });
 
-  test('兼容旧版 8 项 localStorage 排序缓存：保留用户顺序并自动追加精灵赐福', () => {
+  test('兼容旧版 9 项 localStorage 排序缓存：过滤已移出核心区的旧项，保留核心项顺序', () => {
     const legacyCustomOrder = [
       'market',
       'egg-stock',
+      'rare-calendar',
       'pokedex',
       'inventory',
-      'rare-calendar',
+      'blessing',
       'dashboard',
       'mothers',
       'nearby',
     ];
     window.localStorage.setItem('roco.homeGridOrder.v1', JSON.stringify(legacyCustomOrder));
 
-    expect(readHomeGridOrder()).toEqual([...legacyCustomOrder, 'blessing']);
-    expect(normalizeHomeGridOrder(legacyCustomOrder)).toEqual([...legacyCustomOrder, 'blessing']);
-    expect(DEFAULT_HOME_GRID_ORDER).toContain('blessing');
+    const expectedMigrated = [
+      'market',
+      'egg-stock',
+      'pokedex',
+      'inventory',
+      'dashboard',
+      'mothers',
+    ];
+    expect(readHomeGridOrder()).toEqual(expectedMigrated);
+    expect(normalizeHomeGridOrder(legacyCustomOrder)).toEqual(expectedMigrated);
+    expect(DEFAULT_HOME_GRID_ORDER).toHaveLength(6);
 
     render(<HomeCommonGridSection ctx={makeCtx()} />);
     const renderedIds = [...screen.getByTestId('home-common-grid').querySelectorAll('[data-grid-id]')]
       .map((el) => el.getAttribute('data-grid-id'));
-    expect(renderedIds).toEqual([...legacyCustomOrder, 'blessing']);
+    expect(renderedIds).toEqual(expectedMigrated);
   });
 });

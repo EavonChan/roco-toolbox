@@ -193,38 +193,46 @@ describe.each(STATES)('首页工作台 AC · $name', ({ name, build }) => {
     }
   });
 
-  test(`AC-07 [${name}] 实时工作台展示核心状态摘要与采集控制`, () => {
+  test(`AC-07 [${name}] 数据采集卡与核心常用实时副标题状态一致`, () => {
     render(<ProfileHome ctx={build()} />);
     expect(screen.queryByRole('button', { name: /单次采集/ })).not.toBeNull();
     expect(screen.queryByRole('button', { name: /持续采集/ })).not.toBeNull();
     expectText(/附近雷达\s*›/);
     expectText(/历史\s*\d+\s*›/);
     expectNoText(/我的小组/);
+    expect(screen.queryByTestId('home-egg-market-card')).toBeNull();
     if (name === 'S0') {
-      expectText(/蛋仓库存\s*0\s*待标注\s*0/);
-      expectText(/进行中订单\s*0\s*在售\s*0/);
+      expect(screen.getByTestId('home-grid-sub-inventory')).toHaveTextContent('待同步');
+      expect(screen.getByTestId('home-grid-sub-egg-stock')).toHaveTextContent('暂无蛋仓');
+      expect(screen.getByTestId('home-grid-sub-market')).toHaveTextContent('逛逛集市');
     } else {
-      expectText(/蛋仓库存\s*12\s*待标注\s*5/);
-      expectText(/进行中订单\s*3\s*在售\s*2/);
+      expect(screen.getByTestId('home-grid-sub-egg-stock')).toHaveTextContent('库存 12 · 待标 5');
+      expect(screen.getByTestId('home-grid-sub-market')).toHaveTextContent('在售 2 · 订单 3');
+      expect(screen.getByTestId('home-grid-dot-market')).toBeTruthy();
     }
   });
 
-  test(`AC-08 [${name}] 「常用功能」8 格与「工具与设置」7 格齐全`, () => {
+  test(`AC-08 [${name}] 「核心常用」6 格、「扩展玩法」4 格与「工具与设置」6 格齐全且边界清晰`, () => {
     render(<ProfileHome ctx={build()} />);
     for (const label of [
-      '精灵图鉴',
       '精灵背包',
-      '珍稀日历',
       '我的蛋仓',
       '换蛋集市',
       '配窝看板',
+      '精灵图鉴',
       '母本种公',
-      '附近奇遇',
     ]) {
       expectText(new RegExp(label));
     }
     for (const label of [
+      '珍稀日历',
+      '精灵赐福',
+      '附近奇遇',
       '家园记录',
+    ]) {
+      expectText(new RegExp(label));
+    }
+    for (const label of [
       '外观材质',
       '数据备份',
       '账号管理',

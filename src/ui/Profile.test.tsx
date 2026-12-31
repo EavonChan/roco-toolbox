@@ -137,8 +137,11 @@ describe('Profile（我的）', () => {
     fireEvent.click(screen.getByTestId('home-grid-tile-market'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-market', view: 'browse' });
 
-    fireEvent.click(screen.getByTestId('home-stat-orders'));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-market', view: 'orders' });
+    fireEvent.click(screen.getByTestId('home-grid-tile-inventory'));
+    expect(onNavigate).toHaveBeenCalledWith({
+      type: 'open-collection',
+      location: { kind: 'inventory' },
+    });
 
     fireEvent.click(screen.getByTestId('home-grid-tile-pokedex'));
     expect(onNavigate).toHaveBeenCalledWith({
@@ -147,16 +150,16 @@ describe('Profile（我的）', () => {
     });
   });
 
-  test('状态小组件蛋仓格固定写库存与待标注（登录前后一致）', async () => {
+  test('核心常用蛋仓格固定显示蛋仓实时状态（登录前后一致）', async () => {
     await seedImportedPets();
     window.localStorage.clear();
     const first = render(<Profile section="data" onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('home-stat-eggs')).toHaveTextContent('蛋仓库存0待标注 0');
+    expect(screen.getByTestId('home-grid-sub-egg-stock')).toHaveTextContent('暂无蛋仓');
     first.unmount();
 
     window.localStorage.setItem('roco.accountId', 'acc-1');
     render(<Profile section="data" onNavigate={vi.fn()} />);
-    expect(screen.getByTestId('home-stat-eggs')).toHaveTextContent('蛋仓库存0待标注 0');
+    expect(screen.getByTestId('home-grid-sub-egg-stock')).toHaveTextContent('暂无蛋仓');
   });
 
   test('已登录：身份卡右侧是「同步」+「切换账号」，同步在卡下就地展开', async () => {
@@ -299,19 +302,19 @@ describe('Profile（我的）', () => {
     expect(screen.getByTestId('profile-single-stages')).toHaveTextContent('采集数据');
   });
 
-  test('清空本机数据后工作台照常显示 0，而不是白屏或大虚线块', async () => {
+  test('清空本机数据后核心常用照常显示空态副标题，而不是白屏或大虚线块', async () => {
     await seedImportedPets();
     renderProfile('data');
-    expect(screen.getByTestId('home-stat-pets')).toHaveTextContent('2');
+    expect(screen.getByTestId('home-grid-sub-inventory')).toHaveTextContent('已同步 2 只');
 
     fireEvent.click(screen.getByTestId('profile-settings-more'));
     fireEvent.click(screen.getByTestId('profile-settings-clear'));
     fireEvent.click(screen.getByTestId('clear-local-confirm'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('home-stat-pets')).toHaveTextContent('0'),
+      expect(screen.getByTestId('home-grid-sub-inventory')).toHaveTextContent('待同步'),
     );
-    expect(screen.getByTestId('home-stat-eggs')).toHaveTextContent('蛋仓库存0待标注 0');
+    expect(screen.getByTestId('home-grid-sub-egg-stock')).toHaveTextContent('暂无蛋仓');
     expect(screen.queryByTestId('profile-new-user-empty')).toBeNull();
   });
 

@@ -9,11 +9,13 @@ import { SettingsSection } from './sections/SettingsSection';
 import type { SectionDef } from './types';
 
 /**
- * 首页小组件宫格工作台配方（2026-12-29 重构，2026-12-31 剥离工作台双卡 + 支持小布）：
+ * 首页小组件宫格工作台配方（2026-12-31 去重升级）：
  *   1. 顶部身份卡（账号头像/昵称/同步切换 + 一行 3 等分快捷栏：我的积分 / 任务与礼包 / 绑定小阿布）
- *   2. 实时工作台双卡（「数据采集」卡 + 「蛋仓与集市」卡，职责分明、互不干扰）
- *   3. 常用功能 4 列图标宫格（8 格高频入口 + 自定义排序）
- *   4. 工具与设置 4 列图标宫格（7 格：家园记录 / 外观材质 / 数据备份 / 账号管理 / 使用教程 / 版本与关于 / 支持小布）
+ *   2. 数据采集独立卡（单次采集 + 战斗/跑图持续采集 + 附近雷达/历史入口）
+ *   3. 游戏功能区：
+ *      - 「核心常用」3×2 带实时状态副标题图标宫格（精灵背包 / 我的蛋仓 / 换蛋集市 / 配窝看板 / 精灵图鉴 / 母本种公，支持自定义排序）
+ *      - 「扩展玩法」4×1 图标宫格（珍稀日历 / 精灵赐福 / 附近奇遇 / 家园记录）
+ *   4. 「工具与设置」3×2 图标宫格（纯 App 系统项：外观材质 / 数据备份 / 账号管理 / 使用教程 / 版本与关于 / 支持小布）
  */
 const IDENTITY: SectionDef = {
   id: 'identity',
@@ -23,13 +25,13 @@ const IDENTITY: SectionDef = {
 
 const STATUS_WIDGET: SectionDef = {
   id: 'status-widget',
-  title: '实时工作台',
+  title: '数据采集',
   render: HomeStatusWidget,
 };
 
 const COMMON_GRID: SectionDef = {
   id: 'common-grid',
-  title: '常用功能',
+  title: '核心常用',
   render: HomeCommonGridSection,
 };
 

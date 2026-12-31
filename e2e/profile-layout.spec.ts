@@ -37,52 +37,55 @@ const near = (a: number, b: number, tolerance = 1): boolean => Math.abs(a - b) <
 const CARD_SELECTORS = [
   { id: 'profile-header', selector: '[data-testid="profile-header"]' },
   { id: 'profile-collect-card', selector: '[data-testid="profile-collect-card"]' },
-  { id: 'home-common-grid-card', selector: '[data-testid="home-common-grid-section"] [data-kit="card"]' },
+  { id: 'home-common-card', selector: '[data-testid="home-common-card"]' },
+  { id: 'home-extra-card', selector: '[data-testid="home-extra-card"]' },
   { id: 'profile-settings-list', selector: '[data-testid="profile-settings-list"]' },
 ] as const;
 
-test('AC-30 首页工作台状态胶囊 3 等分与常用功能 4×2 宫格：同行等高、上下行同列对齐', async ({ page }) => {
+test('AC-30 首页核心常用 3×2 宫格与扩展玩法 4×1 宫格：同行等高、上下行同列对齐', async ({ page }) => {
   await openProfileWithData(page);
 
-  // 实时工作台状态胶囊：3 等分同行等高
-  const statPills = [
-    page.getByTestId('home-stat-pets'),
-    page.getByTestId('home-stat-eggs'),
-    page.getByTestId('home-stat-orders'),
-  ];
-  for (const pill of statPills) await expect(pill).toBeVisible();
-  const [pets, eggs, orders] = await Promise.all(statPills.map((pill) => box(pill)));
-  expect(near(pets.y, eggs.y) && near(eggs.y, orders.y), '状态胶囊顶边不一致').toBe(true);
-  expect(near(pets.height, eggs.height) && near(eggs.height, orders.height), '状态胶囊高度不一致').toBe(
-    true,
-  );
-
-  // 常用功能 4 列×2 行宫格：同行等高、第二行与第一行同列对齐
+  // 核心常用 3 列×2 行宫格：同行等高、第二行与第一行同列对齐
   const tiles = page.locator('[data-testid="home-common-grid"] > button');
-  await expect(tiles).toHaveCount(8);
+  await expect(tiles).toHaveCount(6);
   const tileBoxes = await Promise.all(
-    Array.from({ length: 8 }, (_, index) => box(tiles.nth(index))),
+    Array.from({ length: 6 }, (_, index) => box(tiles.nth(index))),
   );
-  for (let col = 1; col < 4; col += 1) {
+  for (let col = 1; col < 3; col += 1) {
     expect(near(tileBoxes[0].y, tileBoxes[col].y), `第一行第 ${col + 1} 格顶边未对齐`).toBe(true);
     expect(near(tileBoxes[0].height, tileBoxes[col].height), `第一行第 ${col + 1} 格高度不一致`).toBe(
       true,
     );
-    expect(near(tileBoxes[4].y, tileBoxes[4 + col].y), `第二行第 ${col + 1} 格顶边未对齐`).toBe(true);
-    expect(near(tileBoxes[4].height, tileBoxes[4 + col].height), `第二行第 ${col + 1} 格高度不一致`).toBe(
+    expect(near(tileBoxes[3].y, tileBoxes[3 + col].y), `第二行第 ${col + 1} 格顶边未对齐`).toBe(true);
+    expect(near(tileBoxes[3].height, tileBoxes[3 + col].height), `第二行第 ${col + 1} 格高度不一致`).toBe(
       true,
     );
   }
-  for (let col = 0; col < 4; col += 1) {
+  for (let col = 0; col < 3; col += 1) {
     expect(
-      near(tileBoxes[col].x, tileBoxes[4 + col].x),
-      `第 ${col + 1} 列上下未对齐：${tileBoxes[col].x} / ${tileBoxes[4 + col].x}`,
+      near(tileBoxes[col].x, tileBoxes[3 + col].x),
+      `第 ${col + 1} 列上下未对齐：${tileBoxes[col].x} / ${tileBoxes[3 + col].x}`,
     ).toBe(true);
   }
 
-  // 反向：小组入口已下线，必须不存在
+  // 扩展玩法 4 列×1 行宫格：同行等高
+  const extraTiles = page.locator('[data-testid="home-extra-grid"] > button');
+  await expect(extraTiles).toHaveCount(4);
+  const extraBoxes = await Promise.all(
+    Array.from({ length: 4 }, (_, index) => box(extraTiles.nth(index))),
+  );
+  for (let col = 1; col < 4; col += 1) {
+    expect(near(extraBoxes[0].y, extraBoxes[col].y), `扩展玩法第 ${col + 1} 格顶边未对齐`).toBe(true);
+    expect(
+      near(extraBoxes[0].height, extraBoxes[col].height),
+      `扩展玩法第 ${col + 1} 格高度不一致`,
+    ).toBe(true);
+  }
+
+  // 反向：小组入口与旧蛋仓集市纯文字卡必须不存在
   await expect(page.getByTestId('profile-section-groups')).toHaveCount(0);
   await expect(page.getByTestId('profile-group-card')).toHaveCount(0);
+  await expect(page.getByTestId('home-egg-market-card')).toHaveCount(0);
 });
 
 test('工作台主卡片与宫格在 390 / 375 / 320 不横滚、不溢出', async ({ page }) => {
@@ -95,7 +98,7 @@ test('工作台主卡片与宫格在 390 / 375 / 320 不横滚、不溢出', asy
       clientWidth: document.documentElement.clientWidth,
       cards: Array.from(
         document.querySelectorAll<HTMLElement>(
-          '[data-testid="profile-header"],[data-testid="profile-collect-card"],[data-testid="home-common-grid-section"] [data-kit="card"],[data-testid="profile-settings-list"]',
+          '[data-testid="profile-header"],[data-testid="profile-collect-card"],[data-testid="home-common-card"],[data-testid="home-extra-card"],[data-testid="profile-settings-list"]',
         ),
       ).map((card) => {
         const rect = card.getBoundingClientRect();

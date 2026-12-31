@@ -53,16 +53,6 @@ const PAGE_TURN_OPTIONS: ReadonlyArray<{ id: PageTurnMode; name: string; desc: s
 
 const SVG_CLS = 'size-5';
 
-function HomelandIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className={SVG_CLS} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M3.5 10.5L12 4l8.5 6.5" />
-      <path d="M5.5 9.5V19h13V9.5" />
-      <path d="M10 19v-5h4v5" />
-    </svg>
-  );
-}
-
 function AppearanceIcon() {
   return (
     <svg viewBox="0 0 24 24" className={SVG_CLS} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -164,8 +154,8 @@ function ToolTile({
 }
 
 /**
- * 首页「工具与设置」4 列图标宫格（7 格，收纳原「我的」页低频长区块）：
- * 家园记录 / 外观材质 / 数据备份 / 账号管理 / 使用教程 / 版本与关于 / 支持小布。
+ * 首页「工具与设置」3×2 图标宫格（纯 App 系统项，与游戏玩法清晰分离）：
+ * 外观材质 / 数据备份 / 账号管理 / 使用教程 / 版本与关于 / 支持小布。
  */
 export function HomeToolsGridSection({ ctx, hostname }: SectionProps & { hostname?: string }) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -244,13 +234,7 @@ export function HomeToolsGridSection({ ctx, hostname }: SectionProps & { hostnam
         className="rounded-card border border-line bg-surface p-s3 shadow-card"
       >
         <h2 className="text-body font-semibold text-ink-strong">工具与设置</h2>
-        <div className="mt-2.5 grid grid-cols-4 gap-2" data-testid="home-tools-grid">
-          <ToolTile
-            testId="home-tool-homeland"
-            label="家园记录"
-            icon={<HomelandIcon />}
-            onClick={ctx.onGoHome}
-          />
+        <div className="mt-2.5 grid grid-cols-3 gap-2" data-testid="home-tools-grid">
           <ToolTile
             testId="home-tool-appearance"
             label="外观材质"
