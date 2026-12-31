@@ -144,10 +144,10 @@ test('引导进行中点「教程」：被遮罩拦截不叠层，点跳过关�
   await page.getByTestId('tour-done').click();
   await expect(page.getByTestId('tour-root')).toHaveCount(0);
 
-  // 关闭后「教程」入口恢复可用：落在「我的」页 → 重播「我的」那一段
+  // 关闭后「教程」入口恢复可用：落在「首页」→ 重播「首页」那一段
   await page.getByTestId('guide-open').click();
   await expect(page.getByTestId('tour-root')).toHaveCount(1);
-  await expect(page.getByTestId('tour-title')).toHaveText('身份卡：先看登录态');
+  await expect(page.getByTestId('tour-title')).toHaveText('身份卡与快捷栏');
 });
 
 test('家园段讲「两块」并框住家园页头（生蛋记录入口在页头右侧）', async ({ page }) => {
@@ -157,7 +157,7 @@ test('家园段讲「两块」并框住家园页头（生蛋记录入口在页�
   await page.goto('/');
   await importFixtures(page, ['src/domain/__fixtures__/backup-breed-pair.json']);
 
-  await page.getByRole('button', { name: '家园', exact: true }).click();
+  await page.getByTestId('home-tool-homeland').click();
   await expect(page.getByTestId('tour-title')).toHaveText('家园两块');
   await expect(page.getByTestId('tour-body')).toHaveText(
     '家园现状（窝和实际配对）/ 生蛋记录（手上的蛋）。',
