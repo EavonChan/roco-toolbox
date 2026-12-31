@@ -672,4 +672,16 @@ describe('二级卡片折叠静态契约（2026-12-22 材质与动效 AC-EXP）'
     expect(off).toContain('transition: none');
     expect(off).toContain('transform: none');
   });
+
+  test('文字扫光 .roco-text-shimmer：双层背景 + no-repeat，高光带在文字外停顿不卡在字面上', () => {
+    const shimmer = blockOf(indexCss, '.roco-text-shimmer');
+    expect(shimmer).toContain('linear-gradient(currentColor, currentColor)');
+    expect(shimmer).toContain('background-repeat: no-repeat, no-repeat;');
+    expect(shimmer).toContain('background-size: 200% 100%, 100% 100%;');
+    expect(shimmer).toContain('animation: roco-text-shimmer 3.2s linear infinite;');
+
+    const keyframesMatch = /@keyframes roco-text-shimmer\s*\{[\s\S]*?\n\}/.exec(indexCss)?.[0] ?? '';
+    expect(keyframesMatch).toContain('0% { background-position: 140% 0, 0 0; }');
+    expect(keyframesMatch).toContain('65%, 100% { background-position: -40% 0, 0 0; }');
+  });
 });

@@ -839,13 +839,36 @@ function PokedexDetail({
   );
 }
 
+/** 查找当前容器之外的祖先 .collection-main（若自身已是 .collection-main 则不重复计入）。 */
+function getAncestorCollectionMain(el: HTMLElement | null): HTMLElement | null {
+  return el?.parentElement?.closest<HTMLElement>('.collection-main') ?? null;
+}
+
+function setContainerScrollTop(el: HTMLElement | null, top: number): void {
+  if (!el) return;
+  if (typeof el.scrollTo === 'function') {
+    el.scrollTo({ top, left: 0, behavior: 'auto' });
+  }
+  el.scrollTop = top;
+}
+
+function setWindowScrollY(y: number): void {
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo({ top: y, left: 0, behavior: 'auto' });
+  }
+  if (typeof document !== 'undefined' && document.scrollingElement) {
+    document.scrollingElement.scrollTop = y;
+  }
+}
+
 /** 收集 · 图鉴：685 个形态的搜索 / 常驻筛选 / 详情。 */
 export function Pokedex({ onDetailChange }: PokedexProps) {
   const { owned } = useOwnedPets();
   const { excluded } = useAccountFilter();
   const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const listScroll = useRef({ y: 0, top: 0 });
+  const listScroll = useRef({ y: 0, top: 0, ancestorTop: 0 });
+  const prevSelectedKey = useRef<string | null>(null);
   const [filters, setFilters] = useState<PokedexFilters>(DEFAULT_POKEDEX_FILTERS);
   /** 折叠其他形态（用户偏好）：只影响列表展示，不清筛选；清除筛选也保留此偏好。 */
   const [collapseForms, setCollapseForms] = useState(false);
@@ -884,19 +907,35 @@ export function Pokedex({ onDetailChange }: PokedexProps) {
   const hasQuery = filters.query.trim().length > 0;
 
   const openCard = (key: string) => {
-    listScroll.current = { y: window.scrollY, top: scrollRef.current?.scrollTop ?? 0 };
+    const ancestor = getAncestorCollectionMain(scrollRef.current);
+    listScroll.current = {
+      y: window.scrollY ?? document.scrollingElement?.scrollTop ?? 0,
+      top: scrollRef.current?.scrollTop ?? 0,
+      ancestorTop: ancestor?.scrollTop ?? 0,
+    };
     setSelectedKey(key);
     const entry = POKEDEX_ENTRIES.find((item) => item.key === key);
     if (entry) track('pokedex_detail_open', { number: entry.number });
   };
   useLayoutEffect(() => {
-    const pos = selectedKey ? { y: 0, top: 0 } : listScroll.current;
-    if (scrollRef.current) scrollRef.current.scrollTop = pos.top;
-    if (document.scrollingElement) document.scrollingElement.scrollTop = pos.y;
+    const prev = prevSelectedKey.current;
+    prevSelectedKey.current = selectedKey;
+    if (prev === selectedKey) return;
+    const ancestor = getAncestorCollectionMain(scrollRef.current);
+    if (selectedKey) {
+      setContainerScrollTop(scrollRef.current, 0);
+      setContainerScrollTop(ancestor, 0);
+      setWindowScrollY(0);
+    } else {
+      setContainerScrollTop(scrollRef.current, listScroll.current.top);
+      setContainerScrollTop(ancestor, listScroll.current.ancestorTop);
+      setWindowScrollY(listScroll.current.y);
+    }
   }, [selectedKey]);
 
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    listScroll.current = { y: 0, top: 0, ancestorTop: 0 };
   }, [filters, collapseForms, sortKey, sortDirection]);
 
   const updateFilters = (patch: Partial<PokedexFilters>) => {
