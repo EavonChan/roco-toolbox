@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ProfileHome } from './ProfileHome';
 import { PROFILE_ACTIVE, PROFILE_WORKBENCH_V4 } from './recipes';
 import { makeCtx } from './testContext';
@@ -144,5 +144,68 @@ describe('首页工作台配方', () => {
       expect(screen.getByTestId('profile-home')).toBeTruthy();
       unmount();
     }
+  });
+
+  test('工作台剥离为「数据采集」与「蛋仓与集市」两张独立卡片，导航互不干扰', () => {
+    const onGoEggStock = vi.fn();
+    const onGoMarket = vi.fn();
+    const onGoOrders = vi.fn();
+    const onGoCollection = vi.fn();
+    render(
+      <ProfileHome
+        ctx={makeCtx({
+          onGoEggStock,
+          onGoMarket,
+          onGoOrders,
+          onGoCollection,
+        })}
+      />,
+    );
+
+    const collectCard = screen.getByTestId('profile-collect-card');
+    const eggMarketCard = screen.getByTestId('home-egg-market-card');
+
+    expect(collectCard).toHaveTextContent('数据采集');
+    expect(eggMarketCard).toHaveTextContent('蛋仓与集市');
+    expect(collectCard.contains(eggMarketCard)).toBe(false);
+    expect(eggMarketCard.contains(collectCard)).toBe(false);
+    expect(within(collectCard).queryByTestId('home-status-pills')).toBeNull();
+    expect(within(eggMarketCard).getByTestId('home-status-pills')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('home-egg-market-stock'));
+    expect(onGoEggStock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('home-egg-market-browse'));
+    expect(onGoMarket).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('home-stat-pets'));
+    expect(onGoCollection).toHaveBeenCalledWith({ kind: 'inventory' });
+
+    fireEvent.click(screen.getByTestId('home-stat-orders'));
+    expect(onGoOrders).toHaveBeenCalledTimes(1);
+  });
+
+  test('工具宫格「支持小布」打开弹窗，支持双渠道切换与图片缺失优雅降级', () => {
+    render(<ProfileHome ctx={makeCtx()} />);
+
+    expect(screen.queryByTestId('sponsor-dialog')).toBeNull();
+    fireEvent.click(screen.getByTestId('home-tool-sponsor'));
+
+    const dialog = screen.getByTestId('sponsor-dialog');
+    expect(dialog).toHaveTextContent('小布助手核心功能永久免费');
+    expect(screen.getByTestId('sponsor-thanks')).toHaveTextContent('特别鸣谢');
+
+    // 默认微信赞赏：图片加载失败后自动降级为占位提示
+    const wechatImg = screen.getByTestId('sponsor-qr-image');
+    expect(wechatImg.getAttribute('src')).toBe('/sponsor/wechat-pay.png');
+    fireEvent.error(wechatImg);
+    expect(screen.getByTestId('sponsor-qr-placeholder')).toHaveTextContent('微信赞赏码筹备中');
+
+    // 切换到支付宝：默认显示支付宝收款码，失败同样降级
+    fireEvent.click(screen.getByTestId('sponsor-tab-alipay'));
+    const alipayImg = screen.getByTestId('sponsor-qr-image');
+    expect(alipayImg.getAttribute('src')).toBe('/sponsor/alipay.png');
+    fireEvent.error(alipayImg);
+    expect(screen.getByTestId('sponsor-qr-placeholder')).toHaveTextContent('支付宝收款码筹备中');
   });
 });

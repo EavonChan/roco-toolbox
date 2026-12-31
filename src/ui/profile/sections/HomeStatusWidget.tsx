@@ -84,10 +84,11 @@ function syncRunWithShell(
 }
 
 /**
- * 首页中段 · 实时状态小组件（2026-12-29 工作台改版）：
- * - 复用现有快照 / 蛋仓 / 集市订单数据展示核心状态摘要，不新增多余网络请求；
- * - 一键「单次采集」+ 「战斗/跑图」+ 「持续采集」+ 「附近雷达 ›」+ 「历史 ›」；
- * - 完整保留卡下就地展开区（采集进度 / 实时采集 / 历史记录 / 附近摘要）与壳状态对账。
+ * 首页中段 · 实时工作台（2026-12-31 职责剥离）：
+ * - 拆分为两张轻量、职责分明的独立小卡片：
+ *   1. 「数据采集」卡：单次采集 + 战斗/跑图持续采集切换 + 附近雷达/历史入口 + 卡下就地展开面板与壳状态对账；
+ *   2. 「蛋仓与集市」卡：已同步精灵 / 蛋仓库存与待标注 / 集市进行中订单与在售数，点击直达对应功能页。
+ * - 复用现有快照 / 蛋仓 / 集市订单数据，不新增多余网络请求。
  */
 export function HomeStatusWidget({ ctx }: SectionProps) {
   const panels = useProfilePanels();
@@ -333,57 +334,250 @@ export function HomeStatusWidget({ ctx }: SectionProps) {
       : null;
 
   return (
-    <section data-section="status-widget" data-testid="home-status-widget">
-      <div
-        data-kit="card"
-        data-testid="profile-collect-card"
-        data-tour="profile-collect-card"
-        className="rounded-card border border-line bg-surface p-s3 shadow-card"
-      >
-        {/* 顶行：标题 + 采集状态 + 历史与附近雷达快捷链接 */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-body font-semibold text-ink-strong">实时工作台</span>
-            <span data-testid="profile-collect-status" className={statusChip}>
-              {collectStatus}
-            </span>
-            {lastStamp ? (
-              <span className="hidden truncate text-caption text-ink-muted sm:inline">
-                {lastStamp}
+    <section
+      data-section="status-widget"
+      data-testid="home-status-widget"
+      className="flex flex-col gap-2.5"
+    >
+      {/* 卡 1：数据采集（单次采集 + 战斗/跑图持续采集 + 附近雷达/历史入口） */}
+      <div>
+        <div
+          data-kit="card"
+          data-testid="profile-collect-card"
+          data-tour="profile-collect-card"
+          className="rounded-card border border-line bg-surface p-s3 shadow-card"
+        >
+          {/* 顶行：标题 + 采集状态 + 历史与附近雷达快捷链接 */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-body font-semibold text-ink-strong">数据采集</span>
+              <span data-testid="profile-collect-status" className={statusChip}>
+                {collectStatus}
               </span>
+              {lastStamp ? (
+                <span className="hidden truncate text-caption text-ink-muted sm:inline">
+                  {lastStamp}
+                </span>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                data-testid="profile-collect-history"
+                aria-expanded={row === 'history'}
+                onClick={() => toggleRowPanel('history')}
+                className="inline-flex min-h-6 items-center rounded-sm text-caption text-ink-muted transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                历史 {history.length} ›
+              </button>
+              <button
+                type="button"
+                data-testid="profile-nearby-more"
+                data-tour="profile-nearby-card"
+                onClick={ctx.onGoNearby}
+                className="inline-flex min-h-6 items-center rounded-sm text-caption font-medium text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                附近雷达 ›
+              </button>
+            </div>
+          </div>
+
+          {/* 采集操作条：单次采集 + 战斗/跑图切换 + 持续采集 */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <span
+              data-testid="profile-collect-single"
+              className="min-w-0 flex-1"
+              onClick={() => void startSingle()}
+            >
+              <button
+                type="button"
+                data-testid="profile-entry-collect"
+                disabled={single === 'running'}
+                aria-expanded={row === 'single'}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void startSingle();
+                }}
+                className={`${BTN_PRIMARY} w-full`}
+              >
+                {single === 'running' ? '采集中…' : '单次采集'}
+              </button>
+            </span>
+
+            <div
+              className="flex shrink-0 items-center gap-0.5 rounded-full bg-surface-sunken p-0.5"
+              role="group"
+              aria-label="持续采集模式"
+            >
+              <button
+                type="button"
+                data-testid="profile-nearby-mode-battle"
+                aria-pressed={focus === 'battle'}
+                onClick={() => setCaptureFocus('battle')}
+                className={focus === 'battle' ? SEG_ON : SEG_OFF}
+              >
+                战斗
+              </button>
+              <button
+                type="button"
+                data-testid="profile-nearby-mode-nearby"
+                aria-pressed={focus === 'nearby'}
+                onClick={() => setCaptureFocus('nearby')}
+                className={focus === 'nearby' ? SEG_ON : SEG_OFF}
+              >
+                跑图
+              </button>
+            </div>
+
+            <span
+              data-testid="profile-collect-live"
+              data-tour="profile-collect-live"
+              className="min-w-0 flex-1"
+              onClick={() => {
+                if (liveRunning) void stopLive();
+                else void startLive();
+              }}
+            >
+              <button
+                type="button"
+                data-testid="profile-nearby-live"
+                disabled={single === 'running'}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (liveRunning) void stopLive();
+                  else void startLive();
+                }}
+                className={`${liveRunning ? BTN_WARN : BTN_PRIMARY} w-full`}
+              >
+                {liveRunning ? '停止' : '持续采集'}
+              </button>
+            </span>
+          </div>
+
+          {/* 附近活跃提示（仅当检测到附近精灵或有蹲守目标时显示一行极简摘要） */}
+          {stats.pets > 0 || stats.rare > 0 || targets > 0 ? (
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-line-soft pt-1.5 text-caption text-ink-muted">
+              <span className="truncate">
+                附近 {focus === 'battle' ? (stats.hit ? 1 : 0) : stats.pets} 只 · 稀有 {stats.rare} · 目标 {targets}
+              </span>
+              <button
+                type="button"
+                onClick={() => toggleRowPanel('summary')}
+                className="shrink-0 text-ink-soft active:text-accent-strong"
+              >
+                筛选摘要 ›
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        {notice ? (
+          <p className="mt-s1 text-caption leading-relaxed text-warn" data-testid="profile-collect-notice">
+            {notice}
+          </p>
+        ) : null}
+
+        {row ? (
+          <div data-testid="profile-collect-inline-panel" data-panel={row} className="mt-2.5">
+            {row === 'history' ? (
+              <CaptureHistoryPanel
+                entries={history}
+                snapshot={snapshot}
+                onDelete={removeCaptureHistory}
+                onCollapse={closeRowPanel}
+                onReimport={() => openRowPanel('single')}
+                onGoDashboard={ctx.onGoDashboard}
+              />
+            ) : null}
+
+            {row === 'summary' ? (
+              <>
+                {savedAt && !liveRunning ? (
+                  <div
+                    className="mb-s1 flex items-center gap-s1 text-meta font-semibold text-accent-strong"
+                    data-testid="profile-live-saved"
+                  >
+                    ✓ 上一次已保存 · {savedAt}
+                  </div>
+                ) : null}
+                <NearbyFilterSummary targets={targets} onGoNearby={ctx.onGoNearby} onCollapse={closeRowPanel} />
+              </>
+            ) : null}
+
+            {row === 'single' ? (
+              <div data-testid="profile-collect" className={CARD_PANEL}>
+                <SingleCapturePanel
+                  ctx={ctx}
+                  state={state}
+                  flow={flow}
+                  degraded={!hasBridge && single !== 'running'}
+                  onReady={(session) => {
+                    requestAutoImport(session);
+                  }}
+                  onCollapse={closeRowPanel}
+                  onStop={
+                    single === 'running' || isDesktopShell()
+                      ? () => void stopSingleManual()
+                      : undefined
+                  }
+                  stopLabel={isDesktopShell() ? '停止并保存' : '停止采集'}
+                />
+              </div>
+            ) : null}
+
+            {row === 'live' ? (
+              <div className={CARD_PANEL}>
+                <LiveCapturePanel
+                  mode={focus}
+                  state={state}
+                  degraded={!hasBridge}
+                  onStop={() => void stopLive()}
+                  onCollapse={closeRowPanel}
+                />
+              </div>
             ) : null}
           </div>
+        ) : null}
+      </div>
+
+      {/* 卡 2：蛋仓与集市（精灵 / 蛋仓 / 订单动态与直达入口） */}
+      <div
+        data-kit="card"
+        data-testid="home-egg-market-card"
+        className="rounded-card border border-line bg-surface p-s3 shadow-card"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-body font-semibold text-ink-strong">蛋仓与集市</span>
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              data-testid="profile-collect-history"
-              aria-expanded={row === 'history'}
-              onClick={() => toggleRowPanel('history')}
+              data-testid="home-egg-market-stock"
+              onClick={ctx.onGoEggStock}
               className="inline-flex min-h-6 items-center rounded-sm text-caption text-ink-muted transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              历史 {history.length} ›
+              去蛋仓 ›
             </button>
-            <button
-              type="button"
-              data-testid="profile-nearby-more"
-              data-tour="profile-nearby-card"
-              onClick={ctx.onGoNearby}
-              className="inline-flex min-h-6 items-center rounded-sm text-caption font-medium text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              附近雷达 ›
-            </button>
+            {ctx.onGoMarket ? (
+              <button
+                type="button"
+                data-testid="home-egg-market-browse"
+                onClick={ctx.onGoMarket}
+                className="inline-flex min-h-6 items-center rounded-sm text-caption font-medium text-accent-strong transition-colors active:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                逛集市 ›
+              </button>
+            ) : null}
           </div>
         </div>
 
-        {/* 状态胶囊行：3 项精炼指标（已同步精灵 / 我的蛋仓 / 集市订单） */}
         <div className="mt-2.5 grid grid-cols-3 gap-2" data-testid="home-status-pills">
           <button
             type="button"
             onClick={() => ctx.onGoCollection?.({ kind: 'inventory' })}
             data-testid="home-stat-pets"
-            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80"
+            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <span className="text-caption text-ink-muted">已同步精灵</span>
+            <span className="truncate text-caption text-ink-muted">已同步精灵</span>
             <span className="mt-0.5 text-body font-bold text-ink-strong tabular-nums">
               {totalPets}
             </span>
@@ -396,9 +590,9 @@ export function HomeStatusWidget({ ctx }: SectionProps) {
             type="button"
             onClick={ctx.onGoEggStock}
             data-testid="home-stat-eggs"
-            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80"
+            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <span className="text-caption text-ink-muted">蛋仓库存</span>
+            <span className="truncate text-caption text-ink-muted">蛋仓库存</span>
             <span className="mt-0.5 text-body font-bold text-ink-strong tabular-nums">
               {eggTotal}
             </span>
@@ -409,172 +603,16 @@ export function HomeStatusWidget({ ctx }: SectionProps) {
             type="button"
             onClick={ctx.onGoOrders}
             data-testid="home-stat-orders"
-            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80"
+            className="flex min-w-0 flex-col rounded-tile border border-line-soft bg-surface-sunken px-2.5 py-2 text-left transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <span className="text-caption text-ink-muted">进行中订单</span>
+            <span className="truncate text-caption text-ink-muted">进行中订单</span>
             <span className="mt-0.5 text-body font-bold text-ink-strong tabular-nums">
               {activeOrders}
             </span>
             <span className="truncate text-[10px] text-ink-muted">在售 {eggListed} 颗</span>
           </button>
         </div>
-
-        {/* 底部操作条：单次采集 + 战斗/跑图切换 + 持续采集 */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <span
-            data-testid="profile-collect-single"
-            className="flex-1"
-            onClick={() => void startSingle()}
-          >
-            <button
-              type="button"
-              data-testid="profile-entry-collect"
-              disabled={single === 'running'}
-              aria-expanded={row === 'single'}
-              onClick={(event) => {
-                event.stopPropagation();
-                void startSingle();
-              }}
-              className={`${BTN_PRIMARY} w-full`}
-            >
-              {single === 'running' ? '采集中…' : '单次采集'}
-            </button>
-          </span>
-
-          <div
-            className="flex shrink-0 items-center gap-0.5 rounded-full bg-surface-sunken p-0.5"
-            role="group"
-            aria-label="持续采集模式"
-          >
-            <button
-              type="button"
-              data-testid="profile-nearby-mode-battle"
-              aria-pressed={focus === 'battle'}
-              onClick={() => setCaptureFocus('battle')}
-              className={focus === 'battle' ? SEG_ON : SEG_OFF}
-            >
-              战斗
-            </button>
-            <button
-              type="button"
-              data-testid="profile-nearby-mode-nearby"
-              aria-pressed={focus === 'nearby'}
-              onClick={() => setCaptureFocus('nearby')}
-              className={focus === 'nearby' ? SEG_ON : SEG_OFF}
-            >
-              跑图
-            </button>
-          </div>
-
-          <span
-            data-testid="profile-collect-live"
-            data-tour="profile-collect-live"
-            className="flex-1"
-            onClick={() => {
-              if (liveRunning) void stopLive();
-              else void startLive();
-            }}
-          >
-            <button
-              type="button"
-              data-testid="profile-nearby-live"
-              disabled={single === 'running'}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (liveRunning) void stopLive();
-                else void startLive();
-              }}
-              className={`${liveRunning ? BTN_WARN : BTN_PRIMARY} w-full`}
-            >
-              {liveRunning ? '停止' : '持续采集'}
-            </button>
-          </span>
-        </div>
-
-        {/* 附近活跃提示（仅当检测到附近精灵或有蹲守目标时显示一行极简摘要） */}
-        {stats.pets > 0 || stats.rare > 0 || targets > 0 ? (
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-line-soft pt-1.5 text-caption text-ink-muted">
-            <span className="truncate">
-              附近 {focus === 'battle' ? (stats.hit ? 1 : 0) : stats.pets} 只 · 稀有 {stats.rare} · 目标 {targets}
-            </span>
-            <button
-              type="button"
-              onClick={() => toggleRowPanel('summary')}
-              className="shrink-0 text-ink-soft active:text-accent-strong"
-            >
-              筛选摘要 ›
-            </button>
-          </div>
-        ) : null}
       </div>
-
-      {notice ? (
-        <p className="mt-s1 text-caption leading-relaxed text-warn" data-testid="profile-collect-notice">
-          {notice}
-        </p>
-      ) : null}
-
-      {row ? (
-        <div data-testid="profile-collect-inline-panel" data-panel={row} className="mt-2.5">
-          {row === 'history' ? (
-            <CaptureHistoryPanel
-              entries={history}
-              snapshot={snapshot}
-              onDelete={removeCaptureHistory}
-              onCollapse={closeRowPanel}
-              onReimport={() => openRowPanel('single')}
-              onGoDashboard={ctx.onGoDashboard}
-            />
-          ) : null}
-
-          {row === 'summary' ? (
-            <>
-              {savedAt && !liveRunning ? (
-                <div
-                  className="mb-s1 flex items-center gap-s1 text-meta font-semibold text-accent-strong"
-                  data-testid="profile-live-saved"
-                >
-                  ✓ 上一次已保存 · {savedAt}
-                </div>
-              ) : null}
-              <NearbyFilterSummary targets={targets} onGoNearby={ctx.onGoNearby} onCollapse={closeRowPanel} />
-            </>
-          ) : null}
-
-          {row === 'single' ? (
-            <div data-testid="profile-collect" className={CARD_PANEL}>
-              <SingleCapturePanel
-                ctx={ctx}
-                state={state}
-                flow={flow}
-                degraded={!hasBridge && single !== 'running'}
-                onReady={(session) => {
-                  requestAutoImport(session);
-                }}
-                onCollapse={closeRowPanel}
-                onStop={
-                  single === 'running' || isDesktopShell()
-                    ? () => void stopSingleManual()
-                    : undefined
-                }
-                stopLabel={isDesktopShell() ? '停止并保存' : '停止采集'}
-              />
-            </div>
-          ) : null}
-
-          {row === 'live' ? (
-            <div className={CARD_PANEL}>
-              <LiveCapturePanel
-                mode={focus}
-                state={state}
-                degraded={!hasBridge}
-                onStop={() => void stopLive()}
-                onCollapse={closeRowPanel}
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
     </section>
   );
 }

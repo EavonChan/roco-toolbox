@@ -209,7 +209,7 @@ describe.each(STATES)('首页工作台 AC · $name', ({ name, build }) => {
     }
   });
 
-  test(`AC-08 [${name}] 「常用功能」8 格与「工具与设置」6 格齐全`, () => {
+  test(`AC-08 [${name}] 「常用功能」8 格与「工具与设置」7 格齐全`, () => {
     render(<ProfileHome ctx={build()} />);
     for (const label of [
       '精灵图鉴',
@@ -230,6 +230,7 @@ describe.each(STATES)('首页工作台 AC · $name', ({ name, build }) => {
       '账号管理',
       '使用教程',
       '版本与关于',
+      '支持小布',
     ]) {
       expectText(new RegExp(label));
     }

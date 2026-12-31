@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { analyticsEnabled, setAnalyticsEnabled, storedApiBase } from '../../../api/analytics';
 import { isDiagnosticExportHost, shareLatestCapture } from '../../../collector/diagnosticCaptureExport';
+import { SPONSOR_CONFIG, type SponsorChannelId } from '../../../data/sponsorConfig';
 import { clearLocalData } from '../../clearLocalData';
 import { ImportPanel } from '../../ImportPanel';
 import { setNestCardLayout, useNestCardLayout } from '../../nestCardLayoutStore';
@@ -112,6 +113,14 @@ function AboutIcon() {
   );
 }
 
+function SponsorIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className={SVG_CLS} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 19.2s-6.8-4.35-8.4-8.2A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 8.4 4.4c-1.6 3.85-8.4 8.2-8.4 8.2Z" />
+    </svg>
+  );
+}
+
 type AppearanceTab = 'theme' | 'material' | 'motion';
 
 function ToolTile({
@@ -155,8 +164,8 @@ function ToolTile({
 }
 
 /**
- * 首页「工具与设置」4 列图标宫格（6 格，收纳原「我的」页低频长区块）：
- * 家园记录 / 外观材质 / 数据备份 / 账号管理 / 使用教程 / 版本与关于。
+ * 首页「工具与设置」4 列图标宫格（7 格，收纳原「我的」页低频长区块）：
+ * 家园记录 / 外观材质 / 数据备份 / 账号管理 / 使用教程 / 版本与关于 / 支持小布。
  */
 export function HomeToolsGridSection({ ctx, hostname }: SectionProps & { hostname?: string }) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -164,6 +173,9 @@ export function HomeToolsGridSection({ ctx, hostname }: SectionProps & { hostnam
   const [backupOpen, setBackupOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [serverOpen, setServerOpen] = useState(false);
+  const [sponsorOpen, setSponsorOpen] = useState(false);
+  const [sponsorChannel, setSponsorChannel] = useState<SponsorChannelId>('wechat');
+  const [failedQrIds, setFailedQrIds] = useState<Partial<Record<SponsorChannelId, boolean>>>({});
 
   const landscape = useLandscape();
   const [theme, setThemeId] = useState<ThemeId>(() => getTheme());
@@ -269,6 +281,12 @@ export function HomeToolsGridSection({ ctx, hostname }: SectionProps & { hostnam
             icon={<AboutIcon />}
             dot={Boolean(ctx.hasAppUpdate)}
             onClick={ctx.onOpenAbout}
+          />
+          <ToolTile
+            testId="home-tool-sponsor"
+            label={SPONSOR_CONFIG.title}
+            icon={<SponsorIcon />}
+            onClick={() => setSponsorOpen(true)}
           />
         </div>
       </div>
@@ -791,6 +809,129 @@ export function HomeToolsGridSection({ ctx, hostname }: SectionProps & { hostnam
       {showServerAddress && serverOpen ? (
         <ServerAddressEditor open onClose={() => setServerOpen(false)} />
       ) : null}
+
+      {/* 支持小布 / 赞助开发弹窗 */}
+      <ModalSurface
+        open={sponsorOpen}
+        title={SPONSOR_CONFIG.title}
+        onClose={() => setSponsorOpen(false)}
+        testId="sponsor-dialog"
+        closeTestId="sponsor-close"
+        panelClassName="max-w-md"
+      >
+        {(() => {
+          const activeChannel =
+            SPONSOR_CONFIG.channels.find((channel) => channel.id === sponsorChannel) ??
+            SPONSOR_CONFIG.channels[0];
+          const qrFailed = Boolean(activeChannel && failedQrIds[activeChannel.id]);
+          return (
+            <div className="space-y-4 p-s4">
+              <div className="rounded-tile border border-line-soft bg-surface-sunken/70 p-s3">
+                <p className="text-body leading-relaxed text-ink">{SPONSOR_CONFIG.intro}</p>
+                <p className="mt-1.5 text-caption text-ink-muted">{SPONSOR_CONFIG.promise}</p>
+              </div>
+
+              {SPONSOR_CONFIG.channels.length > 0 && activeChannel ? (
+                <div>
+                  <div
+                    role="tablist"
+                    aria-label="赞助方式"
+                    className="mb-s3 grid grid-cols-2 gap-1 rounded-tile bg-surface-sunken p-1"
+                  >
+                    {SPONSOR_CONFIG.channels.map((channel) => {
+                      const selected = channel.id === activeChannel.id;
+                      return (
+                        <button
+                          key={channel.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={selected}
+                          data-testid={`sponsor-tab-${channel.id}`}
+                          onClick={() => setSponsorChannel(channel.id)}
+                          className={`min-h-8 rounded-lg text-meta font-semibold transition-colors ${
+                            selected
+                              ? 'bg-surface text-accent-strong shadow-card'
+                              : 'text-ink-muted active:text-ink'
+                          }`}
+                        >
+                          {channel.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-col items-center rounded-tile border border-line-soft bg-surface-sunken/40 p-s4 text-center">
+                    {qrFailed ? (
+                      <div
+                        data-testid="sponsor-qr-placeholder"
+                        className="flex size-48 flex-col items-center justify-center gap-2 rounded-tile border border-dashed border-line bg-surface px-4 text-center"
+                      >
+                        <span
+                          aria-hidden
+                          className="flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-strong"
+                        >
+                          <SponsorIcon />
+                        </span>
+                        <p className="text-meta font-semibold text-ink-strong">
+                          {activeChannel.placeholderTitle}
+                        </p>
+                        <p className="text-caption leading-relaxed text-ink-muted">
+                          {activeChannel.placeholderDesc}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="flex size-48 items-center justify-center overflow-hidden rounded-tile border border-line bg-white p-2 shadow-sm">
+                        <img
+                          key={activeChannel.id}
+                          src={activeChannel.qrImage}
+                          alt={`${activeChannel.label}二维码`}
+                          data-testid="sponsor-qr-image"
+                          onError={() =>
+                            setFailedQrIds((prev) =>
+                              prev[activeChannel.id]
+                                ? prev
+                                : { ...prev, [activeChannel.id]: true },
+                            )
+                          }
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                    )}
+                    <p className="mt-2.5 text-caption text-ink-muted">{activeChannel.hint}</p>
+                  </div>
+                </div>
+              ) : null}
+
+              <div
+                data-testid="sponsor-thanks"
+                className="border-t border-line-soft pt-3"
+              >
+                <p className="text-meta font-semibold text-ink-strong">特别鸣谢</p>
+                {SPONSOR_CONFIG.supporters.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {SPONSOR_CONFIG.supporters.map((supporter) => (
+                      <span
+                        key={`${supporter.name}-${supporter.note ?? ''}`}
+                        className="inline-flex items-center gap-1 rounded-chip border border-line-soft bg-surface-sunken px-2 py-0.5 text-caption text-ink"
+                      >
+                        <span>{supporter.name}</span>
+                        {supporter.note ? (
+                          <span className="text-ink-muted">· {supporter.note}</span>
+                        ) : null}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-1 text-caption leading-relaxed text-ink-muted">
+                    {SPONSOR_CONFIG.emptySupportersText}
+                  </p>
+                )}
+                <p className="mt-2 text-caption text-ink-soft">{SPONSOR_CONFIG.footerNote}</p>
+              </div>
+            </div>
+          );
+        })()}
+      </ModalSurface>
     </section>
   );
 }
