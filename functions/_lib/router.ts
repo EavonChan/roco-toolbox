@@ -70,6 +70,7 @@ import { handleMarket, handleMarketAdmin, handlePoints } from './market/http';
 import { handleMarketTick } from './market/tick';
 import { handleManualPairs } from './manualPairs/http';
 import { handleMotherGroups } from './motherGroups';
+import { handleOnlineStatus } from './onlineStatus';
 import { handlePointsRewards } from './pointsRewards';
 import { handleSyncGet, handleSyncPut } from './sync';
 import { type Env, corsHeaders, fail, json, resolveOrigin } from './util';
@@ -159,6 +160,10 @@ async function routeInner(request: Request, env: Env, origin: string | null): Pr
   // 小阿布 QQ 群积分：绑定码 / 绑定查看与解除（需登录；机器人桥接在 /api/egg-bot/ 下）
   if (pathname === '/api/bot-points' || pathname.startsWith('/api/bot-points/')) {
     return handleBotPointsUser(request, env, origin);
+  }
+  // 付费查游戏在线状态（10 分钟全站共享缓存，命中免费，实时查 5 积分，需登录）
+  if (pathname === '/api/online-status' || pathname === '/api/online-status/query') {
+    return handleOnlineStatus(request, env, origin);
   }
 
   return fail('没有这个接口', 404, origin);

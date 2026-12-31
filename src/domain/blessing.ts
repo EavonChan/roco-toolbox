@@ -28,6 +28,8 @@ export interface BlessingItem {
   ownerName: string;
   petKey: string;
   gameAccount: string;
+  /** 可选：发布者对应游戏账号的数字 UID（用于按需查在线） */
+  gameUid?: string | null;
   speciesId: number;
   speciesName: string;
   isShiny: boolean;
@@ -47,6 +49,8 @@ export interface BlessingItem {
 export interface BlessingPublishInput {
   petKey: string;
   gameAccount: string;
+  /** 可选：发布者对应游戏账号的数字 UID（用于按需查在线） */
+  gameUid?: string | null;
   speciesId: number;
   speciesName: string;
   isShiny: boolean;

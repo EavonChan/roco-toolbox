@@ -28,6 +28,8 @@ export interface BlessingItem {
   ownerName: string;
   petKey: string;
   gameAccount: string;
+  /** 可选：发布者对应游戏账号的数字 UID（用于按需付费查在线；未关联时为 null）。 */
+  gameUid?: string | null;
   speciesId: number;
   speciesName: string;
   isShiny: boolean;
@@ -110,6 +112,7 @@ interface BlessingRow {
   owner_username?: string | null;
   pet_key: string;
   game_account: string;
+  game_uid?: string | null;
   species_id: number;
   species_name: string;
   is_shiny: number;
@@ -144,6 +147,7 @@ const toItem = (row: BlessingRow, viewerId: string | null): BlessingItem => {
     ownerName: row.owner_username || '小布玩家',
     petKey: row.pet_key,
     gameAccount: row.game_account,
+    ...(row.game_uid ? { gameUid: row.game_uid } : {}),
     speciesId: row.species_id,
     speciesName: row.species_name,
     isShiny: row.is_shiny === 1,
@@ -189,6 +193,8 @@ const readBonuses = (value: unknown): BlessingBonus[] => {
 interface PublishInput {
   petKey: string;
   gameAccount: string;
+  /** 可选：发布者对应游戏账号的数字 UID（用于按需付费查在线；未关联时为 null）。 */
+  gameUid?: string | null;
   speciesId: number;
   speciesName: string;
   isShiny: boolean;
@@ -287,8 +293,60 @@ const selectRows = async (
      LEFT JOIN accounts a ON a.id = b.owner_id
      WHERE ${where} ORDER BY b.created_at DESC, b.id DESC${limitClause}`,
   ).bind(...allBinds).all<BlessingRow>();
-  return result.results ?? [];
+  const rows = result.results ?? [];
+  await attachBlessingGameUids(env.DB, rows);
+  return rows;
 };
+
+/** 补齐发布者对应的游戏数字 UID（仅从 account_resources 的 uid:<digits> 匹配；缺表静默跳过）。 */
+async function attachBlessingGameUids(db: D1Database, rows: BlessingRow[]): Promise<void> {
+  if (rows.length === 0) return;
+  const ownerIds = [...new Set(rows.map((row) => row.owner_id).filter(Boolean))];
+  if (ownerIds.length === 0) return;
+  const byOwnerName = new Map<string, string>();
+  const byOwnerUids = new Map<string, Set<string>>();
+  try {
+    for (const chunk of chunked(ownerIds, KEY_CHUNK)) {
+      const placeholders = chunk.map(() => '?').join(', ');
+      const res = await db
+        .prepare(
+          `SELECT owner_account_id, game_account_key, account_name
+             FROM account_resources
+            WHERE owner_account_id IN (${placeholders})
+              AND game_account_key LIKE 'uid:%'`,
+        )
+        .bind(...chunk)
+        .all<{ owner_account_id: string; game_account_key: string; account_name: string }>();
+      for (const rec of res.results ?? []) {
+        const uid = rec.game_account_key.slice(4).trim();
+        if (!/^[1-9]\d{4,19}$/.test(uid)) continue;
+        const name = (rec.account_name ?? '').trim();
+        if (name && !byOwnerName.has(`${rec.owner_account_id}\0${name}`)) {
+          byOwnerName.set(`${rec.owner_account_id}\0${name}`, uid);
+        }
+        let set = byOwnerUids.get(rec.owner_account_id);
+        if (!set) {
+          set = new Set();
+          byOwnerUids.set(rec.owner_account_id, set);
+        }
+        set.add(uid);
+      }
+    }
+  } catch {
+    return;
+  }
+  for (const row of rows) {
+    const exact = row.game_account ? byOwnerName.get(`${row.owner_id}\0${row.game_account}`) : undefined;
+    if (exact) {
+      row.game_uid = exact;
+      continue;
+    }
+    const uids = byOwnerUids.get(row.owner_id);
+    if (uids && uids.size === 1) {
+      row.game_uid = [...uids][0];
+    }
+  }
+}
 
 const parseBoundedInt = (raw: string | null, fallback: number, min: number, max: number): number => {
   if (raw == null || raw.trim() === '') return fallback;

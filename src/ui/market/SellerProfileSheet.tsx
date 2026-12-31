@@ -8,6 +8,7 @@ import {
 import { createPortal } from 'react-dom';
 import { fetchSellerProfile, type SellerProfile } from '../../api/market';
 import { useBackStackEntry } from '../historyBackStack';
+import { OnlineStatusBadge } from '../OnlineStatusBadge';
 import { marketErrorText } from './marketServerModel';
 import { ratingLabelOf, sellerTrustText } from './marketUpgradeModel';
 import './MarketBuyerP1.css';
@@ -23,6 +24,8 @@ import './MarketBuyerP1.css';
 export interface SellerProfileSheetProps {
   sellerId: string;
   sellerName: string;
+  /** 可选：来自当前挂单蛋快照的卖家游戏 UID（仅用于用户主动点击查在线）。 */
+  sellerGameUid?: string | null;
   onClose: () => void;
 }
 
@@ -44,7 +47,12 @@ function formatDay(at: number | null | undefined): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function SellerProfileSheet({ sellerId, sellerName, onClose }: SellerProfileSheetProps) {
+export function SellerProfileSheet({
+  sellerId,
+  sellerName,
+  sellerGameUid,
+  onClose,
+}: SellerProfileSheetProps) {
   const titleId = useId();
   const sheetRef = useRef<HTMLElement>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -169,6 +177,11 @@ export function SellerProfileSheet({ sellerId, sellerName, onClose }: SellerProf
                     <p className="mp1-profile-joined" data-testid="seller-profile-joined">
                       {`加入于 ${joinedText}`}
                     </p>
+                  ) : null}
+                  {sellerGameUid ? (
+                    <div className="mt-1.5">
+                      <OnlineStatusBadge uid={sellerGameUid} testId="seller-profile-online-status" />
+                    </div>
                   ) : null}
                 </div>
               </div>
