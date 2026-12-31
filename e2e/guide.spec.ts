@@ -34,14 +34,14 @@ test('没有数据时：卡片照常可达，点「教程」重播首启引导',
   await page.goto('/');
 
   await expect(page.getByTestId('changelog-modal')).toHaveCount(0);
-  // 2026-11-29 Phase 1.5：不再有「还没有数据」大虚线块，无数据也常驻卡片
-  await expect(page.getByTestId('profile-collect-card')).toContainText('暂无采集记录');
+  // 2026-12-29 首页工作台：无数据也常驻实时工作台卡片，空态芯片写「待采集」
+  await expect(page.getByTestId('profile-collect-card')).toContainText('待采集');
   await expect(page.getByTestId('import-button')).toHaveCount(0);
 
   await page.getByTestId('guide-open').click();
   await expect(page.getByTestId('tour-root')).toBeVisible();
-  // 顶部「教程」重播当前页那一段：站在「我的」页 → tour.ts v7 重写为 5 步，首步为身份卡
-  await expect(page.getByTestId('tour-title')).toHaveText('身份卡：先看登录态');
+  // 顶部「教程」重播当前页那一段：站在「首页」→ 5 步，首步为「身份卡与快捷栏」
+  await expect(page.getByTestId('tour-title')).toHaveText('身份卡与快捷栏');
   await expect(page.getByTestId('tour-progress')).toHaveText('第 1 / 5 步');
 
   // 「我的」段没有收尾提示步：一次跳过即关闭
