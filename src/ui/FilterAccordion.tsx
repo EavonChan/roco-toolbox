@@ -49,6 +49,7 @@ export function FilterAccordion({
   tileColumns = 2,
   compact = false,
   panelPortal = false,
+  dismissOnOutsidePointer = true,
 }: {
   dimensions: AccordionDimension<string>[];
   emptyHint?: string;
@@ -65,6 +66,11 @@ export function FilterAccordion({
   compact?: boolean;
   /** 展开面板用 portal 居中渲染，可突破父容器宽度（2026-12-09 集市性格/蛋组） */
   panelPortal?: boolean;
+  /**
+   * 面板打开时点外部是否自动收起（默认 true，保持背包/集市浮层旧行为）。
+   * 纯文档流内联面板传 false：避免 pointerdown 收起导致下方按钮位移、click 落空。
+   */
+  dismissOnOutsidePointer?: boolean;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const active = dimensions.find((d) => d.id === activeId) ?? null;
@@ -121,7 +127,7 @@ export function FilterAccordion({
   }, [panelPortal, active, activeId]);
   // 2026-12-09：浮层展开时点外部自动收起（不吞掉点击）
   useEffect(() => {
-    if (!activeId || window.location.search.includes('keepPanel')) return undefined;
+    if (!activeId || !dismissOnOutsidePointer || window.location.search.includes('keepPanel')) return undefined;
     const closeIfOutside = (event: Event): void => {
       const target = event.target as Element | null;
       if (!target) return;
@@ -131,7 +137,7 @@ export function FilterAccordion({
     };
     document.addEventListener('pointerdown', closeIfOutside, true);
     return () => document.removeEventListener('pointerdown', closeIfOutside, true);
-  }, [activeId]);
+  }, [activeId, dismissOnOutsidePointer]);
 
   const panel = active ? (
         <div

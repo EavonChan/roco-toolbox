@@ -208,7 +208,14 @@ describe('精灵赐福', () => {
     expect(screen.getByTestId('blessing-item-b3')).toBeTruthy();
     expect(screen.queryByTestId('blessing-item-b1')).toBeNull();
     expect(screen.queryByTestId('blessing-item-b2')).toBeNull();
-    fireEvent.click(screen.getByTestId('blessing-filter-clear'));
+    // 内联面板打开时点下方「清除筛选」：pointerdown 不得先把面板收起（否则真机上按钮位移、click 落空）
+    const globalClear = screen.getByTestId('blessing-filter-clear');
+    fireEvent.pointerDown(globalClear);
+    expect(screen.getByTestId('blessing-speciality-panel')).toBeTruthy();
+    fireEvent.click(globalClear);
+    expect(screen.getByTestId('blessing-item-b1')).toBeTruthy();
+    expect(screen.getByTestId('blessing-item-b2')).toBeTruthy();
+    expect(screen.getByTestId('blessing-item-b3')).toBeTruthy();
 
     // 精灵筛选是输入框（不是弹层列表按钮）
     const input = screen.getByTestId('blessing-filter-species');

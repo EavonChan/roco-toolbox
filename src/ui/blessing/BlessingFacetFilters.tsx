@@ -144,7 +144,12 @@ export function BlessingFacetFilters({
 
   return (
     <div className="w-full" data-testid={`${prefix}-facet-filters`}>
-      <FilterAccordion inline centered dimensions={dimensions} />
+      <FilterAccordion
+        inline
+        centered
+        dismissOnOutsidePointer={false}
+        dimensions={dimensions}
+      />
     </div>
   );
 }
