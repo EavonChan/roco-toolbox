@@ -251,8 +251,8 @@ describe('展开区（互斥、整宽）', () => {
     fireEvent.click(screen.getByTestId('profile-nearby-card'));
     expect(screen.queryByTestId('profile-collection-history')).toBeNull();
     const summary = screen.getByTestId('profile-nearby-summary');
-    expect(summary).toHaveTextContent('遇敌提醒筛选');
-    expect(summary).toHaveTextContent('修改提醒筛选');
+    expect(summary).toHaveTextContent('精灵出现提醒');
+    expect(summary).toHaveTextContent('调整');
   });
 
   test('再点同一张卡收起', () => {
