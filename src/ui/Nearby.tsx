@@ -1322,7 +1322,9 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                 aria-hidden="true"
                 className={`${capsuleDotClass} ${!orbHidden ? 'bg-accent' : 'bg-line-strong'}`}
               />
-              <span>{orbHidden ? '显示悬浮球' : '悬浮球已开'}</span>
+              <span style={orbHidden ? { transform: 'translateX(4px)' } : undefined}>
+                {orbHidden ? '显示悬浮球' : '悬浮球已开'}
+              </span>
             </button>
           ) : null}
 

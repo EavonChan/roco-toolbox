@@ -180,7 +180,11 @@ export function NearbyAlertSummaryCard({
           <span className="min-w-0 font-medium">{conditionText}</span>
         </span>
 
-        <span data-testid={itemTestIds?.species} className={chipClass(hasSpecies)}>
+        <span
+          data-testid={itemTestIds?.species}
+          className={chipClass(hasSpecies)}
+          style={{ flexBasis: '100%' }}
+        >
           <span className={hasSpecies ? 'shrink-0 opacity-75' : 'shrink-0 text-ink-muted'}>
             目标精灵
           </span>
