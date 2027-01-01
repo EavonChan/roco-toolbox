@@ -64,4 +64,26 @@ describe('AC-55 战斗卡：体重百分位用真实区间、体型牌按真实�
   test('体重到底但身高正常 → 不算小不点（必须两维同时）', () => {
     expect(encounterOf(25320, 70).bodyKinds).toEqual([]);
   });
+
+  test('field 45 变异位掩码映射到 mutation 与 kinds（1=异色，32=污染，8=炫彩，可叠加体型与声音）', () => {
+    const shiny = seasonEncounterOf({
+      formId: 1662, guardName: '美好的记忆', unitId: 3070, level: 43, natureId: 2,
+      natureConfirmed: true, genderId: 1, height: 79, weight: 15745, bloodId: 24, voiceDb: 0, mutation: 1,
+    })!;
+    expect(shiny.mutation).toBe(1);
+    expect(shiny.kinds).toEqual(['shiny']);
+
+    const polluted = seasonEncounterOf({
+      formId: 1660, guardName: '美好的记忆', unitId: 3209, level: 42, natureId: 23,
+      natureConfirmed: true, genderId: 2, height: 87, weight: 36280, bloodId: 24, voiceDb: 98, mutation: 32,
+    })!;
+    expect(polluted.mutation).toBe(32);
+    expect(polluted.kinds).toEqual(['pollution', 'big', 'high']);
+
+    const colorful = seasonEncounterOf({
+      formId: 1659, guardName: '美好的记忆', unitId: 3209, level: 42, natureId: 23,
+      natureConfirmed: true, genderId: 1, height: 70, weight: 30000, bloodId: 24, voiceDb: -97, mutation: 8,
+    })!;
+    expect(colorful.kinds).toEqual(['colorful', 'low']);
+  });
 });

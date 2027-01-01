@@ -2047,6 +2047,7 @@ function collectOwnedPetDetails(fields, depth, out, allowZeroBlood = false) {
     out.push({
       petId, level, height, weight, natureId, genderId, bloodId,
       voiceDb: wildFieldNumber(fields, 93),
+      mutation: wildFieldNumber(fields, 45),
     });
   }
   for (const values of fields.values()) {
@@ -2109,6 +2110,7 @@ export function mergeEncounterDetail(encounter, detail, options = {}) {
     ...encounter,
     unitId: detail.petId,
     voiceDb: detail.voiceDb || encounter.voiceDb,
+    mutation: detail.mutation || encounter.mutation || 0,
     natureId: encounter.natureConfirmed ? encounter.natureId : detail.natureId,
     natureConfirmed: encounter.natureConfirmed || natureConfirmed
   };
@@ -2127,7 +2129,8 @@ export function mergeSeasonEncounterUnit(previous, next) {
     ...next,
     natureId: next.natureConfirmed ? next.natureId : previous.natureId,
     natureConfirmed: next.natureConfirmed || previous.natureConfirmed,
-    voiceDb: next.voiceDb || previous.voiceDb
+    voiceDb: next.voiceDb || previous.voiceDb,
+    mutation: next.mutation || previous.mutation || 0
   };
 }
 
@@ -2163,7 +2166,8 @@ function collectSeasonEncounterUnits(fields, depth, out) {
         height,
         weight,
         bloodId: wildFieldNumber(fields, 47),
-        voiceDb: wildFieldNumber(fields, 93)
+        voiceDb: wildFieldNumber(fields, 93),
+        mutation: wildFieldNumber(fields, 45)
       });
     }
   }
