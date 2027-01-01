@@ -168,7 +168,15 @@ export function updateNearbyFrame(
   now: number,
   hits: ReadonlyMap<LiveNearbyPet, boolean>,
 ): { retained: RetainedEntry[]; rows: RetainedEntry[] } {
-  const live = current.map(pet => [pet.key, facts(pet), hits.get(pet) === true]);
+  // 旧桥按固定下标读取，只省略末尾的 false / 空标签；命中时保留分类占位。
+  const live = current.map(pet => {
+    const hit = hits.get(pet) === true;
+    if (!hit && !pet.rare && !pet.alertReason && !pet.kinds?.length) return [pet.key];
+    const flags = pet.kinds?.length ? facts(pet)
+      : pet.alertReason ? [pet.rare, true]
+      : pet.rare ? [true] : [];
+    return hit ? [pet.key, flags, true] : [pet.key, flags];
+  });
   const result = invokeOrThrow('updateNearbyFrame', [
     shownKeys(shown), retainedKeys(previous), live, now, RETAIN_TTL_MS, RETAIN_MAX_ENTRIES,
   ]);

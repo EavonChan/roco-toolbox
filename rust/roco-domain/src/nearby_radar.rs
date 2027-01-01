@@ -42,6 +42,8 @@ fn vector(p: Point) -> Value {
 
 // Scale before squaring, matching two-argument Math.hypot, even near overflow.
 fn distance(a: Point, b: Point) -> f64 {
+    #[cfg(test)]
+    tests::DISTANCES.with(|n| n.set(n.get() + 1));
     let x = (a[0] - b[0]).abs();
     let y = (a[1] - b[1]).abs();
     let m = x.max(y);
@@ -111,22 +113,30 @@ fn nice_ceil(n: f64) -> f64 {
 }
 
 fn densest(points: &[Point], radius: f64) -> Point {
-    let mut best = points[0];
-    let mut count = 0;
-    for &p in points {
-        let k = points
-            .iter()
-            .filter(|&&q| distance(p, q) / UNITS_PER_METER <= radius)
-            .count();
-        if k > count {
-            best = p;
-            count = k;
-            if k == points.len() {
-                break;
+    // frame() supplies finite points. A negative or NaN radius matches none.
+    if !(radius >= 0.) {
+        return points[0];
+    }
+    // Count self once. Earlier pairs already contributed to each candidate.
+    let mut counts = vec![1usize; points.len()];
+    let mut best = 0;
+    for (i, &p) in points.iter().enumerate() {
+        let mut count = counts[i];
+        for j in i + 1..points.len() {
+            if distance(p, points[j]) / UNITS_PER_METER <= radius {
+                count += 1;
+                counts[j] += 1;
             }
         }
+        if count == points.len() {
+            return p;
+        }
+        counts[i] = count;
+        if count > counts[best] {
+            best = i;
+        }
     }
-    best
+    points[best]
 }
 
 // Input: [positions, origin, minRadiusM, radiusM, trustOrigin, heading].
@@ -240,6 +250,45 @@ pub fn run(op: &str, args: &Value) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        pub(super) static DISTANCES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn densest_matches_full_scan_and_checks_each_pair_at_most_once() {
+        let points = [
+            [1000., 0.],
+            [0., 0.],
+            [60., 80.],
+            [60., 80.],
+            [100., 0.],
+            [200., 0.],
+        ];
+        for n in 1..=points.len() {
+            let slice = &points[..n];
+            for radius in [0., 1., 1.5, 10., -1., f64::NAN, f64::INFINITY] {
+                let expected = slice
+                    .iter()
+                    .rev()
+                    .max_by_key(|&&p| {
+                        slice
+                            .iter()
+                            .filter(|&&q| distance(p, q) / UNITS_PER_METER <= radius)
+                            .count()
+                    })
+                    .unwrap();
+                DISTANCES.with(|calls| calls.set(0));
+                assert_eq!(densest(slice, radius), *expected);
+                let limit = if radius >= 10. {
+                    n - 1
+                } else {
+                    n * (n - 1) / 2
+                };
+                assert!(DISTANCES.with(|calls| calls.get()) <= limit);
+            }
+        }
+    }
 
     #[test]
     fn no_points_invalid_z_and_empty_radius() {
