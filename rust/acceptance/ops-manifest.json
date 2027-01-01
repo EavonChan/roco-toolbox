@@ -9,19 +9,19 @@
     "invokeOrThrow"
   ],
   "summary": {
-    "totalOps": 322,
-    "totalCallSites": 328,
+    "totalOps": 340,
+    "totalCallSites": 346,
     "staticDirectOps": 0,
     "optionalCallOps": 0,
-    "requiredCallOps": 322,
+    "requiredCallOps": 340,
     "dynamicHelperOps": 0,
     "missingInRust": 0,
-    "opsWithTestCoverage": 266,
+    "opsWithTestCoverage": 284,
     "opsWithTsFallback": 0,
-    "opsWithoutTsFallback": 322,
-    "opsWithGolden": 322,
-    "goldenEntries": 879,
-    "tsModulesCallingOps": 74
+    "opsWithoutTsFallback": 340,
+    "opsWithGolden": 340,
+    "goldenEntries": 985,
+    "tsModulesCallingOps": 78
   },
   "helperDefs": {
     "marketTransition": {
@@ -74,7 +74,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 177,
+          "line": 195,
           "kind": "match-arm"
         }
       ],
@@ -120,7 +120,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 183,
+          "line": 201,
           "kind": "match-arm"
         }
       ],
@@ -166,7 +166,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 181,
+          "line": 199,
           "kind": "match-arm"
         }
       ],
@@ -212,7 +212,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 180,
+          "line": 198,
           "kind": "match-arm"
         }
       ],
@@ -258,7 +258,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 174,
+          "line": 192,
           "kind": "match-arm"
         }
       ],
@@ -304,7 +304,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 175,
+          "line": 193,
           "kind": "match-arm"
         }
       ],
@@ -350,7 +350,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 179,
+          "line": 197,
           "kind": "match-arm"
         }
       ],
@@ -417,7 +417,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 178,
+          "line": 196,
           "kind": "match-arm"
         }
       ],
@@ -484,7 +484,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 176,
+          "line": 194,
           "kind": "match-arm"
         }
       ],
@@ -530,7 +530,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 182,
+          "line": 200,
           "kind": "match-arm"
         }
       ],
@@ -893,7 +893,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 246,
+          "line": 264,
           "kind": "match-arm"
         }
       ],
@@ -1026,7 +1026,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 245,
+          "line": 263,
           "kind": "match-arm"
         }
       ],
@@ -1094,7 +1094,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 245,
+          "line": 263,
           "kind": "match-arm"
         },
         {
@@ -1170,7 +1170,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 314,
+          "line": 332,
           "kind": "match-arm"
         }
       ],
@@ -1420,7 +1420,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 248,
+          "line": 266,
           "kind": "match-arm"
         }
       ],
@@ -1500,7 +1500,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 282,
+          "line": 300,
           "kind": "match-arm"
         }
       ],
@@ -1634,6 +1634,150 @@
         "shared.batchListEggs.0",
         "shared.batchListEggs.1",
         "shared.batchListEggs.2"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "battleTargetAllows",
+      "calls": [
+        {
+          "file": "src/collector/battleTargetStore.ts",
+          "line": 130,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/collector/battleTargetStore.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 138,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "battleTargetStore"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.battleTargetAllows.11",
+        "near.battleTargetAllows.12",
+        "near.battleTargetAllows.19",
+        "near.battleTargetAllows.20",
+        "near.battleTargetAllows.27",
+        "near.battleTargetAllows.28",
+        "near.battleTargetAllows.3",
+        "near.battleTargetAllows.35",
+        "near.battleTargetAllows.36",
+        "near.battleTargetAllows.4"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "battleTargetAllowsBatch",
+      "calls": [
+        {
+          "file": "src/collector/battleTargetStore.ts",
+          "line": 137,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/collector/battleTargetStore.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 139,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "op+module",
+          "modules": [
+            "battleTargetStore"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.battleTargetAllowsBatch.113",
+        "near.battleTargetAllowsBatch.116",
+        "near.battleTargetAllowsBatch.119"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "battleTargetHit",
+      "calls": [
+        {
+          "file": "src/collector/battleTargetStore.ts",
+          "line": 117,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/collector/battleTargetStore.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 135,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "battleTargetStore"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.battleTargetHit.1",
+        "near.battleTargetHit.10",
+        "near.battleTargetHit.17",
+        "near.battleTargetHit.18",
+        "near.battleTargetHit.2",
+        "near.battleTargetHit.25",
+        "near.battleTargetHit.26",
+        "near.battleTargetHit.33",
+        "near.battleTargetHit.34",
+        "near.battleTargetHit.40",
+        "near.battleTargetHit.9"
       ],
       "hasGolden": true
     },
@@ -2324,7 +2468,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 276,
+          "line": 294,
           "kind": "match-arm"
         }
       ],
@@ -2625,7 +2769,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 196,
+          "line": 214,
           "kind": "match-arm"
         }
       ],
@@ -2673,7 +2817,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 319,
+          "line": 337,
           "kind": "match-arm"
         }
       ],
@@ -2790,7 +2934,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 166,
+          "line": 184,
           "kind": "match-arm"
         }
       ],
@@ -2888,7 +3032,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 197,
+          "line": 215,
           "kind": "match-arm"
         }
       ],
@@ -2985,7 +3129,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 232,
+          "line": 250,
           "kind": "match-arm"
         }
       ],
@@ -3094,7 +3238,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 232,
+          "line": 250,
           "kind": "match-arm"
         },
         {
@@ -3168,7 +3312,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 191,
+          "line": 209,
           "kind": "match-arm"
         }
       ],
@@ -3266,6 +3410,52 @@
       "golden": [
         "batch11e.buildProductionLines",
         "batch13.buildProductionLines"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "buildRadar",
+      "calls": [
+        {
+          "file": "src/pcap/nearbyRadar.ts",
+          "line": 127,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/nearbyRadar.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 129,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "op+module",
+          "modules": [
+            "nearbyRadar"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.buildRadar.90",
+        "near.buildRadar.91",
+        "near.buildRadar.92",
+        "near.buildRadar.93",
+        "near.buildRadar.94",
+        "near.buildRadar.95"
       ],
       "hasGolden": true
     },
@@ -3669,7 +3859,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 201,
+          "line": 219,
           "kind": "comparison"
         }
       ],
@@ -3717,7 +3907,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 204,
+          "line": 222,
           "kind": "comparison"
         }
       ],
@@ -3839,7 +4029,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 193,
+          "line": 211,
           "kind": "match-arm"
         }
       ],
@@ -3887,7 +4077,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 266,
+          "line": 284,
           "kind": "match-arm"
         }
       ],
@@ -3932,7 +4122,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 272,
+          "line": 290,
           "kind": "match-arm"
         }
       ],
@@ -4032,12 +4222,12 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 285,
+          "line": 303,
           "kind": "match-arm"
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 293,
+          "line": 311,
           "kind": "match-arm"
         }
       ],
@@ -4295,7 +4485,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 168,
+          "line": 186,
           "kind": "match-arm"
         }
       ],
@@ -4780,7 +4970,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 192,
+          "line": 210,
           "kind": "match-arm"
         }
       ],
@@ -4803,6 +4993,51 @@
       },
       "golden": [
         "coverage.completedDemandCounts"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "composeNearbyRows",
+      "calls": [
+        {
+          "file": "src/pcap/nearbyRetain.ts",
+          "line": 137,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/nearbyRetain.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 130,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "op+module",
+          "modules": [
+            "nearbyRetain"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.composeNearbyRows.104",
+        "near.composeNearbyRows.106",
+        "near.composeNearbyRows.108",
+        "near.composeNearbyRows.110",
+        "near.composeNearbyRows.112"
       ],
       "hasGolden": true
     },
@@ -4890,7 +5125,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 195,
+          "line": 213,
           "kind": "match-arm"
         }
       ],
@@ -5018,7 +5253,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 189,
+          "line": 207,
           "kind": "match-arm"
         }
       ],
@@ -5078,7 +5313,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 190,
+          "line": 208,
           "kind": "match-arm"
         }
       ],
@@ -5360,7 +5595,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 164,
+          "line": 182,
           "kind": "match-arm"
         }
       ],
@@ -5795,7 +6030,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 167,
+          "line": 185,
           "kind": "match-arm"
         }
       ],
@@ -6482,7 +6717,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 304,
+          "line": 322,
           "kind": "match-arm"
         }
       ],
@@ -6702,7 +6937,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 242,
+          "line": 260,
           "kind": "match-arm"
         }
       ],
@@ -6740,6 +6975,49 @@
         "nearby.encounterHitsUnifiedTarget.41",
         "nearby.encounterHitsUnifiedTarget.5",
         "nearby.encounterHitsUnifiedTarget.8"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "evaluateRareBatch",
+      "calls": [
+        {
+          "file": "src/pcap/rareRules.ts",
+          "line": 117,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/rareRules.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 133,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "op+module",
+          "modules": [
+            "rareRules"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.evaluateRareBatch.114",
+        "near.evaluateRareBatch.117",
+        "near.evaluateRareBatch.120"
       ],
       "hasGolden": true
     },
@@ -6862,7 +7140,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 253,
+          "line": 271,
           "kind": "match-arm"
         }
       ],
@@ -7047,7 +7325,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 194,
+          "line": 212,
           "kind": "match-arm"
         }
       ],
@@ -7674,7 +7952,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 285,
+          "line": 303,
           "kind": "match-arm"
         }
       ],
@@ -7744,12 +8022,12 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 285,
+          "line": 303,
           "kind": "match-arm"
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 292,
+          "line": 310,
           "kind": "match-arm"
         }
       ],
@@ -7805,6 +8083,50 @@
       "hasGolden": true
     },
     {
+      "op": "geometricMedian",
+      "calls": [
+        {
+          "file": "src/pcap/nearbyRadar.ts",
+          "line": 52,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/nearbyRadar.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 129,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "nearbyRadar"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.geometricMedian.86",
+        "near.geometricMedian.87",
+        "near.geometricMedian.88",
+        "near.geometricMedian.89"
+      ],
+      "hasGolden": true
+    },
+    {
       "op": "giftClaimBlockedReason",
       "calls": [
         {
@@ -7819,7 +8141,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 259,
+          "line": 277,
           "kind": "match-arm"
         }
       ],
@@ -7905,7 +8227,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 223,
+          "line": 241,
           "kind": "match-arm"
         }
       ],
@@ -8020,7 +8342,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 165,
+          "line": 183,
           "kind": "match-arm"
         }
       ],
@@ -8152,7 +8474,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 210,
+          "line": 228,
           "kind": "match-arm"
         }
       ],
@@ -8220,7 +8542,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 210,
+          "line": 228,
           "kind": "match-arm"
         }
       ],
@@ -8282,7 +8604,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 235,
+          "line": 253,
           "kind": "match-arm"
         }
       ],
@@ -8432,7 +8754,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 278,
+          "line": 296,
           "kind": "match-arm"
         }
       ],
@@ -8491,7 +8813,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 163,
+          "line": 181,
           "kind": "match-arm"
         }
       ],
@@ -8680,6 +9002,51 @@
       },
       "golden": [
         "catalog.isAutoRarePet.33"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "isBattleTargetEmpty",
+      "calls": [
+        {
+          "file": "src/collector/battleTargetStore.ts",
+          "line": 91,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/collector/battleTargetStore.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 134,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "battleTargetStore"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.isBattleTargetEmpty.0",
+        "near.isBattleTargetEmpty.16",
+        "near.isBattleTargetEmpty.24",
+        "near.isBattleTargetEmpty.32",
+        "near.isBattleTargetEmpty.8"
       ],
       "hasGolden": true
     },
@@ -9141,6 +9508,51 @@
       "hasGolden": true
     },
     {
+      "op": "isHighValuePet",
+      "calls": [
+        {
+          "file": "src/pcap/nearbyRetain.ts",
+          "line": 93,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/nearbyRetain.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 130,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "nearbyRetain"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.isHighValuePet.100",
+        "near.isHighValuePet.96",
+        "near.isHighValuePet.97",
+        "near.isHighValuePet.98",
+        "near.isHighValuePet.99"
+      ],
+      "hasGolden": true
+    },
+    {
       "op": "isKnownShinyActivityEggItem",
       "calls": [
         {
@@ -9460,6 +9872,55 @@
       "hasGolden": true
     },
     {
+      "op": "isRare",
+      "calls": [
+        {
+          "file": "src/pcap/rareRules.ts",
+          "line": 75,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/rareRules.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 132,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "rareRules"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.isRare.49",
+        "near.isRare.52",
+        "near.isRare.55",
+        "near.isRare.58",
+        "near.isRare.61",
+        "near.isRare.64",
+        "near.isRare.67",
+        "near.isRare.70",
+        "near.isRare.73"
+      ],
+      "hasGolden": true
+    },
+    {
       "op": "isShinyCapableSpecies",
       "calls": [
         {
@@ -9697,12 +10158,12 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 285,
+          "line": 303,
           "kind": "match-arm"
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 287,
+          "line": 305,
           "kind": "comparison"
         }
       ],
@@ -10006,7 +10467,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 283,
+          "line": 301,
           "kind": "match-arm"
         }
       ],
@@ -10360,6 +10821,55 @@
       },
       "golden": [
         "catalog.isWildSource.32"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "kindsOf",
+      "calls": [
+        {
+          "file": "src/pcap/rareRules.ts",
+          "line": 64,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/rareRules.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 132,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "rareRules"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.kindsOf.47",
+        "near.kindsOf.50",
+        "near.kindsOf.53",
+        "near.kindsOf.56",
+        "near.kindsOf.59",
+        "near.kindsOf.62",
+        "near.kindsOf.65",
+        "near.kindsOf.68",
+        "near.kindsOf.71"
       ],
       "hasGolden": true
     },
@@ -10993,7 +11503,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 161,
+          "line": 179,
           "kind": "match-arm"
         }
       ],
@@ -11060,7 +11570,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 160,
+          "line": 178,
           "kind": "match-arm"
         }
       ],
@@ -11393,7 +11903,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 218,
+          "line": 236,
           "kind": "match-arm"
         }
       ],
@@ -11455,7 +11965,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 249,
+          "line": 267,
           "kind": "match-arm"
         }
       ],
@@ -12313,7 +12823,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 239,
+          "line": 257,
           "kind": "match-arm"
         }
       ],
@@ -12375,7 +12885,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 236,
+          "line": 254,
           "kind": "match-arm"
         }
       ],
@@ -12420,7 +12930,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 309,
+          "line": 327,
           "kind": "match-arm"
         }
       ],
@@ -12631,7 +13141,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 264,
+          "line": 282,
           "kind": "match-arm"
         }
       ],
@@ -12723,6 +13233,55 @@
       "hasGolden": true
     },
     {
+      "op": "niceCeil",
+      "calls": [
+        {
+          "file": "src/pcap/nearbyRadar.ts",
+          "line": 59,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/nearbyRadar.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 129,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "nearbyRadar"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.niceCeil.77",
+        "near.niceCeil.78",
+        "near.niceCeil.79",
+        "near.niceCeil.80",
+        "near.niceCeil.81",
+        "near.niceCeil.82",
+        "near.niceCeil.83",
+        "near.niceCeil.84",
+        "near.niceCeil.85"
+      ],
+      "hasGolden": true
+    },
+    {
       "op": "normalizeKnownEggCompat",
       "calls": [
         {
@@ -12737,7 +13296,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 245,
+          "line": 263,
           "kind": "match-arm"
         },
         {
@@ -12806,7 +13365,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 265,
+          "line": 283,
           "kind": "match-arm"
         }
       ],
@@ -13882,6 +14441,51 @@
       "hasGolden": true
     },
     {
+      "op": "pruneRetained",
+      "calls": [
+        {
+          "file": "src/pcap/nearbyRetain.ts",
+          "line": 156,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/nearbyRetain.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 130,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "op+module",
+          "modules": [
+            "nearbyRetain"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.pruneRetained.103",
+        "near.pruneRetained.105",
+        "near.pruneRetained.107",
+        "near.pruneRetained.109",
+        "near.pruneRetained.111"
+      ],
+      "hasGolden": true
+    },
+    {
       "op": "qualityScore",
       "calls": [
         {
@@ -13988,6 +14592,98 @@
       },
       "golden": [
         "batch11a.rankSwapWishes"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "rareAlertReason",
+      "calls": [
+        {
+          "file": "src/pcap/rareRules.ts",
+          "line": 90,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/rareRules.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 132,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "rareRules"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.rareAlertReason.48",
+        "near.rareAlertReason.51",
+        "near.rareAlertReason.54",
+        "near.rareAlertReason.57",
+        "near.rareAlertReason.60",
+        "near.rareAlertReason.63",
+        "near.rareAlertReason.66",
+        "near.rareAlertReason.69",
+        "near.rareAlertReason.72"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "rareAlertTitle",
+      "calls": [
+        {
+          "file": "src/pcap/rareRules.ts",
+          "line": 96,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/rareRules.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 132,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "rareRules"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.rareAlertTitle.74",
+        "near.rareAlertTitle.75",
+        "near.rareAlertTitle.76"
       ],
       "hasGolden": true
     },
@@ -14401,7 +15097,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 305,
+          "line": 323,
           "kind": "match-arm"
         }
       ],
@@ -14421,6 +15117,48 @@
       },
       "golden": [
         "domain.requiredEggWeight"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "retainablePets",
+      "calls": [
+        {
+          "file": "src/pcap/nearbyRetain.ts",
+          "line": 111,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/nearbyRetain.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 130,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "op+module",
+          "modules": [
+            "nearbyRetain"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.retainablePets.101",
+        "near.retainablePets.102"
       ],
       "hasGolden": true
     },
@@ -15304,7 +16042,7 @@
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 162,
+          "line": 180,
           "kind": "match-arm"
         }
       ],
@@ -15417,7 +16155,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 297,
+          "line": 315,
           "kind": "match-arm"
         }
       ],
@@ -16006,7 +16744,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 207,
+          "line": 225,
           "kind": "comparison"
         }
       ],
@@ -16116,6 +16854,49 @@
       "hasGolden": true
     },
     {
+      "op": "updateNearbyFrame",
+      "calls": [
+        {
+          "file": "src/pcap/nearbyRetain.ts",
+          "line": 172,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/nearbyRetain.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 131,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "op+module",
+          "modules": [
+            "nearbyRetain"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.updateNearbyFrame.115",
+        "near.updateNearbyFrame.118",
+        "near.updateNearbyFrame.121"
+      ],
+      "hasGolden": true
+    },
+    {
       "op": "voiceLabelOf",
       "calls": [
         {
@@ -16130,7 +16911,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 247,
+          "line": 265,
           "kind": "match-arm"
         }
       ],
@@ -16266,7 +17047,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 277,
+          "line": 295,
           "kind": "match-arm"
         }
       ],
@@ -16297,6 +17078,51 @@
       "golden": [
         "bridge.weightPercentOf",
         "production.weightPercentOf"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "weightPercentile",
+      "calls": [
+        {
+          "file": "src/pcap/rareRules.ts",
+          "line": 44,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/rareRules.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 132,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/nearby-rules.test.mjs",
+          "via": "module",
+          "modules": [
+            "rareRules"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "near.weightPercentile.42",
+        "near.weightPercentile.43",
+        "near.weightPercentile.44",
+        "near.weightPercentile.45",
+        "near.weightPercentile.46"
       ],
       "hasGolden": true
     },
