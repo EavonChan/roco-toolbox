@@ -57,7 +57,7 @@ public final class NearbyOverlayModel {
     public static final String EMPTY_NEARBY_HINT = "进入野外后自动出现";
     public static final String WAITING_LOGIN = "登录后显示附近精灵";
     public static final String HIT_TITLE = "战斗采集 · 赛季奇遇";
-    public static final String HIT_EMPTY_TEXT = "进入赛季奇遇战后，这里会显示守卫的个体数据。";
+    public static final String HIT_EMPTY_TEXT = "等待进入赛季奇遇战…";
 
     public final boolean battle;
     public final boolean nearby;
@@ -83,6 +83,10 @@ public final class NearbyOverlayModel {
     public final int rareTotal;
     public final int alertTotal;
     public final long updatedAt;
+    /** 战斗区兜底数据（由 nearbyPayload.battle 携带；无遇敌时为 null）。 */
+    public final Battle battleData;
+    /** 悬浮球强提醒色（"green" / "red" / ""）。 */
+    public final String alertTone;
     /**
      * 数据已停更（采集还在，但网页超过 TTL 没刷新）：保留最后一帧数据，
      * 只在脚注位显示「已暂停 · 采集未在刷新」（2026-11-28）。旧网页没有该字段时为 false。
@@ -164,6 +168,10 @@ public final class NearbyOverlayModel {
         rareTotal = payload.has("rareTotal") ? payload.optInt("rareTotal", countRare()) : countRare();
         alertTotal = payload.has("alertTotal") ? payload.optInt("alertTotal", countAlert()) : countAlert();
         updatedAt = payload.optLong("updatedAt", 0L);
+        JSONObject battleObj = payload.optJSONObject("battle");
+        battleData = battleObj == null ? null : new Battle(battleObj);
+        String explicitTone = textOrNull(payload, "alertTone");
+        alertTone = explicitTone == null ? "" : explicitTone;
         paused = payload.optBoolean("paused", false);
     }
 
@@ -462,5 +470,193 @@ public final class NearbyOverlayModel {
         if (part == null || part.isEmpty()) return;
         if (builder.length() > 0) builder.append(' ');
         builder.append(part);
+    }
+
+    /** 战斗区兜底数据结构（来自 nearbyPayload.battle，兼容 S6 三守卫与全部个体属性）。 */
+    public static final class Battle {
+        public final String guardName;
+        public final String name;
+        public final int level;
+        public final String gender;
+        public final String nature;
+        public final Double heightM;
+        public final Double weightKg;
+        public final Double heightPct;
+        public final Double weightPct;
+        public final Double voiceDb;
+        public final List<String> bodyKinds;
+        public final List<String> kinds;
+        public final boolean hitTarget;
+
+        Battle(JSONObject item) {
+            guardName = item.optString("guardName", "");
+            name = item.optString("name", "");
+            level = item.optInt("level", 0);
+            gender = item.optString("gender", "");
+            nature = textOrNull(item, "nature");
+            heightM = numberOrNull(item, "heightM");
+            weightKg = numberOrNull(item, "weightKg");
+            heightPct = numberOrNull(item, "heightPct");
+            weightPct = numberOrNull(item, "weightPct");
+            voiceDb = numberOrNull(item, "voiceDb");
+            bodyKinds = stringList(item.optJSONArray("bodyKinds"));
+            kinds = stringList(item.optJSONArray("kinds"));
+            hitTarget = item.optBoolean("hitTarget", false);
+        }
+
+        private static List<String> stringList(JSONArray array) {
+            List<String> list = new ArrayList<>();
+            if (array != null) {
+                for (int index = 0; index < array.length(); index++) {
+                    String value = array.optString(index, "");
+                    if (!value.isEmpty()) list.add(value);
+                }
+            }
+            return Collections.unmodifiableList(list);
+        }
+    }
+
+    /** 战斗区单个渲染芯片（纯数据，便于单测）。 */
+    public static final class BattleField {
+        public final String text;
+        public final boolean primary;
+        public final boolean hot;
+        public final String tone;
+        public final int row;
+
+        public BattleField(String text, boolean primary, boolean hot, String tone, int row) {
+            this.text = text;
+            this.primary = primary;
+            this.hot = hot;
+            this.tone = tone == null ? "" : tone;
+            this.row = row;
+        }
+    }
+
+    /** 战斗区性别符号：公 -> ♂，母 -> ♀。 */
+    public static String battleGenderText(String gender) {
+        if (gender == null || gender.isEmpty()) return "";
+        if ("公".equals(gender)) return "♂";
+        if ("母".equals(gender)) return "♀";
+        return gender;
+    }
+
+    /** 战斗区声音分贝文案：保留负分贝有符号显示如 "-13 dB"；缺失时给占位。 */
+    public static String battleVoiceText(Double voiceDb) {
+        if (voiceDb == null || !Double.isFinite(voiceDb)) return "声音 --";
+        long db = Math.round(voiceDb);
+        return (db > 0 ? "+" : "") + db + " dB";
+    }
+
+    /**
+     * 悬浮球强提醒环颜色口径：
+     * - 战斗命中目标优先返回 "green"（除非显式指定 "red"）；
+     * - 显式传入 "green" / "red" 直接采用；
+     * - 附近存在强提醒（alertTotal > 0）返回 "red"；
+     * - 否则返回 ""（关闭呼吸灯）。
+     */
+    public static String resolveAlertTone(boolean battleHit, int alertTotal, String explicitTone) {
+        if ("red".equals(explicitTone)) return "red";
+        if (battleHit || "green".equals(explicitTone)) return "green";
+        if (alertTotal > 0) return "red";
+        return "";
+    }
+
+    /**
+     * 将 nearbyPayload.battle 转换为两行分层芯片列表：
+     * - 第一行（对标游戏内）：精灵名 + 性别 + 等级；
+     * - 第二行（小助手核心重点）：彩色徽章（异色/奇异/污染/炫彩/体型/声音）+ 性格 + 声音分贝 + 高/重%。
+     */
+    public static List<BattleField> battleFields(Battle battle) {
+        if (battle == null) return Collections.emptyList();
+        String displayName = !battle.name.isEmpty() ? battle.name : battle.guardName;
+        if (displayName.isEmpty() && battle.level <= 0) return Collections.emptyList();
+
+        List<BattleField> fields = new ArrayList<>();
+        if (!displayName.isEmpty()) {
+            fields.add(new BattleField(displayName, true, false, "", 1));
+        }
+        String gender = battleGenderText(battle.gender);
+        if (!gender.isEmpty()) {
+            fields.add(new BattleField(gender, false, false, "", 1));
+        }
+        if (battle.level > 0) {
+            fields.add(new BattleField(battle.level + "级", false, false, "", 1));
+        }
+
+        // 第二行：先放稀有/变异/体型/声音彩色徽章（去重保序）
+        List<String> mergedKinds = new ArrayList<>(battle.kinds);
+        for (String bk : battle.bodyKinds) {
+            if (!mergedKinds.contains(bk)) mergedKinds.add(bk);
+        }
+        if (battle.voiceDb != null && Double.isFinite(battle.voiceDb)) {
+            if (battle.voiceDb >= 96 && !mergedKinds.contains("high")) mergedKinds.add("high");
+            else if (battle.voiceDb <= -96 && !mergedKinds.contains("low")) mergedKinds.add("low");
+        }
+        boolean bodyHot = mergedKinds.contains("big") || mergedKinds.contains("small");
+        for (String kind : mergedKinds) {
+            String label = badgeLabelOf(kind);
+            if (!label.isEmpty()) {
+                fields.add(new BattleField(label, false, true, badgeToneOf(kind), 2));
+            }
+        }
+
+        // 性格
+        if (battle.nature != null && !battle.nature.isEmpty()) {
+            fields.add(new BattleField(battle.nature, false, false, "", 2));
+        } else {
+            fields.add(new BattleField("性格 --", false, false, "muted", 2));
+        }
+
+        // 声音分贝（保留负分贝有符号显示如 -13 dB）
+        boolean hasVoice = battle.voiceDb != null && Double.isFinite(battle.voiceDb);
+        boolean voiceHot = hasVoice && (battle.voiceDb >= 96 || battle.voiceDb <= -96);
+        fields.add(new BattleField(
+            battleVoiceText(battle.voiceDb),
+            false,
+            voiceHot,
+            !hasVoice ? "muted" : (voiceHot ? "voice" : ""),
+            2));
+
+        // 身高 / 体重百分比
+        if (battle.heightPct != null && Double.isFinite(battle.heightPct)) {
+            fields.add(new BattleField(
+                "高 " + pctText(battle.heightPct),
+                false,
+                bodyHot,
+                bodyHot ? "body" : "",
+                2));
+        }
+        if (battle.weightPct != null && Double.isFinite(battle.weightPct)) {
+            fields.add(new BattleField(
+                "重 " + pctText(battle.weightPct),
+                false,
+                bodyHot,
+                bodyHot ? "body" : "",
+                2));
+        }
+        return fields;
+    }
+
+    private static String badgeLabelOf(String kind) {
+        if ("shiny".equals(kind)) return "异色";
+        if ("exotic".equals(kind)) return "奇异";
+        if ("pollution".equals(kind)) return "污染";
+        if ("colorful".equals(kind)) return "炫彩";
+        if ("big".equals(kind)) return "大块头";
+        if ("small".equals(kind)) return "小不点";
+        if ("high".equals(kind)) return "婉转声";
+        if ("low".equals(kind)) return "粗嗓门";
+        return "";
+    }
+
+    private static String badgeToneOf(String kind) {
+        if ("shiny".equals(kind)) return "shiny";
+        if ("exotic".equals(kind)) return "exotic";
+        if ("pollution".equals(kind)) return "pollution";
+        if ("colorful".equals(kind)) return "colorful";
+        if ("big".equals(kind) || "small".equals(kind)) return "body";
+        if ("high".equals(kind) || "low".equals(kind)) return "voice";
+        return "";
     }
 }

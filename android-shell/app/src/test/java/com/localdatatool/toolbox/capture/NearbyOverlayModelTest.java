@@ -362,7 +362,7 @@ public class NearbyOverlayModelTest {
         assertEquals("附近暂时没有精灵", NearbyOverlayModel.EMPTY_NEARBY_TITLE);
         assertEquals("进入野外后自动出现", NearbyOverlayModel.EMPTY_NEARBY_HINT);
         assertEquals("登录后显示附近精灵", NearbyOverlayModel.WAITING_LOGIN);
-        assertEquals("进入赛季奇遇战后，这里会显示守卫的个体数据。", NearbyOverlayModel.HIT_EMPTY_TEXT);
+        assertEquals("等待进入赛季奇遇战…", NearbyOverlayModel.HIT_EMPTY_TEXT);
     }
 
     @Test public void selfDebugFieldsDrivePerfLogging() throws Exception {
@@ -387,6 +387,108 @@ public class NearbyOverlayModelTest {
         assertEquals(new HashSet<>(Arrays.asList(10003, 10007)),
             NearbyOverlayModel.parseMapScenes(json));
         assertEquals(new HashSet<Integer>(), NearbyOverlayModel.parseMapScenes("not json"));
+    }
+
+    @Test public void battleFieldsFormatTwoRowsWithSignedDbAndS6Guards() throws Exception {
+        // S6 守卫 1660 奇妙的记忆（奇异）+ 负分贝 -13 dB + 大块头 + 高/重%
+        JSONObject json = payload("{\"battle\":true,\"nearby\":false}");
+        json.put("alertTone", "green");
+        json.put("battle", new JSONObject()
+            .put("guardName", "奇妙的记忆")
+            .put("name", "小翼龙")
+            .put("level", 42)
+            .put("gender", "母")
+            .put("nature", "大胆")
+            .put("heightPct", 98.76)
+            .put("weightPct", 99.12)
+            .put("voiceDb", -13)
+            .put("bodyKinds", new JSONArray().put("big"))
+            .put("kinds", new JSONArray().put("exotic").put("big"))
+            .put("hitTarget", true));
+
+        NearbyOverlayModel model = NearbyOverlayModel.parse(json);
+        assertNotNull(model.battleData);
+        assertTrue(model.battleData.hitTarget);
+        assertEquals("green", model.alertTone);
+
+        java.util.List<NearbyOverlayModel.BattleField> fields =
+            NearbyOverlayModel.battleFields(model.battleData);
+        // 第一行：精灵名 + 性别 + 等级
+        assertEquals("小翼龙", fields.get(0).text);
+        assertEquals(1, fields.get(0).row);
+        assertTrue(fields.get(0).primary);
+        assertEquals("♀", fields.get(1).text);
+        assertEquals(1, fields.get(1).row);
+        assertEquals("42级", fields.get(2).text);
+        assertEquals(1, fields.get(2).row);
+
+        // 第二行：奇异 + 大块头 + 大胆 + -13 dB + 高 98.7% + 重 99.1%
+        assertEquals("奇异", fields.get(3).text);
+        assertEquals("exotic", fields.get(3).tone);
+        assertEquals(2, fields.get(3).row);
+        assertEquals("大块头", fields.get(4).text);
+        assertEquals("body", fields.get(4).tone);
+        assertEquals("大胆", fields.get(5).text);
+        assertEquals("-13 dB", fields.get(6).text);
+        assertEquals("高 98.7%", fields.get(7).text);
+        assertEquals("body", fields.get(7).tone);
+        assertEquals("重 99.1%", fields.get(8).text);
+    }
+
+    @Test public void battleFieldsSupportPollutionAndShinyGuards() throws Exception {
+        // S6 守卫 1659 酸涩的记忆（污染）未现真身 + 性格未知 + 声音缺失
+        JSONObject polluted = payload("{\"battle\":true,\"nearby\":false}");
+        polluted.put("battle", new JSONObject()
+            .put("guardName", "酸涩的记忆")
+            .put("name", "")
+            .put("level", 50)
+            .put("gender", "公")
+            .put("nature", JSONObject.NULL)
+            .put("voiceDb", JSONObject.NULL)
+            .put("kinds", new JSONArray().put("pollution"))
+            .put("hitTarget", false));
+        java.util.List<NearbyOverlayModel.BattleField> pFields =
+            NearbyOverlayModel.battleFields(NearbyOverlayModel.parse(polluted).battleData);
+        assertEquals("酸涩的记忆", pFields.get(0).text);
+        assertEquals("♂", pFields.get(1).text);
+        assertEquals("50级", pFields.get(2).text);
+        assertEquals("污染", pFields.get(3).text);
+        assertEquals("pollution", pFields.get(3).tone);
+        assertEquals("性格 --", pFields.get(4).text);
+        assertEquals("muted", pFields.get(4).tone);
+        assertEquals("声音 --", pFields.get(5).text);
+        assertEquals("muted", pFields.get(5).tone);
+
+        // S6 守卫 1662 美好的记忆（异色 + 炫彩 + -98 dB）
+        JSONObject shiny = payload("{\"battle\":true,\"nearby\":false}");
+        shiny.put("battle", new JSONObject()
+            .put("guardName", "美好的记忆")
+            .put("name", "美好的记忆")
+            .put("level", 35)
+            .put("gender", "")
+            .put("nature", "保守")
+            .put("voiceDb", -98)
+            .put("kinds", new JSONArray().put("shiny").put("colorful"))
+            .put("hitTarget", false));
+        java.util.List<NearbyOverlayModel.BattleField> sFields =
+            NearbyOverlayModel.battleFields(NearbyOverlayModel.parse(shiny).battleData);
+        assertEquals("异色", sFields.get(2).text);
+        assertEquals("shiny", sFields.get(2).tone);
+        assertEquals("炫彩", sFields.get(3).text);
+        assertEquals("colorful", sFields.get(3).tone);
+        assertEquals("粗嗓门", sFields.get(4).text);
+        assertEquals("voice", sFields.get(4).tone);
+        assertEquals("-98 dB", sFields.get(6).text);
+        assertEquals("voice", sFields.get(6).tone);
+    }
+
+    @Test public void resolveAlertToneDistinguishesGreenAndRedRings() {
+        assertEquals("green", NearbyOverlayModel.resolveAlertTone(true, 0, ""));
+        assertEquals("green", NearbyOverlayModel.resolveAlertTone(true, 2, ""));
+        assertEquals("red", NearbyOverlayModel.resolveAlertTone(false, 1, ""));
+        assertEquals("red", NearbyOverlayModel.resolveAlertTone(true, 0, "red"));
+        assertEquals("green", NearbyOverlayModel.resolveAlertTone(false, 0, "green"));
+        assertEquals("", NearbyOverlayModel.resolveAlertTone(false, 0, ""));
     }
 }
 

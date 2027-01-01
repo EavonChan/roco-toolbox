@@ -80,14 +80,16 @@ public final class BattleOverlayController {
     private static final int COLOR_HOT_BG = 0xE6D97706;
     private static final int COLOR_HOT_TEXT = 0xFFFFFFFF;
     private static final int COLOR_TONE_SHINY_BG = 0xE6D97706;
+    private static final int COLOR_TONE_EXOTIC_BG = 0xE6DB2777;
     private static final int COLOR_TONE_POLLUTION_BG = 0xE69333EA;
     private static final int COLOR_TONE_COLORFUL_BG = 0xE60891B2;
     private static final int COLOR_TONE_BODY_BG = 0xE6EA580C;
     private static final int COLOR_TONE_VOICE_BG = 0xE62563EB;
     private static final int COLOR_TONE_HIT_BG = 0xFF10B981;
     private static final int COLOR_EMPTY_TEXT = 0xFF94A3B8;
-    /** 命中目标时的外圈呼吸灯环颜色（翠绿光环，原图标保持不变） */
-    private static final int COLOR_HIT_RING = 0xFF34D399;
+    /** 悬浮球外圈呼吸灯环颜色（原图标完全不变）：战斗命中目标翠绿 / 强提醒玫瑰红 */
+    private static final int COLOR_RING_GREEN = 0xFF34D399;
+    private static final int COLOR_RING_RED = 0xFFF43F5E;
     private static final long HIT_PULSE_DURATION_MS = 1100L;
 
     private static final int ORB_DP = 52;
@@ -124,6 +126,7 @@ public final class BattleOverlayController {
     private BreathingRingView hitRingView;
     private ValueAnimator hitAnimator;
     private boolean hitActive;
+    private int activeRingColor = COLOR_RING_GREEN;
     private WindowManager.LayoutParams orbParams;
     private LinearLayout card;
     private GradientDrawable cardBackground;
@@ -263,6 +266,7 @@ public final class BattleOverlayController {
         // 附近数据到了就以面板为准，旧命中卡不再叠在球旁边
         removeCard();
         if (orb == null && !readOrbHidden()) addOrb();
+        refreshOrbRing();
         syncPanelAnchor();
         return "ok";
     }
@@ -301,7 +305,7 @@ public final class BattleOverlayController {
         if (orb == null && !readOrbHidden()) addOrb();
         if (orb == null) return;
         boolean hit = payload.optBoolean("hit", false);
-        setHit(hit);
+        refreshOrbRing();
         syncPanelAnchor();
         if (card != null && fieldsView1 != null && fieldsView2 != null) {
             applyCardHitStyle(hit);
@@ -367,6 +371,23 @@ public final class BattleOverlayController {
             return;
         }
         if (hitActive) startHitAnimator();
+    }
+
+    /** 综合战斗命中与附近强提醒，统一驱动悬浮球外圈绿/红呼吸灯环。 */
+    private void refreshOrbRing() {
+        boolean battleHit = (lastPayload != null && lastPayload.optBoolean("hit", false))
+            || nearbyPanel.isBattleHit();
+        String tone = NearbyOverlayModel.resolveAlertTone(
+            battleHit,
+            nearbyPanel.hasNearbyAlert() ? 1 : 0,
+            nearbyPanel.alertTone());
+        if ("green".equals(tone)) {
+            setRingAlert(true, COLOR_RING_GREEN);
+        } else if ("red".equals(tone)) {
+            setRingAlert(true, COLOR_RING_RED);
+        } else {
+            setRingAlert(false, COLOR_RING_GREEN);
+        }
     }
 
     private boolean onTouch(View view, MotionEvent event) {
@@ -635,10 +656,14 @@ public final class BattleOverlayController {
         return prefs.getBoolean(KEY_HIDDEN, false);
     }
 
-    private void setHit(boolean next) {
-        hitActive = next;
-        if (next) {
-            // 命中目标时保持原图标不变，在外圈叠加平滑呼吸灯环，并恢复不透明让强提醒清晰可见
+    private void setRingAlert(boolean active, int ringColor) {
+        hitActive = active;
+        activeRingColor = ringColor;
+        if (hitRingView != null) {
+            hitRingView.setRingColor(ringColor);
+        }
+        if (active) {
+            // 强提醒时保持原图标不变，在外圈叠加柔和绿/红呼吸灯环，并恢复不透明让提醒清晰可见
             main.removeCallbacks(snapFade);
             if (orb != null) orb.setAlpha(1f);
             startHitAnimator();
@@ -650,6 +675,7 @@ public final class BattleOverlayController {
 
     private void startHitAnimator() {
         if (hitRingView == null) return;
+        hitRingView.setRingColor(activeRingColor);
         hitRingView.setActive(true);
         if (hitAnimator != null && hitAnimator.isRunning()) return;
         hitAnimator = ValueAnimator.ofFloat(0f, 1f);
@@ -679,6 +705,7 @@ public final class BattleOverlayController {
     private static int chipBackgroundOf(boolean primary, boolean hot, String tone) {
         if (primary) return COLOR_PRIMARY_BG;
         if ("shiny".equals(tone)) return COLOR_TONE_SHINY_BG;
+        if ("exotic".equals(tone)) return COLOR_TONE_EXOTIC_BG;
         if ("pollution".equals(tone)) return COLOR_TONE_POLLUTION_BG;
         if ("colorful".equals(tone)) return COLOR_TONE_COLORFUL_BG;
         if ("body".equals(tone)) return COLOR_TONE_BODY_BG;
@@ -691,8 +718,9 @@ public final class BattleOverlayController {
     private static int chipForegroundOf(boolean primary, boolean hot, String tone) {
         if (primary) return COLOR_PRIMARY_TEXT;
         if ("muted".equals(tone)) return COLOR_MUTED_TEXT;
-        if ("shiny".equals(tone) || "pollution".equals(tone) || "colorful".equals(tone)
-            || "body".equals(tone) || "voice".equals(tone) || "hit".equals(tone)) {
+        if ("shiny".equals(tone) || "exotic".equals(tone) || "pollution".equals(tone)
+            || "colorful".equals(tone) || "body".equals(tone) || "voice".equals(tone)
+            || "hit".equals(tone)) {
             return Color.WHITE;
         }
         return hot ? COLOR_HOT_TEXT : COLOR_CHIP_TEXT;
@@ -717,8 +745,9 @@ public final class BattleOverlayController {
                 int bg = chipBackgroundOf(primary, hot, tone);
                 int fg = chipForegroundOf(primary, hot, tone);
                 boolean bold = primary || hot
-                    || "shiny".equals(tone) || "pollution".equals(tone) || "colorful".equals(tone)
-                    || "body".equals(tone) || "voice".equals(tone) || "hit".equals(tone);
+                    || "shiny".equals(tone) || "exotic".equals(tone) || "pollution".equals(tone)
+                    || "colorful".equals(tone) || "body".equals(tone) || "voice".equals(tone)
+                    || "hit".equals(tone);
 
                 if (count > 0) {
                     int gapStart = builder.length();
@@ -892,8 +921,8 @@ public final class BattleOverlayController {
     }
 
     /**
-     * 悬浮球外圈呼吸灯环（2027-01-01）：叠加在小布助手原图标外圈，
-     * 命中目标时以平滑透明度 + 微幅缩放做呼吸脉动，未命中时不绘制。
+     * 悬浮球外圈绿/红平滑呼吸灯环（2027-01-01）：叠加在小布助手原图标外圈，
+     * 命中/强提醒时以平滑透明度 + 微幅缩放做呼吸脉动，未提醒时不绘制。
      */
     private static final class BreathingRingView extends View {
 
@@ -901,13 +930,22 @@ public final class BattleOverlayController {
         private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean active;
         private float pulse;
+        private int ringColor = COLOR_RING_GREEN;
 
         BreathingRingView(Context context) {
             super(context);
             haloPaint.setStyle(Paint.Style.STROKE);
-            haloPaint.setColor(COLOR_HIT_RING);
+            haloPaint.setColor(ringColor);
             ringPaint.setStyle(Paint.Style.STROKE);
-            ringPaint.setColor(COLOR_HIT_RING);
+            ringPaint.setColor(ringColor);
+        }
+
+        void setRingColor(int color) {
+            if (ringColor == color) return;
+            ringColor = color;
+            haloPaint.setColor(color);
+            ringPaint.setColor(color);
+            if (active) invalidate();
         }
 
         void setActive(boolean next) {
@@ -920,6 +958,13 @@ public final class BattleOverlayController {
         void setPulse(float value) {
             pulse = value;
             invalidate();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            active = false;
+            pulse = 0f;
+            super.onDetachedFromWindow();
         }
 
         @Override
