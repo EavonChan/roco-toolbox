@@ -517,21 +517,43 @@ fn speciality_matches(speciality: &str, selected: &[&str]) -> bool {
         })
 }
 
-fn filter_blessings(items: &V, filter: &V) -> V {
+fn filter_blessings(items: &V, filter: &V) -> Option<V> {
     let natures = filter_values(&filter["nature"]);
     let specialities = filter_values(&filter["speciality"]);
     let species = s(&filter["species"]);
-    let indices: Vec<_> = arr(items)
-        .iter()
-        .enumerate()
-        .filter_map(|(i, item)| {
-            let matches = (natures.is_empty() || natures.contains(&s(&item["nature"])))
-                && speciality_matches(s(&item["speciality"]), &specialities)
-                && (species.is_empty() || item_key(item) == species);
-            matches.then_some(i)
-        })
-        .collect();
-    json!(indices)
+    let matches = |nature: &str, speciality: &str| {
+        (natures.is_empty() || natures.contains(&nature))
+            && speciality_matches(speciality, &specialities)
+    };
+    let mut indices = Vec::new();
+    if let Some(rows) = items.as_array() {
+        // Historical bridge callers pass the full rows.
+        for (i, item) in rows.iter().enumerate() {
+            if matches(s(&item["nature"]), s(&item["speciality"]))
+                && (species.is_empty() || item_key(item) == species)
+            {
+                indices.push(V::from(i));
+            }
+        }
+    } else {
+        // A pair of dictionary codes per row avoids deserializing all row fields.
+        let values = items["values"].as_array()?;
+        let decode = |ch: char| values.get((ch as usize).checked_sub('A' as usize)?)?.as_str();
+        let mut chars = items["pairs"].as_str()?.chars();
+        let mut i = 0;
+        while let Some(code) = chars.next() {
+            let nature = decode(code)?;
+            let speciality = decode(chars.next()?)?;
+            if matches(nature, speciality)
+                && (species.is_empty()
+                    || bkey(items["speciesIds"].get(i)?, items["shiny"].get(i)?) == species)
+            {
+                indices.push(V::from(i));
+            }
+            i += 1;
+        }
+    }
+    Some(V::Array(indices))
 }
 fn option_sort_key(item: &V, ranks: &V) -> (std::cmp::Reverse<u64>, Option<u64>, bool) {
     (
@@ -646,7 +668,7 @@ pub fn run(op: &str, args: &V) -> Option<V> {
             let selected: Vec<_> = arr(b).iter().map(s).collect();
             json!(speciality_matches(s(a), &selected))
         }
-        "filterBlessings" => filter_blessings(a, b),
+        "filterBlessings" => filter_blessings(a, b)?,
         "blessingSpeciesOptions" => species_options(args),
         "blessingNatureOptions" => b.clone(),
         "blessingSpecialityOptions" => speciality_options(args),
@@ -707,6 +729,16 @@ mod tests {
             run("blessingSpecialityOptions", &json!([rows,["Y"],{"X":0}])),
             Some(json!(["Y", "X"]))
         );
+    }
+    #[test]
+    fn compact_blessing_rows() {
+        // One dictionary for both columns, alternating nature and speciality.
+        let grid = json!({"values":["勇敢","", "同乘","温和"],"pairs":"ABACDC",
+            "speciesIds":[100,100,101],"shiny":[false,true,true]});
+        let filter = json!({"nature":["勇敢","温和"],"speciality":["__has__"],"species":"100:s"});
+        assert_eq!(run("filterBlessings", &json!([grid,filter])), Some(json!([1])));
+        assert_eq!(run("filterBlessings", &json!([grid,{"speciality":["__none__"]}])), Some(json!([0])));
+        assert_eq!(run("filterBlessings", &json!([{"values":[],"pairs":""},{}])), Some(json!([])));
     }
     #[test]
     fn calendar_search_blessing_smoke() {

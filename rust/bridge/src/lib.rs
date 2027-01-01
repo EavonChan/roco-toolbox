@@ -233,6 +233,9 @@ fn dispatch(op: &str, args: Value) -> Option<Value> {
             planning::build(op, first.clone()).unwrap_or_else(|| json!({"unsupported":true}))
         }
         "hasUnifiedTarget" => json!(unified_target::has_target(first.as_array()?, a.get(1)?)),
+        "nearbyPetsHitUnifiedTarget" => json!(unified_target::nearby_hits(
+            first.as_array()?, a.get(1)?.as_array()?, a.get(2)?
+        )),
         "nearbyPetHitsUnifiedTarget" => json!(unified_target::matches_target(
             first, a.get(1)?.as_array()?, a.get(2)?, unified_target::Source::Nearby
         )),

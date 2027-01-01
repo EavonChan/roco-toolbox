@@ -28,13 +28,34 @@ export function hasUnifiedTarget(
   throw new RocoBridgeError('hasUnifiedTarget', 'invalid-result');
 }
 
+// 与 Rust Source::Nearby 保持同一字段顺序，不传坐标、名称等展示数据。
+function nearbyFacts(pet: LiveNearbyPet) {
+  return [pet.petId, pet.nature, pet.gender, pet.voiceDb, pet.kinds] as const;
+}
+
+/** 返回与输入一一对应的命中结果，保留同物种不同个体的区别。 */
+export function nearbyPetsHitUnifiedTarget(
+  pets: readonly LiveNearbyPet[],
+  targets: readonly number[],
+  target: BattleTarget,
+): boolean[] {
+  const result = invokeOrThrow('nearbyPetsHitUnifiedTarget', [pets.map(nearbyFacts), targets, target]);
+  if (!Array.isArray(result) || result.length !== pets.length) {
+    throw new RocoBridgeError('nearbyPetsHitUnifiedTarget', 'invalid-result');
+  }
+  for (const hit of result) {
+    if (typeof hit !== 'boolean') throw new RocoBridgeError('nearbyPetsHitUnifiedTarget', 'invalid-result');
+  }
+  return result;
+}
+
 /** 附近精灵是否命中统一提醒目标。 */
 export function nearbyPetHitsUnifiedTarget(
   pet: LiveNearbyPet,
   targets: readonly number[],
   target: BattleTarget,
 ): boolean {
-  const result = invokeOrThrow('nearbyPetHitsUnifiedTarget', [pet, targets, target]);
+  const result = invokeOrThrow('nearbyPetHitsUnifiedTarget', [nearbyFacts(pet), targets, target]);
   if (typeof result === 'boolean') return result;
   throw new RocoBridgeError('nearbyPetHitsUnifiedTarget', 'invalid-result');
 }

@@ -65,6 +65,24 @@ const fingerprint = (pet: OwnedPet): string =>
 export const petIdentity = (pet: OwnedPet): string =>
   pet.captureId ? `id:${pet.captureId}` : `fp:${fingerprint(pet)}`;
 
+// 仅在两边所有精灵都有捕获编号时压缩载荷。旧记录可能需要整组按内容指纹比对。
+function captureSnapshots(snapshots: AccountSnapshot[]) {
+  if (!Array.isArray(snapshots)) return null;
+  const rows: [string, number, string[]][] = [];
+  for (const snapshot of snapshots) {
+    if (!Array.isArray(snapshot?.pets) || typeof snapshot.accountName !== 'string'
+      || typeof snapshot.gameId !== 'number') return null;
+    const ids: string[] = [];
+    for (const pet of snapshot.pets) {
+      const id = pet?.captureId;
+      if (typeof id !== 'string' || !id) return null;
+      ids.push(id);
+    }
+    rows.push([snapshot.accountName, snapshot.gameId, ids]);
+  }
+  return rows;
+}
+
 /**
  * 按账号对比「导入前 / 导入后」，算出这次新抓到的精灵（判定规则在 Rust）。
  * 桥结果每项是 [accountKey, isFirstImport, 新增下标[]]，这里只映射回调用方的展示结构。
@@ -73,7 +91,10 @@ export function computeAddedPets(
   previous: AccountSnapshot[],
   imported: AccountSnapshot[],
 ): AccountAddition[] {
-  const result = invokeOrThrow('computeAddedPets', [previous, imported]);
+  const before = captureSnapshots(previous);
+  const after = before && captureSnapshots(imported);
+  const payload = before && after ? [before, after, 'captureIds'] : [previous, imported];
+  const result = invokeOrThrow('computeAddedPets', payload);
   if (!Array.isArray(result)) {
     throw new RocoBridgeError('computeAddedPets', 'invalid-result');
   }

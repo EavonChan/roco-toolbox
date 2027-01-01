@@ -147,6 +147,41 @@ pub fn compute_added_pets(
         .collect()
 }
 
+/// For fully identified snapshots the bridge borrows IDs from the parsed request,
+/// avoiding per-pet struct deserialization and identity string allocations.
+pub type CaptureSnapshot<'a> = (&'a str, i64, Vec<&'a str>);
+
+pub fn added_capture_indices(
+    previous: &[CaptureSnapshot<'_>],
+    imported: &[CaptureSnapshot<'_>],
+) -> Vec<(String, bool, Vec<usize>)> {
+    let by_account: HashMap<_, _> = previous
+        .iter()
+        .map(|(name, uid, ids)| (account_key_of(name, *uid), ids))
+        .collect();
+    imported
+        .iter()
+        .map(|(name, uid, ids)| {
+            let key = account_key_of(name, *uid);
+            let Some(before) = by_account.get(&key) else {
+                return (key, true, (0..ids.len()).collect());
+            };
+            let mut counts = HashMap::with_capacity(before.len());
+            for &id in before.iter() {
+                *counts.entry(id).or_insert(0usize) += 1;
+            }
+            let mut added = Vec::new();
+            for (i, &id) in ids.iter().enumerate() {
+                match counts.get_mut(id) {
+                    Some(count) if *count > 0 => *count -= 1,
+                    _ => added.push(i),
+                }
+            }
+            (key, false, added)
+        })
+        .collect()
+}
+
 /// Index results let the host keep the original pet references and extra metadata.
 pub fn added_pet_indices(
     previous: &[AccountSnapshot],
@@ -372,6 +407,33 @@ pub fn analyze_import(input: &ImportAnalysisInput) -> Vec<AccountImportResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_ids_preserve_account_order_and_duplicate_counts() {
+        let before = [
+            ("first", 7, vec!["ignored"]),
+            ("last", 7, vec!["a", "a", "c"]),
+            ("n", 0, vec!["a"]),
+        ];
+        let after = [
+            ("n", 0, vec!["a", "a"]),
+            ("new", 8, vec!["q", "q"]),
+            ("renamed", 7, vec!["a", "x", "c", "a", "a"]),
+            ("renamed", 7, vec!["a", "a"]),
+            ("empty", 9, vec![]),
+        ];
+        assert_eq!(
+            added_capture_indices(&before, &after),
+            vec![
+                ("name:n".into(), false, vec![1]),
+                ("uid:8".into(), true, vec![0, 1]),
+                ("uid:7".into(), false, vec![1, 4]),
+                ("uid:7".into(), false, vec![]),
+                ("uid:9".into(), true, vec![]),
+            ]
+        );
+    }
+
 
     fn pet(game_id: u32, name: &str, gender: PetGender) -> OwnedPet {
         OwnedPet {

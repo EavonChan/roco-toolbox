@@ -27,14 +27,30 @@ pub fn matches_target(pet: &Value, species: &[Value], target: &Value, source: So
     if pet.is_null() {
         return false;
     }
-    let (id, bodies, known_nature) = match source {
+    // Same projection for scalar and batch requests: [petId, nature, gender, voiceDb, kinds].
+    // Keep accepting full objects for callers of the original operation.
+    let (id, nature, sex, voice, bodies, known_nature) = match source {
+        Source::Nearby if pet.is_array() => (
+            &pet[0],
+            &pet[1],
+            &pet[2],
+            &pet[3],
+            pet[4].as_array().map(Vec::as_slice).unwrap_or_default(),
+            pet[1].as_str().is_some_and(|s| !s.is_empty()),
+        ),
         Source::Nearby => (
             &pet["petId"],
+            &pet["nature"],
+            &pet["gender"],
+            &pet["voiceDb"],
             list(pet, "kinds"),
             pet["nature"].as_str().is_some_and(|s| !s.is_empty()),
         ),
         Source::Encounter => (
             &pet["rewardPetId"],
+            &pet["nature"],
+            &pet["gender"],
+            &pet["voiceDb"],
             list(pet, "bodyKinds"),
             pet["natureConfirmed"] == true,
         ),
@@ -51,10 +67,10 @@ pub fn matches_target(pet: &Value, species: &[Value], target: &Value, source: So
     let sizes = list(target, "bodies");
     let gender = target["gender"].as_str().filter(|s| !s.is_empty());
     let mut hits = [
-        (!natures.is_empty()).then(|| known_nature && natures.contains(&pet["nature"])),
-        gender.map(|g| pet["gender"] == g),
+        (!natures.is_empty()).then(|| known_nature && natures.contains(nature)),
+        gender.map(|g| sex == g),
         (!voices.is_empty()).then(|| {
-            pet["voiceDb"].as_f64().is_some_and(|db| {
+            voice.as_f64().is_some_and(|db| {
                 voices
                     .iter()
                     .filter_map(Value::as_str)
@@ -76,10 +92,33 @@ pub fn matches_target(pet: &Value, species: &[Value], target: &Value, source: So
     }
 }
 
+pub fn nearby_hits(pets: &[Value], species: &[Value], target: &Value) -> Vec<bool> {
+    pets.iter()
+        .map(|pet| matches_target(pet, species, target, Source::Nearby))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn compact_batch_preserves_order_and_attribute_checks() {
+        let rows = json!([
+            [3, "大胆", "母", -96, ["big"]],
+            [3, "大胆", "母", -95, ["big"]],
+            [3, "大胆", "母", -96, ["small"]],
+            [4, "大胆", "母", -96, ["big"]],
+            {"petId":3,"nature":"大胆","gender":"母","voiceDb":-96,"kinds":["big"]}
+        ]);
+        let target = json!({"natures":["大胆"],"gender":"母","voices":["粗嗓门"],"bodies":["big"],"mode":"all"});
+        assert_eq!(
+            nearby_hits(rows.as_array().unwrap(), &[json!(3)], &target),
+            [true, false, false, false, true]
+        );
+        assert!(nearby_hits(&[], &[], &target).is_empty());
+    }
 
     #[test]
     fn empty_and_species_only() {

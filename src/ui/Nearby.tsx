@@ -38,7 +38,7 @@ import {
 } from '../nearby/nearbyTargetStore';
 import {
   encounterHitsUnifiedTarget,
-  nearbyPetHitsUnifiedTarget,
+  nearbyPetsHitUnifiedTarget,
 } from '../nearby/unifiedTarget';
 import { buildRadar, DEFAULT_RADAR_RADIUS_M, type RadarData } from '../pcap/nearbyRadar';
 import { worldMapForScene } from '../pcap/worldMap';
@@ -409,6 +409,12 @@ const NearbyRowItem = memo(function NearbyRowItem({
   );
 });
 
+function classifierFor(hits: ReadonlyMap<LiveNearbyPet, boolean>) {
+  return (pet: LiveNearbyPet) => ({
+    highValue: isHighValuePet(pet) || hits.get(pet) === true,
+  });
+}
+
 /**
  * 「附近雷达 & 赛季奇遇」推倒重制版：
  * - 顶部极简导航：返回首页 + 双模式分段切换（跑图雷达 | 赛季奇遇）+ 唯一「⚙ 筛选与提醒」图标按钮；
@@ -450,13 +456,24 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   const [self, setSelf] = useState<{ x: number; y: number } | null>(null);
   const [alert, setAlert] = useState<{ title: string; lines: string[] } | null>(null);
 
-  const classify = useMemo(
-    () => (pet: LiveNearbyPet) => ({
-      highValue: isHighValuePet(pet)
-        || nearbyPetHitsUnifiedTarget(pet, targets, battleTarget),
-    }),
-    [targets, battleTarget],
-  );
+  // 采集帧与常驻行可能同 key 不同属性。按对象引用复用结果，不按物种或 key 合并。
+  const matchPets = useCallback((batch: readonly LiveNearbyPet[]) => {
+    const hits = new Map<LiveNearbyPet, boolean>();
+    if (batch.length) {
+      const flags = nearbyPetsHitUnifiedTarget(batch, targets, battleTarget);
+      batch.forEach((pet, i) => hits.set(pet, flags[i]));
+    }
+    return hits;
+  }, [targets, battleTarget]);
+  const frameHits = useMemo(() => matchPets(snapshot?.pets ?? []), [snapshot?.pets, matchPets]);
+  const classify = useMemo(() => classifierFor(frameHits), [frameHits]);
+  const rowHits = useMemo(() => {
+    const missing = rows.map(row => row.pet).filter(pet => !frameHits.has(pet));
+    if (!missing.length) return frameHits;
+    const hits = matchPets(missing);
+    frameHits.forEach((hit, pet) => hits.set(pet, hit));
+    return hits;
+  }, [rows, frameHits, matchPets]);
 
   // 名单被清空时，范围不能停在「仅看指定精灵」：退回「全部精灵」
   useEffect(() => {
@@ -499,15 +516,17 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
       const snap = readNearbySnapshot();
       if (!snap || retained.length === 0) return;
       const now = Date.now();
-      const nextRetained = pruneRetained(retained, retainablePets(snap.pets, classify), now, classify);
+      // 定时器读取的可能是下一帧，不能借用渲染时的分类结果。
+      const classifySnapshot = classifierFor(matchPets(snap.pets));
+      const nextRetained = pruneRetained(retained, retainablePets(snap.pets, classifySnapshot), now, classifySnapshot);
       retainedRef.current = nextRetained;
       writeNearbyRetained(nextRetained);
-      const next = composeNearbyRows(rowsRef.current, nextRetained, snap.pets, now, classify);
+      const next = composeNearbyRows(rowsRef.current, nextRetained, snap.pets, now, classifySnapshot);
       rowsRef.current = next;
       setRows(next);
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [classify]);
+  }, [matchPets]);
 
   // 强提醒通知与页内警示
   useEffect(() => {
@@ -517,7 +536,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
     type AlertCandidate = { key: string; rare: string | null; hit: boolean; line: string };
     const candidates: AlertCandidate[] = snapshot.pets.map((pet) => {
       const rare = pet.alertReason;
-      const targetHit = nearbyPetHitsUnifiedTarget(pet, targets, battleTarget);
+      const targetHit = frameHits.get(pet) === true;
       return {
         key: pet.key,
         rare,
@@ -551,7 +570,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
     const title = targetOnly ? '提醒目标命中！' : rareAlertTitle(fresh.length);
     setAlert({ title, lines });
     void notifyRareAlert(title, lines.join('\n')).catch(() => {});
-  }, [snapshot, rareAlertOn, targets, battleTarget]);
+  }, [snapshot, rareAlertOn, targets, battleTarget, frameHits]);
 
   const pets = snapshot?.pets ?? [];
   const encounter = snapshot?.encounter ?? null;
@@ -694,12 +713,12 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
     const focus: RetainedEntry[] = [];
     const normal: RetainedEntry[] = [];
     for (const row of filtered) {
-      const isTarget = nearbyPetHitsUnifiedTarget(row.pet, targets, battleTarget);
+      const isTarget = rowHits.get(row.pet) === true;
       if (isFocusNearbyRow(row, isTarget)) focus.push(row);
       else normal.push(row);
     }
     return { focusRows: focus, normalRows: normal };
-  }, [filtered, targets, battleTarget]);
+  }, [filtered, rowHits]);
 
   const fullscreenRows = useMemo(() => {
     const source = filter === 'target'
@@ -1199,7 +1218,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                     <NearbyRowItem
                       key={row.key}
                       row={row}
-                      isTarget={nearbyPetHitsUnifiedTarget(row.pet, targets, battleTarget)}
+                      isTarget={rowHits.get(row.pet) === true}
                       point={pointByKey.get(row.key)}
                       open={expandedKey === row.key}
                       onToggle={toggleExpanded}
@@ -1236,7 +1255,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                       <NearbyRowItem
                         key={row.key}
                         row={row}
-                        isTarget={nearbyPetHitsUnifiedTarget(row.pet, targets, battleTarget)}
+                        isTarget={rowHits.get(row.pet) === true}
                         point={pointByKey.get(row.key)}
                         open={expandedKey === row.key}
                         onToggle={toggleExpanded}
@@ -1441,7 +1460,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                     <NearbyRowItem
                       key={row.key}
                       row={row}
-                      isTarget={nearbyPetHitsUnifiedTarget(row.pet, targets, battleTarget)}
+                      isTarget={rowHits.get(row.pet) === true}
                       point={pointByKey.get(row.key)}
                       open={expandedKey === row.key}
                       onToggle={toggleExpanded}

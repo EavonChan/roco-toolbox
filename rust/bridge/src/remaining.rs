@@ -121,6 +121,12 @@ pub fn run(op: &str, args: &Value) -> Option<Value> {
                     ))
                 }
             }
+            "computeAddedPets" if args[2] == "captureIds" => {
+                use serde::Deserialize;
+                let before = Vec::deserialize(v).ok()?;
+                let after = Vec::deserialize(&args[1]).ok()?;
+                json!(import_diff::added_capture_indices(&before, &after))
+            }
             "computeAddedPets" => json!(import_diff::added_pet_indices(
                 &read::<Vec<_>>(v)?,
                 &read::<Vec<_>>(&args[1])?

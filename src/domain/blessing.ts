@@ -233,13 +233,45 @@ export function blessingSpecialityMatches(
   throw new RocoBridgeError('blessingSpecialityMatches', 'invalid-result');
 }
 
+// 每行只传性格、特长两个字典码。物种筛选启用时再附加编号和异色列。
+// 首码与 Rust 的 filter_blessings 约定为 A，避开 JSON 需要转义的字符。
+function blessingRows(items: readonly BlessingItem[], withSpecies: boolean) {
+  const codes = new Map<string, number>();
+  const values: string[] = [];
+  function code(value: string): number {
+    const known = codes.get(value);
+    if (known !== undefined) return known;
+    const next = 65 + values.length;
+    codes.set(value, next);
+    values.push(value);
+    return next;
+  }
+
+  let pairs = '';
+  for (const item of items) {
+    const nature = code(item.nature ?? '');
+    const speciality = code(item.speciality ?? '');
+    // 字典过大将进入 UTF-16 代理区，改用同一 Rust 操作的原始行格式。
+    if (nature >= 0xd800 || speciality >= 0xd800) return items;
+    pairs += String.fromCharCode(nature, speciality);
+  }
+  return withSpecies
+    ? { values, pairs, speciesIds: items.map(i => i.speciesId), shiny: items.map(i => i.isShiny) }
+    : { values, pairs };
+}
+
 export function filterBlessings(items: readonly BlessingItem[], filter: BlessingFilter): BlessingItem[] {
   const payload = {
     nature: filterPayload(filter.nature),
     speciality: filterPayload(filter.speciality),
     species: filter.species,
   };
-  return selected('filterBlessings', items, invokeOrThrow('filterBlessings', [items, payload]));
+  const rows = blessingRows(items, !!filter.species);
+  const indices = invokeOrThrow('filterBlessings', [rows, payload]);
+  if (Array.isArray(indices) && indices.some((v, i) => i > 0 && v <= indices[i - 1])) {
+    throw new RocoBridgeError('filterBlessings', 'invalid-result');
+  }
+  return selected('filterBlessings', items, indices);
 }
 
 export function blessingSpeciesOptions(items: readonly BlessingItem[]): BlessingSpeciesOption[] {
