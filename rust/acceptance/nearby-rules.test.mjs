@@ -83,6 +83,27 @@ for (const mode of ['native', 'wasm']) {
     const pets = [0, 1, 2].map(i => ({
       key: 'k' + i, name: '甲', level: 1, rare: false, kinds: [], pos: { x: i * 100, y: 0, z: 0 },
     }));
+    await test(mode + ' compact rare rows preserve legacy values and empty batches', () => {
+      const input = [{ mutation: 1, glassType: 0, voiceDb: 95, small: true, big: false },
+        { weightKg: 15, lowKg: 10, highKg: 20, heightCm: 75, heightMin: 0.5, heightMax: 1 }, {}];
+      let legacy;
+      globalThis.__p3 = (op, args, real) => {
+        assert.equal(op, 'evaluateRareBatch');
+        assert.equal(args[1], 1);
+        legacy = real(op, [args[0]]);
+        const packed = real(op, args);
+        assert.deepEqual(packed, legacy.map(r => [r.weightPct, r.heightPct, r.kinds, r.rare, r.alertReason]));
+        return packed;
+      };
+      try {
+        assert.deepEqual(rare.evaluateRareBatch([]), []);
+        assert.deepEqual(rare.evaluateRareBatch(input), legacy);
+        globalThis.__p3 = () => legacy;
+        assert.deepEqual(rare.evaluateRareBatch(input), legacy);
+      } finally {
+        globalThis.__p3 = (op, args, real) => real(op, args);
+      }
+    });
     await test(mode + ' retention calls classifier once per pet in source order', () => {
       for (const call of [
         fn => retain.retainablePets(pets, fn),
@@ -112,6 +133,10 @@ for (const mode of ['native', 'wasm']) {
       bad('retainablePets', [3], () => retain.retainablePets(pets, classify));
       bad('composeNearbyRows', [[0, 0, true], [0, 0, true]], () => retain.composeNearbyRows([], [], pets, 1, classify));
       bad('battleTargetAllowsBatch', [true], () => attrs.battleTargetAllowsBatch({}, []));
+      for (const row of [[null, null, [], false], [null, null, [], 0, null],
+        [null, null, [], false, null, true], [null, null, [], false, 1]]) {
+        bad('evaluateRareBatch', [row], () => rare.evaluateRareBatch([{}]));
+      }
       bad('evaluateRareBatch', [{}], () => rare.evaluateRareBatch([{}]));
       bad('buildRadar', {}, () => radar.buildRadar(pets));
     });
