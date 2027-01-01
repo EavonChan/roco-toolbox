@@ -122,6 +122,7 @@ export function seasonEncounterOf(raw: SeasonEncounterRaw | null | undefined): S
       })
     : [];
   const mutation = raw.mutation || 0;
+  const bloodId = raw.bloodId || 0;
   const voiceDb = raw.voiceDb || 0;
   const kinds = kindsOf({
     mutation,
@@ -130,6 +131,9 @@ export function seasonEncounterOf(raw: SeasonEncounterRaw | null | undefined): S
     big: bodyKinds.includes('big'),
     voiceDb,
   });
+  if (bloodId === 24 && !kinds.includes('exotic')) {
+    kinds.unshift('exotic');
+  }
   return {
     guardName: raw.guardName,
     rewardPetId: reward?.gameId ?? (raw.unitId in EXTRA_SPECIES_NAMES ? raw.unitId : null),

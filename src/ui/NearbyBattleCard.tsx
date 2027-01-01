@@ -16,11 +16,12 @@ import { SegmentedControl } from './primitives/SegmentedControl';
 
 type EncounterWithKinds = SeasonEncounter & { kinds?: readonly string[] };
 
-const KIND_ORDER = ['colorful', 'shiny', 'pollution', 'big', 'small', 'high', 'low'] as const;
+const KIND_ORDER = ['colorful', 'shiny', 'exotic', 'pollution', 'big', 'small', 'high', 'low'] as const;
 
 const KIND_BADGE_CLASS: Record<string, string> = {
   colorful: 'bg-fuchsia-100 text-fuchsia-700 ring-1 ring-fuchsia-200 dark:bg-fuchsia-950/50 dark:text-fuchsia-300',
   shiny: 'bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-300',
+  exotic: 'bg-cyan-100 text-cyan-800 ring-1 ring-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300',
   pollution: 'bg-purple-100 text-purple-700 ring-1 ring-purple-200 dark:bg-purple-950/50 dark:text-purple-300',
   big: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
   small: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
@@ -98,7 +99,7 @@ export function NearbyBattleCard({
   const badges = encounter ? encounterBadgesOf(encounter) : [];
   const hasBodyBadge = badges.includes('big') || badges.includes('small');
   const hotVoice = encounter?.voiceDb != null && Math.abs(encounter.voiceDb) >= 96;
-  const hasMutationBadge = badges.some((k) => k === 'colorful' || k === 'shiny' || k === 'pollution');
+  const hasMutationBadge = badges.some((k) => k === 'colorful' || k === 'shiny' || k === 'exotic' || k === 'pollution');
   const targetSummary = summarizeBattleTarget(target);
 
   const detailTone = hit

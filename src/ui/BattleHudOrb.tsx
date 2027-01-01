@@ -63,6 +63,7 @@ function toneOfKind(kind: RareKind): BattleOverlayTone {
   switch (kind) {
     case 'shiny': return 'shiny';
     case 'pollution': return 'pollution';
+    case 'exotic': return 'colorful';
     case 'colorful': return 'colorful';
     case 'big':
     case 'small': return 'body';

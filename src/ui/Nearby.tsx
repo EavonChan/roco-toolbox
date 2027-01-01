@@ -80,7 +80,7 @@ function sortRows(rows: readonly RetainedEntry[], radar: RadarData): RetainedEnt
   });
 }
 
-const MUTATION_KINDS = new Set(['colorful', 'shiny', 'pollution']);
+const MUTATION_KINDS = new Set(['colorful', 'shiny', 'exotic', 'pollution']);
 
 /** 全屏列表的价值分：目标出现 > 炫彩/异色/污染 > 其它牌子 > 仍在视野。 */
 export function valueScoreOf(row: RetainedEntry): number {
@@ -129,6 +129,7 @@ const isHotVoice = (value: number | null | undefined): boolean =>
 const FOCUS_KIND_BADGE: Record<string, string> = {
   colorful: 'bg-fuchsia-100 text-fuchsia-700 ring-1 ring-fuchsia-200 dark:bg-fuchsia-950/50 dark:text-fuchsia-300',
   shiny: 'bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-300',
+  exotic: 'bg-cyan-100 text-cyan-800 ring-1 ring-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300',
   pollution: 'bg-purple-100 text-purple-700 ring-1 ring-purple-200 dark:bg-purple-950/50 dark:text-purple-300',
   big: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
   small: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
@@ -136,7 +137,7 @@ const FOCUS_KIND_BADGE: Record<string, string> = {
   low: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
 };
 
-const FOCUS_KIND_ORDER = ['colorful', 'shiny', 'pollution', 'big', 'small', 'high', 'low'] as const;
+const FOCUS_KIND_ORDER = ['colorful', 'shiny', 'exotic', 'pollution', 'big', 'small', 'high', 'low'] as const;
 
 /** 是否为高价值焦点精灵：命中蹲守目标 / 强提醒 / 稀有或变异 / 体型 / 声音牌。 */
 export function isFocusNearbyRow(row: RetainedEntry, isTarget = false): boolean {
