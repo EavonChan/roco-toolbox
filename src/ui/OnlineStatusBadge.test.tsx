@@ -29,7 +29,7 @@ describe('OnlineStatusBadge', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  test('默认只展示「查在线（5分）」按钮不自动发请求，点击后实时查询成功显示状态与扣分提示', async () => {
+  test('默认只展示「查在线 · 5 积分」按钮不自动发请求，点击后实时查询成功显示「● 状态 · 时间」与扣分提示', async () => {
     const now = Date.now();
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
@@ -56,11 +56,13 @@ describe('OnlineStatusBadge', () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     const btn = screen.getByTestId('online-status-badge-btn');
-    expect(btn.textContent).toContain('查在线（5分）');
+    expect(btn.textContent).toContain('查在线 · 5 积分');
 
     fireEvent.click(btn);
     await waitFor(() => {
-      expect(screen.getByTestId('online-status-badge-result').textContent).toContain('对战中');
+      const result = screen.getByTestId('online-status-badge-result').textContent ?? '';
+      expect(result).toContain('●');
+      expect(result).toContain('对战中 · ');
     });
     expect(screen.getByTestId('online-status-badge-notice').textContent).toContain('已扣 5 积分');
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -91,7 +93,7 @@ describe('OnlineStatusBadge', () => {
     fireEvent.click(screen.getByTestId('online-status-badge-btn'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('online-status-badge-result').textContent).toContain('离线 · 2分钟前');
+      expect(screen.getByTestId('online-status-badge-result').textContent).toContain('● 离线 · 2分钟前');
     });
     expect(screen.getByTestId('online-status-badge-notice').textContent).toBe('命中缓存，本次免费');
   });

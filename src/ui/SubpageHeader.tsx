@@ -24,7 +24,8 @@ export function SubpageHeader({
     <header
       data-mat="appbar"
       data-testid={testId}
-      className="sticky top-0 z-30 border-b border-line-soft bg-surface/95 backdrop-blur-md"
+      // 独立二级页不再盖住「小布助手」通栏：返回栏吸附在 47px 通栏正下方。
+      className="sticky top-[47px] z-30 border-b border-line-soft bg-surface/95 backdrop-blur-md"
     >
       <div className={`mx-auto flex ${maxWidthClass} items-center gap-2 px-3 py-1.5`}>
         <button

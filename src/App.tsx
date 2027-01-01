@@ -273,8 +273,9 @@ export default function App() {
   // 「附近」与「家园」不再是独立页签：由首页进入，顶栏高亮算作「首页」。
   const activeTab =
     navigation.page === 'nearby' || navigation.page === 'home' ? 'profile' : navigation.page;
-  // 方案 A：一级 4 主页保留「小布助手」通栏 + 4 主 Tab；所有二级小功能页隐藏外层通栏与 TabNav，
-  // 独立全屏呈现，并统一接入全局返回栈（侧滑 / 安卓返回先回首页，不直接退出应用）。
+  // 6+4（2027-01-01）：只有 4 个扩展玩法（珍稀日历 / 精灵赐福 / 附近奇遇 / 家园记录）
+  // 走独立二级页壳——保留「小布助手」最顶部一行，只隐藏 4 个主 Tab；
+  // 6 个核心常用都在原页内跳转（见 navigation.ts）。
   const inSubpage = isSubpageNavigation(navigation);
   const [rareCalendarOpen, setRareCalendarOpen] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('rare-calendar-open'),
@@ -288,7 +289,6 @@ export default function App() {
     observer.observe(root, { attributes: true, attributeFilter: ['class'] });
     return () => observer.disconnect();
   }, []);
-  const hideAppChrome = inSubpage || rareCalendarOpen;
   useBackStackEntry(
     inSubpage,
     () => navigate({ type: 'open-profile', section: 'data' }),
@@ -441,16 +441,17 @@ export default function App() {
   }, [navigation, loaded, navigate]);
 
   const collection = navigation.collection;
-  const standaloneGroupsView = navigation.eggStockFromProfile
-    ? 'egg-stock'
-    : navigation.blessingFromProfile
-      ? 'blessing'
-      : undefined;
+  // 我的蛋仓是换蛋页的页内子视图（不再 standalone），只有精灵赐福是独立二级页。
+  const standaloneGroupsView = navigation.blessingFromProfile ? 'blessing' : undefined;
   return (
     <>
-      {/* 顶部标签常显：仅在一级 4 主页保留「小布助手」通栏 + 4 主 Tab，二级全屏页隐藏（方案 A）。 */}
-      {hideAppChrome ? null : (
-        <div ref={headerRef} className="sticky top-0 z-50 bg-white" data-testid="app-chrome">
+      {/* 顶部常显「小布助手」一行；4 个扩展玩法二级页只隐藏 4 主 Tab（6+4，2027-01-01）。 */}
+      {rareCalendarOpen ? null : (
+        <div
+          ref={headerRef}
+          className="sticky top-0 z-50 bg-white"
+          data-testid={inSubpage ? 'app-topbar' : 'app-chrome'}
+        >
           <header data-mat="appbar" className="flex items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2">
             <h1 className="roco-text-shimmer text-base font-semibold text-slate-900">小布助手</h1>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -479,7 +480,9 @@ export default function App() {
               </button>
             </div>
           </header>
-          <TabNav active={activeTab} onChange={(page) => navigate({ type: 'tab', page })} />
+          {inSubpage ? null : (
+            <TabNav active={activeTab} onChange={(page) => navigate({ type: 'tab', page })} />
+          )}
         </div>
       )}
       <SnapshotRefreshNotice error={refreshError} refreshedAt={refreshedAt} />

@@ -29,9 +29,9 @@ function formatCheckedAgo(checkedAt: number, now = Date.now()): string {
 /**
  * 付费查游戏在线状态通用组件（2027-01-01）。
  *
- * - 绝不自动发请求；只有用户主动点击「查在线（5分）」才调用后端；
+ * - 绝不自动发请求；只有用户主动点击「查在线 · 5 积分」才调用后端；
  * - 命中本地/全站 10 分钟共享缓存时直接展示状态且免费；
- * - 实时查成功展示在线/对战中/离线 + 相对时间，并轻提示「已扣 5 积分」；
+ * - 实时查成功展示「● 在线 · N 分钟前」/「● 离线 · N 分钟前」，并轻提示「已扣 5 积分」；
  * - 上游失败、余额不足或未登录均给清晰提示（0 扣分）。
  */
 export function OnlineStatusBadge({
@@ -89,26 +89,33 @@ export function OnlineStatusBadge({
     }
   };
 
+  // 2027-01-01：不再只靠一个小灰点，按钮与结果都带完整文字，紧凑位也保证可读。
   const sizeClass = compact
-    ? 'min-h-6 px-2 py-0.5 text-[10.5px]'
-    : 'min-h-7 px-2.5 py-0.5 text-[11px]';
+    ? 'min-h-7 px-2.5 py-1 text-[11px]'
+    : 'min-h-8 px-3 py-1 text-[12px]';
 
   return (
     <span
-      className={`inline-flex flex-wrap items-center gap-1.5 align-middle ${className}`.trim()}
+      className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle ${className}`.trim()}
       data-testid={testId}
       data-uid={normalizedUid}
     >
       {status ? (
         <span
-          className={`inline-flex items-center gap-1 rounded-full border font-medium ${sizeClass} ${
+          className={`inline-flex items-center gap-1.5 rounded-full border font-semibold ${sizeClass} ${
             status.online
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
               : 'border-slate-200 bg-slate-100 text-slate-600'
           }`}
           data-testid={`${testId}-result`}
         >
-          <span aria-hidden="true">{status.online ? '🟢' : '⚫'}</span>
+          <span
+            aria-hidden="true"
+            className={`text-[13px] leading-none ${status.online ? 'text-emerald-500' : 'text-slate-400'}`}
+          >
+            ●
+          </span>
+          {' '}
           <span>
             {status.online ? (status.statusText || '在线') : '离线'}
             {' · '}
@@ -121,14 +128,14 @@ export function OnlineStatusBadge({
           disabled={loading}
           onClick={() => void handleQuery()}
           data-testid={`${testId}-btn`}
-          className={`inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/70 font-semibold text-emerald-700 transition hover:bg-emerald-100/80 active:scale-[0.98] disabled:opacity-50 ${sizeClass}`}
+          className={`inline-flex items-center justify-center gap-1 rounded-full border border-emerald-600 bg-emerald-600 font-bold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60 ${sizeClass}`}
         >
-          {loading ? '查询中…' : `查在线（${ONLINE_STATUS_COST}分）`}
+          {loading ? '查询中…' : `查在线 · ${ONLINE_STATUS_COST} 积分`}
         </button>
       )}
       {notice ? (
         <span
-          className="text-[10.5px] font-medium text-emerald-700"
+          className="text-[11px] font-medium text-emerald-700"
           role="status"
           data-testid={`${testId}-notice`}
         >
@@ -137,7 +144,7 @@ export function OnlineStatusBadge({
       ) : null}
       {error ? (
         <span
-          className="text-[10.5px] font-medium text-rose-600"
+          className="text-[11px] font-medium text-rose-600"
           role="alert"
           data-testid={`${testId}-error`}
         >

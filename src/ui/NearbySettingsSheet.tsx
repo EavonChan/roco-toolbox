@@ -282,7 +282,7 @@ function NearbySettingsSheetContent({
           {/* 品相条件 */}
           <div className="space-y-2.5 border-t border-line-soft pt-3" data-testid="battle-target-editor">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-body font-medium text-ink-strong">品相条件</h4>
+              <h4 className="text-body font-medium text-ink-strong">命中条件</h4>
               {battleSet ? (
                 <button
                   type="button"

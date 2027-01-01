@@ -306,7 +306,7 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
     <section className="space-y-2.5" data-testid="blessing-pane">
       <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-line bg-surface px-3 py-2.5 shadow-card" data-testid="blessing-rules">
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-extrabold text-ink-strong">精灵赐福</h3>
+          <h3 className="text-sm font-extrabold text-ink-strong">玩法说明</h3>
           <p className="mt-0.5 truncate text-[11px] text-ink-soft">
             复制性格 / 三维 / 特长 · 异色 3 项坠 / 普通 1 项坠
           </p>
@@ -317,7 +317,7 @@ export function BlessingPane({ me, snapshots }: BlessingPaneProps) {
           data-testid="blessing-rules-open"
           className="min-h-8 shrink-0 rounded-full border border-line bg-surface-sunken px-3 text-[11px] font-bold text-ink-strong active:opacity-80"
         >
-          玩法说明
+          查看规则
         </button>
       </div>
 

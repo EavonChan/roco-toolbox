@@ -8,6 +8,10 @@ import { registerLiveTick } from '../collector/useCaptureProgress';
 import { useNearbyFilter } from './nearbyFilterStore';
 import { useNearbyTargets } from './nearbyTargetStore';
 import { hasNearbyOverlayShell, pushNearbyOverlayToShell } from './overlayBridge';
+import {
+  readOverlayAppearance,
+  subscribeOverlayAppearance,
+} from './overlayAppearance';
 import { resolveOverlayPanels } from './overlayMode';
 import { buildNearbyOverlayPayload, mergeOverlayFields, type NearbyOverlayPayload } from './overlayPayload';
 import { useNearbyOverlayPanelsManual } from './overlayPanels';
@@ -73,6 +77,10 @@ export function useNearbyOverlayPush(): void {
   const filter = useNearbyFilter();
   const target = useBattleTarget();
   const targets = useNearbyTargets();
+  // 外观（主题/透明度/大小）变了也要立即重推并绕过内容判重；否则只改设置时
+  // 旧壳还停在上一帧外观（2027-01-01 验收：悬浮窗外观实际没有生效）。
+  const [appearance, setAppearance] = useState(readOverlayAppearance);
+  useEffect(() => subscribeOverlayAppearance(() => setAppearance(readOverlayAppearance())), []);
   /** 读一次采集状态（安卓壳保底心跳 / 强制补推用）。 */
   const readState = useRef<(() => void) | null>(null);
   /** 安卓壳的保底心跳：读一次 + 推一次（`window.__rocoOverlayTick` 的实现）。 */
@@ -209,6 +217,7 @@ export function useNearbyOverlayPush(): void {
         visible, configNonce.current, merged.paused, merged.pets, merged.mapPets, merged.self,
         merged.scene, merged.total, merged.matched, merged.alertTotal, merged.rareTotal,
         battleSig, alertTone,
+        appearance,
       ]);
       if (fields === lastPayloadSignature.current) return;
       lastPayloadSignature.current = fields;
@@ -252,7 +261,7 @@ export function useNearbyOverlayPush(): void {
       }
     }
     push(true);
-  }, [supported, capturing, paused, snapshot, focus, manualPanels, filter, target, targets]);
+  }, [supported, capturing, paused, snapshot, focus, manualPanels, filter, target, targets, appearance]);
 
   // 页面卸载 / 重载兜底收起，避免壳停在最后一帧
   useEffect(() => {

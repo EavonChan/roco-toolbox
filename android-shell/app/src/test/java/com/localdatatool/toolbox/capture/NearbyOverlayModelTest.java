@@ -400,6 +400,8 @@ public class NearbyOverlayModelTest {
             .put("level", 42)
             .put("gender", "母")
             .put("nature", "大胆")
+            .put("heightM", 1.8)
+            .put("weightKg", 82.0)
             .put("heightPct", 98.76)
             .put("weightPct", 99.12)
             .put("voiceDb", -13)
@@ -500,6 +502,8 @@ public class NearbyOverlayModelTest {
             .put("level", 42)
             .put("gender", "母")
             .put("nature", "大胆")
+            .put("heightM", 1.8)
+            .put("weightKg", 82.0)
             .put("heightPct", 98.76)
             .put("weightPct", 99.12)
             .put("voiceDb", -13)
@@ -522,6 +526,11 @@ public class NearbyOverlayModelTest {
         // 核心区②：性格 / 高重% / 声音 dB 三个值
         assertEquals("大胆", NearbyOverlayModel.battleNatureText(battle));
         assertEquals("高98.7%\n重99.1%", NearbyOverlayModel.battleBodyLines(battle));
+        // HUD v4：先数值后百分比；百分比照旧一位小数截断。
+        assertEquals("1.8m (98.7%)", NearbyOverlayModel.battleHeightValue(battle));
+        assertEquals("82kg (99.1%)", NearbyOverlayModel.battleWeightValue(battle));
+        assertEquals("物攻↑", NearbyOverlayModel.battleNaturePlus(battle));
+        assertEquals("物防↓", NearbyOverlayModel.battleNatureMinus(battle));
         assertEquals("-13 dB", NearbyOverlayModel.battleVoiceValueText(battle.voiceDb));
         assertEquals("+100 dB", NearbyOverlayModel.battleVoiceValueText(100.0));
         assertEquals("0 dB", NearbyOverlayModel.battleVoiceValueText(0.0));
@@ -548,6 +557,10 @@ public class NearbyOverlayModelTest {
         assertEquals("pollution", badges.get(0).tone);
         assertEquals("—", NearbyOverlayModel.battleNatureText(battle));
         assertEquals("高—\n重—", NearbyOverlayModel.battleBodyLines(battle));
+        assertEquals("—", NearbyOverlayModel.battleHeightValue(battle));
+        assertEquals("—", NearbyOverlayModel.battleWeightValue(battle));
+        assertEquals("", NearbyOverlayModel.battleNaturePlus(battle));
+        assertEquals("", NearbyOverlayModel.battleNatureMinus(battle));
         assertEquals("—", NearbyOverlayModel.battleVoiceValueText(battle.voiceDb));
     }
 

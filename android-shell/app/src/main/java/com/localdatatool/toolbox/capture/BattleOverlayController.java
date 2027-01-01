@@ -110,7 +110,7 @@ public final class BattleOverlayController {
     private int activeRingColor = COLOR_RING_GREEN;
     private WindowManager.LayoutParams orbParams;
     private LinearLayout card;
-    private GradientDrawable cardBackground;
+    private HudBackdropDrawable cardBackground;
     private BattleHudView cardHud;
     private WindowManager.LayoutParams cardParams;
     private JSONObject lastPayload;
@@ -453,10 +453,8 @@ public final class BattleOverlayController {
         boolean hit = lastPayload != null && lastPayload.optBoolean("hit", false);
         LinearLayout layout = new LinearLayout(activity);
         layout.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(COLOR_CARD_BG);
-        background.setCornerRadius(dpF(14));
-        background.setStroke(dp(1), COLOR_CARD_STROKE);
+        HudBackdropDrawable background = new HudBackdropDrawable(
+            dpF(14), dpF(14), dpF(1), COLOR_CARD_STROKE);
         cardBackground = background;
         layout.setBackground(background);
         layout.setPadding(dp(12), dp(10), dp(12), dp(12));
