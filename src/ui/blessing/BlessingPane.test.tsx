@@ -179,19 +179,34 @@ describe('精灵赐福', () => {
   test('筛选：性格、特长、精灵输入框（模糊搜索、头像区分异色/原色、不写「异色头像」）', async () => {
     await renderPane();
 
-    // 性格筛选
-    fireEvent.change(screen.getByTestId('blessing-filter-nature'), { target: { value: '固执' } });
+    // 旧的原生下拉已全部替换成可展开面板
+    expect(within(screen.getByTestId('blessing-filters')).queryByRole('combobox')).toBeNull();
+
+    // 性格筛选：点瓦片展开背包同款 NatureFilterPanel，多选点选
+    fireEvent.click(screen.getByTestId('blessing-filter-nature'));
+    expect(screen.getByTestId('blessing-nature-panel')).toBeTruthy();
+    expect(screen.getByTestId('blessing-nature-groups')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:固执'));
     expect(screen.queryByTestId('blessing-item-b1')).toBeNull();
     expect(screen.getByTestId('blessing-item-b2')).toBeTruthy();
     expect(screen.getByTestId('blessing-item-b3')).toBeTruthy();
     fireEvent.click(screen.getByTestId('blessing-filter-clear'));
 
-    // 特长筛选
-    fireEvent.change(screen.getByTestId('blessing-filter-speciality'), { target: { value: '疾行' } });
+    // 特长筛选：完整 10 个目录固定显示，点「疾行」只留疾行，再点取消；点「无特长」只留无特长
+    fireEvent.click(screen.getByTestId('blessing-filter-speciality'));
+    const specPanel = screen.getByTestId('blessing-speciality-panel');
+    for (const name of ['同乘', '疾行', '奇袭', '灵巧', '无畏', '亲密', '家里蹲', '爱分享', '热心教', '慈悲为怀']) {
+      expect(within(specPanel).getByTestId(`filter-opt-blessing-speciality-${name}`)).toHaveTextContent(name);
+    }
+    expect(within(specPanel).getByTestId('filter-opt-blessing-speciality-__none__')).toBeTruthy();
+    fireEvent.click(within(specPanel).getByTestId('filter-opt-blessing-speciality-疾行'));
     expect(screen.getByTestId('blessing-item-b2')).toBeTruthy();
     expect(screen.queryByTestId('blessing-item-b1')).toBeNull();
-    fireEvent.change(screen.getByTestId('blessing-filter-speciality'), { target: { value: '__none__' } });
+    fireEvent.click(within(specPanel).getByTestId('filter-opt-blessing-speciality-疾行'));
+    expect(screen.getByTestId('blessing-item-b1')).toBeTruthy();
+    fireEvent.click(within(specPanel).getByTestId('filter-opt-blessing-speciality-__none__'));
     expect(screen.getByTestId('blessing-item-b3')).toBeTruthy();
+    expect(screen.queryByTestId('blessing-item-b1')).toBeNull();
     expect(screen.queryByTestId('blessing-item-b2')).toBeNull();
     fireEvent.click(screen.getByTestId('blessing-filter-clear'));
 
@@ -240,7 +255,8 @@ describe('精灵赐福', () => {
     // 选中 月牙雪熊（异色）+ 性格固执 → 无结果
     fireEvent.change(input, { target: { value: '月牙' } });
     fireEvent.click(within(screen.getByTestId('blessing-species-suggestions')).getByTestId('blessing-species-suggestion-3457:s'));
-    fireEvent.change(screen.getByTestId('blessing-filter-nature'), { target: { value: '固执' } });
+    fireEvent.click(screen.getByTestId('blessing-filter-nature'));
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:固执'));
     expect(screen.getByTestId('blessing-no-match')).toBeTruthy();
   });
 
@@ -320,18 +336,27 @@ describe('精灵赐福', () => {
     expect(within(sheet).queryByTestId(`blessing-publish-pet-${amytKey}`)).toBeNull();
     fireEvent.click(within(sheet).getByTestId('blessing-publish-tab-all'));
 
+    // 发布弹层同样改为内联多选面板（没有原生 select）
+    expect(within(sheet).queryByRole('combobox')).toBeNull();
     // 特长筛选：同乘 → 只有月牙雪熊；再叠性格调皮 → 无结果；换特长无畏 → 阿米亚特
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '同乘' } });
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-filter-speciality'));
+    fireEvent.click(within(within(sheet).getByTestId('blessing-publish-speciality-panel')).getByTestId('filter-opt-blessing-publish-speciality-同乘'));
     expect(within(sheet).queryByTestId(`blessing-publish-pet-${bearKey}`)).toBeTruthy();
     expect(within(sheet).queryByTestId(`blessing-publish-pet-${amytKey}`)).toBeNull();
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-nature'), { target: { value: '调皮' } });
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-filter-nature'));
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-nature-show-all-toggle'));
+    fireEvent.click(within(within(sheet).getByTestId('blessing-publish-nature-panel')).getByTestId('blessing-publish-filter-opt-nature-nature:调皮'));
     expect(within(sheet).getByTestId('blessing-publish-no-match')).toBeTruthy();
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '无畏' } });
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-filter-speciality'));
+    fireEvent.click(within(within(sheet).getByTestId('blessing-publish-speciality-panel')).getByTestId('filter-opt-blessing-publish-speciality-同乘'));
+    fireEvent.click(within(within(sheet).getByTestId('blessing-publish-speciality-panel')).getByTestId('filter-opt-blessing-publish-speciality-无畏'));
     expect(within(sheet).queryByTestId(`blessing-publish-pet-${amytKey}`)).toBeTruthy();
     expect(within(sheet).queryByTestId(`blessing-publish-pet-${bearKey}`)).toBeNull();
     // 清空筛选
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '' } });
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-nature'), { target: { value: '' } });
+    fireEvent.click(within(sheet).getByTestId('filter-clear-blessing-publish-speciality'));
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-filter-nature'));
+    fireEvent.click(within(within(sheet).getByTestId('blessing-publish-nature-panel')).getByTestId('blessing-publish-filter-clear-nature'));
+    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('2');
 
     // 搜索并选一只月牙雪熊
     fireEvent.change(within(sheet).getByTestId('blessing-publish-search'), { target: { value: '月牙雪熊' } });
@@ -419,15 +444,21 @@ describe('精灵赐福', () => {
     expect(within(sheet).getByTestId('blessing-publish-selected-count')).toHaveTextContent('0');
 
     // 仅看带特长 → 2 只；无特长 → 1 只（异色可爱猿）
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '__has__' } });
+    fireEvent.click(within(sheet).getByTestId('blessing-publish-filter-speciality'));
+    const pubSpec = () => within(within(sheet).getByTestId('blessing-publish-speciality-panel'));
+    fireEvent.click(pubSpec().getByTestId('filter-opt-blessing-publish-speciality-__has__'));
     expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('2');
     expect(within(sheet).getByTestId('blessing-publish-count')).toHaveTextContent('可选共 3 只');
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '__none__' } });
+    // 多选：仅看带特长 + 无特长 = 并集 3 只；取消「仅看带特长」后只剩无特长 1 只
+    fireEvent.click(pubSpec().getByTestId('filter-opt-blessing-publish-speciality-__none__'));
+    expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('3');
+    fireEvent.click(pubSpec().getByTestId('filter-opt-blessing-publish-speciality-__has__'));
     expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('1');
     expect(within(sheet).getByTestId('blessing-publish-pet-哈基米:capture_7033299_12')).toHaveTextContent('可爱猿');
 
     // 按特长筛选「同乘」→ 待选 1 只
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '同乘' } });
+    fireEvent.click(pubSpec().getByTestId('filter-opt-blessing-publish-speciality-__none__'));
+    fireEvent.click(pubSpec().getByTestId('filter-opt-blessing-publish-speciality-同乘'));
     expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('1');
     expect(within(sheet).getByTestId('blessing-publish-select-all')).toHaveTextContent('全选当前筛选（1）');
 
@@ -437,7 +468,7 @@ describe('精灵赐福', () => {
     expect(screen.getByTestId('blessing-publish-next')).toHaveTextContent('下一步：核对性格（1）');
 
     // 换成搜索「阿米」并全选：累加选中第 2 只
-    fireEvent.change(within(sheet).getByTestId('blessing-publish-filter-speciality'), { target: { value: '' } });
+    fireEvent.click(pubSpec().getByTestId('filter-clear-blessing-publish-speciality'));
     fireEvent.change(within(sheet).getByTestId('blessing-publish-search'), { target: { value: '阿米' } });
     expect(within(sheet).getByTestId('blessing-publish-filtered-count')).toHaveTextContent('1');
     fireEvent.click(within(sheet).getByTestId('blessing-publish-select-all'));
