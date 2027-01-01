@@ -264,7 +264,7 @@ describe('useNearbyOverlayPush（应用级悬浮面板推送）', () => {
     // 仅遇敌变化（S6 守卫 1660 奇妙的记忆 = 奇异，负分贝 -13，命中战斗目标）→ 必须立即重推
     act(() => {
       setBattleTarget({
-        natures: ['大胆'], genders: [], voiceBands: [], bodySizes: [], match: 'any',
+        natures: ['大胆'], gender: '', voices: [], bodies: [], mode: 'any',
       });
       writeNearbySnapshot({
         ...quietSnapshot,
