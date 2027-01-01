@@ -4,7 +4,7 @@ import { toggleRareAlert, useRareAlert } from '../collector/rareAlertStore';
 import { isBattleTargetEmpty, useBattleTarget } from '../collector/battleTargetStore';
 import { useCaptureFocus } from '../collector/captureFocusStore';
 import { isDesktopShell } from '../collector/nativeCollector';
-import { isLastEnabledNearbyOverlayPanel, setNearbyOverlayPanel, useNearbyOverlayPanelsManual } from '../nearby/overlayPanels';
+import { isLastEnabledNearbyOverlayPanel, setNearbyOverlayPanels, useNearbyOverlayPanelsManual } from '../nearby/overlayPanels';
 import { resolveDesktopOverlayPanels, resolveOverlayPanels } from '../nearby/overlayMode';
 import { useNearbyTargets } from '../nearby/nearbyTargetStore';
 import { hasNearbyOverlayShell } from '../nearby/overlayBridge';
@@ -169,7 +169,10 @@ export function NearbyAlertCard({
                       aria-pressed={on}
                       disabled={locked}
                       data-testid={`nearby-alert-panel-${key}`}
-                      onClick={() => setNearbyOverlayPanel(key, !on)}
+                      onClick={() => {
+                        const next = { ...panels, [key]: !on };
+                        if (next.battle || next.nearby) setNearbyOverlayPanels(next);
+                      }}
                       className={`min-h-8 rounded-full border px-2.5 text-caption font-medium ${
                         on ? 'border-accent-line bg-accent-soft text-accent-strong' : 'border-line text-ink-muted'
                       } disabled:opacity-60`}

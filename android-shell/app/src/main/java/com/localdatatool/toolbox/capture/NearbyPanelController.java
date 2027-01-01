@@ -3,11 +3,8 @@ package com.localdatatool.toolbox.capture;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -19,7 +16,6 @@ import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
-import android.text.style.ReplacementSpan;
 import android.text.style.StyleSpan;
 import android.util.Log;
 import android.util.TypedValue;
@@ -45,8 +41,6 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 「附近」悬浮面板（2026-11-08）。
@@ -101,11 +95,9 @@ public final class NearbyPanelController {
     private WindowManager.LayoutParams panelParams;
     private int measuredPanelHeight;
     private LinearLayout hitBox;
-    private TextView hitBadgeView;
+    /** 战斗区 HUD v3：轻量顶栏 + 徽章带 + 3 列数据卡（与兜底卡共用 BattleHudView）。 */
+    private BattleHudView hitHud;
     private View hitDivider;
-    private TextView hitRow1;
-    private TextView hitRow2;
-    private TextView hitEmpty;
     private LinearLayout nearbyBox;
     private LinearLayout titleRow;
     private TextView titleText;
@@ -472,11 +464,8 @@ public final class NearbyPanelController {
         panelParams = null;
         measuredPanelHeight = 0;
         hitBox = null;
-        hitBadgeView = null;
+        hitHud = null;
         hitDivider = null;
-        hitRow1 = null;
-        hitRow2 = null;
-        hitEmpty = null;
         nearbyBox = null;
         titleRow = null;
         titleText = null;
@@ -580,66 +569,12 @@ public final class NearbyPanelController {
     private LinearLayout buildHitBox(PanelTheme theme) {
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(10), dp(8), dp(10), dp(9));
+        box.setPadding(dp(10), dp(8), dp(10), dp(10));
         box.setBackground(hitBackground(theme, true));
-
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text(NearbyOverlayModel.HIT_TITLE, 11, theme.muted);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        header.addView(title, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView badge = text("命中目标", 10, Color.WHITE);
-        badge.setTypeface(Typeface.DEFAULT_BOLD);
-        badge.setPadding(dp(6), dp(2), dp(6), dp(2));
-        GradientDrawable badgeBg = new GradientDrawable();
-        badgeBg.setColor(0xFF10B981);
-        badgeBg.setCornerRadius(dpF(5));
-        badge.setBackground(badgeBg);
-        badge.setVisibility(View.GONE);
-        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        badgeParams.leftMargin = dp(6);
-        hitBadgeView = badge;
-        header.addView(badge, badgeParams);
-
-        box.addView(header, new LinearLayout.LayoutParams(
+        hitHud = new BattleHudView(activity);
+        box.addView(hitHud, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        hitRow1 = chipRow(theme, 12f);
-        hitRow2 = chipRow(theme, 11f);
-        box.addView(hitRow1, chipRowParams(5));
-        box.addView(hitRow2, chipRowParams(3));
-
-        hitEmpty = text(NearbyOverlayModel.HIT_EMPTY_TEXT, 11f, theme.muted);
-        hitEmpty.setLineSpacing(dpF(2), 1f);
-        LinearLayout.LayoutParams emptyParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        emptyParams.topMargin = dp(4);
-        box.addView(hitEmpty, emptyParams);
         return box;
-    }
-
-    /** 自适应多行芯片容器：取消单行与省略号限制，加足上下留白防止 ChipSpan 被裁半截。 */
-    private TextView chipRow(PanelTheme theme, float textSizeSp) {
-        TextView view = new TextView(activity);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp);
-        view.setTextColor(theme.chipText);
-        view.setIncludeFontPadding(false);
-        view.setLineSpacing(dpF(5), 1f);
-        view.setPadding(0, dp(2), 0, dp(3));
-        return view;
-    }
-
-    private LinearLayout.LayoutParams chipRowParams(int topMarginDp) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(topMarginDp);
-        return params;
     }
 
     private LinearLayout buildTitleRow(PanelTheme theme) {
@@ -810,11 +745,6 @@ public final class NearbyPanelController {
         lastNearestM = model.nearestM;
         PanelTheme theme = theme();
         boolean showBattle = model.battle;
-        boolean hasBattleJsonFields = hasHitFields();
-        List<NearbyOverlayModel.BattleField> fallbackBattleFields =
-            hasBattleJsonFields ? null : NearbyOverlayModel.battleFields(model.battleData);
-        boolean hasHit = hasBattleJsonFields
-            || (fallbackBattleFields != null && !fallbackBattleFields.isEmpty());
         boolean isBattleHit = (battlePayload != null && battlePayload.optBoolean("hit", false))
             || (model.battleData != null && model.battleData.hitTarget);
         lastBattleHit = isBattleHit;
@@ -831,29 +761,18 @@ public final class NearbyPanelController {
         panel.setBackground(panelBackground);
         hitBox.setBackground(hitBackground(theme, showNearby));
 
-        // ── 命中区（自适应高度，零截断） ─────────────────
+        // ── 战斗区 HUD v3：轻量顶栏 + 徽章带 + 3 列数据卡（空态单行） ──
         hitBox.setVisibility(showBattle ? View.VISIBLE : View.GONE);
         hitDivider.setVisibility(showBattle && showNearby ? View.VISIBLE : View.GONE);
         if (showBattle) {
-            if (hitBadgeView != null) {
-                hitBadgeView.setVisibility(isBattleHit ? View.VISIBLE : View.GONE);
+            // 优先用随附近一起推来的结构化 battle（含 kinds / mutation / hitTarget）；
+            // 旧网页只推过 updateBattleOverlay 的 fields 时转成同一结构，不丢旧壳兼容。
+            NearbyOverlayModel.Battle battle = model.battleData;
+            if (battle == null && hasHitFields()) {
+                battle = NearbyOverlayModel.fromLegacyFields(
+                    battlePayload.optJSONArray("fields"), battlePayload.optBoolean("hit", false));
             }
-            hitEmpty.setVisibility(hasHit ? View.GONE : View.VISIBLE);
-            if (hasHit) {
-                CharSequence row1Text = hasBattleJsonFields
-                    ? buildChips(theme, battlePayload.optJSONArray("fields"), 1)
-                    : buildChipsFromModel(theme, fallbackBattleFields, 1);
-                CharSequence row2Text = hasBattleJsonFields
-                    ? buildChips(theme, battlePayload.optJSONArray("fields"), 2)
-                    : buildChipsFromModel(theme, fallbackBattleFields, 2);
-                hitRow1.setText(row1Text);
-                hitRow2.setText(row2Text);
-                hitRow1.setVisibility(row1Text.length() == 0 ? View.GONE : View.VISIBLE);
-                hitRow2.setVisibility(row2Text.length() == 0 ? View.GONE : View.VISIBLE);
-            } else {
-                hitRow1.setVisibility(View.GONE);
-                hitRow2.setVisibility(View.GONE);
-            }
+            if (hitHud != null) hitHud.bind(battle, isBattleHit);
         }
 
         // ── 附近区（标题行 + 地图 / 列表 + 脚注） ─────────
@@ -1046,104 +965,6 @@ public final class NearbyPanelController {
         box.setLayoutParams(new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return box;
-    }
-
-    private CharSequence buildChips(PanelTheme theme, JSONArray fields, int row) {
-        SpannableStringBuilder builder = new SpannableStringBuilder();
-        if (fields != null) {
-            for (int index = 0; index < fields.length(); index++) {
-                JSONObject field = fields.optJSONObject(index);
-                if (field == null) continue;
-                if (field.optInt("row", 1) != row) continue;
-                String value = field.optString("text", "");
-                if (value.isEmpty()) continue;
-                boolean primary = field.optBoolean("primary", false);
-                boolean hot = field.optBoolean("hot", false);
-                String tone = field.optString("tone", "");
-                appendStyledChip(builder, theme, value, primary, hot, tone);
-            }
-        }
-        return builder;
-    }
-
-    private CharSequence buildChipsFromModel(
-            PanelTheme theme, List<NearbyOverlayModel.BattleField> fields, int row) {
-        SpannableStringBuilder builder = new SpannableStringBuilder();
-        if (fields != null) {
-            for (NearbyOverlayModel.BattleField field : fields) {
-                if (field.row != row || field.text.isEmpty()) continue;
-                appendStyledChip(builder, theme, field.text, field.primary, field.hot, field.tone);
-            }
-        }
-        return builder;
-    }
-
-    private void appendStyledChip(
-            SpannableStringBuilder builder, PanelTheme theme,
-            String value, boolean primary, boolean hot, String tone) {
-        int background;
-        int foreground;
-        boolean bold = primary || hot;
-        if (primary) {
-            background = theme.chipPrimaryBg;
-            foreground = theme.chipPrimaryText;
-        } else if ("shiny".equals(tone)) {
-            background = 0xE6D97706;
-            foreground = Color.WHITE;
-            bold = true;
-        } else if ("exotic".equals(tone)) {
-            background = 0xE6DB2777;
-            foreground = Color.WHITE;
-            bold = true;
-        } else if ("pollution".equals(tone)) {
-            background = 0xE69333EA;
-            foreground = Color.WHITE;
-            bold = true;
-        } else if ("colorful".equals(tone)) {
-            background = 0xE60891B2;
-            foreground = Color.WHITE;
-            bold = true;
-        } else if ("body".equals(tone)) {
-            background = 0xE6EA580C;
-            foreground = Color.WHITE;
-            bold = true;
-        } else if ("voice".equals(tone)) {
-            background = 0xE62563EB;
-            foreground = Color.WHITE;
-            bold = true;
-        } else if ("hit".equals(tone)) {
-            background = 0xFF10B981;
-            foreground = Color.WHITE;
-            bold = true;
-        } else if ("muted".equals(tone)) {
-            background = theme.chipMutedBg;
-            foreground = theme.chipMutedText;
-            bold = false;
-        } else if (hot) {
-            background = theme.chipHotBg;
-            foreground = theme.chipHotText;
-        } else {
-            background = theme.chipBg;
-            foreground = theme.chipText;
-        }
-        appendChip(builder, value, background, foreground, bold);
-    }
-
-    private void appendChip(
-            SpannableStringBuilder builder, String value, int background, int foreground, boolean bold) {
-        if (builder.length() > 0) {
-            int gapStart = builder.length();
-            builder.append(' ');
-            builder.setSpan(new GapSpan(dp(4)), gapStart, gapStart + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        int start = builder.length();
-        builder.append(value);
-        int end = builder.length();
-        if (bold) {
-            builder.setSpan(new StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        builder.setSpan(new ChipSpan(background, foreground, dpF(5), dp(5), dp(2)),
-            start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private boolean hasHitFields() {
@@ -1483,74 +1304,4 @@ public final class NearbyPanelController {
         }
     }
 
-    /** 芯片间距用的空隙：占一个空格位置，但不画任何东西，宽度由调用方算好。 */
-    private static final class GapSpan extends ReplacementSpan {
-
-        private final int width;
-
-        GapSpan(int width) {
-            this.width = width;
-        }
-
-        @Override
-        public int getSize(Paint base, CharSequence text, int start, int end, Paint.FontMetricsInt metrics) {
-            return width;
-        }
-
-        @Override
-        public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
-                         int top, int y, int bottom, Paint base) {
-            // 只有宽度，没有内容
-        }
-    }
-
-    /**
-     * 圆角标签背景：与 PC 小窗的 chip 一致，垂直方向按字体基线对称扩展。
-     */
-    private static final class ChipSpan extends ReplacementSpan {
-
-        private final int background;
-        private final int foreground;
-        private final float radius;
-        private final int paddingHorizontal;
-        private final int paddingVertical;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        ChipSpan(int background, int foreground, float radius, int paddingHorizontal, int paddingVertical) {
-            this.background = background;
-            this.foreground = foreground;
-            this.radius = radius;
-            this.paddingHorizontal = paddingHorizontal;
-            this.paddingVertical = paddingVertical;
-        }
-
-        @Override
-        public int getSize(Paint base, CharSequence text, int start, int end, Paint.FontMetricsInt metrics) {
-            if (metrics != null) {
-                Paint.FontMetricsInt font = base.getFontMetricsInt();
-                metrics.ascent = font.ascent - paddingVertical;
-                metrics.descent = font.descent + paddingVertical;
-                metrics.top = font.top - paddingVertical;
-                metrics.bottom = font.bottom + paddingVertical;
-            }
-            return (int) Math.ceil(base.measureText(text, start, end)) + paddingHorizontal * 2;
-        }
-
-        @Override
-        public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
-                         int top, int y, int bottom, Paint base) {
-            float width = base.measureText(text, start, end);
-            Paint.FontMetricsInt font = base.getFontMetricsInt();
-            float rectTop = y + font.ascent - paddingVertical;
-            float rectBottom = y + font.descent + paddingVertical;
-            paint.setColor(background);
-            canvas.drawRoundRect(
-                new RectF(x, rectTop, x + width + paddingHorizontal * 2, rectBottom),
-                radius, radius, paint);
-            int previous = base.getColor();
-            base.setColor(foreground);
-            canvas.drawText(text, start, end, x + paddingHorizontal, y, base);
-            base.setColor(previous);
-        }
-    }
 }

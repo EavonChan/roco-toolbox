@@ -2,12 +2,13 @@ import { useState } from 'react';
 import type { SeasonEncounter } from '../collector/captureProgress';
 import { isDesktopShell } from '../collector/nativeCollector';
 import {
-  battleTargetHit,
   isBattleTargetEmpty,
   setBattleTarget,
   useBattleTarget,
   type BattleTarget,
 } from '../collector/battleTargetStore';
+import { useNearbyTargets } from '../nearby/nearbyTargetStore';
+import { encounterHitsUnifiedTarget } from '../nearby/unifiedTarget';
 import { PetAvatar } from './PetAvatar';
 import { InlineMultiSelect } from './primitives/InlineMultiSelect';
 import { InlineSelect } from './primitives/InlineSelect';
@@ -78,6 +79,7 @@ export function NearbyBattleCard({
   };
 
   const target = useBattleTarget();
+  const targets = useNearbyTargets();
   const targetSet = !isBattleTargetEmpty(target);
   const desktop = isDesktopShell();
 
@@ -87,7 +89,8 @@ export function NearbyBattleCard({
   const activeEncounter = selectedHistory?.encounter ?? encounter;
   const viewingHistory = selectedHistory != null;
 
-  const hit = activeEncounter != null && battleTargetHit(target, activeEncounter);
+  // 统一提醒目标：精灵名单 + 属性条件都作用于奇遇守卫（与跑图提醒同一套）。
+  const hit = encounterHitsUnifiedTarget(activeEncounter, targets, target);
   const badges = activeEncounter ? encounterBadgesOf(activeEncounter) : [];
   const guardMeta = activeEncounter ? s6GuardMeta(activeEncounter.guardName) : {};
   const hasBodyBadge = hasBodyKind(badges);

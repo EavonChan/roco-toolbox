@@ -6,13 +6,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
-import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.graphics.RectF;
-import android.graphics.Typeface;
+import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
@@ -20,12 +19,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.text.SpannableString;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.ReplacementSpan;
-import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
@@ -37,7 +30,6 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -63,30 +55,15 @@ public final class BattleOverlayController {
     private static final String KEY_Y = "y";
     /** 长按隐藏后的状态存档：重开 App / 重新采集都保持隐藏，直到用户在附近页点「显示悬浮球」 */
     private static final String KEY_HIDDEN = "hidden";
-    private static final String CARD_TITLE = "战斗采集 · 赛季奇遇";
-    private static final String EMPTY_HINT = "等待进入赛季奇遇战…";
-
     /** 深色半透明 HUD 卡片配色（2027-01-01 HUD v2） */
     private static final int COLOR_CARD_BG = 0xE6161B26;
     private static final int COLOR_CARD_STROKE = 0x2EFFFFFF;
     private static final int COLOR_CARD_STROKE_HIT = 0xFF34D399;
-    private static final int COLOR_TITLE = 0xFF94A3B8;
-    private static final int COLOR_PRIMARY_BG = 0xFF28344A;
-    private static final int COLOR_PRIMARY_TEXT = 0xFFF8FAFC;
-    private static final int COLOR_CHIP_BG = 0xFF232C3D;
-    private static final int COLOR_CHIP_TEXT = 0xFFE2E8F0;
-    private static final int COLOR_MUTED_BG = 0x991E2534;
-    private static final int COLOR_MUTED_TEXT = 0xFF64748B;
-    private static final int COLOR_HOT_BG = 0xE6D97706;
-    private static final int COLOR_HOT_TEXT = 0xFFFFFFFF;
-    private static final int COLOR_TONE_SHINY_BG = 0xE6D97706;
-    private static final int COLOR_TONE_EXOTIC_BG = 0xE6DB2777;
-    private static final int COLOR_TONE_POLLUTION_BG = 0xE69333EA;
-    private static final int COLOR_TONE_COLORFUL_BG = 0xE60891B2;
-    private static final int COLOR_TONE_BODY_BG = 0xE6EA580C;
-    private static final int COLOR_TONE_VOICE_BG = 0xE62563EB;
-    private static final int COLOR_TONE_HIT_BG = 0xFF10B981;
-    private static final int COLOR_EMPTY_TEXT = 0xFF94A3B8;
+    /** 悬浮球深蓝灰磨砂玻璃圆底（与展开面板 #E6161B26 同色）+ 半透明内描边 #33FFFFFF。 */
+    private static final int COLOR_ORB_BASE = 0xE6161B26;
+    private static final int COLOR_ORB_INNER_STROKE = 0x33FFFFFF;
+    /** 圆底直径：52dp 热区里留出呼吸灯环紧贴圆底外缘的位置，图标仍按 ORB_ICON_SCALE=0.85 居中。 */
+    private static final int ORB_BASE_DIAMETER_DP = 47;
     /** 悬浮球外圈呼吸灯环颜色（原图标完全不变）：战斗命中目标翠绿 / 强提醒玫瑰红 */
     private static final int COLOR_RING_GREEN = 0xFF34D399;
     private static final int COLOR_RING_RED = 0xFFF43F5E;
@@ -130,12 +107,8 @@ public final class BattleOverlayController {
     private WindowManager.LayoutParams orbParams;
     private LinearLayout card;
     private GradientDrawable cardBackground;
-    private TextView hitBadgeView;
+    private BattleHudView cardHud;
     private WindowManager.LayoutParams cardParams;
-    private TextView fieldsView1;
-    private TextView fieldsView2;
-    /** 卡片内容宽（px，已扣掉左右内边距） */
-    private int cardContentWidth;
     private JSONObject lastPayload;
 
     /** 拖动状态：down 时的原始坐标与球当时的左上角 */
@@ -307,14 +280,10 @@ public final class BattleOverlayController {
         boolean hit = payload.optBoolean("hit", false);
         refreshOrbRing();
         syncPanelAnchor();
-        if (card != null && fieldsView1 != null && fieldsView2 != null) {
+        if (card != null && cardHud != null) {
             applyCardHitStyle(hit);
-            JSONArray fields = payload.optJSONArray("fields");
-            fieldsView1.setText(buildFields(fields, 1));
-            fieldsView2.setText(buildFields(fields, 2));
-            fieldsView1.setVisibility(fieldsView1.getText().length() == 0 ? View.GONE : View.VISIBLE);
-            fieldsView2.setVisibility(fieldsView2.getText().length() == 0 ? View.GONE : View.VISIBLE);
-            // 换个体后高度会变（第二排可能换行 / 变空），要重新测量并算避让位置
+            bindCard(payload);
+            // 换个体后高度会变（徽章 / 数据卡 / 空态切换），要重新测量并算避让位置
             placeCard();
         }
     }
@@ -325,7 +294,14 @@ public final class BattleOverlayController {
         container.setClipChildren(false);
         container.setClipToPadding(false);
 
-        // 底层：外圈呼吸灯环（仅命中目标时绘制，原图标本身保持不变）
+        // 底层：深蓝灰磨砂玻璃圆底（#E6161B26）+ 细腻半透明内描边（#33FFFFFF），
+        // 与展开面板同色系；球在深色 HUD 旁边不再是一块孤立的亮色图标。
+        OrbBaseView baseView = new OrbBaseView(activity);
+        FrameLayout.LayoutParams baseParams = new FrameLayout.LayoutParams(
+            dp(ORB_BASE_DIAMETER_DP), dp(ORB_BASE_DIAMETER_DP), Gravity.CENTER);
+        container.addView(baseView, baseParams);
+
+        // 中层：外圈绿/红呼吸灯环，紧贴圆底外缘绘制（仅命中目标/强提醒时出现）。
         BreathingRingView ring = new BreathingRingView(activity);
         container.addView(ring, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -482,48 +458,15 @@ public final class BattleOverlayController {
         layout.setBackground(background);
         layout.setPadding(dp(12), dp(10), dp(12), dp(12));
 
-        // 标题栏：左侧柔和标题，右侧命中目标翠绿徽章
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView title = new TextView(activity);
-        title.setText(CARD_TITLE);
-        title.setTextColor(COLOR_TITLE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        header.addView(title, titleParams);
-
-        TextView badge = new TextView(activity);
-        badge.setText("命中目标");
-        badge.setTextColor(Color.WHITE);
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        badge.setTypeface(Typeface.DEFAULT_BOLD);
-        badge.setIncludeFontPadding(false);
-        badge.setPadding(dp(7), dp(3), dp(7), dp(3));
-        GradientDrawable badgeBg = new GradientDrawable();
-        badgeBg.setColor(COLOR_TONE_HIT_BG);
-        badgeBg.setCornerRadius(dpF(6));
-        badge.setBackground(badgeBg);
-        hitBadgeView = badge;
-        header.addView(badge);
-        layout.addView(header, new LinearLayout.LayoutParams(
+        // 与附近面板同一套「轻量顶栏 + 满宽矩形核心区」：没有附近数据时这张兜底卡
+        // 也直接复用 BattleHudView，不再退回旧的倒三角芯片排版。
+        cardHud = new BattleHudView(activity);
+        layout.addView(cardHud, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         applyCardHitStyle(hit);
+        bindCard(lastPayload);
 
-        // 两行信息层级（2027-01-01 HUD v2）：
-        // 第一行：游戏内对照（精灵名 / 性别 / 等级）
-        // 第二行：小助手额外价值（稀有/变异彩色徽章 / 性格 / 声音 / 身高体重）
-        JSONArray fields = lastPayload == null ? null : lastPayload.optJSONArray("fields");
         int cardWidth = cardBoxWidth();
-        cardContentWidth = Math.max(0, cardWidth - dp(12) * 2);
-        fieldsView1 = buildFieldsView(cardContentWidth, buildFields(fields, 1), 6, 13.5f);
-        fieldsView2 = buildFieldsView(cardContentWidth, buildFields(fields, 2), 4, 12.5f);
-        layout.addView(fieldsView1);
-        layout.addView(fieldsView2);
 
         cardParams = new WindowManager.LayoutParams(
             cardWidth, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -541,9 +484,7 @@ public final class BattleOverlayController {
         } catch (Exception error) {
             card = null;
             cardBackground = null;
-            hitBadgeView = null;
-            fieldsView1 = null;
-            fieldsView2 = null;
+            cardHud = null;
             return;
         }
         placeCard();
@@ -555,27 +496,15 @@ public final class BattleOverlayController {
                 hit ? Math.max(1, Math.round(dpF(1.5f))) : dp(1),
                 hit ? COLOR_CARD_STROKE_HIT : COLOR_CARD_STROKE);
         }
-        if (hitBadgeView != null) {
-            hitBadgeView.setVisibility(hit ? View.VISIBLE : View.GONE);
-        }
     }
 
-    /** 单排字段 TextView：加足上下安全留白，彻底避免 ChipSpan 最后一行底部被裁半截。 */
-    private TextView buildFieldsView(int maxWidth, CharSequence text, int topMarginDp, float textSizeSp) {
-        TextView view = new TextView(activity);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp);
-        view.setTextColor(COLOR_CHIP_TEXT);
-        view.setIncludeFontPadding(false);
-        view.setLineSpacing(dpF(6), 1f);
-        view.setPadding(0, dp(3), 0, dp(4));
-        view.setMaxWidth(maxWidth);
-        view.setText(text);
-        if (text.length() == 0) view.setVisibility(View.GONE);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(topMarginDp);
-        view.setLayoutParams(params);
-        return view;
+    /** 把 updateBattleOverlay 的 fields（旧网页协议）转成新 HUD 结构并绑定。 */
+    private void bindCard(JSONObject payload) {
+        if (cardHud == null) return;
+        boolean hit = payload != null && payload.optBoolean("hit", false);
+        JSONArray fields = payload == null ? null : payload.optJSONArray("fields");
+        NearbyOverlayModel.Battle battle = NearbyOverlayModel.fromLegacyFields(fields, hit);
+        cardHud.bind(battle, hit);
     }
 
     /**
@@ -702,79 +631,6 @@ public final class BattleOverlayController {
         }
     }
 
-    private static int chipBackgroundOf(boolean primary, boolean hot, String tone) {
-        if (primary) return COLOR_PRIMARY_BG;
-        if ("shiny".equals(tone)) return COLOR_TONE_SHINY_BG;
-        if ("exotic".equals(tone)) return COLOR_TONE_EXOTIC_BG;
-        if ("pollution".equals(tone)) return COLOR_TONE_POLLUTION_BG;
-        if ("colorful".equals(tone)) return COLOR_TONE_COLORFUL_BG;
-        if ("body".equals(tone)) return COLOR_TONE_BODY_BG;
-        if ("voice".equals(tone)) return COLOR_TONE_VOICE_BG;
-        if ("hit".equals(tone)) return COLOR_TONE_HIT_BG;
-        if ("muted".equals(tone)) return COLOR_MUTED_BG;
-        return hot ? COLOR_HOT_BG : COLOR_CHIP_BG;
-    }
-
-    private static int chipForegroundOf(boolean primary, boolean hot, String tone) {
-        if (primary) return COLOR_PRIMARY_TEXT;
-        if ("muted".equals(tone)) return COLOR_MUTED_TEXT;
-        if ("shiny".equals(tone) || "exotic".equals(tone) || "pollution".equals(tone)
-            || "colorful".equals(tone) || "body".equals(tone) || "voice".equals(tone)
-            || "hit".equals(tone)) {
-            return Color.WHITE;
-        }
-        return hot ? COLOR_HOT_TEXT : COLOR_CHIP_TEXT;
-    }
-
-    /**
-     * 详情字段：按两行层级与语义色调（tone）渲染圆角芯片；自然流式换行，留足间距。
-     */
-    private CharSequence buildFields(JSONArray fields, int row) {
-        SpannableStringBuilder builder = new SpannableStringBuilder();
-        int count = 0;
-        if (fields != null) {
-            for (int index = 0; index < fields.length(); index++) {
-                JSONObject field = fields.optJSONObject(index);
-                if (field == null) continue;
-                if (field.optInt("row", 1) != row) continue;
-                String value = field.optString("text", "");
-                if (value.isEmpty()) continue;
-                boolean primary = field.optBoolean("primary", false);
-                boolean hot = field.optBoolean("hot", false);
-                String tone = field.optString("tone", "");
-                int bg = chipBackgroundOf(primary, hot, tone);
-                int fg = chipForegroundOf(primary, hot, tone);
-                boolean bold = primary || hot
-                    || "shiny".equals(tone) || "exotic".equals(tone) || "pollution".equals(tone)
-                    || "colorful".equals(tone) || "body".equals(tone) || "voice".equals(tone)
-                    || "hit".equals(tone);
-
-                if (count > 0) {
-                    int gapStart = builder.length();
-                    builder.append(' ');
-                    builder.setSpan(new GapSpan(dp(5)), gapStart, gapStart + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                }
-                int start = builder.length();
-                builder.append(value);
-                int end = builder.length();
-                if (bold) {
-                    builder.setSpan(new StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                }
-                builder.setSpan(
-                    new ChipSpan(bg, fg, dpF(6), dp(7), dp(3)),
-                    start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                count++;
-            }
-        }
-        if (count == 0) {
-            if (row == 2) return "";
-            SpannableString text = new SpannableString(EMPTY_HINT);
-            text.setSpan(new ForegroundColorSpan(COLOR_EMPTY_TEXT), 0, EMPTY_HINT.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            return text;
-        }
-        return builder;
-    }
-
     /** 把球当前屏幕坐标同步给面板：面板展开时按「贴球展开」自动落点，并跟着球移动（2026-11-28）。 */
     private void syncPanelAnchor() {
         if (orbParams == null) return;
@@ -825,9 +681,7 @@ public final class BattleOverlayController {
         }
         card = null;
         cardBackground = null;
-        hitBadgeView = null;
-        fieldsView1 = null;
-        fieldsView2 = null;
+        cardHud = null;
     }
 
     private void removeOrb() {
@@ -921,8 +775,58 @@ public final class BattleOverlayController {
     }
 
     /**
-     * 悬浮球外圈绿/红平滑呼吸灯环（2027-01-01）：叠加在小布助手原图标外圈，
-     * 命中/强提醒时以平滑透明度 + 微幅缩放做呼吸脉动，未提醒时不绘制。
+     * 悬浮球深蓝灰磨砂玻璃圆底（2027-01-01 二期）：
+     * - 填充 #E6161B26（与展开面板同色系），顶部叠一层很淡的白色柔光表现磨砂玻璃；
+     * - 内描边 #33FFFFFF（向圆内收，不在窗口边缘被裁掉）。
+     */
+    private static final class OrbBaseView extends View {
+
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        OrbBaseView(Context context) {
+            super(context);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(COLOR_ORB_BASE);
+            strokePaint.setStyle(Paint.Style.STROKE);
+            strokePaint.setColor(COLOR_ORB_INNER_STROKE);
+            sheenPaint.setStyle(Paint.Style.FILL);
+        }
+
+        @Override
+        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            if (width <= 0 || height <= 0) {
+                sheenPaint.setShader(null);
+                return;
+            }
+            // 顶部柔光 → 中部完全透明：仍能看到 #E6161B26 的深蓝灰底，只多一点玻璃质感。
+            sheenPaint.setShader(new LinearGradient(
+                0f, 0f, 0f, height, 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float width = getWidth();
+            float height = getHeight();
+            if (width <= 0f || height <= 0f) return;
+            float density = getResources().getDisplayMetrics().density;
+            float radius = Math.min(width, height) / 2f - 0.5f * density;
+            float cx = width / 2f;
+            float cy = height / 2f;
+            canvas.drawCircle(cx, cy, radius, fillPaint);
+            if (sheenPaint.getShader() != null) canvas.drawCircle(cx, cy, radius, sheenPaint);
+            float strokeWidth = Math.max(1f, density);
+            strokePaint.setStrokeWidth(strokeWidth);
+            canvas.drawCircle(cx, cy, radius - strokeWidth / 2f, strokePaint);
+        }
+    }
+
+    /**
+     * 悬浮球外圈绿/红平滑呼吸灯环（2027-01-01 二期修正）：
+     * 紧贴 47dp 圆底外缘（最大外径仍在 52dp 窗口内，不裁边），
+     * 命中/强提醒时以平滑透明度 + 微幅半径呼吸脉动；未提醒时不绘制。
      */
     private static final class BreathingRingView extends View {
 
@@ -976,96 +880,23 @@ public final class BattleOverlayController {
             if (minSide <= 0f) return;
 
             float density = getResources().getDisplayMetrics().density;
-            float haloStroke = 3.5f * density;
-            float ringStroke = 2.2f * density;
-            float maxRadius = minSide / 2f - haloStroke / 2f - 0.5f * density;
-            float minRadius = maxRadius - 2.2f * density;
-            float radius = minRadius + (maxRadius - minRadius) * pulse;
+            // 52dp 窗口内圆底 47dp：半径 = minSide/2 - 2.5dp；灯环紧贴圆底外缘伸缩 0.25–1dp。
+            float baseRadius = minSide / 2f - 2.5f * density;
+            float radius = baseRadius + (0.25f + 0.75f * pulse) * density;
+            float haloStroke = 2.8f * density;
+            float ringStroke = 2.0f * density;
+            float maxOuter = baseRadius + 1.0f * density + haloStroke / 2f;
+            if (maxOuter > minSide / 2f) {
+                radius = Math.max(baseRadius, radius - (maxOuter - minSide / 2f));
+            }
 
             haloPaint.setStrokeWidth(haloStroke);
-            haloPaint.setAlpha(Math.round((0.18f + 0.30f * pulse) * 255));
+            haloPaint.setAlpha(Math.round((0.14f + 0.26f * pulse) * 255));
             canvas.drawCircle(cx, cy, radius, haloPaint);
 
             ringPaint.setStrokeWidth(ringStroke);
-            ringPaint.setAlpha(Math.round((0.60f + 0.40f * pulse) * 255));
-            canvas.drawCircle(cx, cy, radius - 0.8f * density, ringPaint);
-        }
-    }
-
-    /** 芯片间距用的空隙：占一个空格位置，但不画任何东西，宽度由调用方算好。 */
-    private static final class GapSpan extends ReplacementSpan {
-
-        private final int width;
-
-        GapSpan(int width) {
-            this.width = width;
-        }
-
-        @Override
-        public int getSize(Paint base, CharSequence text, int start, int end, Paint.FontMetricsInt metrics) {
-            return width;
-        }
-
-        @Override
-        public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
-                         int top, int y, int bottom, Paint base) {
-            // 只有宽度，没有内容
-        }
-    }
-
-    /**
-     * 圆角标签背景：给一段文字画底色，与网页的 chip 一致。
-     *
-     * 垂直方向按字体基线做对称扩展（{@code ascent - paddingVertical} ~
-     * {@code descent + paddingVertical}），所以无论行高怎么变，
-     * 文字都落在底色正中间；同时 {@link #getSize} 把这段高度写回
-     * {@link Paint.FontMetricsInt}，否则底色会盖到相邻两行上。
-     */
-    private static final class ChipSpan extends ReplacementSpan {
-
-        private final int background;
-        private final int foreground;
-        private final float radius;
-        private final int paddingHorizontal;
-        private final int paddingVertical;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        ChipSpan(int background, int foreground, float radius, int paddingHorizontal, int paddingVertical) {
-            this.background = background;
-            this.foreground = foreground;
-            this.radius = radius;
-            this.paddingHorizontal = paddingHorizontal;
-            this.paddingVertical = paddingVertical;
-        }
-
-        @Override
-        public int getSize(Paint base, CharSequence text, int start, int end, Paint.FontMetricsInt metrics) {
-            if (metrics != null) {
-                Paint.FontMetricsInt font = base.getFontMetricsInt();
-                metrics.ascent = font.ascent - paddingVertical;
-                metrics.descent = font.descent + paddingVertical;
-                metrics.top = font.top - paddingVertical;
-                metrics.bottom = font.bottom + paddingVertical;
-            }
-            return (int) Math.ceil(base.measureText(text, start, end)) + paddingHorizontal * 2;
-        }
-
-        @Override
-        public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
-                         int top, int y, int bottom, Paint base) {
-            float width = base.measureText(text, start, end);
-            Paint.FontMetricsInt font = base.getFontMetricsInt();
-            // y 是文字基线：以基线为基准上下各扩一段，底色自然包住文字且上下等距
-            float rectTop = y + font.ascent - paddingVertical;
-            float rectBottom = y + font.descent + paddingVertical;
-            paint.setColor(background);
-            canvas.drawRoundRect(
-                new RectF(x, rectTop, x + width + paddingHorizontal * 2, rectBottom),
-                radius, radius, paint);
-            int previous = base.getColor();
-            base.setColor(foreground);
-            canvas.drawText(text, start, end, x + paddingHorizontal, y, base);
-            base.setColor(previous);
+            ringPaint.setAlpha(Math.round((0.58f + 0.42f * pulse) * 255));
+            canvas.drawCircle(cx, cy, radius, ringPaint);
         }
     }
 }

@@ -11,7 +11,8 @@ import type { PetTag } from '../../domain/petFilters';
 export interface NatureFilterPanelProps {
   /** 性格标签（id 形如 `nature:平和`） */
   tags: readonly PetTag[];
-  counts: Readonly<Record<string, number>>;
+  /** 每个性格标签的命中数；附近提醒等没有统计口径的调用方可不传 */
+  counts?: Readonly<Record<string, number>>;
   selected: ReadonlySet<string>;
   onToggle: (tagId: string) => void;
   onToggleMany: (tags: readonly PetTag[]) => void;
@@ -64,14 +65,14 @@ export function NatureFilterPanel({
     sizeClass = 'px-1.5 text-xs',
   ): ReactElement => {
     const on = selected.has(tag.id);
-    const count = counts[tag.id] ?? 0;
+    const count = counts?.[tag.id];
     return (
       <button
         key={tag.id}
         type="button"
         aria-pressed={on}
-        aria-label={`${tag.label}，${count}只`}
-        title={`${count}只`}
+        aria-label={count == null ? tag.label : `${tag.label}，${count}只`}
+        title={count == null ? undefined : `${count}只`}
         onClick={() => onToggle(tag.id)}
         data-testid={`filter-opt-nature-${tag.id}`}
         className={`flex min-h-[30px] ${widthClass} items-center justify-center rounded-md border ${sizeClass} py-1 transition ${

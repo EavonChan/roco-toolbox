@@ -6,6 +6,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -490,5 +491,91 @@ public class NearbyOverlayModelTest {
         assertEquals("green", NearbyOverlayModel.resolveAlertTone(false, 0, "green"));
         assertEquals("", NearbyOverlayModel.resolveAlertTone(false, 0, ""));
     }
-}
 
+    @Test public void battleHudV3HeadlineBadgesAndStatValues() throws Exception {
+        JSONObject json = payload("{\"battle\":true,\"nearby\":false}");
+        json.put("battle", new JSONObject()
+            .put("guardName", "奇妙的记忆")
+            .put("name", "小翼龙")
+            .put("level", 42)
+            .put("gender", "母")
+            .put("nature", "大胆")
+            .put("heightPct", 98.76)
+            .put("weightPct", 99.12)
+            .put("voiceDb", -13)
+            .put("bodyKinds", new JSONArray().put("big"))
+            .put("kinds", new JSONArray().put("exotic"))
+            .put("hitTarget", true));
+        NearbyOverlayModel.Battle battle = NearbyOverlayModel.parse(json).battleData;
+        assertNotNull(battle);
+        // 轻量顶栏：精灵名 · 性别 · Lv.xx（不再用「42级」粗芯片）
+        assertEquals("小翼龙 · ♀ · Lv.42", NearbyOverlayModel.battleHeadline(battle));
+
+        // 核心区①：S6 1660 奇妙守卫 → 奇异，体型 → 大块头（放大加粗的徽章带）
+        List<NearbyOverlayModel.BattleBadge> badges = NearbyOverlayModel.battleBadges(battle);
+        assertEquals(2, badges.size());
+        assertEquals("奇异", badges.get(0).label);
+        assertEquals("exotic", badges.get(0).tone);
+        assertEquals("大块头", badges.get(1).label);
+        assertEquals("body", badges.get(1).tone);
+
+        // 核心区②：性格 / 高重% / 声音 dB 三个值
+        assertEquals("大胆", NearbyOverlayModel.battleNatureText(battle));
+        assertEquals("高98.7%\n重99.1%", NearbyOverlayModel.battleBodyLines(battle));
+        assertEquals("-13 dB", NearbyOverlayModel.battleVoiceValueText(battle.voiceDb));
+        assertEquals("+100 dB", NearbyOverlayModel.battleVoiceValueText(100.0));
+        assertEquals("0 dB", NearbyOverlayModel.battleVoiceValueText(0.0));
+        assertEquals("—", NearbyOverlayModel.battleVoiceValueText(null));
+    }
+
+    @Test public void battleHudV3HandlesMissingValuesAndS6PollutionGuard() throws Exception {
+        JSONObject json = payload("{\"battle\":true,\"nearby\":false}");
+        json.put("battle", new JSONObject()
+            .put("guardName", "酸涩的记忆")
+            .put("name", "")
+            .put("level", 50)
+            .put("gender", "公")
+            .put("nature", JSONObject.NULL)
+            .put("voiceDb", JSONObject.NULL)
+            .put("kinds", new JSONArray().put("pollution"))
+            .put("hitTarget", false));
+        NearbyOverlayModel.Battle battle = NearbyOverlayModel.parse(json).battleData;
+        assertNotNull(battle);
+        assertEquals("酸涩的记忆 · ♂ · Lv.50", NearbyOverlayModel.battleHeadline(battle));
+        List<NearbyOverlayModel.BattleBadge> badges = NearbyOverlayModel.battleBadges(battle);
+        assertEquals(1, badges.size());
+        assertEquals("污染", badges.get(0).label);
+        assertEquals("pollution", badges.get(0).tone);
+        assertEquals("—", NearbyOverlayModel.battleNatureText(battle));
+        assertEquals("高—\n重—", NearbyOverlayModel.battleBodyLines(battle));
+        assertEquals("—", NearbyOverlayModel.battleVoiceValueText(battle.voiceDb));
+    }
+
+    @Test public void battleHudV3ConvertsLegacyFieldsWithoutDroppingNegativeDb() throws Exception {
+        JSONArray fields = new JSONArray()
+            .put(new JSONObject().put("text", "恶魔狼").put("primary", true).put("row", 1))
+            .put(new JSONObject().put("text", "♂").put("row", 1))
+            .put(new JSONObject().put("text", "41级").put("row", 1))
+            .put(new JSONObject().put("text", "异色").put("hot", true).put("tone", "shiny").put("row", 2))
+            .put(new JSONObject().put("text", "大块头").put("hot", true).put("tone", "body").put("row", 2))
+            .put(new JSONObject().put("text", "勇敢").put("row", 2))
+            .put(new JSONObject().put("text", "-13dB").put("row", 2))
+            .put(new JSONObject().put("text", "1.80m（45%）").put("row", 2))
+            .put(new JSONObject().put("text", "82.00kg（30%）").put("row", 2));
+        NearbyOverlayModel.Battle battle = NearbyOverlayModel.fromLegacyFields(fields, true);
+        assertNotNull(battle);
+        assertEquals("恶魔狼 · ♂ · Lv.41", NearbyOverlayModel.battleHeadline(battle));
+        assertEquals("勇敢", NearbyOverlayModel.battleNatureText(battle));
+        assertEquals(-13.0, battle.voiceDb, 0.001);
+        assertEquals("-13 dB", NearbyOverlayModel.battleVoiceValueText(battle.voiceDb));
+        assertEquals("高45%\n重30%", NearbyOverlayModel.battleBodyLines(battle));
+        assertTrue(battle.hitTarget);
+        List<NearbyOverlayModel.BattleBadge> badges = NearbyOverlayModel.battleBadges(battle);
+        assertEquals(2, badges.size());
+        assertEquals("异色", badges.get(0).label);
+        assertEquals("大块头", badges.get(1).label);
+
+        assertNull(NearbyOverlayModel.fromLegacyFields(null, false));
+        assertNull(NearbyOverlayModel.fromLegacyFields(new JSONArray(), false));
+    }
+}

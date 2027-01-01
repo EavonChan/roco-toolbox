@@ -9,7 +9,11 @@ import {
   writeNearbySnapshot,
 } from '../collector/nearbyStore';
 import { resetNearbyOverlayBridgeForTest } from './overlayBridge';
-import { resetNearbyOverlayPanelsForTest, setNearbyOverlayPanel } from './overlayPanels';
+import {
+  resetNearbyOverlayPanelsForTest,
+  setNearbyOverlayPanel,
+  setNearbyOverlayPanels,
+} from './overlayPanels';
 import { useNearbyOverlayPush } from './useNearbyOverlayPush';
 
 function Harness() {
@@ -164,12 +168,45 @@ describe('useNearbyOverlayPush（应用级悬浮面板推送）', () => {
     writeNearbySnapshot(snapshot);
     render(<Harness />);
     await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(lastPayload(update).panels).toEqual({ battle: false, nearby: true });
 
     act(() => {
-      setNearbyOverlayPanel('nearby', false);
+      // 主界面当前是跑图雷达：在抽屉里把另一项（战斗）也打开 → 显式双开
+      setNearbyOverlayPanel('battle', true);
     });
 
+    await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: true, nearby: true }));
+  });
+
+  test('主界面切 Tab 自动联动悬浮窗：单项跟随模式切换，显式双开保持不变', async () => {
+    const update = installShell(() => 'capturing');
+    writeNearbySnapshot(snapshot);
+    render(<Harness />);
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(lastPayload(update).panels).toEqual({ battle: false, nearby: true });
+
+    // 旧版留下的「只开战斗」单项设置不再锁死：主界面是跑图雷达，悬浮窗就是跑图
+    act(() => {
+      setNearbyOverlayPanels({ battle: true, nearby: false });
+    });
+    await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: false, nearby: true }));
+
+    act(() => {
+      setCaptureFocus('battle');
+    });
     await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: true, nearby: false }));
+
+    // 用户主动勾成双开后，主界面再切回跑图也保持双开不动
+    act(() => {
+      setNearbyOverlayPanels({ battle: true, nearby: true });
+    });
+    await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: true, nearby: true }));
+
+    act(() => {
+      setCaptureFocus('nearby');
+    });
+    await waitFor(() => expect(lastPayload(update).panels).toEqual({ battle: true, nearby: true }));
+    expect(lastPayload(update).panels).toEqual({ battle: true, nearby: true });
   });
 
   test('节流窗口内到达的新坐标不丢：窗口结束时尾随补推最新一帧', async () => {

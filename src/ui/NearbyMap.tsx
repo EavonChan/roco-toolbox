@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveNearbyPet } from '../collector/captureProgress';
 import { metersPerPixel, projectToPixel, worldMapForScene, worldMapImageUrl, type WorldMap } from '../pcap/worldMap';
 import { kindDotColor, kindLabel } from './nearbyBadges';
@@ -74,7 +74,8 @@ export function zoomView(view: ViewState, factor: number, focusX: number, focusY
   return { scale, tx, ty };
 }
 
-export function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
+/** React.memo：父层无关状态变化不重绘整张地图；画布自身内部状态照常更新。 */
+export const NearbyMap = memo(function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
   const map = worldMapForScene(scene);
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -269,7 +270,7 @@ export function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
             boxShadow: '0 0 0 1px rgba(15,23,42,0.28)',
           }}
         >
-          <span className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-full rounded-full bg-surface/90 px-1.5 py-0.5 text-[9px] font-medium leading-none text-ink shadow-sm backdrop-blur-sm">
+          <span className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-full rounded-full bg-surface/90 px-1.5 py-0.5 text-[9px] font-medium leading-none text-ink shadow-sm">
             {meters}m
           </span>
         </div>
@@ -305,7 +306,7 @@ export function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
               style={{ background: kindDotColor(pet.kinds) }}
             />
             {pet.rare ? (
-              <span className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-surface/90 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-ink-strong shadow-sm backdrop-blur-sm">
+              <span className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-surface/90 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-ink-strong shadow-sm">
                 {pet.name}
               </span>
             ) : null}
@@ -332,7 +333,7 @@ export function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
           aria-label="放大"
           data-mat="btn"
           onClick={() => zoomAt(1.35, size.width / 2, size.height / 2)}
-          className="flex h-8 w-8 items-center justify-center rounded-xl border border-line/70 bg-surface/90 text-sm font-semibold text-ink shadow-card backdrop-blur-md"
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-line/70 bg-surface/90 text-sm font-semibold text-ink shadow-card"
         >
           +
         </button>
@@ -341,7 +342,7 @@ export function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
           aria-label="缩小"
           data-mat="btn"
           onClick={() => zoomAt(1 / 1.35, size.width / 2, size.height / 2)}
-          className="flex h-8 w-8 items-center justify-center rounded-xl border border-line/70 bg-surface/90 text-sm font-semibold text-ink shadow-card backdrop-blur-md"
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-line/70 bg-surface/90 text-sm font-semibold text-ink shadow-card"
         >
           −
         </button>
@@ -351,14 +352,14 @@ export function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
           title="回到自身"
           data-mat="btn"
           onClick={centerOnSelf}
-          className="flex h-8 w-8 items-center justify-center rounded-xl border border-line/70 bg-surface/90 text-caption font-semibold text-accent-strong shadow-card backdrop-blur-md"
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-line/70 bg-surface/90 text-caption font-semibold text-accent-strong shadow-card"
         >
           我
         </button>
       </div>
 
       {/* 底部轻巧图例胶囊 */}
-      <div className="pointer-events-none absolute bottom-2 left-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-full border border-line/60 bg-surface/85 px-2.5 py-1 text-[10px] font-medium text-ink-soft shadow-sm backdrop-blur-md">
+      <div className="pointer-events-none absolute bottom-2 left-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-full border border-line/60 bg-surface/85 px-2.5 py-1 text-[10px] font-medium text-ink-soft shadow-sm">
         <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-sky-500" />我</span>
         <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-slate-400" />普通</span>
         <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-amber-600" />异色/炫彩</span>
@@ -366,7 +367,7 @@ export function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
       </div>
 
       {selectedPet ? (
-        <div className="absolute bottom-10 left-2.5 right-12 rounded-2xl border border-line bg-surface/95 px-3 py-2 text-ink shadow-card backdrop-blur-md">
+        <div className="absolute bottom-10 left-2.5 right-12 rounded-2xl border border-line bg-surface/95 px-3 py-2 text-ink shadow-card">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-body font-semibold text-ink-strong">
@@ -393,4 +394,4 @@ export function NearbyMap({ pets, origin, scene, className }: NearbyMapProps) {
       ) : null}
     </div>
   );
-}
+});

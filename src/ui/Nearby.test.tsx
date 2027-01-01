@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { useAutoImport, requestAutoImport } from '../collector/autoImportFlow';
 import { isNearbyOwnedSession, resetCaptureOriginForTest } from '../collector/captureOriginStore';
 import { resetCaptureFocusForTest, setCaptureFocus } from '../collector/captureFocusStore';
-import { resetBattleTargetForTest } from '../collector/battleTargetStore';
+import { resetBattleTargetForTest, setBattleTarget } from '../collector/battleTargetStore';
 import type { CaptureProgress, SeasonEncounter } from '../collector/captureProgress';
 import { resetNearbyAlertGateForTest } from '../collector/nearbyAlert';
 import { resetNearbyRetainedForTest, readNearbyRetained } from '../collector/nearbyRetainStore';
@@ -255,7 +255,7 @@ describe('附近页（推倒重制版）', () => {
     fireEvent.click(screen.getByTestId('nearby-filter-target'));
     fireEvent.click(screen.getByTestId('nearby-settings-done'));
 
-    expect(screen.getByTestId('nearby-target-status').textContent).toContain('蹲守 1 只');
+    expect(screen.getByTestId('nearby-target-status').textContent).toContain('指定精灵 1 只');
     expect(screen.getByTestId('nearby-tier-focus').textContent).toContain('喵喵');
     expect(screen.getByTestId('nearby-tier-focus').textContent).not.toContain('护主犬');
   });
@@ -268,7 +268,7 @@ describe('附近页（推倒重制版）', () => {
     });
     render(<Nearby onNavigate={vi.fn()} />);
 
-    expect(screen.getByTestId('nearby-target-status').textContent).toContain('目标的 1 只都不在视野内');
+    expect(screen.getByTestId('nearby-target-status').textContent).toContain('指定精灵的 1 只都不在视野内');
     expect(screen.getByTestId('nearby-target-status').textContent).toContain('已等待');
     expect(screen.queryAllByTestId('nearby-row')).toHaveLength(0);
   });
@@ -366,7 +366,113 @@ describe('附近页（推倒重制版）', () => {
     expect(readNearbyOverlayPanels()).toEqual({ battle: true, nearby: true });
     fireEvent.click(nearby);
     expect(readNearbyOverlayPanels()).toEqual({ battle: true, nearby: false });
-    expect((screen.getByTestId('nearby-alert-panel-battle') as HTMLButtonElement).disabled).toBe(true);
+    // 只开单项时跟随主界面模式（当前是跑图雷达）：面板实际只显示跑图，跑图开关成为最后一项
+    expect((screen.getByTestId('nearby-alert-panel-nearby') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId('nearby-alert-panel-battle') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test('嵌入模式隐藏重复返回箭头且保留对称占位；独立页仍可返回首页', () => {
+    feed();
+    const onNavigate = vi.fn();
+    const view = render(<Nearby onNavigate={onNavigate} embedded />);
+    expect(screen.getByTestId('nearby-page')).toBeTruthy();
+    expect(screen.queryByTestId('nearby-back-home')).toBeNull();
+    expect(screen.getByTestId('nearby-back-spacer')).toBeTruthy();
+    expect(screen.getByTestId('nearby-topbar')).toBeTruthy();
+    view.unmount();
+
+    render(<Nearby onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByTestId('nearby-back-home'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });
+  });
+
+  test('筛选抽屉懒挂载：未打开时不存在内容与订阅，打开才挂载', () => {
+    feed();
+    render(<Nearby onNavigate={vi.fn()} />);
+    expect(screen.queryByTestId('nearby-settings-sheet')).toBeNull();
+    expect(screen.queryByTestId('nearby-alert-rare')).toBeNull();
+    openSettings();
+    expect(screen.getByTestId('nearby-settings-sheet')).toBeTruthy();
+    expect(screen.getByTestId('nearby-alert-rare')).toBeTruthy();
+  });
+
+  test('焦点命中卡压成两行：无框 52px 立绘 + 第 1 行徽章/距离 + 第 2 行等级/属性/时间', () => {
+    feed({ ...snapshot, self: { x: 0, y: 0 } });
+    render(<Nearby onNavigate={vi.fn()} />);
+    const focusRow = within(screen.getByTestId('nearby-tier-focus')).getByTestId('nearby-row');
+    const avatarBox = within(focusRow).getByTestId('nearby-focus-avatar');
+    expect(avatarBox.className).not.toMatch(/border|bg-/);
+    expect((avatarBox.firstElementChild as HTMLElement | null)?.className ?? '').toContain('h-[52px]');
+    const primary = within(focusRow).getByTestId('nearby-row-primary');
+    expect(primary.textContent).toContain('护主犬');
+    expect(primary.textContent).toContain('目标出现！');
+    expect(primary.textContent).toContain('大块头');
+    expect(primary.textContent).toContain('婉转声');
+    expect(within(primary).getByTestId('nearby-row-distance').textContent).toContain('m');
+    const secondary = within(focusRow).getByTestId('nearby-row-secondary');
+    expect(secondary.textContent).toContain('Lv37');
+    expect(secondary.textContent).toContain('高—');
+    expect(secondary.textContent).toContain('重99%');
+    expect(secondary.textContent).toContain('+100dB');
+    expect(within(secondary).getByTestId('nearby-row-time').textContent).toMatch(/\d{2}:\d{2}:\d{2}/);
+    // 卡片主体只有这两行信息（展开前没有旧的第三行属性区）
+    expect(focusRow.querySelectorAll('[data-testid="nearby-row-primary"], [data-testid="nearby-row-secondary"]')).toHaveLength(2);
+    expect(within(focusRow).queryByText(/性格/)).toBeNull();
+  });
+
+  test('统一提醒目标：抽屉把性格改成内联折叠多选，不再弹二次弹窗', () => {
+    feed();
+    render(<Nearby onNavigate={vi.fn()} />);
+    openSettings();
+    expect(screen.getByText('提醒目标')).toBeTruthy();
+    expect(screen.queryByText('跑图范围与蹲守名单')).toBeNull();
+    expect(screen.queryByText('赛季奇遇筛选目标')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('battle-target-nature'));
+    expect(screen.getByTestId('nearby-nature-filter')).toBeTruthy();
+    expect(screen.queryByTestId('battle-target-nature-menu')).toBeNull();
+    // 内联面板默认列出八大目标性格，可直接多选
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:胆小'));
+    expect(screen.getByTestId('filter-opt-nature-nature:胆小').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('filter-opt-nature-nature:固执'));
+    fireEvent.click(screen.getByTestId('nearby-settings-done'));
+    expect(screen.getByTestId('nearby-settings-badge')).toBeTruthy();
+  });
+
+  test('统一提醒目标：属性条件命中普通跑图精灵也会强提醒并进入焦点卡', async () => {
+    const notify = vi.fn((_title: string, _body: string) => '');
+    window.RocoCapture = { getState: () => '{}', notifyRareAlert: notify };
+    vi.mocked(useRareAlert).mockReturnValue(true);
+    setBattleTarget({ natures: ['固执'], gender: '', voices: [], bodies: [], mode: 'any' });
+    feed({
+      ...snapshot,
+      pets: [
+        {
+          key: 'attr-hit', cfgId: 10002, petId: 3002, name: '蹦蹦种子', level: 12, voiceDb: 3,
+          weightPct: 50, kinds: [], rare: false, alertReason: null, nature: '固执',
+          distanceM: null, pos: { x: -100, y: 100, z: 0 },
+        },
+      ],
+      self: { x: 0, y: 0 },
+    });
+    render(<Nearby onNavigate={vi.fn()} />);
+    await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+    expect(notify.mock.calls[0][0]).toBe('提醒目标命中！');
+    expect(String(notify.mock.calls[0][1])).toContain('蹦蹦种子');
+    expect(screen.getByTestId('nearby-tier-focus').textContent).toContain('蹦蹦种子');
+    expect(screen.getByTestId('nearby-row-target').textContent).toBe('命中提醒目标');
+  });
+
+  test('统一提醒目标：赛季奇遇守卫命中精灵名单也走同一条强提醒', async () => {
+    const notify = vi.fn((_title: string, _body: string) => '');
+    window.RocoCapture = { getState: () => '{}', notifyRareAlert: notify };
+    vi.mocked(useRareAlert).mockReturnValue(true);
+    setNearbyTargets([3011]);
+    feed({ ...snapshot, pets: [], encounter });
+    render(<Nearby onNavigate={vi.fn()} />);
+    await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+    expect(notify.mock.calls[0][0]).toBe('提醒目标命中！');
+    expect(String(notify.mock.calls[0][1])).toContain('恶魔狼');
   });
 
   test('「数据已收齐」时触发全局自动导入，行内错误也在页内展示', () => {

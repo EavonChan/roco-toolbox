@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveNearbyPet, SeasonEncounter } from '../collector/captureProgress';
 import {
   hideNearbyOverlay,
@@ -36,6 +36,10 @@ import {
   nearbyTargetAllows,
   useNearbyTargets,
 } from '../nearby/nearbyTargetStore';
+import {
+  encounterHitsUnifiedTarget,
+  nearbyPetHitsUnifiedTarget,
+} from '../nearby/unifiedTarget';
 import { buildRadar, DEFAULT_RADAR_RADIUS_M, type RadarData } from '../pcap/nearbyRadar';
 import { worldMapForScene } from '../pcap/worldMap';
 import { createSelfEstimate, updateSelfEstimate } from '../pcap/selfOdometry';
@@ -85,6 +89,57 @@ const mmss = (totalSeconds: number): string => {
 
 const timeText = (value: number) =>
   new Date(value).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/**
+ * 「指定精灵还没进视野」的等待计时器（2027-01-01 二期）。
+ * 以前 1 秒一次的 tick 放在 Nearby 顶层，数学上每秒都会把整棵雷达 + 列表重渲染一遍；
+ * 拆成独立小组件后，计时只在它自己内部更新，画布和列表完全不受影响。
+ */
+function TargetWaitTimer({
+  targetCount,
+  present,
+  waiting,
+  onManage,
+}: {
+  targetCount: number;
+  present: number;
+  waiting: boolean;
+  onManage: () => void;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const sinceRef = useRef<number | null>(waiting ? Date.now() : null);
+
+  useEffect(() => {
+    if (!waiting) {
+      sinceRef.current = null;
+      return;
+    }
+    sinceRef.current = Date.now();
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [waiting]);
+
+  const text = waiting && sinceRef.current != null
+    ? `指定精灵的 ${targetCount} 只都不在视野内 · 已等待 ${mmss((now - sinceRef.current) / 1000)}`
+    : `指定精灵 ${targetCount} 只 · 视野内命中 ${present} 只`;
+
+  return (
+    <div
+      className="flex items-center justify-between gap-2 rounded-2xl border border-accent-line bg-accent-soft px-3.5 py-2 text-caption text-accent-strong"
+      data-testid="nearby-target-status"
+    >
+      <span className="min-w-0 truncate font-medium">{text}</span>
+      <button
+        type="button"
+        onClick={onManage}
+        className="shrink-0 text-caption font-semibold underline-offset-2 hover:underline"
+      >
+        管理
+      </button>
+    </div>
+  );
+}
 
 function encounterKeyOf(encounter: SeasonEncounter): string {
   return [
@@ -148,8 +203,11 @@ export function isFocusNearbyRow(row: RetainedEntry, isTarget = false): boolean 
     || row.highValue;
 }
 
-/** 附近精灵卡片：焦点命中用大圆角极简卡片突出呈现，普通野生弱化为紧凑单行。 */
-function NearbyRowItem({
+/**
+ * 附近精灵卡片：焦点命中用两行紧凑卡片突出呈现（无框放大立绘 + 两行信息），
+ * 普通野生弱化为紧凑单行。React.memo：父层无关状态变化不重绘整列卡片。
+ */
+const NearbyRowItem = memo(function NearbyRowItem({
   row,
   point,
   isTarget = false,
@@ -160,7 +218,7 @@ function NearbyRowItem({
   point: { distanceM: number; bearingLabel: string } | undefined;
   isTarget?: boolean;
   open?: boolean;
-  onToggle?: () => void;
+  onToggle?: (key: string) => void;
 }) {
   const pet = row.pet;
   const focus = isFocusNearbyRow(row, isTarget);
@@ -170,6 +228,7 @@ function NearbyRowItem({
   const bodyHot = hasBodyKind(pet.kinds);
   const voiceHot = isHotVoice(pet.voiceDb);
   const distanceText = point ? `${point.distanceM.toFixed(1)}m ${point.bearingLabel}` : '—';
+  const toggle = () => onToggle?.(row.key);
 
   const details: Array<[string, string]> = [
     ['身高', formatPct(pet.heightPct)],
@@ -178,7 +237,7 @@ function NearbyRowItem({
     ['性别', pet.gender || '未知'],
     ['性格', pet.nature || '未知'],
     ['稀有', pet.rare ? '是' : '否'],
-    ['目标', pet.alertReason ? '出现' : isTarget ? '蹲守中' : '否'],
+    ['目标', pet.alertReason ? '出现' : isTarget ? '命中提醒目标' : '否'],
     ['首次', timeText(row.firstSeenAt)],
     ['最近', timeText(row.lastSeenAt)],
     ['坐标', pet.pos ? `${Math.round(pet.pos.x)}, ${Math.round(pet.pos.y)}` : '—'],
@@ -195,11 +254,11 @@ function NearbyRowItem({
         role="button"
         tabIndex={0}
         aria-expanded={open}
-        onClick={onToggle}
+        onClick={toggle}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
-            onToggle?.();
+            toggle();
           }
         }}
         className={`cursor-pointer rounded-xl border border-line-soft bg-surface-sunken/60 px-3 py-2 text-ink-soft transition-colors active:bg-surface-raised ${
@@ -231,13 +290,11 @@ function NearbyRowItem({
     );
   }
 
-  const focusAccentBorder = pet.alertReason
+  const focusAccentBorder = pet.alertReason || isTarget
     ? 'border-danger-line ring-1 ring-danger/15'
     : hasMutation
       ? 'border-warn-line ring-1 ring-warn/15'
-      : isTarget
-        ? 'border-accent-line ring-1 ring-accent/15'
-        : 'border-line';
+      : 'border-line';
 
   return (
     <div
@@ -246,86 +303,86 @@ function NearbyRowItem({
       role="button"
       tabIndex={0}
       aria-expanded={open}
-      onClick={onToggle}
+      onClick={toggle}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onToggle?.();
+          toggle();
         }
       }}
-      className={`cursor-pointer rounded-2xl border bg-surface p-3 shadow-card transition-colors active:bg-surface-sunken ${focusAccentBorder} ${
+      className={`cursor-pointer rounded-2xl border bg-surface p-2.5 shadow-card transition-colors active:bg-surface-sunken ${focusAccentBorder} ${
         row.present ? '' : 'opacity-70'
       }`}
     >
-      <div className="flex items-start gap-2.5">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-line-soft bg-surface-sunken/70">
-          <PetAvatar gameId={pet.petId} name={pet.name} shiny={isShiny} size={36} />
+      <div className="flex items-center gap-2.5">
+        {/* 无框透明立绘：直接裸露并放大到 50px，不再套圆角框 / 底色框 */}
+        <div className="shrink-0" data-testid="nearby-focus-avatar">
+          <PetAvatar gameId={pet.petId} name={pet.name} shiny={isShiny} size={52} />
         </div>
 
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-body font-bold text-ink-strong">{pet.name}</span>
-              <span className="shrink-0 text-caption tabular-nums text-ink-muted">{`Lv${pet.level}`}</span>
-              {pet.gender ? (
-                <span
-                  className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
-                    pet.gender === '公'
-                      ? 'border-male-line bg-male-soft text-info'
-                      : 'border-female-line bg-female-soft text-pink-800'
-                  }`}
-                >
-                  {pet.gender}
-                </span>
-              ) : null}
-            </div>
-            <span className="shrink-0 text-caption font-semibold tabular-nums text-ink-soft">
-              {distanceText}
-            </span>
-          </div>
-
-          {pet.alertReason || isTarget || sortedKinds.length > 0 || !row.present ? (
-            <div className="flex flex-wrap items-center gap-1">
-              {pet.alertReason ? (
-                <span className="rounded-full border border-danger-line bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger">
-                  目标出现！
-                </span>
-              ) : null}
-              {isTarget ? (
-                <span className="rounded-full border border-accent-line bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-strong">
-                  蹲守目标
-                </span>
-              ) : null}
+        <div className="min-w-0 flex-1">
+          {/* 第 1 行：精灵名 + 核心彩色徽章 + 右对齐距离/方向 */}
+          <div className="flex min-w-0 items-center gap-1" data-testid="nearby-row-primary">
+            <span className="max-w-[7.5rem] shrink truncate text-body font-bold text-ink-strong">{pet.name}</span>
+            {pet.alertReason ? (
+              <span
+                data-testid="nearby-row-alert"
+                className="shrink-0 whitespace-nowrap rounded-full border border-danger-line bg-danger-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none text-danger"
+              >
+                目标出现！
+              </span>
+            ) : isTarget ? (
+              <span
+                data-testid="nearby-row-target"
+                className="shrink-0 whitespace-nowrap rounded-full border border-accent-line bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none text-accent-strong"
+              >
+                命中提醒目标
+              </span>
+            ) : null}
+            <span className="flex min-w-0 items-center gap-1 overflow-hidden" data-testid="nearby-row-badges">
               {sortedKinds.map((kind) => (
                 <span
                   key={kind}
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
                     KIND_BADGE_CLASS[kind] ?? 'border border-accent-line bg-accent-soft text-accent-strong'
                   }`}
                 >
                   {kindLabel(kind)}
                 </span>
               ))}
-              {!row.present ? (
-                <span className="rounded-full border border-line bg-surface-sunken px-2 py-0.5 text-[11px] text-ink-muted">
-                  已离开视野
-                </span>
-              ) : null}
-            </div>
-          ) : null}
+            </span>
+            <span
+              className="ml-auto shrink-0 whitespace-nowrap text-caption font-semibold tabular-nums text-ink-soft"
+              data-testid="nearby-row-distance"
+            >
+              {distanceText}
+            </span>
+          </div>
 
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-ink-soft">
-            <span>{pet.nature ? `性格 ${pet.nature}` : '性格 未知'}</span>
-            <span className="text-ink-faint">·</span>
-            <span className={`tabular-nums ${bodyHot ? 'font-semibold text-warn' : pet.heightPct == null ? 'text-ink-faint' : ''}`}>
+          {/* 第 2 行：等级/性别 + 关键属性 + 时间 */}
+          <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-ink-soft" data-testid="nearby-row-secondary">
+            <span className="shrink-0 tabular-nums">{`Lv${pet.level}`}</span>
+            {pet.gender ? (
+              <span
+                className={`shrink-0 font-semibold ${
+                  pet.gender === '公' ? 'text-info' : 'text-pink-800'
+                }`}
+              >
+                {pet.gender === '公' ? '♂' : pet.gender === '母' ? '♀' : pet.gender}
+              </span>
+            ) : null}
+            <span className={`shrink-0 tabular-nums ${bodyHot ? 'font-semibold text-warn' : pet.heightPct == null ? 'text-ink-faint' : ''}`}>
               {`高${formatPct(pet.heightPct)}`}
             </span>
-            <span className={`tabular-nums ${bodyHot ? 'font-semibold text-warn' : pet.weightPct == null ? 'text-ink-faint' : ''}`}>
+            <span className={`shrink-0 tabular-nums ${bodyHot ? 'font-semibold text-warn' : pet.weightPct == null ? 'text-ink-faint' : ''}`}>
               {`重${formatPct(pet.weightPct)}`}
             </span>
-            <span className="text-ink-faint">·</span>
-            <span className={`tabular-nums ${voiceHot ? 'font-semibold text-warn' : pet.voiceDb == null ? 'text-ink-faint' : ''}`}>
+            <span className={`shrink-0 tabular-nums ${voiceHot ? 'font-semibold text-warn' : pet.voiceDb == null ? 'text-ink-faint' : ''}`}>
               {formatVoiceDb(pet.voiceDb, true)}
+            </span>
+            {!row.present ? <span className="shrink-0 text-ink-muted">已离开</span> : null}
+            <span className="ml-auto shrink-0 tabular-nums text-ink-faint" data-testid="nearby-row-time">
+              {timeText(row.lastSeenAt)}
             </span>
           </div>
         </div>
@@ -349,7 +406,7 @@ function NearbyRowItem({
       ) : null}
     </div>
   );
-}
+});
 
 /**
  * 「附近雷达 & 赛季奇遇」推倒重制版：
@@ -383,8 +440,6 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   const [overlayPrompt, setOverlayPrompt] = useState(false);
   const [encounterHistory, setEncounterHistory] = useState<EncounterHistoryEntry[]>([]);
   const overlayPendingStart = useRef(false);
-  const targetWaitSince = useRef<number | null>(null);
-  const [waitTick, setWaitTick] = useState(() => Date.now());
 
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -396,12 +451,13 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
 
   const classify = useMemo(
     () => (pet: LiveNearbyPet) => ({
-      highValue: isHighValuePet(pet) || nearbyTargetAllows(targets, pet),
+      highValue: isHighValuePet(pet)
+        || nearbyPetHitsUnifiedTarget(pet, targets, battleTarget),
     }),
-    [targets],
+    [targets, battleTarget],
   );
 
-  // 名单被清空时，范围不能停在目标档：退回「全部」
+  // 名单被清空时，范围不能停在「仅看指定精灵」：退回「全部精灵」
   useEffect(() => {
     if (filter === 'target' && targets.length === 0) setNearbyFilter('all');
   }, [filter, targets.length]);
@@ -455,24 +511,46 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   // 强提醒通知与页内警示
   useEffect(() => {
     if (!rareAlertOn || !snapshot) return;
-    const candidates = filter === 'target'
-      ? snapshot.pets.filter((pet) => nearbyTargetAllows(targets, pet))
-      : snapshot.pets;
-    const fresh = nearbyAlertGate.scan(
+    // 统一提醒目标：同一份名单 + 属性条件同时作用于跑图附近精灵与赛季奇遇守卫。
+    // 原有「±100dB / 双牌稀有」提醒继续保留（alertReason），两者命中都走同一条强提醒。
+    type AlertCandidate = { key: string; rare: string | null; hit: boolean; line: string };
+    const candidates: AlertCandidate[] = snapshot.pets.map((pet) => {
+      const rare = pet.alertReason;
+      const targetHit = nearbyPetHitsUnifiedTarget(pet, targets, battleTarget);
+      return {
+        key: pet.key,
+        rare,
+        hit: Boolean(rare) || targetHit,
+        line: `${pet.name} ${pet.level}级 · ${rare ?? '命中提醒目标'}`,
+      };
+    });
+    const snapshotEncounter = snapshot.encounter ?? null;
+    if (snapshotEncounter) {
+      const encounterName = snapshotEncounter.rewardName || snapshotEncounter.guardName;
+      candidates.push({
+        key: `encounter:${encounterKeyOf(snapshotEncounter)}`,
+        rare: null,
+        hit: encounterHitsUnifiedTarget(snapshotEncounter, targets, battleTarget),
+        line: `${encounterName} Lv${snapshotEncounter.level} · 命中提醒目标`,
+      });
+    }
+    // nearbyAlertGate 只按 key 去重；这里传入的是带 key/hit/line 的通知候选项，与附近精灵
+    // 共用同一张去重表（key 仍用 pet.key，奇遇候选项加 encounter: 前缀，互不冲突）。
+    const fresh = (nearbyAlertGate as unknown as {
+      scan<T>(items: readonly T[], keyOf: (item: T) => string, isHit: (item: T) => boolean): T[];
+    }).scan(
       candidates,
-      (pet) => pet.key,
-      (pet) => Boolean(pet.alertReason),
+      (candidate) => candidate.key,
+      (candidate) => candidate.hit,
     );
     if (fresh.length === 0) return;
-    const lines = fresh
-      .filter((pet) => pet.alertReason)
-      .map((pet) => `${pet.name} ${pet.level}级 · ${pet.alertReason}`)
-      .slice(0, 3);
+    const lines = fresh.slice(0, 3).map((candidate) => candidate.line);
     if (fresh.length > 3) lines.push(`…另有 ${fresh.length - 3} 只`);
-    const title = rareAlertTitle(lines.length);
+    const targetOnly = fresh.every((candidate) => candidate.rare == null);
+    const title = targetOnly ? '提醒目标命中！' : rareAlertTitle(fresh.length);
     setAlert({ title, lines });
     void notifyRareAlert(title, lines.join('\n')).catch(() => {});
-  }, [snapshot, rareAlertOn, filter, targets]);
+  }, [snapshot, rareAlertOn, targets, battleTarget]);
 
   const pets = snapshot?.pets ?? [];
   const encounter = snapshot?.encounter ?? null;
@@ -512,27 +590,6 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   const captureBusy = state != null && ['starting', 'capturing', 'stopping'].includes(state.phase);
   const captureSupported = checked && state != null;
   const hasAny = snapshot != null || rows.length > 0 || pets.length > 0 || filter === 'target';
-
-  useEffect(() => {
-    if (!targetWaiting) {
-      targetWaitSince.current = null;
-      return;
-    }
-    if (targetWaitSince.current == null) {
-      targetWaitSince.current = Date.now();
-      setWaitTick(Date.now());
-    }
-  }, [targetWaiting]);
-
-  useEffect(() => {
-    if (!targetWaiting) return;
-    const timer = window.setInterval(() => setWaitTick(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [targetWaiting]);
-
-  const waitedText = targetWaiting && targetWaitSince.current != null
-    ? mmss((waitTick - targetWaitSince.current) / 1000)
-    : '0:00';
 
   // 全局自动导入触发（保持既有协议）
   useEffect(() => {
@@ -636,12 +693,12 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
     const focus: RetainedEntry[] = [];
     const normal: RetainedEntry[] = [];
     for (const row of filtered) {
-      const isTarget = nearbyTargetAllows(targets, row.pet);
+      const isTarget = nearbyPetHitsUnifiedTarget(row.pet, targets, battleTarget);
       if (isFocusNearbyRow(row, isTarget)) focus.push(row);
       else normal.push(row);
     }
     return { focusRows: focus, normalRows: normal };
-  }, [filtered, targets]);
+  }, [filtered, targets, battleTarget]);
 
   const fullscreenRows = useMemo(() => {
     const source = filter === 'target'
@@ -653,6 +710,11 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   const radarView = useMemo(
     () => ({ ...radar, points: radar.points.filter((point) => radarKeys.has(point.key)) }),
     [radar, radarKeys],
+  );
+  /** 列表卡片按 key 查距离/方位：一次 useMemo 建 Map，O(1) 命中，不再每条 row 线性 find。 */
+  const pointByKey = useMemo(
+    () => new Map(radar.points.map((point) => [point.key, point] as const)),
+    [radar.points],
   );
 
   const worldMap = useMemo(() => worldMapForScene(snapshot?.scene ?? null), [snapshot?.scene]);
@@ -761,9 +823,10 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   const showWorldMap = Boolean(worldMap) && canvasMode === 'map';
   const summary = `场景 ${snapshot?.scene ?? '—'} · 附近 ${pets.length} 只 · 稀有 ${rareCount} 只`;
 
-  const toggleExpanded = (key: string) => {
+  const toggleExpanded = useCallback((key: string) => {
     setExpandedKey((current) => (current === key ? null : key));
-  };
+  }, []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   return (
     <div
@@ -771,33 +834,37 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
       data-testid="nearby-page"
       data-mode={isBattleMode ? 'battle' : 'nearby'}
     >
-      {/* 1. 顶部极简导航：左返回首页 + 中双模式分段切换 + 右唯一「⚙ 筛选与提醒」图标按钮 */}
+      {/* 1. 顶部极简导航：独立页左返回首页（嵌入时留等宽占位保持对称）+ 双模式切换 + 唯一「⚙ 筛选与提醒」 */}
       <header
         data-mat="appbar"
         data-testid="nearby-topbar"
         className="relative flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface/90 px-2 py-1.5 shadow-card backdrop-blur-md"
       >
         <span className="lg-refract" aria-hidden="true" />
-        <button
-          type="button"
-          aria-label="返回首页"
-          data-testid="nearby-back-home"
-          onClick={() => onNavigate({ type: 'open-profile', section: 'data' })}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-soft transition-colors active:bg-surface-sunken"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        {embedded ? (
+          <span aria-hidden="true" className="h-9 w-9 shrink-0" data-testid="nearby-back-spacer" />
+        ) : (
+          <button
+            type="button"
+            aria-label="返回首页"
+            data-testid="nearby-back-home"
+            onClick={() => onNavigate({ type: 'open-profile', section: 'data' })}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-soft transition-colors active:bg-surface-sunken"
           >
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              className="size-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+        )}
 
         {/* 双模式分段切换胶囊 */}
         <div
@@ -842,7 +909,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
           aria-label="筛选与提醒"
           title="筛选与提醒"
           data-testid="nearby-settings-trigger"
-          onClick={() => setSettingsOpen(true)}
+          onClick={openSettings}
           className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-soft transition-colors active:bg-surface-sunken"
         >
           <svg
@@ -1071,25 +1138,14 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
               ) : null}
             </section>
 
-            {/* 蹲守目标状态胶囊（仅目标档开启时显示） */}
+            {/* 指定精灵等待/命中状态胶囊（仅「仅看指定精灵」时显示；计时独立小组件，不重绘雷达列表） */}
             {filter === 'target' ? (
-              <div
-                className="flex items-center justify-between gap-2 rounded-2xl border border-accent-line bg-accent-soft px-3.5 py-2 text-caption text-accent-strong"
-                data-testid="nearby-target-status"
-              >
-                <span className="min-w-0 truncate font-medium">
-                  {targetWaiting
-                    ? `目标的 ${targets.length} 只都不在视野内 · 已等待 ${waitedText}`
-                    : `蹲守 ${targets.length} 只 · 视野内命中 ${targetPresent} 只`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="shrink-0 text-caption font-semibold underline-offset-2 hover:underline"
-                >
-                  管理
-                </button>
-              </div>
+              <TargetWaitTimer
+                targetCount={targets.length}
+                present={targetPresent}
+                waiting={targetWaiting}
+                onManage={openSettings}
+              />
             ) : null}
 
             {/* 焦点命中卡区 */}
@@ -1106,10 +1162,10 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                     <NearbyRowItem
                       key={row.key}
                       row={row}
-                      isTarget={nearbyTargetAllows(targets, row.pet)}
-                      point={radar.points.find((item) => item.key === row.key)}
+                      isTarget={nearbyPetHitsUnifiedTarget(row.pet, targets, battleTarget)}
+                      point={pointByKey.get(row.key)}
                       open={expandedKey === row.key}
-                      onToggle={() => toggleExpanded(row.key)}
+                      onToggle={toggleExpanded}
                     />
                   ))}
                 </div>
@@ -1143,10 +1199,10 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                       <NearbyRowItem
                         key={row.key}
                         row={row}
-                        isTarget={nearbyTargetAllows(targets, row.pet)}
-                        point={radar.points.find((item) => item.key === row.key)}
+                        isTarget={nearbyPetHitsUnifiedTarget(row.pet, targets, battleTarget)}
+                        point={pointByKey.get(row.key)}
                         open={expandedKey === row.key}
-                        onToggle={() => toggleExpanded(row.key)}
+                        onToggle={toggleExpanded}
                       />
                     ))}
                   </div>
@@ -1161,7 +1217,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                 className="rounded-2xl border border-line-soft bg-surface/70 px-4 py-3 text-center text-caption text-ink-muted"
               >
                 {filter === 'target'
-                  ? `目标的 ${targets.length} 只都不在视野内，进入附近后将自动高亮`
+                  ? `指定精灵的 ${targets.length} 只都不在视野内，进入附近后将自动高亮`
                   : filter === 'rare'
                     ? '当前视野内暂无稀有精灵，可在右上角切换回「全部」'
                     : '附近暂时没有精灵'}
@@ -1338,12 +1394,12 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
             >
               <p className="px-1 text-caption text-ink-muted">
                 {filter === 'target'
-                  ? `按价值排序 · 蹲守 ${targets.length} 只`
+                  ? `按价值排序 · 指定精灵 ${targets.length} 只`
                   : `按价值排序 · 共 ${fullscreenRows.length} 只`}
               </p>
               {fullscreenRows.length === 0 ? (
                 <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-caption text-ink-muted">
-                  {filter === 'target' ? `目标的 ${targets.length} 只都不在视野内` : '附近暂时没有精灵'}
+                  {filter === 'target' ? `指定精灵的 ${targets.length} 只都不在视野内` : '附近暂时没有精灵'}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -1351,10 +1407,10 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                     <NearbyRowItem
                       key={row.key}
                       row={row}
-                      isTarget={nearbyTargetAllows(targets, row.pet)}
-                      point={radar.points.find((item) => item.key === row.key)}
+                      isTarget={nearbyPetHitsUnifiedTarget(row.pet, targets, battleTarget)}
+                      point={pointByKey.get(row.key)}
                       open={expandedKey === row.key}
-                      onToggle={() => toggleExpanded(row.key)}
+                      onToggle={toggleExpanded}
                     />
                   ))}
                 </div>

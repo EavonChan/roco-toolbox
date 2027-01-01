@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { RadarData } from '../pcap/nearbyRadar';
 import { formatVoiceDb, kindDotColor, kindLabel } from './nearbyBadges';
 
@@ -18,7 +19,8 @@ export interface NearbyRadarProps {
  * - 全部使用全站语义 CSS 变量，自动适配 15 套画风（亮色/暗色/毛玻璃/液态玻璃）；
  * - 中心为自身真实坐标（307）或里程计估算坐标；视野半径 115m。
  */
-export function NearbyRadar({ radar, className }: NearbyRadarProps) {
+/** React.memo：父层无关状态（筛选抽屉、展开卡片等）变化时不重绘 SVG 雷达。 */
+export const NearbyRadar = memo(function NearbyRadar({ radar, className }: NearbyRadarProps) {
   if (radar.points.length === 0) {
     return (
       <div
@@ -187,4 +189,4 @@ export function NearbyRadar({ radar, className }: NearbyRadarProps) {
       ))}
     </svg>
   );
-}
+});

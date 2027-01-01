@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { observeCollectorState } from '../collector/captureOriginStore';
-import { battleTargetHit, useBattleTarget } from '../collector/battleTargetStore';
+import { useBattleTarget } from '../collector/battleTargetStore';
 import {
   hasNativeBattleOverlay,
   readCollectorState,
@@ -14,6 +14,8 @@ import { useNearbySnapshot } from '../collector/nearbyStore';
 import { useCaptureProgress } from '../collector/useCaptureProgress';
 import type { SeasonEncounter } from '../collector/captureProgress';
 import { KIND_LABELS, kindsOf, type RareKind } from '../pcap/rareRules';
+import { useNearbyTargets } from '../nearby/nearbyTargetStore';
+import { encounterHitsUnifiedTarget } from '../nearby/unifiedTarget';
 import { createModuleStore } from './createModuleStore';
 
 /**
@@ -199,8 +201,10 @@ export function BattleHudOrb() {
   });
   const snapshot = useNearbySnapshot();
   const target = useBattleTarget();
+  const targets = useNearbyTargets();
   const encounter = snapshot?.encounter ?? null;
-  const hit = encounter != null && battleTargetHit(target, encounter);
+  // 统一提醒目标：精灵名单 + 属性条件共同判定，跑图与奇遇战同一口径。
+  const hit = encounterHitsUnifiedTarget(encounter, targets, target);
   const capturing = state?.phase === 'capturing';
   const fields = useMemo(() => battleOverlayFields(encounter), [encounter]);
   const fieldsKey = JSON.stringify(fields);
