@@ -471,9 +471,11 @@ describe('功能级使用埋点（12 事件 + 2 漏报修复）', () => {
     const onManageBattle = vi.fn();
     render(<NearbyAlertCard onManageTargets={onManageTargets} onManageBattle={onManageBattle} />);
 
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
     fireEvent.click(screen.getByTestId('nearby-alert-targets'));
     expect(trackSpy).toHaveBeenCalledWith('nearby_alert_action', { action: 'manage_targets' });
 
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
     fireEvent.click(screen.getByTestId('nearby-alert-battle'));
     expect(trackSpy).toHaveBeenCalledWith('nearby_alert_action', { action: 'battle_settings' });
   });

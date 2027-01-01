@@ -118,12 +118,14 @@ describe('附近页', () => {
     feed({ ...snapshot, encounter });
     render(<Nearby onNavigate={vi.fn()} />);
     const card = screen.getByTestId('nearby-battle-card');
-    expect(card.textContent).toContain('赛季奇遇 · 恶魔狼');
+    expect(card.textContent).toContain('恶魔狼');
     expect(card.textContent).toContain('守卫 龙棋士');
-    expect(card.textContent).toContain('L41 · 公 · 勇敢');
-    expect(card.textContent).toContain('身高 1.80m（45%）');
-    expect(card.textContent).toContain('体重 82.00kg（30%）');
-    expect(card.textContent).toContain('声音 14dB');
+    expect(card.textContent).toContain('Lv41');
+    expect(card.textContent).toContain('公');
+    expect(card.textContent).toContain('勇敢');
+    expect(card.textContent).toContain('高45%');
+    expect(card.textContent).toContain('重30%');
+    expect(card.textContent).toContain('+14dB');
   });
 
   test('还没拿到真实 petId 时不猜精灵名，显示守卫名（焦点=战斗）', () => {
@@ -131,7 +133,7 @@ describe('附近页', () => {
     feed({ ...snapshot, encounter: { ...encounter, rewardPetId: null, rewardName: '' } });
     render(<Nearby onNavigate={vi.fn()} />);
     const card = screen.getByTestId('nearby-battle-card');
-    expect(card.textContent).toContain('赛季奇遇 · 龙棋士');
+    expect(card.textContent).toContain('龙棋士');
     expect(card.textContent).toContain('捕获后确认精灵');
   });
 
@@ -201,7 +203,7 @@ describe('附近页', () => {
   test('没有体型牌时百分位再低也不点亮（25.33kg 小翼龙就是这种）', () => {
     const noBadge = {
       key: 'no-badge', cfgId: 10008, petId: 3209, name: '小翼龙', level: 42, voiceDb: 0,
-      weightPct: 2, heightPct: 0, kinds: [], rare: false, alertReason: null,
+      weightPct: 2, heightPct: 0, kinds: ['shiny'], rare: true, alertReason: null,
       distanceM: null, pos: { x: 0, y: 0, z: 0 },
     };
     feed({ ...snapshot, pets: [noBadge], self: { x: 0, y: 0 } });
@@ -211,6 +213,65 @@ describe('附近页', () => {
     expect(screen.getByTestId('nearby-row').textContent).toContain('重2%');
     expect(screen.getByText('重2%').className).not.toContain('text-amber-700');
     expect(screen.getByText('高0%').className).not.toContain('text-amber-700');
+  });
+
+  test('附近精灵列表价值分级：高价值焦点高亮，普通野生紧凑单行且点开可见完整详情', () => {
+    feed({ ...snapshot, self: { x: 0, y: 0 } });
+    render(<Nearby onNavigate={vi.fn()} />);
+    openList();
+
+    const focusTier = screen.getByTestId('nearby-tier-focus');
+    const normalTier = screen.getByTestId('nearby-tier-normal');
+    expect(focusTier.textContent).toContain('高价值焦点 · 1 只');
+    expect(normalTier.textContent).toContain('普通野生 · 2 只');
+
+    const focusRow = within(focusTier).getByTestId('nearby-row');
+    expect(focusRow.getAttribute('data-tier')).toBe('focus');
+    expect(focusRow.className).toContain('border-l-4');
+    expect(focusRow.textContent).toContain('护主犬');
+    expect(focusRow.textContent).toContain('目标出现！');
+    expect(focusRow.textContent).toContain('大块头');
+    expect(focusRow.textContent).toContain('婉转声');
+    expect(focusRow.textContent).toContain('重99%');
+
+    const normalRows = within(normalTier).getAllByTestId('nearby-row');
+    expect(normalRows).toHaveLength(2);
+    expect(normalRows[0].getAttribute('data-tier')).toBe('normal');
+    expect(normalRows[0].className).not.toContain('border-l-4');
+    // 紧凑单行：仅展示精灵名 + 等级 + 距离方位，不堆砌性格/三维数据
+    expect(normalRows[0].textContent).toContain('Lv');
+    expect(normalRows[0].textContent).not.toContain('性格');
+    expect(normalRows[0].textContent).not.toContain('重50%');
+
+    // 点击普通野生行同样可展开完整详情
+    fireEvent.click(normalRows[0]);
+    expect(normalRows[0].getAttribute('aria-expanded')).toBe('true');
+    expect(normalRows[0].textContent).toContain('体重');
+    expect(normalRows[0].textContent).toContain('50%');
+  });
+
+  test('顶部强提醒默认折叠成紧凑摘要条，点「设置 ›」展开详细开关', () => {
+    feed();
+    render(<Nearby onNavigate={vi.fn()} />);
+
+    const card = screen.getByTestId('nearby-alert-card');
+    expect(card.getAttribute('data-expanded')).toBe('false');
+    expect(screen.getByTestId('nearby-alert-summary').textContent).toContain('强提醒');
+    expect(screen.getByTestId('nearby-alert-summary').textContent).toContain('稀有提醒关');
+    expect(screen.queryByTestId('nearby-alert-panel')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
+    expect(card.getAttribute('data-expanded')).toBe('true');
+    expect(screen.getByTestId('nearby-alert-panel')).toBeTruthy();
+    expect(screen.getByTestId('nearby-alert-rare')).toBeTruthy();
+  });
+
+  test('没有奇遇战数据时战斗奇遇收成极简一行状态条，不抢雷达重心', () => {
+    feed({ ...snapshot, encounter: null });
+    render(<Nearby onNavigate={vi.fn()} />);
+    expect(screen.getByTestId('battle-encounter-idle')).toBeTruthy();
+    expect(screen.queryByTestId('battle-encounter-detail')).toBeNull();
+    expect(screen.queryByTestId('battle-target-editor')).toBeNull();
   });
 
   test('目标出现：不再写「可提醒 · +100dB」，+100dB 只出现一次', () => {
@@ -437,9 +498,11 @@ describe('附近页', () => {
     render(<Nearby onNavigate={vi.fn()} />);
     expect(screen.queryByTestId('battle-target-editor')).toBeNull();
 
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
     fireEvent.click(screen.getByTestId('nearby-alert-targets'));
     expect(screen.getByTestId('nearby-target-sheet')).toBeTruthy();
 
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
     fireEvent.click(screen.getByTestId('nearby-alert-battle'));
     expect(screen.getByTestId('battle-target-editor')).toBeTruthy();
   });
@@ -448,6 +511,7 @@ describe('附近页', () => {
     feed();
     render(<Nearby onNavigate={vi.fn()} />);
     expect(screen.getByTestId('nearby-alert-card')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
     expect(screen.queryByTestId('nearby-alert-panels')).toBeNull();
   });
 
@@ -455,6 +519,7 @@ describe('附近页', () => {
     shellWithOverlay();
     feed();
     render(<Nearby onNavigate={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
     expect(screen.getByTestId('nearby-alert-panels')).toBeTruthy();
     expect(screen.getByTestId('nearby-alert-panel-battle').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('nearby-alert-panel-nearby').getAttribute('aria-pressed')).toBe('true');
@@ -464,6 +529,7 @@ describe('附近页', () => {
     shellWithOverlay();
     feed();
     render(<Nearby onNavigate={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
     const battle = screen.getByTestId('nearby-alert-panel-battle') as HTMLButtonElement;
     const nearby = screen.getByTestId('nearby-alert-panel-nearby') as HTMLButtonElement;
     // 跟随模式下只有一块，唯一开着的那块置灰（至少留一项）
@@ -571,6 +637,7 @@ describe('桌面悬浮小窗', () => {
     render(<Nearby onNavigate={vi.fn()} />);
     await waitFor(() => expect(update).toHaveBeenCalled());
 
+    fireEvent.click(screen.getByTestId('nearby-alert-toggle'));
     fireEvent.click(screen.getByTestId('nearby-alert-panel-battle'));
     await waitFor(() => {
       const calls = update.mock.calls;

@@ -125,25 +125,72 @@ const voiceTextOf = (value: number | null | undefined): string =>
 const isHotVoice = (value: number | null | undefined): boolean =>
   value != null && Number.isFinite(value) && Math.abs(value) >= 96;
 
-/** 附近精灵行：页面列表与全屏列表共用，避免两套渲染漂移。 */
+/** 焦点精灵的彩色标签配色：区分变异 / 体型 / 声音。 */
+const FOCUS_KIND_BADGE: Record<string, string> = {
+  colorful: 'bg-fuchsia-100 text-fuchsia-700 ring-1 ring-fuchsia-200 dark:bg-fuchsia-950/50 dark:text-fuchsia-300',
+  shiny: 'bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-300',
+  pollution: 'bg-purple-100 text-purple-700 ring-1 ring-purple-200 dark:bg-purple-950/50 dark:text-purple-300',
+  big: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+  small: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+  high: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+  low: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+};
+
+const FOCUS_KIND_ORDER = ['colorful', 'shiny', 'pollution', 'big', 'small', 'high', 'low'] as const;
+
+/** 是否为高价值焦点精灵：命中蹲守目标 / 强提醒 / 稀有或变异 / 体型 / 声音牌。 */
+export function isFocusNearbyRow(row: RetainedEntry, isTarget = false): boolean {
+  const pet = row.pet;
+  return isTarget
+    || Boolean(pet.alertReason)
+    || pet.rare
+    || pet.kinds.length > 0
+    || row.highValue;
+}
+
+/** 附近精灵行：高价值焦点高亮展开，普通野生紧凑单行；页面列表与全屏列表共用。 */
 function NearbyRowItem({
   row,
   point,
+  isTarget = false,
   dark = false,
   open = false,
   onToggle,
 }: {
   row: RetainedEntry;
   point: { distanceM: number; bearingLabel: string } | undefined;
+  isTarget?: boolean;
   dark?: boolean;
   open?: boolean;
   onToggle?: () => void;
 }) {
   const pet = row.pet;
+  const focus = isFocusNearbyRow(row, isTarget);
   const valueCls = (hot: boolean, missing = false) =>
     hot ? 'font-semibold text-amber-700 dark:text-amber-300'
       : missing ? 'text-slate-300 dark:text-slate-600' : 'text-slate-600 dark:text-slate-300';
-  const visibleKinds = pet.kinds.filter((kind) => kind !== 'high' && kind !== 'low');
+  const sortedKinds = [...pet.kinds].sort((a, b) => {
+    const ia = FOCUS_KIND_ORDER.indexOf(a as (typeof FOCUS_KIND_ORDER)[number]);
+    const ib = FOCUS_KIND_ORDER.indexOf(b as (typeof FOCUS_KIND_ORDER)[number]);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+  const hasMutation = pet.kinds.some((kind) => MUTATION_KINDS.has(kind));
+  const focusTone = pet.alertReason
+    ? dark
+      ? 'border-l-rose-400 bg-slate-900 ring-1 ring-rose-500/40'
+      : 'border-l-rose-500 bg-rose-50/40 shadow-sm ring-1 ring-rose-200'
+    : hasMutation
+      ? dark
+        ? 'border-l-fuchsia-400 bg-slate-900 ring-1 ring-fuchsia-500/30'
+        : 'border-l-fuchsia-500 bg-white shadow-sm ring-1 ring-fuchsia-100'
+      : isTarget
+        ? dark
+          ? 'border-l-emerald-400 bg-slate-900 ring-1 ring-emerald-500/30'
+          : 'border-l-emerald-500 bg-white shadow-sm ring-1 ring-emerald-200'
+        : dark
+          ? 'border-l-amber-400 bg-slate-900 ring-1 ring-amber-500/30'
+          : 'border-l-amber-500 bg-white shadow-sm ring-1 ring-amber-100';
+
   const details: Array<[string, string]> = [
     ['身高', formatPct(pet.heightPct)],
     ['体重', formatPct(pet.weightPct)],
@@ -151,7 +198,7 @@ function NearbyRowItem({
     ['性别', pet.gender || '未知'],
     ['性格', pet.nature || '未知'],
     ['稀有', pet.rare ? '是' : '否'],
-    ['目标', pet.alertReason ? '出现' : '否'],
+    ['目标', pet.alertReason ? '出现' : isTarget ? '蹲守中' : '否'],
     ['首次', timeText(row.firstSeenAt)],
     ['最近', timeText(row.lastSeenAt)],
     ['坐标', pet.pos ? `${Math.round(pet.pos.x)}, ${Math.round(pet.pos.y)}` : '—'],
@@ -159,9 +206,67 @@ function NearbyRowItem({
     ['状态', row.present ? '仍在视野' : '已离开'],
     ['编号', pet.petId != null ? `#${pet.petId}` : '—'],
   ];
+
+  const distanceText = point ? `${point.distanceM.toFixed(1)}m ${point.bearingLabel}` : '—';
+
+  if (!focus) {
+    // 普通野生精灵：弱化为紧凑单行（精灵名 + 等级 + 距离方位），不与高价值目标抢眼球
+    return (
+      <div
+        data-testid="nearby-row"
+        data-tier="normal"
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={onToggle}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onToggle?.();
+          }
+        }}
+        className={`cursor-pointer rounded-lg px-3 py-1.5 transition-colors ${
+          dark
+            ? 'bg-slate-900/70 text-slate-300'
+            : 'border border-slate-100 bg-slate-50/80 text-slate-600'
+        } ${row.present ? '' : 'opacity-65'}`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className={`truncate text-xs ${dark ? 'text-slate-300' : 'text-slate-600'}`}>
+              {pet.name}
+            </span>
+            <span className="shrink-0 text-[11px] text-slate-400">Lv{pet.level}</span>
+          </span>
+          <span className="shrink-0 text-[11px] tabular-nums text-slate-400">
+            {distanceText}
+          </span>
+        </div>
+        {open ? (
+          <dl className={`mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 border-t border-dashed pt-1.5 text-[11px] ${
+            dark ? 'border-slate-700' : 'border-slate-200'
+          }`}>
+            {details.map(([label, value]) => (
+              <div key={label} className="flex min-w-0 gap-1">
+                <dt className="shrink-0 text-slate-400">{label}</dt>
+                <dd className={`m-0 truncate ${dark ? 'text-slate-200' : 'text-slate-700'}`}>{value}</dd>
+              </div>
+            ))}
+            <div className="col-span-2 flex min-w-0 gap-1">
+              <dt className="shrink-0 text-slate-400">牌子</dt>
+              <dd className={`m-0 truncate ${dark ? 'text-slate-200' : 'text-slate-700'}`}>无</dd>
+            </div>
+          </dl>
+        ) : null}
+      </div>
+    );
+  }
+
+  // 高价值焦点精灵：彩色左色条 + 醒目彩色标签胶囊 + 距离方位 + 关键三维/声音数据
   return (
     <div
       data-testid="nearby-row"
+      data-tier="focus"
       role="button"
       tabIndex={0}
       aria-expanded={open}
@@ -172,13 +277,13 @@ function NearbyRowItem({
           onToggle?.();
         }
       }}
-      className={`cursor-pointer rounded-xl px-3 py-2 ${dark ? 'bg-slate-900 text-slate-100' : 'bg-white shadow-sm'} ${
-        pet.alertReason ? 'ring-1 ring-rose-200' : ''
+      className={`cursor-pointer rounded-xl border-l-4 px-3 py-2 ${focusTone} ${
+        dark ? 'text-slate-100' : 'text-slate-800'
       } ${row.present ? '' : 'opacity-70'}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className={`truncate text-sm ${pet.rare ? `font-semibold ${dark ? 'text-white' : 'text-slate-800'}` : dark ? 'text-slate-200' : 'text-slate-700'}`}>
+          <span className={`truncate text-sm font-semibold ${dark ? 'text-white' : 'text-slate-900'}`}>
             {pet.name}
           </span>
           <span className="shrink-0 text-xs text-slate-400">Lv{pet.level}</span>
@@ -189,11 +294,42 @@ function NearbyRowItem({
             }`}>{pet.gender}</span>
           ) : null}
         </span>
-        <span className="shrink-0 text-xs text-slate-400">
-          {point ? `${point.distanceM.toFixed(1)}m ${point.bearingLabel}` : '—'}
+        <span className={`shrink-0 text-xs font-medium tabular-nums ${dark ? 'text-slate-300' : 'text-slate-500'}`}>
+          {distanceText}
         </span>
       </div>
-      <div className={`mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs ${dark ? 'text-slate-300' : 'text-slate-600'}`}>
+
+      {pet.alertReason || isTarget || sortedKinds.length > 0 || !row.present ? (
+        <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+          {pet.alertReason ? (
+            <span className="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              目标出现！
+            </span>
+          ) : null}
+          {isTarget ? (
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+              蹲守目标
+            </span>
+          ) : null}
+          {sortedKinds.map((kind) => (
+            <span
+              key={kind}
+              className={`rounded-full px-2 py-0.5 font-semibold ${
+                FOCUS_KIND_BADGE[kind] ?? 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              {KIND_LABELS[kind as keyof typeof KIND_LABELS] || kind}
+            </span>
+          ))}
+          {!row.present ? (
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+              已离开视野
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs ${dark ? 'text-slate-300' : 'text-slate-600'}`}>
         <span>{pet.nature ? `性格 ${pet.nature}` : '性格 未知'}</span>
         <span className="text-slate-300">·</span>
         <span className={`tabular-nums ${valueCls(hasBodyKind(pet.kinds), pet.heightPct == null)}`}>
@@ -207,21 +343,7 @@ function NearbyRowItem({
           {voiceTextOf(pet.voiceDb)}
         </span>
       </div>
-      {pet.alertReason || visibleKinds.length > 0 || !row.present ? (
-        <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
-          {visibleKinds.map((kind) => (
-            <span key={kind} className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-              {KIND_LABELS[kind as keyof typeof KIND_LABELS] || kind}
-            </span>
-          ))}
-          {pet.alertReason ? (
-            <span className="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-600 dark:bg-rose-950/40 dark:text-rose-300">目标出现！</span>
-          ) : null}
-          {!row.present ? (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-500 dark:bg-slate-800 dark:text-slate-400">已离开视野</span>
-          ) : null}
-        </div>
-      ) : null}
+
       {open ? (
         <dl className={`mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 border-t border-dashed pt-1.5 text-[11px] ${
           dark ? 'border-slate-700' : 'border-slate-200'
@@ -239,6 +361,68 @@ function NearbyRowItem({
             </dd>
           </div>
         </dl>
+      ) : null}
+    </div>
+  );
+}
+
+/** 分级列表渲染：焦点精灵与普通野生精灵清晰分层。 */
+function NearbyTieredList({
+  rows,
+  targets,
+  radar,
+  dark = false,
+  expandedKey,
+  onToggleKey,
+}: {
+  rows: readonly RetainedEntry[];
+  targets: readonly number[];
+  radar: RadarData;
+  dark?: boolean;
+  expandedKey: string | null;
+  onToggleKey: (key: string) => void;
+}) {
+  const focusRows: RetainedEntry[] = [];
+  const normalRows: RetainedEntry[] = [];
+  for (const row of rows) {
+    const isTarget = nearbyTargetAllows(targets, row.pet);
+    if (isFocusNearbyRow(row, isTarget)) focusRows.push(row);
+    else normalRows.push(row);
+  }
+  const showHeaders = focusRows.length > 0 && normalRows.length > 0;
+  const renderRow = (row: RetainedEntry) => (
+    <NearbyRowItem
+      key={row.key}
+      row={row}
+      dark={dark}
+      isTarget={nearbyTargetAllows(targets, row.pet)}
+      point={radar.points.find((item) => item.key === row.key)}
+      open={expandedKey === row.key}
+      onToggle={() => onToggleKey(row.key)}
+    />
+  );
+
+  return (
+    <div className="space-y-2">
+      {focusRows.length > 0 ? (
+        <div className="space-y-1.5" data-testid="nearby-tier-focus">
+          {showHeaders ? (
+            <p className={`px-1 text-[11px] font-semibold ${dark ? 'text-amber-300' : 'text-slate-700'}`}>
+              {`高价值焦点 · ${focusRows.length} 只`}
+            </p>
+          ) : null}
+          {focusRows.map(renderRow)}
+        </div>
+      ) : null}
+      {normalRows.length > 0 ? (
+        <div className="space-y-1" data-testid="nearby-tier-normal">
+          {showHeaders ? (
+            <p className="px-1 text-[11px] text-slate-400">
+              {`普通野生 · ${normalRows.length} 只`}
+            </p>
+          ) : null}
+          {normalRows.map(renderRow)}
+        </div>
       ) : null}
     </div>
   );
@@ -268,6 +452,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   /** 蹲守名单（目标档）：空数组即关闭，与三档共用同一份「范围」语义 */
   const targets = useNearbyTargets();
   const [targetsOpen, setTargetsOpen] = useState(false);
+  const [battleEditorOpen, setBattleEditorOpen] = useState(false);
   const [battleTargetHighlight, setBattleTargetHighlight] = useState(false);
   const battleHighlightTimer = useRef<number | null>(null);
   const [targetQuery, setTargetQuery] = useState('');
@@ -691,6 +876,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
       }, 1600);
     };
     if (captureFocus !== 'battle') setCaptureFocus('battle');
+    setBattleEditorOpen(true);
     nextFrame(() => nextFrame(() => reveal()));
   };
 
@@ -801,17 +987,27 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
         {flow.error ? <p className="mt-1 text-xs text-rose-600" role="alert">{flow.error}</p> : null}
       </section>
 
-      {captureFocus === 'battle' ? (
+      {captureFocus === 'battle' || encounter ? (
         <div
-          data-testid="nearby-battle-focus"
+          data-testid={captureFocus === 'battle' ? 'nearby-battle-focus' : 'nearby-battle-live'}
           data-highlight={battleTargetHighlight ? 'true' : 'false'}
           className={`rounded-2xl transition-shadow ${
             battleTargetHighlight ? 'ring-2 ring-emerald-400 ring-offset-2' : ''
           }`}
         >
-          <NearbyBattleCard encounter={encounter} />
+          <NearbyBattleCard
+            encounter={encounter}
+            editorOpen={battleEditorOpen}
+            onEditorOpenChange={setBattleEditorOpen}
+          />
         </div>
-      ) : null}
+      ) : (
+        <NearbyBattleCard
+          encounter={null}
+          editorOpen={battleEditorOpen}
+          onEditorOpenChange={setBattleEditorOpen}
+        />
+      )}
 
       {capturing && progress && !progress.analysis.hasKey ? (
         <div className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200" data-testid="nearby-waiting-key">
@@ -991,21 +1187,19 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
               description="切换到「全部」查看其它附近精灵。"
             />
           ) : (
-            <section className="space-y-1" aria-label="附近精灵列表">
+            <section className="space-y-1.5" aria-label="附近精灵列表">
               <p className="px-1 text-[11px] text-slate-400">
                 {filter === 'target'
                   ? `蹲守 ${targets.length} 只 · 离开视野后保留 10 分钟`
                   : `列表 ${filtered.length} 只 · 高价值精灵离开视野后保留 10 分钟`}
               </p>
-              {filtered.map((row) => (
-                <NearbyRowItem
-                  key={row.key}
-                  row={row}
-                  point={radar.points.find((item) => item.key === row.key)}
-                  open={expandedKey === row.key}
-                  onToggle={() => setExpandedKey((current) => current === row.key ? null : row.key)}
-                />
-              ))}
+              <NearbyTieredList
+                rows={filtered}
+                targets={targets}
+                radar={radar}
+                expandedKey={expandedKey}
+                onToggleKey={(key) => setExpandedKey((current) => current === key ? null : key)}
+              />
             </section>
           )}
         </>
@@ -1097,16 +1291,16 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                 <p className="rounded-xl bg-slate-900 px-3 py-2 text-xs text-slate-300">
                   {filter === 'target' ? `目标的 ${targets.length} 只都不在视野内` : '附近暂时没有精灵'}
                 </p>
-              ) : fullscreenRows.map((row) => (
-                <NearbyRowItem
-                  key={row.key}
-                  row={row}
+              ) : (
+                <NearbyTieredList
+                  rows={fullscreenRows}
+                  targets={targets}
+                  radar={radar}
                   dark
-                  point={radar.points.find((item) => item.key === row.key)}
-                  open={expandedKey === row.key}
-                  onToggle={() => setExpandedKey((current) => current === row.key ? null : row.key)}
+                  expandedKey={expandedKey}
+                  onToggleKey={(key) => setExpandedKey((current) => current === key ? null : key)}
                 />
-              ))}
+              )}
             </div>
           )}
         </div>
