@@ -146,7 +146,7 @@ function NearbySettingsSheetContent({
   return (
     <ModalSurface
       open={open}
-      title="筛选与提醒"
+      title="精灵出现提醒"
       placement="sheet"
       size="lg"
       onClose={onClose}
@@ -165,7 +165,7 @@ function NearbySettingsSheetContent({
     >
       <div className="space-y-4 px-4 py-3">
         <section
-          className="space-y-3 rounded-2xl border border-line-soft bg-surface-sunken/60 p-3"
+          className="space-y-3.5"
           data-tour="nearby-filters"
           data-testid="nearby-settings-radar"
         >
@@ -175,7 +175,7 @@ function NearbySettingsSheetContent({
           </div>
 
           {/* 强提醒总开关 */}
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line-soft bg-surface/70 px-2.5 py-2">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface-raised/75 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-body font-semibold text-ink-strong">强提醒</p>
               <p className="text-caption text-ink-muted">命中目标或出现 ±100dB / 双牌稀有精灵时通知并震动</p>
@@ -187,20 +187,20 @@ function NearbySettingsSheetContent({
               aria-label="强提醒"
               data-testid="nearby-alert-rare"
               onClick={() => toggleRareAlert()}
-              className={`min-h-8 shrink-0 rounded-full border px-3 text-caption font-semibold transition-colors ${
+              className={`min-h-8 shrink-0 rounded-full px-3 text-caption font-semibold transition-colors ${
                 rareAlert
-                  ? 'border-accent-line bg-accent-soft text-accent-strong'
-                  : 'border-line bg-surface text-ink-muted'
+                  ? 'bg-accent-soft text-accent-strong'
+                  : 'bg-surface text-ink-muted shadow-sm'
               }`}
             >
               {rareAlert ? '已开启' : '已关闭'}
             </button>
           </div>
 
-          {/* 精灵名单 */}
-          <div className="space-y-2 border-t border-line-soft pt-2.5">
+          {/* 目标精灵 */}
+          <div className="space-y-2 border-t border-line-soft pt-3">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-body font-medium text-ink-strong">精灵名单</h4>
+              <h4 className="text-body font-medium text-ink-strong">目标精灵</h4>
               {targets.length > 0 ? (
                 <button
                   type="button"
@@ -211,7 +211,7 @@ function NearbySettingsSheetContent({
                   data-testid="nearby-target-clear-all"
                   className="min-h-7 text-caption font-medium text-ink-muted transition-colors active:text-ink"
                 >
-                  清空名单
+                  清空目标
                 </button>
               ) : null}
             </div>
@@ -219,7 +219,7 @@ function NearbySettingsSheetContent({
               label="搜索精灵"
               value={targetQuery}
               onValueChange={setTargetQuery}
-              placeholder="输入精灵名加入提醒名单…"
+              placeholder="输入精灵名加入目标精灵…"
               testId="nearby-target-search"
             />
             {targets.length > 0 ? (
@@ -279,10 +279,10 @@ function NearbySettingsSheetContent({
             ) : null}
           </div>
 
-          {/* 属性条件 */}
-          <div className="space-y-2.5 border-t border-line-soft pt-2.5" data-testid="battle-target-editor">
+          {/* 品相条件 */}
+          <div className="space-y-2.5 border-t border-line-soft pt-3" data-testid="battle-target-editor">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-body font-medium text-ink-strong">属性条件</h4>
+              <h4 className="text-body font-medium text-ink-strong">品相条件</h4>
               {battleSet ? (
                 <button
                   type="button"
@@ -358,7 +358,7 @@ function NearbySettingsSheetContent({
               />
             </div>
             {natureOpen ? (
-              <div className="rounded-xl border border-line-soft bg-surface p-2">
+              <div className="rounded-xl bg-surface-raised/65 p-2">
                 <NatureFilterPanel
                   tags={NATURE_TAGS}
                   selected={selectedNatures}

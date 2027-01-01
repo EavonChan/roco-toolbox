@@ -103,7 +103,7 @@ const shellWithOverlay = () => {
   return updateNearbyOverlay;
 };
 
-const openSettings = () => fireEvent.click(screen.getByTestId('nearby-settings-trigger'));
+const openSettings = () => fireEvent.click(screen.getByTestId('nearby-alert-adjust'));
 const expandNormal = () => fireEvent.click(screen.getByTestId('nearby-normal-toggle'));
 
 beforeEach(() => {
@@ -127,17 +127,26 @@ beforeEach(() => {
 });
 
 describe('附近页（推倒重制版）', () => {
-  test('顶部极简导航：返回首页 + 双模式分段切换 + 唯一筛选与提醒按钮', () => {
+  test('顶部扁平导航：返回首页 + 居中双模式切换（无齿轮）+ 下方独立「精灵出现提醒」卡片', () => {
     feed();
     const onNavigate = vi.fn();
     render(<Nearby onNavigate={onNavigate} />);
 
-    expect(screen.getByTestId('nearby-topbar')).toBeTruthy();
-    expect(screen.getByTestId('nearby-mode-nearby').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByTestId('nearby-mode-battle').getAttribute('aria-selected')).toBe('false');
-    expect(screen.getByTestId('nearby-settings-trigger')).toBeTruthy();
-    // 主界面不再堆砌旧版强提醒横幅卡
-    expect(screen.queryByTestId('nearby-alert-card')).toBeNull();
+    const topbar = screen.getByTestId('nearby-topbar');
+    expect(topbar.getAttribute('data-mat')).toBeNull();
+    expect(topbar.className).not.toContain('rounded-2xl');
+    expect(topbar.className).not.toContain('border');
+    expect(screen.getByTestId('nearby-mode-nearby').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('nearby-mode-battle').getAttribute('aria-pressed')).toBe('false');
+    // 已移除右上角齿轮触发器，改由独立「精灵出现提醒」卡片右上角「调整 ›」打开抽屉
+    expect(screen.queryByTestId('nearby-settings-trigger')).toBeNull();
+
+    const alertCard = screen.getByTestId('nearby-alert-summary-card');
+    expect(alertCard.textContent).toContain('精灵出现提醒');
+    expect(alertCard.textContent).toContain('显示范围');
+    expect(alertCard.textContent).toContain('目标精灵');
+    expect(alertCard.textContent).toContain('品相条件');
+    expect(screen.getByTestId('nearby-alert-adjust').textContent).toContain('调整');
 
     fireEvent.click(screen.getByTestId('nearby-back-home'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });
@@ -233,28 +242,33 @@ describe('附近页（推倒重制版）', () => {
     expect(screen.getByText('高0%').className).not.toContain('text-warn');
   });
 
-  test('统一「筛选与提醒」抽屉：只看稀有、蹲守目标搜索勾选、激活角标计数', () => {
+  test('统一「精灵出现提醒」抽屉：只看稀有、目标精灵搜索勾选、摘要卡实时联动', () => {
     feed();
     render(<Nearby onNavigate={vi.fn()} />);
-    expect(screen.queryByTestId('nearby-settings-badge')).toBeNull();
+
+    const alertCard = screen.getByTestId('nearby-alert-summary-card');
+    expect(alertCard.textContent).toContain('全部精灵（稀有优先）');
 
     // 打开统一抽屉 → 选仅稀有
     openSettings();
     expect(screen.getByTestId('nearby-settings-sheet')).toBeTruthy();
+    expect(screen.getByTestId('nearby-settings-sheet').textContent).toContain('目标精灵');
+    expect(screen.getByTestId('nearby-settings-sheet').textContent).toContain('品相条件');
     fireEvent.click(screen.getByTestId('nearby-filter-rare'));
     fireEvent.click(screen.getByTestId('nearby-settings-done'));
 
-    expect(screen.getByTestId('nearby-settings-badge').textContent).toBe('1');
+    expect(alertCard.textContent).toContain('仅看稀有');
     expect(screen.queryByTestId('nearby-tier-normal')).toBeNull();
     expect(screen.getByTestId('nearby-tier-focus').textContent).toContain('护主犬');
 
-    // 再打开抽屉搜索并勾选「喵喵」作为蹲守目标
+    // 再打开抽屉搜索并勾选「喵喵」作为目标精灵
     openSettings();
     fireEvent.change(screen.getByTestId('nearby-target-search'), { target: { value: '喵' } });
     fireEvent.click(screen.getByTestId('nearby-target-option-3001'));
     fireEvent.click(screen.getByTestId('nearby-filter-target'));
     fireEvent.click(screen.getByTestId('nearby-settings-done'));
 
+    expect(alertCard.textContent).toContain('仅看指定精灵（喵喵）');
     expect(screen.getByTestId('nearby-target-status').textContent).toContain('指定精灵 1 只');
     expect(screen.getByTestId('nearby-tier-focus').textContent).toContain('喵喵');
     expect(screen.getByTestId('nearby-tier-focus').textContent).not.toContain('护主犬');
@@ -301,16 +315,48 @@ describe('附近页（推倒重制版）', () => {
     expect(screen.queryByTestId('nearby-fullscreen-view')).toBeNull();
   });
 
-  test('网页端无采集桥且无数据时展示空态并引导「去开始采集」', () => {
+  test('网页端无采集桥且无数据时展示带同心雷达底纹的空态并引导「去开始采集」', () => {
     vi.mocked(useNearbyFeed).mockReturnValue({
       state: null, snapshot: null, checked: true, error: null, checking: false,
       refresh: vi.fn(), progress: null,
     });
     const onNavigate = vi.fn();
     render(<Nearby onNavigate={onNavigate} />);
-    expect(screen.getByTestId('nearby-empty-canvas').textContent).toContain('还没有附近精灵数据');
+    const emptyCanvas = screen.getByTestId('nearby-empty-canvas');
+    expect(emptyCanvas.textContent).toContain('还没有附近精灵数据');
+    expect(emptyCanvas.querySelector('svg')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '去开始采集' }));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });
+  });
+
+  test('底部悬浮胶囊去双层白框且「开始采集」与「悬浮球已开」字号高度与居中完全一致', async () => {
+    feed(null, 'idle');
+    window.RocoCapture = {
+      getState: () => '{}',
+      canDrawOverlay: () => 'true',
+      updateNearbyOverlay: vi.fn(() => 'ok'),
+      readOrbHidden: () => 'false',
+      setOrbHidden: vi.fn(() => 'true'),
+    } as unknown as Window['RocoCapture'];
+    render(<Nearby onNavigate={vi.fn()} />);
+
+    const capsule = screen.getByTestId('nearby-bottom-capsule');
+    expect(capsule.getAttribute('data-mat')).toBeNull();
+    expect(capsule.className).not.toContain('border ');
+
+    const captureBtn = screen.getByTestId('nearby-capture-toggle');
+    const orbBtn = await screen.findByTestId('nearby-orb-toggle');
+    expect(orbBtn.textContent).toBe('悬浮球已开');
+    for (const btn of [captureBtn, orbBtn]) {
+      expect(btn.className).toContain('inline-flex');
+      expect(btn.className).toContain('items-center');
+      expect(btn.className).toContain('justify-center');
+      expect(btn.className).toContain('gap-1.5');
+      expect(btn.className).toContain('h-10');
+      expect(btn.className).toContain('text-[13px]');
+      expect(btn.className).toContain('font-semibold');
+      expect(btn.className).toContain('leading-none');
+    }
   });
 
   test('常驻表只存高价值：快照刷新与 30s 清理都不会把普通精灵写进常驻', async () => {
@@ -439,7 +485,7 @@ describe('附近页（推倒重制版）', () => {
     expect(screen.getByTestId('filter-opt-nature-nature:胆小').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByTestId('filter-opt-nature-nature:固执'));
     fireEvent.click(screen.getByTestId('nearby-settings-done'));
-    expect(screen.getByTestId('nearby-settings-badge')).toBeTruthy();
+    expect(screen.getByTestId('nearby-alert-summary-card').textContent).toContain('胆小 · 固执');
   });
 
   test('统一提醒目标：属性条件命中普通跑图精灵也会强提醒并进入焦点卡', async () => {
