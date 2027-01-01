@@ -104,6 +104,31 @@ for (const mode of ['native', 'wasm']) {
         globalThis.__p3 = (op, args, real) => real(op, args);
       }
     });
+    await test(mode + ' frame shrinks default facts without changing retained rows', () => {
+      const current = Array.from({ length: 32 }, (_, i) => ({
+        ...pets[0], key: 'pet-' + i, rare: !!(i & 1), alertReason: i & 2 ? 'alert' : null,
+        kinds: i & 4 ? ['colorful'] : i & 8 ? ['big'] : [],
+      }));
+      const hits = new Map(current.map((pet, i) => [pet, i >= 16]));
+      const old = current.map(p => [p.key, [p.rare, Boolean(p.alertReason), p.kinds], hits.get(p)]);
+      let calls = 0;
+      globalThis.__p3 = (op, args, real) => {
+        calls++;
+        assert.equal(op, 'updateNearbyFrame');
+        const result = real(op, args);
+        assert.deepEqual(result, real(op, [args[0], args[1], old, ...args.slice(3)]));
+        assert.ok(JSON.stringify(args[2]).length < JSON.stringify(old).length, 'expected smaller live payload');
+        return result;
+      };
+      try {
+        const result = retain.updateNearbyFrame([], [], current, 123, hits);
+        assert.equal(calls, 1);
+        assert.equal(result.rows.length, current.length);
+        result.rows.forEach((row, i) => assert.equal(row.pet, current[i]));
+      } finally {
+        globalThis.__p3 = (op, args, real) => real(op, args);
+      }
+    });
     await test(mode + ' retention calls classifier once per pet in source order', () => {
       for (const call of [
         fn => retain.retainablePets(pets, fn),
