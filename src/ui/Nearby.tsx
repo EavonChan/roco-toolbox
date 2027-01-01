@@ -22,7 +22,7 @@ import {
 } from '../collector/nativeCollector';
 import { readNearbyRetained, writeNearbyRetained } from '../collector/nearbyRetainStore';
 import { readNearbySnapshot } from '../collector/nearbyStore';
-import { isBattleTargetEmpty, useBattleTarget } from '../collector/battleTargetStore';
+import { useBattleTarget } from '../collector/battleTargetStore';
 import { setCaptureFocus, useCaptureFocus } from '../collector/captureFocusStore';
 import { useRareAlert } from '../collector/rareAlertStore';
 import { useNearbyFeed } from '../collector/useNearbyFeed';
@@ -52,6 +52,7 @@ import {
 } from '../pcap/nearbyRetain';
 import { rareAlertTitle } from '../pcap/rareRules';
 import type { NavigationIntent } from './navigation';
+import { NearbyAlertSummaryCard } from './NearbyAlertSummaryCard';
 import { NearbyBattleCard, type EncounterHistoryEntry } from './NearbyBattleCard';
 import { MapErrorBoundary } from './NearbyErrorBoundary';
 import { NearbyMap } from './NearbyMap';
@@ -261,7 +262,7 @@ const NearbyRowItem = memo(function NearbyRowItem({
             toggle();
           }
         }}
-        className={`cursor-pointer rounded-xl border border-line-soft bg-surface-sunken/60 px-3 py-2 text-ink-soft transition-colors active:bg-surface-raised ${
+        className={`cursor-pointer rounded-xl bg-surface-raised/65 px-3 py-2 text-ink-soft transition-colors active:bg-surface-raised ${
           row.present ? '' : 'opacity-60'
         }`}
       >
@@ -294,7 +295,7 @@ const NearbyRowItem = memo(function NearbyRowItem({
     ? 'border-danger-line ring-1 ring-danger/15'
     : hasMutation
       ? 'border-warn-line ring-1 ring-warn/15'
-      : 'border-line';
+      : 'border-line-soft/80';
 
   return (
     <div
@@ -812,13 +813,6 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [fullscreen]);
 
-  // 统计「筛选与提醒」已激活项数（用于右上角克制角标）
-  const activeSettingCount =
-    (rareAlertOn ? 1 : 0)
-    + (filter !== 'all' ? 1 : 0)
-    + (targets.length > 0 ? 1 : 0)
-    + (!isBattleTargetEmpty(battleTarget) ? 1 : 0);
-
   const isBattleMode = captureFocus === 'battle';
   const showWorldMap = Boolean(worldMap) && canvasMode === 'map';
   const summary = `场景 ${snapshot?.scene ?? '—'} · 附近 ${pets.length} 只 · 稀有 ${rareCount} 只`;
@@ -828,19 +822,25 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   }, []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
+  const capsuleBtnClass =
+    'inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold leading-none whitespace-nowrap transition-all active:scale-[0.98]';
+
   return (
     <div
-      className={embedded ? 'flex min-h-[calc(100dvh-7rem)] flex-col gap-3 pb-2' : 'mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-page px-3 pb-4 pt-3'}
+      className={
+        embedded
+          ? '-mx-4 -mt-3 -mb-5 flex min-h-[calc(100dvh-3.5rem)] flex-col gap-3 bg-page px-4 pb-6 pt-3'
+          : 'mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-page px-3 pb-4 pt-3'
+      }
+      style={{ backgroundColor: 'color-mix(in srgb, var(--color-page) 96%, #0f172a 4%)' }}
       data-testid="nearby-page"
       data-mode={isBattleMode ? 'battle' : 'nearby'}
     >
-      {/* 1. 顶部极简导航：左返回（嵌入时只保留这一个返回键，外层不再重复返回首页）+ 双模式切换 + 唯一「⚙ 筛选与提醒」 */}
+      {/* 1. 顶部极简扁平导航：左返回 + 居中双模式切换（对齐首页数据采集风格）+ 右等宽对称占位 */}
       <header
-        data-mat="appbar"
         data-testid="nearby-topbar"
-        className="relative flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface/90 px-2 py-1.5 shadow-card backdrop-blur-md"
+        className="flex items-center justify-between gap-2 px-0.5 py-0.5"
       >
-        <span className="lg-refract" aria-hidden="true" />
         <button
           type="button"
           aria-label="返回"
@@ -862,75 +862,51 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
           </svg>
         </button>
 
-        {/* 双模式分段切换胶囊 */}
+        {/* 双模式分段切换：浅灰槽底 bg-surface-sunken + 纯白高光选中滑块 */}
         <div
-          role="tablist"
+          role="group"
           aria-label="切换模式"
-          data-mat="seg"
-          className="flex min-w-0 flex-1 max-w-[230px] items-center rounded-full border border-line-soft bg-surface-sunken/80 p-0.5"
+          className="flex min-w-0 flex-1 max-w-[224px] items-center gap-0.5 rounded-full bg-surface-sunken p-0.5"
+          style={{ backgroundColor: 'color-mix(in srgb, var(--color-surface-sunken) 94%, #0f172a 6%)' }}
         >
           <button
             type="button"
-            role="tab"
-            aria-selected={!isBattleMode}
+            aria-pressed={!isBattleMode}
             data-testid="nearby-mode-nearby"
             onClick={() => setCaptureFocus('nearby')}
-            className={`min-h-8 flex-1 rounded-full px-2.5 text-caption font-semibold transition-all ${
+            className={`min-h-8 flex-1 rounded-full px-2.5 text-caption transition-all ${
               !isBattleMode
-                ? 'bg-surface text-accent-strong shadow-card'
-                : 'text-ink-muted'
+                ? 'bg-surface font-semibold text-accent-strong shadow-card'
+                : 'font-medium text-ink-muted'
             }`}
           >
             跑图雷达
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={isBattleMode}
+            aria-pressed={isBattleMode}
             data-testid="nearby-mode-battle"
             onClick={() => setCaptureFocus('battle')}
-            className={`min-h-8 flex-1 rounded-full px-2.5 text-caption font-semibold transition-all ${
+            className={`min-h-8 flex-1 rounded-full px-2.5 text-caption transition-all ${
               isBattleMode
-                ? 'bg-surface text-accent-strong shadow-card'
-                : 'text-ink-muted'
+                ? 'bg-surface font-semibold text-accent-strong shadow-card'
+                : 'font-medium text-ink-muted'
             }`}
           >
             赛季奇遇
           </button>
         </div>
 
-        {/* 右上角唯一「筛选与提醒」图标按钮 */}
-        <button
-          type="button"
-          aria-label="筛选与提醒"
-          title="筛选与提醒"
-          data-testid="nearby-settings-trigger"
-          onClick={openSettings}
-          className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-soft transition-colors active:bg-surface-sunken"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
-          </svg>
-          {activeSettingCount > 0 ? (
-            <span
-              data-testid="nearby-settings-badge"
-              className="absolute right-1 top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger-strong px-1 text-[10px] font-bold leading-none text-on-accent tabular-nums"
-            >
-              {activeSettingCount}
-            </span>
-          ) : null}
-        </button>
+        {/* 右侧等宽占位，保证模式切换视觉绝对居中 */}
+        <span className="h-9 w-9 shrink-0" aria-hidden="true" />
       </header>
+
+      {/* 「精灵出现提醒」独立摘要卡片 */}
+      <NearbyAlertSummaryCard
+        onAdjust={openSettings}
+        testId="nearby-alert-summary-card"
+        adjustTestId="nearby-alert-adjust"
+      />
 
       {/* 行内异常提示（只在出错时轻巧出现） */}
       {error || captureError || flow.error ? (
@@ -997,7 +973,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
               data-kit="card"
               data-tour="nearby-radar"
               data-testid={showWorldMap ? 'nearby-map' : 'nearby-radar'}
-              className="relative overflow-hidden rounded-3xl border border-line bg-surface p-2 shadow-card"
+              className="relative overflow-hidden rounded-3xl border border-line-soft/80 bg-surface p-2.5 shadow-card"
             >
               {/* 画布顶部悬浮轻巧工具栏 */}
               <div className="mb-2 flex items-center justify-between gap-2 px-1">
@@ -1017,7 +993,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                   {/* 地图 / 雷达轻巧切换内置于画布角落 */}
                   {worldMap ? (
                     <div
-                      className="flex items-center rounded-full border border-line-soft bg-surface-sunken p-0.5"
+                      className="flex items-center rounded-full bg-surface-raised/85 p-0.5"
                       role="group"
                       aria-label="画布切换"
                     >
@@ -1056,7 +1032,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                     aria-label="刷新"
                     title="刷新"
                     data-testid="nearby-refresh"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line-soft bg-surface-sunken/80 text-ink-soft transition-colors active:bg-surface-raised"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-surface-raised/85 text-ink-soft transition-colors active:bg-surface-raised"
                   >
                     <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M21 12a9 9 0 1 1-2.64-6.36" />
@@ -1069,7 +1045,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                     aria-label="全屏查看"
                     title="全屏查看"
                     data-testid="nearby-fullscreen-open"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line-soft bg-surface-sunken/80 text-ink-soft transition-colors active:bg-surface-raised"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-surface-raised/85 text-ink-soft transition-colors active:bg-surface-raised"
                   >
                     <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
@@ -1089,15 +1065,80 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                 )
               ) : (
                 <div
-                  className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-2xl bg-surface-sunken/70 p-6 text-center"
+                  className="relative flex aspect-square w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-surface-sunken/50 p-6 text-center"
                   data-testid="nearby-empty-canvas"
                 >
-                  <div className="relative flex size-16 items-center justify-center">
-                    <span className="absolute inset-0 rounded-full border border-accent-line/70" />
-                    <span className="absolute inset-3 rounded-full border border-dashed border-accent-line" />
-                    <span className="size-2.5 rounded-full bg-accent/80" />
+                  {/* 克制柔和的同心雷达底纹，避免大面积纯白死空 */}
+                  <svg
+                    viewBox="0 0 300 300"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                  >
+                    <defs>
+                      <radialGradient id="nearby-empty-radar-glow" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.1" />
+                        <stop offset="65%" stopColor="var(--color-accent)" stopOpacity="0.035" />
+                        <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+                      </radialGradient>
+                    </defs>
+                    <circle cx="150" cy="150" r="134" fill="url(#nearby-empty-radar-glow)" />
+                    <circle
+                      cx="150"
+                      cy="150"
+                      r="128"
+                      fill="none"
+                      stroke="var(--color-line-strong)"
+                      strokeOpacity="0.32"
+                    />
+                    <circle
+                      cx="150"
+                      cy="150"
+                      r="96"
+                      fill="none"
+                      stroke="var(--color-line-strong)"
+                      strokeOpacity="0.28"
+                      strokeDasharray="3 5"
+                    />
+                    <circle
+                      cx="150"
+                      cy="150"
+                      r="64"
+                      fill="none"
+                      stroke="var(--color-line-strong)"
+                      strokeOpacity="0.24"
+                      strokeDasharray="3 5"
+                    />
+                    <circle
+                      cx="150"
+                      cy="150"
+                      r="32"
+                      fill="none"
+                      stroke="var(--color-accent)"
+                      strokeOpacity="0.22"
+                    />
+                    <line
+                      x1="150"
+                      y1="22"
+                      x2="150"
+                      y2="278"
+                      stroke="var(--color-line-strong)"
+                      strokeOpacity="0.18"
+                    />
+                    <line
+                      x1="22"
+                      y1="150"
+                      x2="278"
+                      y2="150"
+                      stroke="var(--color-line-strong)"
+                      strokeOpacity="0.18"
+                    />
+                  </svg>
+
+                  <div className="relative flex size-14 items-center justify-center rounded-full bg-surface/85 shadow-sm">
+                    <span className="absolute inset-1.5 rounded-full border border-dashed border-accent-line/80" />
+                    <span className="size-2.5 rounded-full bg-accent/85" />
                   </div>
-                  <div className="space-y-1">
+                  <div className="relative space-y-1">
                     <p className="text-title font-semibold text-ink-strong">还没有附近精灵数据</p>
                     <p className="text-caption text-ink-muted">
                       {captureSupported
@@ -1109,7 +1150,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
                     <button
                       type="button"
                       onClick={() => onNavigate({ type: 'open-profile', section: 'data' })}
-                      className="min-h-8 rounded-full bg-accent px-4 text-caption font-semibold text-on-accent"
+                      className="relative min-h-8 rounded-full bg-accent px-4 text-caption font-semibold text-on-accent"
                     >
                       去开始采集
                     </button>
@@ -1171,7 +1212,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
             {/* 普通野生流（视觉弱化 + 可折叠） */}
             {normalRows.length > 0 ? (
               <section
-                className="rounded-2xl border border-line-soft bg-surface/75 px-3 py-2"
+                className="rounded-2xl bg-surface/90 px-3 py-2 shadow-card"
                 data-testid="nearby-tier-normal"
                 aria-label="普通野生"
               >
@@ -1210,12 +1251,12 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
             {hasAny && filtered.length === 0 ? (
               <p
                 data-testid="nearby-empty-list"
-                className="rounded-2xl border border-line-soft bg-surface/70 px-4 py-3 text-center text-caption text-ink-muted"
+                className="rounded-2xl bg-surface/90 px-4 py-3 text-center text-caption text-ink-muted shadow-card"
               >
                 {filter === 'target'
                   ? `指定精灵的 ${targets.length} 只都不在视野内，进入附近后将自动高亮`
                   : filter === 'rare'
-                    ? '当前视野内暂无稀有精灵，可在右上角切换回「全部」'
+                    ? '当前视野内暂无稀有精灵，可在「精灵出现提醒」调整显示范围'
                     : '附近暂时没有精灵'}
               </p>
             ) : null}
@@ -1226,27 +1267,24 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
       {/* 3. 底部单手悬浮胶囊条：一键启停采集 + 悬浮球/小窗开关 */}
       <div className="sticky bottom-3 z-30 flex justify-center pb-[env(safe-area-inset-bottom)] pointer-events-none">
         <div
-          data-mat="float"
           data-testid="nearby-bottom-capsule"
-          className="pointer-events-auto relative flex items-center gap-2 rounded-full border border-line bg-surface/90 p-1.5 shadow-card backdrop-blur-lg"
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-surface/95 p-1.5 shadow-[0_8px_24px_rgb(15_23_42/0.12)] ring-1 ring-line-soft backdrop-blur-md"
         >
-          <span className="lg-refract" aria-hidden="true" />
-
           {captureSupported ? (
             <button
               type="button"
               onClick={toggleCapture}
               disabled={captureToggling}
               data-testid="nearby-capture-toggle"
-              className={`relative inline-flex min-h-10 items-center justify-center rounded-full px-7 text-body font-semibold transition-all active:scale-[0.98] disabled:opacity-60 ${
+              className={`${capsuleBtnClass} disabled:opacity-60 ${
                 captureBusy
-                  ? 'border border-danger-line bg-danger-soft text-danger'
+                  ? 'bg-danger-soft text-danger'
                   : 'bg-accent text-on-accent shadow-sm'
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`absolute left-3 top-1/2 size-2 -translate-y-1/2 rounded-full ${
+                className={`size-2 shrink-0 rounded-full ${
                   captureBusy ? 'animate-pulse bg-danger-strong' : 'bg-on-accent/90'
                 }`}
               />
@@ -1255,11 +1293,11 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
           ) : (
             <span
               data-testid="nearby-capture-readonly"
-              className="relative inline-flex min-h-10 items-center justify-center rounded-full px-7 text-caption font-medium text-ink-soft"
+              className={`${capsuleBtnClass} text-ink-soft`}
             >
               <span
                 aria-hidden="true"
-                className={`absolute left-3 top-1/2 size-2 -translate-y-1/2 rounded-full ${capturing ? 'animate-pulse bg-accent' : 'bg-line-strong'}`}
+                className={`size-2 shrink-0 rounded-full ${capturing ? 'animate-pulse bg-accent' : 'bg-line-strong'}`}
               />
               <span>{capturing ? '采集中' : '未采集'}</span>
             </span>
@@ -1272,15 +1310,15 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
               onClick={() => { void toggleOrbHidden(); }}
               data-testid="nearby-orb-toggle"
               aria-pressed={!orbHidden}
-              className={`relative inline-flex min-h-10 items-center justify-center rounded-full border px-7 text-caption font-semibold transition-colors ${
+              className={`${capsuleBtnClass} ${
                 !orbHidden
-                  ? 'border-accent-line bg-accent-soft text-accent-strong'
-                  : 'border-line bg-surface-sunken text-ink-muted'
+                  ? 'bg-accent-soft text-accent-strong'
+                  : 'bg-surface-raised text-ink-muted'
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`absolute left-3 top-1/2 size-2 -translate-y-1/2 rounded-full ${!orbHidden ? 'bg-accent' : 'bg-line-strong'}`}
+                className={`size-2 shrink-0 rounded-full ${!orbHidden ? 'bg-accent' : 'bg-line-strong'}`}
               />
               <span>{orbHidden ? '显示悬浮球' : '悬浮球已开'}</span>
             </button>
@@ -1303,15 +1341,15 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
               }}
               data-testid="nearby-overlay-toggle"
               aria-pressed={overlayVisible}
-              className={`relative inline-flex min-h-10 items-center justify-center rounded-full border px-7 text-caption font-semibold transition-colors ${
+              className={`${capsuleBtnClass} ${
                 overlayVisible
-                  ? 'border-accent-line bg-accent-soft text-accent-strong'
-                  : 'border-line bg-surface-sunken text-ink-muted'
+                  ? 'bg-accent-soft text-accent-strong'
+                  : 'bg-surface-raised text-ink-muted'
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`absolute left-3 top-1/2 size-2 -translate-y-1/2 rounded-full ${overlayVisible ? 'bg-accent' : 'bg-line-strong'}`}
+                className={`size-2 shrink-0 rounded-full ${overlayVisible ? 'bg-accent' : 'bg-line-strong'}`}
               />
               <span>{overlayVisible ? '隐藏小窗' : '悬浮小窗'}</span>
             </button>
