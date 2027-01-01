@@ -1,52 +1,63 @@
 package com.localdatatool.toolbox.capture;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
+import org.json.JSONObject;
 
 /**
- * 战斗区「轻量顶栏 + 满宽矩形核心区」原生视图（2027-01-01 二期）。
+ * 战斗区 HUD（2027-01-01 v5 定稿版）。
  *
- * <p>旧的倒三角芯片布局里第一行（名字/性别/等级）抢了主色、第二行属性被挤到右边留白；
- * 现在固定成：</p>
- * <ul>
- *   <li>顶栏（次要参考，11.5sp 灰白）：单行 {@code 精灵名 · ♂/♀ · Lv.xx}，命中时右侧贴紧凑翠绿「命中」；</li>
- *   <li>核心区①：彩色特征徽章带（异色 / 奇异 / 污染 / 炫彩 / 体型 / 声音）放大加粗横向铺排；</li>
- *   <li>核心区②：3 列等宽深色底卡（#14FFFFFF、圆角 8dp、layout_weight=1）：性格 / 高重% / 声音 dB，
- *       小灰标签 + 13.5sp 亮白加粗值，负分贝保留符号（如 -13 dB）。</li>
- * </ul>
- *
- * <p>空态只有一行「等待进入赛季奇遇战…」。{@link NearbyPanelController}（含附近区 / 纯战斗）
- * 与 {@link BattleOverlayController}（无附近数据时的兜底卡）共用同一份视图与口径。</p>
+ * <p>三行排版（无左侧图标资源，不硬画守卫图标）：</p>
+ * <ol>
+ *   <li>特性徽章（异色 / 奇异 / 污染 / 炫彩）在精灵名前同一行，名字后跟性别（公蓝 / 母粉），
+ *       右上角 Lv.xx 与原有绿色「命中」小标。</li>
+ *   <li>性格名 + 增益↑ + 减益↓ + 声音（例：大胆　物攻↑　物防↓　声音 +58 dB）。</li>
+ *   <li>体重值 + 括号百分比、身高值 + 括号百分比（例：体重 81.007kg (99.1%)　身高 1.43m (98.7%)）。</li>
+ * </ol>
+ * <p>不显示盾血 / 未破盾。背景渐变/云团由 {@link HudBackdropDrawable} 画在外层容器上。</p>
  */
 final class BattleHudView extends LinearLayout {
 
-    private static final int COLOR_TOP_LINE = 0xFF94A3B8;
-    private static final int COLOR_STAT_BG = 0x14FFFFFF;
-    private static final int COLOR_STAT_LABEL = 0xFF94A3B8;
-    private static final int COLOR_STAT_VALUE = 0xFFF8FAFC;
+    private static final int COLOR_NAME = 0xFFF8FAFC;
+    private static final int COLOR_MUTED = 0xFF94A3B8;
+    private static final int COLOR_BODY = 0xFFCBD5E1;
+    private static final int COLOR_PLUS = 0xFF4ADE80;
+    private static final int COLOR_MINUS = 0xFFFB7185;
+    private static final int COLOR_GENDER_MALE = 0xFF3B82F6;
+    private static final int COLOR_GENDER_FEMALE = 0xFFEC4899;
     private static final int COLOR_HIT_BG = 0xFF10B981;
     private static final int COLOR_EMPTY = 0xFF94A3B8;
-    private static final int CARD_HEIGHT_DP = 58;
-    private static final int CARD_GAP_DP = 6;
 
-    private final TextView headline;
+    private final LinearLayout headerRow;
+    private final LinearLayout badgesRow;
+    private final TextView nameText;
+    private final TextView genderText;
+    private final TextView levelText;
     private final TextView hitBadge;
-    private final BadgeFlowLayout badgeFlow;
-    private final LinearLayout metricsRow;
+    private final LinearLayout natureRow;
+    private final TextView natureText;
+    private final TextView naturePlusText;
+    private final TextView natureMinusText;
+    private final TextView voiceText;
+    private final LinearLayout bodyRow;
+    private final TextView weightText;
+    private final TextView heightText;
     private final TextView emptyView;
-    private final TextView natureValue;
-    private final TextView bodyValue;
-    private final TextView voiceValue;
+    private boolean lightTheme = false;
     private String badgeSignature = "";
 
     BattleHudView(Context context) {
@@ -55,69 +66,147 @@ final class BattleHudView extends LinearLayout {
         setLayoutParams(new LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // ── 轻量顶栏：精灵名 · 性别 · 等级 + 紧凑「命中」 ─────────────────────
-        LinearLayout topBar = new LinearLayout(context);
-        topBar.setOrientation(HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow = new LinearLayout(context);
+        headerRow.setOrientation(HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        headline = new TextView(context);
-        headline.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        headline.setTextColor(COLOR_TOP_LINE);
-        headline.setTypeface(Typeface.DEFAULT);
-        headline.setIncludeFontPadding(false);
-        headline.setSingleLine(true);
-        headline.setEllipsize(TextUtils.TruncateAt.END);
-        topBar.addView(headline, new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        badgesRow = new LinearLayout(context);
+        badgesRow.setOrientation(HORIZONTAL);
+        badgesRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        nameText = new TextView(context);
+        nameText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        nameText.setTextColor(COLOR_NAME);
+        nameText.setTypeface(Typeface.DEFAULT_BOLD);
+        nameText.setIncludeFontPadding(false);
+        nameText.setSingleLine(true);
+        nameText.setEllipsize(TextUtils.TruncateAt.END);
+
+        genderText = new TextView(context);
+        genderText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        genderText.setTypeface(Typeface.DEFAULT_BOLD);
+        genderText.setIncludeFontPadding(false);
+        genderText.setSingleLine(true);
+
+        levelText = new TextView(context);
+        levelText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        levelText.setTextColor(COLOR_MUTED);
+        levelText.setIncludeFontPadding(false);
+        levelText.setSingleLine(true);
+        levelText.setFontFeatureSettings("tnum");
 
         hitBadge = new TextView(context);
         hitBadge.setText("命中");
-        hitBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        hitBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
         hitBadge.setTextColor(0xFFFFFFFF);
         hitBadge.setTypeface(Typeface.DEFAULT_BOLD);
         hitBadge.setIncludeFontPadding(false);
         hitBadge.setGravity(Gravity.CENTER);
-        hitBadge.setPadding(dp(6), dp(2), dp(6), dp(2));
+        hitBadge.setPadding(dp(4), dp(1), dp(4), dp(2));
         GradientDrawable hitBg = new GradientDrawable();
         hitBg.setColor(COLOR_HIT_BG);
-        hitBg.setCornerRadius(dpF(5));
+        hitBg.setCornerRadius(dpF(4));
         hitBadge.setBackground(hitBg);
         hitBadge.setVisibility(GONE);
+
+        headerRow.addView(badgesRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        nameParams.leftMargin = dp(3);
+        headerRow.addView(nameText, nameParams);
+
+        LinearLayout.LayoutParams genderParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        genderParams.leftMargin = dp(2);
+        headerRow.addView(genderText, genderParams);
+
+        LinearLayout.LayoutParams levelParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        levelParams.leftMargin = dp(4);
+        headerRow.addView(levelText, levelParams);
+
         LinearLayout.LayoutParams hitParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hitParams.leftMargin = dp(6);
-        topBar.addView(hitBadge, hitParams);
-        addView(topBar, new LinearLayout.LayoutParams(
+        hitParams.leftMargin = dp(4);
+        headerRow.addView(hitBadge, hitParams);
+
+        addView(headerRow, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // ── 核心区①：彩色特征徽章带 ───────────────────────────────────────
-        badgeFlow = new BadgeFlowLayout(context, dp(4), dp(4));
-        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(
+        // 第二行：性格 + 增益↑ + 减益↓ + 声音
+        natureRow = new LinearLayout(context);
+        natureRow.setOrientation(HORIZONTAL);
+        natureRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        natureText = new TextView(context);
+        natureText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        natureText.setTextColor(COLOR_NAME);
+        natureText.setTypeface(Typeface.DEFAULT_BOLD);
+        natureText.setIncludeFontPadding(false);
+        natureText.setSingleLine(true);
+        natureRow.addView(natureText, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        naturePlusText = new TextView(context);
+        naturePlusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        naturePlusText.setTextColor(COLOR_BODY);
+        naturePlusText.setTypeface(Typeface.DEFAULT_BOLD);
+        naturePlusText.setIncludeFontPadding(false);
+        naturePlusText.setSingleLine(true);
+        LinearLayout.LayoutParams plusParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plusParams.leftMargin = dp(4);
+        natureRow.addView(naturePlusText, plusParams);
+
+        natureMinusText = new TextView(context);
+        natureMinusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        natureMinusText.setTextColor(COLOR_BODY);
+        natureMinusText.setTypeface(Typeface.DEFAULT_BOLD);
+        natureMinusText.setIncludeFontPadding(false);
+        natureMinusText.setSingleLine(true);
+        LinearLayout.LayoutParams minusParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        minusParams.leftMargin = dp(4);
+        natureRow.addView(natureMinusText, minusParams);
+
+        voiceText = new TextView(context);
+        voiceText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        voiceText.setTextColor(COLOR_BODY);
+        voiceText.setIncludeFontPadding(false);
+        voiceText.setSingleLine(true);
+        voiceText.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams voiceParams = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        voiceParams.leftMargin = dp(7);
+        natureRow.addView(voiceText, voiceParams);
+
+        LinearLayout.LayoutParams natureRowParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        badgeParams.topMargin = dp(6);
-        badgeFlow.setVisibility(GONE);
-        addView(badgeFlow, badgeParams);
+        natureRowParams.topMargin = dp(5);
+        addView(natureRow, natureRowParams);
 
-        // ── 核心区②：3 列等宽深色底卡 ────────────────────────────────────
-        metricsRow = new LinearLayout(context);
-        metricsRow.setOrientation(HORIZONTAL);
-        metricsRow.setBaselineAligned(false);
-        metricsRow.setWeightSum(3f);
-        LinearLayout.LayoutParams metricsParams = new LinearLayout.LayoutParams(
+        // 第三行：体重(百分比) + 身高(百分比)
+        bodyRow = new LinearLayout(context);
+        bodyRow.setOrientation(HORIZONTAL);
+        bodyRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        weightText = bodyValue();
+        bodyRow.addView(weightText, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        heightText = bodyValue();
+        LinearLayout.LayoutParams heightParams = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        heightParams.leftMargin = dp(10);
+        bodyRow.addView(heightText, heightParams);
+
+        LinearLayout.LayoutParams bodyRowParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        metricsParams.topMargin = dp(6);
+        bodyRowParams.topMargin = dp(3);
+        addView(bodyRow, bodyRowParams);
 
-        natureValue = statValue(1);
-        bodyValue = statValue(2);
-        bodyValue.setLineSpacing(dpF(1), 1f);
-        voiceValue = statValue(1);
-
-        metricsRow.addView(statCard("性格", natureValue), statCardParams(0));
-        metricsRow.addView(statCard("高/重%", bodyValue), statCardParams(1));
-        metricsRow.addView(statCard("声音 dB", voiceValue), statCardParams(2));
-        addView(metricsRow, metricsParams);
-
-        // ── 空态：保持单行 ────────────────────────────────────────────────
         emptyView = new TextView(context);
         emptyView.setText(NearbyOverlayModel.HIT_EMPTY_TEXT);
         emptyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
@@ -133,109 +222,164 @@ final class BattleHudView extends LinearLayout {
 
     /** 绑定当前战斗个体与命中态；null / 空战斗自动落到单行空态。 */
     void bind(NearbyOverlayModel.Battle battle, boolean hit) {
-        boolean hasHit = battle != null && !NearbyOverlayModel.battleFields(battle).isEmpty();
-        if (!hasHit) {
-            headline.setVisibility(GONE);
-            hitBadge.setVisibility(GONE);
-            badgeFlow.setVisibility(GONE);
-            metricsRow.setVisibility(GONE);
+        boolean hasBattle = battle != null && !NearbyOverlayModel.battleFields(battle).isEmpty();
+        if (!hasBattle) {
+            headerRow.setVisibility(GONE);
+            natureRow.setVisibility(GONE);
+            bodyRow.setVisibility(GONE);
             emptyView.setVisibility(VISIBLE);
             if (!badgeSignature.isEmpty()) {
-                badgeFlow.removeAllViews();
+                badgesRow.removeAllViews();
                 badgeSignature = "";
             }
             return;
         }
         emptyView.setVisibility(GONE);
-        headline.setVisibility(VISIBLE);
-        headline.setText(NearbyOverlayModel.battleHeadline(battle));
+        headerRow.setVisibility(VISIBLE);
+        natureRow.setVisibility(VISIBLE);
+        bodyRow.setVisibility(VISIBLE);
+        applyTextPalette();
+
+        String displayName = !battle.name.isEmpty() ? battle.name : battle.guardName;
+        nameText.setText(displayName);
+
+        String gender = NearbyOverlayModel.battleGenderText(battle.gender);
+        genderText.setText(gender);
+        genderText.setVisibility(gender.isEmpty() ? GONE : VISIBLE);
+        if ("公".equals(battle.gender) || "♂".equals(gender)) {
+            genderText.setTextColor(lightTheme ? 0xFF2563EB : COLOR_GENDER_MALE);
+        } else if ("母".equals(battle.gender) || "♀".equals(gender)) {
+            genderText.setTextColor(lightTheme ? 0xFFDB2777 : COLOR_GENDER_FEMALE);
+        } else {
+            genderText.setTextColor(COLOR_MUTED);
+        }
+
+        if (battle.level > 0) {
+            levelText.setText("Lv." + battle.level);
+            levelText.setVisibility(VISIBLE);
+        } else {
+            levelText.setText("");
+            levelText.setVisibility(GONE);
+        }
         hitBadge.setVisibility(hit ? VISIBLE : GONE);
 
-        List<NearbyOverlayModel.BattleBadge> badges = NearbyOverlayModel.battleBadges(battle);
+        // 名字前只放四个特性徽章；体型 / 声音不在这里重复。
+        List<NearbyOverlayModel.BattleBadge> badges = new ArrayList<>();
+        for (NearbyOverlayModel.BattleBadge badge : NearbyOverlayModel.battleBadges(battle)) {
+            if (isFeatureTone(badge.tone)) badges.add(badge);
+        }
         StringBuilder signature = new StringBuilder();
         for (NearbyOverlayModel.BattleBadge badge : badges) {
             signature.append(badge.tone).append(':').append(badge.label).append('|');
         }
         String nextSignature = signature.toString();
         if (!nextSignature.equals(badgeSignature)) {
-            badgeFlow.removeAllViews();
+            badgesRow.removeAllViews();
             for (NearbyOverlayModel.BattleBadge badge : badges) {
-                badgeFlow.addView(badgeView(badge));
+                TextView chip = badgeView(badge);
+                LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (badgesRow.getChildCount() > 0) badgeParams.leftMargin = dp(3);
+                badgesRow.addView(chip, badgeParams);
             }
             badgeSignature = nextSignature;
         }
-        badgeFlow.setVisibility(badges.isEmpty() ? GONE : VISIBLE);
+        badgesRow.setVisibility(badges.isEmpty() ? GONE : VISIBLE);
 
-        metricsRow.setVisibility(VISIBLE);
-        natureValue.setText(NearbyOverlayModel.battleNatureText(battle));
-        bodyValue.setText(NearbyOverlayModel.battleBodyLines(battle));
-        voiceValue.setText(NearbyOverlayModel.battleVoiceValueText(battle.voiceDb));
+        natureText.setText(NearbyOverlayModel.battleNatureText(battle));
+        String plus = NearbyOverlayModel.battleNaturePlus(battle);
+        naturePlusText.setText(coloredArrow(plus, lightTheme ? 0xFF16A34A : COLOR_PLUS));
+        naturePlusText.setVisibility(plus.isEmpty() ? GONE : VISIBLE);
+        String minus = NearbyOverlayModel.battleNatureMinus(battle);
+        natureMinusText.setText(coloredArrow(minus, lightTheme ? 0xFFDC2626 : COLOR_MINUS));
+        natureMinusText.setVisibility(minus.isEmpty() ? GONE : VISIBLE);
+        voiceText.setText("声音 " + NearbyOverlayModel.battleVoiceValueText(battle.voiceDb));
+
+        weightText.setText("体重 " + NearbyOverlayModel.battleWeightValue(battle));
+        heightText.setText("身高 " + NearbyOverlayModel.battleHeightValue(battle));
     }
 
-    private TextView statValue(int maxLines) {
-        TextView view = new TextView(getContext());
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        view.setTypeface(Typeface.DEFAULT_BOLD);
-        view.setTextColor(COLOR_STAT_VALUE);
-        view.setIncludeFontPadding(false);
-        view.setGravity(Gravity.CENTER_HORIZONTAL);
-        view.setMaxLines(maxLines);
-        if (maxLines == 1) {
-            view.setSingleLine(true);
-            view.setEllipsize(TextUtils.TruncateAt.END);
+    /**
+     * 外观：浅色 / 深色 / 跟随系统 + 透明度（60–100）。
+     * 传 null 用深色默认；每次 render 由控制器在 bind 前调用。
+     */
+    void applyAppearance(JSONObject appearance) {
+        String theme = appearance == null ? "dark" : appearance.optString("theme", "dark");
+        boolean light = "light".equals(theme);
+        if ("system".equals(theme)) {
+            int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            light = night != Configuration.UI_MODE_NIGHT_YES;
         }
+        lightTheme = light;
+        float opacity = appearance == null ? 100f : (float) appearance.optDouble("opacity", 100.0);
+        setAlpha(Math.max(0.55f, Math.min(1f, opacity / 100f)));
+        applyTextPalette();
+    }
+
+    private void applyTextPalette() {
+        int primary = lightTheme ? 0xFF0F172A : 0xFFF8FAFC;
+        int body = lightTheme ? 0xFF475569 : COLOR_BODY;
+        int muted = lightTheme ? 0xFF64748B : COLOR_MUTED;
+        nameText.setTextColor(primary);
+        natureText.setTextColor(primary);
+        levelText.setTextColor(muted);
+        voiceText.setTextColor(body);
+        weightText.setTextColor(body);
+        heightText.setTextColor(body);
+        naturePlusText.setTextColor(body);
+        natureMinusText.setTextColor(body);
+    }
+
+    /** 增益 / 减益文字本身保持正文色，只给最后一位箭头（↑ / ↓）上色。 */
+    private static CharSequence coloredArrow(String modifier, int arrowColor) {
+        SpannableStringBuilder styled = new SpannableStringBuilder(modifier);
+        if (modifier != null && !modifier.isEmpty()) {
+            int arrow = modifier.length() - 1;
+            char last = modifier.charAt(arrow);
+            if (last == '↑' || last == '↓') {
+                styled.setSpan(
+                    new ForegroundColorSpan(arrowColor),
+                    arrow,
+                    modifier.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        return styled;
+    }
+
+    private TextView bodyValue() {
+        TextView view = new TextView(getContext());
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        view.setTextColor(COLOR_BODY);
+        view.setIncludeFontPadding(false);
+        view.setSingleLine(true);
+        view.setEllipsize(TextUtils.TruncateAt.END);
         view.setFontFeatureSettings("tnum");
         return view;
-    }
-
-    private LinearLayout statCard(String label, TextView value) {
-        LinearLayout card = new LinearLayout(getContext());
-        card.setOrientation(VERTICAL);
-        card.setGravity(Gravity.CENTER);
-        card.setPadding(dp(4), dp(4), dp(4), dp(4));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(COLOR_STAT_BG);
-        background.setCornerRadius(dpF(8));
-        card.setBackground(background);
-
-        TextView labelView = new TextView(getContext());
-        labelView.setText(label);
-        labelView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        labelView.setTextColor(COLOR_STAT_LABEL);
-        labelView.setIncludeFontPadding(false);
-        labelView.setSingleLine(true);
-        labelView.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.addView(labelView, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        valueParams.topMargin = dp(2);
-        card.addView(value, valueParams);
-        return card;
-    }
-
-    private LinearLayout.LayoutParams statCardParams(int index) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            0, dp(CARD_HEIGHT_DP), 1f);
-        if (index > 0) params.leftMargin = dp(CARD_GAP_DP);
-        return params;
     }
 
     private TextView badgeView(NearbyOverlayModel.BattleBadge badge) {
         TextView chip = new TextView(getContext());
         chip.setText(badge.label);
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
         chip.setTextColor(0xFFFFFFFF);
         chip.setTypeface(Typeface.DEFAULT_BOLD);
         chip.setIncludeFontPadding(false);
         chip.setSingleLine(true);
-        chip.setPadding(dp(7), dp(3), dp(7), dp(3));
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(dp(4), dp(1), dp(4), dp(2));
         GradientDrawable background = new GradientDrawable();
         background.setColor(badgeColor(badge.tone));
-        background.setCornerRadius(dpF(6));
+        background.setCornerRadius(dpF(4));
         chip.setBackground(background);
         return chip;
+    }
+
+    private static boolean isFeatureTone(String tone) {
+        return "shiny".equals(tone)
+            || "exotic".equals(tone)
+            || "pollution".equals(tone)
+            || "colorful".equals(tone);
     }
 
     private static int badgeColor(String tone) {
@@ -255,89 +399,5 @@ final class BattleHudView extends LinearLayout {
     private float dpF(float value) {
         return TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics());
-    }
-
-    /**
-     * 徽章横向流式容器：一行放不下才换行；不依赖 Flexbox 库，避免引入额外依赖。
-     * 每个 child 自带内边距，这里只负责横向铺排与行距。
-     */
-    private static final class BadgeFlowLayout extends ViewGroup {
-        private final int gapX;
-        private final int gapY;
-
-        BadgeFlowLayout(Context context, int gapX, int gapY) {
-            super(context);
-            this.gapX = gapX;
-            this.gapY = gapY;
-        }
-
-        @Override
-        protected LayoutParams generateDefaultLayoutParams() {
-            return new LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int widthMode = MeasureSpec.getMode(widthMeasureSpec);
-            int widthSize = MeasureSpec.getSize(widthMeasureSpec);
-            int available = widthMode == MeasureSpec.UNSPECIFIED
-                ? Integer.MAX_VALUE
-                : Math.max(0, widthSize - getPaddingLeft() - getPaddingRight());
-            int childWidthSpec = MeasureSpec.makeMeasureSpec(
-                Math.max(0, available == Integer.MAX_VALUE ? 0 : available), MeasureSpec.AT_MOST);
-            int childHeightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-            int x = 0;
-            int y = 0;
-            int rowHeight = 0;
-            int usedWidth = 0;
-            for (int index = 0; index < getChildCount(); index++) {
-                View child = getChildAt(index);
-                if (child.getVisibility() == GONE) continue;
-                child.measure(childWidthSpec, childHeightSpec);
-                int childWidth = child.getMeasuredWidth();
-                int childHeight = child.getMeasuredHeight();
-                if (x > 0 && x + childWidth > available) {
-                    usedWidth = Math.max(usedWidth, x - gapX);
-                    x = 0;
-                    y += rowHeight + gapY;
-                    rowHeight = 0;
-                }
-                x += childWidth + gapX;
-                rowHeight = Math.max(rowHeight, childHeight);
-            }
-            usedWidth = Math.max(usedWidth, x > 0 ? x - gapX : 0);
-            int height = getPaddingTop() + getPaddingBottom() + y + rowHeight;
-            int width = widthMode == MeasureSpec.UNSPECIFIED
-                ? getPaddingLeft() + getPaddingRight() + Math.min(usedWidth, available)
-                : widthSize;
-            setMeasuredDimension(resolveSize(width, widthMeasureSpec),
-                resolveSize(height, heightMeasureSpec));
-        }
-
-        @Override
-        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-            int available = Math.max(0, right - left - getPaddingLeft() - getPaddingRight());
-            int x = 0;
-            int y = 0;
-            int rowHeight = 0;
-            int originX = getPaddingLeft();
-            int originY = getPaddingTop();
-            for (int index = 0; index < getChildCount(); index++) {
-                View child = getChildAt(index);
-                if (child.getVisibility() == GONE) continue;
-                int childWidth = child.getMeasuredWidth();
-                int childHeight = child.getMeasuredHeight();
-                if (x > 0 && x + childWidth > available) {
-                    x = 0;
-                    y += rowHeight + gapY;
-                    rowHeight = 0;
-                }
-                child.layout(originX + x, originY + y,
-                    originX + x + childWidth, originY + y + childHeight);
-                x += childWidth + gapX;
-                rowHeight = Math.max(rowHeight, childHeight);
-            }
-        }
     }
 }

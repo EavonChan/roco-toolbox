@@ -671,7 +671,7 @@ describe('精灵赐福', () => {
   test('规则精简顶栏 + 玩法说明弹窗：统一收纳赐福效果、消耗限制（含发布门槛）与自报防错说明', async () => {
     await renderPane();
     const rulesBar = screen.getByTestId('blessing-rules');
-    expect(rulesBar).toHaveTextContent('精灵赐福');
+    expect(rulesBar).toHaveTextContent('玩法说明');
     expect(rulesBar).toHaveTextContent('复制性格 / 三维 / 特长 · 异色 3 项坠 / 普通 1 项坠');
     expect(screen.queryByTestId('blessing-rules-modal')).toBeNull();
 

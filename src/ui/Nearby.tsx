@@ -823,7 +823,9 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   const capsuleBtnClass =
-    'inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold leading-none whitespace-nowrap transition-all active:scale-[0.98]';
+    'relative inline-flex h-10 min-w-[112px] items-center justify-center rounded-full px-4 text-center text-[13px] font-semibold leading-none whitespace-nowrap transition-all active:scale-[0.98]';
+  // 圆点脱离文档流：状态切换 / 文案变化都不占宽度，胶囊内按钮不互相挤压位移。
+  const capsuleDotClass = 'pointer-events-none absolute left-3 top-1/2 size-2 -translate-y-1/2 rounded-full';
 
   return (
     <div
@@ -1284,7 +1286,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
             >
               <span
                 aria-hidden="true"
-                className={`size-2 shrink-0 rounded-full ${
+                className={`${capsuleDotClass} ${
                   captureBusy ? 'animate-pulse bg-danger-strong' : 'bg-on-accent/90'
                 }`}
               />
@@ -1297,7 +1299,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
             >
               <span
                 aria-hidden="true"
-                className={`size-2 shrink-0 rounded-full ${capturing ? 'animate-pulse bg-accent' : 'bg-line-strong'}`}
+                className={`${capsuleDotClass} ${capturing ? 'animate-pulse bg-accent' : 'bg-line-strong'}`}
               />
               <span>{capturing ? '采集中' : '未采集'}</span>
             </span>
@@ -1318,7 +1320,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
             >
               <span
                 aria-hidden="true"
-                className={`size-2 shrink-0 rounded-full ${!orbHidden ? 'bg-accent' : 'bg-line-strong'}`}
+                className={`${capsuleDotClass} ${!orbHidden ? 'bg-accent' : 'bg-line-strong'}`}
               />
               <span>{orbHidden ? '显示悬浮球' : '悬浮球已开'}</span>
             </button>
@@ -1349,7 +1351,7 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
             >
               <span
                 aria-hidden="true"
-                className={`size-2 shrink-0 rounded-full ${overlayVisible ? 'bg-accent' : 'bg-line-strong'}`}
+                className={`${capsuleDotClass} ${overlayVisible ? 'bg-accent' : 'bg-line-strong'}`}
               />
               <span>{overlayVisible ? '隐藏小窗' : '悬浮小窗'}</span>
             </button>

@@ -145,7 +145,7 @@ describe('附近页（推倒重制版）', () => {
     expect(alertCard.textContent).toContain('精灵出现提醒');
     expect(alertCard.textContent).toContain('显示范围');
     expect(alertCard.textContent).toContain('目标精灵');
-    expect(alertCard.textContent).toContain('品相条件');
+    expect(alertCard.textContent).toContain('命中条件');
     expect(screen.getByTestId('nearby-alert-adjust').textContent).toContain('调整');
 
     fireEvent.click(screen.getByTestId('nearby-back-home'));
@@ -253,7 +253,7 @@ describe('附近页（推倒重制版）', () => {
     openSettings();
     expect(screen.getByTestId('nearby-settings-sheet')).toBeTruthy();
     expect(screen.getByTestId('nearby-settings-sheet').textContent).toContain('目标精灵');
-    expect(screen.getByTestId('nearby-settings-sheet').textContent).toContain('品相条件');
+    expect(screen.getByTestId('nearby-settings-sheet').textContent).toContain('命中条件');
     fireEvent.click(screen.getByTestId('nearby-filter-rare'));
     fireEvent.click(screen.getByTestId('nearby-settings-done'));
 
@@ -351,11 +351,18 @@ describe('附近页（推倒重制版）', () => {
       expect(btn.className).toContain('inline-flex');
       expect(btn.className).toContain('items-center');
       expect(btn.className).toContain('justify-center');
-      expect(btn.className).toContain('gap-1.5');
+      expect(btn.className).toContain('min-w-[112px]');
+      expect(btn.className).toContain('text-center');
       expect(btn.className).toContain('h-10');
       expect(btn.className).toContain('text-[13px]');
       expect(btn.className).toContain('font-semibold');
       expect(btn.className).toContain('leading-none');
+    }
+    // 圆点绝对定位，不再占文本流宽度；两个按钮等宽，状态切换不推动另一颗。
+    for (const btn of [captureBtn, orbBtn]) {
+      const dot = btn.querySelector('span[aria-hidden="true"]');
+      expect(dot?.className).toContain('absolute');
+      expect(dot?.className).toContain('size-2');
     }
   });
 

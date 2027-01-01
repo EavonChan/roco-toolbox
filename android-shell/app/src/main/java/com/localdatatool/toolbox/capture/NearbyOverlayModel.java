@@ -619,6 +619,98 @@ public final class NearbyOverlayModel {
         return (db > 0 ? "+" : "") + db + " dB";
     }
 
+    /**
+     * 2027-01-01 HUD v4：高的完整值——先原始数值（米），再百分位，如「1.8m · 98.7%」。
+     * 缺哪项就只显示另一项；全缺给「—」，不伪造 0。
+     */
+    public static String battleHeightValue(Battle battle) {
+        return battleMetricValue(
+            battle == null ? null : battle.heightM,
+            battle == null ? null : battle.heightPct,
+            "m",
+            2);
+    }
+
+    /** 2027-01-01 HUD v4：重的完整值——先原始数值（kg），再百分位，如「82kg · 99.1%」。 */
+    public static String battleWeightValue(Battle battle) {
+        return battleMetricValue(
+            battle == null ? null : battle.weightKg,
+            battle == null ? null : battle.weightPct,
+            "kg",
+            3);
+    }
+
+    private static String battleMetricValue(Double raw, Double pct, String unit, int decimals) {
+        String rawText = "";
+        if (raw != null && Double.isFinite(raw)) {
+            String number = String.format(
+                java.util.Locale.US, "%." + decimals + "f", raw);
+            while (number.endsWith("0")) number = number.substring(0, number.length() - 1);
+            if (number.endsWith(".")) number = number.substring(0, number.length() - 1);
+            rawText = number + unit;
+        }
+        String pctPart = pct != null && Double.isFinite(pct) ? pctCompact(pct) : "";
+        String pctWrapped = pctPart.isEmpty() ? "" : "(" + pctPart + ")";
+        if (!rawText.isEmpty() && !pctWrapped.isEmpty()) return rawText + " " + pctWrapped;
+        if (!rawText.isEmpty()) return rawText;
+        if (!pctWrapped.isEmpty()) return pctWrapped;
+        return "—";
+    }
+
+    /**
+     * 性格的增益方向（如大胆 → 物攻↑）；未确认 / 未知性格返回空串。
+     * 30 条映射逐条来自 data/natures.json（wiki TrainingReference 烘焙），不靠猜。
+     */
+    public static String battleNaturePlus(Battle battle) {
+        return natureModifier(battle == null ? null : battle.nature, 1);
+    }
+
+    /** 性格的减益方向（如大胆 → 物防↓）；未确认 / 未知性格返回空串。 */
+    public static String battleNatureMinus(Battle battle) {
+        return natureModifier(battle == null ? null : battle.nature, 2);
+    }
+
+    private static final String[][] NATURE_MODIFIERS = {
+            {"大胆", "物攻↑", "物防↓"},
+            {"固执", "物攻↑", "魔攻↓"},
+            {"调皮", "物攻↑", "魔防↓"},
+            {"勇敢", "物攻↑", "速度↓"},
+            {"逞强", "物攻↑", "生命↓"},
+            {"稳重", "物防↑", "物攻↓"},
+            {"天真", "物防↑", "魔攻↓"},
+            {"懒散", "物防↑", "魔防↓"},
+            {"悠闲", "物防↑", "速度↓"},
+            {"坦率", "物防↑", "生命↓"},
+            {"聪明", "魔攻↑", "物攻↓"},
+            {"专注", "魔攻↑", "物防↓"},
+            {"偏执", "魔攻↑", "魔防↓"},
+            {"冷静", "魔攻↑", "速度↓"},
+            {"理性", "魔攻↑", "生命↓"},
+            {"警惕", "魔防↑", "物攻↓"},
+            {"温顺", "魔防↑", "物防↓"},
+            {"害羞", "魔防↑", "魔攻↓"},
+            {"慎重", "魔防↑", "速度↓"},
+            {"焦虑", "魔防↑", "生命↓"},
+            {"胆小", "速度↑", "物攻↓"},
+            {"急躁", "速度↑", "物防↓"},
+            {"开朗", "速度↑", "魔攻↓"},
+            {"莽撞", "速度↑", "魔防↓"},
+            {"热情", "速度↑", "生命↓"},
+            {"沉默", "生命↑", "物攻↓"},
+            {"忧郁", "生命↑", "物防↓"},
+            {"平和", "生命↑", "魔攻↓"},
+            {"粗心", "生命↑", "魔防↓"},
+            {"踏实", "生命↑", "速度↓"},
+    };
+
+    private static String natureModifier(String nature, int index) {
+        if (nature == null || nature.isEmpty()) return "";
+        for (String[] row : NATURE_MODIFIERS) {
+            if (row[0].equals(nature)) return row[index];
+        }
+        return "";
+    }
+
     private static String pctCompact(Double value) {
         if (value == null || !Double.isFinite(value)) return "—";
         String pct = pctText(value);

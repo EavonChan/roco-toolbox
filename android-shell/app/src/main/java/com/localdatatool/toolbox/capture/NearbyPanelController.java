@@ -97,6 +97,10 @@ public final class NearbyPanelController {
     private LinearLayout hitBox;
     /** 战斗区 HUD v3：轻量顶栏 + 徽章带 + 3 列数据卡（与兜底卡共用 BattleHudView）。 */
     private BattleHudView hitHud;
+    private HudBackdropDrawable hitBackdrop;
+    private boolean appearanceLight = false;
+    private float appearanceOpacity = 1f;
+    private float appearanceWidthFactor = 1f;
     private View hitDivider;
     private LinearLayout nearbyBox;
     private LinearLayout titleRow;
@@ -197,6 +201,7 @@ public final class NearbyPanelController {
     public String updateNearby(JSONObject payload) {
         perfPayloads++;
         nearbyPayload = payload;
+        applyAppearance(nearbyPayload == null ? null : nearbyPayload.optJSONObject("appearance"));
         rememberRoundPerf(payload);
         if (nearbyPayload == null || !nearbyPayload.optBoolean("visible", false)) {
             perfPayloadClosed++;
@@ -236,6 +241,35 @@ public final class NearbyPanelController {
             lastBattleHit = quick != null && quick.battleData != null && quick.battleData.hitTarget;
         }
         if (expanded) render();
+    }
+
+    /** 网页外观设置（主题 / 透明度 / 大小）：每次推送先应用到 HUD 和面板宽度。 */
+    private void applyAppearance(JSONObject appearance) {
+        String theme = appearance == null ? "dark" : appearance.optString("theme", "dark");
+        boolean light = "light".equals(theme);
+        if ("system".equals(theme)) {
+            int night = activity.getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            light = night != android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        }
+        appearanceLight = light;
+        float opacity = appearance == null ? 100f : (float) appearance.optDouble("opacity", 100.0);
+        appearanceOpacity = Math.max(0.55f, Math.min(1f, opacity / 100f));
+        String size = appearance == null ? "standard" : appearance.optString("size", "standard");
+        appearanceWidthFactor = "compact".equals(size) ? 0.9f : "relaxed".equals(size) ? 1.12f : 1f;
+        if (hitBackdrop != null) {
+            hitBackdrop.setLightPalette(light);
+            hitBackdrop.setBackgroundOpacity(appearanceOpacity);
+        }
+        if (hitHud != null) hitHud.applyAppearance(appearance);
+        if (expanded) {
+            int width = resolvePanelWidthPx(true, nearbyBox != null && nearbyBox.getVisibility() == View.VISIBLE);
+            if (panelParams != null && panelParams.width != width) {
+                panelParams.width = width;
+                measuredPanelHeight = measurePanelHeight(width);
+                placePanel();
+            }
+        }
     }
 
     /** 当前战斗是否命中目标（供悬浮球外圈呼吸灯判断）。 */
@@ -379,6 +413,7 @@ public final class NearbyPanelController {
 
     private int resolvePanelWidthPx(boolean showBattle, boolean showNearby) {
         int desiredDp = (showBattle && !showNearby) ? BATTLE_ONLY_WIDTH_DP : NEARBY_PANEL_WIDTH_DP;
+        desiredDp = Math.round(desiredDp * appearanceWidthFactor);
         int maxPx = Math.max(dp(200), lastScreenWidth - dp(48));
         return Math.min(dp(desiredDp), maxPx);
     }
@@ -570,7 +605,10 @@ public final class NearbyPanelController {
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(10), dp(8), dp(10), dp(10));
-        box.setBackground(hitBackground(theme, true));
+        hitBackdrop = hitBackground(theme, true);
+        hitBackdrop.setLightPalette(appearanceLight);
+        hitBackdrop.setBackgroundOpacity(appearanceOpacity);
+        box.setBackground(hitBackdrop);
         hitHud = new BattleHudView(activity);
         box.addView(hitHud, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -759,7 +797,12 @@ public final class NearbyPanelController {
 
         panelBackground = cardBackground(theme, showBattle && isBattleHit);
         panel.setBackground(panelBackground);
-        hitBox.setBackground(hitBackground(theme, showNearby));
+        if (hitBackdrop != null) {
+            hitBackdrop.setRadii(dpF(CARD_RADIUS_DP), showNearby ? 0f : dpF(CARD_RADIUS_DP));
+            hitBackdrop.setStroke(dpF(1), theme.line);
+            hitBackdrop.setLightPalette(appearanceLight);
+            hitBackdrop.setBackgroundOpacity(appearanceOpacity);
+        }
 
         // ── 战斗区 HUD v3：轻量顶栏 + 徽章带 + 3 列数据卡（空态单行） ──
         hitBox.setVisibility(showBattle ? View.VISIBLE : View.GONE);
@@ -772,7 +815,10 @@ public final class NearbyPanelController {
                 battle = NearbyOverlayModel.fromLegacyFields(
                     battlePayload.optJSONArray("fields"), battlePayload.optBoolean("hit", false));
             }
-            if (hitHud != null) hitHud.bind(battle, isBattleHit);
+            if (hitHud != null) {
+                hitHud.applyAppearance(nearbyPayload == null ? null : nearbyPayload.optJSONObject("appearance"));
+                hitHud.bind(battle, isBattleHit);
+            }
         }
 
         // ── 附近区（标题行 + 地图 / 列表 + 脚注） ─────────
@@ -1144,13 +1190,10 @@ public final class NearbyPanelController {
         return drawable;
     }
 
-    private GradientDrawable hitBackground(PanelTheme theme, boolean hasNearbyBelow) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(theme.hitBg);
+    private HudBackdropDrawable hitBackground(PanelTheme theme, boolean hasNearbyBelow) {
         float top = dpF(CARD_RADIUS_DP);
         float bottom = hasNearbyBelow ? 0f : dpF(CARD_RADIUS_DP);
-        drawable.setCornerRadii(new float[] { top, top, top, top, bottom, bottom, bottom, bottom });
-        return drawable;
+        return new HudBackdropDrawable(top, bottom, dpF(1), theme.line);
     }
 
     /** 列表行背景：六种底色之一 + 1dp 淡描边（深浅各一套）。 */
