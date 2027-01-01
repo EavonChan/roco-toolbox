@@ -87,7 +87,7 @@ fn classify_body_size(
 
 // Row order matches evaluateRareBatch. Carry only inputs to the rules, not
 // full capture records; compute both display percentiles in the same trip.
-fn evaluate(row: &Value) -> Value {
+fn evaluate(row: &Value, compact: bool) -> Value {
     let db = row[4].as_f64().unwrap_or(f64::NAN);
     // Columns 2 and 3 also accept legacy explicit small/big flags.
     let kinds = if row[2].is_number() || row[3].is_number() {
@@ -113,11 +113,19 @@ fn evaluate(row: &Value) -> Value {
         .as_f64()
         .zip(row[10].as_f64())
         .map(|(min, max)| SpeciesHeightSize { min, max });
+    let weight = percentile(&row[5], &row[6], &row[7]);
+    let height = height_percent_of(height_range, row[8].as_f64());
+    let rare = !kinds.is_empty();
+    let alert = reason(db, &kinds);
+    if compact {
+        // v1 order is shared with evaluateRareBatch in rareRules.ts.
+        return json!([weight, height, kinds, rare, alert]);
+    }
     json!({
-        "weightPct": percentile(&row[5], &row[6], &row[7]),
-        "heightPct": height_percent_of(height_range, row[8].as_f64()),
-        "rare": !kinds.is_empty(),
-        "alertReason": reason(db, &kinds),
+        "weightPct": weight,
+        "heightPct": height,
+        "rare": rare,
+        "alertReason": alert,
         "kinds": kinds,
     })
 }
@@ -155,7 +163,15 @@ pub fn run(op: &str, args: &Value) -> Option<Value> {
         }
         "rareAlertTitle" if a.as_f64() == Some(1.0) => json!("稀有精灵出现！"),
         "rareAlertTitle" => json!(format!("稀有精灵 ×{a}")),
-        "evaluateRareBatch" => Value::Array(a.as_array()?.iter().map(evaluate).collect()),
+        "evaluateRareBatch" => {
+            let compact = args.get(1).and_then(Value::as_u64) == Some(1);
+            Value::Array(
+                a.as_array()?
+                    .iter()
+                    .map(|row| evaluate(row, compact))
+                    .collect(),
+            )
+        }
         _ => return None,
     })
 }
@@ -204,6 +220,24 @@ mod tests {
         assert_eq!(
             badges(&json!(175), &json!(0), &json!(true), &json!(true), 95.0),
             vec!["colorful", "shiny", "pollution", "big"]
+        );
+    }
+
+    #[test]
+    fn compact_batch_only_when_requested() {
+        let rows = json!([
+            [0, 0, false, false, 95, 20, 1, 10, 150, 1, 2],
+            [0, 0, 10, 20, -96, 10, 10, 20, 100, 1, 2]
+        ]);
+        let eval = |args| run("evaluateRareBatch", &args).unwrap();
+        assert_eq!(eval(json!([[], 1])), json!([]));
+        assert_eq!(eval(json!([rows, 2])), eval(json!([rows])));
+        assert_eq!(
+            eval(json!([rows, 1])),
+            json!([
+                [100.0, 50.0, [], false, null],
+                [0.0, 0.0, ["small", "low"], true, "小不点 · -96dB"]
+            ])
         );
     }
 

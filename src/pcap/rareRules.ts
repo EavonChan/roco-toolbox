@@ -115,16 +115,40 @@ export interface RareEvaluation {
   alertReason: string | null;
 }
 
+function isEvaluation(value: RareEvaluation): boolean {
+  return isPercent(value.weightPct) && isPercent(value.heightPct)
+    && isKinds(value.kinds) && typeof value.rare === 'boolean'
+    && (value.alertReason === null || typeof value.alertReason === 'string');
+}
+
 /** 每帧一次传输；只投影规则所需字段，顺序与 rare_rules::evaluate 一致。 */
 export function evaluateRareBatch(rows: readonly RareFrameInput[]): RareEvaluation[] {
   const values = invokeOrThrow('evaluateRareBatch', [rows.map(row => [
     row.mutation, row.glassType, row.adultSmallWeight ?? row.small, row.adultBigWeight ?? row.big, row.voiceDb,
     row.weightKg, row.lowKg, row.highKg, row.heightCm, row.heightMin, row.heightMax,
-  ])]);
-  if (Array.isArray(values) && values.length === rows.length && values.every(value =>
-    value != null && isPercent(value.weightPct) && isPercent(value.heightPct)
-    && isKinds(value.kinds) && typeof value.rare === 'boolean'
-    && (value.alertReason === null || typeof value.alertReason === 'string')
-  )) return values;
-  throw new RocoBridgeError('evaluateRareBatch', 'invalid-result');
+  ]), 1]);
+  if (!Array.isArray(values) || values.length !== rows.length) {
+    throw new RocoBridgeError('evaluateRareBatch', 'invalid-result');
+  }
+
+  // v1 五元组顺序与 rare_rules::evaluate 对齐。旧桥会忽略第二参数并返回对象。
+  const compact = Array.isArray(values[0]);
+  const results: RareEvaluation[] = compact ? new Array(values.length) : values;
+  for (let i = 0; i < values.length; i++) {
+    const row = values[i];
+    if (compact) {
+      if (!Array.isArray(row) || row.length !== 5) {
+        throw new RocoBridgeError('evaluateRareBatch', 'invalid-result');
+      }
+      results[i] = {
+        weightPct: row[0], heightPct: row[1], rare: row[3], alertReason: row[4], kinds: row[2],
+      };
+    } else if (row === null || typeof row !== 'object' || Array.isArray(row)) {
+      throw new RocoBridgeError('evaluateRareBatch', 'invalid-result');
+    }
+    if (!isEvaluation(results[i])) {
+      throw new RocoBridgeError('evaluateRareBatch', 'invalid-result');
+    }
+  }
+  return results;
 }
