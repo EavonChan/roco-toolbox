@@ -371,16 +371,19 @@ describe('附近页（推倒重制版）', () => {
     expect((screen.getByTestId('nearby-alert-panel-battle') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  test('嵌入模式隐藏重复返回箭头且保留对称占位；独立页仍可返回首页', () => {
+  test('返回键只保留 Nearby 顶栏这一个（嵌入/独立都在），不再有外层占位', () => {
     feed();
     const onNavigate = vi.fn();
     const view = render(<Nearby onNavigate={onNavigate} embedded />);
     expect(screen.getByTestId('nearby-page')).toBeTruthy();
-    expect(screen.queryByTestId('nearby-back-home')).toBeNull();
-    expect(screen.getByTestId('nearby-back-spacer')).toBeTruthy();
+    expect(screen.getByTestId('nearby-back-home')).toBeTruthy();
+    expect(screen.queryByTestId('nearby-back-spacer')).toBeNull();
     expect(screen.getByTestId('nearby-topbar')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('nearby-back-home'));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });
     view.unmount();
 
+    onNavigate.mockClear();
     render(<Nearby onNavigate={onNavigate} />);
     fireEvent.click(screen.getByTestId('nearby-back-home'));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'open-profile', section: 'data' });

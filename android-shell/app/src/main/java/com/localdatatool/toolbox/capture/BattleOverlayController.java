@@ -6,12 +6,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
+import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.graphics.Shader;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
@@ -59,11 +61,13 @@ public final class BattleOverlayController {
     private static final int COLOR_CARD_BG = 0xE6161B26;
     private static final int COLOR_CARD_STROKE = 0x2EFFFFFF;
     private static final int COLOR_CARD_STROKE_HIT = 0xFF34D399;
-    /** 悬浮球深蓝灰磨砂玻璃圆底（与展开面板 #E6161B26 同色）+ 半透明内描边 #33FFFFFF。 */
-    private static final int COLOR_ORB_BASE = 0xE6161B26;
-    private static final int COLOR_ORB_INNER_STROKE = 0x33FFFFFF;
-    /** 圆底直径：52dp 热区里留出呼吸灯环紧贴圆底外缘的位置，图标仍按 ORB_ICON_SCALE=0.85 居中。 */
-    private static final int ORB_BASE_DIAMETER_DP = 47;
+    /**
+     * 原图标是圆角方形的自适应图标（不透明白底 + 原立绘），不是正圆：
+     * - 实机反馈①：按正圆画灯环不贴合 → 灯环改同款圆角方形；
+     * - 实机反馈②：图标与外圈之间露出的深色圆角底板像一条明显黑边 → 取消外露底板，
+     *   绿/红灯环直接贴着原图标圆角外缘（下方仍有 52dp × 0.85 的原图标尺寸不变量）。
+     */
+    private static final float ORB_ICON_CORNER_RADIUS_DP = 11f;
     /** 悬浮球外圈呼吸灯环颜色（原图标完全不变）：战斗命中目标翠绿 / 强提醒玫瑰红 */
     private static final int COLOR_RING_GREEN = 0xFF34D399;
     private static final int COLOR_RING_RED = 0xFFF43F5E;
@@ -294,14 +298,8 @@ public final class BattleOverlayController {
         container.setClipChildren(false);
         container.setClipToPadding(false);
 
-        // 底层：深蓝灰磨砂玻璃圆底（#E6161B26）+ 细腻半透明内描边（#33FFFFFF），
-        // 与展开面板同色系；球在深色 HUD 旁边不再是一块孤立的亮色图标。
-        OrbBaseView baseView = new OrbBaseView(activity);
-        FrameLayout.LayoutParams baseParams = new FrameLayout.LayoutParams(
-            dp(ORB_BASE_DIAMETER_DP), dp(ORB_BASE_DIAMETER_DP), Gravity.CENTER);
-        container.addView(baseView, baseParams);
-
-        // 中层：外圈绿/红呼吸灯环，紧贴圆底外缘绘制（仅命中目标/强提醒时出现）。
+        // 底层：外圈绿/红呼吸灯环，紧贴原图标圆角外缘绘制（仅命中目标/强提醒时出现）。
+        // 不再铺深色圆角底板：原图标本身不透明，露出的深色底边在真机上像一条明显黑边。
         BreathingRingView ring = new BreathingRingView(activity);
         container.addView(ring, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -310,7 +308,12 @@ public final class BattleOverlayController {
         ImageView iconView = new ImageView(activity);
         iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
         try {
-            iconView.setImageDrawable(activity.getApplicationInfo().loadIcon(activity.getPackageManager()));
+            Drawable icon = activity.getApplicationInfo().loadIcon(activity.getPackageManager());
+            // 小布助手原图标本身就是圆角方形（自适应图标：白底圆角牌 + 原立绘）。
+            // 真机上它曾把后面的深色底板整块盖住、只剩一个圆形灯环；这里按圆角方形裁切原图标
+            // （不改原画面、不换图），再叠在同款圆角底板上，底板深蓝灰内描边只露出细边。
+            iconView.setImageDrawable(
+                new RoundedSquareIconDrawable(icon, dpF(ORB_ICON_CORNER_RADIUS_DP)));
         } catch (Exception ignored) {
             // 拿不到图标就留空球，不影响点击与拖动
         }
@@ -775,57 +778,63 @@ public final class BattleOverlayController {
     }
 
     /**
-     * 悬浮球深蓝灰磨砂玻璃圆底（2027-01-01 二期）：
-     * - 填充 #E6161B26（与展开面板同色系），顶部叠一层很淡的白色柔光表现磨砂玻璃；
-     * - 内描边 #33FFFFFF（向圆内收，不在窗口边缘被裁掉）。
+     * 把系统返回的原图标按圆角方形裁切（保留原始画面，不改色、不换图）。
+     * 小布助手图标是圆角方形的自适应图标；不裁切时其底色会盖住深色底板，只剩一个圆环。
      */
-    private static final class OrbBaseView extends View {
+    private static final class RoundedSquareIconDrawable extends Drawable {
+        private final Drawable inner;
+        private final float cornerRadius;
+        private final Path clipPath = new Path();
 
-        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        OrbBaseView(Context context) {
-            super(context);
-            fillPaint.setStyle(Paint.Style.FILL);
-            fillPaint.setColor(COLOR_ORB_BASE);
-            strokePaint.setStyle(Paint.Style.STROKE);
-            strokePaint.setColor(COLOR_ORB_INNER_STROKE);
-            sheenPaint.setStyle(Paint.Style.FILL);
+        RoundedSquareIconDrawable(Drawable inner, float cornerRadius) {
+            this.inner = inner;
+            this.cornerRadius = cornerRadius;
         }
 
         @Override
-        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-            super.onSizeChanged(width, height, oldWidth, oldHeight);
-            if (width <= 0 || height <= 0) {
-                sheenPaint.setShader(null);
-                return;
-            }
-            // 顶部柔光 → 中部完全透明：仍能看到 #E6161B26 的深蓝灰底，只多一点玻璃质感。
-            sheenPaint.setShader(new LinearGradient(
-                0f, 0f, 0f, height, 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        public int getIntrinsicWidth() {
+            return inner.getIntrinsicWidth();
         }
 
         @Override
-        protected void onDraw(Canvas canvas) {
-            float width = getWidth();
-            float height = getHeight();
-            if (width <= 0f || height <= 0f) return;
-            float density = getResources().getDisplayMetrics().density;
-            float radius = Math.min(width, height) / 2f - 0.5f * density;
-            float cx = width / 2f;
-            float cy = height / 2f;
-            canvas.drawCircle(cx, cy, radius, fillPaint);
-            if (sheenPaint.getShader() != null) canvas.drawCircle(cx, cy, radius, sheenPaint);
-            float strokeWidth = Math.max(1f, density);
-            strokePaint.setStrokeWidth(strokeWidth);
-            canvas.drawCircle(cx, cy, radius - strokeWidth / 2f, strokePaint);
+        public int getIntrinsicHeight() {
+            return inner.getIntrinsicHeight();
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            inner.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+            inner.setColorFilter(colorFilter);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty()) return;
+            clipPath.reset();
+            clipPath.addRoundRect(new RectF(bounds), cornerRadius, cornerRadius, Path.Direction.CW);
+            int save = canvas.save();
+            canvas.clipPath(clipPath);
+            inner.setBounds(bounds);
+            inner.draw(canvas);
+            canvas.restoreToCount(save);
         }
     }
 
     /**
-     * 悬浮球外圈绿/红平滑呼吸灯环（2027-01-01 二期修正）：
-     * 紧贴 47dp 圆底外缘（最大外径仍在 52dp 窗口内，不裁边），
+     * 悬浮球外圈绿/红平滑呼吸灯环（2027-01-01 二期修正，按实机反馈改圆角方形）：
+     * 直接贴住原图标（52dp × 0.85 = 44.2dp）的圆角外缘、同款圆角，
+     * 与原图标之间不加任何深色底板/描边（最大外径仍在 52dp 窗口内，不裁边），
      * 命中/强提醒时以平滑透明度 + 微幅半径呼吸脉动；未提醒时不绘制。
      */
     private static final class BreathingRingView extends View {
@@ -880,23 +889,26 @@ public final class BattleOverlayController {
             if (minSide <= 0f) return;
 
             float density = getResources().getDisplayMetrics().density;
-            // 52dp 窗口内圆底 47dp：半径 = minSide/2 - 2.5dp；灯环紧贴圆底外缘伸缩 0.25–1dp。
-            float baseRadius = minSide / 2f - 2.5f * density;
-            float radius = baseRadius + (0.25f + 0.75f * pulse) * density;
+            // 原图标有效边长 = 窗口 × ORB_ICON_SCALE（52dp × 0.85 = 44.2dp）；灯环直接贴它外缘。
+            float baseRadius = minSide * 0.5f * ORB_ICON_SCALE;
+            float half = baseRadius + (0.25f + 0.75f * pulse) * density;
             float haloStroke = 2.8f * density;
             float ringStroke = 2.0f * density;
             float maxOuter = baseRadius + 1.0f * density + haloStroke / 2f;
             if (maxOuter > minSide / 2f) {
-                radius = Math.max(baseRadius, radius - (maxOuter - minSide / 2f));
+                half = Math.max(baseRadius, half - (maxOuter - minSide / 2f));
             }
+            float baseCorner = ORB_ICON_CORNER_RADIUS_DP * density;
+            float corner = Math.max(0f, baseCorner + (half - baseRadius));
+            RectF outline = new RectF(cx - half, cy - half, cx + half, cy + half);
 
             haloPaint.setStrokeWidth(haloStroke);
             haloPaint.setAlpha(Math.round((0.14f + 0.26f * pulse) * 255));
-            canvas.drawCircle(cx, cy, radius, haloPaint);
+            canvas.drawRoundRect(outline, corner, corner, haloPaint);
 
             ringPaint.setStrokeWidth(ringStroke);
             ringPaint.setAlpha(Math.round((0.58f + 0.42f * pulse) * 255));
-            canvas.drawCircle(cx, cy, radius, ringPaint);
+            canvas.drawRoundRect(outline, corner, corner, ringPaint);
         }
     }
 }

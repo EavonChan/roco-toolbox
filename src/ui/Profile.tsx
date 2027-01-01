@@ -172,7 +172,7 @@ export function Profile({
     autoConflict,
     onAutoConflictHandled: () => setSyncConflict(null),
   };
-  /** 二级分区（附近 / 身份）左上角的返回行；回到首页工作台。 */
+  /** 身份等二级分区左上角的返回行；附近页自带顶栏返回键，这里不再重复画。 */
   const backRow = (
     <button
       type="button"
@@ -193,12 +193,9 @@ export function Profile({
           key 跟着 section 换，等于换一个容器让动画重播；容器本身沿用原来的 space-y-3，不改版式。 */}
       <div key={section} data-testid="profile-section-fade" className="profile-section-fade space-y-2.5">
       {section === 'data' && dataView === 'nearby' ? (
-        <>
-          {backRow}
-          <NearbyErrorBoundary>
-            <Nearby embedded onNavigate={onNavigate} />
-          </NearbyErrorBoundary>
-        </>
+        <NearbyErrorBoundary>
+          <Nearby embedded onNavigate={onNavigate} />
+        </NearbyErrorBoundary>
       ) : null}
 
       {section === 'data' && dataView === 'import' ? <ProfileHome ctx={pageCtx} /> : null}
