@@ -8,52 +8,30 @@ import {
   useBattleTarget,
   type BattleTarget,
 } from '../collector/battleTargetStore';
-import { KIND_LABELS } from '../pcap/rareRules';
+import { PetAvatar } from './PetAvatar';
 import { InlineMultiSelect } from './primitives/InlineMultiSelect';
 import { InlineSelect } from './primitives/InlineSelect';
 import { NatureMultiSelect } from './primitives/NatureMultiSelect';
 import { SegmentedControl } from './primitives/SegmentedControl';
+import {
+  encounterBadgesOf,
+  formatPct,
+  formatVoiceDb,
+  hasBodyKind,
+  isHotVoice,
+  KIND_BADGE_CLASS,
+  kindLabel,
+  MUTATION_KINDS,
+  s6GuardMeta,
+} from './nearbyBadges';
 
-type EncounterWithKinds = SeasonEncounter & { kinds?: readonly string[] };
-
-const KIND_ORDER = ['colorful', 'shiny', 'exotic', 'pollution', 'big', 'small', 'high', 'low'] as const;
-
-const KIND_BADGE_CLASS: Record<string, string> = {
-  colorful: 'bg-fuchsia-100 text-fuchsia-700 ring-1 ring-fuchsia-200 dark:bg-fuchsia-950/50 dark:text-fuchsia-300',
-  shiny: 'bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-300',
-  exotic: 'bg-cyan-100 text-cyan-800 ring-1 ring-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300',
-  pollution: 'bg-purple-100 text-purple-700 ring-1 ring-purple-200 dark:bg-purple-950/50 dark:text-purple-300',
-  big: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
-  small: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
-  high: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
-  low: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
-};
-
-const formatPct = (value: number | null | undefined): string => {
-  if (value == null || !Number.isFinite(value)) return '—';
-  const truncated = Math.trunc(value * 10) / 10;
-  return `${Number.isInteger(truncated) ? truncated : truncated.toFixed(1)}%`;
-};
-
-const formatVoiceDb = (value: number | null | undefined): string =>
-  value == null || !Number.isFinite(value) ? '' : `${value > 0 ? '+' : ''}${Math.round(value)}dB`;
-
-/** 提取奇遇战精灵的稀有/体型/声音徽章，兼容未来 encounter.kinds 与现有 bodyKinds。 */
-function encounterBadgesOf(encounter: SeasonEncounter): string[] {
-  const raw = (encounter as EncounterWithKinds).kinds ?? encounter.bodyKinds ?? [];
-  const seen = new Set<string>(raw);
-  if (encounter.voiceDb != null && Number.isFinite(encounter.voiceDb)) {
-    if (encounter.voiceDb >= 96) seen.add('high');
-    else if (encounter.voiceDb <= -96) seen.add('low');
-  }
-  return [...seen].sort((a, b) => {
-    const ia = KIND_ORDER.indexOf(a as (typeof KIND_ORDER)[number]);
-    const ib = KIND_ORDER.indexOf(b as (typeof KIND_ORDER)[number]);
-    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-  });
+export interface EncounterHistoryEntry {
+  id: string;
+  encounter: SeasonEncounter;
+  seenAt: number;
 }
 
-function summarizeBattleTarget(target: BattleTarget): string {
+export function summarizeBattleTarget(target: BattleTarget): string {
   const parts: string[] = [];
   if (target.natures.length > 0) parts.push(target.natures.slice(0, 2).join('/'));
   if (target.gender) parts.push(target.gender);
@@ -61,30 +39,38 @@ function summarizeBattleTarget(target: BattleTarget): string {
   if (target.bodies.length > 0) {
     parts.push(target.bodies.map((b) => (b === 'big' ? '大块头' : '小不点')).join('/'));
   }
-  return parts.length > 0 ? parts.join(' · ') : '未设目标';
+  return parts.length > 0 ? parts.join(' · ') : '未设筛选目标';
 }
 
 export interface NearbyBattleCardProps {
   encounter: SeasonEncounter | null;
-  /** 受控展开目标编辑器（如强提醒「战斗目标 · 设置」跳过来时自动展开） */
+  /** 本会话近期历史奇遇（收在下方轻量化条带中，不抢主角戏） */
+  history?: readonly EncounterHistoryEntry[];
+  /** 点击目标设置时打开统一设置抽屉；不传时在卡片内展开编辑器 */
+  onOpenSettings?: () => void;
+  /** 受控展开内嵌目标编辑器 */
   editorOpen?: boolean;
   onEditorOpenChange?: (open: boolean) => void;
   defaultEditorOpen?: boolean;
 }
 
 /**
- * 战斗奇遇卡：
- * - 无奇遇战数据时收成极简一行状态条，不占首屏高度；
- * - 有奇遇战数据时双行清晰聚焦：第一行精灵名 + 性别 + 等级，第二行稀有/体型/声音徽章 + 性格 + 高/重%；
- * - 目标条件编辑器默认折叠，点「目标设置」展开细调。
+ * 赛季奇遇大主角收藏级卡片：
+ * - 顶区：精灵大头像 + 精灵名 + 性别 + 等级 + 守卫身份；
+ * - 中区：彩色徽章带（异色 / 奇异 / 污染 / 炫彩 / 体型 / 声音，完整支持 S6 三守卫）；
+ * - 底区：性格 / 高重% / 声音 三格清晰数据板；
+ * - 无战斗时呈现克制优雅空态，历史遭遇收在下方轻量化条带。
  */
 export function NearbyBattleCard({
   encounter,
+  history = [],
+  onOpenSettings,
   editorOpen,
   onEditorOpenChange,
   defaultEditorOpen = false,
 }: NearbyBattleCardProps) {
   const [innerOpen, setInnerOpen] = useState(defaultEditorOpen);
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
   const isEditorOpen = editorOpen ?? innerOpen;
   const setEditorOpen = (next: boolean) => {
     if (onEditorOpenChange) onEditorOpenChange(next);
@@ -93,237 +79,394 @@ export function NearbyBattleCard({
 
   const target = useBattleTarget();
   const targetSet = !isBattleTargetEmpty(target);
-  const hit = encounter != null && battleTargetHit(target, encounter);
   const desktop = isDesktopShell();
 
-  const badges = encounter ? encounterBadgesOf(encounter) : [];
-  const hasBodyBadge = badges.includes('big') || badges.includes('small');
-  const hotVoice = encounter?.voiceDb != null && Math.abs(encounter.voiceDb) >= 96;
-  const hasMutationBadge = badges.some((k) => k === 'colorful' || k === 'shiny' || k === 'exotic' || k === 'pollution');
+  const selectedHistory = selectedHistoryId
+    ? history.find((item) => item.id === selectedHistoryId) ?? null
+    : null;
+  const activeEncounter = selectedHistory?.encounter ?? encounter;
+  const viewingHistory = selectedHistory != null;
+
+  const hit = activeEncounter != null && battleTargetHit(target, activeEncounter);
+  const badges = activeEncounter ? encounterBadgesOf(activeEncounter) : [];
+  const guardMeta = activeEncounter ? s6GuardMeta(activeEncounter.guardName) : {};
+  const hasBodyBadge = hasBodyKind(badges);
+  const hotVoice = isHotVoice(activeEncounter?.voiceDb);
+  const hasMutationBadge = badges.some((kind) => MUTATION_KINDS.has(kind));
+  const isShiny = badges.includes('shiny');
   const targetSummary = summarizeBattleTarget(target);
 
-  const detailTone = hit
-    ? 'border-l-rose-500 bg-rose-50/70 ring-rose-200 dark:bg-rose-950/30 dark:ring-rose-800/60'
-    : hasMutationBadge || badges.length > 0
-      ? 'border-l-amber-500 bg-amber-50/80 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800/60'
-      : 'border-l-emerald-500 bg-emerald-50/50 ring-emerald-200 dark:bg-emerald-950/20 dark:ring-emerald-800/50';
+  const handleSettingsClick = () => {
+    if (onOpenSettings) {
+      onOpenSettings();
+      return;
+    }
+    setEditorOpen(!isEditorOpen);
+  };
+
+  const cardRingTone = hit
+    ? 'border-danger-line ring-2 ring-danger/20'
+    : hasMutationBadge
+      ? 'border-warn-line ring-1 ring-warn/15'
+      : 'border-line';
+
+  const displayName = activeEncounter
+    ? activeEncounter.rewardName || activeEncounter.guardName
+    : '';
 
   return (
-    <section
-      className="rounded-2xl bg-white px-3 py-2 shadow-sm dark:bg-slate-900"
-      data-testid="nearby-battle-card"
-      data-has-encounter={encounter ? 'true' : 'false'}
-    >
-      {encounter ? (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <h2 className="shrink-0 text-xs font-semibold text-slate-700 dark:text-slate-200">战斗 · 赛季奇遇</h2>
-              {hit ? (
-                <span
-                  className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
-                  data-testid="battle-target-hit"
-                >
-                  命中目标
-                </span>
-              ) : targetSet ? (
-                <span
-                  className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500"
-                  data-testid="battle-target-miss"
-                >
-                  未命中
-                </span>
-              ) : null}
-            </div>
-            <button
-              type="button"
-              onClick={() => setEditorOpen(!isEditorOpen)}
-              aria-expanded={isEditorOpen}
-              data-testid="battle-target-toggle"
-              className="min-h-7 shrink-0 rounded-lg px-2 text-xs font-medium text-emerald-700 transition-colors active:bg-slate-100 dark:text-emerald-300"
-            >
-              {isEditorOpen ? '收起目标' : '目标设置 ›'}
-            </button>
-          </div>
-
-          <div
-            className={`mt-1.5 rounded-xl border-l-4 p-2.5 ring-1 ${detailTone}`}
-            data-testid="battle-encounter-detail"
-          >
-            {/* 第一行：精灵名 + 性别 + 等级（核对身份） */}
-            <div className="flex items-center justify-between gap-2" data-testid="battle-encounter-identity">
+    <div className="space-y-3" data-testid="nearby-battle-stage">
+      <section
+        data-kit="card"
+        data-testid="nearby-battle-card"
+        data-has-encounter={activeEncounter ? 'true' : 'false'}
+        className={`relative overflow-hidden rounded-3xl border bg-surface p-4 shadow-card transition-colors ${cardRingTone}`}
+      >
+        {activeEncounter ? (
+          <div className="space-y-4" data-testid="battle-encounter-detail">
+            {/* 顶部状态栏：守卫标签 / 历史回看标记 / 目标命中状态 */}
+            <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                  {encounter.rewardName || encounter.guardName}
-                </span>
-                {encounter.gender ? (
-                  <span
-                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
-                      encounter.gender === '公'
-                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
-                        : 'bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300'
-                    }`}
+                {viewingHistory ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedHistoryId(null)}
+                    className="inline-flex min-h-6 items-center gap-1 rounded-full border border-accent-line bg-accent-soft px-2.5 text-caption font-medium text-accent-strong"
                   >
-                    {encounter.gender}
+                    ← 返回当前
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line-soft bg-surface-sunken px-2.5 py-0.5 text-caption font-medium text-ink-soft">
+                    <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                    {guardMeta.tag ?? '赛季奇遇战'}
+                  </span>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {hit ? (
+                  <span
+                    className="inline-flex items-center rounded-full border border-danger-line bg-danger-soft px-2.5 py-0.5 text-caption font-semibold text-danger"
+                    data-testid="battle-target-hit"
+                  >
+                    命中目标
+                  </span>
+                ) : targetSet ? (
+                  <span
+                    className="inline-flex items-center rounded-full border border-line bg-surface-sunken px-2.5 py-0.5 text-caption font-medium text-ink-muted"
+                    data-testid="battle-target-miss"
+                  >
+                    未命中
                   </span>
                 ) : null}
-                <span className="shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                  {`Lv${encounter.level}`}
-                </span>
+                <button
+                  type="button"
+                  onClick={handleSettingsClick}
+                  aria-expanded={onOpenSettings ? undefined : isEditorOpen}
+                  data-testid="battle-target-toggle"
+                  className="inline-flex min-h-7 shrink-0 items-center rounded-full border border-line bg-surface-sunken/70 px-2.5 text-caption font-medium text-ink-soft transition-colors active:bg-surface-raised"
+                >
+                  {onOpenSettings ? '筛选目标' : isEditorOpen ? '收起目标' : '目标设置'}
+                </button>
               </div>
-              <span className="shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
-                {encounter.rewardName ? `守卫 ${encounter.guardName}` : '捕获后确认精灵'}
-              </span>
             </div>
 
-            {/* 第二行：稀有/异色/污染/炫彩/体型/声音徽章 + 性格 + 高/重% */}
+            {/* 顶区：大头像 + 精灵名 + 性别 + 等级（居中收藏级排布） */}
             <div
-              className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs"
+              className="flex flex-col items-center gap-2.5 pt-1 text-center"
+              data-testid="battle-encounter-identity"
+            >
+              <div
+                className={`relative flex size-24 items-center justify-center rounded-3xl border bg-surface-sunken/80 p-2 shadow-sm ${
+                  hit
+                    ? 'border-danger-line bg-danger-soft/40'
+                    : hasMutationBadge
+                      ? 'border-warn-line bg-warn-soft/40'
+                      : 'border-line-soft'
+                }`}
+              >
+                <PetAvatar
+                  gameId={activeEncounter.rewardPetId}
+                  name={displayName}
+                  shiny={isShiny}
+                  size={72}
+                  className="drop-shadow-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <h2 className="text-xl font-bold tracking-tight text-ink-strong">
+                    {displayName}
+                  </h2>
+                  {activeEncounter.gender ? (
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-caption font-semibold leading-none ${
+                        activeEncounter.gender === '公'
+                          ? 'border-male-line bg-male-soft text-info'
+                          : 'border-female-line bg-female-soft text-pink-800'
+                      }`}
+                    >
+                      {activeEncounter.gender}
+                    </span>
+                  ) : null}
+                  <span className="inline-flex items-center rounded-full border border-line bg-surface-sunken px-2 py-0.5 text-caption font-semibold tabular-nums text-ink-soft">
+                    {`Lv${activeEncounter.level}`}
+                  </span>
+                </div>
+                <p className="text-caption text-ink-muted">
+                  {activeEncounter.rewardName
+                    ? `守卫 ${activeEncounter.guardName}`
+                    : '捕获后确认精灵'}
+                </p>
+              </div>
+            </div>
+
+            {/* 中区：彩色徽章带（异色 / 奇异 / 污染 / 炫彩 / 体型 / 声音） */}
+            <div
+              className="flex flex-wrap items-center justify-center gap-1.5"
               data-testid="battle-encounter-highlights"
             >
-              {badges.map((kind) => (
-                <span
-                  key={kind}
-                  data-testid={`battle-encounter-badge-${kind}`}
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    KIND_BADGE_CLASS[kind] ?? 'bg-emerald-100 text-emerald-700'
-                  }`}
-                >
-                  {KIND_LABELS[kind as keyof typeof KIND_LABELS] || kind}
-                </span>
-              ))}
-              <span className="font-medium text-slate-800 dark:text-slate-100">
-                {encounter.natureConfirmed ? encounter.nature || '性格未知' : '性格未生成'}
-              </span>
-              <span className="text-slate-300 dark:text-slate-600">·</span>
-              <span
-                className={`tabular-nums ${
-                  hasBodyBadge ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                {`高${formatPct(encounter.heightPct)}`}
-              </span>
-              <span
-                className={`tabular-nums ${
-                  hasBodyBadge ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                {`重${formatPct(encounter.weightPct)}`}
-              </span>
-              {encounter.voiceDb != null ? (
-                <>
-                  <span className="text-slate-300 dark:text-slate-600">·</span>
+              {badges.length > 0 ? (
+                badges.map((kind) => (
                   <span
-                    className={`tabular-nums ${
-                      hotVoice ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'
+                    key={kind}
+                    data-testid={`battle-encounter-badge-${kind}`}
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-caption font-semibold ${
+                      KIND_BADGE_CLASS[kind] ?? 'border border-accent-line bg-accent-soft text-accent-strong'
                     }`}
                   >
-                    {formatVoiceDb(encounter.voiceDb)}
+                    {kindLabel(kind)}
                   </span>
-                </>
-              ) : null}
+                ))
+              ) : (
+                <span
+                  data-testid="battle-encounter-badge-normal"
+                  className="inline-flex items-center rounded-full border border-line-soft bg-surface-sunken px-2.5 py-0.5 text-caption font-medium text-ink-muted"
+                >
+                  普通个体
+                </span>
+              )}
             </div>
 
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-              {`身高 ${(encounter.height / 100).toFixed(2)}m · 体重 ${(encounter.weight / 1000).toFixed(2)}kg`}
-            </p>
-          </div>
-        </>
-      ) : (
-        /* 无奇遇战数据：极简一行状态条 */
-        <div className="flex items-center justify-between gap-2" data-testid="battle-encounter-idle">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-600"
-            />
-            <h2 className="shrink-0 text-xs font-semibold text-slate-700 dark:text-slate-200">战斗 · 赛季奇遇</h2>
-            <p className="min-w-0 truncate text-[11px] text-slate-400">
-              {`等待奇遇战 · ${targetSummary}`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEditorOpen(!isEditorOpen)}
-            aria-expanded={isEditorOpen}
-            data-testid="battle-target-toggle"
-            className="min-h-7 shrink-0 rounded-lg px-2 text-xs font-medium text-emerald-700 transition-colors active:bg-slate-100 dark:text-emerald-300"
-          >
-            {isEditorOpen ? '收起' : '目标设置 ›'}
-          </button>
-        </div>
-      )}
+            {/* 底区：性格 / 高重% / 声音 清晰三格数据 */}
+            <div
+              className="grid grid-cols-3 gap-2"
+              data-testid="battle-encounter-metrics"
+            >
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-line-soft bg-surface-sunken/70 px-2 py-2.5 text-center">
+                <span className="text-[11px] font-medium text-ink-muted">性格</span>
+                <span className="mt-1 truncate text-body font-bold text-ink-strong">
+                  {activeEncounter.natureConfirmed
+                    ? activeEncounter.nature || '未知'
+                    : '未生成'}
+                </span>
+                <span className="mt-0.5 text-[10px] text-ink-faint">
+                  {activeEncounter.natureConfirmed ? '已确认' : '等待生成'}
+                </span>
+              </div>
 
-      {isEditorOpen ? (
-        <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 dark:border-slate-800" data-testid="battle-target-editor">
-          <p className="text-[11px] text-slate-400">
-            {desktop ? '强提醒目标：出现命中个体时，悬浮窗战斗卡高亮提醒。' : '强提醒目标：出现命中个体时，悬浮球变色提醒。'}
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <NatureMultiSelect
-              label="目标性格"
-              values={target.natures}
-              onValuesChange={(natures) => setBattleTarget({ natures })}
-              allLabel="性格不限"
-              testId="battle-target-nature"
-              menuTestId="battle-target-nature-menu"
-              optionTestId={(value) => `battle-target-nature-${value || 'any'}`}
-            />
-            <InlineSelect
-              label="目标性别"
-              value={target.gender}
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-line-soft bg-surface-sunken/70 px-2 py-2.5 text-center">
+                <span className="text-[11px] font-medium text-ink-muted">高 / 重%</span>
+                <span
+                  className={`mt-1 whitespace-nowrap text-body font-bold tabular-nums ${
+                    hasBodyBadge ? 'text-warn' : 'text-ink-strong'
+                  }`}
+                >
+                  {`高${formatPct(activeEncounter.heightPct)} · 重${formatPct(activeEncounter.weightPct)}`}
+                </span>
+                <span className="mt-0.5 whitespace-nowrap text-[10px] tabular-nums text-ink-faint">
+                  {`${(activeEncounter.height / 100).toFixed(2)}m · ${(activeEncounter.weight / 1000).toFixed(2)}kg`}
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-line-soft bg-surface-sunken/70 px-2 py-2.5 text-center">
+                <span className="text-[11px] font-medium text-ink-muted">声音</span>
+                <span
+                  data-testid="battle-encounter-voice"
+                  className={`mt-1 whitespace-nowrap text-body font-bold tabular-nums ${
+                    hotVoice ? 'text-warn' : 'text-ink-strong'
+                  }`}
+                >
+                  {formatVoiceDb(activeEncounter.voiceDb)}
+                </span>
+                <span className="mt-0.5 text-[10px] text-ink-faint">
+                  {activeEncounter.voiceDb == null
+                    ? '待捕获'
+                    : hotVoice
+                      ? '稀有音色'
+                      : '常规音色'}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* 无战斗时：居中克制优雅空态 */
+          <div
+            className="flex flex-col items-center justify-center gap-3 py-10 text-center"
+            data-testid="battle-encounter-idle"
+          >
+            <div className="relative flex size-16 items-center justify-center rounded-3xl border border-line-soft bg-surface-sunken/80">
+              <svg
+                viewBox="0 0 24 24"
+                className="size-7 text-accent"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3.5l2.2 5.3 5.3 2.2-5.3 2.2L12 18.5l-2.2-5.3-5.3-2.2 5.3-2.2L12 3.5Z" />
+                <path d="M18.5 4.5v2.5M17.25 5.75h2.5" />
+              </svg>
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-title font-semibold text-ink-strong">等待进入赛季奇遇战…</h2>
+              <p className="text-caption text-ink-muted">
+                进入奇遇战斗后，此处将自动呈现个体档案与徽章鉴定
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <span className="rounded-full border border-line-soft bg-surface-sunken px-3 py-1 text-caption text-ink-soft">
+                {`当前目标：${targetSummary}`}
+              </span>
+              <button
+                type="button"
+                onClick={handleSettingsClick}
+                aria-expanded={onOpenSettings ? undefined : isEditorOpen}
+                data-testid="battle-target-toggle"
+                className="inline-flex min-h-7 items-center rounded-full border border-accent-line bg-accent-soft px-3 text-caption font-medium text-accent-strong transition-colors active:opacity-80"
+              >
+                {onOpenSettings ? '调整筛选' : isEditorOpen ? '收起目标' : '设置目标'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 独立使用时的内嵌目标编辑器（Nearby 主页统一由右上角抽屉承载） */}
+        {!onOpenSettings && isEditorOpen ? (
+          <div
+            className="mt-4 space-y-2 border-t border-line pt-3"
+            data-testid="battle-target-editor"
+          >
+            <p className="text-caption text-ink-muted">
+              {desktop
+                ? '强提醒目标：出现命中个体时，悬浮窗战斗卡高亮提醒。'
+                : '强提醒目标：出现命中个体时，悬浮球变色提醒。'}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <NatureMultiSelect
+                label="目标性格"
+                values={target.natures}
+                onValuesChange={(natures) => setBattleTarget({ natures })}
+                allLabel="性格不限"
+                testId="battle-target-nature"
+                menuTestId="battle-target-nature-menu"
+                optionTestId={(value) => `battle-target-nature-${value || 'any'}`}
+              />
+              <InlineSelect
+                label="目标性别"
+                value={target.gender}
+                options={[
+                  { value: '', label: '性别不限' },
+                  { value: '公', label: '公' },
+                  { value: '母', label: '母' },
+                ]}
+                onValueChange={(gender) => setBattleTarget({ gender: gender as '' | '公' | '母' })}
+                testId="battle-target-gender"
+                optionTestId={(value) => `battle-target-gender-${value || 'any'}`}
+              />
+              <InlineMultiSelect
+                label="目标声音"
+                values={target.voices}
+                options={[
+                  { value: '+100', label: '+100' },
+                  { value: '-100', label: '-100' },
+                  { value: '婉转声', label: '婉转声' },
+                  { value: '粗嗓门', label: '粗嗓门' },
+                ]}
+                onValuesChange={(voices) => setBattleTarget({ voices: voices as BattleTarget['voices'] })}
+                allLabel="声音不限"
+                unit="项"
+                testId="battle-target-voice"
+                menuTestId="battle-target-voice-menu"
+                optionTestId={(value) => `battle-target-voice-${value || 'any'}`}
+              />
+              <InlineMultiSelect
+                label="目标体型"
+                values={target.bodies}
+                options={[
+                  { value: 'big', label: '大块头' },
+                  { value: 'small', label: '小不点' },
+                ]}
+                onValuesChange={(bodies) => setBattleTarget({ bodies: bodies as BattleTarget['bodies'] })}
+                allLabel="体型不限"
+                unit="项"
+                testId="battle-target-body"
+                menuTestId="battle-target-body-menu"
+                optionTestId={(value) => `battle-target-body-${value || 'any'}`}
+              />
+            </div>
+            <SegmentedControl
+              label="目标匹配方式"
+              value={target.mode}
               options={[
-                { value: '', label: '性别不限' },
-                { value: '公', label: '公' },
-                { value: '母', label: '母' },
+                { value: 'any', label: '满足其一' },
+                { value: 'all', label: '全部满足' },
               ]}
-              onValueChange={(gender) => setBattleTarget({ gender: gender as '公' | '母' })}
-              testId="battle-target-gender"
-              optionTestId={(value) => `battle-target-gender-${value || 'any'}`}
-            />
-            <InlineMultiSelect
-              label="目标声音"
-              values={target.voices}
-              options={[
-                { value: '+100', label: '+100' },
-                { value: '-100', label: '-100' },
-                { value: '婉转声', label: '婉转声' },
-                { value: '粗嗓门', label: '粗嗓门' },
-              ]}
-              onValuesChange={(voices) => setBattleTarget({ voices: voices as BattleTarget['voices'] })}
-              allLabel="声音不限"
-              unit="项"
-              testId="battle-target-voice"
-              menuTestId="battle-target-voice-menu"
-              optionTestId={(value) => `battle-target-voice-${value || 'any'}`}
-            />
-            <InlineMultiSelect
-              label="目标体型"
-              values={target.bodies}
-              options={[
-                { value: 'big', label: '大块头' },
-                { value: 'small', label: '小不点' },
-              ]}
-              onValuesChange={(bodies) => setBattleTarget({ bodies: bodies as BattleTarget['bodies'] })}
-              allLabel="体型不限"
-              unit="项"
-              testId="battle-target-body"
-              menuTestId="battle-target-body-menu"
-              optionTestId={(value) => `battle-target-body-${value || 'any'}`}
+              onValueChange={(mode) => setBattleTarget({ mode: mode as 'any' | 'all' })}
+              optionTestId={(value) => `battle-target-mode-${value}`}
             />
           </div>
-          <SegmentedControl
-            label="目标匹配方式"
-            value={target.mode}
-            options={[
-              { value: 'any', label: '满足其一' },
-              { value: 'all', label: '全部满足' },
-            ]}
-            onValueChange={(mode) => setBattleTarget({ mode: mode as 'any' | 'all' })}
-            optionTestId={(value) => `battle-target-mode-${value}`}
-          />
-        </div>
+        ) : null}
+      </section>
+
+      {/* 近期历史遭遇轻量化条带（不抢主角戏） */}
+      {history.length > 0 ? (
+        <section
+          data-testid="battle-encounter-history"
+          className="rounded-2xl border border-line-soft bg-surface/80 px-3 py-2.5"
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="text-caption font-medium text-ink-muted">近期奇遇记录</span>
+            <span className="text-[11px] tabular-nums text-ink-faint">{`${history.length} 条`}</span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-0.5">
+            {history.map((item) => {
+              const itemName = item.encounter.rewardName || item.encounter.guardName;
+              const itemBadges = encounterBadgesOf(item.encounter);
+              const selected = selectedHistoryId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedHistoryId(selected ? null : item.id)}
+                  className={`flex shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors ${
+                    selected
+                      ? 'border-accent bg-accent-soft text-accent-strong'
+                      : 'border-line-soft bg-surface-sunken/70 text-ink-soft active:bg-surface-raised'
+                  }`}
+                >
+                  <PetAvatar
+                    gameId={item.encounter.rewardPetId}
+                    name={itemName}
+                    shiny={itemBadges.includes('shiny')}
+                    size={24}
+                  />
+                  <span className="min-w-0">
+                    <span className="block max-w-[6.5rem] truncate text-caption font-semibold text-ink-strong">
+                      {itemName}
+                    </span>
+                    <span className="block text-[10px] tabular-nums text-ink-muted">
+                      {`Lv${item.encounter.level}${item.encounter.voiceDb != null ? ` · ${formatVoiceDb(item.encounter.voiceDb, true)}` : ''}`}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       ) : null}
-    </section>
+    </div>
   );
 }
