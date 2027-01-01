@@ -799,7 +799,7 @@ public final class NearbyPanelController {
         panel.setBackground(panelBackground);
         if (hitBackdrop != null) {
             hitBackdrop.setRadii(dpF(CARD_RADIUS_DP), showNearby ? 0f : dpF(CARD_RADIUS_DP));
-            hitBackdrop.setStroke(dpF(1), theme.line);
+            hitBackdrop.setStroke(dpF(1), appearanceLight ? 0x331E293B : theme.line);
             hitBackdrop.setLightPalette(appearanceLight);
             hitBackdrop.setBackgroundOpacity(appearanceOpacity);
         }

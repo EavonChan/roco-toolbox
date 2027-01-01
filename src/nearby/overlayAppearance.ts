@@ -21,6 +21,16 @@ export const DEFAULT_OVERLAY_APPEARANCE: OverlayAppearance = {
   size: 'standard',
 };
 
+const listeners = new Set<() => void>();
+
+/** 监听本机外观设置变化；「悬浮窗外观」改一项就立即触发 nearby payload 重推。 */
+export function subscribeOverlayAppearance(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 function normalize(raw: unknown): OverlayAppearance {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_OVERLAY_APPEARANCE };
   const item = raw as Partial<Record<keyof OverlayAppearance, unknown>>;
@@ -55,5 +65,6 @@ export function writeOverlayAppearance(next: OverlayAppearance): OverlayAppearan
       // localStorage 不可用（隐私模式）时至少保留当前会话的选择。
     }
   }
+  for (const listener of listeners) listener();
   return normalized;
 }
