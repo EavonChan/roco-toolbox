@@ -934,16 +934,43 @@ public final class NearbyPanelController {
                 if (field.optInt("row", 1) != row) continue;
                 String value = field.optString("text", "");
                 if (value.isEmpty()) continue;
-                int background = field.optBoolean("primary", false)
-                    ? theme.chipPrimaryBg
-                    : field.optBoolean("hot", false) ? theme.chipHotBg : theme.chipBg;
-                int foreground = field.optBoolean("primary", false)
-                    ? theme.chipPrimaryText
-                    : field.optBoolean("hot", false) ? theme.chipHotText : theme.chipText;
+                boolean primary = field.optBoolean("primary", false);
+                boolean hot = field.optBoolean("hot", false);
+                String tone = field.optString("tone", "");
+                int background;
+                int foreground;
+                if (primary) {
+                    background = theme.chipPrimaryBg;
+                    foreground = theme.chipPrimaryText;
+                } else if ("shiny".equals(tone)) {
+                    background = 0xE6D97706;
+                    foreground = Color.WHITE;
+                } else if ("pollution".equals(tone)) {
+                    background = 0xE69333EA;
+                    foreground = Color.WHITE;
+                } else if ("colorful".equals(tone)) {
+                    background = 0xE60891B2;
+                    foreground = Color.WHITE;
+                } else if ("body".equals(tone)) {
+                    background = 0xE6EA580C;
+                    foreground = Color.WHITE;
+                } else if ("voice".equals(tone)) {
+                    background = 0xE62563EB;
+                    foreground = Color.WHITE;
+                } else if ("muted".equals(tone)) {
+                    background = theme.chipBg;
+                    foreground = withAlpha(theme.chipText, 0.55f);
+                } else if (hot) {
+                    background = theme.chipHotBg;
+                    foreground = theme.chipHotText;
+                } else {
+                    background = theme.chipBg;
+                    foreground = theme.chipText;
+                }
                 appendChip(builder, value, background, foreground);
             }
         }
-        if (row == 1 && hit) appendChip(builder, "命中目标", 0xFFF43F5E, Color.WHITE);
+        if (row == 1 && hit) appendChip(builder, "命中目标", 0xFF10B981, Color.WHITE);
         return builder;
     }
 
