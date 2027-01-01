@@ -10,12 +10,6 @@ import { useNearbyTargets } from '../nearby/nearbyTargetStore';
 import { hasNearbyOverlayShell } from '../nearby/overlayBridge';
 import { isDesktopOverlaySupported } from '../collector/desktopOverlay';
 
-/**
- * 「附近」顶部的强提醒紧凑状态摘要条（默认折叠，点「设置 ›」展开细调）。
- *
- * 四个开关全部来自现有 store：稀有提醒 / 蹲守名单 / 战斗目标 / 悬浮球（窗）显示。
- * 不新建持久化状态、不改提醒判定逻辑，只收口首屏占用高度。
- */
 function scrollToTestId(testId: string) {
   document.querySelector(`[data-testid="${testId}"]`)?.scrollIntoView({ block: 'center' });
 }
@@ -26,7 +20,7 @@ function RowButton({ children, onClick, testId }: { children: string; onClick: (
       type="button"
       onClick={onClick}
       data-testid={testId}
-      className="min-h-8 shrink-0 rounded-chip px-s2 text-meta font-medium text-accent-strong transition-colors active:bg-surface-sunken"
+      className="min-h-8 shrink-0 rounded-full px-2.5 text-caption font-medium text-accent-strong transition-colors active:bg-surface-sunken"
     >
       {children} ›
     </button>
@@ -36,10 +30,13 @@ function RowButton({ children, onClick, testId }: { children: string; onClick: (
 export interface NearbyAlertCardProps {
   onManageTargets?: () => void;
   onManageBattle?: () => void;
-  /** 仅用于测试或特定场景指定初始展开态；默认折叠不占首屏高度 */
+  /** 仅用于测试或特定场景指定初始展开态；默认折叠 */
   defaultOpen?: boolean;
 }
 
+/**
+ * 强提醒摘要卡（保留独立导出以兼容埋点与复用，新版 Nearby 主页已统一收进右上角抽屉）。
+ */
 export function NearbyAlertCard({
   onManageTargets,
   onManageBattle,
@@ -51,7 +48,6 @@ export function NearbyAlertCard({
   const battleTarget = useBattleTarget();
   const captureFocus = useCaptureFocus();
   const manualPanels = useNearbyOverlayPanelsManual();
-  // 桌面壳没有悬浮球，只有独立置顶小窗；开关同一份，但默认双开
   const desktop = isDesktopShell();
   const panels = desktop
     ? resolveDesktopOverlayPanels(manualPanels)
@@ -90,7 +86,7 @@ export function NearbyAlertCard({
 
   return (
     <section
-      className="rounded-card border border-line bg-surface px-s3 py-2 shadow-card"
+      className="rounded-2xl border border-line bg-surface px-s3 py-2 shadow-card"
       data-testid="nearby-alert-card"
       data-expanded={open ? 'true' : 'false'}
     >
@@ -98,7 +94,7 @@ export function NearbyAlertCard({
         <div className="flex min-w-0 items-center gap-s2">
           <span
             aria-hidden="true"
-            className={`h-2 w-2 shrink-0 rounded-full ${anyActive ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
+            className={`h-2 w-2 shrink-0 rounded-full ${anyActive ? 'bg-accent' : 'bg-line-strong'}`}
           />
           <h2 className="shrink-0 text-meta font-semibold text-ink-strong">强提醒</h2>
           <p className="min-w-0 truncate text-caption text-ink-muted">
@@ -110,7 +106,7 @@ export function NearbyAlertCard({
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
           data-testid="nearby-alert-toggle"
-          className="min-h-7 shrink-0 rounded-chip px-2 text-caption font-medium text-accent-strong transition-colors active:bg-surface-sunken"
+          className="min-h-7 shrink-0 rounded-full px-2 text-caption font-medium text-accent-strong transition-colors active:bg-surface-sunken"
         >
           {open ? '收起' : '设置 ›'}
         </button>
@@ -130,7 +126,7 @@ export function NearbyAlertCard({
               aria-label="稀有提醒"
               data-testid="nearby-alert-rare"
               onClick={() => toggleRareAlert()}
-              className={`min-h-8 shrink-0 rounded-chip border px-s2 text-meta font-medium ${
+              className={`min-h-8 shrink-0 rounded-full border px-2.5 text-caption font-medium ${
                 rareAlert ? 'border-accent-line bg-accent-soft text-accent-strong' : 'border-line text-ink-muted'
               }`}
             >
@@ -174,7 +170,7 @@ export function NearbyAlertCard({
                       disabled={locked}
                       data-testid={`nearby-alert-panel-${key}`}
                       onClick={() => setNearbyOverlayPanel(key, !on)}
-                      className={`min-h-8 rounded-chip border px-s2 text-meta font-medium ${
+                      className={`min-h-8 rounded-full border px-2.5 text-caption font-medium ${
                         on ? 'border-accent-line bg-accent-soft text-accent-strong' : 'border-line text-ink-muted'
                       } disabled:opacity-60`}
                     >
