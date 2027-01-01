@@ -44,10 +44,7 @@ import { buildRadar, DEFAULT_RADAR_RADIUS_M, type RadarData } from '../pcap/near
 import { worldMapForScene } from '../pcap/worldMap';
 import { createSelfEstimate, updateSelfEstimate } from '../pcap/selfOdometry';
 import {
-  composeNearbyRows,
-  isHighValuePet,
-  pruneRetained,
-  retainablePets,
+  updateNearbyFrame,
   type RetainedEntry,
 } from '../pcap/nearbyRetain';
 import { rareAlertTitle } from '../pcap/rareRules';
@@ -409,12 +406,6 @@ const NearbyRowItem = memo(function NearbyRowItem({
   );
 });
 
-function classifierFor(hits: ReadonlyMap<LiveNearbyPet, boolean>) {
-  return (pet: LiveNearbyPet) => ({
-    highValue: isHighValuePet(pet) || hits.get(pet) === true,
-  });
-}
-
 /**
  * 「附近雷达 & 赛季奇遇」推倒重制版：
  * - 顶部极简导航：返回首页 + 双模式分段切换（跑图雷达 | 赛季奇遇）+ 唯一「⚙ 筛选与提醒」图标按钮；
@@ -466,7 +457,6 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
     return hits;
   }, [targets, battleTarget]);
   const frameHits = useMemo(() => matchPets(snapshot?.pets ?? []), [snapshot?.pets, matchPets]);
-  const classify = useMemo(() => classifierFor(frameHits), [frameHits]);
   const rowHits = useMemo(() => {
     const missing = rows.map(row => row.pet).filter(pet => !frameHits.has(pet));
     if (!missing.length) return frameHits;
@@ -501,13 +491,12 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
       base = [];
       shown = [];
     }
-    const retained = pruneRetained(base, retainablePets(snapshot.pets, classify), now, classify);
+    const { retained, rows: next } = updateNearbyFrame(shown, base, snapshot.pets, now, frameHits);
     retainedRef.current = retained;
     writeNearbyRetained(retained);
-    const next = composeNearbyRows(shown, retained, snapshot.pets, now, classify);
     rowsRef.current = next;
     setRows(next);
-  }, [snapshot, classify]);
+  }, [snapshot, frameHits]);
 
   // 30s 定期清理到期常驻记录
   useEffect(() => {
@@ -517,11 +506,11 @@ export function Nearby({ onNavigate, embedded = false }: NearbyProps) {
       if (!snap || retained.length === 0) return;
       const now = Date.now();
       // 定时器读取的可能是下一帧，不能借用渲染时的分类结果。
-      const classifySnapshot = classifierFor(matchPets(snap.pets));
-      const nextRetained = pruneRetained(retained, retainablePets(snap.pets, classifySnapshot), now, classifySnapshot);
+      const { retained: nextRetained, rows: next } = updateNearbyFrame(
+        rowsRef.current, retained, snap.pets, now, matchPets(snap.pets),
+      );
       retainedRef.current = nextRetained;
       writeNearbyRetained(nextRetained);
-      const next = composeNearbyRows(rowsRef.current, nextRetained, snap.pets, now, classifySnapshot);
       rowsRef.current = next;
       setRows(next);
     }, 30_000);

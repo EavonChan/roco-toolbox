@@ -6,7 +6,7 @@ import {
   type ExtractedCapture,
   type SeasonEncounterRaw
 } from '../pcap-decoder/tools/pcap-json-app/src/core';
-import { decorateWildPet, genderNameOf, natureNameOf, withDistance } from '../pcap/wildNearby';
+import { decorateWildPets, genderNameOf, natureNameOf, withDistance } from '../pcap/wildNearby';
 import { classifyBodySize, weightRangeFromThresholds } from '../pcap/bodySizeClass';
 import { kindsOf } from '../pcap/rareRules';
 import { species } from '../data/catalog';
@@ -55,18 +55,16 @@ export async function inspectCaptureBytes(
   for (const detail of extracted.ownedPetDetails || []) {
     details.set(`${detail.petId}:${detail.level}:${detail.height}:${detail.weight}`, detail);
   }
-  const nearby = (extracted.nearbyPets || []).map((raw) => {
-    const base = decorateWildPet(raw);
-    const detail = base.petId != null
-      ? details.get(`${base.petId}:${raw.level}:${raw.height}:${raw.weight}`)
-      : undefined;
-    const pet = detail ? decorateWildPet(raw, detail) : base;
+  const nearby = decorateWildPets(extracted.nearbyPets || [], (petId, raw) => petId == null
+    ? undefined
+    : details.get(`${petId}:${raw.level}:${raw.height}:${raw.weight}`)
+  ).map((pet) => {
     const row = withDistance(pet, null);
     return {
       key: pet.key, cfgId: pet.cfgId, name: pet.name, level: pet.level, voiceDb: pet.voiceDb,
       weightPct: pet.weightPct, heightPct: pet.heightPct, kinds: pet.kinds, rare: pet.rare,
       nature: pet.nature, natureId: pet.natureId, gender: pet.gender,
-      alertReason: pet.alertReason, distanceM: row.distanceM, pos: raw.pos, petId: pet.petId,
+      alertReason: pet.alertReason, distanceM: row.distanceM, pos: pet.pos, petId: pet.petId,
     };
   });
   const liveState = windowed && options.sessionKey ? exportLiveDecodeState() : null;

@@ -6,6 +6,7 @@ use serde_json::Value;
 pub enum Source {
     Nearby,
     Encounter,
+    Facts,
 }
 
 fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
@@ -46,6 +47,14 @@ pub fn matches_target(pet: &Value, species: &[Value], target: &Value, source: So
             list(pet, "kinds"),
             pet["nature"].as_str().is_some_and(|s| !s.is_empty()),
         ),
+        Source::Facts => (
+            &Value::Null,
+            &pet["nature"],
+            &pet["gender"],
+            &pet["voiceDb"],
+            list(pet, "bodyKinds"),
+            !pet["nature"].is_null(),
+        ),
         Source::Encounter => (
             &pet["rewardPetId"],
             &pet["nature"],
@@ -59,7 +68,7 @@ pub fn matches_target(pet: &Value, species: &[Value], target: &Value, source: So
         return false;
     }
     if !has_attributes(target) {
-        return !species.is_empty();
+        return !species.is_empty() || matches!(source, Source::Facts);
     }
 
     let natures = list(target, "natures");
@@ -92,6 +101,12 @@ pub fn matches_target(pet: &Value, species: &[Value], target: &Value, source: So
     }
 }
 
+/// The overlay uses attributes as a filter: no selected dimensions admits all rows.
+/// A nearby/encounter *hit* with no configured target stays false.
+pub fn allows(target: &Value, facts: &Value) -> bool {
+    matches_target(facts, &[], target, Source::Facts)
+}
+
 pub fn nearby_hits(pets: &[Value], species: &[Value], target: &Value) -> Vec<bool> {
     pets.iter()
         .map(|pet| matches_target(pet, species, target, Source::Nearby))
@@ -118,6 +133,18 @@ mod tests {
             [true, false, false, false, true]
         );
         assert!(nearby_hits(&[], &[], &target).is_empty());
+    }
+
+    #[test]
+    fn overlay_filter_and_hit_have_different_empty_semantics() {
+        let empty = json!({});
+        let row = json!({"nature":"大胆","gender":"母","voiceDb":-96,"bodyKinds":["big"]});
+        assert!(allows(&empty, &row));
+        assert!(!matches_target(&row, &[], &empty, Source::Encounter));
+        let target = json!({"natures":["大胆"],"gender":"母","voices":["粗嗓门"],"bodies":["big"],"mode":"all"});
+        assert!(allows(&target, &row));
+        assert!(!matches_target(&row, &[], &target, Source::Encounter));
+        assert!(!allows(&target, &json!({"nature":"大胆","gender":"母","voiceDb":-95,"bodyKinds":["big"]})));
     }
 
     #[test]

@@ -15,7 +15,7 @@ mod recommend;
 mod remaining;
 mod supply;
 mod workflow;
-use roco_domain::{demand_criteria, unified_target};
+use roco_domain::{demand_criteria, nearby_radar, nearby_retain, rare_rules, unified_target};
 use roco_domain::{backup, body_size, egg_weight, gender, geometry, species};
 use roco_domain::{egg_gift, egg_labels, egg_matching, egg_obtained_at, neutral_copy};
 use serde_json::{json, Value};
@@ -125,6 +125,24 @@ fn stud_candidates(args: Value) -> Option<Value> {
 
 fn dispatch(op: &str, args: Value) -> Option<Value> {
     let argv = args.as_array()?;
+    match op {
+        "geometricMedian" | "niceCeil" | "buildRadar" => return nearby_radar::run(op, &args),
+        "isHighValuePet" | "retainablePets" | "composeNearbyRows" | "pruneRetained"
+        | "updateNearbyFrame" => return nearby_retain::run(op, &args),
+        "weightPercentile" | "kindsOf" | "isRare" | "rareAlertReason" | "rareAlertTitle"
+        | "evaluateRareBatch" => return rare_rules::run(op, &args),
+        "isBattleTargetEmpty" => return Some(json!(!unified_target::has_target(&[], argv.first()?))),
+        "battleTargetHit" => return Some(json!(unified_target::matches_target(
+            argv.get(1)?, &[], argv.first()?, unified_target::Source::Encounter,
+        ))),
+        "battleTargetAllows" => return Some(json!(unified_target::allows(argv.first()?, argv.get(1)?))),
+        "battleTargetAllowsBatch" => {
+            let target = argv.first()?;
+            let facts = argv.get(1)?.as_array()?;
+            return Some(json!(facts.iter().map(|f| unified_target::allows(target, f)).collect::<Vec<_>>()));
+        }
+        _ => {}
+    }
     if let Some(result) = display::run(op, &args) {
         return Some(result);
     }

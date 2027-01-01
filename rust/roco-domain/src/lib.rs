@@ -278,3 +278,6 @@ pub mod home_pairs;
 
 pub mod catalog_delta;
 pub mod unified_target;
+pub mod nearby_radar;
+pub mod nearby_retain;
+pub mod rare_rules;
