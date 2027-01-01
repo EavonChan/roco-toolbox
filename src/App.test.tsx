@@ -380,4 +380,3 @@ describe('方案 A：一级 4 主页保留主 Tab，二级小功能页独立全�
     expect(screen.getByTestId('tab-nav-segments')).toBeTruthy();
   });
 });
-

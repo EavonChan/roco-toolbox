@@ -1,12 +1,6 @@
-import {
-  battleTargetAllows,
-  battleTargetHit,
-  bodyKindsOf,
-  isBattleTargetEmpty,
-  type BattleTarget,
-} from '../collector/battleTargetStore';
+import type { BattleTarget } from '../collector/battleTargetStore';
 import type { LiveNearbyPet, SeasonEncounter } from '../collector/captureProgress';
-import { nearbyTargetAllows } from './nearbyTargetStore';
+import { invokeOrThrow, RocoBridgeError } from '../shared/rustBridge';
 
 /**
  * 统一提醒目标（2027-01-01 二期）：
@@ -29,7 +23,9 @@ export function hasUnifiedTarget(
   targets: readonly number[],
   target: BattleTarget,
 ): boolean {
-  return targets.length > 0 || !isBattleTargetEmpty(target);
+  const result = invokeOrThrow('hasUnifiedTarget', [targets, target]);
+  if (typeof result === 'boolean') return result;
+  throw new RocoBridgeError('hasUnifiedTarget', 'invalid-result');
 }
 
 /** 附近精灵是否命中统一提醒目标。 */
@@ -38,17 +34,9 @@ export function nearbyPetHitsUnifiedTarget(
   targets: readonly number[],
   target: BattleTarget,
 ): boolean {
-  const speciesSet = targets.length > 0;
-  const attributesSet = !isBattleTargetEmpty(target);
-  if (!speciesSet && !attributesSet) return false;
-  if (speciesSet && !nearbyTargetAllows(targets, pet)) return false;
-  if (attributesSet && !battleTargetAllows(target, {
-    nature: pet.nature || null,
-    gender: pet.gender || null,
-    voiceDb: pet.voiceDb ?? null,
-    bodyKinds: bodyKindsOf(pet.kinds),
-  })) return false;
-  return true;
+  const result = invokeOrThrow('nearbyPetHitsUnifiedTarget', [pet, targets, target]);
+  if (typeof result === 'boolean') return result;
+  throw new RocoBridgeError('nearbyPetHitsUnifiedTarget', 'invalid-result');
 }
 
 /** 赛季奇遇守卫是否命中统一提醒目标。 */
@@ -57,13 +45,7 @@ export function encounterHitsUnifiedTarget(
   targets: readonly number[],
   target: BattleTarget,
 ): boolean {
-  if (!encounter) return false;
-  const speciesSet = targets.length > 0;
-  const attributesSet = !isBattleTargetEmpty(target);
-  if (!speciesSet && !attributesSet) return false;
-  if (speciesSet) {
-    if (encounter.rewardPetId == null || !targets.includes(encounter.rewardPetId)) return false;
-  }
-  if (attributesSet && !battleTargetHit(target, encounter)) return false;
-  return true;
+  const result = invokeOrThrow('encounterHitsUnifiedTarget', [encounter ?? null, targets, target]);
+  if (typeof result === 'boolean') return result;
+  throw new RocoBridgeError('encounterHitsUnifiedTarget', 'invalid-result');
 }
