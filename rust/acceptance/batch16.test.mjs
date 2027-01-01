@@ -1290,8 +1290,8 @@ test('batch16 native/wasm 直接桥正向上限与可见性参数一致', () => 
 /* 产物指纹与体积 */
 test('batch16 双产物大小/sha256/时间与回执一致，wasm base64 超 4MiB 预缓存阈值', () => {
   const expected = {
-    node: { size: 8186880, sha: 'd467708254ea8aaf6e56d49c6923a85c9a910d7f3804f7c5bf8134b8fccc32d5' },
-    wasm: { size: 5569151, sha: 'e6251f7cd50044ea63925474b4cfea3f60003bf6b3a3185dc775a51d9f3b4764' },
+    node: { size: 8189440, sha: '596b347d7840b6dc4f52a0dc69075874e7fb0c9828583b0782be8e90ef9fe6a3' },
+    wasm: { size: 5570714, sha: 'bb1142c10d0a067101ca61e44481729598f567a7d4b38f2b4b7fefe42d27f011' },
   };
   const nodeBytes = readFileSync(NODE_PATH);
   const wasmBytes = readFileSync(WASM_PATH);

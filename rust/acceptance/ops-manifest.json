@@ -9,19 +9,19 @@
     "invokeOrThrow"
   ],
   "summary": {
-    "totalOps": 340,
-    "totalCallSites": 346,
+    "totalOps": 341,
+    "totalCallSites": 347,
     "staticDirectOps": 0,
     "optionalCallOps": 0,
-    "requiredCallOps": 340,
+    "requiredCallOps": 341,
     "dynamicHelperOps": 0,
     "missingInRust": 0,
     "opsWithTestCoverage": 284,
     "opsWithTsFallback": 0,
-    "opsWithoutTsFallback": 340,
-    "opsWithGolden": 340,
-    "goldenEntries": 985,
-    "tsModulesCallingOps": 78
+    "opsWithoutTsFallback": 341,
+    "opsWithGolden": 341,
+    "goldenEntries": 1012,
+    "tsModulesCallingOps": 79
   },
   "helperDefs": {
     "marketTransition": {
@@ -4157,7 +4157,7 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 521,
+          "line": 530,
           "via": "required-call"
         }
       ],
@@ -4818,6 +4818,65 @@
       },
       "golden": [
         "batch14.checkLayout"
+      ],
+      "hasGolden": true
+    },
+    {
+      "op": "classifyBodySize",
+      "calls": [
+        {
+          "file": "src/pcap/bodySizeClass.ts",
+          "line": 38,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/pcap/bodySizeClass.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 133,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [],
+      "hasTestCoverage": false,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "body.0",
+        "body.1",
+        "body.10",
+        "body.11",
+        "body.12",
+        "body.13",
+        "body.14",
+        "body.15",
+        "body.16",
+        "body.17",
+        "body.18",
+        "body.19",
+        "body.2",
+        "body.20",
+        "body.21",
+        "body.22",
+        "body.23",
+        "body.24",
+        "body.25",
+        "body.26",
+        "body.3",
+        "body.4",
+        "body.5",
+        "body.6",
+        "body.7",
+        "body.8",
+        "body.9"
       ],
       "hasGolden": true
     },
@@ -6983,7 +7042,7 @@
       "calls": [
         {
           "file": "src/pcap/rareRules.ts",
-          "line": 117,
+          "line": 120,
           "via": "required-call"
         }
       ],
@@ -7363,12 +7422,12 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 613,
+          "line": 622,
           "via": "required-call"
         },
         {
           "file": "src/domain/pokedex.ts",
-          "line": 616,
+          "line": 625,
           "via": "required-call"
         }
       ],
@@ -7428,7 +7487,7 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 607,
+          "line": 616,
           "via": "required-call"
         }
       ],
@@ -7800,7 +7859,7 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 654,
+          "line": 663,
           "via": "required-call"
         }
       ],
@@ -13393,7 +13452,7 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 552,
+          "line": 561,
           "via": "required-call"
         }
       ],
@@ -13453,7 +13512,7 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 567,
+          "line": 576,
           "via": "required-call"
         }
       ],
@@ -13518,7 +13577,7 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 582,
+          "line": 591,
           "via": "required-call"
         }
       ],
@@ -15167,7 +15226,7 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 538,
+          "line": 547,
           "via": "required-call"
         }
       ],
@@ -16080,7 +16139,7 @@
       "calls": [
         {
           "file": "src/domain/pokedex.ts",
-          "line": 640,
+          "line": 649,
           "via": "required-call"
         }
       ],

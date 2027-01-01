@@ -6,6 +6,8 @@ import { withProbeServer } from './p3-delta-probe.mjs';
 
 const { entries } = JSON.parse(readFileSync(
   new URL('./golden/suites/nearby-990664ce6.json', import.meta.url), 'utf8'));
+entries.push(...JSON.parse(readFileSync(
+  new URL('./golden/suites/body-51f71b70a.json', import.meta.url), 'utf8')).entries);
 const hostOnly = new Set(['bodyKindsOf', 'isOverlayTarget']);
 
 // Math.hypot and atan2 differ by a few ulps across runtimes. All keys, labels,
