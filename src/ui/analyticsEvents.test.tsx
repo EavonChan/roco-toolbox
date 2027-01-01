@@ -108,7 +108,7 @@ describe('功能级使用埋点（12 事件 + 2 漏报修复）', () => {
     window.localStorage.clear();
   });
 
-  test('修复 1：App 进入附近页时上报 tab_view { tab: "nearby" } 而非 "profile"，同时顶栏仍高亮「首页」', async () => {
+  test('修复 1：App 进入附近页时上报 tab_view { tab: "nearby" } 而非 "profile"，并隐藏外层顶栏与 TabNav', async () => {
     presetFirstRunSeen();
     render(<App />);
     const nearbyMore = await screen.findByTestId('profile-nearby-more', {}, { timeout: 10000 });
@@ -119,7 +119,12 @@ describe('功能级使用埋点（12 事件 + 2 漏报修复）', () => {
       expect(trackSpy).toHaveBeenCalledWith('tab_view', { tab: 'nearby' });
     });
     expect(trackSpy).not.toHaveBeenCalledWith('tab_view', { tab: 'profile' });
-    // 顶栏 UI 高亮保持在「首页」
+    // 方案 A：进入附近雷达独立全屏二级页后隐藏外层通栏与 4 主 Tab，只保留附近顶栏返回按钮
+    expect(screen.queryByTestId('tab-nav-segments')).toBeNull();
+    expect(screen.getByTestId('nearby-back-home')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('nearby-back-home'));
+    await waitFor(() => expect(screen.getByTestId('tab-nav-segments')).toBeTruthy());
     expect(screen.getByRole('button', { name: '首页' })).toHaveAttribute('aria-pressed', 'true');
   });
 

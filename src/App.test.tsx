@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import App from './App';
 import { CHANGELOG } from './data/changelog';
 import type { AccountSnapshot } from './domain/parseBackup';
 import { resetSnapshotCacheForTest } from './storage/snapshotStore';
 import { clearAllSnapshots, saveSnapshot } from './storage/snapshots';
+import { BACK_STACK_STATE_KEY, resetBackStack } from './ui/historyBackStack';
 import { TOUR_SEGMENT_ORDER, TOUR_VERSION } from './ui/tour';
 
 /**
@@ -40,6 +41,9 @@ const presetFirstRunSeen = () => {
 };
 
 afterEach(async () => {
+  cleanup();
+  resetBackStack();
+  window.history.replaceState({}, '');
   window.localStorage.clear();
   await clearAllSnapshots();
   resetSnapshotCacheForTest();
@@ -262,6 +266,118 @@ describe('App 页面级错误边界', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('方案 A：一级 4 主页保留主 Tab，二级小功能页独立全屏且有单层返回顶栏', () => {
+  test('一级 4 主页（首页 / 看板 / 收集 / 换蛋）始终保留顶部通栏与 4 主 Tab', async () => {
+    presetFirstRunSeen();
+    render(<App />);
+    for (const label of ['首页', '看板', '收集', '换蛋']) {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      await waitFor(() => expect(screen.getByTestId('app-chrome')).toBeTruthy());
+      expect(screen.getByTestId('tab-nav-segments')).toBeTruthy();
+      expect(screen.getByTestId('app-refresh')).toBeTruthy();
+    }
+  });
+
+  test('进入附近雷达（nearby）：隐藏外层通栏与 TabNav，只留 Nearby 自身单层返回栏，点返回回首页', async () => {
+    presetFirstRunSeen();
+    render(<App />);
+    const nearbyEntry = await screen.findByTestId('profile-nearby-more', {}, { timeout: 10000 });
+    fireEvent.click(nearbyEntry);
+
+    await waitFor(() => expect(screen.getByTestId('nearby-page')).toBeTruthy());
+    expect(screen.queryByTestId('app-chrome')).toBeNull();
+    expect(screen.queryByTestId('tab-nav-segments')).toBeNull();
+    expect(screen.getByTestId('nearby-back-home')).toBeTruthy();
+    // 不应再套外层 profile-page 或 app-version 页脚
+    expect(screen.queryByTestId('profile-page')).toBeNull();
+    expect(screen.queryByTestId('app-version')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('nearby-back-home'));
+    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeTruthy());
+    expect(screen.getByTestId('app-chrome')).toBeTruthy();
+    expect(screen.getByTestId('tab-nav-segments')).toBeTruthy();
+  });
+
+  test('进入家园记录 / 精灵背包 / 精灵图鉴 / 我的蛋仓 / 精灵赐福：隐藏外层通栏与 TabNav，有且仅有 1 个返回首页按钮', async () => {
+    presetFirstRunSeen();
+    render(<App />);
+    await screen.findByTestId('profile-home', {}, { timeout: 10000 });
+
+    // 1) 家园记录
+    fireEvent.click(screen.getByTestId('home-extra-tile-homeland'));
+    await waitFor(() => expect(screen.getByTestId('home-page')).toBeTruthy());
+    expect(screen.queryByTestId('app-chrome')).toBeNull();
+    expect(screen.queryByTestId('tab-nav-segments')).toBeNull();
+    fireEvent.click(screen.getByTestId('home-back-to-profile'));
+    await waitFor(() => expect(screen.getByTestId('app-chrome')).toBeTruthy());
+
+    // 2) 精灵背包（从首页进）
+    fireEvent.click(screen.getByTestId('home-grid-tile-inventory'));
+    await waitFor(() => expect(screen.getByTestId('collection-back-to-profile')).toBeTruthy());
+    expect(screen.queryByTestId('app-chrome')).toBeNull();
+    expect(screen.queryByTestId('tab-nav-segments')).toBeNull();
+    fireEvent.click(screen.getByTestId('collection-back-to-profile'));
+    await waitFor(() => expect(screen.getByTestId('app-chrome')).toBeTruthy());
+
+    // 3) 精灵图鉴（从首页进）
+    fireEvent.click(screen.getByTestId('home-grid-tile-pokedex'));
+    await waitFor(() => expect(screen.getByTestId('collection-back-to-profile')).toBeTruthy());
+    expect(screen.queryByTestId('app-chrome')).toBeNull();
+    fireEvent.click(screen.getByTestId('collection-back-to-profile'));
+    await waitFor(() => expect(screen.getByTestId('app-chrome')).toBeTruthy());
+
+    // 4) 我的蛋仓（从首页进）
+    fireEvent.click(screen.getByTestId('home-grid-tile-egg-stock'));
+    await waitFor(() => expect(screen.getByTestId('egg-stock-subpage')).toBeTruthy());
+    expect(screen.queryByTestId('app-chrome')).toBeNull();
+    expect(screen.getByTestId('egg-stock-back-to-profile')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('egg-stock-back-to-profile'));
+    await waitFor(() => expect(screen.getByTestId('app-chrome')).toBeTruthy());
+
+    // 5) 精灵赐福（从首页进）
+    fireEvent.click(screen.getByTestId('home-extra-tile-blessing'));
+    await waitFor(() => expect(screen.getByTestId('blessing-subpage')).toBeTruthy());
+    expect(screen.queryByTestId('app-chrome')).toBeNull();
+    expect(screen.getByTestId('blessing-back-to-profile')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('blessing-back-to-profile'));
+    await waitFor(() => expect(screen.getByTestId('app-chrome')).toBeTruthy());
+  });
+
+  test('进入珍稀日历：隐藏外层通栏与 TabNav，收起后恢复主 Tab', async () => {
+    presetFirstRunSeen();
+    render(<App />);
+    await screen.findByTestId('profile-home', {}, { timeout: 10000 });
+
+    fireEvent.click(screen.getByTestId('home-extra-tile-rare-calendar'));
+    await waitFor(() => expect(screen.getByTestId('rare-calendar-overlay')).toBeTruthy());
+    await waitFor(() => expect(screen.queryByTestId('app-chrome')).toBeNull());
+    expect(screen.queryByTestId('tab-nav-segments')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('rare-calendar-close'));
+    await waitFor(() => expect(screen.queryByTestId('rare-calendar-overlay')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId('app-chrome')).toBeTruthy());
+  });
+
+  test('historyBackStack 侧滑 / 安卓返回键可从二级页逐层退回首页并恢复主 Tab', async () => {
+    presetFirstRunSeen();
+    render(<App />);
+    await screen.findByTestId('profile-home', {}, { timeout: 10000 });
+
+    fireEvent.click(screen.getByTestId('home-extra-tile-blessing'));
+    await waitFor(() => expect(screen.getByTestId('blessing-subpage')).toBeTruthy());
+    expect((window.history.state as Record<string, unknown>)[BACK_STACK_STATE_KEY]).toBe(1);
+
+    act(() => {
+      window.history.replaceState({}, '');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    await waitFor(() => expect(screen.getByTestId('profile-home')).toBeTruthy());
+    expect(screen.getByTestId('app-chrome')).toBeTruthy();
+    expect(screen.getByTestId('tab-nav-segments')).toBeTruthy();
   });
 });
 
