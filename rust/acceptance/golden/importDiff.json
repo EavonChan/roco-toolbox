@@ -6,10 +6,10 @@
   "frozenWith": "real native bridge (src/shared/rustBridge.js -> rust/bridge/dist/roco.node, ROCO_TS_ORACLE unset); migrated: value expectations verified equal to the original TS-oracle freeze and carried over unchanged; bridge failures recorded as RocoBridgeError{op,reason,message}; pre-bridge JS errors from malformed inputs recorded as {name,message} strictly",
   "source": {
     "file": "src/domain/importDiff.ts",
-    "sha256": "db6f1578668efb63e4349c4b0705973499c95e5068a35b7199aa86903ce32b24",
-    "gitHead": "d6bef285454ac6b1e0f97e799b53113dae59024e",
-    "gitHeadTime": "2027-01-01T17:04:51+08:00",
-    "fileLastCommitTime": "2027-01-01T17:04:51+08:00"
+    "sha256": "620a203a92707fbe264aeb860122c86af969bdfdb81b12778cc13230a3611547",
+    "gitHead": "e102cfaca2e29af766f98e015c65605daf2b201f",
+    "gitHeadTime": "2027-01-01T20:28:13+08:00",
+    "fileLastCommitTime": "2027-01-01T20:28:13+08:00"
   },
   "comparison": "rust/acceptance/golden-harness.mjs encodeValue: object keys sorted; undefined=$undef, NaN/-0/±Infinity=$num, Set=$set, Map=$map; expect is {kind:\"value\"|\"error\"}; callback call log compared when naturesCalls is present",
   "callbackFixture": "naturesOf is the deterministic stateful sequence stored in entry.callback.seq (same role as batch16 seqA); it is NOT part of the production code",

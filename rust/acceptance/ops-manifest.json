@@ -9,18 +9,18 @@
     "invokeOrThrow"
   ],
   "summary": {
-    "totalOps": 321,
-    "totalCallSites": 327,
+    "totalOps": 322,
+    "totalCallSites": 328,
     "staticDirectOps": 0,
     "optionalCallOps": 0,
-    "requiredCallOps": 321,
+    "requiredCallOps": 322,
     "dynamicHelperOps": 0,
     "missingInRust": 0,
-    "opsWithTestCoverage": 265,
+    "opsWithTestCoverage": 266,
     "opsWithTsFallback": 0,
-    "opsWithoutTsFallback": 321,
-    "opsWithGolden": 321,
-    "goldenEntries": 874,
+    "opsWithoutTsFallback": 322,
+    "opsWithGolden": 322,
+    "goldenEntries": 879,
     "tsModulesCallingOps": 74
   },
   "helperDefs": {
@@ -685,7 +685,7 @@
       "calls": [
         {
           "file": "src/domain/importDiff.ts",
-          "line": 98,
+          "line": 119,
           "via": "required-call"
         }
       ],
@@ -893,7 +893,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 243,
+          "line": 246,
           "kind": "match-arm"
         }
       ],
@@ -1026,7 +1026,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 242,
+          "line": 245,
           "kind": "match-arm"
         }
       ],
@@ -1094,7 +1094,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 242,
+          "line": 245,
           "kind": "match-arm"
         },
         {
@@ -1170,7 +1170,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 311,
+          "line": 314,
           "kind": "match-arm"
         }
       ],
@@ -1420,7 +1420,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 245,
+          "line": 248,
           "kind": "match-arm"
         }
       ],
@@ -1500,7 +1500,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 279,
+          "line": 282,
           "kind": "match-arm"
         }
       ],
@@ -1969,7 +1969,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 265,
+          "line": 297,
           "via": "required-call"
         }
       ],
@@ -2010,7 +2010,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 253,
+          "line": 285,
           "via": "required-call"
         }
       ],
@@ -2107,7 +2107,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 259,
+          "line": 291,
           "via": "required-call"
         }
       ],
@@ -2150,7 +2150,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 271,
+          "line": 303,
           "via": "required-call"
         }
       ],
@@ -2232,7 +2232,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 288,
+          "line": 320,
           "via": "required-call"
         }
       ],
@@ -2273,7 +2273,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 247,
+          "line": 279,
           "via": "required-call"
         }
       ],
@@ -2324,7 +2324,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 273,
+          "line": 276,
           "kind": "match-arm"
         }
       ],
@@ -2673,7 +2673,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 316,
+          "line": 319,
           "kind": "match-arm"
         }
       ],
@@ -2936,7 +2936,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 142,
+          "line": 148,
           "kind": "match-arm"
         }
       ],
@@ -3284,7 +3284,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 188,
+          "line": 194,
           "kind": "match-arm"
         }
       ],
@@ -3887,7 +3887,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 263,
+          "line": 266,
           "kind": "match-arm"
         }
       ],
@@ -3932,7 +3932,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 269,
+          "line": 272,
           "kind": "match-arm"
         }
       ],
@@ -4032,12 +4032,12 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 282,
+          "line": 285,
           "kind": "match-arm"
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 290,
+          "line": 293,
           "kind": "match-arm"
         }
       ],
@@ -4811,7 +4811,7 @@
       "calls": [
         {
           "file": "src/domain/importDiff.ts",
-          "line": 76,
+          "line": 97,
           "via": "required-call"
         }
       ],
@@ -4822,6 +4822,11 @@
         {
           "file": "rust/bridge/src/remaining.rs",
           "line": 124,
+          "kind": "other-literal"
+        },
+        {
+          "file": "rust/bridge/src/remaining.rs",
+          "line": 130,
           "kind": "match-arm"
         }
       ],
@@ -5881,7 +5886,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 128,
+          "line": 134,
           "kind": "match-arm"
         }
       ],
@@ -5929,7 +5934,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 132,
+          "line": 138,
           "kind": "match-arm"
         }
       ],
@@ -6477,7 +6482,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 301,
+          "line": 304,
           "kind": "match-arm"
         }
       ],
@@ -6687,7 +6692,7 @@
       "calls": [
         {
           "file": "src/nearby/unifiedTarget.ts",
-          "line": 48,
+          "line": 69,
           "via": "required-call"
         }
       ],
@@ -6697,7 +6702,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 239,
+          "line": 242,
           "kind": "match-arm"
         }
       ],
@@ -6857,7 +6862,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 250,
+          "line": 253,
           "kind": "match-arm"
         }
       ],
@@ -6978,7 +6983,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 242,
+          "line": 270,
           "via": "required-call"
         }
       ],
@@ -7618,7 +7623,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 277,
+          "line": 309,
           "via": "required-call"
         }
       ],
@@ -7669,7 +7674,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 282,
+          "line": 285,
           "kind": "match-arm"
         }
       ],
@@ -7739,12 +7744,12 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 282,
+          "line": 285,
           "kind": "match-arm"
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 289,
+          "line": 292,
           "kind": "match-arm"
         }
       ],
@@ -7814,7 +7819,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 256,
+          "line": 259,
           "kind": "match-arm"
         }
       ],
@@ -8427,7 +8432,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 275,
+          "line": 278,
           "kind": "match-arm"
         }
       ],
@@ -9306,7 +9311,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 137,
+          "line": 143,
           "kind": "match-arm"
         }
       ],
@@ -9692,12 +9697,12 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 282,
+          "line": 285,
           "kind": "match-arm"
         },
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 284,
+          "line": 287,
           "kind": "comparison"
         }
       ],
@@ -10001,7 +10006,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 280,
+          "line": 283,
           "kind": "match-arm"
         }
       ],
@@ -11450,7 +11455,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 246,
+          "line": 249,
           "kind": "match-arm"
         }
       ],
@@ -11694,7 +11699,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 199,
+          "line": 205,
           "kind": "match-arm"
         }
       ],
@@ -12298,7 +12303,7 @@
       "calls": [
         {
           "file": "src/nearby/unifiedTarget.ts",
-          "line": 37,
+          "line": 58,
           "via": "required-call"
         }
       ],
@@ -12308,7 +12313,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 236,
+          "line": 239,
           "kind": "match-arm"
         }
       ],
@@ -12356,6 +12361,51 @@
       "hasGolden": true
     },
     {
+      "op": "nearbyPetsHitUnifiedTarget",
+      "calls": [
+        {
+          "file": "src/nearby/unifiedTarget.ts",
+          "line": 42,
+          "via": "required-call"
+        }
+      ],
+      "modules": [
+        "src/nearby/unifiedTarget.ts"
+      ],
+      "rust": [
+        {
+          "file": "rust/bridge/src/lib.rs",
+          "line": 236,
+          "kind": "match-arm"
+        }
+      ],
+      "missingInRust": false,
+      "tests": [
+        {
+          "file": "rust/acceptance/p3-upstream0101.test.mjs",
+          "via": "op+module",
+          "modules": [
+            "unifiedTarget"
+          ]
+        }
+      ],
+      "hasTestCoverage": true,
+      "tsFallback": {
+        "value": "no",
+        "heuristic": true,
+        "migrated": true,
+        "evidence": []
+      },
+      "golden": [
+        "batch.nearby.0",
+        "batch.nearby.1",
+        "batch.nearby.2",
+        "batch.nearby.3",
+        "batch.nearby.4"
+      ],
+      "hasGolden": true
+    },
+    {
       "op": "nearestFreeSpot",
       "calls": [
         {
@@ -12370,7 +12420,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 306,
+          "line": 309,
           "kind": "match-arm"
         }
       ],
@@ -12581,7 +12631,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 261,
+          "line": 264,
           "kind": "match-arm"
         }
       ],
@@ -12687,7 +12737,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 242,
+          "line": 245,
           "kind": "match-arm"
         },
         {
@@ -12756,7 +12806,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 262,
+          "line": 265,
           "kind": "match-arm"
         }
       ],
@@ -13140,7 +13190,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 158,
+          "line": 164,
           "kind": "match-arm"
         }
       ],
@@ -13195,7 +13245,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 187,
+          "line": 193,
           "kind": "match-arm"
         }
       ],
@@ -14351,7 +14401,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 302,
+          "line": 305,
           "kind": "match-arm"
         }
       ],
@@ -14444,7 +14494,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 157,
+          "line": 163,
           "kind": "match-arm"
         }
       ],
@@ -14489,7 +14539,7 @@
       "calls": [
         {
           "file": "src/domain/blessing.ts",
-          "line": 283,
+          "line": 315,
           "via": "required-call"
         }
       ],
@@ -14577,7 +14627,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/remaining.rs",
-          "line": 152,
+          "line": 158,
           "kind": "match-arm"
         }
       ],
@@ -15367,7 +15417,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 294,
+          "line": 297,
           "kind": "match-arm"
         }
       ],
@@ -16080,7 +16130,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 244,
+          "line": 247,
           "kind": "match-arm"
         }
       ],
@@ -16216,7 +16266,7 @@
       "rust": [
         {
           "file": "rust/bridge/src/lib.rs",
-          "line": 274,
+          "line": 277,
           "kind": "match-arm"
         }
       ],

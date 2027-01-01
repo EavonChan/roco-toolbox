@@ -12,7 +12,9 @@ const entries = JSON.parse(readFileSync(
   new URL('./golden/suites/upstream0101.json', import.meta.url), 'utf8')).entries;
 const nearby = JSON.parse(readFileSync(
   new URL('./golden/suites/nearby-b088f79de.json', import.meta.url), 'utf8')).entries;
-entries.push(...nearby);
+const batch = JSON.parse(readFileSync(
+  new URL('./golden/suites/nearby-batch.json', import.meta.url), 'utf8')).entries;
+entries.push(...nearby, ...batch);
 const MODULE_URL = {
   unifiedTarget: '/src/nearby/unifiedTarget.ts',
   eggPages: '/src/shared/eggPages.ts',
@@ -88,11 +90,19 @@ for (const mode of ['native', 'wasm', 'missing']) {
         assert.throws(call, failure(op, 'unsupported'));
         if (moduleName === 'unifiedTarget') {
           // 反转合法布尔值，确认包装层采用桥结果。
+          const inverted = Array.isArray(entry.expect) ? entry.expect.map(x => !x) : !entry.expect;
           globalThis.__p3 = name => {
             assert.equal(name, op);
-            return !entry.expect;
+            return inverted;
           };
-          assert.equal(call(), !entry.expect);
+          assert.deepEqual(call(), inverted);
+          if (op === 'nearbyPetsHitUnifiedTarget') {
+            for (const bad of [[...entry.expect, false], entry.expect.map(() => 1), null]) {
+              if (Array.isArray(bad) && !bad.length) continue;
+              globalThis.__p3 = () => bad;
+              assert.throws(call, failure(op, 'invalid-result'));
+            }
+          }
         }
       });
     }
