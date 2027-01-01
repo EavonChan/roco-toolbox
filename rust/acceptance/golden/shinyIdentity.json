@@ -7,9 +7,9 @@
   "source": {
     "file": "src/domain/shinyIdentity.ts",
     "sha256": "0e5b36783420aaa8f596d0c22ff1934c3e80a4a3a853c8b91de70db4b8ba7e04",
-    "gitHead": "9938be2bb21e1ef116c449efeee257b5e3744b69",
-    "gitHeadTime": "2027-01-01T16:17:53+08:00",
-    "fileLastCommitTime": "2027-01-01T16:17:53+08:00"
+    "gitHead": "d6bef285454ac6b1e0f97e799b53113dae59024e",
+    "gitHeadTime": "2027-01-01T17:04:51+08:00",
+    "fileLastCommitTime": "2027-01-01T17:04:51+08:00"
   },
   "comparison": "rust/acceptance/golden-harness.mjs encodeValue: object keys sorted; undefined=$undef, NaN/-0/±Infinity=$num, Set=$set, Map=$map; expect is {kind:\"value\"|\"error\"}; callback call log compared when naturesCalls is present",
   "callbackFixture": "naturesOf is the deterministic stateful sequence stored in entry.callback.seq (same role as batch16 seqA); it is NOT part of the production code",
