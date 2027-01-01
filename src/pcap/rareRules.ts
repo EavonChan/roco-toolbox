@@ -5,7 +5,7 @@ import { invokeOrThrow, RocoBridgeError } from '../shared/rustBridge';
  *
  * 两套口径：
  * - 列表/牌子：`kindsOf`，声音 ±96dB 就记「婉转声/粗嗓门」，
- *   大块头 / 小不点由调用方按游戏真实阈值判定后以布尔传入（见 `bodySizeClass`），
+ *   批量模式用身高和体重阈值共同判牌，单次 kindsOf 仍接收显式布尔值，
  *   **不再用百分位 `<= 2 / >= 98` 反推**——两套口径会打架（2026-11-29 AC-55）。
  * - 主动提醒：`rareAlertReason`，只有「±100dB」或「体重牌 + 声音牌」才响。
  *
@@ -99,6 +99,9 @@ export function rareAlertTitle(count: number): string {
 }
 
 export interface RareFrameInput extends KindInput, Partial<WeightPercentileInput> {
+  /** 帧内传图鉴阈值；未提供阈值的旧调用仍可传 small / big 显式牌。 */
+  adultSmallWeight?: number;
+  adultBigWeight?: number;
   heightCm?: number;
   heightMin?: number;
   heightMax?: number;
@@ -115,7 +118,7 @@ export interface RareEvaluation {
 /** 每帧一次传输；只投影规则所需字段，顺序与 rare_rules::evaluate 一致。 */
 export function evaluateRareBatch(rows: readonly RareFrameInput[]): RareEvaluation[] {
   const values = invokeOrThrow('evaluateRareBatch', [rows.map(row => [
-    row.mutation, row.glassType, row.small, row.big, row.voiceDb,
+    row.mutation, row.glassType, row.adultSmallWeight ?? row.small, row.adultBigWeight ?? row.big, row.voiceDb,
     row.weightKg, row.lowKg, row.highKg, row.heightCm, row.heightMin, row.heightMax,
   ])]);
   if (Array.isArray(values) && values.length === rows.length && values.every(value =>

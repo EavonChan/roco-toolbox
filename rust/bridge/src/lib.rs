@@ -130,7 +130,7 @@ fn dispatch(op: &str, args: Value) -> Option<Value> {
         "isHighValuePet" | "retainablePets" | "composeNearbyRows" | "pruneRetained"
         | "updateNearbyFrame" => return nearby_retain::run(op, &args),
         "weightPercentile" | "kindsOf" | "isRare" | "rareAlertReason" | "rareAlertTitle"
-        | "evaluateRareBatch" => return rare_rules::run(op, &args),
+        | "classifyBodySize" | "evaluateRareBatch" => return rare_rules::run(op, &args),
         "isBattleTargetEmpty" => return Some(json!(!unified_target::has_target(&[], argv.first()?))),
         "battleTargetHit" => return Some(json!(unified_target::matches_target(
             argv.get(1)?, &[], argv.first()?, unified_target::Source::Encounter,

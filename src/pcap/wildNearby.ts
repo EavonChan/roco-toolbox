@@ -2,7 +2,7 @@ import { parseSceneInfo, parseWildEntities, type WildEntityRaw } from '../pcap-d
 import catalog from '../pcap-decoder/tools/pcap-json-app/src/generated/catalog.json';
 import cfgPetMap from '../pcap-decoder/tools/pcap-json-app/src/generated/cfgPetMap.json';
 import { species } from '../data/catalog';
-import { classifyBodySize, weightRangeOf } from './bodySizeClass';
+import { weightRangeOf } from './bodySizeClass';
 import { evaluateRareBatch, type RareKind } from './rareRules';
 
 /**
@@ -105,7 +105,7 @@ export function genderNameOf(genderId: number | null): string {
   return genderId == null ? '' : GENDER_NAMES[genderId] ?? '';
 }
 
-/** 查表、传入真实体型阈值判定结果；不根据百分位推断体型牌。 */
+/** 查表、传入真实体型阈值；不根据百分位推断体型牌。 */
 function projectWildPet(raw: WildEntityRaw) {
   const special = SPECIAL_CFG_PETS[raw.cfgId];
   const petId = special ? special.petId : cfgToPet[String(raw.cfgId)] ?? null;
@@ -116,16 +116,6 @@ function projectWildPet(raw: WildEntityRaw) {
   const heightSize = petId != null ? heightSizeByGameId.get(petId) : undefined;
   // 大块头 / 小不点按游戏真实阈值判（阈值 = 区间两端各 2%），与显示百分位解耦。
   const bodySize = petId != null ? bodySizeByGameId.get(petId) : undefined;
-  const bodyKinds = bodySize && heightSize && raw.weight > 0 && raw.height > 0
-    ? classifyBodySize({
-        weightKg,
-        heightM: raw.height / 100,
-        adultSmallWeight: bodySize.small,
-        adultBigWeight: bodySize.big,
-        heightMin: heightSize.min,
-        heightMax: heightSize.max,
-      })
-    : [];
   return {
     petId,
     name: entry?.name ?? special?.name ?? `未知精灵 ${raw.cfgId}`,
@@ -133,8 +123,8 @@ function projectWildPet(raw: WildEntityRaw) {
       mutation: raw.mutation,
       glassType: raw.glassType,
       voiceDb: raw.voiceDb,
-      small: bodyKinds.includes('small'),
-      big: bodyKinds.includes('big'),
+      adultSmallWeight: bodySize?.small,
+      adultBigWeight: bodySize?.big,
       weightKg: raw.weight > 0 ? weightKg : undefined,
       lowKg: weightRange?.min,
       highKg: weightRange?.max,

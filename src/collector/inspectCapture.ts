@@ -7,8 +7,8 @@ import {
   type SeasonEncounterRaw
 } from '../pcap-decoder/tools/pcap-json-app/src/core';
 import { decorateWildPets, genderNameOf, natureNameOf, withDistance } from '../pcap/wildNearby';
-import { classifyBodySize, weightRangeFromThresholds } from '../pcap/bodySizeClass';
-import { kindsOf } from '../pcap/rareRules';
+import { weightRangeFromThresholds } from '../pcap/bodySizeClass';
+import { evaluateRareBatch } from '../pcap/rareRules';
 import { species } from '../data/catalog';
 import type { CaptureAnalysis, SeasonEncounter } from './captureProgress';
 
@@ -102,33 +102,28 @@ function percentile(value: number, min: number, max: number): number | null {
  * 体重百分位按**真实区间**算：`bodySize.small/big` 是区间两端各内缩 2% 的阈值
  * （小翼龙 25.328 / 36.272），不是区间端点。拿阈值当分母会把 25.33kg 算成 ≈0%
  * （悬浮窗战斗卡显示 `25.33kg（0%）`，还会被 ≥98/≤2 高亮成小不点）。
- * 大块头 / 小不点另给 `bodyKinds`，与附近列表同源（`classifyBodySize`，体重与身高同时到顶/到底）。
+ * 大块头 / 小不点另给 `bodyKinds`，与附近列表同用 evaluateRareBatch（体重与身高同时到顶/到底）。
  */
 export function seasonEncounterOf(raw: SeasonEncounterRaw | null | undefined): SeasonEncounter | null {
   if (!raw) return null;
   const reward = speciesByGameId.get(raw.unitId);
   const weightRange = weightRangeFromThresholds(reward?.bodySize);
   const heightSize = reward?.heightSize;
-  const bodyKinds = reward?.bodySize && heightSize
-    ? classifyBodySize({
-        weightKg: raw.weight / 1000,
-        heightM: raw.height / 100,
-        adultSmallWeight: reward.bodySize.small,
-        adultBigWeight: reward.bodySize.big,
-        heightMin: heightSize.min,
-        heightMax: heightSize.max,
-      })
-    : [];
   const mutation = raw.mutation || 0;
   const bloodId = raw.bloodId || 0;
   const voiceDb = raw.voiceDb || 0;
-  const kinds = kindsOf({
+  const [{ kinds }] = evaluateRareBatch([{
     mutation,
     glassType: 0,
-    small: bodyKinds.includes('small'),
-    big: bodyKinds.includes('big'),
     voiceDb,
-  });
+    weightKg: raw.weight / 1000,
+    heightCm: raw.height,
+    adultSmallWeight: reward?.bodySize?.small,
+    adultBigWeight: reward?.bodySize?.big,
+    heightMin: heightSize?.min,
+    heightMax: heightSize?.max,
+  }]);
+  const bodyKinds = kinds.filter((kind): kind is 'small' | 'big' => kind === 'small' || kind === 'big');
   if (bloodId === 24 && !kinds.includes('exotic')) {
     kinds.unshift('exotic');
   }

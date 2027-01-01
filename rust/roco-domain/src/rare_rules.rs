@@ -58,11 +58,57 @@ fn reason(db: f64, kinds: &[&str]) -> Option<String> {
     Some(format!("{body}{sign}{rounded}dB"))
 }
 
+// The catalog supplies weight thresholds directly. Only the height range
+// needs its outer 2% trimmed. Display percentages are never used for badges.
+fn classify_body_size(
+    weight: &Value,
+    height_m: Option<f64>,
+    small: &Value,
+    big: &Value,
+    min: &Value,
+    max: &Value,
+) -> Option<&'static str> {
+    const EPS: f64 = 1e-9;
+    let (w, h) = (weight.as_f64()?, height_m?);
+    let (lo, hi) = (small.as_f64()?, big.as_f64()?);
+    let (min, max) = (min.as_f64()?, max.as_f64()?);
+    if w <= 0.0 || h <= 0.0 || lo <= 0.0 || hi <= lo || max <= min {
+        return None;
+    }
+    let trim = (max - min) * 0.02;
+    if w <= lo + EPS && h <= min + trim + EPS {
+        Some("small")
+    } else if w >= hi - EPS && h >= max - trim - EPS {
+        Some("big")
+    } else {
+        None
+    }
+}
+
 // Row order matches evaluateRareBatch. Carry only inputs to the rules, not
 // full capture records; compute both display percentiles in the same trip.
 fn evaluate(row: &Value) -> Value {
     let db = row[4].as_f64().unwrap_or(f64::NAN);
-    let kinds = badges(&row[0], &row[1], &row[2], &row[3], db);
+    // Columns 2 and 3 also accept legacy explicit small/big flags.
+    let kinds = if row[2].is_number() || row[3].is_number() {
+        let body = classify_body_size(
+            &row[5],
+            row[8].as_f64().map(|h| h / 100.0),
+            &row[2],
+            &row[3],
+            &row[9],
+            &row[10],
+        );
+        badges(
+            &row[0],
+            &row[1],
+            &Value::Bool(body == Some("small")),
+            &Value::Bool(body == Some("big")),
+            db,
+        )
+    } else {
+        badges(&row[0], &row[1], &row[2], &row[3], db)
+    };
     let height_range = row[9]
         .as_f64()
         .zip(row[10].as_f64())
@@ -79,6 +125,17 @@ fn evaluate(row: &Value) -> Value {
 pub fn run(op: &str, args: &Value) -> Option<Value> {
     let a = args.as_array()?.first()?;
     Some(match op {
+        "classifyBodySize" => {
+            let body = classify_body_size(
+                &a["weightKg"],
+                a["heightM"].as_f64(),
+                &a["adultSmallWeight"],
+                &a["adultBigWeight"],
+                &a["heightMin"],
+                &a["heightMax"],
+            );
+            Value::Array(body.into_iter().map(Value::from).collect())
+        }
         "weightPercentile" => json!(percentile(&a["weightKg"], &a["lowKg"], &a["highKg"])),
         "kindsOf" => json!(badges(
             &a["mutation"],
@@ -106,6 +163,35 @@ pub fn run(op: &str, args: &Value) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn body_thresholds_preserve_tolerance_and_require_both_dimensions() {
+        let check = |w: f64, h: f64| {
+            classify_body_size(
+                &json!(w),
+                Some(h),
+                &json!(10),
+                &json!(20),
+                &json!(1),
+                &json!(2),
+            )
+        };
+        assert_eq!(check(10.0 + 1e-9, 1.02 + 1e-9), Some("small"));
+        assert_eq!(check(20.0 - 1e-9, 1.98 - 1e-9), Some("big"));
+        assert_eq!(check(10.0 + 2e-9, 1.0), None);
+        assert_eq!(check(21.0, 1.98 - 2e-9), None);
+        assert_eq!(check(0.0, 1.0), None);
+        assert_eq!(run("classifyBodySize", &json!([{}])), Some(json!([])));
+        let rows = json!([[
+            [0, 0, 10, 20, 96, 10, 1, 30, 102, 1, 2],
+            [0, 0, 10, 20, -97, 20, 1, 30, 198, 1, 2],
+            [0, 0, 10, null, 0, 1, 1, 30, 100, 1, 2]
+        ]]);
+        let batch = run("evaluateRareBatch", &rows).unwrap();
+        assert_eq!(batch[0]["kinds"], json!(["small", "high"]));
+        assert_eq!(batch[1]["kinds"], json!(["big", "low"]));
+        assert_eq!(batch[2]["kinds"], json!([]));
+    }
 
     #[test]
     fn voice_boundaries_and_mutations() {
