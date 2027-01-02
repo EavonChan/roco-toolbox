@@ -80,14 +80,23 @@ fn species_map(species_list: &[Species]) -> HashMap<u32, Species> {
     map
 }
 
-fn unique_accounts(owned: &[OwnedPet]) -> Vec<String> {
-    let mut accounts: Vec<String> = Vec::new();
+// 保留账号首次出现的顺序和账号内顺序，后者决定无捕获 ID 时的精灵编号。
+fn pets_by_account(owned: &[OwnedPet]) -> Vec<(&str, Vec<&OwnedPet>)> {
+    let mut groups: Vec<(&str, Vec<&OwnedPet>)> = Vec::new();
+    let mut positions = HashMap::new();
+    let mut current = 0;
     for pet in owned {
-        if !accounts.iter().any(|account| account == &pet.account) {
-            accounts.push(pet.account.clone());
+        let account = pet.account.as_str();
+        // 连续同账号时直接追加，避免为每只精灵计算哈希。
+        if groups.is_empty() || groups[current].0 != account {
+            current = *positions.entry(account).or_insert_with(|| {
+                groups.push((account, Vec::new()));
+                groups.len() - 1
+            });
         }
+        groups[current].1.push(pet);
     }
-    accounts
+    groups
 }
 
 /// 异色形态链键：同一颗蛋 + 同一条进化链 = 同一个异色形态目标。
@@ -690,19 +699,19 @@ fn common_egg_groups(a: &Species, b: &Species) -> bool {
 }
 
 #[derive(Clone)]
-struct AccountPet {
-    pet: OwnedPet,
+struct AccountPet<'a> {
+    pet: &'a OwnedPet,
     key: String,
 }
 
-struct FemaleEntry {
-    item: AccountPet,
+struct FemaleEntry<'a> {
+    item: AccountPet<'a>,
     base: Species,
     egg_id: u32,
 }
 
-struct RankedStud {
-    item: AccountPet,
+struct RankedStud<'a> {
+    item: AccountPet<'a>,
     base: Species,
     shiny: bool,
     priority: u64,
@@ -813,13 +822,12 @@ where
         }
     };
     let mut plans: Vec<ShinyPlan> = Vec::new();
-    for account in unique_accounts(owned) {
-        let account_pets: Vec<AccountPet> = owned
-            .iter()
-            .filter(|pet| pet.account == account)
+    for (account, local) in pets_by_account(owned) {
+        let account_pets: Vec<AccountPet> = local
+            .into_iter()
             .enumerate()
             .map(|(index, pet)| AccountPet {
-                pet: pet.clone(),
+                pet,
                 key: pet_identity(pet, index),
             })
             .collect();
@@ -827,7 +835,7 @@ where
         let males: Vec<AccountPet> = account_pets
             .iter()
             .filter(|item| {
-                let pet = &item.pet;
+                let pet = item.pet;
                 if pet.gender != PetGender::Male {
                     return false;
                 }
@@ -844,7 +852,7 @@ where
             .collect();
         let mut females: Vec<(String, FemaleEntry)> = Vec::new();
         for item in &account_pets {
-            let pet = &item.pet;
+            let pet = item.pet;
             if pet.gender != PetGender::Female {
                 continue;
             }
@@ -885,7 +893,7 @@ where
                     let nat_b = natures_of(egg_id).first().cloned().unwrap_or_default();
                     if female_better(
                         pet,
-                        &females[pos].1.item.pet,
+                        females[pos].1.item.pet,
                         &true_shiny,
                         &nat_a,
                         &nat_b,
@@ -904,9 +912,9 @@ where
             .filter_map(|item| {
                 let base = by_id.get(&item.pet.game_id)?.clone();
                 Some(RankedStud {
-                    shiny: true_shiny(&item.pet),
+                    shiny: true_shiny(item.pet),
                     priority: priority_stud_rank(item.pet.game_id),
-                    quality: quality_score(&item.pet),
+                    quality: quality_score(item.pet),
                     item: item.clone(),
                     base,
                 })
@@ -942,7 +950,7 @@ where
                 continue;
             };
             let stud_item = &ranked[stud_idx];
-            let m_pet = &mother_entry.item.pet;
+            let m_pet = mother_entry.item.pet;
             let m_shiny = true_shiny(m_pet);
             let s_shiny = stud_item.shiny;
             let group = if m_shiny && s_shiny {
@@ -958,7 +966,7 @@ where
             plans.push(ShinyPlan {
                 id: format!("{account}:{lineage_key}"),
                 group,
-                account: account.clone(),
+                account: account.to_owned(),
                 mother: m_pet.clone(),
                 mother_key: mother_entry.item.key.clone(),
                 stud: stud_item.item.pet.clone(),
@@ -977,7 +985,7 @@ where
                 main_hit,
                 shiny_rate,
                 overall: overall_of(shiny_rate, main_hit),
-                evaluation: evaluate_shiny_pair(m_pet, &stud_item.item.pet, scope),
+                evaluation: evaluate_shiny_pair(m_pet, stud_item.item.pet, scope),
             });
         }
     }
@@ -1007,8 +1015,8 @@ fn shape_key_of(pet: &OwnedPet, shiny: bool) -> ShapeKey {
 }
 
 #[derive(Clone)]
-struct StudParent {
-    pet: OwnedPet,
+struct StudParent<'a> {
+    pet: &'a OwnedPet,
     key: String,
     base: Option<Species>,
     shiny: bool,
@@ -1060,14 +1068,10 @@ pub fn build_shiny_stud_plans(
             || meets_shiny_target(&shape_of(pet), scope.mode, scope.grade)
     };
     let mut selected: Vec<ShinyPlan> = Vec::new();
-    for account in unique_accounts(owned) {
-        let local: Vec<OwnedPet> = owned
-            .iter()
-            .filter(|pet| pet.account == account)
-            .cloned()
-            .collect();
+    for (account, local) in pets_by_account(owned) {
         let shiny: Vec<OwnedPet> = local
             .iter()
+            .copied()
             .filter(|pet| is_true_shiny_pet(pet, &by_id))
             .cloned()
             .collect();
@@ -1087,16 +1091,16 @@ pub fn build_shiny_stud_plans(
             continue;
         }
         let parents: Vec<StudParent> = local
-            .iter()
+            .into_iter()
             .enumerate()
             .map(|(index, pet)| StudParent {
-                pet: pet.clone(),
+                pet,
                 key: pet_identity(pet, index),
                 base: by_id.get(&pet.game_id).cloned(),
                 shiny: is_true_shiny_pet(pet, &by_id),
                 quality: quality_score(pet),
             })
-            .filter(|parent| fits(&parent.pet))
+            .filter(|parent| fits(parent.pet))
             .collect();
         // 蛋组 -> 形状键 -> 父本下标（保持首次出现顺序）。
         let mut fathers: HashMap<i32, Vec<(ShapeKey, usize)>> = HashMap::new();
@@ -1107,7 +1111,7 @@ pub fn build_shiny_stud_plans(
             let Some(base) = father.base.as_ref() else {
                 continue;
             };
-            let key = shape_key_of(&father.pet, father.shiny);
+            let key = shape_key_of(father.pet, father.shiny);
             for &group in &base.egg_groups {
                 if !is_breedable_group(group) {
                     continue;
@@ -1120,7 +1124,7 @@ pub fn build_shiny_stud_plans(
         }
         let mut by_lineage: Vec<(String, Vec<StudCandidate>)> = Vec::new();
         for m in &parents {
-            let mother = &m.pet;
+            let mother = m.pet;
             if mother.gender != PetGender::Female {
                 continue;
             }
@@ -1162,7 +1166,7 @@ pub fn build_shiny_stud_plans(
             let mut by_nature: Vec<(String, StudCandidate)> = Vec::new();
             for &fi in &cand_order {
                 let f = &parents[fi];
-                let stud = &f.pet;
+                let stud = f.pet;
                 let Some(f_base) = f.base.as_ref() else {
                     continue;
                 };
@@ -1227,7 +1231,7 @@ pub fn build_shiny_stud_plans(
                 let plan = ShinyPlan {
                     id,
                     group,
-                    account: account.clone(),
+                    account: account.to_owned(),
                     mother: mother.clone(),
                     mother_key: m.key.clone(),
                     stud: stud.clone(),
@@ -1381,15 +1385,14 @@ where
         })
     };
     let mut plans: Vec<ShinyPlan> = Vec::new();
-    for account in unique_accounts(owned) {
-        let account_pets: Vec<(AccountPet, Option<Species>)> = owned
-            .iter()
-            .filter(|pet| pet.account == account)
+    for (account, local) in pets_by_account(owned) {
+        let account_pets: Vec<(AccountPet, Option<Species>)> = local
+            .into_iter()
             .enumerate()
             .map(|(index, pet)| {
                 (
                     AccountPet {
-                        pet: pet.clone(),
+                        pet,
                         key: pet_identity(pet, index),
                     },
                     by_id.get(&pet.game_id).cloned(),
@@ -1430,8 +1433,8 @@ where
             let Some(s_base) = stud_base_opt.as_ref() else {
                 continue;
             };
-            let mother_shiny = is_true_shiny_pet(&mother_item.pet, &by_id);
-            let stud_shiny = is_true_shiny_pet(&stud_item.pet, &by_id);
+            let mother_shiny = is_true_shiny_pet(mother_item.pet, &by_id);
+            let stud_shiny = is_true_shiny_pet(stud_item.pet, &by_id);
             let group = if mother_shiny && stud_shiny {
                 ShinyPairGroup::Double
             } else if mother_shiny || stud_shiny {
@@ -1445,7 +1448,7 @@ where
             plans.push(ShinyPlan {
                 id: format!("fallback:{}:{}", mother_item.key, stud_item.key),
                 group,
-                account: account.clone(),
+                account: account.to_owned(),
                 mother: mother_item.pet.clone(),
                 mother_key: mother_item.key.clone(),
                 stud: stud_item.pet.clone(),
@@ -1459,7 +1462,7 @@ where
                 main_hit,
                 shiny_rate,
                 overall: overall_of(shiny_rate, main_hit),
-                evaluation: evaluate_shiny_pair(&mother_item.pet, &stud_item.pet, None),
+                evaluation: evaluate_shiny_pair(mother_item.pet, stud_item.pet, None),
             });
         }
     }
